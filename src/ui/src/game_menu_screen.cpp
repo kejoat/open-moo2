@@ -46,6 +46,9 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
               }
           },
           [this](const render::Framebuffer8& bare, render::Size size) { return widen_backdrop(*art_, bare, size.w); }) {
+    if (art_->made_for) {
+        colours_.emplace(*art_->made_for);
+    }
     open_page(art_->main_menu ? GameMenuPage::load : state_.page);
     if (!art_->main_menu && state_.options.animations) {
         state_.slide = 0;
@@ -522,15 +525,19 @@ Transition GameMenuScreen::tick() {
 
 // Draws the menu.
 void GameMenuScreen::draw(Surface& surface) {
-    draw_game_menu(surface, *art_, state_, &sides_);
+    draw_game_menu(surface, *art_, state_, &sides_, colours_ ? &*colours_ : nullptr);
 }
 
 // ---- the warning box -------------------------------------------------------------------------------------------
 
 // The box keeps its text and closes on a key or a click.
 WarningBoxScreen::WarningBoxScreen(std::shared_ptr<const WarningBoxArt> art,
-                                   std::shared_ptr<const render::FontSet> fonts, std::string text)
+                                   std::shared_ptr<const render::FontSet> fonts, std::string text,
+                                   const std::optional<formats::Vga6Palette>& made_for)
     : art_(std::move(art)), fonts_(std::move(fonts)), text_(std::move(text)) {
+    if (made_for) {
+        colours_.emplace(*made_for);
+    }
     OPENMOO2_LOG_DEBUG("ui", "warning box opens: {} characters", text_.size());
 }
 
@@ -553,7 +560,11 @@ Transition WarningBoxScreen::tick() {
 void WarningBoxScreen::draw(Surface& surface) {
     if (art_ && fonts_) {
         const std::size_t last = kWarningBoxFrames - 1;
-        draw_warning_box(surface, *art_, *fonts_, text_, step_ <= last ? step_ : 2 * last - step_);
+        if (colours_) {
+            colours_->follow(surface.palette());
+        }
+        draw_warning_box(surface, *art_, *fonts_, text_, step_ <= last ? step_ : 2 * last - step_,
+                         colours_ ? &*colours_ : nullptr);
     }
 }
 

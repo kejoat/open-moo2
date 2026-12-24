@@ -542,6 +542,24 @@ render::Point MapViewport::to_screen(std::int32_t gx, std::int32_t gy) const noe
     return {sx, sy};
 }
 
+// The colours on the screen while the map shows, as draw_galaxy_map sets them.
+Expected<formats::Vga6Palette, std::string> galaxy_map_palette(Assets& assets) {
+    auto palette = assets.font_palette(kGalaxyPalette);
+    if (!palette) {
+        return Unexpected<std::string>{palette.error()};
+    }
+    auto frame = assets.picture(kBuffer0, kFrameEntry);
+    if (!frame) {
+        return Unexpected<std::string>{frame.error()};
+    }
+    Surface screen;
+    screen.set_palette((*palette)->colours);
+    if ((*frame)->palette) {
+        screen.apply(*(*frame)->palette);
+    }
+    return screen.palette();
+}
+
 Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(Assets& assets,
                                                                                const sim::GalaxyView& view) {
     auto art = std::make_shared<GalaxyMapArt>();
