@@ -475,9 +475,9 @@ void add_window_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.program.pointer; }));
     t.push_back(
         choice_key("window", "widescreen",
-                   "Use the width of the window (wider map, stars around the other screens): crisp = whole "
-                   "pixel sizes where they nearly fill it, fill = always fill it, off = 640x480 with bars. Only "
-                   "in the Remake.",
+                   "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "
+                   "rows where that is possible, fill = always the original's 480 rows, larger and a little softer, "
+                   "off = 640x480 with bars. Only in the Remake.",
                    std::array<std::string_view, 3>{"off", "crisp", "fill"}, "fill",
                    [](auto& c) -> auto& { return c.comfort.widescreen; }));
     t.push_back(flag_key(

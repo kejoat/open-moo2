@@ -250,10 +250,10 @@ public:
     [[nodiscard]] virtual bool wide() const noexcept { return false; }
     // The window shows this screen as high as it is, also where that is no whole number of pixels: a painting without
     // patterns that would suffer (the main menu, the painted scenes). The height comes from the scale, not from rows:
-    // its largest_canvas() keeps 480 rows. All others keep whole pixels while these fill nearly all of the window.
+    // its largest_canvas() keeps 480 rows. All others keep whole pixels and get more rows instead.
     [[nodiscard]] virtual bool fills_height() const noexcept { return false; }
     // The largest canvas a wide screen (or one with sides()) can fill, at least 640x480. On a larger one it stands in
-    // the middle. A screen that has no cuts for more rows yet keeps the original's 480 (docs/design/tall-screens.md).
+    // the middle. A screen without cuts for more rows keeps the original's 480 (docs/design/tall-screens.md).
     [[nodiscard]] virtual render::Size largest_canvas() const noexcept {
         return {render::kMaxWideWidth, kScreenSize.h};
     }

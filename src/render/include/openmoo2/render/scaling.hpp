@@ -13,10 +13,10 @@
 //           factor that fits, centred with bars.
 //   fit     a fixed canvas stretched to the largest size that keeps its aspect ratio (not a whole number; smooth
 //           filtering like a DOSBox window).
-//   wide    Remake widescreen (docs/design/widescreen.md): a 480 row canvas as wide as the window allows. A
-//   whole-number
-//           factor when it covers at least 7/8 of the window, else the window is filled with sharp scaling. `logical`
-//           is the stage: everything the window shows; the canvas (widescreen_canvas_width) lies in its middle.
+//   wide    Remake widescreen (docs/design/widescreen.md, tall-screens.md): a canvas as wide and high as the window
+//           allows. The largest whole-number factor at which 640x480 fits, when that adds at most kMaxAddedRows rows;
+//           else the window is filled with sharp scaling. `logical` is the stage: everything the window shows; the
+//           canvas (widescreen_canvas_width, widescreen_canvas_height) lies in its middle.
 // Too-small windows never shrink the canvas below min_logical (native/ratio) or the fixed size: the picture is then
 // larger than the window and centred, so the edges are cut off.
 #include <cstdint>
@@ -33,6 +33,9 @@ inline constexpr std::int32_t kAutoZoomStep = 540;
 // Widest canvas the screens fill by themselves: 21:9 needs 1148 columns at 1440p and 1280 at 1080p.
 inline constexpr std::int32_t kMaxWideWidth = 1280;
 
+// Most rows the automatic rule adds to the original's 480 (docs/design/tall-screens.md); 1920x1200 needs all of them.
+inline constexpr std::int32_t kMaxAddedRows = 120;
+
 enum class AspectMode : std::uint8_t { native, ratio, fixed, fit, wide };
 
 [[nodiscard]] std::string_view to_string(AspectMode mode) noexcept;
@@ -44,7 +47,7 @@ struct ScalingSettings {
     std::int32_t ratio_h = 3;
     Size fixed_size = kClassicSize;   // modes fixed and fit; non-positive sides fall back to kClassicSize
     Size min_logical = kClassicSize;  // modes native and ratio: smallest canvas the UI needs
-    bool fill = false;                // mode wide: always fill the window, also when a whole number would do
+    bool fill = false;                // mode wide: 480 rows as high as the window, also when a whole number would do
 };
 
 struct Presentation {
@@ -58,9 +61,9 @@ struct Presentation {
     friend bool operator==(const Presentation&, const Presentation&) = default;
 };
 
-// Width of the 480 row canvas inside a stage of mode wide: even, 640 .. kMaxWideWidth.
+// Width of the canvas inside a stage of mode wide: even, 640 .. kMaxWideWidth.
 [[nodiscard]] std::int32_t widescreen_canvas_width(Size stage) noexcept;
-// Its partner for a canvas that fills the height too (docs/design/tall-screens.md): 480 or more, also odd.
+// Its partner for the height (docs/design/tall-screens.md): 480 or more, also odd.
 [[nodiscard]] std::int32_t widescreen_canvas_height(Size stage) noexcept;
 
 // ADR 0004 automatic zoom: max(1, floor(height / 540)).

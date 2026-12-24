@@ -105,8 +105,9 @@ vsync = true
 # Values: auto, original or system. Default: auto. Example: pointer = original
 pointer = auto
 
-# Use the width of the window (wider map, stars around the other screens): crisp = whole pixel sizes where
-# they nearly fill it, fill = always fill it, off = 640x480 with bars. Only in the Remake.
+# Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more rows where
+# that is possible, fill = always the original's 480 rows, larger and a little softer, off = 640x480 with
+# bars. Only in the Remake.
 # Values: off, crisp or fill. Default: crisp. Example: widescreen = fill
 widescreen = crisp
 

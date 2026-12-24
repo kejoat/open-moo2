@@ -25,8 +25,8 @@ namespace openmoo2::app {
 [[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting,
                                                   bool fills_height = false) noexcept;
 
-// The largest picture a wide screen gets in a window with this presentation. More than 480 rows only with
-// --canvas-height or --canvas-width window until every screen can fill them (docs/design/tall-screens.md).
+// The largest picture a wide screen gets in a window with this presentation, columns and rows
+// (docs/design/widescreen.md, tall-screens.md): how much of it a screen uses says ui::Screen::largest_canvas.
 [[nodiscard]] render::Size wide_canvas(const Options& options, Widescreen setting,
                                        const render::Presentation& presentation) noexcept;
 
