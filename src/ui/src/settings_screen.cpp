@@ -172,8 +172,8 @@ std::vector<SettingRow> make_rows() {
          "Lautstärke der Stimmen in Videos und Szenen, die welche haben."}, &ComfortSettings::voice_volume));
 
     rows.push_back({G::display, SettingKind::choice, {"Widescreen", "Breitbild"},
-        {"A wider galaxy map, stars beside the other screens. Crisp = whole pixels only, Fill = no strips at the edges, Off = 4:3.",
-         "Breitere Sternenkarte, Sterne neben den anderen Bildschirmen. Scharf = nur ganze Pixel, Füllend = keine Streifen am Rand, Aus = 4:3."},
+        {"The picture uses the whole window. Crisp = whole pixels, wider and higher screens; Fill = larger, a little softer; Off = 4:3.",
+         "Das Bild nutzt das ganze Fenster. Scharf = ganze Pixel, breitere und höhere Bildschirme; Füllend = größer, etwas weicher; Aus = 4:3."},
         [](const ComfortSettings& v) { return static_cast<int>(v.widescreen); },
         [](ComfortSettings& v, int mode) {
             v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, static_cast<int>(Widescreen::fill)));

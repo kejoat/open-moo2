@@ -204,10 +204,11 @@ TEST_CASE("wide mode: crisp whole numbers where they cover the window, sharp sca
                            Row{{1920, 1080}, false, {960, 540}, 2, 960}, Row{{1920, 1080}, true, {854, 480}, 0, 854},
                            Row{{2560, 1440}, false, {854, 480}, 3, 854}, Row{{2560, 1440}, true, {854, 480}, 3, 854},
                            Row{{3840, 2160}, false, {960, 540}, 4, 960}, Row{{3440, 1440}, false, {1148, 480}, 3, 1148},
-                           Row{{2560, 1080}, false, {1280, 540}, 2, 1280}, Row{{1920, 1200}, false, {768, 480}, 0, 768},
-                           Row{{1366, 768}, false, {854, 480}, 0, 854}, Row{{1280, 960}, false, {640, 480}, 2, 640},
-                           Row{{5120, 1440}, false, {1708, 480}, 3, 1280}, Row{{1280, 1024}, false, {640, 512}, 2, 640},
-                           Row{{800, 1200}, false, {640, 960}, 0, 640}, Row{{400, 300}, false, {640, 480}, 0, 640});
+                           Row{{2560, 1080}, false, {1280, 540}, 2, 1280}, Row{{1920, 1200}, false, {960, 600}, 2, 960},
+                           Row{{1920, 1200}, true, {768, 480}, 0, 768}, Row{{1366, 768}, false, {854, 480}, 0, 854},
+                           Row{{1280, 960}, false, {640, 480}, 2, 640}, Row{{5120, 1440}, false, {1708, 480}, 3, 1280},
+                           Row{{1280, 1024}, false, {640, 512}, 2, 640}, Row{{800, 1200}, false, {640, 960}, 0, 640},
+                           Row{{400, 300}, false, {640, 480}, 0, 640});
     const Presentation p = compute_presentation(r.window, {.mode = AspectMode::wide, .fill = r.fill});
     CAPTURE(r.window.w, r.window.h, r.fill);
     CHECK(p.logical == r.stage);
@@ -220,6 +221,54 @@ TEST_CASE("wide mode: crisp whole numbers where they cover the window, sharp sca
     CHECK(p.dest.y <= 0);
     CHECK(p.dest.x + p.dest.w >= r.window.w);
     CHECK(p.dest.y + p.dest.h >= r.window.h);
+}
+
+TEST_CASE("wide mode: every window of the table in docs/design/tall-screens.md", "[render][scaling][tall]") {
+    struct Row {
+        Size window;
+        std::int32_t scale;  // 0 = softened, 480 rows
+        Size canvas;
+    };
+    const Row r =
+        GENERATE(Row{{1680, 1050}, 2, {840, 526}}, Row{{1920, 1080}, 2, {960, 540}}, Row{{1920, 1200}, 2, {960, 600}},
+                 Row{{2560, 1080}, 2, {1280, 540}}, Row{{2560, 1440}, 3, {854, 480}}, Row{{2560, 1600}, 3, {854, 534}},
+                 Row{{2880, 1800}, 3, {960, 600}}, Row{{3440, 1440}, 3, {1148, 480}}, Row{{3840, 1600}, 3, {1280, 534}},
+                 Row{{3840, 2160}, 4, {960, 540}}, Row{{5120, 2160}, 4, {1280, 540}}, Row{{1280, 720}, 0, {854, 480}},
+                 Row{{1366, 768}, 0, {854, 480}}, Row{{1600, 900}, 0, {854, 480}});
+    CAPTURE(r.window.w, r.window.h);
+    const Presentation p = compute_presentation(r.window, {.mode = AspectMode::wide});
+    CHECK(p.scale == r.scale);
+    CHECK(p.sharp == (r.scale == 0));
+    CHECK(Size{render::widescreen_canvas_width(p.logical), render::widescreen_canvas_height(p.logical)} == r.canvas);
+    // Less than one dot is cut off at an edge, and nothing stays empty.
+    const std::int32_t dot = std::max(r.scale, 1);
+    CHECK((p.dest.x <= 0 && p.dest.x > -dot));
+    CHECK((p.dest.y <= 0 && p.dest.y > -dot));
+    CHECK(p.dest.x + p.dest.w >= r.window.w);
+    CHECK(p.dest.y + p.dest.h >= r.window.h);
+    // `fill`: always 480 rows as high as the window.
+    const Presentation filled = compute_presentation(r.window, {.mode = AspectMode::wide, .fill = true});
+    CHECK(filled.logical.h == 480);
+    CHECK(filled.dest.h == r.window.h);
+}
+
+TEST_CASE("wide mode: no window gets more rows than allowed, or a softer picture than the 480 rows need",
+          "[render][scaling][tall]") {
+    for (std::int32_t w = 320; w <= 5200; w += 40) {
+        for (std::int32_t h = 240; h <= 2200; h += 7) {
+            CAPTURE(w, h);
+            const Presentation p = compute_presentation({w, h}, {.mode = AspectMode::wide});
+            const Presentation filled = compute_presentation({w, h}, {.mode = AspectMode::wide, .fill = true});
+            if (w * 3 >= h * 4) {
+                REQUIRE(p.logical.h <= 480 + render::kMaxAddedRows);
+            }
+            if (p.scale == 0) {
+                REQUIRE(p == filled);
+                const std::int32_t k = std::min(w / 640, h / 480);
+                REQUIRE((k == 0 || (h + k - 1) / k > 480 + render::kMaxAddedRows));
+            }
+        }
+    }
 }
 
 TEST_CASE("wide mode: every window size gives an even canvas and maps clicks back", "[render][scaling]") {

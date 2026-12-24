@@ -60,7 +60,7 @@ TEST_CASE("height of the canvas: the command line option", "[app][options][tall]
     CHECK(parse({"--classic", "--canvas-height", "540"}).error.find("--classic") != std::string::npos);
 }
 
-TEST_CASE("height of the canvas: only with the test option, never in Classic", "[app][scaling][tall]") {
+TEST_CASE("height of the canvas: a player's window as a test run, never in Classic", "[app][scaling][tall]") {
     const auto canvas = [](const app::Options& o, Widescreen setting, render::Size window) {
         return app::wide_canvas(o, setting, layout(o, setting, window));
     };
@@ -73,8 +73,16 @@ TEST_CASE("height of the canvas: only with the test option, never in Classic", "
     app::Options window_run;
     window_run.headless = true;
     window_run.canvas_from_window = true;
-    CHECK(canvas(window_run, Widescreen::crisp, {1920, 1080}) == render::Size{960, 540});
-    CHECK(canvas(window_run, Widescreen::fill, {1920, 1080}) == render::Size{854, 480});
+    for (const app::Options& o : {app::Options{}, window_run}) {
+        CHECK(canvas(o, Widescreen::crisp, {1920, 1080}) == render::Size{960, 540});
+        CHECK(canvas(o, Widescreen::crisp, {1920, 1200}) == render::Size{960, 600});
+        CHECK(canvas(o, Widescreen::crisp, {1680, 1050}) == render::Size{840, 526});
+        CHECK(canvas(o, Widescreen::crisp, {1600, 900}) == render::Size{854, 480});
+        CHECK(canvas(o, Widescreen::crisp, {5120, 2160}) == render::Size{1280, 540});
+        CHECK(canvas(o, Widescreen::crisp, {5120, 1440}) == render::Size{1280, 480});
+        CHECK(canvas(o, Widescreen::fill, {1920, 1080}) == render::Size{854, 480});
+        CHECK(canvas(o, Widescreen::fill, {1920, 1200}) == render::Size{768, 480});
+    }
 
     // A screen that fills the height by its scale has 480 rows, also where the others would get more.
     for (const render::Size window : {render::Size{1920, 1080}, render::Size{1920, 1200}, render::Size{1680, 1050}}) {
@@ -91,7 +99,9 @@ TEST_CASE("height of the canvas: only with the test option, never in Classic", "
                                       render::Size{640, 480}, render::Size{800, 1200}}) {
         for (const Widescreen setting : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {
             CAPTURE(window.w, window.h, static_cast<int>(setting));
-            CHECK(canvas({}, setting, window).h == 480);    // a player's window: until every screen has its cuts
+            if (setting == Widescreen::off) {
+                CHECK(canvas({}, setting, window) == render::Size{640, 480});
+            }
             for (const bool from_window : {false, true}) {  // the command line refuses it; it would change nothing
                 classic.canvas_from_window = from_window;
                 classic.canvas_width = from_window ? 0 : 960;
@@ -339,9 +349,9 @@ std::vector<std::unique_ptr<ui::Screen>> painted_scenes() {
 
 TEST_CASE("widescreen: the painted scenes fill the height of every window (#617)", "[app][scaling][wide][tall]") {
     app::Options player;
-    app::Options step9;  // the canvas with more rows, for all other screens
-    step9.headless = true;
-    step9.canvas_from_window = true;
+    app::Options test_run;
+    test_run.headless = true;
+    test_run.canvas_from_window = true;
     app::Options classic;
     classic.presentation = app::Presentation::classic;
     for (auto& scene : painted_scenes()) {
@@ -355,7 +365,7 @@ TEST_CASE("widescreen: the painted scenes fill the height of every window (#617)
               render::Size{1920, 1200}, render::Size{1680, 1050}, render::Size{2560, 1440}, render::Size{3440, 1440},
               render::Size{2560, 1080}, render::Size{3840, 2160}}) {
             CAPTURE(window.w, window.h);
-            for (const app::Options& o : {player, step9}) {
+            for (const app::Options& o : {player, test_run}) {
                 const render::Presentation p =
                     render::compute_presentation(window, app::run_scaling(o, Widescreen::crisp, stack.fills_height()));
                 CHECK(p.logical.h == 480);

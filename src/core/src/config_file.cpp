@@ -534,11 +534,13 @@ void add_window_keys(std::vector<Key>& t) {
                            "system in the Remake. --pointer wins.",
                            std::array<std::string_view, 3>{"auto", "original", "system"}, "original",
                            [](auto& c) -> auto& { return c.program.pointer; }));
-    t.push_back(choice_key("widescreen",
-                           "Use the width of the window (wider map, stars around the other screens): crisp = whole "
-                           "pixel sizes where they nearly fill it, fill = always fill it, off = 640x480 with bars.",
-                           std::array<std::string_view, 3>{"off", "crisp", "fill"}, "fill",
-                           [](auto& c) -> auto& { return c.comfort.widescreen; }));
+    t.push_back(
+        choice_key("widescreen",
+                   "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "
+                   "rows where that is possible, fill = always the original's 480 rows, larger and a little softer, "
+                   "off = 640x480 with bars.",
+                   std::array<std::string_view, 3>{"off", "crisp", "fill"}, "fill",
+                   [](auto& c) -> auto& { return c.comfort.widescreen; }));
     t.push_back(
         flag_key("video_letterbox",
                  "Videos as large as the window allows, with their own proportions; false = the size of the original. "

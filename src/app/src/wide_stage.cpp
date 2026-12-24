@@ -104,9 +104,8 @@ render::Size wide_canvas(const Options& options, Widescreen setting,
     if (options.canvas_width > 0) {
         return presentation.logical;  // as asked for
     }
-    return {
-        render::widescreen_canvas_width(presentation.logical),
-        options.canvas_from_window ? render::widescreen_canvas_height(presentation.logical) : render::kClassicSize.h};
+    return {render::widescreen_canvas_width(presentation.logical),
+            render::widescreen_canvas_height(presentation.logical)};
 }
 
 // Where the picture of the screens stands on the stage.

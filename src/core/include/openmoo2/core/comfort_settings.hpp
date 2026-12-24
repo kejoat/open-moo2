@@ -92,9 +92,9 @@ inline constexpr std::array<OverlayFlag, 9> kMoreOverlayFlags{{
 // player's data and follow its language; this only picks the remake's own texts.
 enum class Language : unsigned char { english, german };
 
-// Widescreen (#164, docs/design/widescreen.md), Modern only: off = the 640x480 screen with bars; crisp = a wider galaxy
-// map and a star field around the other screens, at whole-number scaling where that nearly fills the window; fill = the
-// same, always filling the window.
+// Widescreen (#164, #438, docs/design/widescreen.md, tall-screens.md), Modern only: off = the 640x480 screen with bars;
+// crisp = screens as wide and high as the window at a whole-number scale, where that adds few enough rows; fill =
+// always 480 rows as high as the window.
 enum class Widescreen : unsigned char { off, crisp, fill };
 
 struct ComfortSettings {

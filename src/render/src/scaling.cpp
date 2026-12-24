@@ -102,30 +102,33 @@ constexpr std::int32_t even_up(std::int64_t v) noexcept {
     return to_i32(v + (v & 1));
 }
 
-// The classic picture as large as it goes, with a wider or higher stage round it.
+// The classic picture as large as it goes, on a wider or higher stage.
 Presentation wide(Size output, const ScalingSettings& s) noexcept {
     constexpr Size base = kClassicSize;
     const std::int64_t w = output.w;
     const std::int64_t h = output.h;
     const bool height_limits = w * base.h >= h * base.w;
     const std::int32_t k = std::min(output.w / base.w, output.h / base.h);
-    // A whole factor is used when it fills the window, or (without `fill`) at least 7/8 of it; else it is stretched.
+    // A whole factor is used when it fills the window. Without `fill` also when few rows are added, or in a window
+    // narrower than 4:3, whose height gives rows at every factor, when it covers 7/8 of the width. Else it is
+    // stretched.
     const std::int64_t covered = std::int64_t{k} * (height_limits ? base.h : base.w);
     const std::int64_t side = height_limits ? h : w;
-    if (k >= 1 && (covered == side || (!s.fill && covered * 8 >= side * 7))) {
-        const Size stage{even_up(ceil_div(w, k)), even_up(ceil_div(h, k))};
+    const Size stage = k < 1 ? base : Size{even_up(ceil_div(w, k)), even_up(ceil_div(h, k))};
+    const bool few_rows = stage.h - base.h <= kMaxAddedRows;
+    if (k >= 1 && (covered == side || (!s.fill && (few_rows || covered * 8 >= side * 7)))) {
         return {.logical = stage, .dest = centre(output, scaled(stage, k)), .scale = k, .smooth = false};
     }
-    Size stage = base;
+    Size filled = base;
     Size dest = output;
     if (height_limits) {
-        stage.w = std::max(even_up(ceil_div(w * base.h, h)), base.w);
-        dest.w = to_i32(ceil_div(std::int64_t{stage.w} * h, base.h));
+        filled.w = std::max(even_up(ceil_div(w * base.h, h)), base.w);
+        dest.w = to_i32(ceil_div(std::int64_t{filled.w} * h, base.h));
     } else {
-        stage.h = std::max(even_up(ceil_div(h * base.w, w)), base.h);
-        dest.h = to_i32(ceil_div(std::int64_t{stage.h} * w, base.w));
+        filled.h = std::max(even_up(ceil_div(h * base.w, w)), base.h);
+        dest.h = to_i32(ceil_div(std::int64_t{filled.h} * w, base.w));
     }
-    return {.logical = stage, .dest = centre(output, dest), .scale = 0, .smooth = false, .sharp = true};
+    return {.logical = filled, .dest = centre(output, dest), .scale = 0, .smooth = false, .sharp = true};
 }
 
 }  // namespace
