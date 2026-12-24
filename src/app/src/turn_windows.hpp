@@ -30,7 +30,7 @@ namespace openmoo2::app {
 [[nodiscard]] std::optional<ui::Transition> conquered_window(Session& session);
 
 // The sentence of the window of check 9 (rank and name of the leader, then the player's own text), for the message
-// log; empty when the window's parts cannot be read.
+// log; empty when the texts cannot be read; its pictures are not needed (#575).
 [[nodiscard]] std::string leader_level_sentence(Session& session, std::uint8_t leader);
 
 // True while the reports of the viewer's turn are not through (save 0x31FC8) or a research field has to be chosen.
