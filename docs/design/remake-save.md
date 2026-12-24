@@ -76,6 +76,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `overlay` | one overlay rule set per line, in the order applied | repeatable |
 | `option` | one enabled rule option (`fix.*`, `opt.*`, ADR 0006, [`rule-options.md`](rule-options.md)); with a minus before the id one that is off although the Remake always did so (#1030, "Running games" there; older readers keep it) | repeatable |
 | `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009); none exist yet, so no file has this key, and a file with it is refused ("Other rules") | repeatable |
+| `moved-settings` | how many of the settings that became rules `option` speaks for (as the sidecar, #940) | optional: an older game takes them over when it is loaded |
 | `rules-hash` | SHA-256 of the resolved rule set (as the sidecar) | optional: an import without a sidecar does not know it; the program writes it with the next save |
 | `own-rules` | `yes`: the game was saved while the program ran with the player's own rule tables (#936); see "Other rules" | optional; left out with the tables of the program |
 | `origin` | where the game came from: `new-game` (started in the remake), `original-1.31` (imported from an original save of the 1.31 layout, which 1.40b23 shares) | required |

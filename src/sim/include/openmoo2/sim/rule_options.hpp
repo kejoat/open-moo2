@@ -41,6 +41,10 @@ struct RuleOptionDef {
     bool remake_always = false;
 };
 
+// Both sides of a tactical battle act in one turn, in falling initiative (#228). The original keeps this with the
+// player's settings, and so does Classic; in the Remake it is a rule of the game (#940).
+inline constexpr std::string_view kShipInitiativeRule = "opt.combat.ship_initiative";
+
 // The built-in registry, sorted by id.
 [[nodiscard]] std::span<const RuleOptionDef> rule_option_registry() noexcept;
 [[nodiscard]] const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry,

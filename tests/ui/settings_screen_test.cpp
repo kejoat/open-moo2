@@ -273,11 +273,11 @@ TEST_CASE("settings pages: a row that cannot be changed now says why (#540)", "[
         return ui::Transition::stay();
     });
     f.screen.set_lock([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
-        return row.key == "ship_initiative" || row.key == "open:replay"
+        return row.key == "game_turn_wait" || row.key == "open:replay"
                    ? std::optional{ui::Bilingual{"not now", "nicht jetzt"}}
                    : std::nullopt;
     });
-    const render::Point locked = middle(f.at().line(f.line_of("ship_initiative")));
+    const render::Point locked = middle(f.at().line(f.line_of("game_turn_wait")));
     CHECK(f.screen.click_sound(locked) == ui::ClickSound::none);
     f.click(locked);
     f.screen.handle(key(ui::Key::right));
@@ -290,11 +290,11 @@ TEST_CASE("settings pages: a row that cannot be changed now says why (#540)", "[
     CHECK(asked == std::vector<std::string>{"replay"});
     // The others work, and Defaults leaves the locked one alone.
     ComfortSettings v;
-    v.game.ship_initiative = true;
+    v.game.turn_wait = false;
     Fixture g(v, nullptr, one_page(ui::SettingsPage::gameplay));
     CHECK(g.screen.click_sound(middle(g.at().button(ui::PageButton::standard))) == ui::ClickSound::button);
     g.screen.set_lock([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
-        return row.key == "ship_initiative" ? std::optional{ui::Bilingual{"no", "nein"}} : std::nullopt;
+        return row.key == "game_turn_wait" ? std::optional{ui::Bilingual{"no", "nein"}} : std::nullopt;
     });
     CHECK(g.screen.click_sound(middle(g.at().button(ui::PageButton::standard))) == ui::ClickSound::none);
 }
@@ -488,15 +488,17 @@ TEST_CASE("settings: the original's own switches have rows, Defaults keeps folde
         CHECK(value != before);
     };
     for (const GameOptionField& f : kGameOptionFields) {
-        if (f.key != "game_enemy_moves") {  // without effect, in the original too: no row
+        // Without effect, in the original too; a rule of each game in the Remake (#940): no rows.
+        if (f.key != "game_enemy_moves" && f.key != "ship_initiative") {
             check(f.key, v.game.*f.field);
         }
     }
     for (const BattleSwitchField& f : kBattleSwitchFields) {
         check(f.key, v.game.battle.*f.field);
     }
-    CHECK(std::ranges::find(ui::settings_rows(), "game_enemy_moves", &ui::SettingRow::key) ==
-          ui::settings_rows().end());
+    for (const std::string_view none : {"game_enemy_moves", "ship_initiative"}) {
+        CHECK(std::ranges::find(ui::settings_rows(), none, &ui::SettingRow::key) == ui::settings_rows().end());
+    }
     v.save_dir = "somewhere";
     v.game.last_slot = 4;
     v.game.enemy_moves = true;

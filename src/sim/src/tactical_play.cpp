@@ -1218,8 +1218,10 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     }
     int facing = S.u8(i, kFacing);
     int impact = 0;
-    // The missile impact test (a warning of the human's move): it may shorten the way.
-    if (s_.impact_test == 1 && s_.move_c2 == 0 && s_.step_word != 2) {
+    // The missile impact test (a warning of the human's move): it may shorten the way. The switch is the player's own:
+    // for a ship the computer steers it counts only without screen_independent_rules, with it such a ship always looks.
+    const bool looks = s_.impact_test == 1 || (options_.screen_independent_rules && computer_plays_);
+    if (looks && s_.move_c2 == 0 && s_.step_word != 2) {
         const Impact r = impact_test(i, ex, ey);
         impact = r.stopped;
         ex = r.x;

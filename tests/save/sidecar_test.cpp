@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 
 #include "../test_tmp.hpp"
@@ -45,7 +46,7 @@ TEST_CASE("sidecar: a Modern sidecar round-trips through text", "[save][sidecar]
     const Sidecar sc = modern_sidecar();
     const auto text = serialize_sidecar(sc);
     REQUIRE(text);
-    CHECK(text->starts_with("openmoo2-sidecar 3\n"));
+    CHECK(text->starts_with("openmoo2-sidecar 4\n"));
     const auto back = parse_sidecar(*text);
     REQUIRE(back);
     CHECK(back->mode == SidecarMode::modern);
@@ -55,6 +56,25 @@ TEST_CASE("sidecar: a Modern sidecar round-trips through text", "[save][sidecar]
     CHECK(back->save_sha256 == kHashB);
     CHECK_FALSE(back->from_newer);
     CHECK(serialize_sidecar(*back).value() == *text);
+}
+
+TEST_CASE("sidecar: the settings that became rules are counted (#940)", "[save][sidecar]") {
+    Sidecar sc = modern_sidecar();
+    CHECK(serialize_sidecar(sc)->find("moved-settings") == std::string::npos);  // a game from before
+    sc.moved_settings = 1;
+    const auto text = serialize_sidecar(sc);
+    REQUIRE(text);
+    CHECK(text->find("\nmoved-settings 1\n") != std::string::npos);
+    CHECK(parse_sidecar(*text)->moved_settings == 1);
+    for (const std::string_view wrong : {"0", "-1", "x", "1 2", "99999999999", ""}) {
+        INFO(wrong);
+        std::string broken = *text;
+        broken.replace(broken.find("moved-settings 1"), 16, std::format("moved-settings {}", wrong));
+        CHECK_FALSE(parse_sidecar(broken));
+    }
+    std::string twice = *text;
+    twice.insert(twice.find("moved-settings 1"), "moved-settings 1\n");
+    CHECK(error_text(twice).find("appears twice") != std::string::npos);
 }
 
 TEST_CASE("sidecar: comments, blank lines and CRLF are accepted", "[save][sidecar]") {

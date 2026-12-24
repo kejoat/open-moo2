@@ -21,7 +21,9 @@ namespace openmoo2::save {
 
 // Version 2 (#184) added the `command` journal; version 3 (#223) the `invader-prices` line. Older files are read as
 // they are (no journal, no tables).
-inline constexpr std::uint32_t kSidecarFormatVersion = 3;
+inline constexpr std::uint32_t kSidecarFormatVersion = 4;
+// The newest is `moved-settings` (kMovedSettings in core/game_options.hpp): a game that holds fewer of them takes the
+// others from the player's settings, once, when it is loaded (app/moved_settings.hpp).
 // Longest journal line value: an order names every ship it moves (500 of them), or a design for every refit it queues.
 inline constexpr std::size_t kSidecarCommandMax = 4096;
 inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
@@ -88,6 +90,7 @@ struct Sidecar {
     std::string ruleset{std::string{kClassicRulesetId}};
     std::vector<std::string> overlays{};
     std::vector<std::string> options{};
+    int moved_settings = 0;    // of kMovedSettings, those `options` speaks for (`moved-settings`); Remake only
     std::string rules_hash{};  // 64 lower-case hex digits
     std::string save_sha256{};
     // The command journal (`command` lines): the text form of every player command the program applied to this game,

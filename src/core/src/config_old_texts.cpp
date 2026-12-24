@@ -143,6 +143,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# the recommended ones, an empty value = none of them.",
     "# Values: ids with commas between them.",
     "# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
+    "# Tactical battles: the ships of both sides act in falling initiative. This one changes battles.",
+    "# Ships stop before a missile hits them. This also counts in battles fought with AUTO.",
 });
 
 }  // namespace

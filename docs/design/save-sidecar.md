@@ -12,7 +12,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   allowed), first line `openmoo2-sidecar 1`. Same style as the rule tables: readable, diffable, no library. Numbers
   only in decimal; names are `[a-z0-9._-]+`. A text format is enough because the sidecar is small (a few hundred
   bytes) and written rarely.
-- **Keys (format version 3; version 1 had no `command` lines, version 2 no `invader-prices`; older files are read as they are):**
+- **Keys (format version 4; version 1 had no `command` lines, version 2 no `invader-prices`, version 3 no `moved-settings`; older files are read as they are):**
 
 | Key | Meaning | Rule |
 |---|---|---|
@@ -21,6 +21,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 | `ruleset` | base rule set id (`classic-1.31`) | required |
 | `overlay` | one overlay rule set per line, in the order applied | repeatable; Modern only |
 | `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line; Remake: with a minus before the id a switch that is off although the Remake always did so (#1030, [`rule-options.md`](rule-options.md) "Running games") | repeatable; Classic: `fix.*` only |
+| `moved-settings` | how many of the player's settings that became rules of a Remake game `option` speaks for (1 = ship initiative, #940); a game with fewer takes the others from the player's settings when it is loaded ([`settings.md`](settings.md)) | optional, once; Modern only; format version 4 |
 | `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
 | `save-sha256` | SHA-256 of the save file it belongs to | required |
 | `invader-prices` | the invaders' cost and maximum tables, 19 numbers: 9 costs, 9 maxima of the attack table, the cost-cut flag 0/1 (`fix.invaders.tables_in_save`, #223) | optional, once; format version 3 |

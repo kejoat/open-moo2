@@ -91,6 +91,7 @@ struct RemakeMeta {
     std::vector<std::string> overlays{};
     std::vector<std::string> options{};
     std::vector<RemakeMod> mods{};
+    int moved_settings = 0;    // personal settings `options` speaks for (`moved-settings`, sidecar.hpp)
     std::string rules_hash{};  // 64 lower-case hex digits, empty = not recorded (an import without a sidecar)
     bool own_rules = false;    // saved with rule tables that are not the program's own (#936)
     std::string origin{std::string{kOriginNewGame}};

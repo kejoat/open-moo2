@@ -142,7 +142,7 @@ struct OwnTexts {
     Bilingual label;
     Bilingual help;
 };
-constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
+constexpr std::array<OwnTexts, kGameOptionCount - 2> kGameOptionTexts{{
     // clang-format off: a row is a label and its explanation
     {"game_animations", {"Animated scenes", "Bewegte Szenen"},
         {"The game menu slides in; landings, audiences, the council and the news move. Off = still pictures.",
@@ -150,9 +150,6 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
     {"game_expanding_help", {"Boxes grow when they open", "Fenster öffnen sich wachsend"},
         {"The box of a star and the fleet box grow out of the place you clicked.",
          "Das Fenster eines Sterns und das einer Flotte wachsen aus der angeklickten Stelle heraus."}},
-    {"ship_initiative", {"Ship initiative", "Schiffsinitiative"},
-        {"Tactical battles: the ships of both sides act in one turn, those with the highest initiative first.",
-         "Taktische Kämpfe: Die Schiffe beider Seiten handeln in einer Runde, die mit der höchsten Initiative zuerst."}},
     {"game_auto_save", {"Save every fourth turn", "Jeden vierten Spielzug speichern"},
         {"Before the end of every fourth turn the game is saved to slot 10.",
          "Vor dem Ende jedes vierten Spielzugs wird auf Platz 10 gespeichert."}},
@@ -187,14 +184,13 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
 constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
     // clang-format off
     {"battle_fast", {"Fast animations", "Schnelle Animationen"},
-        {"Tactical battles run faster. Like the lines above and below it, this can change how a battle goes.",
-         "Taktische Kämpfe laufen schneller. Wie die Zeilen darüber und darunter kann das den Kampf verändern."}},
+        {"Tactical battles run faster.", "Taktische Kämpfe laufen schneller."}},
     {"battle_moves", {"Where a ship can move", "Wohin ein Schiff kann"},
         {"Shows the places the ship whose turn it is can reach.",
          "Zeigt die Felder, die das Schiff am Zug erreichen kann."}},
     {"battle_missile_warning", {"Stop before a missile hits", "Halt vor einem Raketentreffer"},
-        {"A ship stops before a missile hits it. This also counts in battles fought with AUTO.",
-         "Ein Schiff hält an, bevor eine Rakete trifft. Das gilt auch in Kämpfen mit AUTO."}},
+        {"A ship you steer stops before a missile hits it.",
+         "Ein Schiff, das du lenkst, hält an, bevor eine Rakete es trifft."}},
     {"battle_shields", {"Shield sides", "Schildseiten"},
         {"Shows how strong the shields of the ships are at each side.",
          "Zeigt, wie stark die Schilde der Schiffe an jeder Seite sind."}},
