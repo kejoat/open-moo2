@@ -12,6 +12,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -603,7 +604,8 @@ void Comforts::refresh_star_marks() {
 }
 
 void Comforts::tick() {
-    if (std::exchange(seat_, session_.viewer) != session_.viewer) {  // another human at the same computer
+    const std::optional<std::uint16_t> here = human_at_computer(session_);
+    if (std::exchange(seat_, here) != here) {  // another human at the same computer, or nobody
         last_colony_.reset();
         last_fleet_star_.reset();
     }

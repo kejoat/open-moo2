@@ -10,7 +10,6 @@
 
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
-#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -176,11 +175,11 @@ ui::Transition open_star_choice(Session& session) {
 
 // The viewer's notes; nullptr when notes are off or nobody has sat down (hot seat).
 MapNotes* own_notes(Session& session) {
-    if (!session.comforts.map_notes || !session.save || session.viewer >= session.notes.size() ||
-        (human_empires(session) > 1 && !(session.seats && session.seats->at_computer))) {
+    const auto reader = human_at_computer(session);
+    if (!session.comforts.map_notes || !reader || *reader >= session.notes.size()) {
         return nullptr;
     }
-    return &session.notes[session.viewer];
+    return &session.notes[*reader];
 }
 
 // Notes as sidecar lines: "@empire" then its notes.

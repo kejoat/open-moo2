@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -55,6 +56,10 @@ ui::Transition open_replay(Session& session) {
     } else if (!session.comforts.replays || session.game_mode != save::SidecarMode::modern) {
         problem = de ? "Die Aufzeichnung ist nur im Remake-Modus und mit ihrem Schalter an."
                      : "Recording works in Remake mode with its switch on only.";
+    } else if (!session.replay.finished() && !human_at_computer(session)) {
+        // Between two turns of several humans, after loading, while somebody is called (#567).
+        problem = de ? "Die Wiederholung zeigt, was ein Spieler sieht. Sie öffnet sich, wenn er am Zug ist."
+                     : "The replay shows what one player sees. It opens when that player's turn has come.";
     } else {
         session.replay.catch_up(session);
         auto screen = ReplayScreen::open(session);
@@ -87,7 +92,8 @@ Expected<std::unique_ptr<ReplayScreen>, std::string> ReplayScreen::open(const Se
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return std::unique_ptr<ReplayScreen>(new ReplayScreen(std::move(*player), std::move(*art), running.viewer));
+    return std::unique_ptr<ReplayScreen>(
+        new ReplayScreen(std::move(*player), std::move(*art), human_at_computer(running).value_or(running.viewer)));
 }
 
 void ReplayScreen::canvas_changed() {

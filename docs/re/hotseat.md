@@ -178,9 +178,16 @@ Classic is the original above; the kinds of game over a line only show a notice 
 computer. The **Remake** differs so that nobody sees anything of another empire:
 
 - the rows of the next player show no score;
-- map zoom and position, open boxes, list filters, the tab of the race report and the places Tab jumped to are kept per human, not for all;
-- when a battle needs the decision of a human who is not at the computer, the empty console calls him first; what everybody may see (the
-  notice of an attack, reports, a battle of two humans) stands over the empty console instead of one human's map;
+- map zoom and position, open boxes, list filters, the tab of the race report, the star looked at last (LEADERS on the fleets screen) and the
+  filter of the message log are kept per human, not for all; the places Tab jumped to are forgotten at a hand-over;
+- when a battle needs the decision of a human who is not at the computer, the empty console calls him first, also after loading a game in which
+  everybody is done; what everybody may see (the notice of an attack, reports, a battle of two humans) stands over the empty console instead of
+  one human's map;
+- `human_at_computer` (`app/hotseat.hpp`) is the one answer to who sits there; `Session::viewer` still names the last one. Between two turns, after
+  loading and at a window for everybody it is nobody: the replay, the notes, the message log and the own research in the encyclopedia stay shut;
+- a human whose empire falls in the turn is told so on the console before anybody else comes; with one human left the console then calls him
+  before his news and map open;
+- the name a save gets by itself is the turn and the stardate, not ruler, race and number of colonies;
 - quick load, like every load, leads to the choice of the next player.
 
 ## Verification

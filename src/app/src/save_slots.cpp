@@ -12,6 +12,8 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/importer.hpp"
@@ -465,6 +467,14 @@ std::vector<SaveList> list_saves(const Session& session) {
 std::string default_save_name(Session& session) {
     if (!session.save || session.viewer >= session.save->players.size()) {
         return {};
+    }
+    if (session.game_mode == save::SidecarMode::modern && (hotseat_game(session) || human_empires(session) > 1)) {
+        // Everybody at this computer reads the list: nothing about the empire of the one who saves (#572).
+        constexpr int kFirstStardate = 35000;
+        const int date = session.save->header.stardate_x10;
+        return render::utf8_to_font_text(std::format(
+            "{} {}, {} {}.{}", session.language == Language::german ? "Zug" : "Turn", date - kFirstStardate + 1,
+            session.language == Language::german ? "Sternzeit" : "stardate", date / 10, date % 10));
     }
     const save::Player& p = session.save->players[session.viewer];
     int colonies = 0;

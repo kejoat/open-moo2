@@ -136,8 +136,11 @@ struct NextPlayerArt {
 // question of a battle while the turn runs); any click or key closes it. Without a line it only hides the map.
 class HandOverScreen final : public Screen {
 public:
-    HandOverScreen(MultiplayerArt art, std::string ruler, std::uint8_t banner, std::string line)
+    // `follow`: what a key or click leads to; unset = the screen below.
+    HandOverScreen(MultiplayerArt art, std::string ruler, std::uint8_t banner, std::string line,
+                   std::function<Transition()> follow = {})
         : art_(std::move(art)),
+          follow_(std::move(follow)),
           ruler_(std::move(ruler)),
           line_(std::move(line)),
           banner_(banner),
@@ -148,8 +151,11 @@ public:
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
 
+    [[nodiscard]] const std::string& line() const noexcept { return line_; }
+
 private:
     MultiplayerArt art_;
+    std::function<Transition()> follow_;
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;

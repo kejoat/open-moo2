@@ -282,6 +282,9 @@ struct Session {
         run = {};
         news_events.clear();
         command_count = {};
+        if (program_mode.value_or(game_mode) == save::SidecarMode::modern) {
+            shown_star = -1;  // a star of another game
+        }
     }
     // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one
     // was. Unset in tests: `game_mode` is used as it stands.
@@ -320,7 +323,7 @@ struct Session {
     };
     FleetFilters fleet_filters{};
     // The star whose system a box or the leaders screen showed last (0x1919C6): LEADERS on the fleets screen opens on
-    // it.
+    // it. The Remake keeps it per human and forgets it with the game (#571), Classic as the original for all.
     std::int16_t shown_star = -1;
     // The star the player sent ships to last, for the key that sends others there (#296); one per human.
     std::optional<std::uint16_t> last_destination{};

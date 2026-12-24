@@ -561,6 +561,9 @@ void take_back(Session& session, const std::string& err, const BeforeTurn& befor
     OPENMOO2_LOG_ERROR("app", "{}", err);
     const bool ran = session.save != before.save;  // only something after the turn failed
     tell_turn_failed(session, err, ran);
+    if (session.seats) {
+        session.seats->before_turn.clear();  // nobody has fallen in it
+    }
     (void)run_after_turn(session, false);
     if (ran) {
         return;
@@ -630,8 +633,11 @@ public:
           name_(std::move(name)),
           before_(std::move(before)),
           worker_(std::move(worker)),
-          at_computer_(worker_->from_save() ? -1 : static_cast<int>(session.viewer)),  // after loading: anybody
-          private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {}
+          private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {
+        const auto here = human_at_computer(session);  // after loading: nobody, also when all are done (#570)
+        at_computer_ = here ? static_cast<int>(*here) : -1;
+        window_for(-1);
+    }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-battles"; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
@@ -642,6 +648,7 @@ public:
             if (auto call = call_human(human_of(worker_->question()))) {
                 return ui::Transition::push(std::move(call));
             }
+            window_for(human_of(worker_->question()));
             stop_run(session_, "a battle", "Run stopped at a battle.", "Durchlauf bei einem Kampf angehalten.");
             return question_screen();
         }
@@ -651,6 +658,7 @@ public:
             if (auto call = call_human(human_of(worker_->battle()))) {
                 return ui::Transition::push(std::move(call));
             }
+            window_for(human_of(worker_->battle()));
             if (auto screen = battle_screen()) {
                 return ui::Transition::push(std::move(screen));
             }
@@ -675,12 +683,21 @@ public:
             return next_map(session_, name_, err, true);
         }
         take_back(session_, err, before_, std::move(kept));
+        const bool again = private_seats_ && at_computer_ == static_cast<int>(session_.viewer);
         auto next = next_map(session_, name_, err, true);
-        if (private_seats_ && at_computer_ != static_cast<int>(session_.viewer) && next.next) {
+        if (private_seats_ && !again && next.next) {
             // Another human was called to the computer meanwhile, or a game was loaded: his map is not for everybody.
-            if (auto call = hand_over_screen(session_, session_.viewer, "It is your turn.", "Du bist am Zug.")) {
+            // He sits there from the click on.
+            if (auto call = hand_over_screen(session_, session_.viewer, "It is your turn.", "Du bist am Zug.",
+                                             [&session = session_] {
+                                                 sit_down_at_map(session);
+                                                 return ui::Transition::pop();
+                                             })) {
                 return ui::Transition::restart(std::move(next.next), std::move(call));
             }
+        }
+        if (private_seats_) {
+            sit_down_at_map(session_);
         }
         return next;
     }
@@ -726,12 +743,19 @@ private:
         };
         return human(a) == human(b) ? -1 : (human(a) ? a : b);
     }
+    // Tells the session whose eyes the window is for that opens now (human_at_computer).
+    void window_for(int empire) {
+        if (private_seats_ && session_.seats) {
+            session_.seats->window_for = empire;
+        }
+    }
     // The console that calls another human to the computer, once per change; null when he sits there already.
     std::unique_ptr<ui::Screen> call_human(int empire) {
         if (!private_seats_ || empire < 0 || empire == at_computer_) {
             return nullptr;
         }
         at_computer_ = empire;
+        window_for(-1);
         OPENMOO2_LOG_DEBUG("app", "hot seat: player {} is called to the computer", empire);
         backdrop_ = hand_over_screen(session_, -1);
         return hand_over_screen(session_, empire);
@@ -907,8 +931,8 @@ private:
     BeforeTurn before_;
     bool cannot_ask_ = false;  // the turn was given up
     std::shared_ptr<TurnWorker> worker_;
-    int at_computer_;     // the human who answered last
-    bool private_seats_;  // nothing of one human's game may be seen by another (Remake)
+    int at_computer_ = -1;  // the human who answered last, -1 = nobody has sat down
+    bool private_seats_;    // nothing of one human's game may be seen by another (Remake)
     std::unique_ptr<ui::Screen> backdrop_{};
     std::shared_ptr<ConfirmedAttacks> confirmed_ = std::make_shared<ConfirmedAttacks>();
 };
@@ -917,11 +941,13 @@ private:
 
 // turn_screen() and turn_button(): see turn_run.hpp.
 std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name) {
+    note_humans(session);
     BeforeTurn before{session.save, session.log, session.viewer};
     return std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::make_shared<TurnWorker>(session));
 }
 
 ui::Transition turn_button(Session& session, const std::string& name) {
+    note_humans(session);
     BeforeTurn before{session.save, session.log, session.viewer};
     auto worker = std::make_shared<TurnWorker>(session);
     if (worker->from_save()) {

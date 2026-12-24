@@ -7,9 +7,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -30,6 +32,8 @@ struct SeatView {
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     Session::FleetFilters fleet_filters{};
     std::optional<std::uint16_t> last_destination{};
+    std::int16_t shown_star = -1;              // Session::shown_star (#571)
+    std::uint8_t log_filter = kAllEventKinds;  // Session::log_filter
     std::shared_ptr<ui::DesignScreenMemory> design_memory = std::make_shared<ui::DesignScreenMemory>();
     MessageLog log{};           // his message log (#293): nobody else reads it
     bool fleets_noted = false;  // the fleets he knows at his colonies are taken (note_known_fleets)
@@ -38,14 +42,32 @@ struct SeatView {
 struct SeatMemory {
     sim::PerEmpire<SeatView> views{};
     std::optional<std::uint16_t> at_computer{};  // the human whose view is in the session now
-    std::string notice{};                        // for whoever comes next (a failed automatic save)
+    // While the turn runs: whom its open window speaks to, -1 = nobody alone (what everybody may see, a call to the
+    // computer, the main menu); none = no such window, `at_computer` counts.
+    std::optional<int> window_for{};
+    std::string notice{};  // for whoever comes next (a failed automatic save)
+    // Remake: the humans who lived when the turn began, and those of them it cost their empire, still to be told
+    // (#569).
+    std::vector<std::uint16_t> before_turn{};
+    std::vector<std::uint16_t> fallen{};
 };
 
 // The session's game is one of several humans at one computer.
 [[nodiscard]] bool hotseat_game(const Session& session);
 
+// Who sits at the computer now, the one answer for everything that shows a view of the game (#567): the human of a
+// game of one; with several the one who has sat down, or whom the turn's open window asks; none = nobody, so nothing of
+// any human may be shown (between two turns, after loading, while somebody is called). `Session::viewer` is no answer:
+// it still names the last one.
+[[nodiscard]] std::optional<std::uint16_t> human_at_computer(const Session& session);
+// The human of the map that already stands there (`Session::viewer`) has come to the computer.
+void sit_down_at_map(Session& session);
+// A turn begins: remembers who is still in the game, so that open_next_player() can tell the fallen.
+void note_humans(Session& session);
+
 // The screen between two turns. With one human left the game goes on as a game of one, as in the original: then this
-// is his map. When everybody is done (a save written before the turn) the turn runs at once.
+// is his map. When everybody is done (a save written before the turn) the turn runs at once. Remake: whom the turn cost
+// his empire is told first, and the last human is called when somebody else sits there (#569).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& session,
                                                                                   const std::string& name);
 
@@ -60,7 +82,8 @@ struct SeatMemory {
 // are missing. An `empire` of -1 gives the console alone, which stands behind what everybody may see.
 [[nodiscard]] std::unique_ptr<ui::Screen> hand_over_screen(
     Session& session, int empire, std::string_view english = "A battle needs your decision.",
-    std::string_view german = "Eine Schlacht braucht deine Entscheidung.");
+    std::string_view german = "Eine Schlacht braucht deine Entscheidung.",
+    std::function<ui::Transition()> follow = {});  // what comes instead of the screen below; unset = that one
 
 // The banners of those whose turn is over, for the map's upper frame.
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map);
