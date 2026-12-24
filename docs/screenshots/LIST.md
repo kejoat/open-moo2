@@ -30,18 +30,10 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q81-1.webp | 1280 columns wide: Today, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-2.webp | 1280 columns wide: 1: everything stays in its place, but one kind of heading, line and margin, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-3.webp | 1280 columns wide: 2: own ship from the left, target from the right in the same order, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-4.webp | 1280 columns wide: 3: one frame for each ship, with a line in the colour of its empire, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-5.webp | 1720 columns wide, for very wide windows: Today (drawn), for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-6.webp | 1720 columns wide, for very wide windows: 1: everything stays in its place, but one kind of heading, line and margin, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-7.webp | 1720 columns wide, for very wide windows: 2: own ship from the left, target from the right in the same order, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-8.webp | 1720 columns wide, for very wide windows: 3: one frame for each ship, with a line in the colour of its empire, for question Q81 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-9.webp | Proposal 3 with a damaged ship, 1280 columns: Today (real), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-10.webp | Proposal 3 with a damaged ship, 1280 columns: Proposal 3 (drawn), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-11.webp | Proposal 3 in German, 1280 columns: Today (real), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q81-12.webp | Proposal 3 in German, 1280 columns: Proposal 3 (drawn), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q84-1.webp | The closest view, the same place and moment: off (c), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q84-2.webp | The closest view, the same place and moment: light (a), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q84-3.webp | The closest view, the same place and moment: strong (b), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q81-21.webp | Your layout, from 640 to 1720 columns: The first arrangement that fits, at six widths, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
+| decisions/q81-22.webp | With the proposed tab SYSTEMS, and INITIATIVE as a tab: Your own systems as a tab, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
+| decisions/q81-23.webp | The headings, enlarged: Above white (proposed), below light blue-grey, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
+| decisions/q81-24.webp | Three sketches for the options: Sketches of the page, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |

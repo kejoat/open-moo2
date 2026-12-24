@@ -27,39 +27,35 @@
 			"id": "Q81",
 			"when": "later",
 			"issue": 1015,
-			"title": "Battle panel: which look shall it have?",
+			"title": "Battle panel: your own layout as drawings. Shall it be built like this?",
 			"asked": "2026-12-24",
-			"about": "You wanted to see all windows first and then decide on a nice look (Q76 shows each window enlarged). Three proposals, each as the whole panel in the same battle, today's look above them. Only the first picture is a real one of the program; the proposals are drawn, nothing is built. The panel ends at 1280 columns today, so the wider pictures are drawn, too, and a wider panel would be work of its own. What proposals 2 and 3 change besides: the values of the ship and of its crew stand together in one list \"Condition\", and at 1280 columns there is no room for special systems and \"still to move\" (Q76 asks how one reaches such windows). The original's small figures for drive, computer and shield generator would then only appear when something is damaged. In all proposals an empty weapon is wholly yellow; today its name is bright green, as if it could fire. Remake only; Classic keeps the original's panel.",
+			"about": "This is the layout that you described (Q76), drawn for seven widths of the window; it takes the place of the three proposals that stood here. Your ship stands at the far left, the target at the far right, everything between them are tiles with the original's blue headings; where there is little room, several share one tile as tabs. The panel takes the first of your arrangements that fits. Both sides grow in turn, first yours, then the target's, so a wider window never takes anything away. At 640 columns the panel is the original's. Everything but that one is drawn; nothing is built. Three things your lists leave open stand below, each with a proposal. Remake only; Classic keeps the original's panel.",
+			"points": [
+				{ "title": "Your own ship's systems", "rows": [{"label": "What is missing", "text": "The original always shows drive, shield, computer, structure, armour and the speed that is left. Your lists have no place for them on your own side."}, {"label": "Proposal", "text": "One more tab, SYSTEMS, on your side (second picture). The tab you opened last stays open."}] },
+				{ "title": "The letters on the blue", "rows": [{"label": "What is open", "text": "\"Each, Volley, Hits\" now stand on the blue plate, too."}, {"label": "Proposal", "text": "White letters (third picture, above). Below it a light blue-grey, which is harder to read."}] },
+				{ "title": "How it is set up in the options", "rows": [{"label": "What is open", "text": "You want it to be configurable, but did not know how that could look."}, {"label": "Proposal", "text": "The first of the three sketches: one line for each side with \"Automatic\" or one of your arrangements, and a switch for INITIATIVE. The third sketch, where every tile can be moved, can follow later if somebody misses it."}] }
+			],
 			"pictures": [
-				{ "title": "1280 columns wide", "note": "From above: today, 1, 2, 3. A click enlarges a picture.", "images": [
-					{ "file": "q81-1.webp", "label": "Today", "alt": "The panel of a battle as it is today", "width": 1280, "height": 130 },
-					{ "file": "q81-2.webp", "label": "1: everything stays in its place, but one kind of heading, line and margin", "alt": "The panel with even headings", "width": 1280, "height": 130 },
-					{ "file": "q81-3.webp", "label": "2: own ship from the left, target from the right in the same order", "alt": "The panel as a mirror of both ships", "width": 1280, "height": 130 },
-					{ "file": "q81-4.webp", "label": "3: one frame for each ship, with a line in the colour of its empire", "alt": "The panel with two large frames", "width": 1280, "height": 130 }
+				{ "title": "Your layout, from 640 to 1720 columns", "note": "From above: 640 (the original), 854, 960, 1148, 1280 and 1720 columns.", "images": [
+					{ "file": "q81-21.webp", "label": "The first arrangement that fits, at six widths", "alt": "The panel at six widths with tiles and tabs", "width": 1730, "height": 840 }
 				] },
-				{ "title": "1720 columns wide, for very wide windows", "note": "From above: today, 1, 2, 3. A click enlarges a picture.", "images": [
-					{ "file": "q81-5.webp", "label": "Today (drawn)", "alt": "The panel of a battle as it is today", "width": 1720, "height": 130 },
-					{ "file": "q81-6.webp", "label": "1: everything stays in its place, but one kind of heading, line and margin", "alt": "The panel with even headings", "width": 1720, "height": 130 },
-					{ "file": "q81-7.webp", "label": "2: own ship from the left, target from the right in the same order", "alt": "The panel as a mirror of both ships", "width": 1720, "height": 130 },
-					{ "file": "q81-8.webp", "label": "3: one frame for each ship, with a line in the colour of its empire", "alt": "The panel with two large frames", "width": 1720, "height": 130 }
+				{ "title": "With the proposed tab SYSTEMS, and INITIATIVE as a tab", "note": "At 854, 960, 1148, 1280 and 1720 columns; the new tab is open in each.", "images": [
+					{ "file": "q81-22.webp", "label": "Your own systems as a tab", "alt": "The panel at five widths with the tab for systems open", "width": 1730, "height": 700 }
 				] },
-				{ "title": "Proposal 3 with a damaged ship, 1280 columns", "note": "A damaged part stands in the line it matters for: orange when damaged, for example the drive with 7 of 20 at the speed; red when destroyed, here the shield generator. While everything is whole, nothing of it is there. The figures are from a battle that was really played.", "images": [
-					{ "file": "q81-9.webp", "label": "Today (real)", "alt": "The panel of today with a damaged ship", "width": 1280, "height": 130 },
-					{ "file": "q81-10.webp", "label": "Proposal 3 (drawn)", "alt": "The proposal with a damaged ship", "width": 1280, "height": 130 }
+				{ "title": "The headings, enlarged", "note": "", "images": [
+					{ "file": "q81-23.webp", "label": "Above white (proposed), below light blue-grey", "alt": "Headings with two kinds of letters", "width": 1014, "height": 504 }
 				] },
-				{ "title": "Proposal 3 in German, 1280 columns", "note": "The longer German words have room, too.", "images": [
-					{ "file": "q81-11.webp", "label": "Today (real)", "alt": "The panel of today in German", "width": 1280, "height": 130 },
-					{ "file": "q81-12.webp", "label": "Proposal 3 (drawn)", "alt": "The proposal in German", "width": 1280, "height": 130 }
+				{ "title": "Three sketches for the options", "note": "From left to right: simple (proposed), with ready-made sets, every tile by itself.", "images": [
+					{ "file": "q81-24.webp", "label": "Sketches of the page", "alt": "Three pages of options", "width": 1182, "height": 446 }
 				] }
 			],
 			"options": [
-				{ "key": "a", "name": "Proposal 3: one frame for each ship", "means": "Two calm blocks instead of seven to ten boxes: your ship on the left, the target on the right, buttons and small map between them. You see at once what belongs to whom." },
-				{ "key": "b", "name": "Proposal 2: a mirror, but every window keeps its own frame", "means": "Your ship from the left, the target from the right, in the same order. Good for comparing, closer to the original's boxes, but busier." },
-				{ "key": "c", "name": "Proposal 1: only make everything even", "means": "The smallest change. Every window stays where it is; headings, lines and margins become alike." },
-				{ "key": "d", "name": "As today", "means": "Nothing changes." }
+				{ "key": "a", "name": "Yes, build it like this, with the three proposals", "means": "Your layout with the tab SYSTEMS, white letters and the simple line in the options." },
+				{ "key": "b", "name": "Yes, but exactly my lists, without the tab SYSTEMS", "means": "The speed left and the other values of your own ship would then not be seen on a wide window." },
+				{ "key": "c", "name": "Change something first", "means": "Write in the note what should be different." }
 			],
 			"recommend": "a",
-			"why": "It is the calmest one and shows most clearly which values belong to your ship and which to the target; the parts of the original (pictures of the ships, buttons, metal) stay."
+			"why": "It is your layout, it fits every width, and nothing that the original shows gets lost."
 		}
 	],
 	"solved": [
