@@ -177,7 +177,8 @@ TEST_CASE("research box list: a repeatable field counts one completion more whil
 TEST_CASE("research box: the turns of a repeatable field are those of its real cost", "[sim][research]") {
     constexpr int kOffPoints = 0xAC;
     World w = start_world();
-    for (std::int32_t f = w.t.column_chain_start[0]; f != 0 && f < 75; f = w.t.field_next[static_cast<std::size_t>(f)]) {
+    for (std::int32_t f = w.t.column_chain_start[0]; f != 0 && f < 75;
+         f = w.t.field_next[static_cast<std::size_t>(f)]) {
         w.field_state(static_cast<std::size_t>(f), 3);
     }
     w.field_state(75, 2);
