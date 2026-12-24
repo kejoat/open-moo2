@@ -2,6 +2,28 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q66",
+			"when": "later",
+			"issue": 158,
+			"title": "Mods with pictures: what about reworked pictures of the game?",
+			"asked": "2026-12-24",
+			"about": "A mod may never contain files of the game; that is decided. An exact copy is easy to find, because every player has the original and the program can compare. But many mods of other games are made by painting over the original's pictures, and such a picture is still mostly the original's. The program can find that too: outline and drawing are the same, only the colours are others. Instead of the picture a mod could carry a recipe: 'take your own picture number 161, turn grey into red, lay this small piece over it'. Then only the author's own work is in the file, and the program makes the picture from the player's own copy. What no program can find: a picture that was enlarged or drawn anew after the original; the pages for authors forbid it. The pictures are drawn sketches; the grey ship is made up and stands for a picture of the game.",
+			"pictures": [
+				{ "title": "The same four cases under each choice", "note": "Drawn sketches; the grey ship is made up and stands for a picture of the game.", "images": [
+					{ "file": "q66-1.webp", "label": "A: refuse, and offer the recipe", "alt": "Sketch: own drawing is used, copy and repainted copy are refused, a recipe that paints the player's own picture red is used", "width": 640, "height": 480 },
+					{ "file": "q66-2.webp", "label": "B: refuse only exact copies", "alt": "Sketch: own drawing and repainted copy are used, only the exact copy is refused", "width": 640, "height": 480 },
+					{ "file": "q66-3.webp", "label": "C: refuse, without a recipe", "alt": "Sketch: only the own drawing is used, copy and repainted copy are refused", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Refuse, and offer the recipe", "means": "Reworked pictures of the game are refused, with a hint how to do it by a recipe. Authors can still change the game's look a little. Some days of work more, after the first mods with pictures." },
+				{ "key": "b", "name": "Refuse only exact copies", "means": "The least work, and authors can do what they know from other games. But then mods go round that consist mostly of the game's pictures, and our program shows them." },
+				{ "key": "c", "name": "Refuse, without a recipe", "means": "Only pictures that somebody has drawn himself. Safe and simple, but a red ship instead of a grey one is not possible without drawing it anew." }
+			],
+			"recommend": "a",
+			"why": "It keeps the game's pictures out of the files of others and still allows the small changes that players like most."
+		},
+		{
 			"id": "Q65",
 			"when": "later",
 			"issue": 158,
