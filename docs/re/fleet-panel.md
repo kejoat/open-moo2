@@ -63,6 +63,11 @@ transport, outpost, close; large order attack, colonise, engage, transport, outp
 open the planet choice and found with the first ship of the kind in the panel, marked or not ([`colonise-question.md`](colonise-question.md) "The fleet
 panel's buttons", *verified* 2026-12-19, #255); afterwards the panel of the remaining ships comes back with no ship marked, also after CLOSE.
 
+**A fleet that is only ordered** (*verified* 2026-12-24, #235): both routines (0x71DD8, 0x71F35) also take the star the fleet is ordered to, so the buttons light up for a
+star the empire controls while the fleet still stands elsewhere. A press only takes the marks off the ships. An outpost ship on its way through the
+portal always has the button: the invaders' home has no star record, the original reads the empty one behind the last star, and its zeros mean
+empire 0 and planet 0 (a gas giant or any body without a colony). Classic shows the buttons, the Remake does not.
+
 The other three (*verified* 2026-12-19, save bytes equal; #248):
 
 | Button | Lit when | Effect |
@@ -71,12 +76,9 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 | transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
 | attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
 
-Black areas (*verified* 2026-12-20, #235; 28 panel captures, 12 whole screens): before it draws the pictures the original blacks out the place
-of a button with the row above and the row below it, from 4 pixels in from the button's left edge for the button's width less 11 pixels (the
-pipe at the right edge and the last pixels before it show the map). So the map's stars do not show where a button picture is transparent: in its round corners.
-**The last of several buttons (CLOSE) is left out**: it has black only in the two rows its neighbour's area covers, its corners show the map, and at the
-lower edge rows 420 and 421 keep it. The only button of a panel (a foreign fleet, a fleet in transit) is blacked out. Nothing is cleared under the other pieces: the map shows through the
-transparent corners of the frame.
+Black area (*verified* 2026-12-24, #235, with six buttons; it also explains the 28 captures of 2026-12-20): before the pictures the original fills **one** rectangle
+(0x70602 small, 0x704A6 large): x from box + 6 to box + width - 6, y from box + 41 down to the first row below the first button, CLOSE, and never
+below row 421. It is the inside of a box with one button. So stars do not show through CLOSE, and the map shows in the round corners of every button below it.
 
 ## Texts and colours (*verified*)
 
@@ -136,8 +138,5 @@ by `MoveShips`. Check: the order case "reroute" (every byte of the ship records 
 
 ## Not done / open
 
-- The black between the buttons of a large box with six buttons (no capture).
-- The colonise and outpost buttons also look at the destination of an ordered fleet, so the outpost button shows for the extra star
-  (*verified* once); not reproduced.
 - The selected fleet's icon blinking on the map.
 - The relocation lines on the galaxy map (*static*, `0x85320`).

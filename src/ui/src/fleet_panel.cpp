@@ -341,23 +341,14 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
     const render::Rect box = layout.box;
     const bool large = layout.large;
     // The frame: the name piece, the grid piece cut to its height (the original sets a clip window for it) and the
-    // bottom piece. Nothing is cleared under them: the map shows through the pictures' transparent corners.
+    // bottom piece; the map shows through the pictures' transparent corners outside the black below.
     constexpr std::int32_t kTrackHeight = kPanelTrack;
     const render::Rect track{box.x + 193, box.y + 68, 8, kTrackHeight};  // of the scroll bar
-    if (large) {
-        surface.pixels().fill_rect(track, 0);  // black, the pictures leave it open
-    }
-    // The original blacks out the place of every button with the row above and the row below it before it draws the
-    // pictures: the map does not show where a picture is transparent. The area stops 8 pixels short of the button's
-    // width (verified with 33 captures: the pipe at the right edge and the last pixels before it show the map).
-    // The last of several buttons (CLOSE) is left out, so it has black only in the two rows its neighbour's area covers
-    // and keeps the last rows of the map window (verified; the cause is not known).
-    const std::size_t cleared = std::max<std::size_t>(layout.buttons.size(), 2) - 1;
-    for (std::size_t k = 0; k < std::min(cleared, layout.buttons.size()); ++k) {
-        const render::Rect b = layout.button(k);
-        const std::int32_t top = std::max(b.y - 2, kMapTop);
-        surface.pixels().fill_rect({b.x + 4, top, b.w - 11, b.y + b.h + 1 - top}, 0);
-    }
+    // Before the pictures the original blacks out the inside of a box with one button, CLOSE, and the row below it
+    // (0x70602, 0x704A6): the map shows round every further button (verified with six, 2026-12-24).
+    const std::int32_t inside = std::max(box.y + kPanelNameHeight + 6, kMapTop);
+    const std::int32_t below = std::min(layout.button(0).y + kPanelButtonHeight, kMapBottom);
+    surface.pixels().fill_rect({box.x + 6, inside, box.w - 11, below + 1 - inside}, 0);
     draw_sprite(surface, large ? art.name_large : art.name_small, {box.x, box.y});
     surface.set_clip({0, std::max(box.y + kPanelNameHeight, kMapTop), window.x2,
                       std::min(box.y + kPanelNameHeight + layout.grid_h - 1, kMapBottom)});
@@ -789,6 +780,10 @@ Transition FleetPanel::handle(const InputEvent& event) {
                     const bool outpost = layout_.buttons[k] == PanelButton::outpost;
                     if ((outpost || layout_.buttons[k] == PanelButton::colonize) && hooks_.settle) {
                         hover(std::nullopt);
+                        if (view_.star == sim::kNoStar) {  // only ordered there: the marks go, nothing else (Classic)
+                            clear_marks();
+                            return Transition::stay();
+                        }
                         return hooks_.settle(*this, outpost);  // the marks do not matter (verified)
                     }
                     hover(std::nullopt);
