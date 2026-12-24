@@ -11,6 +11,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <system_error>
 
 #include "game_inputs.hpp"
@@ -34,6 +35,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -522,6 +524,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!state) {
         return Unexpected<std::string>{std::format("new game: {}", state.error())};
     }
+    // The computer players' first ships are designed with the repairs chosen for this game, as all later ones (#976).
+    const auto design = std::make_unique<sim::DesignRules>(session.rules->design);
+    sim::apply_rule_fixes(*design, session.new_game_rule_options);
+    state->design = design.get();
     auto built = save::build_new_game_save(*state, "new game");
     if (!built) {
         return Unexpected<std::string>{built.error().message};
