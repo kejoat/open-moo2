@@ -1065,8 +1065,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.journal = session.sidecar ? session.sidecar->journal : std::vector<std::string>{};
     // A game from an original save, or a Remake save of before the log, starts with an empty log (#293).
     session.log = session.sidecar ? MessageLog::from_lines(session.sidecar->message_log,
-                                                           static_cast<std::size_t>(session.comforts.log_keep))
-                                  : MessageLog{static_cast<std::size_t>(session.comforts.log_keep)};
+                                                           message_limit(session, session.sidecar->message_log.size()))
+                                  : MessageLog{message_limit(session, 0)};
     restore_build_waits(session);
     restore_scouts(session);
     if (session.sidecar && !session.sidecar->windows.empty()) {

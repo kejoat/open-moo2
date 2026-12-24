@@ -5,6 +5,7 @@
 // windows after a turn tell, with kind, place and what would stop a run of turns. It is made from what those windows
 // already use (the turn's news, the records of the turn summary, the reports the sim tells with `next_*`) and only
 // reads: no rule, no random draw, no command, no change of the save, and what the viewer may not know never enters.
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -17,6 +18,10 @@
 #include "openmoo2/sim/turn_reports.hpp"
 
 namespace openmoo2::app {
+
+// How many messages a log with `has` of them may hold: the player's number. With the log switched off (always in
+// Classic) nobody has chosen one, so nothing that the save brought is lost (#989).
+[[nodiscard]] std::size_t message_limit(const Session& session, std::size_t has) noexcept;
 
 // The galaxy the viewer sees (the map's data); nullopt when the save cannot be read.
 [[nodiscard]] std::optional<sim::GalaxyView> session_galaxy_view(const Session& session);

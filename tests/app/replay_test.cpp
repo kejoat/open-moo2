@@ -16,6 +16,7 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/replay_screen.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -192,6 +193,57 @@ TEST_CASE("replay: nothing is recorded with the switch off or in Classic", "[app
     s.replay.catch_up(s);
     CHECK_FALSE(s.replay.recording());
     CHECK(s.replay.encode(s, save::SaveFile{}).empty());
+}
+
+TEST_CASE("replay: with the switch off a recording that the save brought goes on, unseen (#989)", "[app][replay]") {
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    app::Session s;
+    s.rules = load_rules();
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::modern;
+    s.replay.load(s, {});
+    REQUIRE(s.replay.recording());
+    const app::ReplayBytes brought = s.replay.encode(s, *s.save);
+    REQUIRE_FALSE(brought.empty());
+
+    s.comforts = ComfortFeatures::none();  // the same game in the Classic program
+    s.replay.load(s, brought);
+    REQUIRE(s.replay.recording());
+    CHECK(s.replay.encode(s, *s.save) == brought);
+    // Something happens in the game: the recording has it, and its end is the game as it is now.
+    save::SaveFile next = *s.save;
+    next.header.rng_seed += 1;
+    next.players[0].treasury_bc += 5;
+    s.save = std::make_shared<const save::SaveFile>(std::move(next));
+    s.replay.catch_up(s);
+    const auto kept = app::parse_replay(s.replay.encode(s, *s.save));
+    REQUIRE(kept.has_value());
+    CHECK(kept->record.entries.size() == 1);
+    CHECK(kept->end == app::replay_digest(app::replay_image(*s.save)));
+    // The job values as well (#1028): without them it could not be played again.
+    s.replay.jobs(s, {}, false, {});
+    const auto with_jobs = app::parse_replay(s.replay.encode(s, *s.save));
+    REQUIRE(with_jobs.has_value());
+    REQUIRE(with_jobs->record.entries.size() == 2);
+    CHECK(with_jobs->record.entries.back().kind == app::ReplayEntry::Kind::jobs);
+    // One that cannot be used begins no other.
+    for (const app::ReplayBytes& bytes : {app::ReplayBytes{}, app::ReplayBytes(100, 0xFF)}) {
+        s.replay.load(s, bytes);
+        CHECK_FALSE(s.replay.recording());
+    }
+}
+
+TEST_CASE("message log: only the player's own number cuts what a save brought (#989)", "[app][log]") {
+    app::Session s;
+    s.comforts = ComfortFeatures{};
+    s.comforts.log_keep = 300;
+    CHECK(app::message_limit(s, 1500) == 300);
+    CHECK(app::message_limit(s, 10) == 300);
+    s.comforts = ComfortFeatures::none();
+    CHECK(app::message_limit(s, 1500) == 1500);
+    CHECK(app::message_limit(s, 10) == static_cast<std::size_t>(kLogKeepDefault));
 }
 
 TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_DIR)", "[app][replay][data]") {

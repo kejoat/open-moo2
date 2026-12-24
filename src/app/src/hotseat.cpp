@@ -98,7 +98,7 @@ void show_view(Session& session, const SeatView& view) {
     }
     session.last_destination = view.last_destination;
     session.log = view.log;  // his own log; nothing of the human before stays
-    session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+    session.log.set_limit(message_limit(session, session.log.size()));
     session.idle_colony_shown.reset();
     session.command_count = {};  // the recount of the box belongs to the human who opened it
     session.pending_landing.reset();
@@ -607,10 +607,10 @@ void restore_seat_logs(Session& session) {
             current->push_back(line);
         }
     }
-    const auto limit = static_cast<std::size_t>(session.comforts.log_keep);
     if (!hotseat_game(session)) {
         if (marked && session.viewer < groups.size()) {  // the log of the human that is left
-            session.log = MessageLog::from_lines(groups[session.viewer], limit);
+            session.log =
+                MessageLog::from_lines(groups[session.viewer], message_limit(session, groups[session.viewer].size()));
         }
         return;
     }
@@ -618,7 +618,8 @@ void restore_seat_logs(Session& session) {
     for (std::size_t e = 0; e < seats.views.size(); ++e) {
         // A save with one log gives it to the human of the game.
         const bool legacy = !marked && e == session.viewer;
-        seats.views[e].log = MessageLog::from_lines(legacy ? unmarked : groups[e], limit);
+        const std::vector<std::string>& lines = legacy ? unmarked : groups[e];
+        seats.views[e].log = MessageLog::from_lines(lines, message_limit(session, lines.size()));
         seats.views[e].fleets_noted = false;
     }
 }

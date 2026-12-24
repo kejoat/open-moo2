@@ -13,6 +13,8 @@ is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 t
 While the game runs the map shows what the player who watches could see then. When the recording saw the end of the
 game, the view button goes through the empires and the whole map.
 
+With the switch off, and always in Classic, no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody could watch it again.
+
 The recording starts with a new game or with the first load of a save that has none. A recording of another program
 version, of other rules or of data in another language is refused with a sentence; when a turn gives another game than it did, the bar says at
 which stardate and with which value of the random state.
