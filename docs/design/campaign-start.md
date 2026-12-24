@@ -10,7 +10,7 @@ In short:
 - **One way to write every option:** a value, a list or a lowest and a highest number, `"ask"`, or nothing.
 - **One new condition, `chosen`,** asks for any of these options, the race above all. Ways, goals, texts and endings use it.
 - **The question is asked once,** at the start. A map says `"as_chosen"` where it wants the answer.
-- **A map with fixed stars leaves nothing open that would move them.** The race moves something too; one new word, `"homes": "fitted"`, takes care of it, and `home` says which empire sits at which home star (section 5).
+- **A map with fixed stars leaves nothing open that would move them.** Some races move something too (measured); the check wants a seed that fits all of them. `home` says which empire sits at which home star (section 5).
 - A file written before this loads and plays as it did, byte for byte.
 
 ## 1. The four forms
@@ -200,7 +200,7 @@ The numbers of the races are made up like everything else here.
   "nodes": [
     {
       "id": "first_map", "kind": "map", "title": "first.title",
-      "galaxy": { "source": "generated", "seed": 4711, "size": 1, "age": 1, "tech_level": 1, "homes": "fitted" },
+      "galaxy": { "source": "generated", "seed": 4711, "size": 1, "age": 1, "tech_level": 1 },
       "game": { "tactical_combat": "as_chosen", "random_events": false, "invaders": false },
       "empires": [
         { "id": "player", "control": "human", "home": "west" },
@@ -228,24 +228,36 @@ such a story fits into one file, too, as long as it stays within the limits ([`c
 
 ## 5. Fixed stars, and who sits where
 
-*Read in the code of 2026-12-24, not measured.* One seed gives the same stars and nebulae, the same planets and the same home stars, up to the step that makes the homes. That step reads the traits of the race at each home star, and from there on every
-draw may be another one: the planets near the homes, the monsters, the finds, the wormholes. Size, age, number of players, technology level and the galaxy options of the rules change everything. The three switches (battles by hand, events,
-invaders) do not go into it, and the difficulty is settled already (#958).
+**Measured 2026-12-24:** what does the race of an empire move in the galaxy of one seed? 728 starts of a small campaign of our own without a window, 60 seeds (36 small galaxies with two empires, 20 medium with three, 4 large with four), in each the player had
+10 to 12 of the 13 races one after the other, the computer players the others, average start, level *normal*, data of version 1.31 in English. Compared star by star: place, colour, planets, find, guard, monster ship, wormhole, nebula.
+
+| | Result |
+|---|---|
+| the same start twice | the same galaxy |
+| which stars are homes, the names of all other stars, the nebulae | the same for every race, always |
+| ten of the 13 races | change **nothing but their own home planet**, in each of the 10 to 60 galaxies they were tried in |
+| the race with a rich home | something else is different in 24 of 60 galaxies |
+| the race that needs no food | in 28 of 56 |
+| the race that lives in water | in 4 of 50 |
+| how much, when it happens | up to 18 stars: planets, finds, guards, wormholes; up to three stars stand somewhere else |
+| the race of a computer player | the same effect (36 starts, the same three races) |
+| galaxies that are the same for **all** races tried in them, but for the home planets | 20 of 60 |
+
+*Why (read in the code):* these three traits make the generator draw once more, or leave out a draw, while it makes the homes, and everything after that gets other numbers. *Hypotheses, not measured:* an own race with a poor home does the same as one with a rich home;
+an advanced start depends on the races more strongly, because each empire settles planets by its own taste; other versions of the data behave alike. Size, age, number of players, technology level and the galaxy options of the rules change
+everything; the three switches (battles by hand, events, invaders) do not go into it, and the difficulty is settled already (#958).
 
 So for a map with a seed of its own:
 
 1. `size`, `age`, `players`, `tech_level` and `others` must be values. `"as_chosen"` is refused: *"the map first_map has fixed stars (seed 4711), so its size cannot be chosen: write a number, or \"seed\": \"random\""*.
    Rules that change the galaxy cannot be opened while such a map exists.
-2. **`"homes": "fitted"`** in `galaxy` (new): the galaxy is drawn as if a race without any pick sat at every home star, and only then each home planet is made fit for the race that is there (climate, size, minerals, gravity, a find). So no race moves a
-   star, a guard or a find: the map is the same for everybody, one fingerprint is enough, and goals mean the same places. Left out: as today, so maps that exist keep their galaxy. **The check demands it** when more than one race can come to a map
-   with fixed stars. It follows what was done for the difficulty (#958).
+2. **The seed has to fit every race that can come to the map.** Nothing new is written for it. The tool, and the start for the race that was chosen, make the galaxy and compare it, without the home planets, with the fingerprint in the file; the tool does it for every
+   race that can be chosen, for own races once for each mix of the traits that matter (rich or poor home, no food, water). *"with the seed 4711 race 8 gets another galaxy than race 5: 6 stars are different. Take another seed."* The tool that finds maps (step 10
+   of [`campaign-next.md`](campaign-next.md)) offers only seeds that fit. New is only a fingerprint that leaves out the home planets.
 3. **`"home": "place"`** of an empire (new), also of the player: it sits at this place, which must be one of the home stars of the galaxy. Without it the generator says who sits where, and the player always gets the first home. With it, two files of a
-   series, or two maps of one file, show the same stars from different homes. It needs `"homes": "fitted"`.
-4. `"homes": "fitted"` does not go with the advanced start (`tech_level` 2): there each empire settles planets by the taste of its race before the monsters are placed. Refused with a sentence; colonies can be given with `at_start`.
+   series, or two maps of one file, show the same stars from different homes. *Hypothesis:* the galaxy stays the same, because the homes are made star by star and not empire by empire; rule 2 finds out if it does not.
+4. **The number of empires is the same wherever the same stars are wanted.** It changes the galaxy, so files of a series that share a star map have equally many empires. That is the simple rule; section 9 has a proposal for more.
 5. With `"seed": "random"` nothing of this counts, and no goal may name a star, as today.
-
-*To be measured first when it is built:* that all 13 races and three own ones, at each home star in turn, give the same stars, guards and finds with `fitted`, on ten seeds of each size. If a later step still differs, a map gets one fingerprint for each race
-instead, and the author finds a seed that fits all of them; the fields stay the same.
 
 ## 6. The windows
 
@@ -272,7 +284,7 @@ All of them before the first start, by the reader, with file, line and value. "E
 | an empire has the race the player may take, without `instead`; or `instead` can be taken as well | *line 28: the player may be race 9 himself; write what the rival is then: "instead"* |
 | a condition asks for a race nobody can choose | warning: *line 44: race 11 cannot be chosen, this is never true* |
 | **every combination gives a galaxy**: the fewest players fit into every size allowed, with the rules that may be open; the empires of the list are not more than the fewest players | *13 players do not fit into a galaxy of size 0, which can be chosen (line 11)* |
-| fixed stars, section 5: something open that moves them; several races without `fitted`; a `home` that is no home star, or two empires at one | as there; *the place middle is star 12, which is no home star; the home stars of this galaxy are 3 and 9* (seen when the galaxy is made, by the tool and at the start) |
+| fixed stars, section 5: something open that moves them; a seed that does not fit every race; a `home` that is no home star, or two empires at one | as there; *the place middle is star 12, which is no home star; the home stars of this galaxy are 3 and 9* (seen when the galaxy is made, by the tool and at the start) |
 | an own race with nothing left to choose, or without any government | *line 7: with 0 picks and nothing to give back only the race without any pick is left* (a warning); *line 7: all four governments are closed* |
 
 **How the ways are checked.** The chart is walked once for each race. Conditions on race and picks are decided, everything else counts as possible; for an own race a condition on a pick counts as possible too, unless the pick is closed. 14 walks over at most
@@ -299,8 +311,9 @@ endings by condition), or both are built together.
 1. **One word `chosen`** for all options, instead of a condition for each: shorter to learn, but its sentence in the goals window has to be built for each option.
 2. **Asked once** (section 2). The brief left it open whether a later map may ask again.
 3. **An own race is not the race of its picture** (section 3). A story for race 5 therefore does not open for an own race with that picture, unless the author writes `"own"`.
-4. **`fitted` homes and `home`** (section 5): the only place where this step reaches into the making of a new game. Without them every people of a series would need star maps of its own.
-5. **Another number of empires on the same stars is not solved.** The number of players changes the stars, so two files of a series can share a star map only with equally many empires. *Proposal:* `"empty_homes": 1` in `galaxy`: so many home
+4. **`home`** (section 5) is the only place where this step reaches into the making of a new game. An earlier version of this page had a word that made the stars independent of the races; the measurement showed that a fitting seed does the same without it. If later no seed can be found
+   that fits all races and all wishes, the idea is there: draw the galaxy as if no race had any pick, then make each home planet fit.
+5. **Another number of empires on the same stars is open.** The simple rule stands in section 5: equally many empires. *Proposal for more, if somebody needs it:* `"empty_homes": 1` in `galaxy`: so many home
    stars more are drawn than there are empires, and stay good planets without a colony. It reaches a little further into the making of a new game, so it belongs to step 10 of [`campaign-next.md`](campaign-next.md) and is not needed for this step.
 6. **The name of an own race:** the program does not keep the name typed in that window today (read in the code), so `{player_race}` could only say the name of the picture's race. It has to be kept in the run, or the texts of an author read wrongly.
 7. Not on this page, because nothing has asked for it: several people in one campaign; a race that is chosen anew in the middle; the galaxy page of the rules window as an option of its own (it is opened with the rules).
