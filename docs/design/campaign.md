@@ -500,6 +500,10 @@ can.
 - **`fleet_strength`** waits (section 4); **`owns_star`** has a rule of its own that does not depend on who looks.
 - **The game's own victories** are asked and taken back every turn. An accepted ruling of the council is forgotten then,
   or it would end every later turn again.
+- **A map with a fixed seed is the same on every level** (#958): the game draws stronger races and more monsters on its two highest
+  levels, which makes another galaxy from the same seed. So races and galaxy are drawn for the level `normal` stands for, and the
+  chosen level decides the rest (production, money and temper of the computer players). A map with `"seed": "random"` keeps the
+  original's draws. The fingerprint is therefore one for all levels, taken on any of them.
 - **Loss of money** stops at 0; an empire in debt loses nothing more. **An event's `end_map`** counts before goals and
   failures of the same turn.
 - **No hall of fame** for a campaign; the campaign's own best list is step 12. "Play on" after a victory and the change of the
