@@ -450,8 +450,8 @@ save with edited ships shows new numbers on the panel from then on: eight captur
    in** (font 2 of the research points; the small font while a field has to be chosen). Numbers in font 2, green: 0, the chosen number and the most, centred at x 207,
    320, 432. The marker is five columns wide and stands at x 212 + number x 207 / most, y 290 to 301; a click in the field x 212 to 418, y 286 to 298 gives
    (x - 212) x (most + 1) / 207, at most `most` (0x1156e2; *verified* 2026-12-23 with 20 clicks, 20 and 40 freighters, #235). Arrows (entries 74, 75) at (190, 291) and (431, 291): one less, one more. CANCEL (76, also Escape) at (190, 311), ACCEPT (77, no key) at
-   (383, 311). **The keys are the wrong way round**: `+` takes one away, `-` adds one (same option). Help record 660. A drag with the button held follows the pointer (*hypothesis*: read in the
-   code of the slider field, not tried).
+   (383, 311). **The keys are the wrong way round**: `+` takes one away, `-` adds one (same option). Help record 660. A drag with the button held follows the pointer, and off the field the number
+   stays (*verified* 2026-12-24: pressed at x 230, moved to 330: 11 of 20, then down to y 400: still 11).
 3. ACCEPT: when the freighters would be used up, or not more than the surplus (+0x38) is left, the question box H 238 (surplus, word, number, word; words H 240 for one,
    H 241) comes first, even for the number 0. After YES the notice box H 239; when it closes, the freighters (+0x36) are gone and the empire is recalculated. Nothing is paid back.
 

@@ -66,7 +66,7 @@ Headless 1.31 English, instance 47, X screen grabs with times; all 49 pictures e
 - The menu appears without a fade, with the painting (entry 1) and without the monitor. Then the monitor moves in from the right edge: **frames 0 to 48 of entry 0,
   one per tick of the PC's timer (54.9 ms)**; 48 changes took 2.66 s. The next tick shows the finished menu (entry 2, equal to frame 49) with the state of
   the buttons, the version text and the help areas. The 1.8 s before the credits count from there.
-- **Once per run of the program**, at the first menu: not after the options, the load list or the hall of fame (*verified*), nor after a game (*static*: the flag
+- **Once per run of the program**, at the first menu: not after the options, the load list or the hall of fame (*verified*), nor after a game (*verified* 2026-12-24: new game out of a running one, cancel; the flag 0x192005
   is set only at program start). It also comes with `/skipintro` (*static*).
 - **Skipped** by the space bar, Escape or a mouse click anywhere (*verified*; a very short click was missed once); the finished menu then shows at once. The letters
   C, L, M, H and Q skip it and do what their button does (*verified*, L, M, H and a C with the button closed again 2026-12-24; Q *static*). **N and X do nothing** (*verified*); in N's place the code asks for S (*verified*), which only
@@ -113,7 +113,8 @@ choices use that range with whatever part is loaded: the part of the shown age p
   help box ([`help-areas.md`](help-areas.md); verified for difficulty, players, age). A left click on a switch (its picture rectangle) toggles it. Nothing else reacts.
 - **Written when:** the settings block changes **at accept** (verified: toggling a switch or clicking a picture does not touch
   the block before accept). Cancel writes nothing. The screen opens with the values of the block, so with those accepted last, also after Escape in the race
-  list or a cancel (*verified* 2026-12-24: difficulty, size and tactical combat changed, cancelled: the old values; accepted, Escape, cancel, new game: the new ones).
+  list or a cancel (*verified* 2026-12-24: difficulty, size and tactical combat changed, cancelled: the old values; accepted, Escape, cancel, new game: the new ones). The block
+  goes into `MOX.SET`, so the choice also outlives the program (*verified*, second start). The page has no hot key for ACCEPT (A tried).
 - **Animation:** none (checked 2026-12-15: 5 s at every difficulty value and 40 s at one: the picture never changes; the
   earlier note of two alternating poses was not reproduced).
 - The age byte maps 0 = mineral rich, 1 = average, 2 = organic rich (verified by two reads), which the generator takes as
@@ -130,8 +131,8 @@ description lines.
   y = 90 + 48 * (n mod 7); 123 x 45, two frames (the highlight, which only changes the text colour, is a **delta** over frame
   0). Buttons 0..12 are the 13 premade races in the data's order (alphabetical by race name), button 13 is the custom race.
 - **Highlight:** the button the pointer **entered last** is highlighted and its portrait shown; moving the pointer off the
-  buttons keeps it (verified by a path through other buttons). *Hypothesis:* the first highlight of a fresh game is button 6
-  (seen twice after fresh starts; another capture of an earlier session showed 3).
+  buttons keeps it (verified by a path through other buttons). **At first button 3** is lit, unless the pointer already stands on another one, which it often does after the click on ACCEPT
+  (*verified* 2026-12-24: clicked at (475, 403), between two buttons: 3; at (500, 403): 13).
 - **Choosing:** one click on a button (verified with the click helper = press and release) selects the race and opens the ruler
   name screen at once. The custom button opens the picture choice and the custom race screen (below).
 - **Description lines** (issue #144, made; pixel equal for all 13 premade races, 2026-12-15): under the portrait, font 2 with a
@@ -199,8 +200,7 @@ picks. Stat groups and the government are choices of one: a click on another opt
 everything back and sets the dictatorship (picks 10, score 200 %). Pairs drop each other: rich / poor home, free-research /
 random-research, machine-body / rock-eater, diplomacy-malus / -bonus (verified); low / heavy gravity (verified on the screen of the
 next section but one). A second click on a taken stat option or ability drops
-it (stat: *hypothesis*, abilities verified). **Accept checks and the rest** (issue #171, verified 2026-12-16): see "Custom race: checks, name and keys" below. **Not examined:** what the
-accept button writes into the settings block (no memory check). The two buttons have a pressed picture (frame 1), the options none
+it (*verified*, a stat option 2026-12-24 with two options). **Accept checks and the rest** (issue #171, verified 2026-12-16): see "Custom race: checks, name and keys" below. The accept button writes the picks into the player's record, not into the settings block (0x5AE38, *static*). The two buttons have a pressed picture (frame 1), the options none
 (*verified* 2026-12-23).
 **Click areas** (*verified* 2026-12-19, read from the field table in memory): 10 rows from the box's top, from the box's left edge to
 x 204 / 392 / 594, so there are gaps between the rows. The screen redraws only after the next
@@ -240,7 +240,8 @@ The lights chase round the frame; the step of a capture is found by trying all s
 appended; there is no select-all); a click anywhere else ends editing (typed keys then do nothing). A character is added while the
 count is below 14 and the advance sum **including the new character** is at most **152** pixels (verified: ten of the widest letter fit,
 nine of them plus five narrow letters fit; 14 narrow letters fit, a 15th does not). Backspace deletes. **Keys when the field is not being
-edited:** `C` clears (like the clear button), `A` accepts (with the same checks); others were not tried.
+edited:** `C` clears (like the clear button), `A` accepts (with the same checks), Escape goes back to the race selection; the other letters, the digits and Enter do nothing
+(*verified* 2026-12-24, every key pressed once).
 
 **What the name is for** (*verified* 2026-12-24, English 1.31, headless, six new games): on accept the name goes into the empire's record (+0x15, 15 bytes with the
 end mark) and into `LASTRACE.RAC` at 0x20, exactly as it stands in the field: left as shown it is the picture's race, an **empty** name stays empty,
@@ -307,15 +308,16 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
 - **Texts.** Title = message 26 of the message archive `KENTEXT1.LBX` (entry `6 * 26 + language`), font 4, drawn at
   `x = 320 - width / 2` (the advance sum incl. the spacing after the last glyph), y 147; colour slots 0, 1, 2 = the nearest
   screen colours of the dialog colours 10, 26 and 20. Name: font 3 at **(221, 186)**, slot 0 = the nearest colour of the 6-bit
-  colour (1, 0, 0), slot 1 = the nearest of dialog colour 20. Cursor: an 8 x 1 line at `(221 + width, 196)` in that colour, blinking;
-  the period was not measured (the remake assumes half a second on and off).
+  colour (1, 0, 0), slot 1 = the nearest of dialog colour 20. Cursor: an 8 x 1 line at `(221 + width, 196)` in that colour, blinking
+  at the speed of the computer, so without a period of its own ([`animation-speeds.md`](animation-speeds.md); the remake: half a second on and off).
 - **Input.** The field opens with the race's default ruler name (below). A key adds a character while the **text width before it
   is below 103 pixels** (font 3 advance sum; verified at the boundary: a text of width 102 took one more character, 103 did not;
-  so about 14 characters of average width, 7 of the widest). Backspace deletes the last character. **Enter accepts, also with an
-  empty name.** A click on the accept button accepts when the mouse button is let go on it; let go outside it does nothing. Escape does
+  so about 14 characters of average width, 7 of the widest). Backspace deletes the last character. **Enter accepts; an empty
+  field then means the proposed name** (0x5D2BB, *verified* 2026-12-24 in the player record). **A click beside the field ends the typing** (also a press on the button let go beside it): letters and
+  Enter do nothing any more, a click on the field then takes the name at once, and so do the button and Escape (0x91F14, *verified* 2026-12-24; the home star's prompt is the same routine). A click on the accept button accepts when the mouse button is let go on it; let go outside it does nothing. Escape does
   nothing. The remake takes letters (shift = upper case), digits and the space; other characters were not examined.
 - **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k). Four fresh starts
-  gave k = 1, 7, 5 and 6 for different races: *hypothesis:* drawn at random from the eight (the remake draws with the seed).
+  gave k = 1, 7, 5 and 6 for different races, and the program draws `rnd(8)` with the game's generator when the box opens (0x5D2BB, *static*; the remake draws with the seed).
 - **Banner colour screen.** Draw order: the background; `RACESEL.LBX` 32 (534 x 341, with a colour part for 128..255) at **(55, 67)**;
   the eight banners = the race's emblem in 8 colours, `RACESEL.LBX` entry `34 + 8 * race + colour` (13 races x 8 = 104 pictures),
   top-left corners x 96 / 220 / 344 / 467, y 145 (colours 0..3: red, yellow, green, grey) and y 281 (colours 4..7: blue, brown,
@@ -358,7 +360,7 @@ The prompt is the ruler name dialog's pictures drawn over the galaxy map at a di
 hole animation and fleet blinking) **stands still** while it is open, and the star's own label on the map does **not** change while
 typing (it keeps the race's home name until accept).
 
-- **Layout** (draw order: the map, then): `INBOX.LBX` 0 (288 x 151) at **(131, 146)**, `INBOX.LBX` 1 (the accept button, frame 0 only) at
+- **Layout** (draw order: the map, then): `INBOX.LBX` 0 (288 x 151) at **(131, 146)**, `INBOX.LBX` 1 (the accept button; frame 1, lit, while it is held: *verified* 2026-12-24) at
   **(227, 246)**; the dialog pictures need no remapping on the map's screen palette (its colours 1..31 already are the dialog's grey ramp;
   a nearest-colour search maps every colour to itself); the title = H string 257 (`HESTRNGS.LBX` entry 0, our language's
   number), font 4, centred at x 274 (the advance sum including the last spacing, integer division), y 168; the field text font 3 at
@@ -375,8 +377,7 @@ typing (it keeps the race's home name until accept).
 - **Enter, Escape, empty name (verified 2026-12-16, issue #181, original 1.31 English, headless):** Enter (or the accept button) with a
   name closes the prompt and renames the label. Enter with an **empty name or one of spaces only** (three Backspaces, two spaces,
   Enter) closes the prompt and the home star **keeps its old name** (label unchanged). **Escape** closes the prompt without renaming
-  (a typed character is discarded). The remake does the same (`HomeStarPromptScreen`, unit test). *Not examined:* a click outside the
-  dialog, the pressed look of the button.
+  (a typed character is discarded). The remake does the same (`HomeStarPromptScreen`, unit test). A click outside the dialog: see "Ruler name dialog".
 
 ## Starting the galaxy
 
@@ -421,13 +422,8 @@ pressed; difficulty 4 + huge + organic rich + 8 players + pre-warp + tactical on
 **Added 2026-12-16 (issue #171, 1.31 English, pixel equal, 0 differ; pointer, panel readouts and black holes ignored):** the home star
 prompt over both start maps (seeds as above; the field shows the race's home name, with and without the cursor), the options screen
 fading out at levels 0, 1, 3, 6, 9 and 10 (the CANCEL button's hover highlight ignored) and the race selection fading in (levels 2, 6, 10,
-without the portrait). Not compared with a capture: the warning box on the custom race screen (its pictures and text are the planets
-list's box, verified there) and the name field's click area (the remake uses the name bar picture, *hypothesis*).
+without the portrait). The warning boxes were compared on 2026-12-20 (#284, above); the name field's click area is 151 x 15 at (248, 15) ([`input-fields.md`](input-fields.md)).
 
 ## Open points
 
-- The race selection's first highlight of a fresh game (the highlight follows the pointer's route: the capture after the fade-in showed
-  button 3), what enables continue / load game, whether the options screen keeps its last values between games
-  (and in which file), whether the roll restarts after returning to the menu, the
-  fade for the very first appearance of the menu after the intro, keyboard use of the other new-game screens (hot keys exist: `C`, `A`
-  on the custom race screen).
+- The fade for the very first appearance of the menu after the intro.

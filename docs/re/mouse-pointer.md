@@ -9,7 +9,7 @@ Code: `src/ui/pointer.*`, `ui::Screen::pointer_cursor`, app main loop. Format of
 
 - **The game never uses the DOS mouse driver's own cursor.** It reads the mouse position from the driver and draws one
   of the 20 images itself. The images come from the palette entry the current screen loaded (`palette_load` keeps a
-  pointer to entry + 0x400), so every screen's pointer uses that screen's palette indices (*static*).
+  pointer to entry + 0x400), so every screen's pointer uses that screen's palette indices (*verified* with the pictures of the main menu and the map, below).
 - **Position and hot spot (verified):** the image's top-left pixel sits on the mouse position; there is no hot-spot
   offset for any of the 20 images. The galaxy map with the mouse at (98, 374): all 576 pixels of the 24 x 24 box equal
   "image 0 through palette 0 where the image index is not 0, the frame behind it elsewhere".
@@ -51,21 +51,32 @@ State variables (data object, own names; DOSBox linear = VA + 0x21E000 on 1.31 E
 | 0x174f82 | 1: whole screen | race selection (0x5d03c) |
 | 0x174f0c | **20 (blank image)**: whole screen | ship design (0x6b9b2), colony screen (0xc097a, 0xc0abc): pointer hidden |
 | 0x174f4a, 0x178164, 0x178178, 0x178cb0, 0x178e62, 0x178ea8, 0x178ebc, 0x17a8c0, 0x17c49a, 0x17c522 | 0: whole screen (or empty) | start-up and intro sequences, clip playback, turn end, text-only moments; the start-up default |
-| 0x179fe8, 0x17a018, 0x17a048 | 2 whole screen; 17 / 18 / 16 in one box (15,52)-(319,233); 17 or 1 in (447,383)-(517,405); 1 in (345,428)-(625,458) | one dialog family (callers 0x73980-0x75180) |
-| 0x17a175 | 6 in (22,22)-(526,420) (the galaxy map window), 1 on the frame strips around it | a galaxy-map mode (caller 0x86188) |
-| 0x17a1b1 | 2 whole screen, 18 in the map window | a galaxy-map mode (caller 0x825a8) |
-| 0x17a208 | 18 whole screen, 1 on the frame strips | a galaxy-map mode (caller 0x8ab6d) |
-| 0x17a28c | 19: whole screen | two text-entry style dialogs (callers 0x92d72-0x94c1d) |
+| 0x179fe8, 0x17a018, 0x17a048 | 2 whole screen; 17 / 18 / 16 in one box (15,52)-(319,233); 17 or 1 in (447,383)-(517,405); 1 in (345,428)-(625,458) | the fleets screen while RELOCATE asks for the start, the goal, and F5 for the goal of all (callers 0x73980-0x75180) |
+| 0x17a175 | 6 in (22,22)-(526,420) (the galaxy map window), 1 on the frame strips around it | the map while a zoom is chosen (caller 0x86188) |
+| 0x17a1b1 | 2 whole screen, 18 in the map window | the map while F4 asks for the new goal (caller 0x825a8) |
+| 0x17a208 | 18 whole screen, 1 on the frame strips | the map while F9 measures (caller 0x8ab6d) |
+| 0x17a28c | 19: whole screen | the leaders screen while a leader is to be picked (callers 0x92d72-0x94c1d) |
 | 0x17a765 | 18 in (199,324)-(465,472), 16 in (476,10)-(632,306) and (10,10)-(188,471), 1 elsewhere | build screen with a picked queue slot (0xb1458): set, but the captures show the normal pointer (*verified* 2026-12-19, #253) |
 | 0x17a795, 0x17a7a1 | 16 / 17 whole screen | build screen (0xb2542): 16 in the REPEAT BUILD mode, 17 in the DESIGN mode (*verified* 2026-12-19, #253) |
 | 0x17caf4 | 1 (a 1-pixel box) | the built-in fallback pointer of the start-up code |
 
-What the numbers mean (*hypothesis*, from the pictures of palette 0; all palettes carry the same 20 shapes in their own
-colours, except that palettes 0 and 4 are identical): number 1 = the normal pointer (a small spacecraft-like arrow),
-2 = prohibition sign (red circle), 3 = wait clock, 4 = a spacecraft arrow, 5 = orange arrow, 6 = blank, 7..10 = four
-more clock hands, 11 = small square, 12 = large square, 13 = crosshair, 14..19 = six pictures with a short question
-text (which ship / insert what / what / from / to / who), 20 = blank. The question-text images are probably used while
-a dialog waits for a pick (a ship, an item, a source and a target, a person).
+**What the numbers mean** (*file*: the 13 palette entries drawn side by side, 2026-12-24; the uses: the tables above and, where named, *verified* in the running game). The entries do **not** all carry the same
+shapes: palettes 0, 4, 5, 11 and 12 do, the others differ in some images, and palette 3 (battles) is another set.
+
+| Number | Palettes 0, 4, 5, 11, 12 | Used |
+|---|---|---|
+| 1 | the normal pointer | nearly everywhere (*verified*) |
+| 2 | a red "no" sign | outside the map while a star is asked for: F4 on the map, RELOCATE on the fleets screen (*verified* 2026-12-24) |
+| 6 | empty | **over the map while a zoom is chosen: there is no pointer then**, only the frame; over the panel it is 1 (*verified* 2026-12-24) |
+| 7 .. 10 | a clock with four hands | one after the other, four steps each, while a save is read or written and while the turn runs (0x8F855, *static*) |
+| 16 | a question (what); in palette 8 "all to" | REPEAT BUILD (*verified* 2026-12-19); F5 on the fleets screen (*verified* 2026-12-24) |
+| 17, 18 | from, to; 17 in palettes 1, 9 and 10: which ship | F9 on the map and RELOCATE (17 *verified* 2026-12-24, 18 with F4 and F9 2026-12-19); 17 also DESIGN in the build screen (*verified* 2026-12-19) |
+| 19 | a question (who) | the leaders screen while a leader is to be picked (*verified*, [`leaders-screen.md`](leaders-screen.md)) |
+| 20 | empty | ship design and colony screen while something else hangs at the pointer |
+| 3, 4, 5, 11 .. 15 | clock face, two arrows, two squares, crosshair, two questions | in no table of these screens |
+
+In palette 3 the numbers are the battle's: 3 a marine (boarding), 4 .. 11 the way a ship would turn to a cell it can reach (its facing of 16 / 2 + 4), 12 a target, 13 and 14 the scanner over a ship and over nothing, 2 a cell out
+of reach, 15 .. 18 the clock (0x46F42, *static* here; the pictures of battles: [`tactical-combat-screen.md`](tactical-combat-screen.md)). Palette 2 has only 1 and, as 2, the question "who".
 
 ## Verified in the running original (2026-12-15, headless instance, English 1.31)
 
@@ -75,8 +86,7 @@ a dialog waits for a pick (a ship, an item, a source and a target, a person).
 | galaxy map (palette 0), planet list, star popup | number 1 everywhere | one whole-screen record |
 | galaxy map, mouse at (98,374), (626,463) | top-left on the mouse, clipped at the edge | pixel comparison with the palette image |
 
-All other numbers are *static / hypothesis*: they need the matching mode in the running game (fleet orders, ship design
-...) and are checked when those screens are built.
+The other numbers: table "What the numbers mean".
 
 ## The remake
 
