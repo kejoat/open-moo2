@@ -76,3 +76,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q72-1.webp | What the others see while Ben is missing: A: a time that was agreed, for question Q72 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q72-2.webp | What the others see while Ben is missing: B: always wait, for question Q72 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q72-3.webp | What the others see while Ben is missing: C: the computer at once, for question Q72 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q73-1.webp | Ben proposes peace: A: a letter, for question Q73 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q73-2.webp | Ben proposes peace: B: the room for both, for question Q73 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q73-3.webp | Ben proposes peace: C: no talks, for question Q73 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

@@ -2,6 +2,28 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q73",
+			"when": "later",
+			"issue": 23,
+			"title": "Network play: how do two people talk about peace, trade and exchange?",
+			"asked": "2026-12-24",
+			"about": "With several people at one computer both sit in front of the same picture: one proposes, the picture changes sides, the other one answers. Over the network the other one is at his own computer, perhaps in the middle of his own orders, or not there at all. You decided that games with turns at different times and live games are both made, so the way of talking should fit both. Talks with computer players stay as they are in every choice.",
+			"pictures": [
+				{ "title": "Ben proposes peace", "note": "Drawn sketches, not from the program.", "images": [
+					{ "file": "q73-1.webp", "label": "A: a letter", "alt": "Sketch: a letter over the map with accept, reject and later", "width": 640, "height": 340 },
+					{ "file": "q73-2.webp", "label": "B: the room for both", "alt": "Sketch: two screens side by side, one waits, the other one has the answers", "width": 640, "height": 340 },
+					{ "file": "q73-3.webp", "label": "C: no talks", "alt": "Sketch: list of empires, the button audience is dark for a human", "width": 640, "height": 340 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "A letter that he answers when he has time", "means": "The proposal waits on his screen until the end of the next turn. He accepts, rejects, asks for something else, or leaves it for later. No answer counts as a no. Nobody is interrupted, and it works when he is not there." },
+				{ "key": "b", "name": "The room of the audience for both at once", "means": "As at one computer, with the pictures of the room. He is taken away from his map until he has answered, and when he is not there, nobody can talk to him. In a game with turns at different times it practically never happens." },
+				{ "key": "c", "name": "No talks in the game", "means": "People agree in a chat outside of the game. Then there is no peace treaty, no trade and no exchange between them, because the game does not know about it." }
+			],
+			"recommend": "a",
+			"why": "It is the only one that fits both kinds of games, and nobody can hold up another one with proposals. The room of the audience can still be shown when the letter is opened."
+		},
+		{
 			"id": "Q72",
 			"when": "later",
 			"issue": 23,
