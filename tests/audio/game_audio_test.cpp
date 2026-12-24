@@ -92,8 +92,9 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     CHECK(audio::cue_for_screen("council") == MusicCue::council);
     CHECK(audio::cue_for_screen("news") == MusicCue::event);
     CHECK(audio::cue_for_screen("ground-combat") == MusicCue::ground_combat);
-    // The original's own routines: the invaders' room asks for track 120 (0x14AE9).
+    // The original's own routines: the invaders' room asks for track 120 (0x14AE9), a film stops the music (0x14E14).
     CHECK(audio::cue_for_screen("invader-room") == MusicCue::antaran_room);
+    CHECK(audio::cue_for_screen("event-clip") == MusicCue::silence);
     CHECK_FALSE(audio::cue_for_screen("settings").has_value());
     CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
     CHECK_FALSE(audio::cue_for_screen("no-such-screen").has_value());

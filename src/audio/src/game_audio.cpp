@@ -195,7 +195,7 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "leaders") {
         return MusicCue::background;
     }
-    if (name == "video") {
+    if (name == "video" || name == "event-clip") {  // the small films of events go through the same player
         return MusicCue::silence;
     }
     if (name == "invader-room") {
