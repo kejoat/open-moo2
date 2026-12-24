@@ -343,6 +343,9 @@ command when the screen is left ([`../design/commands.md`](../design/commands.md
 the offer after a turn. The LEADERS button of the colony screen, or the
 portrait of the leader that stands in its place, opens the screen on the colony's star (*verified* for the portrait).
 
+The popup of the leaders screen says nothing about the technologies a leader brings, only the offer after a turn does. The Remake can name
+them on this screen too (#704, [`../design/comfort-features.md`](../design/comfort-features.md)); Classic follows the original.
+
 **Titles and language.** The original takes the leaders' titles from its own language data when it loads a save (an English save shows German titles in the German
 edition, *verified*): 0x10E2F calls 0x7AB13 at the end of loading, which copies each title up to its end mark over the record's, so a save written
 then holds them. The remake does the same in both modes (`save::set_leader_titles`, #269), so every place that shows a leader has them. The skill texts and all messages are in the language of the data.

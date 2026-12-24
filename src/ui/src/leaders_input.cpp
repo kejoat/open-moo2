@@ -317,6 +317,8 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
     state_.drop_selection = false;
     end_scan();
     state_.popup_open = true;
+    follow_extras();
+    std::string brings = extras_.gifts ? leader_gift_text(*host_.assets, row.gifts, extras_.language) : std::string{};
     auto answer = [this, record = row.record](bool yes) {
         OPENMOO2_LOG_DEBUG("ui", "leaders screen: offer of leader {} answered {}", record, yes ? "hire" : "no");
         state_.selected = -1;
@@ -326,7 +328,7 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
         }
     };
     return Transition::push(std::make_unique<LeaderOfferScreen>(*art, row, page(), LeaderOfferMode::leaders_screen,
-                                                                view_.treasury, std::string{}, std::move(answer)));
+                                                                view_.treasury, std::move(brings), std::move(answer)));
 }
 
 // Sends a leader to the pool; an offered one cannot go there.

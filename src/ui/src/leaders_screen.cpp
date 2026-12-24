@@ -182,7 +182,8 @@ std::string format_h(const LeadersTexts& texts, std::size_t number, std::int32_t
 
 // One panel (docs/re/leaders-screen.md "Panels"): `s` is the panel number, `kind` 0 ship officers, 1 colony leaders.
 void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderRow& row, std::size_t s,
-                     std::size_t kind, bool hover, std::string_view unit, const LeadersLayout& layout) {
+                     std::size_t kind, bool hover, std::string_view unit, const LeadersLayout& layout,
+                     const GiftWords& gifts) {
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t growth = layout.rows_growth;
     const std::int32_t top = layout.leader_field(s).y;
@@ -266,9 +267,15 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
         line_at(ty + h + 1, 0x81);
     }
 
-    // The skill lines: icon, name and value, 17 pixels apart.
-    draw_leader_skill_lines(surface, fonts, art.texts, art.rules, art.skill_icons, row.skills, {kLeft, y + 16},
-                            row_width, later);
+    // The skill lines: icon, name and value, 17 pixels apart; closer only where the line of a gift needs the room.
+    const std::int32_t skills_top = y + 16;
+    const std::int32_t room = layout.leader_field(s).h - (skills_top - top) - 2;
+    const GiftPlaces places =
+        place_gifts(fonts, gifts, row_width - 6, room, static_cast<std::int32_t>(row.skills.size()));
+    draw_leader_skill_lines(surface, fonts, art.texts, art.rules, art.skill_icons, row.skills, {kLeft, skills_top},
+                            row_width, later, false, places.skill_pitch);
+    draw_gifts(surface, fonts, places,
+               {kLeft + 3, skills_top + places.skill_pitch * static_cast<std::int32_t>(row.skills.size())}, later);
 }
 
 // A 12 x 12 frame around a star of the small map.
@@ -334,7 +341,8 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
                              const sim::LeaderRules& rules,
                              const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
                              const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
-                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours, bool without_percent) {
+                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours, bool without_percent,
+                             std::int32_t pitch) {
     const render::TextStyle style = make_style(3, colours, 1, 4);
     std::int32_t line = at.y;
     for (const sim::LeaderSkillLine& skill : skills) {
@@ -348,7 +356,7 @@ void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, con
             value.pop_back();
         }
         print_right(surface, fonts, style, at.x + width - 3, line, value);
-        line += 17;
+        line += pitch;
     }
 }
 
@@ -534,6 +542,11 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     } else {
         fail(h.error());
     }
+    if (auto names = assets.tech_names()) {
+        art->texts.tech_names = *names;
+    } else {
+        OPENMOO2_LOG_WARN("ui", "leaders screen: no names of technologies: {}", names.error());
+    }
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
@@ -545,7 +558,7 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
 // Portraits, background, system or ship grid, small map, panels, star lines and buttons.
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
                   const LeadersLayout& given, const render::Framebuffer8* wide_background, Language language,
-                  std::span<const LeadersMapLabel> labels) {
+                  std::span<const LeadersMapLabel> labels, bool gifts) {
     LeadersLayout layout = given;
     layout.page = std::min<std::size_t>(state.page, 1);
     surface.clear_clip();
@@ -649,13 +662,14 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         draw_map_labels(surface, art, view, labels);
         draw_posts(surface, art, view, state, layout, language);
     }
-    draw_card(surface, art, view, state, layout, language);
+    draw_card(surface, art, view, state, layout, language, gifts);
 
     if (art.fonts) {
         for (std::size_t s = 0; s < rows.size(); ++s) {
             const bool lit = static_cast<std::int32_t>(s) == state.hover ||
                              static_cast<std::int32_t>(rows[s].record) == state.selected;
-            draw_panel_text(surface, art, rows[s], s, page, lit, art.texts.money_unit, layout);
+            draw_panel_text(surface, art, rows[s], s, page, lit, art.texts.money_unit, layout,
+                            gifts ? gift_words(art.texts, rows[s].gifts, language) : GiftWords{});
         }
     }
 
@@ -782,7 +796,8 @@ void LeadersScreen::draw(Surface& surface) {
         background = make_wide_leaders_picture(*art_->background, *box, art_->hire_bar.get(), art_->colony_box.get(),
                                                page(), layout_);
     }
-    draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr, extras_.language, labels_);
+    draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr, extras_.language, labels_,
+                 extras_.gifts);
 }
 
 void LeadersScreen::end_first_pass() noexcept {

@@ -26,6 +26,7 @@ namespace {
 constexpr int kLeaderRecords = 67;
 constexpr int kStatusOffset = 0x39;
 constexpr int kEmployerOffset = 0x3A;
+constexpr int kOffered = 4;        // status: for hire
 constexpr int kWaitingAtStar = 5;  // status: nobody has found this hero yet; his employer byte is 0
 constexpr int kKindOffset = 0x23;
 constexpr int kTimerOffset = 0x37;
@@ -281,6 +282,9 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
     for (std::size_t kind = 0; kind < view->rows.size(); ++kind) {
         const std::size_t posts = kind == 0 ? now.ships.size() : view->stars.size();
         for (sim::LeaderRow& row : view->rows[kind]) {
+            if (row.status == kOffered) {
+                row.gifts = sim::leader_gifts(*state, rules, viewer, row.record);
+            }
             row.travel.reserve(posts);
             for (std::size_t post = 0; post < posts; ++post) {
                 row.travel.push_back(static_cast<std::int8_t>(
@@ -335,6 +339,15 @@ Expected<std::optional<sim::LeaderOfferView>, SaveError> to_leader_offer_view(co
     }
     OPENMOO2_LOG_TRACE("save", "leader {} waits for the answer of empire {}", lid, viewer);
     return std::optional<sim::LeaderOfferView>{offer_view(*state, economy_rules, leader_rules, me, lid)};
+}
+
+Expected<sim::LeaderGifts, SaveError> to_leader_gifts(const SaveFile& save, sim::PlayerId viewer, int leader,
+                                                      const sim::TurnRules& rules, std::string_view name) {
+    auto state = to_turn_state(save, name);
+    if (!state) {
+        return Unexpected<SaveError>{state.error()};
+    }
+    return sim::leader_gifts(*state, rules, viewer, leader);
 }
 
 Expected<sim::LeaderOfferView, SaveError> to_leader_notice_view(const SaveFile& save, sim::PlayerId viewer, int leader,

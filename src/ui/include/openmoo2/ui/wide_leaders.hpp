@@ -27,7 +27,8 @@ namespace openmoo2::ui {
 struct LeadersExtras {
     bool names = false;  // names on the star map
     bool card = false;
-    bool keys = false;  // N and K switch the two
+    bool keys = false;   // N and K switch the two
+    bool gifts = false;  // what a leader on offer brings along (#704), at every width
     Language language = Language::english;
     friend bool operator==(const LeadersExtras&, const LeadersExtras&) = default;
 };

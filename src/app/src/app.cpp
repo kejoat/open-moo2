@@ -2983,6 +2983,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return ui::LeadersExtras{.names = session.comforts.leader_names,
                                  .card = session.comforts.leader_card,
                                  .keys = session.comforts.screen_keys && session.remember_comforts != nullptr,
+                                 .gifts = session.comforts.leader_gifts,
                                  .language = session.language};
     };
     host.keep_extras = [&session](const ui::LeadersExtras& extras) {

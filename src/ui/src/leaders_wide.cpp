@@ -336,7 +336,7 @@ void draw_portrait(Surface& surface, const LeadersArt& art, const sim::LeaderRow
 }  // namespace
 
 void draw_card(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
-               const LeadersLayout& layout, Language language) {
+               const LeadersLayout& layout, Language language, bool gifts) {
     const render::Rect box = layout.card_box();
     if (box.w <= 0 || !art.fonts) {
         return;
@@ -375,6 +375,14 @@ void draw_card(Surface& surface, const LeadersArt& art, const sim::LeadersView& 
     const render::TextStyle words_style = make_style(2, kDim, 1);
     const std::int32_t width = box.w - kNames - kMargin;
     y = kSkillsTop;
+    // What the leader brings along stands first: it is had on the day of the hire.
+    if (gifts && !row->gifts.empty()) {
+        const GiftWords brings = gift_words(art.texts, row->gifts, language);
+        constexpr std::int32_t kGiftsTop = 164, kGiftsRoom = 40;
+        const GiftPlaces places = place_gifts(fonts, brings, box.w - 2 * kMargin, kGiftsRoom, 0);
+        draw_gifts(surface, fonts, places, {box.x + kMargin, kGiftsTop}, kNormal);
+        y = std::max(y, kGiftsTop + places.lines() * places.line_pitch + 8);
+    }
     for (const sim::LeaderSkillLine& skill : row->skills) {
         const auto& entry = art.rules.skills[skill.skill];
         const std::vector<std::string> lines =

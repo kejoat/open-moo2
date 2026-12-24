@@ -50,6 +50,8 @@ enum class LeaderOfferState : std::uint8_t { question, rejected, too_expensive, 
 // The sentence about the technologies and the government the leader brings along, as the original builds it into the
 // offer ("" = none).
 [[nodiscard]] std::string leader_gift_text(Assets& assets, const sim::LeaderOfferView& offer);
+// Remake (#704): the same sentence for what a hire really gives now; what the empire has already is marked as known.
+[[nodiscard]] std::string leader_gift_text(Assets& assets, const sim::LeaderGifts& gifts, Language language);
 
 // `kind` 0 ship officer, 1 colony leader; `gifts` the sentence about the technologies the leader brings ("" = none).
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,

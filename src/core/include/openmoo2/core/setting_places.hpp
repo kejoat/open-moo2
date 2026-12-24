@@ -145,6 +145,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"interface", "Messages", "game_serious_reports"},
     {"interface", "Messages", "game_event_news"},
 
+    {"interface", "Leaders", "leaders_gifts"},
     {"interface", "Leaders", "leaders_map_names"},
     {"interface", "Leaders", "leaders_card"},
 

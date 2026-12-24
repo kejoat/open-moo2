@@ -5,8 +5,11 @@
 // commands_parity_test.cpp.
 #include "openmoo2/sim/leader_orders.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -235,6 +238,70 @@ TEST_CASE("leader orders: impossible steps refuse the whole order", "[leaders][c
     CHECK(refusal({assign(kGovernor2, 1)}) == CommandRefusal::not_possible);
     // A good step before the bad one leaves no trace either.
     CHECK(refusal({{LeaderAction::hire, kOffer}, assign(kGovernor, 2)}) == CommandRefusal::bad_star);
+}
+
+TEST_CASE("leader gifts: what is named before the hire is what the hire gives (#704)", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kApps = 0x117, kKnown = 3, kGift = 0x2E, kRace13 = 0x34;
+    const auto techs = [](const LeaderGifts& g) {
+        std::vector<std::pair<int, bool>> out;
+        for (const LeaderGift& t : g.techs) {
+            out.emplace_back(t.tech, t.known);
+        }
+        return out;
+    };
+    TurnState s = state();
+    CHECK(leader_gifts(s, rules, 0, kOffer).empty());
+    s.leaders.w8(kOffer, kGift, 6);
+    s.leaders.w8(kOffer, kGift + 1, 7);
+    s.leaders.w8(kOffer, kGift + 2, kRace13);
+    s.players.w8(0, kApps + 7, kKnown);
+    s.players.w8(1, kApps + 6, kKnown);  // what another empire knows changes nothing
+
+    // Without the invaders their technology is never had: nothing is promised.
+    CHECK(techs(leader_gifts(s, rules, 0, kOffer)) == std::vector<std::pair<int, bool>>{{6, false}, {7, true}});
+    s.options.invader_attacks = 1;
+    const LeaderGifts all = leader_gifts(s, rules, 0, kOffer);
+    CHECK(techs(all) == std::vector<std::pair<int, bool>>{{6, false}, {7, true}, {kRace13, false}});
+    CHECK_FALSE(all.government.has_value());
+
+    for (const int invaders : {0, 1}) {
+        TurnState hired = s;
+        hired.options.invader_attacks = invaders;
+        const LeaderGifts told = leader_gifts(hired, rules, 0, kOffer);
+        const TurnState before = hired;
+        CHECK(same_tables(hired, before));  // only a look
+        REQUIRE(apply_command(hired, rules, orders({{LeaderAction::hire, kOffer}})).ok());
+        for (int tech = 1; tech < 212; ++tech) {
+            const bool gained =
+                hired.players.u8(0, kApps + tech) == kKnown && before.players.u8(0, kApps + tech) != kKnown;
+            const bool named =
+                std::ranges::find(told.techs, LeaderGift{static_cast<std::uint8_t>(tech), false}) != told.techs.end();
+            CAPTURE(invaders, tech);
+            CHECK(gained == named);
+        }
+        CHECK(std::ranges::all_of(leader_gifts(hired, rules, 0, kOffer).techs, &LeaderGift::known));
+    }
+    CHECK(leader_gifts(s, rules, 0, -1).empty());
+    CHECK(leader_gifts(s, rules, 0, kLeaderSlotCount).empty());
+    CHECK(leader_gifts(s, rules, 7, kOffer).empty());  // no such empire in this game
+}
+
+TEST_CASE("leader gifts: one leader brings the next government, once (#704)", "[leaders][commands]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kGovernment = 0x89F;
+    const int bringer = rules.leaders.gov_gift_leader;
+    for (int government = 0; government < 8; ++government) {
+        CAPTURE(government);
+        TurnState s = state();
+        leader(s, bringer, 1, 4, 0, 0xFFFF);
+        s.players.w8(0, kGovernment, government);
+        const LeaderGifts told = leader_gifts(s, rules, 0, bringer);
+        CHECK(told.techs.empty());
+        CHECK(told.government.has_value() == (government % 2 == 0));
+        REQUIRE(apply_command(s, rules, orders({{LeaderAction::hire, static_cast<std::uint8_t>(bringer)}})).ok());
+        CHECK(s.players.u8(0, kGovernment) == told.government.value_or(static_cast<std::uint8_t>(government)));
+    }
 }
 
 TEST_CASE("leader orders: an officer with the lore skill shows the owners of all stars at once (#235)",

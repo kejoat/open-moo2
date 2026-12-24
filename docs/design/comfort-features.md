@@ -51,6 +51,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
+| K22 | **Technology a leader brings**, before the hire, on the leaders screen, in its hire box and on the card (#704, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
@@ -185,6 +186,28 @@ player uses one. Classic has none of them (no buttons, keys or mark).
   are built from the player's own lit "name" button and the game's font (no new art), in English or German.
 - A sort by **owner** was also asked for and is not built: in a list of one's own colonies every row has the same
   owner (question to the owner, #436).
+
+## The technology a leader brings (#704)
+
+Setting `leaders_gifts` ("Technology a leader brings"), **on** at first (decision S87). A few leaders bring one to three
+technologies, one of them the next government. The original names them only once, in its box after a turn. Who says no there,
+or finds a leader on offer later, sees price and skills on the leaders screen, but nothing of the technology.
+
+| Place | With the setting |
+|---|---|
+| leaders screen, panel of a leader **on offer** | a line below the skills: "Brings" and the names, at every window size |
+| hire box of that screen | the sentence of the original's own box after a turn, in the words of the player's data |
+| card (very wide window) | the same line between the price and the skills |
+| box after a turn | as in the original, but true: see the next two points |
+
+- **What the empire knows already** is dimmed and says "(known)": it is no gain. The original names it like the others.
+- **What the empire can never get** is left out, such as the technology of the invaders in a game without them.
+- The list comes from the rule of the hire itself (`sim::leader_gifts`; a test hires and compares), so it is right after every
+  step of the visit too: a technology the first of two leaders has just brought is known for the second.
+- **Why on:** nothing secret is told, the original says the same in its own box. It is one line for few leaders, and only while
+  they wait for an answer. Off = every picture as before (test). Classic never has it.
+- **Room.** At 640x480 a panel has room for four skills and one line. With five skills, or with two lines, the skill lines stand
+  up to 3 pixels closer in this one panel, and the names take a smaller font (`ui::place_gifts`).
 
 ## The map at the window's edge (#437)
 

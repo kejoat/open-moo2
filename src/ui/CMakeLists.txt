@@ -49,6 +49,7 @@ openmoo2_add_module(ui
         src/leader_notice_screen.cpp
         src/leaders_input.cpp
         src/leaders_screen.cpp
+        src/leader_gifts.cpp
         src/leaders_wide.cpp
         src/leader_words.cpp
         src/map_glide.cpp
