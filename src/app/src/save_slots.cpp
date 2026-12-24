@@ -25,6 +25,7 @@
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/text.hpp"
@@ -320,6 +321,9 @@ std::string copy_whole(const fs::path& from, const fs::path& to) {
     tmp += ".tmp";
     std::error_code ec;
     fs::copy_file(from, tmp, fs::copy_options::overwrite_existing, ec);
+    if (!ec && !flush_to_disk(tmp)) {
+        ec = std::make_error_code(std::errc::no_space_on_device);
+    }
     if (!ec) {
         std::error_code time_ec;  // the date only helps to recognise the file
         if (const auto written = fs::last_write_time(from, time_ec); !time_ec) {
@@ -802,11 +806,13 @@ void keep_other_game(const Session& session, const fs::path& file) {
     if (own) {
         return;
     }
-    // The save first; a sidecar kept earlier must not stay beside a save it does not belong to.
-    for (const fs::path& from : {file, save::sidecar_path(file)}) {
-        fs::path backup = from;
+    // The save first; a sidecar kept earlier must not stay beside a save it does not belong to. The right one may still
+    // wait beside its place (#992).
+    const fs::path sidecar = save::sidecar_path(file);
+    for (const auto& [from, place] : {std::pair{file, file}, std::pair{save::settle_sidecar(file).file, sidecar}}) {
+        fs::path backup = place;
         backup += kBackupSuffix;
-        if (!fs::exists(from, ec)) {
+        if (from.empty() || !fs::exists(from, ec)) {
             fs::remove(backup, ec);
             continue;
         }
@@ -838,27 +844,21 @@ void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
     const auto file = [&](int slot) {
         return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
     };
-    // True when nothing stands in the way of the next file.
+    // The save with its sidecar, both or neither (#992).
     const auto move = [&session](const fs::path& from, const fs::path& to) {
+        if (const std::string err = save::move_save_with_sidecar(from, to); !err.empty()) {
+            OPENMOO2_LOG_WARN("app", "auto-save: cannot move {} to {}: {}", log::path_str(from), log::path_str(to),
+                              err);
+            return;
+        }
+        // What is remembered of the file goes with it; its content is compared again at its next use.
         auto& own = session.own_files->files;
-        std::error_code ec;
-        if (!fs::exists(from, ec)) {
-            fs::remove(to, ec);  // a sidecar must not stay behind beside another save
-            return true;
+        own.erase(to);
+        if (auto node = own.extract(from)) {
+            node.key() = to;
+            own.insert(std::move(node));
         }
-        fs::rename(from, to, ec);
-        if (!ec) {  // what is remembered of the file goes with it; its content is compared again at its next use
-            own.erase(to);
-            if (auto node = own.extract(from)) {
-                node.key() = to;
-                own.insert(std::move(node));
-            }
-        }
-        if (ec) {
-            OPENMOO2_LOG_WARN("app", "auto-save: cannot rename {} to {}: {}", log::path_str(from), log::path_str(to),
-                              ec.message());
-        }
-        return !ec;
+        OPENMOO2_LOG_DEBUG("app", "auto-save {} moved to {}", log::path_str(from), log::path_str(to));
     };
     // Only the last file is lost, and only when one moves onto it.
     const int last = std::clamp(slots, 1, kAutosaveSlotsMax);
@@ -872,11 +872,7 @@ void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
         if (!fs::exists(file(slot - 1), ec)) {
             continue;
         }
-        if (move(file(slot - 1), file(slot))) {
-            OPENMOO2_LOG_DEBUG("app", "auto-save {} moved to {}", log::path_str(file(slot - 1)),
-                               log::path_str(file(slot)));
-            move(save::sidecar_path(file(slot - 1)), save::sidecar_path(file(slot)));
-        }
+        move(file(slot - 1), file(slot));
     }
 }
 

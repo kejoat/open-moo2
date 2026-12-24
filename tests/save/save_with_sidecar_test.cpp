@@ -5,9 +5,18 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
+#include <string>
+#include <vector>
+
+#if defined(_WIN32)
+#include <share.h>
+#endif
 
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
@@ -146,6 +155,322 @@ TEST_CASE("save+sidecar: a broken sidecar never loses the save", "[save][sidecar
     CHECK(loaded->mode() == SidecarMode::classic);
     REQUIRE(loaded->warnings.size() == 1);
     CHECK(loaded->warnings[0].find("SAVE1.GAM.openmoo2") != std::string::npos);
+}
+
+// ---- save and sidecar are replaced together (#992) ----
+
+namespace {
+
+// `dir`/A.GAM with its sidecar: the game "Before", one bug fix chosen.
+fs::path game_of_before(const fs::path& dir, SaveFile& game, Sidecar& settings) {
+    fs::create_directories(dir);
+    game.header.description = "Before";
+    settings = modern_settings();
+    settings.mode = SidecarMode::classic;
+    settings.overlays.clear();
+    const fs::path file = dir / "A.GAM";
+    REQUIRE(write_save_with_sidecar(file, game, settings).empty());
+    return file;
+}
+
+// The names in a folder.
+std::vector<std::string> names_in(const fs::path& dir) {
+    std::vector<std::string> out;
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        out.push_back(entry.path().filename().string());
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("save+sidecar: a save that fails leaves both files of before, one that works leaves nothing beside (#992)",
+          "[save][sidecar]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-together");
+    SaveFile game = original_save();
+    Sidecar settings;
+    const fs::path file = game_of_before(dir, game, settings);
+    const fs::path sidecar = sidecar_path(file);
+    const std::vector<std::string> whole{"A.GAM", "A.GAM.openmoo2"};
+    CHECK(names_in(dir) == whole);
+    fs::path blocked;
+    bool must_fail = true;
+    SECTION("nothing stands in the way") {
+        must_fail = false;
+    }
+    SECTION("no temporary file for the save") {
+        blocked = dir / "A.GAM.tmp";
+    }
+    SECTION("no temporary file for the sidecar") {
+        blocked = dir / "A.GAM.openmoo2.tmp";
+    }
+    SECTION("no place for the sidecar of before") {
+        blocked = dir / "A.GAM.openmoo2.old";
+    }
+    if (!blocked.empty()) {
+        fs::create_directories(blocked / "x");
+    }
+    // Write-protected files: Windows refuses to replace them, elsewhere the folder's rights count.
+    const auto protect = [](const fs::path& p) {
+        fs::permissions(p, fs::perms::owner_read, fs::perm_options::replace);
+    };
+    SECTION("the sidecar is write-protected") {
+        protect(sidecar);
+        must_fail = false;
+    }
+    SECTION("the save is write-protected") {
+        protect(file);
+        must_fail = false;
+    }
+    game.header.description = "After";
+    settings.options = {"fix.economy.one", "fix.economy.two"};
+    const std::string error = write_save_with_sidecar(file, game, settings);
+    INFO(error);
+    CHECK((!must_fail || !error.empty()));
+    const auto back = load_save_with_sidecar(file);
+    REQUIRE(back.has_value());
+    CHECK(back->save.header.description == (error.empty() ? "After" : "Before"));
+    REQUIRE(back->sidecar.has_value());
+    CHECK(back->sidecar->options.size() == (error.empty() ? 2U : 1U));
+    CHECK_FALSE(back->settings_lost);
+    if (!blocked.empty()) {
+        fs::remove_all(blocked);
+    }
+    CHECK(names_in(dir) == whole);
+    fs::permissions(file, fs::perms::owner_all, fs::perm_options::replace);
+    fs::permissions(sidecar, fs::perms::owner_all, fs::perm_options::replace);
+}
+
+namespace {
+
+std::string content_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// What lies on the disk when the program ends at some moment of a saving: the save, its sidecar and `.old`, each as the
+// game "Before" or the game "After" has it, or missing.
+enum class Of { before, after, missing };
+struct State {
+    const char* name;
+    Of save, sidecar, old;
+    bool ended;  // the new game is the whole one
+};
+constexpr State kStates[]{
+    {"nothing replaced yet", Of::before, Of::before, Of::missing, false},
+    {"the copy is made", Of::before, Of::before, Of::before, false},
+    {"the new sidecar has its place", Of::before, Of::after, Of::before, false},
+    {"the new save too", Of::after, Of::after, Of::before, true},
+    {"everything", Of::after, Of::after, Of::missing, true},
+    {"the way back: the new sidecar is gone", Of::before, Of::missing, Of::before, false},
+};
+
+// The files of both games once, then each state in a folder of its own.
+struct Games {
+    fs::path root;
+    SaveFile game = original_save();
+    Sidecar settings;
+    std::string save[2], sidecar[2], old_before;
+    explicit Games(const char* name, bool before_has_sidecar = true) : root(test::unique_root(name)) {
+        const fs::path file = game_of_before(root / "made", game, settings);
+        save[0] = content_of(file);
+        sidecar[0] = before_has_sidecar ? content_of(sidecar_path(file)) : std::string{};
+        old_before = before_has_sidecar
+                         ? sidecar[0]
+                         : "openmoo2-no-sidecar " +
+                               save_digest({reinterpret_cast<const std::uint8_t*>(save[0].data()), save[0].size()}) +
+                               "\n";
+        SaveFile next = game;
+        next.header.description = "After";
+        Sidecar other = settings;
+        other.options = {"fix.economy.one", "fix.economy.two"};
+        REQUIRE(write_save_with_sidecar(file, next, other).empty());
+        save[1] = content_of(file);
+        sidecar[1] = content_of(sidecar_path(file));
+    }
+    // The files of `state` as `<folder>/A.GAM` and beside it.
+    [[nodiscard]] fs::path lay_out(const State& state, const std::string& folder) const {
+        const fs::path dir = root / folder;
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        const fs::path file = dir / "A.GAM";
+        const auto put = [](const fs::path& to, Of of, const std::string& before, const std::string& after) {
+            const std::string& text = of == Of::before ? before : after;
+            if (of != Of::missing && !text.empty()) {
+                write_text(to, text);
+            }
+        };
+        put(file, state.save, save[0], save[1]);
+        put(sidecar_path(file), state.sidecar, sidecar[0], sidecar[1]);
+        put(dir / "A.GAM.openmoo2.old", state.old, old_before, {});
+        return file;
+    }
+    // The save at `file` is whole: the right game with its own bug fixes, and nobody is told that some are missing.
+    void check_whole(const fs::path& file, bool after) const {
+        const auto back = load_save_with_sidecar(file);
+        REQUIRE(back.has_value());
+        CHECK(back->save.header.description == (after ? "After" : "Before"));
+        CHECK_FALSE(back->settings_lost);
+        const std::size_t fixes = after ? 2 : sidecar[0].empty() ? 0 : 1;
+        CHECK((back->sidecar ? back->sidecar->options.size() : 0) == fixes);
+    }
+};
+
+// Holds a file as another program does that shares it with nobody (a backup, a virus scanner).
+class Locked {
+public:
+    explicit Locked(fs::path file) : file_(std::move(file)) {
+#if defined(_WIN32)
+        held_ = _wfsopen(file_.c_str(), L"rb", _SH_DENYRW);
+        REQUIRE(held_ != nullptr);
+#else
+        fs::permissions(file_, fs::perms::none);
+#endif
+    }
+    ~Locked() {
+#if defined(_WIN32)
+        std::fclose(held_);
+#else
+        std::error_code ec;
+        fs::permissions(file_, fs::perms::owner_all, ec);
+#endif
+    }
+    Locked(const Locked&) = delete;
+    Locked& operator=(const Locked&) = delete;
+    Locked(Locked&&) = delete;
+    Locked& operator=(Locked&&) = delete;
+    // False for an administrator on Linux, who may read everything.
+    [[nodiscard]] bool holds() const { return !std::ifstream(file_, std::ios::binary).is_open(); }
+
+private:
+    fs::path file_;
+#if defined(_WIN32)
+    std::FILE* held_ = nullptr;
+#endif
+};
+
+}  // namespace
+
+TEST_CASE("save+sidecar: whenever the program ends, one whole game is there, and whatever comes next keeps it (#992)",
+          "[save][sidecar]") {
+    const bool had_sidecar = GENERATE(true, false);
+    const Games games("openmoo2-sidecar-states", had_sidecar);
+    for (const State& state : kStates) {
+        INFO(state.name << ", the save of before had a sidecar: " << had_sidecar);
+        if (!had_sidecar && state.old == Of::missing && state.sidecar == Of::before) {
+            continue;  // an ordinary save of the original
+        }
+        // Loading it.
+        fs::path file = games.lay_out(state, "load");
+        const auto names = names_in(file.parent_path());
+        games.check_whole(file, state.ended);
+        CHECK(names_in(file.parent_path()) == names);  // a load changes no file
+        // The next look puts everything in its place.
+        const SettledSidecar settled = settle_sidecar(file);
+        CHECK(settled.in_place);
+        CHECK(settled.file.empty() == (!had_sidecar && !state.ended));
+        CHECK_FALSE(fs::exists(file.parent_path() / "A.GAM.openmoo2.old"));
+        games.check_whole(file, state.ended);
+
+        // A save that is refused, at three places.
+        for (const std::string blocked : {"A.GAM.tmp", "A.GAM.openmoo2.tmp", ""}) {
+            INFO("in the way: " << blocked);
+            file = games.lay_out(state, "refused");
+            const fs::path sidecar = sidecar_path(file);
+            if (!blocked.empty()) {
+                fs::create_directories(file.parent_path() / blocked / "x");
+            } else if (fs::exists(sidecar)) {
+                fs::permissions(sidecar, fs::perms::owner_read, fs::perm_options::replace);  // refused by Windows only
+            }
+            SaveFile third = games.game;
+            third.header.description = "Third";
+            const std::string error = write_save_with_sidecar(file, third, games.settings);
+            CHECK((blocked.empty() || !error.empty()));
+            if (error.empty()) {
+                const auto back = load_save_with_sidecar(file);
+                REQUIRE(back.has_value());
+                CHECK(back->save.header.description == "Third");
+                CHECK(back->match == SidecarMatch::ok);
+            } else {
+                games.check_whole(file, state.ended);
+            }
+            if (fs::exists(sidecar)) {
+                fs::permissions(sidecar, fs::perms::owner_all, fs::perm_options::replace);
+            }
+        }
+        // One that works.
+        file = games.lay_out(state, "saved");
+        SaveFile third = games.game;
+        third.header.description = "Third";
+        REQUIRE(write_save_with_sidecar(file, third, games.settings).empty());
+        const auto back = load_save_with_sidecar(file);
+        REQUIRE(back.has_value());
+        CHECK(back->match == SidecarMatch::ok);
+        CHECK(names_in(file.parent_path()) == std::vector<std::string>{"A.GAM", "A.GAM.openmoo2"});
+
+        // Moved over another whole game.
+        file = games.lay_out(state, "moved");
+        const fs::path to = file.parent_path() / "B.GAM";
+        REQUIRE(write_save_with_sidecar(to, third, games.settings).empty());
+        CHECK(move_save_with_sidecar(file, to).empty());
+        games.check_whole(to, state.ended);
+        CHECK(names_in(file.parent_path()).size() == (had_sidecar || state.ended ? 2U : 1U));
+    }
+}
+
+TEST_CASE("save+sidecar: a save or a waiting sidecar that another program holds is not written over (#992)",
+          "[save][sidecar]") {
+    const bool had_sidecar = GENERATE(true, false);
+    const Games games("openmoo2-sidecar-locked", had_sidecar);
+    SaveFile third = games.game;
+    third.header.description = "Third";
+    for (const char* held : {"A.GAM", "A.GAM.openmoo2.old"}) {
+        INFO("held: " << held << ", the save of before had a sidecar: " << had_sidecar);
+        const fs::path file = games.lay_out(kStates[2], "locked");  // the sidecar is new, the right one waits
+        const fs::path dir = file.parent_path();
+        const std::string waiting = content_of(dir / "A.GAM.openmoo2.old");
+        {
+            const Locked lock(dir / held);
+            if (!lock.holds()) {
+                SKIP("this user may read everything");
+            }
+            CHECK_FALSE(settle_sidecar(file).in_place);
+            CHECK_FALSE(write_save_with_sidecar(file, third, games.settings).empty());
+            CHECK_FALSE(move_save_with_sidecar(file, dir / "B.GAM").empty());
+            CHECK_FALSE(fs::exists(dir / "B.GAM"));
+        }
+        CHECK(content_of(dir / "A.GAM.openmoo2.old") == waiting);
+        games.check_whole(file, false);
+        // Free again: the next save works as always.
+        REQUIRE(write_save_with_sidecar(file, third, games.settings).empty());
+        CHECK(names_in(dir) == std::vector<std::string>{"A.GAM", "A.GAM.openmoo2"});
+    }
+}
+
+TEST_CASE("save+sidecar: a save that cannot be moved stays whole, and so does the one in its way (#992)",
+          "[save][sidecar]") {
+    const Games games("openmoo2-sidecar-move");
+    const fs::path file = games.lay_out(kStates[2], "stays");
+    const fs::path to = file.parent_path() / "B.GAM";
+    fs::create_directories(to / "x");  // a folder with the name of the next one
+    CHECK_FALSE(move_save_with_sidecar(file, to).empty());
+    games.check_whole(file, false);
+    CHECK_FALSE(fs::exists(file.parent_path() / "B.GAM.openmoo2.old"));
+    // A save without a sidecar moves over one whose sidecar cannot go (here a folder): it still has none.
+    const Games plain("openmoo2-sidecar-move-plain", false);
+    const fs::path alone = plain.lay_out({"", Of::before, Of::missing, Of::missing, false}, "alone");
+    const fs::path place = alone.parent_path() / "B.GAM";
+    write_text(place, plain.save[1]);
+    fs::create_directories(sidecar_path(place) / "x");
+    CHECK(move_save_with_sidecar(alone, place).empty());
+    plain.check_whole(place, false);
+    // A sidecar kept for another save says nothing.
+    const fs::path other = games.lay_out({"", Of::after, Of::missing, Of::before, false}, "other");
+    CHECK(settle_sidecar(other).file.empty());
+    const auto back = load_save_with_sidecar(other);
+    REQUIRE(back.has_value());
+    CHECK_FALSE(back->sidecar.has_value());
 }
 
 TEST_CASE("save+sidecar: a newer sidecar is trusted but warns", "[save][sidecar]") {

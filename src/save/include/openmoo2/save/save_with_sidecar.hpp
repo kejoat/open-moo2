@@ -31,6 +31,9 @@ struct LoadedSave {
     // a Remake save: its settings in sidecar form (mode modern, rule set, options, journal; save_sha256 empty).
     std::optional<Sidecar> sidecar{};
     SidecarMatch match = SidecarMatch::none;
+    // A sidecar with settings stood beside the save and could not be used: it is damaged, or another program has
+    // written the save since. The player is told, for the game goes on by the original's rules.
+    bool settings_lost = false;
     // One sentence each for a sidecar that was ignored (stale, unreadable) or comes from a newer program version.
     std::vector<std::string> warnings{};
 
@@ -49,13 +52,27 @@ struct SaveContent {
     std::optional<std::string> sidecar{};
 };
 
-// Writes `path` as write_original_save_file does, then `<path>.openmoo2` from `settings` (its save_sha256 is set from
+// Writes `path` as write_original_save_file does and `<path>.openmoo2` from `settings` (its save_sha256 is set from
 // the bytes written, from_newer is ignored; format_version counts only when `unknown` holds keys of a newer version,
-// which go back into the file). The sidecar comes second, so a crash in between
-// leaves a stale one, which the load detects. Returns the error text, empty on success; then `written` (when given)
-// holds the content of both files as it was written, not read back.
+// which go back into the file). Both files are new afterwards or, with an error, both are those of before (#992). When
+// the program ends between the two steps, the old save stands beside the new sidecar and `<path>.openmoo2.old`; the
+// load then takes that one. Returns the error text, empty on success; then `written` (when given) holds the content of
+// both files as it was written, not read back.
 [[nodiscard]] std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save,
                                                   Sidecar settings, SaveContent* written = nullptr);
+
+// When the program ended in the middle of such a saving, the sidecar that belongs to the save on the disk stands at
+// `<path>.openmoo2.old`. This puts it back in its place. Called before anybody replaces, copies or moves the two files;
+// the load asks the same without changing a file.
+struct SettledSidecar {
+    std::filesystem::path file{};  // the sidecar that belongs to the save, empty = it has none
+    bool in_place = true;          // false: `.old` may be the only right one still, so nobody may write there
+};
+SettledSidecar settle_sidecar(const std::filesystem::path& path);
+
+// Moves a save with its sidecar over another one, whose sidecar goes with it. Whenever the program ends, one whole game
+// is there. Returns why the save had to stay where it is, empty on success.
+[[nodiscard]] std::string move_save_with_sidecar(const std::filesystem::path& from, const std::filesystem::path& to);
 
 // Writes a Remake game (docs/design/remake-save.md): the state of `save`, the settings of `settings` (program version,
 // rule set, overlays, options, rules hash, journal; mode and save_sha256 are not used) and the origin (`origin`,
