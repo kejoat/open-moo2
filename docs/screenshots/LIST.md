@@ -61,3 +61,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q81-10.webp | Proposal 3 with a damaged ship, 1280 columns: Proposal 3 (drawn), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q81-11.webp | Proposal 3 in German, 1280 columns: Today (real), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q81-12.webp | Proposal 3 in German, 1280 columns: Proposal 3 (drawn), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q84-1.webp | The closest view, the same place and moment: off (c), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q84-2.webp | The closest view, the same place and moment: light (a), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q84-3.webp | The closest view, the same place and moment: strong (b), for question Q84 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
