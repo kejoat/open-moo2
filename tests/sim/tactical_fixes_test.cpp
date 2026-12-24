@@ -407,6 +407,51 @@ TEST_CASE("battle repairs: a ship that stays with its new owner starts its turn 
     CHECK(S.u8(1, sf::weapon(0, sf::w_shots)) == 4);
 }
 
+// Two people at one computer. 1.31 hangs here without ship initiative (docs/re/original-bugs.md L14): it asks for no
+// order for a ship of the other side and never leaves it. A guard, so in both modes and without a switch.
+TEST_CASE("battle repairs: a ship taken while it turns on the spot is done (#949)", "[tactical]") {
+    for (const bool keeps : {false, true}) {
+        for (const int initiative : {0, 1}) {
+            CAPTURE(keeps, initiative);
+            Battle t("");
+            TacticalState& s = t.file.state;
+            RecordTable& S = t.ships();
+            const int me = S.u8(1, sf::owner);
+            const int foe = S.u8(2, sf::owner);
+            REQUIRE(S.u8(3, sf::owner) == me);
+            s.combat.players.w8(foe, pf::control, 0x64);
+            s.combat.players.w8(foe, 0x8B8, keeps ? 1 : 0);
+            s.initiative = initiative;
+            t.speed(1, 24);  // so that it is the first one with ship initiative, too
+            t.arm(1, 0, 3, 3);
+            t.arm(3, 0, 3, 3);
+            S.w8(1, sf::marines, 0);
+            t.wait();
+            while (s.current != 1) {
+                REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);
+                t.wait();
+            }
+            t.missiles(2, 1, 45, 4);  // shuttles just outside their reach
+            t.stacks().w16(0, mf::weapon, 28);
+            t.stacks().w16(0, mf::flight, 120);
+            t.stacks().w8(0, mf::speed, 6);
+            t.stacks().w8(0, mf::shots, 1);
+            REQUIRE(t.b->order({Kind::turn, 30, 60}) == TacticalRefusal::none);
+            REQUIRE(S.u8(1, sf::owner) == foe);
+            t.wait();
+            if (initiative == 0) {
+                CHECK(s.current == 3);  // the next ship of the side whose turn it is
+                CHECK(t.b->order_check({Kind::fire_ship, 1}) == TacticalRefusal::none);
+                for (int k = 0; k < kTacticalTurnList && s.turn_list[static_cast<std::size_t>(k)] != -10; ++k) {
+                    CHECK(s.turn_list[static_cast<std::size_t>(k)] != 1);
+                }
+            } else {
+                CHECK(s.current == 1);  // 1.31 goes on asking for orders for it
+            }
+        }
+    }
+}
+
 TEST_CASE("battle repairs: a device breaks when its last point is gone (#727)", "[tactical]") {
     for (const std::string& id : off_and("fix.combat.system_exact_damage")) {
         CAPTURE(id);
