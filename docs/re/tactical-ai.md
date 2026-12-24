@@ -635,8 +635,10 @@ input. C++: `TacticalBattle::step()` returns `waiting`, the program gives a `Tac
 `order_check()` tells without changing anything whether it is allowed). Names and arguments in the text form:
 [`../tools/tactical-state.md`](../tools/tactical-state.md).
 
-**A pass of the loop:** a ship in stasis or of another side loses its entry of the turn order, a dead ship is done by
-itself; else the input is read and carried out. When the move points of the (new) current ship changed or a redraw was
+**A pass of the loop:** a ship in stasis loses its entry of the turn order, a dead ship is done by
+itself; else the input is read and carried out. A ship that no longer belongs to the side of the running turn (boarding stacks took it while it turned
+on the spot) gets no input and keeps its entry: without the initiative option the loop **never ends** when the new owner is a person who plays by hand
+(*verified* 2026-12-24, oracle: 0x433ef to 0x4340e, #926); a computer player plays the ship at once in the running turn. When the move points of the (new) current ship changed or a redraw was
 asked for, the move grid is filled again.
 
 | Order | Rule |
