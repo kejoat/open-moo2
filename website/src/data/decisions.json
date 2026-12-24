@@ -92,64 +92,30 @@
 			"id": "Q51",
 			"when": "now",
 			"issue": 538,
-			"title": "Main menu and game menu of the Remake, new letters: does the look fit now?",
+			"title": "Main menu and game menu of the Remake, as they are built: is there still a detail to change?",
 			"asked": "2026-12-24",
-			"about": "You chose a: Options and Mods in a row each. Here are the large comparisons with the original you asked for: a real screenshot of the original at the left, our new menu at the right, same part, same enlargement, 4:3 screen. Look for small things that could be better and write them in the note, or click a again when it fits. What stood out to us: in the original all words of the main menu are equally wide, Campaign is a little narrower; our letters are a bit cleaner and darker than the painted ones; in the game menu the letter Y in Gameplay and Accessibility stands slightly apart.",
+			"about": "You chose a, Options and Mods in a row each, and the menus are built that way now. The pictures show the running program beside a real screenshot of the original, enlarged. The three details that stood out before are worked in: Campaign is as wide as the original's words, the new letters have the same slightly uneven paint as the painted ones, and the Y in Gameplay and Accessibility stands closer. If everything fits, click a. If you see something else, write it in the note; words and letters can be changed at any time.",
 			"pictures": [
-				{ "title": "Main menu, four times enlarged: original and new", "note": "Left the original, right the new one. New are the words Campaign, Options and Mods; all others are the original's own letters.", "images": [
-					{ "file": "q51-22.webp", "label": "Original at the left, new at the right", "alt": "Main menu, four times enlarged: original and new. Original at the left, new at the right", "width": 2216, "height": 1280 }
+				{ "title": "Main menu as it is built, four times enlarged", "note": "Left a real screenshot of the original, right our program. New are the words Campaign, Options and Mods. Continue and Load Game are dimmed at the right only because this test had no saved game.", "images": [
+					{ "file": "q51-26.webp", "label": "Original at the left, built at the right", "alt": "Main menu as it is built, four times enlarged. Original at the left, built at the right", "width": 2216, "height": 1328 }
 				] },
-				{ "title": "Game menu, four times enlarged: original and new", "note": "Left the original, right the new one: ten percent wider; the volumes move behind Sound.", "images": [
-					{ "file": "q51-23.webp", "label": "Original at the left, new at the right", "alt": "Game menu, four times enlarged: original and new. Original at the left, new at the right", "width": 2664, "height": 1568 }
+				{ "title": "Game menu as it is built, four times enlarged", "note": "Left a real screenshot of the original, right our program.", "images": [
+					{ "file": "q51-27.webp", "label": "Original at the left, built at the right", "alt": "Game menu as it is built, four times enlarged. Original at the left, built at the right", "width": 2664, "height": 1568 }
+				] },
+				{ "title": "Both menus in a German game, whole 4:3 screen", "note": "Three times enlarged, both from our program.", "images": [
+					{ "file": "q51-28.webp", "label": "Main menu at the left, game menu at the right, in German", "alt": "Both menus in a German game, whole 4:3 screen. Main menu at the left, game menu at the right, in German", "width": 3864, "height": 1440 }
 				] },
 				{ "title": "Main menu, whole 4:3 screen", "note": "Three times enlarged.", "images": [
-					{ "file": "q51-24.webp", "label": "Original at the left, new at the right", "alt": "Main menu, whole 4:3 screen. Original at the left, new at the right", "width": 3864, "height": 1440 }
+					{ "file": "q51-29.webp", "label": "Original at the left, built at the right", "alt": "Main menu, whole 4:3 screen. Original at the left, built at the right", "width": 3864, "height": 1440 }
 				] },
 				{ "title": "Game menu, whole 4:3 screen", "note": "Three times enlarged. The two games are different ones, so the stars differ.", "images": [
-					{ "file": "q51-25.webp", "label": "Original at the left, new at the right", "alt": "Game menu, whole 4:3 screen. Original at the left, new at the right", "width": 3864, "height": 1440 }
-				] },
-				{ "title": "Main menu, English: today, and the two choices", "note": "Test pictures. Campaign, Options and Mods are new; all other words are the original's own.", "images": [
-					{ "file": "q51-1.webp", "label": "Today", "alt": "Main menu today with six buttons on the green monitor", "width": 540, "height": 630 },
-					{ "file": "q51-2.webp", "label": "Choice a: a row each", "alt": "Main menu with nine buttons, Campaign below New Game, Options and below it Mods, dimmed", "width": 540, "height": 630 },
-					{ "file": "q51-3.webp", "label": "Choice b: one row for both", "alt": "Main menu with eight rows, Options and dimmed Mods side by side in one row", "width": 540, "height": 630 }
-				] },
-				{ "title": "Main menu, German: the two choices", "note": "Test pictures. Here every word is written with the new letters.", "images": [
-					{ "file": "q51-4.webp", "label": "Choice a: a row each", "alt": "German main menu with nine buttons, Kampagne below Neues Spiel", "width": 540, "height": 630 },
-					{ "file": "q51-5.webp", "label": "Choice b: one row for both", "alt": "German main menu with Optionen and dimmed Mods side by side in one row", "width": 540, "height": 630 }
-				] },
-				{ "title": "The new letters from close by", "note": "Test pictures, four times enlarged, choice a. In the English one you can compare: Load Game, New Game and Multi Player are the original's words, Campaign, Options and Mods are new.", "images": [
-					{ "file": "q51-6.webp", "label": "English", "alt": "Enlarged middle part of the English main menu", "width": 704, "height": 560 },
-					{ "file": "q51-7.webp", "label": "German", "alt": "Enlarged middle part of the German main menu", "width": 704, "height": 560 }
-				] },
-				{ "title": "Main menu, choice a: dimmed and lit buttons", "note": "Test pictures. Without a saved game the first two buttons are dimmed, as today; the button under the pointer lights up, as today.", "images": [
-					{ "file": "q51-8.webp", "label": "English, no saved game", "alt": "Main menu with Continue, Load Game and Mods dimmed", "width": 540, "height": 630 },
-					{ "file": "q51-9.webp", "label": "German, no saved game", "alt": "German main menu with the first two buttons and Mods dimmed", "width": 540, "height": 630 },
-					{ "file": "q51-10.webp", "label": "English, pointer on Campaign", "alt": "Main menu with the button Campaign lit", "width": 540, "height": 630 },
-					{ "file": "q51-11.webp", "label": "German, pointer on Kampagne", "alt": "German main menu with the button Kampagne lit", "width": 540, "height": 630 }
-				] },
-				{ "title": "Main menu on the whole screen, choice a", "note": "Test pictures at three window widths.", "images": [
-					{ "file": "q51-12.webp", "label": "640 wide, English", "alt": "Whole main menu, 640 columns wide", "width": 640, "height": 480 },
-					{ "file": "q51-13.webp", "label": "854 wide, German", "alt": "Whole main menu, 854 columns wide", "width": 854, "height": 480 },
-					{ "file": "q51-14.webp", "label": "1280 wide, English", "alt": "Whole main menu, 1280 columns wide", "width": 1280, "height": 480 }
-				] },
-				{ "title": "Game menu: today and new, ten percent wider", "note": "Test pictures, the left one is today's. The volumes move to the page behind Sound.", "images": [
-					{ "file": "q51-15.webp", "label": "Today", "alt": "Game menu today with six buttons and the volumes", "width": 640, "height": 780 },
-					{ "file": "q51-16.webp", "label": "New, English", "alt": "New wider game menu with twelve buttons, Mods dimmed", "width": 640, "height": 780 },
-					{ "file": "q51-17.webp", "label": "New, German", "alt": "New wider German game menu with Audio, Spiel and Anzeige, Mods dimmed", "width": 640, "height": 780 },
-					{ "file": "q51-18.webp", "label": "German, Audio pressed", "alt": "German game menu, the pressed button has orange letters", "width": 640, "height": 780 }
-				] },
-				{ "title": "Game menu on the whole screen", "note": "Test pictures. In the smallest window the wider menu still stands clear of the bar on the right.", "images": [
-					{ "file": "q51-19.webp", "label": "640 wide, German", "alt": "Whole screen with the German game menu, 640 columns wide", "width": 640, "height": 480 },
-					{ "file": "q51-20.webp", "label": "854 wide, English", "alt": "Whole screen with the game menu, 854 columns wide", "width": 854, "height": 480 }
-				] },
-				{ "title": "Options screen with the new German words", "note": "Test picture. Only the three words are new: Audio, Spiel, Anzeige.", "images": [
-					{ "file": "q51-21.webp", "label": "German", "alt": "German options screen with six buttons and Abbrechen", "width": 1000, "height": 712 }
+					{ "file": "q51-30.webp", "label": "Original at the left, built at the right", "alt": "Game menu, whole 4:3 screen. Original at the left, built at the right", "width": 3864, "height": 1440 }
 				] }
 			],
 			"options": [
-				{ "key": "a", "name": "Yes, Options and Mods in a row each", "means": "Both menus are built as in the pictures. The monitor of the main menu has nine rows; every button has the same width." },
+				{ "key": "a", "name": "Everything fits", "means": "The menus stay as they are built, with Options and Mods in a row each." },
 				{ "key": "b", "name": "Yes, but Options and Mods share a row", "means": "Both menus are built as in the pictures. The monitor has eight rows and covers less of the picture behind it, but these two buttons are shorter than the others and their letters narrower." },
-				{ "key": "c", "name": "Not yet, change something", "means": "Write in the note which menu and what, for example a letter or a word. New pictures come before anything is built." }
+				{ "key": "c", "name": "Not yet, change something", "means": "Write in the note which menu and what, for example a letter or a word. It is changed in one of the next versions." }
 			],
 			"recommend": "a",
 			"why": "All buttons of the main menu stay alike, as in the original. In one row there is so little room that Optionen and Mods need narrower letters than any word of the original has."
