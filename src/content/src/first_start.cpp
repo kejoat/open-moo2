@@ -45,10 +45,12 @@ DataState data_state(const fs::path& dir, bool require_manifest) {
         return DataState::no_data;
     }
     std::error_code ec;
-    if (fs::is_regular_file(dir / kManifestName, ec) || !require_manifest) {
+    // The mark of a stopped import counts also beside the manifest of the import before it.
+    const bool whole = fs::is_regular_file(dir / kManifestName, ec) && !fs::exists(dir / kUnfinishedName, ec);
+    if (whole || !require_manifest) {
         return DataState::usable;
     }
-    OPENMOO2_LOG_DEBUG("content", "{}: archives but no manifest, the import is unfinished", log::path_str(dir));
+    OPENMOO2_LOG_DEBUG("content", "{}: no manifest or the mark of a stopped import: unfinished", log::path_str(dir));
     return DataState::unfinished;
 }
 
