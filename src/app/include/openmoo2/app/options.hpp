@@ -49,6 +49,7 @@ struct Options {
     bool data_dir_from_config = false;    // data_dir comes from the configuration file, not from --data
     std::string rules_dir{};              // rule tables (data/rules); empty = next to the program
     std::optional<std::uint32_t> seed{};  // --seed: galaxy seed of a new game (default: from the clock; tests)
+    std::int64_t empires = 0;             // --empires: a new game has 9 to 13 empires (tests; 0 = as chosen)
     std::int64_t colony = -1;           // >= 0: open the colony screen of this colony slot over the map (needs --load)
     std::int64_t turns = 0;             // --turns N: end N turns right after loading (needs --load; tests)
     std::vector<std::string> orders{};  // --order TEXT (repeatable): player commands applied after loading (tests)

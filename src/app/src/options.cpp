@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/sim/new_game.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -165,6 +166,13 @@ ParseResult parse_options(std::span<const std::string_view> args) {
                 result.error = std::format("--seed needs a number 0..4294967295 (decimal), got '{}'", v);
             } else if (result.error.empty()) {
                 o.seed = static_cast<std::uint32_t>(n);
+            }
+        } else if (a == "--empires") {
+            const std::string_view v = value();
+            if (result.error.empty() && (!parse_int(v, o.empires) || o.empires <= sim::kMaxPlayersChoice ||
+                                         o.empires > static_cast<int>(sim::kMostPlayers))) {
+                result.error = std::format("--empires needs a whole number {}..{}, got '{}'",
+                                           sim::kMaxPlayersChoice + 1, sim::kMostPlayers, v);
             }
         } else if (a == "--turns") {
             const std::string_view v = value();
@@ -328,6 +336,12 @@ std::string option_conflict(const Options& o) {
     if ((!o.input_script.empty() || !o.snap_at.empty()) && !o.headless) {
         return "--input-script and --snap-at are test features and need --headless";
     }
+    if (o.empires > 0 && !o.headless) {
+        return "--empires is a test feature and needs --headless";
+    }
+    if (o.empires > 0 && o.presentation == Presentation::classic) {
+        return "--empires does not work with --classic (Classic has at most 8 empires)";
+    }
     if (o.tutorial_offer && !o.headless) {
         return "--tutorial-offer is a test feature and needs --headless";
     }
@@ -390,6 +404,8 @@ std::string_view usage_text() noexcept {
            "                   readout of the right panel)\n"
            "  --seed N         galaxy seed of a new game (decimal; default: from the clock); the same seed and\n"
            "                   settings give the same galaxy\n"
+           "  --empires N      a new game of the Remake has N empires (9..13), whatever its window says; a test\n"
+           "                   feature until the window offers them, needs --headless\n"
            "  --planets        open the planets list of the current player over the map (needs --load; in the game:\n"
            "                   the PLANETS button)\n"
            "  --leaders        open the leaders screen of the current player over the map (needs --load; in the game:\n"
