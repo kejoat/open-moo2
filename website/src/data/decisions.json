@@ -118,21 +118,6 @@
 			"why": "You see that there is more, and reach everything without leaving the battle."
 		},
 		{
-			"id": "Q63",
-			"when": "later",
-			"issue": 464,
-			"title": "Campaign from a link: how does the program load the file?",
-			"asked": "2026-12-24",
-			"about": "You decided (S63) that a player can paste a link and the game loads the campaign into the folder. For that the program needs a part that can load a file over a safe connection (https). There are two ways, and the possibility to leave it out. In every case: only https, at most 64 MB, no addresses of the own computer or home network, no log-in and no data about the player, the address is shown and the player is asked first, the file is checked and never started by itself. Facts, looked up on 2026-12-24. Windows brings such a part (WinHTTP); it is kept up to date by Windows Update and shares no cookies or passwords with the browser. Most Linux systems have the library libcurl and keep it up to date. libcurl (curl.se) has a free licence like MIT, its newest version is 8.24.0 of 2026-12-09, and it is looked after very actively: 258 security faults have been published over the years, 19 of them on 2026-12-09, all of low or medium weight.",
-			"options": [
-				{ "key": "a", "name": "Use what the system has", "means": "WinHTTP on Windows, the libcurl of the system on Linux. Nothing foreign is put into our program, and security holes are closed by the updates of the system. Two small pieces of code instead of one. On a Linux without libcurl the game says so and names the folder." },
-				{ "key": "b", "name": "Put libcurl into our program", "means": "The same code on Windows and Linux. But with every security fault of the library we have to bring out a new version of the game quickly, and Linux needs one more library for the encryption." },
-				{ "key": "c", "name": "No loading in the game", "means": "The player loads the file with the browser and drops it on the window of the game. Nothing to build and nothing to attack, but it takes back a part of S63." }
-			],
-			"recommend": "a",
-			"why": "The system keeps its own part safe, also when we do not bring out a new version for a while."
-		},
-		{
 			"id": "Q62",
 			"when": "later",
 			"issue": 287,
@@ -246,6 +231,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S107", "issue": 464, "date": "2026-12-24", "title": "Campaign from a link: loading with what the system has", "decision": "The program loads a campaign from a link with the parts that Windows and Linux already have, not with a library of its own.", "effect": "Nothing foreign comes into the program, and security holes are closed by the updates of the system." },
 		{ "id": "S106", "issue": 905, "date": "2026-12-24", "title": "Seamless zoom: the stars grow strongly, and a trial with depth follows", "decision": "The stars grow strongly with the zoom. As a trial that can be played, stars grow the most, nebulae less and the small stars of the background only a little, so that zooming gives a feeling of depth. The closest view may go a bit further than today.", "effect": "Coming closer feels like flying into the map. Which kind stays is asked again when both can be tried in the game." },
 		{ "id": "S105", "issue": 287, "date": "2026-12-24", "title": "Campaigns: one entry in the list, and the campaign decides what can be chosen at the start", "decision": "One entry for the story, then a page with all peoples. A campaign sets which races can be played, and what happens may depend on the race chosen. After the start the usual windows of a new game open; the campaign decides for each option, for race and picks whether it is fixed, a small choice or free.", "effect": "The list stays short, and campaigns can be as simple or as rich as their authors like, up to everything a normal new game allows." },
 		{ "id": "S104", "issue": 158, "date": "2026-12-24", "title": "The window Mods: one list without groups", "decision": "One list with a switch in front of each mod, without dividing it into groups, because a mod often changes both the game and its looks.", "effect": "Small signs on each line say what a mod changes (rules, pictures, sounds). Its text says what counts at once and what counts from the next new game on." },
