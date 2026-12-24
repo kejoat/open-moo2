@@ -25,7 +25,8 @@ fields: `+0xE5F` (u8, no game effect, nothing to do with spies): state of the in
 game: all graphs, page 4; [`info-screen.md`](info-screen.md)); `+0xE60` = ignore mask (bit `o` = races screen "ignore" for empire `o`, [`formats/save.md`](formats/save.md)); new game: `spies[self] = 0`,
 `+0xE5F = 0x4F`, `+0xE60 = 0` (0x12983). Globals: `0x1A4E78`: per empire two s16, **attack value** (+0) and **defence value** (+2), recomputed every
 turn for live empires (section 3); the empire count 0x191998; the difficulty byte 0x191CB0 (0 Tutor .. 4 Impossible); the stardate x10 0x18AFD8;
-a table behind the pointer 0x1A2204 with 0x3A bytes per empire, whose s16 at +10 (hypothesis: a colony or star statistic) the AI start-up test reads.
+a table behind the pointer 0x1A2204 with 0x3A bytes per empire, whose s16 at +10 the AI start-up test reads: the **number of empires it has met** (contact row
++0x584; *verified (oracle)* 2026-12-24: 0, 1, 1 and 4 contacts set in a save gave 0, 1, 1 and 4 after the data pass).
 
 **Accessors** (verified (oracle)): `spies(p, o)` 0x1026CF, `mode(p, o)` 0x1026F1, `set_count` 0x10278D (keeps the mode), `set_mode` 0x1027B5 (keeps
 the count), `add_spy(p, o)` 0x10294B (count + 1, **clears the mode bits**, refuses and returns 0 beyond 63), `return_spies(a, b)` 0x1019F0 (all
@@ -125,12 +126,14 @@ was found yet and `e` has spies at `s`, also `s`'s home pool (weight = its count
 
 Not for the human, not for eliminated empires, **not at difficulty 0**. All of the AI's spies (every slot, pool included) are summed into `total` and
 recalled to zero (modes stay), while the largest spy force **at** it is noted separately for human empires (`maxH`) and AI empires (`maxA`).
-1. **Start** (only when it has no spy at all, the star statistic of 0x1A2204 is > 0 and the stardate is after 3503.0): chance of one starting spy, by
+1. **Start** (only when it has no spy at all, it has met an empire (the number at +10 of 0x1A2204) and the stardate is after 3503.0): chance of one starting spy, by
    difficulty: 4 always (it still draws `rnd(8)` when `+0x28` is not 0 and `rnd(5)` when the pick `+0x8A8` is positive); 3: `rnd(7) == 1` (only when `+0x28`
    is 0), else `rnd(25) == 1`, else (pick > 0) `rnd(6) == 1`; 2: `rnd(13) == 1` (only when `+0x28` is 0), else (pick > 0) `rnd(13) == 1`; 1 never.
 2. **Home guard**: all stay home when the AI's attack value is negative; else the guard is `min(total, M)` with `M = maxH` at difficulty > 2 and
    `max(maxH, maxA)` otherwise; at most 63.
-3. **Sending the rest** (`rest`): every empire `c` != self with contact and a zero countdown (`+0x806[c]`) gets a weight (0 when `c` has nothing the AI
+3. **Sending the rest** (`rest`): every empire `c` != self with contact and a zero countdown (`+0x806[c]`: the turns left of a promise to stop
+   spying, `rnd(50) + rnd(50) + 10` when the AI says yes to that demand, one less per turn; in 1.31 always written for the first player,
+   [`original-bugs.md`](original-bugs.md), *verified (oracle)* 2026-12-24, #652) gets a weight (0 when `c` has nothing the AI
    may still get): `tot` = sum of the field costs of the techs `c` knows that the AI may get; if `c` has home spies (`q`): scaled up by
    `(S + rest) / rest` (`S` = all spies others have at `c`), by `(100 - def[c]) / 100`, by `(125 - def[c]) / 100` more when `def[c] >= 25`, divided by `q`;
    times `(rest - q)` when `rest > q`; plus 1. Chunks of at most 63 spies go to the empire drawn by `weighted_pick(weights)` (**the chunk replaces the
@@ -162,7 +165,6 @@ espionage step, reproduces the exact `(n, result)` sequence of the original's ca
 ## 13. Open
 
 - The races screen buttons are only described by their writes, not modelled.
-- What the s16 at +10 of the 0x1A2204 table is (the AI-start test), what `+0x806[c]` counts down (`hypothesis`: a spy ban after an incident).
 - Messages and news record kinds are numbered, their texts not documented (game texts).
 
 ## 14. C++ port (issue #128)

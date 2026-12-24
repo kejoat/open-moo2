@@ -23,23 +23,28 @@ makes the check fail). *verified (run)* = seen in the running original (headless
   available, **1 selectable**, 3 known); +0x1D1 u8[83] completion counter of the repeatable fields (indexed by field id, only
   0x4B..0x52 used); **+0x1EB s32 `research_accumulated`**; +0x224 s32 `known_tech_cost` (statistic); **+0x321 u8 target field**;
   **+0x322 u8 target app**; +0x323 u8 `tech_gained_flag`; +0x89F u8 government (set by some techs); +0x8B4 u8 Random-research pick
-  (*hypothesis*: byte order of the race picks); +0x8B5 u8 Free-research pick (verified by its effect). A player researches **one
+  (verified by its effect, section 2); +0x8B5 u8 Free-research pick (verified by its effect). A player researches **one
   field at a time with one target app inside it**.
 - Globals read: `Tactical Combat off` option (0x191CB4, default 1), `Race 13 attacks` option (0x191CAF), `civilization level`
   (0x191CB5: 0 pre-warp, 1 average, 2 advanced).
 - **Special fields: ids 22, 23, 28, 29, 55, 57** = exactly the six cost-50 start fields. They always give every app (3.2).
 
-## 2. Start of a game (average level verified (run); the rest hypothesis)
+## 2. Start of a game (verified (oracle), 2026-12-24)
+
+Points 1 to 3: the original's own start routines ran on 400 random empires (every government, with and without the picks for pollution, food,
+Random-research and Free-research, Tactical Combat, the race 13 option, pre-warp and average); every state of the 83 fields and 212 apps was the one
+the rules below give (#920). The advanced start and whole new games: [`new-game-state.md`](new-game-state.md).
 
 1. Start-up builds the app list of every field: apps in ascending id order into the field's first free slot; skipped are apps with
-   field 0, 0xFFFF and 0x4A (more than 4 per field is an error). The model builds the same lists; the routines that read them agree
-   with it (oracle) and a real start save is consistent (the apps of the start fields are known). Not compared with live memory.
-2. Per player: field-0 apps = 3 (known); other apps = 1 when legal (section 5), but for an **Random-research** player only apps of
-   cost-50 fields and of field 23 start as 1, all others 0. Every field gets state 1; **a field without any non-zero app gets one
-   random hidden app made selectable** (`rnd(k)` over the k empty slots).
-3. The **start fields** come from a fixed table (29, 55, 22, 57, 28, 23); the number of start techs is 1 (pre-warp), 6 (average),
+   field 0, 0xFFFF and 0x4A (more than 4 per field is an error). The original's start routine gives exactly these lists: 81 fields with 1 to 4 apps.
+2. Per player: field-0 apps = 3 (known); other apps = 1 when legal (section 5), but for a **Random-research** player only apps of
+   cost-50 fields and of field 23 start as 1, all others 0. The four apps of field 6 start as 0 but the next form of the own government
+   (0x2A for government 0, 0x5C for 2, 0x41 for 4, 0x4D for 6). Every field gets state 1, the first field of each of the eight chains state 2;
+   **a field without any non-zero app gets one app made selectable**: `rnd(k)` over its k apps, again until one is legal (13,459 fields: every
+   place came up equally often).
+3. The **start fields** come from a fixed table (29, 55, 22, 57, 28, 23); the number of start techs is 1 (pre-warp: field 29), 6 (average),
    25 (advanced). Of the first six each field is state 3, its next field state 2 and all legal apps known (3); entries 7.. are
-   picked with the AI choice (4.2). A real start save (average) has exactly those six fields done (verified (run)).
+   picked with the AI choice (4.2).
 4. **First-turn choice:** the dialog opens when the player has no valid target (target field 0 or already done) and the stardate
    is above 3500.0 (*verified* 2026-12-17: it opens right after the first TURN of a game without a target, after that turn's
    research step; [`research-screen.md`](research-screen.md) 6a).
@@ -161,7 +166,7 @@ model takes them as `AiTables`.
 
 ## 5. Availability rules
 
-- `tech_legal` (race and option exclusions, *hypothesis*): apps 0x56, 0xC3, 0x8D are removed when the government byte is 6;
+- `tech_legal` (0x5E481, race and option exclusions; verified (oracle) 2026-12-24: all 212 apps under 128 combinations, 27,136 answers): apps 0x56, 0xC3, 0x8D are removed when the government byte is 6;
   apps 0x8E, 0x13, 0x32, 0x71 when the +0x8B6 pick is set; apps 0x06, 0x1D, 0x44, 0x57, 0xA2, 0xB2 when the +0x8B1 pick is set;
   with Tactical Combat off apps whose flag is 0; app 0x34 unless race 13 attacks is on.
 - `tech_flags` +11: **1 = also available when Tactical Combat is off** (0 = tactical-combat tech; 1.3 cleared it for five ids).
@@ -173,8 +178,10 @@ model takes them as `AiTables`.
 
 - **Known tech cost (+0x224, verified (oracle) and (run)):** after the research step, for fields 0..0x4A: `cost x n / d`, n = 1 for
   a done field + the known apps of it, d = 1 + the number of apps (integer division per field); plus for each repeatable field with c
-  completions `cost + (c - 1) x 10000`. Purpose: tech score (hypothesis).
-- **Events (hypothesis, from the routine):** one event removes `min(rnd(50) + 50, acc)` from the accumulated points; another gives
+  completions `cost + (c - 1) x 10000`. **Use:** the technology curve of the history graph (turn step 50, [`turn-sequence.md`](turn-sequence.md)) and
+  the ranking list of the news (kind 31); nothing else reads it (every instruction searched 2026-12-24). The final score counts technologies on its
+  own ([`council.md`](council.md)).
+- **Events (verified (oracle), kinds 3 and 18 of [`events.md`](events.md)):** one event removes `min(rnd(50) + 50, acc)` from the accumulated points; another gives
   the player the **current target field free** (all apps, `acc` = 0) through the same field routine.
 - **Who calls the gain routine** (so all of them follow 3.3): diplomacy gifts, exchanges and demands, surrender, special-leader
   hiring, the race 13 reward, scrapped enemy ships, colony capture, spying, discoveries at a star, events, the debug all-tech
@@ -182,9 +189,9 @@ model takes them as `AiTables`.
 
 ## 7. Open
 
-- What the race / selector bytes mean (the +0x205 / +0x206 selectors and the +0x8A0..+0x8BB bytes, read as signed numbers by the value
-  routine) is open: the model treats them as numbers only. The stardate cell is read as 32 bits by the value routine (documented as 16
-  bits elsewhere); the model takes it as an input.
+- The selectors +0x205 / +0x206 are the ship class mix and the special-system theme of a computer empire, +0x28 its objective
+  ([`rule-tables.md`](rule-tables.md) 2.1g, 2.1j); the bytes +0x8A0..+0x8BB are the race picks ([`formats/save.md`](formats/save.md)). The stardate is a
+  32-bit number (the load routine and the turn counter use it so, too).
 - Mid-range chances are verified by the oracle only (the RNG state at the research step cannot be pinned in a run); the outcomes
   of chance 0 and 100 and all state changes were verified in real runs (turn harness, 5 empires, one turn and a second turn for the
   AI choice).
