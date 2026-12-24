@@ -139,8 +139,8 @@ function of Lua hides has a price, without a lower limit below which it is free:
 | Compiling | 4 per byte, 1 per word, and the search for names, labels and jumps |
 
 **When a script is over** because of a limit, nothing of it runs any more, whatever it catches: no handler of `xpcall`, no
-function of a variable marked with `<close>`, no collection of garbage. The same happens when the PC itself has no memory:
-a script must not notice that and give other orders. After an ordinary error `<close>` works as Lua describes it.
+function of a variable marked with `<close>`, no collection of garbage. The same happens at once when the PC itself has no
+memory, even for a moment: a script must not notice that, and the count of instructions must not depend on it. After an ordinary error `<close>` works as Lua describes it.
 
 Lua's own source is changed for this by small patches (`cmake/vcpkg-ports/openmoo2-lua`, the reason of each is in
 `portfile.cmake`). The tests compare the prices (`tests/scripting/room/hidden_work.hpp`), not times.

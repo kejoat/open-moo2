@@ -654,12 +654,11 @@ int main(int argc, char** argv) {
                              static_cast<unsigned long long>(review::fail_at),
                              review::fail_on ? " and all after it" : "");
             const Outcome short_of_memory = run(*engine, text, limits);
-            // It ends, or it goes on as if nothing had happened.
-            if (!short_of_memory.thrown && short_of_memory.result.fault == Fault::none &&
-                short_of_memory.commands != one.commands) {
+            // It ends always: going on would change at least the count of instructions.
+            if (!short_of_memory.thrown && short_of_memory.result.fault == Fault::none) {
                 ++different;
-                std::printf("DIFFERENT ORDERS without memory, seed %llu, request %llu\n",
-                            static_cast<unsigned long long>(seed), static_cast<unsigned long long>(review::fail_at));
+                std::printf("WENT ON without memory, seed %llu, request %llu\n", static_cast<unsigned long long>(seed),
+                            static_cast<unsigned long long>(review::fail_at));
             }
         }
         review::fail_at = 0;
