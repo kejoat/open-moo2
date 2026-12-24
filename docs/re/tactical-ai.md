@@ -92,7 +92,7 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
    side has not ended its turn and that is functional (present, not departed, not in stasis); at the end marker it wraps
    to the start. It sets the current ship (word 0x1918f8), the grid (`tactical_fill_grid`) and the AUTO flag of the ship's
    side (word 0x191900).
-5. Bases without a drive (+0x31 = 0) turn two facing steps (`tactical_rotate_ship`, a picture turn; stacks aimed at them
+5. Bases (every record without a drive, +0x31 = 0; ships too, [`original-bugs.md`](original-bugs.md) Q21) turn two facing steps (`tactical_rotate_ship`, a picture turn; stacks aimed at them
    move on while they turn, section 5).
 6. **Per ship**, while the list has entries: a ship of a computer side (side above 7, an AI empire, or AUTO on) plays
    `tactical_ai_ship_turn` (section 4); its list entry becomes -1 and the next ship follows. (A human ship without AUTO

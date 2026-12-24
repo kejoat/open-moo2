@@ -232,9 +232,9 @@ bool TacticalBattle::side_begin(int side, int phase) {
     }
     s_.scan = 0;
     s_.boarding = 0;
-    // Ships without a drive (bases) turn by two steps at the start of each turn.
+    // Bases (for the original: all without a drive) turn by two steps at the start of each turn.
     for (int i = 1; i < count(); ++i) {
-        if (S.u8(i, sf::drive) == 0 && S.u8(i, sf::removed) == 0 && !c_.in_stasis(i)) {
+        if (c_.is_base(i) && S.u8(i, sf::removed) == 0 && !c_.in_stasis(i)) {
             rotate(i, (S.u8(i, kFacing) + 2) % 16, (S.u8(i, sf::grid_x) - s_.view_x) * 20,
                    (S.u8(i, sf::grid_y) - s_.view_y) * 20);
         }

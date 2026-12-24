@@ -256,7 +256,7 @@ TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
             if (dissipator_present(S.u8(cur, sf::owner)) != 0) {
                 return TacticalRefusal::retreat_blocked;
             }
-            if (S.u8(cur, sf::drive) == 0) {
+            if (S.u8(cur, sf::drive) == 0 && !c_.drifts(cur)) {
                 return TacticalRefusal::no_drive;
             }
             return S.i16(cur, sf::speed) < 1 ? TacticalRefusal::no_speed : TacticalRefusal::none;

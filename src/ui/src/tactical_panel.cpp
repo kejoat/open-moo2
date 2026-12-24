@@ -236,11 +236,12 @@ bool bit(const sim::RecordTable& t, int i, int offset, int n) {
     return ((t.u8(i, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
 }
 
-// The armour points of an undamaged ship by its hull class and armour type. A base has no drive; its row of the hull
-// table is the one that has its structure points.
-int full_armour(const sim::RecordTable& S, int ship, const sim::DesignRules& design) {
+// The armour points of an undamaged ship by its hull class and armour type. The row of a base in the hull table is the
+// one that has its structure points.
+int full_armour(const sim::CombatState& combat, int ship, const sim::DesignRules& design) {
+    const sim::RecordTable& S = combat.ships;
     std::size_t hull = std::min(static_cast<std::size_t>(S.u8(ship, sf::hull_class)), design.hull.size() - 1);
-    if (S.u8(ship, sf::drive) == 0) {
+    if (sim::counts_as_base(combat, ship)) {
         constexpr std::size_t kFirstBase = 6;
         hull = kFirstBase;
         while (hull + 1 < design.hull.size() && design.hull[hull][2] < S.i16(ship, sf::structure_max)) {
@@ -592,7 +593,7 @@ TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
         p.systems_lost = std::clamp(space_lost * kBarHalf / space, 2, kBarHalf);
     }
     if (design != nullptr) {
-        const int full = full_armour(S, ship, *design);
+        const int full = full_armour(state.combat, ship, *design);
         const int lost = full - S.i16(ship, sf::armour);
         if (lost > 0 && full > 0) {
             p.upper_lost = std::min(lost * kBarFull / full, kBarFull) / 2;

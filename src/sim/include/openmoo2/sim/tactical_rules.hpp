@@ -63,6 +63,9 @@ struct TacticalOptions {
     // opt.tech.cloak_expires_for_all_players: with the ship initiative option the update at the end of a turn (cloaks
     // that wear off or come back, used shots, point-defence range) covers the ships of every side, not only player 0's.
     bool initiative_updates_all_sides = false;
+    // fix.combat.fast_ships_without_drive: a ship of an empire without a drive is no orbital base, and it moves with
+    // the bonus of its race.
+    bool fast_without_drive = false;
     // opt.combat.special_destroys_with_initiative: with the ship initiative option the ships held by the weapon of
     // Combat::vortex_turn count their turns and are destroyed, as without the option.
     bool initiative_vortex_counts = false;

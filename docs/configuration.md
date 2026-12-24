@@ -218,6 +218,7 @@ voice_volume = 100
 #    fix.combat.captured_retreat: A captured ship does not retreat
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws
+#    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
 #    fix.combat.jump_breaks_beam: A jump ends a holding beam
 #    fix.combat.jump_reach: Jump reaches 20 squares
