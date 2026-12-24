@@ -101,7 +101,7 @@ public:
 
     void register_provider(EntryViewProvider provider);
     // The device sounds play through; the model starts with a silent one, so nothing is heard unless a program sets a
-    // real device (before opening an entry). nullptr restores the silent device. The device must outlive the model.
+    // real device. An open entry starts anew. nullptr restores the silent device. The device must outlive the model.
     void set_audio(audio::AudioDevice* device);
     [[nodiscard]] audio::AudioDevice& audio() noexcept { return *audio_; }
 

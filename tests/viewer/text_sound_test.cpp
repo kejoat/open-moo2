@@ -236,6 +236,20 @@ TEST_CASE("a model never makes sound unless a program gives it a real device", "
     CHECK(model.audio().muted());
 }
 
+TEST_CASE("an entry that is open stays open when the program gives the model its device", "[viewer][sound]") {
+    const auto dir = make_text_sound_data("viewer-sound-late-device");
+    Catalog catalog(dir);
+    ViewerModel model(catalog);
+    REQUIRE(model.open("SOUND.LBX", 1));  // as --open SOUND.LBX:1 does, before the sound card is opened
+    audio::NullAudioDevice other;
+    model.set_audio(&other);
+    CHECK(model.level() == ViewerModel::Level::entry);
+    CHECK(model.entry_cursor() == 1);
+    model.on_key(key(Key::space));
+    CHECK(other.clips_started() == 1);
+    model.set_audio(nullptr);
+}
+
 TEST_CASE("the headless window loop plays a sound silently and --mute is accepted", "[viewer][run]") {
     const auto dir = make_text_sound_data("viewer-sound-run");
     const std::string data = dir.string();
