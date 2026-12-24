@@ -242,7 +242,6 @@ themselves are ported in 6g (`ai_worth.py`).
 ## 6f. What is still open
 
 - The planner's refit weight is always 0 in 1.31 (dead code); that branch is not ported.
-- The address alignment of the colony table (section 7) is still a hypothesis.
 - The generator draws of the planner cannot be placed between the saves of a turn pair (AI fleet moves and other steps draw too); the turn pairs check instead whether the picked item has a weight (section 8), and the live harness
   above checks single calls.
 
@@ -320,9 +319,9 @@ best base weight among the empire's own stars that a rival's ship range reaches 
 The original's `qsort` orders equal items in an address-dependent way: below 16 items a shell sort with gaps 3 and 1 (the first pass
 runs only over the chain of the first item); otherwise a three-way quicksort with the median of three (of three medians above 42
 items) as pivot; an array of 4-byte records starting on a 4-byte boundary keeps the pivot as a copy, any other array (13-byte entries,
-or pop lists at an odd address) swaps the pivot to the front. Because the colony table's address modulo 4 in the running game is not
-known, the model assumes 0 (`COLONY_TABLE_ALIGN`; *hypothesis*: the turn pairs below reproduce the AI colonies with it, a pair
-with ties between pops of different flags would show a difference).
+or pop lists at an odd address) swaps the pivot to the front. The colony table's address modulo 4 decides which of the two happens;
+it was read in the running game: 0x6D6044, a multiple of 4 (*verified* 2026-12-24, #920: two starts of the English
+1.31 with two saves gave the same address). The model uses 0 (`COLONY_TABLE_ALIGN`), and the turn pairs below reproduce the AI colonies with it.
 
 ## 8. Checks
 

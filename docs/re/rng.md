@@ -44,7 +44,8 @@ address in both). Code is described in own words; no listings. Names and address
   first 2000 draws of a new game all produced the state `step(0x191cb6)`.
 - The galaxy is built between the second and the last of these reseeds; the order of all its draws and a model that
   reproduces them: [`galaxy-generator.md`](galaxy-generator.md) (#70, verified 2026-12-15).
-- Load game: not tested (hypothesis: the saved seed is restored through `rng_srand`; 34 `srand` call sites).
+- **Load game:** the state saved in the header (file 0x257) is the generator's state again (*verified* 2026-12-24, #920: two saves with the states 0xCF85DEFC and
+  0x825D0608 loaded through the load window; both states stood there afterwards. Every run of the turn harness waits for this).
 
 ## Where it lives (DOSBox Staging 0.83.1, this install, 2026-12-13)
 
@@ -70,8 +71,7 @@ precedes it (the instruction is `imul eax,[state],0x41C64E6D`).
    exceptions are exactly the re-seeds: each time the state after the call was `step(srand-seed)` with
    `0x6b1ed453` = the value in `[0x191cb6]`. Most of the draws were `rnd(829)` (1658 calls, galaxy generation), then
    `rnd(3)`, `rnd(2)`, `rnd(252)`, `rnd(200)`...
-4. Not covered: `n` above 2^31 and the n = 0 path in the game (tested in unit tests from the code reading only: *static*),
-   load game, the fixed seed option.
+4. `n` above 2^31 and n = 0 never come up in a game; the routine oracle ran both (every power of two and 0xFFFFFFFF, [`routine-oracle.md`](routine-oracle.md)).
 
 ## C++ port and parity (issue #35, 2026-12-13)
 
@@ -106,6 +106,6 @@ precedes it (the instruction is `imul eax,[state],0x41C64E6D`).
   to record call arguments and results of a routine in a ring (no breakpoints needed); (4) verify an LCG by chaining
   recorded (n, result, state-after) tuples: mismatches mark re-seeds.
 - Gameplay notes (player view): the galaxy of a new game depends only on the stored galaxy seed (time of the new-game
-  start, in seconds); starting two games in the same second with the same choices should give the same galaxy
-  (hypothesis, not tested). Combat and events use the same stream, so save-scumming changes outcomes only if the state
-  at load differs (hypothesis).
+  start, in seconds), so two games started in the same second with the same choices get the same galaxy (it follows from the two *verified* facts under
+  "Seeding"; nobody tried to hit the same second). Combat and events use the same stream, and loading brings its state back: the same orders after loading
+  give the same turn, another order that draws first changes the luck (*verified* by the turn harness, which plays a turn twice with equal saves).

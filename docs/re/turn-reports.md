@@ -49,7 +49,7 @@ when its screen is closed does not open a second time in a row.
 | 2 | event announcements | `rnd(4)` per opening line, `rnd(4)` for a story with variants (section 2) | the same |
 | 3, 4 | scene of a finished field, advisor dialog | **none**: the dissolve of the text draws, but puts the state back | - |
 | 6 | leader offer | none with a capitol; an empire without one draws `rnd(1)`, `rnd(2)` .. `rnd(n)` for its n colonies when the popup opens (0xC5FB0, *verified* 2026-12-24, #291: every call recorded) | the order `AnswerLeaderOffer` |
-| 9, 10, 14 | leader notice, spy report, colony with conquered people | none beyond the dissolve of the scene (*hypothesis* from the recording of a stolen technology) | - |
+| 9, 10, 14 | leader notice, spy report, colony with conquered people | **none that stay**: every way from these windows to the generator was followed 2026-12-24 (#920): the frame that grows, the dissolve of the scene and the colony's landscape, each saves the state and puts it back (*read*; recorded for a stolen technology and for the colony screen) | - |
 | 11 | statement of an empire | `rnd(3)`, `rnd(w)`, `rnd(w)`; the last one is the wording shown ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | the order `ReadReport` of the message |
 | 11 | request of an empire | `rnd(3)` and one wording each for the message, the greeting and the question, one more for a reply ("An empire asks" there) | the order `AnswerEmpire` |
 | 12 | turn summary | none | - |
@@ -204,7 +204,7 @@ the remake draws from the same states.
   when the line wraps. A key or a click closes it.
 - **Film** (0xC65E3): the clip `ANATKFIN` (288x208) unscaled in the middle of the screen (176, 136) inside a window frame over the galaxy map
   (`MAINPUPS.LBX` 0x53 at the centre + (3, 1)); the map keeps its colours. The other event films of [`videos.md`](videos.md) go through
-  the same window (*static*).
+  the same window (*read*: the frame's routine 0xC63BB has five callers, the five films).
 
 ## 4. The message queue and the turn summary
 
@@ -251,7 +251,8 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April | event messages, all empires | |
 | 22 | 138 | a leader dismissed for lack of money | money recovery | +2 leader |
 
-Quirks (all *static*): the text for an expired peace never appears, because its test compares an address instead of the counter;
+Quirks: the text for an expired peace never appears, because its test (0x4DD2B) compares the address of the counter instead of the counter with 0, so a peace does not
+end there either (*read* again 2026-12-24; the routine equals the model in the oracle, [`diplomacy.md`](diplomacy.md));
 an artifact find of two technologies of which the second finds nothing left sends no record at all.
 
 Order inside the turn: records are appended when their step runs (step 22 colony step before 33 before 38 before 48), so the list
