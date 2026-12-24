@@ -299,6 +299,11 @@ void add_chunk(Bytes& png, const char (&tag)[5], const Bytes& data) {
     put_be32(png, crc32_of(body));
 }
 
+bool has_signature(std::span<const std::uint8_t> data) {
+    static constexpr std::array<std::uint8_t, 8> sig = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    return data.size() >= 8 && std::equal(sig.begin(), sig.end(), data.begin());
+}
+
 int paeth(int a, int b, int c) {
     const int p = a + b - c;
     const int pa = std::abs(p - a);
@@ -322,9 +327,24 @@ Expected<Bytes, std::string> inflate_zlib(std::span<const std::uint8_t> data, st
     return out;
 }
 
+// The first chunk is always the header.
+Expected<PngSize, std::string> png_size(std::span<const std::uint8_t> data) {
+    if (!has_signature(data)) {
+        return Unexpected<std::string>{"not a PNG file (bad signature)"};
+    }
+    if (data.size() < kPngHeadBytes || std::string(data.begin() + 12, data.begin() + 16) != "IHDR") {
+        return Unexpected<std::string>{"PNG without IHDR at its start"};
+    }
+    const PngSize size{be32(&data[16]), be32(&data[20])};
+    if (size.width == 0 || size.height == 0 || size.width > kMaxPngSide || size.height > kMaxPngSide) {
+        return Unexpected<std::string>{
+            std::format("PNG size {}x{} is outside 1..{}", size.width, size.height, kMaxPngSide)};
+    }
+    return size;
+}
+
 Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data) {
-    static constexpr std::array<std::uint8_t, 8> sig = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
-    if (data.size() < 8 || !std::equal(sig.begin(), sig.end(), data.begin())) {
+    if (!has_signature(data)) {
         return Unexpected<std::string>{"not a PNG file (bad signature)"};
     }
     std::uint32_t width = 0;

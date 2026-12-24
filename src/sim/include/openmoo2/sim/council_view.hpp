@@ -25,6 +25,7 @@ struct CouncilVoterView {
     int vote = -1;  // 0 abstained, 1 first candidate, 2 second candidate, -1 not cast yet (the human)
     std::string leader{};
     std::string race_name{};  // as the empire's record has it: the messages print this, also for a custom race
+    int place = 0;            // from 0 in the original's order, most votes first (see CouncilView::voters)
 };
 
 // Everything the council screen shows.

@@ -22,6 +22,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/council_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/own_hall.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -65,6 +66,13 @@ struct CouncilArt {
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, kMostVoters> speaking_frames{};
     std::array<std::vector<std::shared_ptr<const render::Sprite>>, 2> banner_frames{};
     std::vector<std::vector<std::shared_ptr<const render::Sprite>>> figure_frames{};
+    // For a hall painted from the player's own picture (own_hall.hpp): every voter's head as on the largest seats,
+    // which look to the right [0] and to the left [1]. Empty unless asked for.
+    struct LargeHead {
+        std::shared_ptr<const render::Sprite> idle{};
+        std::vector<std::shared_ptr<const render::Sprite>> speaking{};  // all frames
+    };
+    std::array<std::array<LargeHead, 2>, kMostVoters> large{};
     std::shared_ptr<const render::FontSet> fonts{};
     // JIMTEXT messages by number (formats with %s and %d).
     std::vector<std::string> text{};
@@ -85,8 +93,10 @@ struct CouncilTextArgs {
 [[nodiscard]] std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& view,
                                             const std::string& text, const CouncilTextArgs& args);
 
+// `large_heads`: also CouncilArt::large.
 [[nodiscard]] Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets,
-                                                                                        const sim::CouncilView& view);
+                                                                                        const sim::CouncilView& view,
+                                                                                        bool large_heads = false);
 
 // The steps of the meeting in order.
 enum class CouncilStage : std::uint8_t {
@@ -134,10 +144,11 @@ struct CouncilState {
     std::vector<std::size_t> figure_frame{};
 };
 
-// More than six voters (S60) take the seats in rounds of six, in list order: the round shown now (from 0), and how many
-// there are. With up to 8 empires there is one.
-[[nodiscard]] std::size_t council_rounds(const sim::CouncilView& view) noexcept;
-[[nodiscard]] std::size_t council_round(const sim::CouncilView& view, const CouncilState& state) noexcept;
+// More voters than the hall has seats (S60) take them in rounds, in list order: the round shown now (from 0), and how
+// many there are. With up to 8 empires there is one.
+[[nodiscard]] std::size_t council_rounds(const sim::CouncilView& view, std::size_t seats = kCouncilSeats) noexcept;
+[[nodiscard]] std::size_t council_round(const sim::CouncilView& view, const CouncilState& state,
+                                        std::size_t seats = kCouncilSeats) noexcept;
 
 // One animation step (every two ticks of the 18.2 Hz clock): the chamber always moves on; the speaking voter's head,
 // the banner of the candidate who votes now (the human's own from his menu until the count) and the ceremony's figure
@@ -145,6 +156,13 @@ struct CouncilState {
 void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state);
 
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state);
+// Its texts and menus alone, for a hall with this many seats.
+void draw_council_texts(Surface& surface, const CouncilArt& art, const sim::CouncilView& view,
+                        const CouncilState& state, std::size_t seats = kCouncilSeats);
+// The heads and figures of this moment for a hall of the player's own; `left_side` says on which side a seat is. When
+// every voter has a seat, they sit in the original's order; else in rounds, in list order.
+[[nodiscard]] HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state,
+                                         std::size_t seats, const std::function<bool(std::size_t seat)>& left_side);
 
 // Rows of the menu in the stage (texts of the player's data and the candidates' names).
 [[nodiscard]] std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::CouncilView& view,
@@ -170,8 +188,14 @@ public:
     // Remake: the menu rows answer where their text stands (the original's zones lie eight pixels lower) and to digits
     // and Enter, and any key goes on from a message (the original: Enter alone).
     void set_remake(bool on) noexcept { remake_ = on; }
+    // The player's own pictures of the hall (Remake; needs CouncilArt::large). Only the picture changes: votes, count,
+    // order and clicks stay as they are.
+    void set_own_halls(std::shared_ptr<const OwnHalls> halls) { own_halls_ = std::move(halls); }
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override;
+    void set_scene_hole(std::uint8_t colour) override { hole_ = colour; }
 
 private:
+    void open_own_hall(const SceneFrame& frame);
     Transition advance();
     Transition choose(std::size_t row);
     Transition finish(int answer);
@@ -183,6 +207,13 @@ private:
     std::optional<CouncilState> last_{};  // the last picture, for the fade-out after the end
     mutable render::Framebuffer8 side_{kScreenSize};
     bool remake_ = false;
+    std::shared_ptr<const OwnHalls> own_halls_{};
+    SceneFrame scene_frame_{};                     // the frame the painter was made for
+    std::unique_ptr<HallPainter> hall_painter_{};  // null = the original's hall
+    std::shared_ptr<const formats::RgbImage> hall_picture_{};
+    std::optional<std::size_t> hall_{};  // whose picture that is
+    std::array<std::uint8_t, 2> holes_{};
+    std::uint8_t hole_ = 0;
 };
 
 }  // namespace openmoo2::ui

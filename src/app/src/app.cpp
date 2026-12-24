@@ -56,6 +56,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -159,6 +160,7 @@
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
+#include "scene_stage.hpp"
 #include "send_here.hpp"
 #include "settings_effects.hpp"
 #include "turn_box.hpp"
@@ -4201,7 +4203,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
         return Unexpected<std::string>{"council screen: no data folder is open"};
     }
     sim::CouncilView view = sim::council_view(meeting, rules);
-    auto art = ui::load_council_art(*session.assets, view);
+    std::shared_ptr<const ui::OwnHalls> halls = own_halls(session);
+    auto art = ui::load_council_art(*session.assets, view, halls != nullptr);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -4217,6 +4220,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
         });
     screen->set_animations(session.options.animations);
     screen->set_remake(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
+    screen->set_own_halls(std::move(halls));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
@@ -5105,6 +5109,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     render::Framebuffer8 canvas;
     WideStage wide_stage;
     FilmStage film_stage;
+    SceneStage scene_stage;
+    SceneArea scene_place;  // of the scene in true colours that is shown now
+    ui::TrueScene scene;    // no picture = none
     ui::Backdrop backdrop;
     const ui::Assets* backdrop_assets = nullptr;  // whose pictures the backdrop shows
     // The setting and the window may change at any time (settings screen, resizing, F11).
@@ -5145,7 +5152,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
                                   wide_run() ? stack.side_picture() : nullptr);
     };
+    // The window's picture of a scene in true colours.
+    const auto compose_scene = [&](bool with_pointer) {
+        std::optional<WideStage::Pointer> pointer;
+        if (with_pointer && mouse && surface.pointer_images() != nullptr) {
+            pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)), *mouse};
+        }
+        return scene_stage.compose(scene, scene_place.frame, surface, stack.fade_level(), pointer, origin());
+    };
     const auto snapshot = [&](const std::string& path) {
+        if (scene.picture != nullptr) {
+            return write_snapshot(*compose_scene(options.snap_pointer).picture, path);
+        }
         if (whole_canvas) {
             return write_snapshot(compose(options.snap_pointer), path);
         }
@@ -5367,9 +5385,23 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         if (mouse_in_window && !(p == before)) {
             mouse = render::window_to_logical(p, *mouse_in_window);  // the pointer stays where the hand has it
         }
-        stack.draw(surface);
-        tutorial.draw(surface);
-        comforts.draw(surface);
+        const auto draw_screens = [&] {
+            stack.draw(surface);
+            tutorial.draw(surface);
+            comforts.draw(surface);
+        };
+        // A scene in true colours shows through where the screens leave it open (SceneStage::first_drawing).
+        scene_place = wide_run() ? scene_area(p, window.output_size(), stack.picture_size()) : SceneArea{};
+        scene = stack.true_scene(scene_place.frame);
+        if (scene.picture != nullptr) {
+            stack.set_scene_hole(scene.holes[0]);
+            draw_screens();
+            scene_stage.first_drawing(surface);
+            stack.set_scene_hole(scene.holes[1]);
+        } else {
+            scene_stage.forget();
+        }
+        draw_screens();
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
         const bool own_pointer =
@@ -5387,6 +5419,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         if (const auto film = stack.film()) {
             const FilmStage::Shown shown = film_stage.compose(*film, window.output_size());
             window.present_film(shown.picture, shown.place, shown.fresh);
+            scene_stage.forget();
+        } else if (scene.picture != nullptr) {
+            film_stage.forget();
+            const SceneStage::Shown shown = compose_scene(own_pointer);
+            window.present_film(shown.picture, scene_place.place, shown.fresh);
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
