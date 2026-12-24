@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The player's own spies on the race relations screen without game data (#935, docs/re/diplomacy-screen.md "Spies on
-// the way"): taking, carrying and putting down. The numbers are those seen in the original. Pictures:
-// races_screen_data_test.cpp.
+// the way"): taking, carrying and putting down, and which field a click belongs to (#970, "Click fields"). The numbers
+// are those seen in the original. Pictures: races_screen_data_test.cpp.
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -52,6 +52,7 @@ std::unique_ptr<ui::RacesScreen> open(sim::RacesView view, Asked& asked) {
     for (auto& panel : art->mode_buttons) {
         panel = {{{picture(75, 13), nullptr}, {picture(72, 14), nullptr}, {picture(40, 13), nullptr}}};
     }
+    art->who = picture(24, 24);
     auto screen = std::make_unique<ui::RacesScreen>(std::move(view), art);
     screen->set_spies_handler([&asked](std::uint8_t from, std::uint8_t to, std::uint8_t count) {
         asked.all.push_back("send " + std::to_string(from) + " " + std::to_string(to) + " " + std::to_string(count));
@@ -221,7 +222,91 @@ TEST_CASE("races screen: carried spies go back at every click beside the rows, w
     CHECK(asked.take().empty());
 }
 
-TEST_CASE("races screen: no two fields overlap while no button is lit (#935)", "[ui][races]") {
+TEST_CASE("races screen: whose click it is, with and without a lit button and with spies on the pointer (#970)",
+          "[ui][races]") {
+    Asked asked;
+    sim::RacesView view = with_spies();
+    view.rows[2].eliminated = true;
+    for (std::uint8_t k = 5; k < 8; ++k) {
+        view.rows.push_back(view.rows[0]);
+        view.rows.back().empire = k;
+    }
+    // A point on the portrait, the mood bar, the treaty lines, the icons, a task button and the frame of the panels 0
+    // and 4; the last one is the field's lower right corner.
+    struct Place {
+        std::int32_t x, y;
+        const char* plain;    // what a click asks for without a lit button
+        const char* carried;  // and with eight spies from home on the pointer
+    };
+    const std::vector<Place> left{{60, 90, "", ""},
+                                  {105, 90, "", ""},
+                                  {200, 60, "", ""},
+                                  {177, 108, "", "send 0 1 8"},
+                                  {200, 130, "task 1 1", "task 1 1"},
+                                  {319, 137, "", ""}};
+    const std::vector<Place> right{{580, 90, "", ""},
+                                   {535, 90, "", ""},
+                                   {330, 60, "", ""},
+                                   {340, 108, "", "send 0 5 8"},
+                                   {410, 130, "task 5 1", "task 5 1"},
+                                   {639, 138, "", ""}};
+    for (const auto& [places, empire] : {std::pair{&left, 1}, {&right, 5}}) {
+        for (const Place& p : *places) {
+            CAPTURE(p.x, p.y);
+            const auto words = [](const char* text) { return *text == '\0' ? Words{} : Words{text}; };
+            const auto screen = open(view, asked);
+            click(*screen, p.x, p.y);
+            CHECK(asked.take() == words(p.plain));
+            CHECK(screen->state().carried.has_value() == (p.y == 108));  // only the icons are taken
+            const auto carrying = open(view, asked);
+            click(*carrying, 492, 399);
+            click(*carrying, p.x, p.y);
+            CHECK(asked.take() == words(p.carried));
+            CHECK_FALSE(carrying->state().carried);
+            // With a lit button the whole panel is one field: neither the icons nor the task buttons take the click.
+            const auto lit = open(view, asked);
+            click(*lit, kReport.x + 5, kReport.y + 5);
+            CHECK(lit->pointer_cursor({p.x, p.y}) == ui::kPointerNone);
+            click(*lit, p.x, p.y);
+            CHECK(asked.take() == Words{"report " + std::to_string(empire)});
+            CHECK_FALSE(lit->state().carried);
+            CHECK(lit->state().mode == ui::RacesMode::none);
+        }
+    }
+    // One row further there is no field: such a click only puts the button out, as on an empire that is gone.
+    for (const render::Point p : {render::Point{200, 138}, {200, 48}, {200, 300}, {492, 399}, {330, 380}}) {
+        CAPTURE(p.x, p.y);
+        const auto lit = open(view, asked);
+        click(*lit, kReport.x + 5, kReport.y + 5);
+        click(*lit, p.x, p.y);
+        CHECK(asked.take().empty());
+        CHECK_FALSE(lit->state().carried);
+        CHECK(lit->state().mode == ui::RacesMode::none);
+    }
+    // The mood word belongs to a field that is not there while a button is lit (x 99..113 and 522..536, 95 rows).
+    const auto screen = open(view, asked);
+    for (const auto& [at, panel] : {std::pair{render::Point{99, 43}, 0},
+                                    {{113, 137}, 0},
+                                    {{98, 100}, -1},
+                                    {{114, 100}, -1},
+                                    {{105, 42}, -1},
+                                    {{105, 138}, -1},
+                                    {{522, 43}, 4},
+                                    {{536, 137}, 4},
+                                    {{537, 100}, -1}}) {
+        CAPTURE(at.x, at.y);
+        screen->handle(mouse(ui::InputEvent::Type::mouse_move, at.x, at.y));
+        CHECK(screen->state().hover == panel);
+    }
+    screen->handle(mouse(ui::InputEvent::Type::mouse_move, 108, 100));
+    CHECK(screen->state().hover == 0);
+    click(*screen, kReport.x + 5, kReport.y + 5);
+    screen->handle(mouse(ui::InputEvent::Type::mouse_move, 108, 100));
+    CHECK(screen->state().hover == -1);
+    CHECK(screen->held_buttons().size() == 5);  // RETURN and the four, no task button
+}
+
+TEST_CASE("races screen: no two fields overlap while no button is lit (#970)", "[ui][races]") {
     Asked asked;
     for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {1280, 600}}) {
         sim::RacesView view = with_spies();

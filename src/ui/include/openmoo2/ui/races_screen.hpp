@@ -59,6 +59,7 @@ struct RacesArt {
     std::array<std::shared_ptr<const render::Sprite>, 4> chosen_buttons{};
     std::shared_ptr<const render::Sprite> return_pressed{};  // 9, second frame
     std::shared_ptr<const render::Sprite> carry_mark{};      // 1: takes the pointer's place while spies are carried
+    std::shared_ptr<const render::Sprite> who{};  // 5, 61, 62, 63 by language: the pointer while a button is lit
     // More than seven listed empires: the buttons that turn the page, put together from the REPORT button and its place
     // in the background. [back, on][RacesPageLook]; null when the pictures are not there.
     std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, 2> page_buttons{};
@@ -123,6 +124,9 @@ inline constexpr std::size_t kHomeRow = sim::kRacePanels;
 // there and all to its right.
 [[nodiscard]] std::int32_t spy_icon_step(std::int32_t width, std::int32_t count) noexcept;
 [[nodiscard]] std::int32_t spies_from(const render::Rect& row, std::int32_t count, std::int32_t x) noexcept;
+// While one of the four buttons is lit an empire's panel is one field, from the edge to the middle of the screen: it
+// lies over the spy buttons and the icons, which take no click then.
+[[nodiscard]] render::Rect races_lit_field(std::size_t panel, const RacesPlaces& places = {}) noexcept;
 // The frames' colour: twelve steps, one a pass of the original's loop.
 inline constexpr int kRacesPulseSteps = 12;
 [[nodiscard]] formats::Vga6 races_pulse(int step) noexcept;
