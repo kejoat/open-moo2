@@ -352,7 +352,12 @@ bool Research::complete_field(int player, int f, int every_in) {
 std::optional<bool> Research::check_breakthrough(int player) {
     const int tgt = u8(player, kOffTarget);
     if (tgt == 0) {
-        OPENMOO2_LOG_TRACE("sim", "empire {}: no research target", player);
+        // 1.31 loses the points of such a turn: the first of a new game, which asks for a field only after it.
+        if (r_.fix_first_turn_points && research_total(player) > 0) {
+            s_.players.w32(player, kOffAcc,
+                           s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player)));
+        }
+        OPENMOO2_LOG_TRACE("sim", "empire {}: no research target, {} points", player, accumulated(player));
         return false;
     }
     const std::int64_t acc_new = s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player));

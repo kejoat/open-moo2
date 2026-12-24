@@ -1647,6 +1647,63 @@
 			]
 		},
 		{
+			"id": "fix.research.first_turn_points",
+			"state": "switch",
+			"group": "research",
+			"title": {
+				"en": "Research of the first turn counts",
+				"de": "Forschung der ersten Runde zählt"
+			},
+			"sees": {
+				"en": "Your scientists work in the first turn, but after it no research point is there.",
+				"de": "Deine Forscher arbeiten in der ersten Runde, aber danach ist kein Forschungspunkt da."
+			},
+			"when": {
+				"en": "In every turn in which no research field is chosen, above all in the first turn of a new game, which asks for one only afterwards.",
+				"de": "In jeder Runde, in der kein Forschungsgebiet gewählt ist, vor allem in der ersten eines neuen Spiels, das erst danach fragt."
+			},
+			"right": {
+				"en": "The points should be kept for the first choice.",
+				"de": "Die Punkte sollten für die erste Wahl erhalten bleiben."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Collects the points also without a chosen field.",
+				"de": "Sammelt die Punkte auch ohne gewähltes Gebiet."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R123"
+			},
+			"issue": 778,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 778
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 778,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.fleets.chain_bounds",
 			"state": "switch",
 			"group": "fleets",

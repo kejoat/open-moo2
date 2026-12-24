@@ -38,7 +38,9 @@ struct ResearchRules {
     bool fix_chain_self_loop = false;             // fix.research.chain_self_loop
     bool fix_ai_pick_nothing_finishable = false;  // fix.research.ai_pick_nothing_finishable
     bool fix_ai_quirks = false;                   // fix.research.ai_quirks
-    std::int32_t hyper_step = 0;                  // extra cost of a repeatable field per completion
+    // fix.research.first_turn_points: the research of a turn without a chosen field is kept (#778).
+    bool fix_first_turn_points = false;
+    std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion
     // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};
 

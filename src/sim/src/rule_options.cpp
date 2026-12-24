@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 94> kRegistry{{
+constexpr std::array<RuleOptionDef, 95> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -343,6 +343,14 @@ constexpr std::array<RuleOptionDef, 94> kRegistry{{
      "1.31: a research chain through the self-linked field (or field 0) loops for ever. Fix: the walk stops.",
      "1.31: Eine Forschungskette über das auf sich selbst verweisende Feld (oder Feld 0) läuft endlos. Fix: Der Lauf "
      "stoppt."},
+    {"fix.research.first_turn_points", F, false, true, "Research of the first turn counts",
+     "Forschung der ersten Runde zählt",
+     "1.31: a turn without a chosen research field collects nothing. A new game asks for the field only after its "
+     "first turn, so the research of that turn is lost. Fix: it is kept for the field you choose. Every start gets a "
+     "little faster.",
+     "1.31: Ein Zug ohne gewähltes Forschungsgebiet sammelt nichts. Ein neues Spiel fragt erst nach dem ersten Zug "
+     "danach, die Forschung dieses Zugs ist also verloren. Fix: Sie bleibt für das Gebiet, das du wählst. Jeder Anfang "
+     "wird etwas schneller."},
     {"fix.specials.claimed_system_keeps_planets", F, true, true, "Claiming a special keeps planet specials",
      "Beanspruchte Besonderheit lässt Planetenbesonderheiten",
      "1.31: the turn after a ship claims a system special, the reset wipes the specials of that system's planets. Fix: "
