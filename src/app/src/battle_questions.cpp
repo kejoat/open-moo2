@@ -590,15 +590,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
         texts.buildings.push_back(at < (*tech)->size() ? (**tech)[at] : std::string{});
     }
     // Unlike the combat report the box names a monster with the player's own words (verified with German data).
+    const sim::EmpireLayout layout = sim::layout_for_slots(game.players.size());
     const std::string attacker_name =
-        sim::layout_for_slots(game.players.size()).empire(q.attacker)
+        layout.empire(q.attacker)
             ? race_name(game, q.attacker)
-            : report_side_name(sim::layout_for_slots(game.players.size()), q.attacker, false,
-                               [&](std::size_t number) { return table_text(**e, number); });
+            : report_side_name(layout, q.attacker, false, [&](std::size_t number) { return table_text(**e, number); });
     std::vector<std::string> lines = bombing_report_lines(q.record, planet, attacker_name, texts);
-    reply(kNoBattleAnswer);  // the turn goes on when the box is closed
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::BombingReportScreen>(*notice, *fonts, table_text(**e, kEBombTitle), std::move(lines))};
+    reply(kNoBattleAnswer);                                    // the turn goes on when the box is closed
+    const bool after_film = layout.from_guardian(q.attacker);  // a monster's bombing follows the film of the colony
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::BombingReportScreen>(
+        *notice, *fonts, table_text(**e, kEBombTitle), std::move(lines), after_film)};
 }
 
 }  // namespace
