@@ -385,6 +385,21 @@ TEST_CASE("damage repairs: the missile field takes half of a salvo (#758)", "[ta
     });
 }
 
+TEST_CASE("damage repairs: a fighter beam keeps to the maximum of its weapon (#761)", "[tactical]") {
+    int most[2] = {0, 0};
+    both("fix.combat.fighter_beam_maximum", [&](const std::string& id, bool repaired) {
+        Arena a(id);
+        a.state().combat.fighter_beam_weapon.fill(kBeam);
+        a.ships().w16(kFoe, sf::beam_defence, -200);  // always a full hit
+        for (int k = 0; k < 200; ++k) {
+            a.stack(kFighters, kMe, kFoe, 1);
+            most[repaired ? 1 : 0] = std::max(most[repaired ? 1 : 0], a.combat().fighter_beam(0, 0, 0).first);
+        }
+    });
+    CHECK(most[1] > 0);
+    CHECK(most[0] == most[1] + 1);
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);

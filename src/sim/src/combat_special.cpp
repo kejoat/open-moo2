@@ -99,6 +99,9 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
             std::int64_t dmg = lo;
             if (span > 0) {
                 dmg = tdiv(static_cast<std::int64_t>(v - 0x28) * (span + 1), 0x3C) + s16(lo);
+                if (r_.fixes.fighter_beam_maximum) {  // 1.31: a full hit does one point more
+                    dmg = std::min<std::int64_t>(dmg, lo + span);
+                }
             }
             if (at_missile == 0) {
                 if (t == 0) {
