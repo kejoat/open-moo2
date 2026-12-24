@@ -55,26 +55,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q69",
-			"when": "later",
-			"issue": 288,
-			"title": "Campaign editor: what is built first?",
-			"asked": "2026-12-24",
-			"about": "The look and the parts of the editor are decided (S30). Open is only the order. The drafts show a large console with a chart; it needs a new size of drawing, many new parts and a font. The design also has a guide in five simple pages for beginners: name, who plays, galaxy, what is to be done, words. That guide can be built from parts the program has today, and it makes a whole small campaign: one map from the box at the start to the end. Both will exist in the end; the console opens a campaign that was made with the guide.",
-			"pictures": [
-				{ "title": "What each choice gives first", "note": "Drawn sketches with plain shapes. The real windows are made from the player's own copy of the game; for the console the look you chose from the drafts stays.", "images": [
-					{ "file": "q69-1.webp", "label": "A: page 4 of 5 of the guide", "alt": "Sketch: a window with a star map, two goals written as sentences with fields, six cards for goals and the buttons back, undo, play it, next", "width": 960, "height": 720 },
-					{ "file": "q69-2.webp", "label": "B: the console, only as a scheme", "alt": "Sketch: a chart of stations joined by lines, a panel at the right, and buttons for map, scene, choice and ending", "width": 960, "height": 540 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The guide first, then the console", "means": "Somebody without any knowledge can make and play a map early, planned within ten minutes. You see whether the words and the order are understood before the large pages are built with them. For a while only campaigns with one map can be made." },
-				{ "key": "b", "name": "The console from the start", "means": "The large chart and the guide appear together. It takes clearly longer until anything can be used, and faults in the idea are found later, when changing is more work." }
-			],
-			"recommend": "a",
-			"why": "It gives something to use much sooner, nothing of it is thrown away, and it is the best test of whether the editor is really easy."
-		},
-		{
 			"id": "Q68",
 			"when": "later",
 			"issue": 288,
@@ -307,6 +287,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S100", "issue": 288, "date": "2026-12-24", "title": "Campaign editor: the guide is built first, then the console", "decision": "First comes the guide that leads through making a map step by step, then the large console with the chart.", "effect": "Somebody without any knowledge can make and play a map early, and the words and the order are tried out before the large pages are built with them." },
 		{ "id": "S99", "issue": 288, "date": "2026-12-24", "title": "Campaign editor: the frame of the main screen", "decision": "The campaign editor gets the thick frame of the main screen, with the title on a plate at the top and one row of large keys at the bottom.", "effect": "It looks as if it had always belonged to the game. The words on the large keys get brighter than in the draft, so that they are easy to read." },
 		{ "id": "S98", "issue": 23, "date": "2026-12-24", "title": "Network play: at once or one after the other, the group chooses", "decision": "Before the game the group chooses whether all give their orders at the same time or one after the other. All at once is preset.", "effect": "Quick games need no waiting, and who wants no races for leaders and planets plays one after the other. The first version for two people has one after the other, because it is almost ready." },
 		{ "id": "S97", "issue": 23, "date": "2026-12-24", "title": "Network play: a time for each turn that the group sets, or none", "decision": "The group sets a time before the game, or none. When it is over, the turn runs with the orders given so far. After three such turns in a row the computer plays for that person until they are back; the host can give more time with one click.", "effect": "Nobody can hold up the others for good, and a short break of the connection costs nothing. The computer gives only everyday orders in that time." },
