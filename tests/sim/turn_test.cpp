@@ -5,6 +5,7 @@
 #include "openmoo2/sim/turn.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <filesystem>
@@ -334,6 +335,78 @@ TEST_CASE("turn: the report probe sets the bit of a human empire once nothing is
     t.players.w8(0, 0x5A1, 0xFF);
     update_reports_done(t);
     CHECK(t.reports_done == 1);  // only the human empire
+}
+
+// Two people at one computer: empire 0 pressed TURN last, empire 1 is asked whom to attack. From then on the original
+// sees the stars with the eyes of empire 1, and the random events of the same turn choose their star by these marks.
+TEST_CASE("turn: the marks of the stars follow the person who was asked in a battle (#974)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.game_mode = kHotseatMode;
+    t.num_players = 3;
+    t.num_stars = 3;
+    t.num_planets = 4;
+    t.num_colonies = 4;
+    t.num_ships = 1;
+    t.current_player = 0;
+    t.council.current = 0;
+    for (int p = 0; p < 3; ++p) {
+        t.players.w8(p, 0x28, p < 2 ? 100 : 3);
+        t.players.w8(p, 0x584 + p, 1);  // knows itself
+        t.players.w16(p, 0x7C7, 0xFFFF);
+    }
+    t.players.w8(1, 0x584 + 2, 1);  // only empire 1 has met empire 2, and is at war with it
+    t.players.w8(2, 0x584 + 1, 1);
+    t.players.w8(1, 0x627 + 2, 5);
+    t.players.w8(2, 0x627 + 1, 5);
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        t.colonies.w8(c, 0, 0xFF);
+        t.colonies.w16(c, 2, 0xFFFF);
+    }
+    for (int s = 0; s < 3; ++s) {
+        for (int k = 0; k < 5; ++k) {
+            t.stars.w16(s, 0x4A + 2 * k, 0xFFFF);
+        }
+        t.stars.w8(s, 0x14, 0xFF);
+    }
+    // Empire 2 has a colony at the stars 0 and 1, the two people have theirs at star 2.
+    for (const auto& [colony, star, orbit, owner] :
+         {std::array{0, 0, 0, 2}, std::array{1, 1, 0, 2}, std::array{2, 2, 0, 0}, std::array{3, 2, 1, 1}}) {
+        t.stars.w16(star, 0x4A + 2 * orbit, colony);
+        t.planets.w16(colony, 0, colony);  // the planet has the number of its colony
+        t.planets.w8(colony, 2, star);
+        t.colonies.w8(colony, 0, owner);
+        t.colonies.w16(colony, 2, colony);
+        t.colonies.w8(colony, 0x0A, 1);
+    }
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        t.ships.w8(i, 0x64, 5);
+        t.ships.w16(i, 0x65, 0xFFFF);
+        t.ships.w16(i, 0x74, 0xFFFF);
+    }
+    t.ships.w8(0, 0x63, 1);  // a warship of empire 1 at star 0
+    t.ships.w8(0, 0x64, 0);
+    t.ships.w16(0, 0x65, 0);
+    int asked = -1;
+    TurnHooks hooks;
+    for (int step = 1; step <= kTurnStepCount; ++step) {
+        if (step != kStepTurnBattleSearch) {
+            hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
+        }
+    }
+    hooks.battle_target = [&asked](TurnState&, EconomyState&, int, int human) {
+        asked = human;
+        return std::pair<int, int>{-1, -1};  // attacks nobody
+    };
+    REQUIRE(run_turn(t, rules, hooks).ok);
+    REQUIRE(asked == 1);
+    CHECK(t.current_player == 1);
+    CHECK(t.stars.u8(0, 0x14) == 2);  // empire 0 knows no owner there
+    CHECK(t.stars.u8(1, 0x14) == 2);
+    CHECK(t.stars.u8(2, 0x14) == 1);  // where both have a colony each sees his own colour
+    take_seat(t, rules, 0);           // the next person at the computer sees the stars with his own eyes again
+    CHECK(t.stars.u8(0, 0x14) == 0xFF);
+    CHECK(t.stars.u8(2, 0x14) == 0);
 }
 
 TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the player's answer (#204)",

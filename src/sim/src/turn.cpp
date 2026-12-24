@@ -822,7 +822,8 @@ void with_endgame(Ctx& c, Fn fn) {
     es.num_colonies = ts.num_colonies;
     es.num_ships = ts.num_ships;
     es.num_stars = ts.num_stars;
-    es.current = ts.council.current;
+    // Whose eyes the owner marks have: the current player, whom a question of the battle step moves (0xE7CDB, #974).
+    es.current = ts.current_player >= 0 && ts.current_player < ts.num_players ? ts.current_player : ts.council.current;
     es.galaxy_size = ts.galaxy_size;
     es.stardate = ts.stardate;
     const auto swap = [&ts, &es] {
