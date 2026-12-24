@@ -382,12 +382,20 @@ void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr
 
 namespace {
 
-// The base of both treaty values: half the smaller of the two empires' counters (the original's "a screen shows
-// this star" halving is a UI global and stays off).
+// The base of both treaty values: half the smaller of the two empires' counters.
 int treaty_base(const TurnState& ts, int a, int b, int counter) {
     const int x = static_cast<std::int16_t>(ts.players.u16(a, counter));
     const int y = static_cast<std::int16_t>(ts.players.u16(b, counter));
     return std::min(x, y) / 2;
+}
+
+// Pirates are at a star where the empire has a colony (0x2346E).
+bool pirates_disturb(const TurnState& ts, int empire) {
+    constexpr int kPirates = 14, kState = 1, kTarget = 3, kColonyMask = 0x38;
+    const int state = ts.events.u8(kPirates, kState);
+    const int star = ts.events.i16(kPirates, kTarget);
+    return (state == 2 || state == 4 || state == 6) && star >= 0 && star < ts.num_stars &&
+           ts.stars.mask_has(star, kColonyMask, empire);
 }
 
 // The original names the governments with a factor of their own; every other one (6 and 7) leaves the base as it is.
@@ -412,6 +420,11 @@ void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int targ
 }
 
 }  // namespace
+
+int trade_treaty_base(const TurnState& ts, int a, int b) {
+    const int base = treaty_base(ts, a, b, 0x5A2);
+    return pirates_disturb(ts, a) || pirates_disturb(ts, b) ? base / 2 : base;
+}
 
 void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::function<int(int)>& officer_level) {
     const EmpireLayout& lay = layout_of(ts.players);
@@ -441,7 +454,7 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
                     }
                     best = std::max(best, v);
                 }
-                grow_treaty(ts, p, q, kTrade, kTradeTarget, treaty_base(ts, p, q, kCitizens) * (pct + best) / 100);
+                grow_treaty(ts, p, q, kTrade, kTradeTarget, trade_treaty_base(ts, p, q) * (pct + best) / 100);
             }
             if (ts.players.u8_of(p, kResearchFlag, q) != 0) {
                 grow_treaty(
