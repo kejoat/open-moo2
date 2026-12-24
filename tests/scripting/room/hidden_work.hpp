@@ -38,6 +38,45 @@ inline std::string with_rounds(const HiddenWork& work, std::uint64_t rounds) {
     return script;
 }
 
+// #657 and #659: elements and keys that are looked for through long chains.
+inline constexpr auto kHiddenInTables = std::to_array<HiddenWork>({
+    {"key through 99 tables with 63 keys in one place", R"lua(
+        local t = {}
+        for d = 1, 99 do
+            local next = {} for k = 1, 63 do next[k * 63 + 63 * 64] = 1 end
+            t = setmetatable(next, {__index = t})
+        end
+        for i = 1, ROUNDS do local a = t[63000] end)lua",
+     5000},
+    {"the same for writing", R"lua(
+        local t = {}
+        for d = 1, 99 do
+            local next = {} for k = 1, 63 do next[k * 63 + 63 * 64] = 1 end
+            t = setmetatable(next, {__newindex = t})
+        end
+        for i = 1, ROUNDS do t[63000] = nil end)lua",
+     5000},
+    {"table.unpack through 99 tables", R"lua(
+        local t = {} for d = 1, 99 do t = setmetatable({}, {__index = t}) end
+        for i = 1, ROUNDS do table.unpack(t, 1, 100) end)lua",
+     9000},
+    {"table.move through 99 tables", R"lua(
+        local t = {} for d = 1, 99 do t = setmetatable({}, {__index = t}) end
+        for i = 1, ROUNDS do table.move(t, 1, 100, 1, {}) end)lua",
+     9000},
+    // The keys that Lua asks for one after the other when it looks for the end of a list in a table without order.
+    {"length of a table made for it", R"lua(
+        local t, j, r = table.create(0, 100), 2, 0x4D4F4F32
+        t[1] = 1
+        while j < 1 << 61 do t[j] = 1 j = 2 * j + (r & 1) r = r >> 1 end
+        for i = 1, ROUNDS do local n = #t end)lua",
+     100},
+    {"next over places that are empty", R"lua(
+        local t = {} for i = 1, 4096 do t[i] = i end for i = 1, 4095 do t[i] = nil end
+        for i = 1, ROUNDS do next(t) end)lua",
+     4000},
+});
+
 // #658: everything that an error costs.
 inline constexpr auto kHiddenInErrors = std::to_array<HiddenWork>({
     {"an error", "for i = 1, ROUNDS do pcall(error) end", 200},
