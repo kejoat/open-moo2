@@ -51,6 +51,8 @@ struct GroundTexts {
     std::array<std::string, 2> heading{};  // attack, defence
     std::string combat_format{}, count_format{}, hit_one_format{}, hit_many_format{};  // "%+d ...", "%d %s", "%d ..."
     std::array<std::array<std::string, 4>, 2> class_names{};                           // side, troop class
+    // fix.ui.troop_numbers: the strength the fight uses. The original leaves the computer's bonus of the level out.
+    bool whole_strength = false;
 };
 
 // The facts the texts need; names come from the player's own data.
@@ -60,6 +62,7 @@ struct GroundFacts {
     // The race variants of the class names (the original tests a byte of the player record: tank / infantry names).
     std::array<bool, 2> alt_armour_name{};
     std::array<bool, 2> alt_infantry_name{};
+    bool whole_strength = false;  // GroundTexts
 };
 
 // The ground combat screen's texts for one fight.
@@ -116,11 +119,14 @@ struct GroundArt {
                                               const std::string& name);
 
 // The item lines of a side's summary box from its block: armour, shield, rifle by tech numbers (the name of tech
-// number t is entry 83 + t of the name list), the race bonus lines and the officer whose skill helps the side.
+// number t is entry 83 + t of the name list), the race bonus lines, the computer's bonus of the level and the officer
+// whose skill helps the side. With `whole_strength` a bonus below 0 has its line, too, as the strength counts it.
 [[nodiscard]] std::vector<GroundLine> ground_item_lines(const sim::ground::Block& block,
                                                         const std::vector<std::string>& tech_names,
                                                         const formats::StringTable& e_strings,
-                                                        const std::string& officer);
+                                                        const std::string& officer, bool whole_strength = false);
+// The record of the officer a box names, -1 = none.
+[[nodiscard]] int ground_officer(const sim::ground::Block& block, bool whole_strength) noexcept;
 
 // One troop class of a summary box: the icon, and below it number, hits and strength centred at `at`.
 struct TroopColumn {

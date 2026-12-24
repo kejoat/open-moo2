@@ -546,6 +546,13 @@ constexpr std::array<RuleOptionDef, 106> kRegistry{{
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
      "1.31: Ein Reich mit weniger als 16 Einwohnern zeigt im Rest der Reihe einen aus einer fremden Kolonie, und "
      "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen."},
+    {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
+     "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
+     "it, and the governor who helps the troops is not named; the garrison box leaves his points out. Fix: every "
+     "bonus that counts is listed and counted.",
+     "1.31: Im Kasten einer Invasion fehlt der Stärke eines Computerreichs ein Bonus, der darüber steht, und der "
+     "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg. Fix: "
+     "Jeder Bonus, der zählt, steht da und ist mitgezählt."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "

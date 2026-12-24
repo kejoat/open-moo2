@@ -106,3 +106,33 @@ TEST_CASE("garrison block: the troops of a colony without an attacker", "[colony
     CHECK(word(0x0C) == 3);
     CHECK(word(0x0E) == 1);  // a fifth of the five colonists
 }
+
+TEST_CASE("garrison block: the original forgets the governor, the repair counts and names him (#843, #855)",
+          "[colony][ground]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = EconomyRules::from_rule_file(*file);
+    auto combat = CombatRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    REQUIRE(combat.has_value());
+    EconomyState s = make_state(economy_cases::all().front());
+    s.colonies.w16(0, 0x130, 3);
+    const int star = s.planets.i16(s.colonies.i16(0, 2), 2);
+    constexpr int kGovernor = 5;
+    s.stars.w8(star, 0x42 + s.colonies.i8(0, 0), kGovernor);
+    s.leaders.w8(kGovernor, 0x37, 0);
+    s.leaders.w8(kGovernor, 0x3A, static_cast<std::uint8_t>(s.colonies.i8(0, 0)));
+    s.leaders.w16(kGovernor, 0x24, 0);
+    s.leaders.w32(kGovernor, 0x26, 8);  // the better troop skill: 3 points a level
+    const Economy econ(s, *rules);
+    REQUIRE(econ.colony_officer(0) == kGovernor);
+    const ground::Block original = garrison_block(s, econ, *combat, 0);
+    CHECK(ground::word(original, 0x34) == 0);
+    CHECK(original[0x36] == 0);
+    combat->fix_troop_numbers = true;
+    const ground::Block fixed = garrison_block(s, econ, *combat, 0);
+    CHECK(ground::word(fixed, 0x34) == 3);
+    CHECK(fixed[0x36] == kGovernor);
+    CHECK(ground::word(fixed, 4) == ground::word(original, 4) + 3);  // the infantry's strength
+}
