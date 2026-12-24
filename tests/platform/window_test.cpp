@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/platform/platform.hpp"
@@ -29,6 +30,25 @@ TEST_CASE("headless platform opens a window and presents the indexed canvas in b
         CHECK_NOTHROW(window.present(canvas, palette, p));
     }
     CHECK(window.poll_events().size() < 100);  // drains without blocking
+}
+
+TEST_CASE("only the system's own quit leaves no time for a question (#603)", "[platform]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .fullscreen = false, .vsync = false});
+    window.on_session_end([] {});  // nothing to watch here: no window of Windows
+    (void)window.poll_events();
+    for (const auto type : {SDL_EVENT_WINDOW_CLOSE_REQUESTED, SDL_EVENT_QUIT}) {
+        SDL_Event e{};
+        e.type = type;
+        REQUIRE(SDL_PushEvent(&e));
+        std::vector<bool> quits;
+        for (const platform::Event& got : window.poll_events()) {
+            if (got.type == platform::EventType::quit) {
+                quits.push_back(got.by_system);
+            }
+        }
+        CHECK(quits == std::vector<bool>{type == SDL_EVENT_QUIT});
+    }
 }
 
 TEST_CASE("a finished picture is presented with whole-number and with sharp scaling", "[platform][wide]") {

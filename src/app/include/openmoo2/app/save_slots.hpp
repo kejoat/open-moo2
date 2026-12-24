@@ -103,6 +103,14 @@ struct SaveList {
 [[nodiscard]] std::filesystem::path auto_save_folder(const Session& session);
 [[nodiscard]] std::string write_auto_save(const Session& session);
 
+// The window is closed (#603): the game goes to slot 10, and when that cannot be written to a second place beside it,
+// the file kClosedSaveName. The lists show it, and "Continue" of the Remake takes it while it is newer than slot 10
+// (continue_slot). Returns why neither could be written, empty = one is.
+inline constexpr std::string_view kClosedSaveName = "CLOSED";
+[[nodiscard]] std::string write_closing_save(const Session& session);
+// What "Continue" loads: `slot` (slot 10 of the lists), in the Remake the second place when that is newer.
+[[nodiscard]] SaveSlot continue_slot(const Session& session, SaveSlot slot);
+
 // The end of the name of a kept file, behind the whole name: SAVE10.omsave.backup, SAVE10.GAM.openmoo2.backup. No list
 // shows it.
 inline constexpr std::string_view kBackupSuffix = ".backup";

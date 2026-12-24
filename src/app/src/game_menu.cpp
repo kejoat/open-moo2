@@ -68,17 +68,30 @@ ui::Transition notice(Session& session, std::string text) {
         std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, std::move(text), ui::kNoticeTextBaseMap));
 }
 
-ui::Transition question(Session& session, std::string text, std::function<ui::Transition()> yes) {
+// Null when its pictures are missing.
+std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std::function<ui::Transition()> yes) {
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
         OPENMOO2_LOG_WARN("app", "question box: {}", !art ? art.error() : fonts.error());
-        return yes();  // without the box the player gets what was asked for
+        return nullptr;
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
     box->set_follow_up([yes = std::move(yes)](bool ok) { return ok ? yes() : ui::Transition::pop(); });
-    return ui::Transition::push(std::move(box));
+    return box;
+}
+
+ui::Transition question(Session& session, std::string text, const std::function<ui::Transition()>& yes) {
+    auto box = question_box(session, std::move(text), yes);
+    return box ? ui::Transition::push(std::move(box)) : yes();  // without the box the player gets what was asked for
+}
+
+// "The game could not be saved: ... Leave anyway?"
+std::string leave_words(const Session& session, const std::string& err) {
+    return std::format("{} {} {}",
+                       own_text(session, "The game could not be saved:", "Das Spiel konnte nicht gespeichert werden:"),
+                       render::utf8_to_font_text(err), own_text(session, "Leave anyway?", "Trotzdem beenden?"));
 }
 
 // A slot as the list draws it.
@@ -249,12 +262,25 @@ ui::Transition leave_program(const Options& options, Session& session) {
     if (!session.assets) {
         return ui::Transition::quit();
     }
-    return question(
-        session,
-        std::format("{} {} {}",
-                    own_text(session, "The game could not be saved:", "Das Spiel konnte nicht gespeichert werden:"),
-                    render::utf8_to_font_text(err), own_text(session, "Leave anyway?", "Trotzdem beenden?")),
-        [] { return ui::Transition::quit(); });
+    return question(session, leave_words(session, err), [] { return ui::Transition::quit(); });
+}
+
+// The X of the window: slot 10, the second place, then the question.
+std::unique_ptr<ui::Screen> close_program(const Options& options, Session& session, bool may_ask,
+                                          std::shared_ptr<void> standing) {
+    if (!session.in_game) {
+        return nullptr;
+    }
+    const std::string err = write_closing_save(session);
+    if (err.empty()) {
+        return nullptr;
+    }
+    const bool asks = may_ask && !run_by_machine(options) && session.assets != nullptr;
+    OPENMOO2_LOG_ERROR("app", "the game could not be saved while the window was closed: {}; the player is asked: {}",
+                       err, asks);
+    return asks ? question_box(session, leave_words(session, err),
+                               [standing = std::move(standing)] { return ui::Transition::quit(); })
+                : nullptr;
 }
 
 // The GAME menu: load, save, new game, quit, options and volumes.
@@ -392,13 +418,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
 // Which of "continue" and "load" the main menu offers.
 MainMenuSaves main_menu_saves(const Session& session) {
     const std::vector<SaveList> lists = list_saves(session);
-    return {.can_continue = lists.front().slots[kAutoSaveSlot - 1].state == SlotState::ready,
+    return {.can_continue = continue_slot(session, lists.front().slots[kAutoSaveSlot - 1]).state == SlotState::ready,
             .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
 }
 
 // The main menu's "continue": the auto-save.
 ui::Transition continue_game(const Options& options, Session& session) {
-    const SaveSlot slot = list_saves(session).front().slots[kAutoSaveSlot - 1];
+    const SaveSlot slot = continue_slot(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
     return slot.state == SlotState::ready ? into_game(load_slot(options, session, slot, true)) : ui::Transition::stay();
 }
 
