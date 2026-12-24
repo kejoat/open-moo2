@@ -12,6 +12,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/build_lists_screen.hpp"
+#include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/find_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
@@ -58,6 +59,7 @@ TEST_CASE("button labels: every label of the own windows fits its button (needs 
         ui::NotesScreen(art, language, {}, {}).draw(surface);
         ui::KeyPageScreen(art, {}, language, {}).draw(surface);
         ui::MessageLogScreen(art, {}, language, kAllEventKinds, {}).draw(surface);
+        ui::CampaignListScreen(art, {{.title = "x"}}, "x", language, {}).draw(surface);
         ComfortSettings settings;
         settings.language = language;
         ui::SettingsScreen(art, settings, {}).draw(surface);
