@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q67",
+			"when": "later",
+			"issue": 158,
+			"title": "Nexus Mods and its mod manager Vortex: who makes our place there?",
+			"asked": "2026-12-24",
+			"about": "You decided that mods can be installed with the common mod managers (S18), and that the project does not collect or check mods of others (S63). Our side is simple: a mod is one file in one folder, so copying it there by hand always works. But the best-known manager, Vortex, knows a game only when it has a small extension for it: three files, a description, a picture and a few lines that name the folder. And the site Nexus Mods lists a game only when somebody puts up a first mod that is ready to use; it needs a person with an account. Facts, looked up on 2026-12-24 in their public pages: the page about adding a game names no price (help.nexusmods.com, changed 2026-12-22). Vortex is open source under GPL-3.0 (github.com/Nexus-Mods/Vortex); it is a program of its own, nothing of it comes into our game. The site forbids files of games without permission and scans uploads for viruses. Content made with the help of AI must be marked as such, with new rules from 2 January 2027; that would count for our example mod and our extension. Not checked: whether Vortex can handle a game without an extension.",
+			"options": [
+				{ "key": "a", "name": "We make the extension and the first example mod, you put them up when the first good mods are there", "means": "One day of work for us. You need an account there and put up two files, marked as made with AI. The page would then be used by others, who look after their mods themselves." },
+				{ "key": "b", "name": "We only describe the folder and the file", "means": "No account, no page. Players copy by hand; whoever wants can make the extension, everything needed for it is written down." },
+				{ "key": "c", "name": "No mod managers", "means": "Takes back a part of S18. Copying by hand still works." }
+			],
+			"recommend": "a",
+			"why": "It keeps what you decided, costs little, and nothing has to be done before there are mods worth showing. Until then it is the same as B."
+		},
+		{
 			"id": "Q66",
 			"when": "later",
 			"issue": 158,
