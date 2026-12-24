@@ -26,6 +26,9 @@ inline constexpr std::uint8_t kEmpireText[8][2] = {{74, 79}, {99, 104},  {111, 1
 inline constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 111, 110};
 
 [[nodiscard]] std::size_t name_font(std::uint16_t scale) noexcept;
+// How wide a star's name is.
+[[nodiscard]] std::int32_t map_name_width(const GalaxyMapArt& art, const MapViewport& viewport,
+                                          const sim::StarSight& star);
 [[nodiscard]] bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept;
 // Where a star's name stands; for a star without one an empty box where it would begin.
 [[nodiscard]] render::Rect map_name_box(render::Size screen, const GalaxyMapArt& art, const sim::GalaxyView& view,

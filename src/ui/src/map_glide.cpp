@@ -101,7 +101,7 @@ FineView kept_inside(FineView view, const MapExtent& extent, const MapLayout& la
 
 double next_stop(double scale, int direction, const MapExtent& extent) noexcept {
     constexpr double kNear = 1.02;  // a stop this close counts as reached
-    constexpr std::array<double, 5> kStops{7.0, 10.0, 15.0, 20.0, 30.0};
+    constexpr std::array<double, 6> kStops{5.0, 7.0, 10.0, 15.0, 20.0, 30.0};
     const double closest = closest_of(extent);
     const double whole = whole_of(extent);
     double best = direction > 0 ? closest : whole;

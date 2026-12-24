@@ -96,7 +96,7 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const sim::StarSight& star = view.stars[i];
         const render::Point c = viewport.to_screen(star.x, star.y);
-        const std::int32_t half = shown_star_side(viewport, star.size) / 2;
+        const std::int32_t half = shown_star_side(viewport, view, i) / 2;
         const std::int32_t below = c.y + half - star.size;  // where the star's name starts
         const FigureStar place{
             .centre = c, .half = half, .name = map_name_box(surface.pixels().size(), art, view, viewport, i)};

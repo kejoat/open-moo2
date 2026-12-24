@@ -10,8 +10,8 @@
 
 namespace openmoo2::ui {
 
-// The closest scale (tenths of a galaxy unit per pixel): twice as close as the original's closest one.
-inline constexpr double kClosestFineScale = 5.0;
+// The closest scale (tenths of a galaxy unit per pixel): nearly three times as close as the original's closest one.
+inline constexpr double kClosestFineScale = 3.6;
 // How much closer one notch of the wheel brings the map. Four of them are a little more than from 30 to 15.
 inline constexpr double kWheelFactor = 1.25;
 // inputs of the wheel count in these parts of a notch (InputEvent::wheel_part).

@@ -217,12 +217,12 @@ TEST_CASE("seamless zoom: how close and how far, also in a small galaxy", "[ui][
 
     // ZOOM + stops at the original's scales, which are drawn from its own pictures, and goes on behind them.
     Map huge({640, 480});
-    for (const double stop : {20.0, 15.0, 10.0, 7.0, 5.0, 5.0}) {
+    for (const double stop : {20.0, 15.0, 10.0, 7.0, 5.0, ui::kClosestFineScale, ui::kClosestFineScale}) {
         huge.screen->handle(letter('+'));
         huge.settle();
         CHECK(std::abs(huge.scale() - stop) < 1e-9);
     }
-    for (const double stop : {7.0, 10.0, 15.0, 20.0, 30.0, 30.0}) {
+    for (const double stop : {5.0, 7.0, 10.0, 15.0, 20.0, 30.0, 30.0}) {
         huge.screen->handle(letter('-'));
         huge.settle();
         CHECK(std::abs(huge.scale() - stop) < 1e-9);

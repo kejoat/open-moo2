@@ -107,7 +107,7 @@ Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothin
 (`ui/map_glide.hpp`), `MapViewport::fine`, `GalaxyMapScreen::navigate_fine`, sizes `ui/map_growth.hpp`.
 
 - **Any scale.** One notch of the wheel is 1.25 times closer or further away, about the pointer. ZOOM + / - and the keys + and - go to the
-  next of the scales 5, 7, 10, 15, 20, 30 and the whole galaxy, about the middle: the original's four are among them.
+  next of the scales 3.6, 5, 7, 10, 15, 20, 30 and the whole galaxy, about the middle: the original's four are among them.
 - **Glide.** The camera holds the goal (it survives a turn end as before), the glide what is shown on the way. It is a critically damped spring on the
   logarithm of the scale, one step per screen tick: one notch takes about 16 ticks (a quarter of a second, the end of it hardly visible), several add up without a jerk. The galaxy point under the
   pointer is worked out once per notch, so it does not drift; on a star it is the star itself, which then stays on its pixel. Wheel steps below one notch (touch pads) act at once, without a glide.
@@ -115,9 +115,9 @@ Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothin
 - **Positions** all come from `MapViewport::to_screen`: the exact value, rounded down. Two stars are never more than a pixel off their
   exact distance. The canvas has whole pixels, so towards the end of a glide far stars still move pixel by pixel, not all in the same tick.
 - **Everything grows** (#905, the owner's wish after trying it). One number says how far the map has grown: 0 = the whole galaxy, 1 = the closest view
-  (`ui::map_growth`, `ui/map_growth.hpp`). At 0 everything has the size it has without the setting, at 1 it is 1.8 times as large as the original's largest
-  picture, in every galaxy the same. In between the size grows by the same factor for the same part of the way. Distances grow faster than sizes, so what lies
-  apart in the whole galaxy never comes to cover each other. It holds for stars, black holes, fleets and monsters with their places beside the star, the
+  (`ui::map_growth`, `ui/map_growth.hpp`). At 0 everything has the size it has without the setting, at 1 it is 3.2 times as large as the original's largest
+  picture, in every galaxy the same (S106: strong; it was tried at 5 before, there it is 2.3 to 2.6 times). In between the size grows by the same factor for the same part of the way. Stars that lie close together grow less, each pair
+  by itself (`star_limits`): in the closest view neither a star nor its name comes to lie on a neighbour. It holds for stars, black holes, fleets and monsters with their places beside the star, the
   marks of gates, and the width of the lines (wormholes, fleets, new ships sent elsewhere). A click reaches as far as the star is large.
 - **Nebulae** grow with the distances, because they must cover the stars they slow down. The original has four pictures of each, which are not made in the
   ratio of its scales (kind 0: 185, 138, 87, 61 pixels wide; exact would be 185, 123, 92, 62). Taking the next larger one, as before #905, let the cloud stand
@@ -129,12 +129,18 @@ Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothin
   during 6 ticks. The signs beside the colours keep their size, they are as small as a shape can be read.
 - **Far stars** spread a little from the middle, the nearest of the three layers most (1.35 times in the closest view); they stay single pixels. Each
   goes to the nearest pixel by itself: when whole layers moved by a pixel at once, that was seen as a jerk.
+- **Depth** (#1005, setting `map_depth`, on at first, S119: the owner tried it off, light and strong and chose light). Stars are in front and grow most. The
+  three layers of far stars spread and follow more unlike each other the closer the map is; a few dots of the nearest one become two pixels wide.
+  A nebula has to stay where it slows the ships down, so it does not take part. Two faint, somewhat larger pictures of it are its veils: one behind it that
+  stays behind and one before it that runs ahead. They fade out as a fine grain, because the palette has too few dark colours for an even
+  fade, they never make a pixel darker, and they are weaker than the cloud everywhere: a star beside the cloud is not inside it. Everything
+  depends on the view alone, so nothing moves while the map stands, and in the whole galaxy there is no difference.
 - **The last step to the whole galaxy moves nothing.** The whole galaxy is drawn as without the setting, with the original's pictures on whole pixels. Near it
   every place slides to the middle of the pixel the original gives it (`growing_place`), so the last picture on the way is the same. Only in the enlarged
   galaxies of the Remake, whose whole scale is none of the original's, a nebula changes its look a little there. Measured as the difference between two pictures
   in a row: it runs out evenly, zooming in, out and with a turn on the way.
-- **Limits.** Out: the whole galaxy, drawn exactly as without the setting. In: scale 5, twice as close as the original's closest, in every galaxy. Closer
-  the window at 640 columns would hold two or three stars, and the nebula pictures, already doubled, become coarse. Beside the galaxy there may
+- **Limits.** Out: the whole galaxy, drawn exactly as without the setting. In: scale 3.6, nearly three times as close as the original's closest, in every galaxy (S106; it was 5
+  at first). The window at 640 columns then holds one to four stars. Beside the galaxy there may
   be as much empty space as in the whole view: otherwise a wide window would push the galaxy away from the pointer until it fills the window.
 - A name moved in from the window's border slides under its star. A star slides out of the window instead of vanishing when its centre
   leaves it. The signs beside the colours keep their places beside their stars during the glide and are placed again at its end. The far stars follow the

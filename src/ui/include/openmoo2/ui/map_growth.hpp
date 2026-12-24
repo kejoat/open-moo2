@@ -7,6 +7,7 @@
 // one even curve. Without the seamless zoom (MapViewport::fine) all sizes are the original's.
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/smooth_sprite.hpp"
@@ -14,8 +15,9 @@
 
 namespace openmoo2::ui {
 
-// How many times as large as the original's largest pictures everything is in the closest view.
-inline constexpr double kClosestGrowth = 1.8;
+// How many times as large as the original's largest pictures everything is in the closest view: strong, the owner's
+// choice (S106). A star whose neighbour is close grows less (star_limits).
+inline constexpr double kClosestGrowth = 3.2;
 
 // 0 .. 1; 0 without the seamless zoom.
 [[nodiscard]] double map_growth(const MapViewport& viewport) noexcept;
@@ -32,11 +34,20 @@ inline constexpr double kClosestGrowth = 1.8;
 // past the middle, then all of it. So the small picture turns into the detailed one without a jump.
 [[nodiscard]] double detail_share(double growth) noexcept;
 
-// The width of a star's picture (0 large .. 2 small), in whole pixels: marks and names stand beside it.
-[[nodiscard]] std::int32_t shown_star_side(const MapViewport& viewport, std::uint8_t size) noexcept;
-[[nodiscard]] double exact_star_side(const MapViewport& viewport, std::uint8_t size) noexcept;
+// How many times as large as the original's largest pictures each star may become in the closest view, so that neither
+// it nor its name comes to lie on a neighbour: at most kClosestGrowth. In the order of the view's stars.
+[[nodiscard]] std::vector<float> star_limits(const GalaxyMapArt& art, const sim::GalaxyView& view);
+// The one of star number `index` (MapViewport::star_most).
+[[nodiscard]] double star_limit(const MapViewport& viewport, std::size_t index) noexcept;
+
+// The width of a star's picture, in whole pixels: marks and names stand beside it.
+[[nodiscard]] std::int32_t shown_star_side(const MapViewport& viewport, const sim::GalaxyView& view,
+                                           std::size_t star) noexcept;
+[[nodiscard]] double exact_star_side(const MapViewport& viewport, const sim::GalaxyView& view,
+                                     std::size_t star) noexcept;
 // How near a click has to be to a star, in pixels.
-[[nodiscard]] std::int32_t star_reach(const MapViewport& viewport, std::uint8_t size) noexcept;
+[[nodiscard]] std::int32_t star_reach(const MapViewport& viewport, const sim::GalaxyView& view,
+                                      std::size_t star) noexcept;
 // The width of lines that are one pixel wide in the original.
 [[nodiscard]] double line_width(const MapViewport& viewport) noexcept;
 

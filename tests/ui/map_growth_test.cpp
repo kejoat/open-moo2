@@ -58,6 +58,15 @@ Seen seen(const render::Framebuffer8& fb) {
     return out;
 }
 
+// Three stars, large to small, far from each other.
+sim::GalaxyView three_stars() {
+    sim::GalaxyView v;
+    for (std::uint8_t size = 0; size < 3; ++size) {
+        v.stars.push_back({.x = static_cast<std::uint16_t>(100 + 300 * size), .y = 100, .size = size});
+    }
+    return v;
+}
+
 // A round star, bright in the middle.
 render::Sprite star(std::int32_t side) {
     render::Sprite s;
@@ -85,34 +94,137 @@ TEST_CASE("map growth: from the original's size to the same size in every galaxy
     const ui::MapViewport start = look(whole, whole);
     CHECK(ui::map_growth(start) == 0.0);
     CHECK(std::abs(ui::map_growth(look(whole, ui::kClosestFineScale)) - 1.0) < 1e-9);
-    for (const std::uint8_t size : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
-        CHECK(ui::shown_star_side(start, size) == ui::shown_star_side(ui::MapViewport::whole_galaxy(whole, 3), size));
-        CHECK(std::abs(ui::exact_star_side(look(whole, ui::kClosestFineScale), size) -
-                       ui::kClosestGrowth * ui::star_sprite_width(0, size)) < 1e-9);
+    const sim::GalaxyView view = three_stars();
+    for (std::size_t star = 0; star < 3; ++star) {
+        CHECK(ui::shown_star_side(start, view, star) ==
+              ui::shown_star_side(ui::MapViewport::whole_galaxy(whole, 3), view, star));
+        CHECK(std::abs(ui::exact_star_side(look(whole, ui::kClosestFineScale), view, star) -
+                       ui::kClosestGrowth * ui::star_sprite_width(0, view.stars[star].size)) < 1e-9);
     }
-    // Always larger, by nearly the same factor for the same part of the way, and never faster than the distances: stars
-    // that lie apart in the whole galaxy stay apart.
+    // Always larger, by the same factor for the same part of the way.
     constexpr int kParts = 60;
     const double factor = std::pow(ui::kClosestFineScale / whole, 1.0 / kParts);
-    double before = ui::exact_star_side(start, 0);
-    const double first = ui::exact_star_side(look(whole, whole * factor), 0) / before;
+    double before = ui::exact_star_side(start, view, 0);
+    const double first = ui::exact_star_side(look(whole, whole * factor), view, 0) / before;
     double scale = whole;
     for (int n = 0; n < kParts; ++n) {
         scale *= factor;
-        const double now = ui::exact_star_side(look(whole, scale), 0);
+        const double now = ui::exact_star_side(look(whole, scale), view, 0);
         CHECK(now > before);
         CHECK(std::abs(now / before - first) < 1e-6);
-        CHECK(now / before <= 1.0 / factor + 1e-9);
         before = now;
     }
 }
 
 TEST_CASE("map growth: a click reaches as far as the star is large, and as far as before in the whole galaxy",
           "[ui][galaxy][seamless]") {
-    CHECK(ui::star_reach(ui::MapViewport::whole_galaxy(30, 3), 0) == 12);
-    CHECK(ui::star_reach(look(30, 30.0), 0) == 12);
-    CHECK(ui::star_reach(look(30, 5.0), 0) > 18);
-    CHECK(ui::star_reach(look(30, 5.0), 2) > 12);
+    const sim::GalaxyView view = three_stars();
+    CHECK(ui::star_reach(ui::MapViewport::whole_galaxy(30, 3), view, 0) == 12);
+    CHECK(ui::star_reach(look(30, 30.0), view, 0) == 12);
+    CHECK(ui::star_reach(look(30, 5.0), view, 0) > 18);
+    CHECK(ui::star_reach(look(30, 5.0), view, 2) > 12);
+}
+
+TEST_CASE("map growth: neighbours and their names never come to cover each other (#1005)", "[ui][galaxy][seamless]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-map-limits"));
+    ui::Assets assets(files);
+    sim::GalaxyView view = three_stars();
+    // Closer than any pair of the recorded games (33 galaxy units): one beside the other, one below the other.
+    constexpr double kPair = 25.0;
+    view.stars.push_back({.x = 100, .y = 600, .size = 0});
+    view.stars.push_back({.x = 125, .y = 600, .size = 0});
+    view.stars.push_back({.x = 500, .y = 600, .size = 0, .name = "ABABAB", .name_tone = sim::NameTone::plain});
+    view.stars.push_back({.x = 505, .y = 625, .size = 1});
+    const auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    const std::vector<float> most = ui::star_limits(**art, view);
+    REQUIRE(most.size() == view.stars.size());
+    CHECK(std::abs(static_cast<double>(most[0]) - ui::kClosestGrowth) < 1e-6);  // alone: no limit
+    CHECK(static_cast<double>(most[3]) < ui::kClosestGrowth);
+    CHECK(static_cast<double>(most[5]) < ui::kClosestGrowth - 0.2);  // its name needs room
+    for (const float m : most) {
+        CHECK(m >= 1.0F);
+    }
+    constexpr double kSeen = 0.8;  // of a star's picture; the rest is its faint tips
+    for (const std::uint16_t whole : {std::uint16_t{10}, std::uint16_t{15}, std::uint16_t{30}, std::uint16_t{42}}) {
+        // How much of their distance the two stars fill. So close together the original's own pictures overlap in the
+        // whole galaxy; on the way it only gets better, and in the closest view they are free.
+        const auto filled = [&](double scale) {
+            ui::MapViewport v = look(whole, scale);
+            v.star_most = &most;
+            const double both = kSeen * (ui::exact_star_side(v, view, 3) + ui::exact_star_side(v, view, 4)) / 2.0;
+            return both / (kPair * 10.0 / scale);
+        };
+        const double most_filled = std::max(filled(whole), 1.0);
+        for (double scale = ui::kClosestFineScale; scale < whole; scale *= 1.05) {
+            INFO("whole " << whole << " scale " << scale << " filled " << filled(scale));
+            CHECK(filled(scale) <= most_filled + 1e-9);
+        }
+        CHECK(filled(ui::kClosestFineScale) <= 1.0);
+        // Clicks do not reach the neighbour's middle.
+        ui::MapViewport v = look(whole, ui::kClosestFineScale);
+        v.star_most = &most;
+        CHECK(ui::star_reach(v, view, 3) < kPair * 10.0 / ui::kClosestFineScale);
+    }
+    // The name below star 5 ends above star 6 in the closest view.
+    ui::MapViewport close = look(10, ui::kClosestFineScale);
+    close.star_most = &most;
+    const double name_end = ui::exact_star_side(close, view, 5) / 2.0 + ui::map_name_height(**art, close);
+    CHECK(name_end <= kPair * 10.0 / ui::kClosestFineScale - kSeen * ui::exact_star_side(close, view, 6) / 2.0);
+}
+
+TEST_CASE("map depth: nothing in the whole galaxy, veils close up, and the cloud itself keeps its place (#1005)",
+          "[ui][galaxy][seamless]") {
+    const auto cloud = [](std::int32_t side) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = {side, side};
+        s->coding = render::Sprite::Coding::raw;
+        s->bytes.assign(static_cast<std::size_t>(side) * static_cast<std::size_t>(side), 60);
+        return s;
+    };
+    ui::GalaxyMapArt art;
+    art.base_palette = greys();
+    art.nebulae[0] = {cloud(120), cloud(80), cloud(60), cloud(40)};
+    sim::GalaxyView view;
+    view.nebulae.push_back({.x = 60, .y = 60, .kind = 0});
+    const auto draw = [&](double scale, bool depth) {
+        ui::MapViewport v = look(30, scale);
+        v.fine->depth = depth;
+        auto s = std::make_unique<ui::Surface>();
+        ui::draw_galaxy_map(*s, art, view, v);
+        return s;
+    };
+    const auto differ = [](const ui::Surface& a, const ui::Surface& b) {
+        const auto p = a.pixels().pixels();
+        const auto q = b.pixels().pixels();
+        int n = 0;
+        for (std::size_t i = 0; i < p.size(); ++i) {
+            n += p[i] != q[i] ? 1 : 0;
+        }
+        return n;
+    };
+    CHECK(differ(*draw(30.0, false), *draw(30.0, true)) == 0);
+    const auto off = draw(6.0, false);
+    const auto deep = draw(6.0, true);
+    CHECK(differ(*off, *deep) > 0);
+    // The cloud is what it was, the veil beside it is weaker everywhere, and nothing gets darker.
+    const ui::MapViewport v = look(30, 6.0);
+    const render::Point corner = v.to_screen(60, 60);
+    int beside = 0;
+    for (std::int32_t y = 21; y < 420; ++y) {
+        for (std::int32_t x = 21; x < 527; ++x) {
+            const int a = off->pixels().at({x, y});
+            const int b = deep->pixels().at({x, y});
+            REQUIRE(b >= a);
+            if (a == 60) {
+                REQUIRE(b == 60);
+            } else if (b != a && (x < corner.x - 2 || y < corner.y - 2 || a == 0)) {
+                REQUIRE(b <= 30);
+                ++beside;
+            }
+        }
+    }
+    CHECK(beside > 50);
 }
 
 TEST_CASE("map growth: a star neither trembles nor pulses over a whole zoom", "[render][seamless]") {
