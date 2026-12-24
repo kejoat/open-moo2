@@ -19,7 +19,8 @@ The recording starts with a new game or with the first load of a save that has n
 version, of other rules or of data in another language is refused with a sentence; when a turn gives another game than it did, the bar says at
 which stardate and with which value of the random state. A recording also holds the number of the build (#943, [`../building.md`](../building.md)
 "The number of the build"). Another build of the same version is not refused, because it mostly plays the same: only when a turn differs, the
-bar names both builds.
+bar names both builds. Each recorded turn says whether its news were drawn as
+since #939; one from before is played as it ran then.
 
 ## How it works
 

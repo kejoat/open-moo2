@@ -398,6 +398,8 @@ struct Session {
     bool language_chosen = false;  // else open_assets() takes the language of the data
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
+    // Only while a recorded turn from before #939 is played: its news were drawn only when they were shown.
+    bool news_drawn_as_shown = false;
     std::function<void(bool classic, const std::vector<std::string>&)> remember_rules{};
     // The command journal of the game (docs/design/commands.md): "<stardate x 10> <command text>" per applied command,
     // continued from the loaded sidecar and written into every sidecar of this session.
