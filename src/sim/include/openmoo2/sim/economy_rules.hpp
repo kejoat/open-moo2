@@ -40,6 +40,9 @@ struct EconomyRules {
     // fix.economy.food_from_production (set per game, not read from files): building 16 stops when the production is
     // used up (#775).
     bool fix_food_from_production = false;
+    // fix.colony.spy_without_room (set per game, not read from files): a spy without room brings what trade goods
+    // would, and no other item is lost (#777).
+    bool fix_spy_without_room = false;
 
     // Reads and validates every economy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<EconomyRules, std::string> from_rule_file(const RuleFile& file);

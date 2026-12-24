@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 78> kRegistry{{
+constexpr std::array<RuleOptionDef, 79> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -65,6 +65,12 @@ constexpr std::array<RuleOptionDef, 78> kRegistry{{
      "1.31: Kolonisten, die man auf die Bauern einer anderen Kolonie setzt, werden nach den Feldern der Kolonie "
      "geprüft, die sie verlassen. Von einer Welt ohne Felder werden sie abgelehnt, zu einer solchen angenommen. Fix: "
      "Die Felder am Ziel zählen."},
+    {"fix.colony.spy_without_room", F, false, true, "Spy without room", "Spion ohne Platz",
+     "1.31: a spy that finds no room (63) brings 101 BC for 100 production, twice as much as trade goods, and the item "
+     "behind the spies is lost from the build queue. Fix: it brings as much as trade goods, and the next item stays.",
+     "1.31: Ein Spion, der keinen Platz mehr findet (63), bringt 101 BC für 100 Produktion, doppelt so viel wie "
+     "Handelsgüter, und der Auftrag hinter den Spionen fällt aus der Bauliste. Fix: Er bringt so viel wie "
+     "Handelsgüter, und der nächste Auftrag bleibt."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
      "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
      "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "
