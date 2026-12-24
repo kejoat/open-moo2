@@ -48,7 +48,8 @@ off and the switches of the options panel. `ui::TacticalScreen` writes down ever
 **The checksum.** The section ends with the SHA-256 of what the turn waited with: the state of the battle, or the colonies
 and planets at a question, with the random state and without texts, so that game data of another language does no harm.
 When it does not come out again, because another version of the program computes the battle differently, the game goes on
-**before the end of the turn** and a notice says so. Nothing else is lost. With several humans, who were all done, that
+**before the end of the turn** and a notice says so. The same when the turn ends without coming to the saved place at all, with
+answers or moves left over (#547): nothing of that turn counts. Nothing else is lost. With several humans, who were all done, that
 turn runs again after the notice.
 
 **Time:** a battle is played again in well under a second (at most 0.11 s in 12 turns with their battles, 2026-12-23).
