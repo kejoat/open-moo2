@@ -41,7 +41,7 @@ std::shared_ptr<const content::GameRules> load_rules() {
 
 // Gives the session the synthetic galaxy save.
 void synthetic(app::Session& s) {
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     s.comforts = ComfortFeatures{};

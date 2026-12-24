@@ -46,7 +46,7 @@ struct Game {
 
 // A synthetic save with its own seed and stardate.
 save::SaveFile synthetic_game(std::uint32_t seed, std::uint16_t stardate) {
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(seed), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(seed), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     parsed->header.description = "start";

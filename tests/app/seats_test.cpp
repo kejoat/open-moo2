@@ -20,7 +20,7 @@ namespace {
 
 // A session with a game of `humans` humans, nobody at the computer yet.
 app::Session game_of(int humans, save::SidecarMode mode = save::SidecarMode::modern) {
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     parsed->header.stardate_x10 = 35124;
