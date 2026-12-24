@@ -198,6 +198,9 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
     if (name == "video") {
         return MusicCue::silence;
     }
+    if (name == "invader-room") {
+        return MusicCue::antaran_room;
+    }
     // After a clip the original starts a random background track again (the video player's last step); the screens that
     // follow the ending clips keep it.
     if (name == "score" || name == "hall-of-fame") {
