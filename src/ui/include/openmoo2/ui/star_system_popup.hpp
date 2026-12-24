@@ -203,6 +203,10 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
 
 // Colours 192..255 of `palette` as the box of `art` sets them: those of its planets.
 void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& palette);
+// The same for one planet picture with its palette part, in a game with more than eight empires: their colours in
+// `palette` stay. Returns the entry of every value of the picture.
+[[nodiscard]] std::array<std::uint8_t, 256> planet_colours_beside_empires(const formats::PalettePart& part,
+                                                                          formats::Vga6Palette& palette);
 
 // More than eight empires: when the fleets' icons would run into the gates or out of the strip (last column `end`),
 // they stand closer, in the order in which they are drawn, and each answers where it is not covered.

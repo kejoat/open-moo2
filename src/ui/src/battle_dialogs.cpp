@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 
@@ -282,7 +283,17 @@ void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::C
                        const BombingState* bombing, const std::vector<PopupFlash>& flashes,
                        std::optional<ColonyPopupButton> pressed) {
     surface.clear_clip();
-    if (art.planet_part) {
+    // The planet brings its colours along. With more than eight empires they must not take the place of the new
+    // empires' colours: names on the map around the box have them (#901).
+    std::optional<render::Sprite> placed;
+    if (art.planet_part && map_has_new_colours(surface.palette())) {
+        formats::Vga6Palette palette = surface.palette();
+        const PictureRemap entries = planet_colours_beside_empires(*art.planet_part, palette);
+        surface.set_palette(palette);
+        if (art.planet) {
+            placed = remapped_sprite(*art.planet, entries);
+        }
+    } else if (art.planet_part) {
         surface.apply(*art.planet_part);
     }
     auto& fb = surface.pixels();
@@ -297,7 +308,8 @@ void draw_colony_popup(Surface& surface, const ColonyPopupArt& art, const sim::C
     }
     const render::Point centre{(2 * box.x + box.w) / 2, (2 * box.y + box.h) / 2};
     if (art.planet) {
-        surface.draw(*art.planet, {centre.x - art.planet->size.w / 2, centre.y - art.planet->size.h / 2});
+        surface.draw(placed ? *placed : *art.planet,
+                     {centre.x - art.planet->size.w / 2, centre.y - art.planet->size.h / 2});
     }
     const PictureRemap remap = make_picture_remap(art.icon_palette, surface.palette());
     const auto icon = [&](const SpritePtr& sprite, std::int32_t x, std::int32_t y) {
