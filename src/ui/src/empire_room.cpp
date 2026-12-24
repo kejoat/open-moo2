@@ -10,18 +10,14 @@ namespace openmoo2::ui {
 std::string empire_note(const sim::EmpireRoom& room, Language language) {
     const bool de = language == Language::german;
     if (room.lowered()) {
-        return de ? std::format("In dieser Galaxie haben nur {} Reiche Platz, darum sind es jetzt {} statt {}.",
-                                room.most, room.most, room.wanted)
-                  : std::format("This galaxy has room for only {} empires, so there are now {} instead of {}.",
-                                room.most, room.most, room.wanted);
+        return de ? std::format("Hier haben nur {} Reiche Platz, darum sind es jetzt {} statt {}.", room.most,
+                                room.most, room.wanted)
+                  : std::format("Only {} empires have room here, so there are now {} instead of {}.", room.most,
+                                room.most, room.wanted);
     }
     if (room.full()) {
-        return de ? std::format(
-                        "In dieser Galaxie haben {} Reiche Platz. In eine größere oder mit mehr Sternen "
-                        "passen mehr.",
-                        room.most)
-                  : std::format("This galaxy has room for {} empires. A larger one or more stars hold more.",
-                                room.most);
+        return de ? std::format("Hier haben {} Reiche Platz, bei mehr Sternen oder Größe mehr.", room.most)
+                  : std::format("{} empires have room here. More stars or a larger galaxy hold more.", room.most);
     }
     return {};
 }
