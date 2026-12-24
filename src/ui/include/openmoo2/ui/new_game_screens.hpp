@@ -467,6 +467,10 @@ inline constexpr render::Point kHomePromptNameAt{175, 207};
 inline constexpr std::int32_t kHomePromptTitleCentreX = 274;
 inline constexpr std::int32_t kHomePromptTitleY = 168;
 inline constexpr std::int32_t kHomePromptCursorY = 217;
+// One more character while the text before it has at most this width and fewer than so many characters (verified,
+// docs/re/new-game.md); the star's record holds no more.
+inline constexpr std::int32_t kHomePromptWidthLimit = 112;
+inline constexpr std::size_t kHomePromptMaxChars = 14;
 
 // Where the star name prompt sits (the original's input box takes its corner as an argument; every other position
 // follows from it: ACCEPT at +(96, 100), the name at +(44, 61), the title centred in the dialog's 288 pixels at y +

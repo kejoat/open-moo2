@@ -1487,7 +1487,8 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         }
         render::TextStyle field;
         field.font = kRulerNameFont;
-        if (c != 0 && render::text_width(*art_->fonts, field, state_.name) < kRulerNameWidthLimit) {
+        if (c != 0 && state_.name.size() < kHomePromptMaxChars &&
+            render::text_width(*art_->fonts, field, state_.name) <= kHomePromptWidthLimit) {
             state_.name.push_back(c);
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
