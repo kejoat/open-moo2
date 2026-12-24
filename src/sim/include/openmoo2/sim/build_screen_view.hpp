@@ -125,6 +125,8 @@ struct BuildScreenView {
     // `fix.ui.queue_moves`: the ship list follows the queue, and an item moves with its repeat marker and nothing else
     // changes; false = as the original, which loses the item behind a moved pair.
     bool whole_moves = true;
+    // `fix.colony.repeat_cancel_after_purchase`: the repeat marker of the item bought this turn must stay (#693).
+    bool repeat_locked = false;
 
     // The facts of a code, nullptr when the view holds none.
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {

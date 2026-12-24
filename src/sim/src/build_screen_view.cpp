@@ -89,6 +89,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     }
     v.autobuild = st.colonies.u8(c, cAutobuild) != 0;
     v.bought = static_cast<std::uint16_t>(st.colonies.u16(c, cCarry));
+    v.repeat_locked = rules.small.fix_repeat_cancel_after_purchase && v.bought != 0 && v.queue[1] == kQueueRepeat;
     v.treasury = static_cast<std::int32_t>(st.players.u32(viewer, pTreasury));
     v.population = static_cast<std::uint8_t>(st.colonies.u8(c, kColonyPopulation));
     v.max_population = Economy(st, rules.economy).max_population(planet, owner);
