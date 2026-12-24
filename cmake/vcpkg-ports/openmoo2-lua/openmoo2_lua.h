@@ -18,6 +18,13 @@ void openmoo2_lua_disable_weak_tables(lua_State *L);
 // (message handlers, coroutines).
 void openmoo2_lua_allow_hooks(lua_State *L);
 
+// The script is over, whatever it catches: from now on a request of memory that is refused starts no collection of garbage,
+// no collection starts by itself, and the functions of variables marked with <close> are no longer called.
+void openmoo2_lua_end(lua_State *L);
+
+// Number of full collections of garbage so far; each looks through the whole memory of the state.
+size_t openmoo2_lua_full_collections(lua_State *L);
+
 // Work that the count hook cannot see, one step per instruction it is worth: the pattern matcher, the loops of the table
 // library, next(). One function for the process; NULL = none. It may raise a Lua error, so it also ends these loops.
 typedef void (*openmoo2_lua_StepFunction)(lua_State *L, size_t steps);

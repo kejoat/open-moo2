@@ -58,6 +58,15 @@ void openmoo2_lua_disable_weak_tables(lua_State *L) {
   G(L)->tmname[TM_MODE] = ts;
 }
 
+void openmoo2_lua_end(lua_State *L) {
+  G(L)->ending = 1;
+  G(L)->gcstp |= GCSTPUSR; /* no steps of the collector either */
+}
+
+size_t openmoo2_lua_full_collections(lua_State *L) {
+  return G(L)->fullgcs;
+}
+
 static openmoo2_lua_StepFunction step_function = NULL;
 
 void openmoo2_lua_set_step_function(openmoo2_lua_StepFunction function) {
