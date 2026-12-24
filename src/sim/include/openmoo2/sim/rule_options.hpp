@@ -25,8 +25,8 @@ struct RuleOptionDef {
     std::string_view id;  // "fix.<area>.<name>" or "opt.<area>.<name>": [a-z0-9-] words, one dot between the parts
     RuleOptionKind kind = RuleOptionKind::fix;
     // Classic "Recommended" = every implemented fix with this flag (fixes that do not change the gameplay). Remake
-    // "Recommended" = every implemented fix plus every implemented option with this flag, minus those the owner
-    // removes (none so far). Game-setup switches such as the map generator options (`opt.galaxy.*`) are not flagged:
+    // "Recommended" = every implemented fix that is not held back (below) plus every implemented option with this flag.
+    // Game-setup switches such as the map generator options (`opt.galaxy.*`) are not flagged:
     // they change what a game is about, so they are off unless the player chooses them.
     bool recommended = false;
     // False = a stub: the Classic behaviour it changes is not verified or the rule is not written yet. A stub is listed
@@ -42,6 +42,9 @@ struct RuleOptionDef {
 [[nodiscard]] std::span<const RuleOptionDef> rule_option_registry() noexcept;
 [[nodiscard]] const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry,
                                                     std::string_view id) noexcept;
+
+// A fix that is in no "Recommended" for now, although it works: the reason stands in the list in rule_options.cpp.
+[[nodiscard]] bool held_back(std::string_view id) noexcept;
 
 // Classic offers fixes only; Remake offers fixes and rule changes.
 [[nodiscard]] bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept;

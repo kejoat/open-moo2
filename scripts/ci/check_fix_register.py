@@ -39,7 +39,12 @@ def read_registry(text: str) -> dict[str, dict]:
     entry = re.compile(rf'\{{"((?:fix|opt)\.[^"]+)",\s*\w,\s*(true|false),\s*(true|false),((?:\s*{STRING},?)+)\s*\}}')
     for m in entry.finditer(text):
         texts = ["".join(s[1:-1] for s in re.findall(STRING, part)) for part in re.split(r'(?<="),', m[4])]
-        out[m[1]] = {"recommended": m[2] == "true", "implemented": m[3] == "true", "en": texts[0], "de": texts[1]}
+        out[m[1]] = {"held_back": False, "recommended": m[2] == "true", "implemented": m[3] == "true", "en": texts[0], "de": texts[1]}
+    held = re.search(r"kHeldBack\{([^}]*)\}", text)  # fixes that the Remake does not recommend either
+    for name in re.findall(r'^\s*"([^"]+)"', held[1] if held else "", re.M):
+        if name not in out:
+            raise ValueError(f"{REGISTRY}: kHeldBack names {name}, which is no switch")
+        out[name]["held_back"] = True
     size = re.search(r"std::array<RuleOptionDef, (\d+)> kRegistry", text)
     if size is None or int(size[1]) != len(out):
         raise ValueError(f"{REGISTRY}: {len(out)} switches read, the list says {size and size[1]}")
@@ -56,11 +61,11 @@ def read_groups(text: str) -> list[dict]:
     return [{"en": en, "de": de, "areas": re.findall(r'"([^"]+)"', areas)} for en, de, areas in rows]
 
 
-def default_of(option_id: str, recommended: bool) -> dict:
+def default_of(option_id: str, recommended: bool, held_back: bool = False) -> dict:
     """What the two modes switch on at first (sim::preset_options): Classic offers no opt.*."""
     if option_id.startswith("opt."):
         return {"remake": "on" if recommended else "off", "classic": "none"}
-    return {"remake": "on", "classic": "on" if recommended else "off"}
+    return {"remake": "off" if held_back else "on", "classic": "on" if recommended else "off"}
 
 
 def is_date(value) -> bool:
@@ -168,8 +173,8 @@ def check_code(register: dict, registry: dict[str, dict], menu: list[dict]) -> l
             continue
         if not code["implemented"]:
             bad.append(f"{name}: the program does not offer the switch yet")
-        if e.get("default") != default_of(name, code["recommended"]):
-            bad.append(f"{name}: the default is {default_of(name, code['recommended'])} in the program, {e.get('default')} here")
+        if e.get("default") != default_of(name, code["recommended"], code.get("held_back", False)):
+            bad.append(f"{name}: the default is {default_of(name, code['recommended'], code.get('held_back', False))} in the program, {e.get('default')} here")
         if e.get("title") != {"en": code["en"], "de": code["de"]}:
             bad.append(f"{name}: is called '{code['en']}' / '{code['de']}' in the program")
         if name.startswith("fix.") and code["recommended"] and e.get("play") == "yes":

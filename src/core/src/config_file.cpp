@@ -69,7 +69,7 @@ constexpr std::array<std::string_view, 4> kFileHead{
 constexpr std::string_view kOnlyRemake = "Only in the Remake.";
 constexpr std::array<std::string_view, 3> kRuleListHead{
     "The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the "
-    "Remake every fix. and each opt. with a * is recommended, in Classic each fix. with a *.",
+    "Remake every fix. without a - and each opt. with a * is recommended, in Classic each fix. with a *.",
     "Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings shows "
     "which.",
     "The list is that of the version that wrote it; openmoo2 --print-config prints the newest.",
@@ -826,7 +826,11 @@ std::vector<Lines> heading_notes(std::string_view heading, RuleNames rules) {
             add_comment(out.emplace_back(), text);
         }
         for (const RuleName& rule : rules) {
-            out.push_back({std::format("#  {} {}: {}", rule.recommended ? '*' : ' ', rule.id, rule.name)});
+            out.push_back({std::format("#  {} {}: {}",
+                                       rule.held_back     ? '-'
+                                       : rule.recommended ? '*'
+                                                          : ' ',
+                                       rule.id, rule.name)});
         }
     }
     return out;

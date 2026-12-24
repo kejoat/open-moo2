@@ -135,6 +135,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.score_icons"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3), and a line in a window (#776).
     std::vector<std::string> remake_recommended = implemented_fixes;
+    // Held back: with this fix the computer players ended with fewer colonies (#773). In no "Recommended", but
+    // selectable.
+    std::erase(remake_recommended, "fix.colony.garrison_limit");
+    CHECK(held_back("fix.colony.garrison_limit"));
+    CHECK_FALSE(held_back("fix.colony.base_needs_place"));
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
     std::sort(remake_recommended.begin(), remake_recommended.end());
@@ -147,8 +152,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     }
     for (const RuleMode m : {RuleMode::classic, RuleMode::remake}) {
         CHECK(preset_options(reg, m, RulePreset::none).empty());
-        // Classic "Recommended": the fixes without a gameplay change; Remake "Recommended": every implemented fix and
-        // that option.
+        // Classic "Recommended": the fixes without a gameplay change; Remake "Recommended": every implemented fix that
+        // is not held back and the options above.
         CHECK(preset_options(reg, m, RulePreset::recommended) ==
               (m == RuleMode::classic ? recommended_fixes : remake_recommended));
         CHECK(validate_rule_options(reg, m, implemented_fixes));

@@ -86,7 +86,8 @@ class Code(unittest.TestCase):
         return " / ".join(reg.check_code(register, reg.read_registry(code), reg.read_groups(MENU)))
 
     def test_read(self):
-        self.assertEqual(reg.read_registry(CODE)["opt.galaxy.two"], {"recommended": False, "implemented": True, "en": "Two things", "de": "Zwei"})
+        self.assertEqual(reg.read_registry(CODE)["opt.galaxy.two"], {"held_back": False, "recommended": False, "implemented": True, "en": "Two things",
+                                                                      "de": "Zwei"})
         with self.assertRaises(ValueError):
             reg.read_registry(CODE.replace(", 2>", ", 3>"))
 
@@ -104,6 +105,15 @@ class Code(unittest.TestCase):
         code = CODE.replace("F, true", "F, false").replace('"One"', '"Won"')
         self.assertIn("the default is", self.faults([entry()], code=code))
         self.assertIn("is called 'Won'", self.faults([entry()], code=code))
+
+    def test_held_back(self):
+        """A fix the Remake does not recommend: off there too, and the list may only name switches."""
+        code = CODE.replace("F, true", "F, false") + '\nconstexpr std::array<std::string_view, 1> kHeldBack{\n    "fix.ui.one",  // why\n};\n'
+        off = {"remake": "off", "classic": "off"}
+        self.assertNotIn("the default is", self.faults([entry(default=off)], code=code))
+        self.assertIn("the default is", self.faults([entry()], code=code))
+        with self.assertRaises(ValueError):
+            reg.read_registry(code.replace('"fix.ui.one",  // why', '"fix.ui.gone",  // why'))
 
     def test_recommended_changes_no_game(self):
         self.assertIn("must not be recommended", self.faults([entry(play="yes")]))
