@@ -26,6 +26,8 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    // Over the map only the frame, no pointer; over the bar and the panel the normal one (#956).
+    [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
     [[nodiscard]] render::ClipRect frame() const noexcept;
 
