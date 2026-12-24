@@ -17,11 +17,11 @@ highlighted under the pointer.
 The **right button** on an option or a button opens its help box; beside the panel, on every page, the one about leaving the menu; it
 never closes the menu. Areas, records and the look of the box: [`help-areas.md`](help-areas.md).
 
-## The slide (*static*)
+## The slide (*verified* 2026-12-24, every place of the panel recorded while the menu opened and closed)
 
-14 steps; step n moves the panel by height x n / 100 (whole number), the last one to its place. The panel
+14 steps; step n moves the panel by height x n / 100 (whole number), the last one to its place: y -354, -347, -336, -321, -303, -281, -255, -225, -191, -154, -113, -68, -19, 25. The panel
 hangs above its place by what is missing and only the part below the frame is drawn. It runs when the menu opens and backwards when
-it closes to the map; going from page to page does not slide.
+it closes to the map (18, 11, 0, -15 .. -369); going from page to page does not slide (*static*).
 
 ## Pictures of `GAME.LBX` (*file*; panels 279 x 378, over the map at (144, 25) *verified*)
 
@@ -63,8 +63,9 @@ C; while a name is typed all letters go to the name. Main menu: C, L, N, M, H, Q
 
 ## Volumes
 
-A click or drag on a bar sets position 0..155; volume = position x 100 / 155, and below 6 the sound is off (*static*). Opening the page
-puts the bar at volume x 155 / 100. Letting the sound bar go plays sound 0x21 as a sample (*static*).
+A click or drag on a bar sets position 0..155; volume = position x 100 / 155 (whole number), and below 6 it is off and stored as 0 (*verified* 2026-12-24 for both bars: positions 0, 8
+and 9 give off and 0, position 10 on and 6, 77 gives 49, 154 gives 99). Music that was off starts again with a track of the everyday screens. Opening the page
+puts the bar at volume x 155 / 100. Letting the sound bar go plays sound 0x21 as a sample, not when it is off (*verified*).
 
 ## The settings page
 
@@ -185,5 +186,9 @@ is on ([`turn-sequence.md`](turn-sequence.md)). Only games of one player and at 
 `tests/app/game_menu_data_test.cpp` draws the pages with the same saves, file dates and steps and compares them with the captures pixel by
 pixel (reference suite `ui-game-menu`).
 
-**Not examined:** the single steps of the slide, two further key routines of the map that ask
-before saving or loading a numbered slot (H 0xCC, 0xCD).
+## Two keys of the map for the slot used last (*verified* 2026-12-24)
+
+On the map **Alt + F10** asks whether to save into the slot used last and **Alt + F9** whether to load it (0x80715, 0x807A6; H 0xCC and 0xCD in the question box, with the slot's number
+and the name of its save in quotation marks). The number counts from 0, so slot 1 is "0": a slip of the original. Y saves or loads at once, N leaves everything as it was. The slot is
+the byte 0x191BF1 (settings +0x15; after a load from the main menu it was that slot); both keys do nothing while it is out of 0 to 9 (*static*). A network or modem game gets H 0x20 instead of the load
+(*static*). Not made in the remake's Classic.

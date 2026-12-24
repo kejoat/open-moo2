@@ -40,10 +40,8 @@ on top of it every pass.
 1. **Base palette** `FONTS.LBX` palette 0 (entry 1).
 2. **Starfield**: `STARBG.LBX` 0, 1 and 2, three 640x480 layers drawn in this order, each **four times** at its
    offset (ox, oy), (ox - 640, oy), (ox - 640, oy - 480), (ox, oy - 480) so it tiles when shifted; clip = map window.
-   The offsets are 0 after a load. A view change moves them by one, two and four units of the change for layers 0,
-   1 and 2, wrapped to 0..639 / 0..479 (a parallax effect; static reading, the direction rule is not clear yet and
-   not reproduced). Observed after one zoom-in: all three offsets (22, 22); the remake reproduces that capture
-   with these offsets.
+   The offsets are 0 after a load. A view change moves layers 0, 1 and 2 by one, two and four times the way, always in the same direction,
+   wrapped to 0..639 / 0..479 ("Zoom, keys and clicks"; *verified* 2026-12-24 with the six words 0x19197E to 0x19198E read after two ways, a zoom in and a zoom out).
 3. **Frame**: `BUFFER0.LBX` 0 at (0, 0) (640x480 with a transparent hole over the map window); its palette part
    sets colours 0..191; clip = whole screen.
 4. Wormhole lines (section "Wormhole lines": drawn again over the nebulae every pass) and the lines of relocated
@@ -52,17 +50,16 @@ on top of it every pass.
    the nebula's converted coordinates; clip = map window. Then the **star names** (section "Star names", verified)
    and the panel readouts (texts, see "Stardate readout" and "Panel values").
 6. **Black holes** (stars of spectral class 6): `BUFFER0.LBX` 184 + step, centred on the star (see below); clip = map
-   window; animated: 16 frames, one counter for all of them (*verified* 2026-12-19, #254: every capture with black holes
-   equals one of the 16 frames, all holes of a picture the same one).
-   They are drawn whatever the position (the clip cuts them).
+   window; animated: 16 frames, two passes each. Every hole has its own counter (0x1912F2, one byte for each of the first eleven); they start two passes apart in the order of
+   the star table, so **each hole shows the frame after that of the one before it** (*verified* 2026-12-24 with four holes, the counters read four times; the same was seen on a new
+   map with three, [`new-game.md`](new-game.md)). They are drawn whatever the position (the clip cuts them).
 7. Gate marks (section "Marks at a star"), the movement lines and "eta" texts of the viewer's fleets, the glowing star
    names (section "Marked names and icons"). The fleet icons themselves come after the stars (step 9, section "Fleets").
 8. **Stars** (classes 0..5) in star-table order: `BUFFER0.LBX` 148 + 6 * class + size + step (six sprites per class,
    sizes 33, 29, 25, 23, 21 and 17 pixels square; star size 0 = large .. 2 = small), frame 0, centred; only stars
    whose centre lies strictly inside the window border (21 < x < 527 and 21 < y < 421); clip = map window.
-   Occasionally a star "twinkles": it plays its 5 frames, each for two passes, then returns to frame 0. The star to
-   twinkle is picked with a random source of the drawing code, **not** the game's generator (static; the RNG state
-   stays unchanged while the map is shown, which the turn harness relies on).
+   **The stars of 1.31 never twinkle** (*verified* 2026-12-24): the pictures have 5 frames and the drawing code can play them, but nothing calls the routine that would choose a star
+   (0x85F2F); every star's counter (+0x64) stood at 255 and no pixel round 35 stars changed in 14 pictures. The random state stays unchanged while the map is shown (25 seconds, *verified*).
 
 9. **Fleet icons** (after the stars, same clip; verified 2026-12-15, issue #108, section "Fleets").
 
@@ -95,7 +92,7 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
   lower number on a tie), otherwise none (255). Seen in the running original: a save whose colonised stars all had owner
   byte 255 had every byte set to the colony owner after the load. Names of such stars equal the capture (owner colours,
   all stars); the remake derives the same in `sim::galaxy_view` from `Star::colonies`.
-- **Font by map scale:** 10 -> font 3, 15 and 20 -> font 2, 30 -> font 1 (static, the 10, 15 and 30 cases checked).
+- **Font by map scale:** 10 -> font 3, 15 and 20 -> font 2, 30 -> font 1 (*verified*, names equal at all four scales).
   Horizontal spacing is set to 1 for every font; outline style 4 (all eight neighbours, see
   [`formats/lbx-fonts.md`](formats/lbx-fonts.md)).
 - **Colours** (palette indices of colour slots 0 and 1; fonts 1..3 use no other slot): plain 1 and 12; outline 2, but
@@ -313,8 +310,8 @@ window, with the same pixel steps as the movement lines (`render::draw_pattern_l
 redraw draws it right after the frame, but every later pass draws it again over the nebulae and before the star names, so
 on screen it covers a nebula (seen in a capture with a nebula between two wormhole stars), and star sprites, icons and the
 movement lines cover it. Compared with the map part of 10 captures of the test save (two wormholes in 36 stars, one end of each explored):
-every line pixel equal (about 540 pixels per capture). Not checked: a wormhole whose two ends are both unexplored (no line, as read in
-the code), the all-seeing cases (*static*), and a line under a star name (the remake draws the line first).
+every line pixel equal (about 540 pixels per capture). A wormhole whose two ends are both unexplored shows no line; an empire that sees everything (+0x8BA) sees all lines (*verified*
+2026-12-24: one save with one end, no end and no end explored: one line of three; the same save with the pick: three). Not checked: a line under a star name (the remake draws the line first).
 
 ## Stardate readout (verified 2026-12-16, #178)
 
@@ -378,7 +375,7 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 5. else from the bottom: the points at y 403, above them `~N turns` (H string 225 for one turn, 226 for more; the tilde is the glyph of `@`, 3 pixels
    lower; the text is centred without it), above them the chance in percent, only when it is above 0.
 
-**Clicks** (mouse fields of 69 x 71 pixels at x 545; read in the code, *static* except the research box):
+**Clicks** (mouse fields of 69 x 71 pixels at x 545; *verified*, the boxes 2026-12-19, #243, the food picture 2026-12-24: it only plays the click sound 41):
 
 | Box | y | Left click in the original | In the remake |
 |---|---|---|---|
@@ -485,7 +482,8 @@ buttons do nothing. The size chosen last is remembered, also after a cancel. A l
 | Zoom out (ZOOM - or the key - with no choice running) | one step: corner - window / 4 on each axis, kept inside the galaxy; the last step shows the whole galaxy. The star fields move by the **old corner**, not by the way moved |
 | Right click on the map | zoomed in: brings that point to the middle as far as the galaxy reaches, in steps of 50 units; the three star fields move with 1, 2 and 4 times the way, always in the same direction |
 
-The order of the three star field offsets and the length of one picture of the frame's pattern in real time are calibrated on captures, not measured.
+The offsets were read from memory (*verified* 2026-12-24): from the corner (253, 200) a right click at (60, 60) moved the view to (53, 50) and the layers by (135, 100), (270, 200) and (540, 400), the
+same numbers as the remake's; a zoom out from (253, 48) left (253, 48), (506, 96) and (1012 - 640, 192). The length of one picture of the frame's pattern in real time is calibrated on captures, not measured.
 
 **Which star a click picks.** The first star in table order whose centre is at most 12, 10 or 8 pixels away (star size 0, 1, 2). A nearer star later in the table loses.
 
@@ -541,8 +539,7 @@ DOSBox captures of the original showing the same save. A 36-star game (one nebul
 
 The variants show that the original takes the map scale after a load from the whole-galaxy scale field of the save
 and the sprite step from the zoom cap, and they cover raw nebula pictures (step 3) and clipped nebulae on all four
-borders. Not yet covered by captures: real galaxies of 20, 54 and 72 stars (the variants keep the 36-star layout),
-twinkling and the black-hole animation timing, scrolling (starfield offsets other than 0 and 22).
+borders. Not yet covered by captures: real galaxies of 20, 54 and 72 stars (the variants keep the 36-star layout).
 
 ## Code labels (own names, `labels.csv`)
 

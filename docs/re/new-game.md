@@ -31,22 +31,23 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
 | quit game | 415 | 285 | 18 / 19 / 20 | 153 x 22 |
 
 - **Greyed:** in the 1.31 install without any saved game *continue* and *load game* are greyed (entries 5, 8: these two
-  pictures sit in the capture); the other four are normal. *Hypothesis:* the first two are greyed exactly when no save
-  file exists; not tested with saves in this task.
+  pictures sit in the capture); the other four are normal. *Load game* opens as soon as any `SAVE*.GAM` exists; *continue* asks for `SAVE10.GAM`
+  and for its kind of game to be one player or several at one computer (0x80AE4). *Verified* 2026-12-24 (DOSBox, 1.31 EN): no save: both closed, only slot 1: load open, continue closed.
 - **Highlight:** the button under the pointer shows its second entry (verified for new game and multi player). Held
   down it looks the same (*verified* 2026-12-23).
 - **Version text:** font 1, colours slot 0 = 208, slot 1 = 215, at (492, 433), the text of the edition's version.
 - **Idle credits** (issue #144, made; pixel equal at four steps, 2026-12-15; measured with 2 ms screen grabs): a credit roll starts
   **1.8 s after the menu appears** and scrolls up **2 pixels per step, one step every 0.165 s** (three BIOS timer ticks, about 6.07
-  steps a second) in the window x 66..300, y 298..422 over the picture. The text is `CREDITS.LBX` entry 0 (a table of 115 records
+  steps a second) in the window x 66..354, **y 179..422** (0xB3 to 0x1A6) over the picture (*verified* 2026-12-24; the 298 that stood here was wrong: the pictures of that day had been
+  taken before a row came so far). The text is `CREDITS.LBX` entry 0 (a table of 115 records
   of 127 bytes; record 0 only holds the number of rows, 57): records 1..114 are **57 rows of two records** (record 2 r + 1 = left
   column, 2 r + 2 = right column; empty records are blank). Row j has its top at **y = 422 + 14 j - 2 * step** (step 0 = the roll
   just started; the first grab showed step 1). Texts: font 3 with the letter spacing set to 1, outline style 4 (all sides) in
   black; the left text at x 66, the right text at x 194; a row with both gets a leader of dots (advance 3 + 1 pixel after the left
   text's end, one dot at x while `x + 6 <= 195`). **Each text is clipped to its own top row** (the outline does not rise above it)
-  and the window. Colours (palette indices, body / shade): 220 / 213 for rows whose top is at 410 or higher up, then darker as a
-  row comes in at the bottom: 219, 217 and 215 for tops 412, 414..416 and 418 (the 412..416 steps *hypothesis*), 213 for 420 and lower
-  (the shade 211 there). **The roll loops** (issue #171, verified 2026-12-16 with 110 grabs one second apart and a fit of the step against the time:
+  and the window. Colours (palette indices, body / shade): 220 / 213, but darker for the row that comes in at the bottom and for the one that leaves at the
+  top (0x81147; *verified* 2026-12-24 in the running 1.31 EN, nine pictures with the roll's place read from memory). At the bottom, d = 422 - top, 0 to 12: body 213 + 2 x (d / 4),
+  shade 211, so 213 for the tops 422 and 420, 215 for 418 and 416, 217 for 414 and 412, 219 for 410. At the top, e = 179 - top, 1 to 13: body 217 - 2 x (e / 3), shade 212. **The roll loops** (issue #171, verified 2026-12-16 with 110 grabs one second apart and a fit of the step against the time:
   the rate is 6.06 to 6.07 steps a second): the last row has left the window at step about 461, the window then stays empty and the
   roll starts again at step 0 **87.59 s after the previous start** (531.6 steps; the remake restarts after 532 steps, so the
   blank phase lasts about 11.8 s). Whether the 1.8 s of the first start is part of the cycle is not separable: the cycle length
@@ -68,9 +69,9 @@ Headless 1.31 English, instance 47, X screen grabs with times; all 49 pictures e
 - **Once per run of the program**, at the first menu: not after the options, the load list or the hall of fame (*verified*), nor after a game (*static*: the flag
   is set only at program start). It also comes with `/skipintro` (*static*).
 - **Skipped** by the space bar, Escape or a mouse click anywhere (*verified*; a very short click was missed once); the finished menu then shows at once. The letters
-  C, L, M, H and Q skip it and do what their button does (M *verified*, the others *static*). **N and X do nothing** (*verified*); in N's place the code asks for S, which only
-  skips (*static*).
-- **Sound** (*static*, the runs were silent): `SOUND.LBX` 53 starts with picture 5; with picture 46, or when the opening is skipped, it stops and 54 plays.
+  C, L, M, H and Q skip it and do what their button does (*verified*, L, M, H and a C with the button closed again 2026-12-24; Q *static*). **N and X do nothing** (*verified*); in N's place the code asks for S (*verified*), which only
+  skips.
+- **Sound** (*verified* 2026-12-24, every call of the play routine recorded): `SOUND.LBX` 53 starts with picture 5; with picture 46, or when the opening is skipped, it stops and 54 plays.
 - **Remake:** `MainMenuScreen::start_opening`; Classic and Remake the same but for N, which in the Remake skips the opening and starts a new game
   (#491; Classic stays as the original in every preset, as the bug-fix menu is chosen per game, after this menu). In the Remake also on a wide canvas and not with "calm pictures".
   Scripted runs with `--skip-intro` begin with the finished menu, so their ticks count from there.
@@ -111,8 +112,8 @@ choices use that range with whatever part is loaded: the part of the shown age p
   (5 clicks bring the difficulty round, players go 5, 6, 7, 8, 2, 3 ...). A right click never changes a value, it opens the
   help box ([`help-areas.md`](help-areas.md); verified for difficulty, players, age). A left click on a switch (its picture rectangle) toggles it. Nothing else reacts.
 - **Written when:** the settings block changes **at accept** (verified: toggling a switch or clicking a picture does not touch
-  the block before accept). Cancel writes nothing. *Hypothesis:* the values the screen opens with are the last ones used in
-  the same run (not tested beyond a fresh start, which shows the defaults above).
+  the block before accept). Cancel writes nothing. The screen opens with the values of the block, so with those accepted last, also after Escape in the race
+  list or a cancel (*verified* 2026-12-24: difficulty, size and tactical combat changed, cancelled: the old values; accepted, Escape, cancel, new game: the new ones).
 - **Animation:** none (checked 2026-12-15: 5 s at every difficulty value and 40 s at one: the picture never changes; the
   earlier note of two alternating poses was not reproduced).
 - The age byte maps 0 = mineral rich, 1 = average, 2 = organic rich (verified by two reads), which the generator takes as
