@@ -36,8 +36,8 @@ anything, and your copy itself is never changed.
 - **The patch comes in English and German.** The English one fits every older copy. The German one is for a copy with
   German texts; the 1.30 box CD can take both. French, Italian and Spanish texts stay as they are on your copy, since
   the official patch does not have them.
-- **Without the patch** your copy imports as it is. You can add the patch later: open "Other copy of the game..." in the
-  settings (F10). The CD is not needed again.
+- **Without the patch** your copy imports as it is. You can add the patch later: open "Other copy of the game..." on the page
+  "Interface" of the settings (F10). The CD is not needed again.
 - **Only the unchanged patch is used.** The import checks each of its files. If something is missing or different, or the
   patch does not fit your copy, it says so and leaves the patch out.
 
@@ -63,8 +63,8 @@ folder, a disc image) is given with `--source`. Several sources can be given at 
 
 ## English 1.31 texts
 
-The 1.31 box CDs still carry the English texts of version 1.30. If your main source is such a CD, add an English 1.31
-installation (for example the English GOG or Steam version) as a second `--source`: the import then takes the six
+The 1.31 box CDs still carry the English texts of version 1.30, and so does the German GOG and Steam version. If your main
+source is such a copy, add an English 1.31 installation (for example the English GOG or Steam version) as a second `--source`: the import then takes the six
 English text files from it, each checked against the hash of the official 1.31 file. The official English 1.31 patch
 archive is also accepted as a source, but it only contains two of the six files. Without an English 1.31 source the
 import keeps the 1.30 texts and says so once.

@@ -37,7 +37,7 @@ Du musst nichts installieren, und deine Kopie selbst wird nie verändert.
   eine Kopie mit deutschen Texten; die CD 1.30 aus der Box kann beide nehmen. Französische, italienische und spanische
   Texte bleiben, wie sie auf deiner Kopie sind, denn der offizielle Patch enthält sie nicht.
 - **Ohne den Patch** wird deine Kopie importiert, wie sie ist. Du kannst den Patch später nachholen: Öffne in den
-  Einstellungen (F10) „Andere Kopie des Spiels...“. Die CD wird dafür nicht mehr gebraucht.
+  Einstellungen (F10) auf der Seite „Anzeige“ die Zeile „Andere Kopie des Spiels...“. Die CD wird dafür nicht mehr gebraucht.
 - **Nur der unveränderte Patch wird benutzt.** Der Import prüft jede seiner Dateien. Fehlt etwas, weicht etwas ab oder
   passt der Patch nicht zu deiner Kopie, sagt er es und lässt den Patch weg.
 
@@ -64,8 +64,8 @@ Spiel darunter ist die Hauptquelle.
 
 ## Englische Texte von 1.31
 
-Die CDs 1.31 aus der Box enthalten noch die englischen Texte von Version 1.30. Ist deine Hauptquelle eine solche CD,
-gib eine englische Installation 1.31 (zum Beispiel die englische Version von GOG oder Steam) als zweite `--source`
+Die CDs 1.31 aus der Box enthalten noch die englischen Texte von Version 1.30, die deutsche Version von GOG und Steam ebenso.
+Ist deine Hauptquelle eine solche Kopie, gib eine englische Installation 1.31 (zum Beispiel die englische Version von GOG oder Steam) als zweite `--source`
 an: Der Import nimmt dann die sechs englischen Textdateien von dort, jede gegen den Hash der offiziellen Datei von
 1.31 geprüft. Das offizielle englische Patch-Archiv 1.31 wird ebenfalls als Quelle angenommen, enthält aber nur zwei
 der sechs Dateien. Ohne englische Quelle 1.31 behält der Import die Texte von 1.30 und weist einmal darauf hin.
