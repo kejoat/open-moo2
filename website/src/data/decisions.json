@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q62",
+			"when": "later",
+			"issue": 287,
+			"title": "First campaign: one people finished first, or all at once?",
+			"asked": "2026-12-24",
+			"about": "The finished script tells its story from the side of every people of the game: 13 ways through one story. One playthrough has 9 to 12 maps. All 13 ways together are 182 maps to set up and test (29 star maps, used several times) and about 300,000 words in English, and the same again in German. You decided (S55) that a first campaign belongs to version 1.0; how much of this story that is was not asked. The parts of the program are the same for every choice and are built first, step by step. Nothing of the script is thrown away in any choice.",
+			"options": [
+				{ "key": "a", "name": "One people first, the others follow one by one", "means": "1.0 has the whole story for one people, from the first map to all its endings, in both languages and well tested. Each further people is an update as soon as it is finished; the page of the peoples shows which ones come later. Faults in the maps that all peoples share are found once and not thirteen times." },
+				{ "key": "b", "name": "All 13 at once", "means": "The campaign appears complete. 1.0 waits until 182 maps and all texts in two languages are set up and tested, so it comes much later, and players' opinions come only after everything is done." },
+				{ "key": "c", "name": "The first three maps of every people", "means": "Everybody can start with the people they like, but nobody can finish the story in 1.0. That is 39 maps, more than twice as many as in A, and the endings, the best part, are missing." }
+			],
+			"recommend": "a",
+			"why": "It gives a complete story early, and what is learned from the first one makes the other twelve better and quicker."
+		},
+		{
 			"id": "Q61",
 			"when": "later",
 			"issue": 704,
