@@ -303,7 +303,7 @@
 						"see": "Absturz bei Haltestrahlen",
 						"when": "Ein Schiff bewegt sich, während solche Strahlen halten, meist wenn eines der Schiffe außerhalb des Bildes ist",
 						"want": "Kein Absturz",
-						"note": "Im Original passiert es, wenn ein Schiff des Computers oder auf AUTO oben aus dem Bild fliegt, während es festhält oder festgehalten wird. Unser Programm zeichnet nie über den Bildrand hinaus"
+						"note": "Im Original passiert es, wenn ein Schiff, das der Computergegner oder AUTO steuert, oben aus dem Bild fliegt, während es festhält oder festgehalten wird. Unser Programm zeichnet nie über den Bildrand hinaus"
 					},
 					"kind": "original",
 					"source": "fan patch 1.40",
