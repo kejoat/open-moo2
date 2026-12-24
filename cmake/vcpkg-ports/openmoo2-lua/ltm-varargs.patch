@@ -1,6 +1,14 @@
 --- a/src/ltm.c
 +++ b/src/ltm.c
-@@ -347,6 +347,7 @@
+@@ -273,6 +273,7 @@
+   int totalargs = cast_int(L->top.p - ci->func.p) - 1;
+   int nfixparams = p->numparams;
+   int nextra = totalargs - nfixparams;  /* number of extra arguments */
++  openmoo2_lua_compare_bytes(cast_sizet(nfixparams) * 16);  /* OpenMOO2: copying the values is charged */
+   if (p->flag & PF_VATAB) {  /* does it need a vararg table? */
+     lua_assert(!(p->flag & PF_VAHID));
+     createvarargtab(L, ci->func.p + nfixparams + 1, nextra);
+@@ -347,6 +348,7 @@
    }
    else
      touse = (nargs > wanted) ? wanted : nargs;

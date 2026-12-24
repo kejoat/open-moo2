@@ -1,0 +1,54 @@
+--- a/src/lcode.c
++++ b/src/lcode.c
+@@ -153,6 +153,7 @@
+ ** a list of jumps.
+ */
+ static int getjump (FuncState *fs, int pc) {
++  openmoo2_lua_compare_bytes(4);  /* OpenMOO2: lists of jumps are read from their start for every new jump */
+   int offset = GETARG_sJ(fs->f->code[pc]);
+   if (offset == NO_JUMP)  /* point to itself represents end of list */
+     return NO_JUMP;  /* end of list */
+--- a/src/llex.c
++++ b/src/llex.c
+@@ -587,6 +587,7 @@
+ 
+ void luaX_next (LexState *ls) {
+   ls->lastline = ls->linenumber;
++  openmoo2_lua_match_steps(ls->L, 1);  /* OpenMOO2: ends the compiling when it is too much work */
+   if (ls->lookahead.token != TK_EOS) {  /* is there a look-ahead token? */
+     ls->t = ls->lookahead;  /* use this one */
+     ls->lookahead.token = TK_EOS;  /* and discharge it */
+--- a/src/lparser.c
++++ b/src/lparser.c
+@@ -236,6 +236,7 @@
+ static lu_byte reglevel (FuncState *fs, int nvar) {
+   while (nvar-- > 0) {
+     Vardesc *vd = getlocalvardesc(fs, nvar);  /* get previous variable */
++    openmoo2_lua_compare_bytes(1);  /* OpenMOO2: thousands of declared global names can be in the way */
+     if (varinreg(vd))  /* is in a register? */
+       return cast_byte(vd->vd.ridx + 1);
+   }
+@@ -413,6 +414,7 @@
+ */
+ static int searchvar (FuncState *fs, TString *n, expdesc *var) {
+   int i;
++  openmoo2_lua_compare_bytes(cast_sizet(fs->nactvar) + fs->nups);  /* OpenMOO2: also for 'searchupvalue' */
+   for (i = cast_int(fs->nactvar) - 1; i >= 0; i--) {
+     Vardesc *vd = getlocalvardesc(fs, i);
+     if (varglobal(vd)) {  /* global declaration? */
+@@ -612,6 +614,7 @@
+     gt->pc++;  /* must point to jump instruction */
+   }
+   luaK_patchlist(ls->fs, gt->pc, label->pc);  /* goto jumps to label */
++  openmoo2_lua_match_steps(ls->L, cast_sizet(gl->n - g) / 4);  /* OpenMOO2: charged */
+   for (i = g; i < gl->n - 1; i++)  /* remove goto from pending list */
+     gl->arr[i] = gl->arr[i + 1];
+   gl->n--;
+@@ -625,6 +628,7 @@
+ */
+ static Labeldesc *findlabel (LexState *ls, TString *name, int ilb) {
+   Dyndata *dyd = ls->dyd;
++  openmoo2_lua_compare_bytes(cast_sizet(dyd->label.n - ilb));  /* OpenMOO2: charged */
+   for (; ilb < dyd->label.n; ilb++) {
+     Labeldesc *lb = &dyd->label.arr[ilb];
+     if (eqstr(lb->name, name))  /* correct label? */

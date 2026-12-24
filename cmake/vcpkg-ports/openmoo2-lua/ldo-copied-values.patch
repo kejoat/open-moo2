@@ -1,0 +1,26 @@
+--- a/src/ldo.c
++++ b/src/ldo.c
+@@ -530,6 +530,7 @@
+   tm = luaT_gettmbyobj(L, s2v(func), TM_CALL);
+   if (l_unlikely(ttisnil(tm)))  /* no metamethod? */
+     luaG_callerror(L, s2v(func));
++  openmoo2_lua_compare_bytes(cast_sizet(L->top.p - func) * 16);  /* OpenMOO2: as in 'genmoveresults' */
+   for (p = L->top.p; p > func; p--)  /* open space for metamethod */
+     setobjs2s(L, p, p-1);
+   L->top.p++;  /* stack space pre-allocated by the caller */
+@@ -547,6 +548,7 @@
+   int i;
+   if (nres > wanted)  /* extra results? */
+     nres = wanted;  /* don't need them */
++  openmoo2_lua_compare_bytes(cast_sizet(nres) * 16);  /* OpenMOO2: copying the values is charged */
+   for (i = 0; i < nres; i++)  /* move all results to correct place */
+     setobjs2s(L, res + i, firstresult + i);
+   for (; i < wanted; i++)  /* complete wanted number of results */
+@@ -686,6 +688,7 @@
+       int i;
+       checkstackp(L, fsize - delta, func);
+       ci->func.p -= delta;  /* restore 'func' (if vararg) */
++      openmoo2_lua_compare_bytes(cast_sizet(narg1) * 16);  /* OpenMOO2: as in 'genmoveresults' */
+       for (i = 0; i < narg1; i++)  /* move down function and arguments */
+         setobjs2s(L, ci->func.p + i, func + i);
+       func = ci->func.p;  /* moved-down function */
