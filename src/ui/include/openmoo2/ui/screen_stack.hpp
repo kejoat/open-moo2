@@ -37,6 +37,11 @@ public:
     [[nodiscard]] bool has(std::string_view name) const noexcept {
         return std::ranges::any_of(screens_, [&](const auto& screen) { return screen->name() == name; });
     }
+    // The screen of this name, null when it is not open.
+    [[nodiscard]] const Screen* find(std::string_view name) const noexcept {
+        const auto at = std::ranges::find_if(screens_, [&](const auto& screen) { return screen->name() == name; });
+        return at == screens_.end() ? nullptr : at->get();
+    }
     [[nodiscard]] Screen* top() noexcept { return screens_.empty() ? nullptr : screens_.back().get(); }
     // True after a screen asked to quit, or when the last screen closed.
     [[nodiscard]] bool finished() const noexcept { return quit_ || screens_.empty(); }

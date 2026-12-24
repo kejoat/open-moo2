@@ -9,7 +9,7 @@ a save holds. The first start offers the same lines on the page after the import
 |---|---|---|
 | `access_signs` | Signs beside the colours | a shape per empire colour, a letter per star class, dashed lines for foreign or refused |
 | `access_line_colours` | Blue and orange lines | blue for own / possible, orange for foreign / refused (lines and map marks) |
-| `access_large_boxes` | Larger boxes | small boxes at two or three times their size, clicks included |
+| `access_large_boxes` | Larger boxes | small boxes, messages and tooltips at two or three times their size, clicks included |
 | `access_messages_stay` | Messages wait for you | the program's own messages stay until a key or a click |
 | `access_calm` | Calm pictures | no blinking and pulsing highlights |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed) |
@@ -175,6 +175,11 @@ middle (not the see-through corners outside its outline, there the screen below 
 boxes that have their own clicks: help, question, notice and warning boxes, the key list, tax and freighter box, planet
 choice, leader notice, research help, combat report, battle question. A help text of the usual width has room for this
 only on a wide canvas. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
+
+**Messages and tooltips** (#893) are as many times larger as the question boxes: twice at 640 columns, three times from about 940 columns
+and 680 rows on. A tooltip stands below, above or beside the thing it explains, never on it (the thing = the points with the same
+text). A message stands at the upper edge, or above the button bar when it would cover the fleet panel or the star it names.
+Without such a place both keep their small size. Code: `tooltip_place`, `message_place` in `ui/comfort_layer.*`.
 
 ## Calm pictures
 

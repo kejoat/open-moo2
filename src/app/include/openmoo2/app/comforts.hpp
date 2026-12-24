@@ -100,7 +100,11 @@ private:
     void mark_ships(ui::FleetMark what);
     void send_to_last_destination();
     void toggle_exploring();
-    void message(std::string_view what, std::string_view english, std::string_view german);  // `what`: for the log
+    // `what`: for the log. `star`: the one the message names.
+    void message(std::string_view what, std::string_view english, std::string_view german,
+                 std::optional<std::size_t> star = std::nullopt);
+    // What a message is about on the picture: the panel of the fleet and the star with its name.
+    [[nodiscard]] std::vector<render::Rect> message_places(std::optional<std::size_t> star) const;
     // The tooltip of the top screen at a screen point, empty = none.
     std::string tooltip(render::Point at);
     // The viewer's colonies and figures of the running game, worked out once per state; null when not readable.

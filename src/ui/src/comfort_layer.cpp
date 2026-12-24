@@ -3,11 +3,15 @@
 #include "openmoo2/ui/comfort_layer.hpp"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/map_names.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
@@ -18,6 +22,7 @@ constexpr std::size_t kFont = 2;
 constexpr std::int32_t kPadX = 7;
 constexpr std::int32_t kPadY = 5;
 constexpr std::int32_t kPointerGap = 14;  // the box starts this far below the pointer's tip
+constexpr std::int32_t kEdge = 2;         // between a box and the picture's edge, or the thing it is about
 constexpr std::int32_t kMessageTop = 6;   // the message stands at the top edge: the buttons of windows are below
 
 // Style, line breaking and size of a hint.
@@ -81,6 +86,40 @@ void draw_box(Surface& surface, const render::FontSet& fonts, render::TextStyle 
     }
 }
 
+// A text broken into lines, ready to be drawn in its box.
+class Hint {
+public:
+    Hint(const render::FontSet& fonts, std::string_view text)
+        : fonts_(fonts), pitch_(fonts.faces[kFont].height + 3), lines_(hint_lines(fonts, style_, text)) {}
+
+    [[nodiscard]] render::Size size() const { return text_size(fonts_, style_, lines_, pitch_); }
+    // At its own size, or drawn beside the picture and every pixel repeated.
+    void draw(Surface& surface, const HintPlace& place) const {
+        if (place.factor <= 1) {
+            draw_box(surface, fonts_, style_, place.box, lines_, pitch_);
+            return;
+        }
+        const render::Size small{place.box.w / place.factor, place.box.h / place.factor};
+        Surface box;
+        box.take_frame(surface, {place.box.x, place.box.y}, small);  // for its colours
+        draw_box(box, fonts_, style_, {0, 0, small.w, small.h}, lines_, pitch_);
+        surface.clear_clip();
+        for (std::int32_t y = 0; y < small.h; ++y) {
+            for (std::int32_t x = 0; x < small.w; ++x) {
+                surface.pixels().fill_rect(
+                    {place.box.x + x * place.factor, place.box.y + y * place.factor, place.factor, place.factor},
+                    box.pixels().at({x, y}));
+            }
+        }
+    }
+
+private:
+    const render::FontSet& fonts_;
+    render::TextStyle style_ = hint_style();
+    std::int32_t pitch_ = 0;
+    std::vector<std::string> lines_;
+};
+
 }  // namespace
 
 // Where the hint box goes: below the pointer, above it near the bottom edge.
@@ -94,27 +133,69 @@ render::Rect hint_rect(render::Size text, render::Point at, render::Size screen)
     return box;
 }
 
-// The hint at the pointer, and the message at the top.
-void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at) {
-    const render::TextStyle style = hint_style();
-    const std::int32_t pitch = fonts.faces[kFont].height + 3;
-    const std::vector<std::string> lines = hint_lines(fonts, style, text);
-    draw_box(surface, fonts, style, hint_rect(text_size(fonts, style, lines, pitch), at, surface.pixels().size()),
-             lines, pitch);
+std::int32_t larger_hint(render::Size screen) noexcept {
+    constexpr render::Rect kQuestion{0, 0, 313, 227};  // the question box (message_box.hpp)
+    const auto zoom = zoom_for(kQuestion, screen);
+    return zoom ? zoom->factor : 1;
 }
 
-void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text) {
-    const render::TextStyle style = hint_style();
-    const std::int32_t pitch = fonts.faces[kFont].height + 3;
-    const std::vector<std::string> lines = hint_lines(fonts, style, text);
-    const render::Size size = text_size(fonts, style, lines, pitch);
-    const render::Size screen = surface.pixels().size();
-    draw_box(surface, fonts, style,
-             {(screen.w - size.w) / 2 - kPadX, kMessageTop, size.w + 2 * kPadX, size.h + 2 * kPadY}, lines, pitch);
+HintPlace tooltip_place(render::Size text, render::Point at, render::Rect about, render::Size screen,
+                        std::int32_t factor) noexcept {
+    if (about.empty()) {
+        about = {at.x, at.y, 1, 1};
+    }
+    for (std::int32_t n = factor; n > 1; --n) {
+        const std::int32_t w = (text.w + 2 * kPadX) * n;
+        const std::int32_t h = (text.h + 2 * kPadY) * n;
+        const std::int32_t x = std::clamp(at.x + 4, kEdge, std::max(kEdge, screen.w - kEdge - w));
+        const std::int32_t y = std::clamp(at.y - h / 2, kEdge, std::max(kEdge, screen.h - kEdge - h));
+        const std::array<render::Point, 4> places{
+            {{x, std::max(about.y + about.h + kEdge, at.y + kPointerGap)},  // below the thing
+             {x, std::min(about.y - kEdge, at.y - 4) - h},                  // above it
+             {std::max(about.x + about.w + kEdge, at.x + kPointerGap), y},  // beside it
+             {std::min(about.x - kEdge, at.x - 4) - w, y}}};
+        for (const render::Point p : places) {
+            if (p.x >= kEdge && p.y >= kEdge && p.x + w <= screen.w - kEdge && p.y + h <= screen.h - kEdge) {
+                return {{p.x, p.y, w, h}, n};
+            }
+        }
+    }
+    return {hint_rect(text, at, screen), 1};
+}
+
+HintPlace message_place(render::Size text, render::Size screen, std::span<const render::Rect> about,
+                        std::int32_t factor) noexcept {
+    constexpr std::int32_t kButtonBar = 58;  // the map's buttons and the frame below them stay free
+    for (std::int32_t n = factor; n > 1; --n) {
+        const std::int32_t w = (text.w + 2 * kPadX) * n;
+        const std::int32_t h = (text.h + 2 * kPadY) * n;
+        for (const std::int32_t y : {kMessageTop, screen.h - kButtonBar - h}) {
+            const render::Rect box{(screen.w - w) / 2, y, w, h};
+            if (box.x >= kEdge && y >= kMessageTop && y + h <= screen.h - kEdge &&
+                std::ranges::none_of(about, [&](const render::Rect& r) { return overlaps(box, r); })) {
+                return {box, n};
+            }
+        }
+    }
+    return {{(screen.w - text.w) / 2 - kPadX, kMessageTop, text.w + 2 * kPadX, text.h + 2 * kPadY}, 1};
+}
+
+// The hint at the pointer, and the message at the top.
+void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
+               render::Rect about, std::int32_t factor) {
+    const Hint hint(fonts, text);
+    hint.draw(surface, tooltip_place(hint.size(), at, about, surface.pixels().size(), factor));
+}
+
+void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
+                  std::span<const render::Rect> about, std::int32_t factor) {
+    const Hint hint(fonts, text);
+    hint.draw(surface, message_place(hint.size(), surface.pixels().size(), about, factor));
 }
 
 // Shows a message for a while.
-void ComfortLayer::message(std::string text) {
+void ComfortLayer::message(std::string text, std::vector<render::Rect> about) {
+    message_about_ = std::move(about);
     OPENMOO2_LOG_DEBUG("ui", "message shown: {} characters", text.size());
     message_ = std::move(text);
     message_ticks_ = kMessageTicks;
@@ -155,7 +236,22 @@ void ComfortLayer::tick() {
         rest_ = -1;
         tooltip_ = source_ ? source_(pointer_) : std::string{};
         at_ = pointer_;
+        tooltip_about_ = !tooltip_.empty() && access_look().large_boxes ? thing_at(at_) : render::Rect{};
     }
+}
+
+// How far the thing under a point reaches: the points in its row and column that have the same tooltip.
+render::Rect ComfortLayer::thing_at(render::Point at) const {
+    constexpr std::int32_t kFarthest = 400;
+    const auto reach = [&](std::int32_t dx, std::int32_t dy) {
+        std::int32_t n = 0;
+        while (n < kFarthest && source_({at.x + dx * (n + 1), at.y + dy * (n + 1)}) == tooltip_) {
+            ++n;
+        }
+        return n;
+    };
+    const std::int32_t left = reach(-1, 0), up = reach(0, -1);
+    return {at.x - left, at.y - up, left + reach(1, 0) + 1, up + reach(0, 1) + 1};
 }
 
 // Draws both over the screen.
@@ -163,11 +259,12 @@ void ComfortLayer::draw(Surface& surface) const {
     if (!fonts_) {
         return;
     }
+    const std::int32_t factor = access_look().large_boxes ? larger_hint(surface.pixels().size()) : 1;
     if (!tooltip_.empty()) {
-        draw_hint(surface, *fonts_, tooltip_, at_);
+        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor);
     }
     if (!message_.empty()) {
-        draw_message(surface, *fonts_, message_);
+        draw_message(surface, *fonts_, message_, message_about_, factor);
     }
 }
 

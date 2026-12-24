@@ -73,18 +73,18 @@ void Comforts::send_to_last_destination() {
     // Nothing to send when every marked ship is at that star or flies to it (#461).
     if (ships_bound_for(*session_.save, ships, star)) {
         message("ships already bound there", std::format("{}: already there or on the way", name),
-                std::format("{}: schon dort oder unterwegs dorthin", name));
+                std::format("{}: schon dort oder unterwegs dorthin", name), star);
         return;
     }
     const auto plan = plan_ships(session_, ships, star);
     const auto before = session_.save;
     stack_.request(panel != nullptr ? panel->send_to(star) : screen->send_to(star));
     if (session_.save != before) {
-        message("ships sent", std::format("{}: ships sent", name), std::format("{}: Schiffe unterwegs", name));
+        message("ships sent", std::format("{}: ships sent", name), std::format("{}: Schiffe unterwegs", name), star);
     } else if (panel != nullptr && plan && !plan->ok && plan->out_of_range) {
         // The fleets screen has a box for it; the panel only says so while the pointer is on the star.
         message("destination out of reach", std::format("{} is out of reach", name),
-                std::format("{} ist außer Reichweite", name));
+                std::format("{} ist außer Reichweite", name), star);
     }
 }
 

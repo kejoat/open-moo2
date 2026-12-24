@@ -4,6 +4,7 @@
 #include "openmoo2/ui/comfort_layer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <vector>
 
 using namespace openmoo2;
 
@@ -20,6 +21,50 @@ TEST_CASE("comfort layer: a hint box stays inside the picture and away from the 
             }
         }
     }
+}
+
+// #893: with "Larger boxes" messages and tooltips grow like the questions, and leave free what they speak of.
+TEST_CASE("comfort layer: larger messages and tooltips never cover what they are about", "[ui][comforts][access]") {
+    CHECK(ui::larger_hint({640, 480}) == 2);
+    CHECK(ui::larger_hint({854, 480}) == 2);
+    CHECK(ui::larger_hint({1280, 720}) == 3);
+    const auto inside = [](const render::Rect& r, render::Size screen) {
+        return r.x >= 0 && r.y >= 0 && r.x + r.w <= screen.w && r.y + r.h <= screen.h;
+    };
+    int larger = 0, all = 0;
+    for (const render::Size screen : {render::Size{640, 480}, render::Size{854, 480}, render::Size{1280, 720}}) {
+        const std::int32_t factor = ui::larger_hint(screen);
+        for (const render::Size thing : {render::Size{1, 1}, render::Size{24, 16}, render::Size{90, 60}}) {
+            for (std::int32_t y = 0; y + thing.h <= screen.h; y += 29) {
+                for (std::int32_t x = 0; x + thing.w <= screen.w; x += 31) {
+                    const render::Rect about{x, y, thing.w, thing.h};
+                    const render::Point at{x + thing.w / 2, y + thing.h / 2};
+                    for (const render::Size text : {render::Size{90, 11}, render::Size{230, 44}}) {
+                        const ui::HintPlace p = ui::tooltip_place(text, at, about, screen, factor);
+                        CHECK(inside(p.box, screen));
+                        CHECK_FALSE(p.box.contains(at));
+                        ++all;
+                        if (p.factor > 1) {
+                            ++larger;
+                            CHECK(render::intersect(p.box, about).empty());
+                        } else {
+                            CHECK(p.box == ui::hint_rect(text, at, screen));
+                        }
+                    }
+                    const std::vector<render::Rect> places{about};
+                    const ui::HintPlace m = ui::message_place({140, 11}, screen, places, factor);
+                    CHECK(inside(m.box, screen));
+                    CHECK((m.factor == 1 || render::intersect(m.box, about).empty()));
+                }
+            }
+        }
+    }
+    CHECK(larger > all * 9 / 10);
+    // Without the switch both are where they always were.
+    CHECK(ui::tooltip_place({90, 11}, {300, 200}, {}, {640, 480}, 1) ==
+          ui::HintPlace{ui::hint_rect({90, 11}, {300, 200}, {640, 480}), 1});
+    CHECK(ui::message_place({140, 11}, {640, 480}, {}, 1) == ui::HintPlace{{243, 6, 154, 21}, 1});
+    CHECK(ui::message_place({140, 11}, {640, 480}, {}, 2) == ui::HintPlace{{166, 6, 308, 42}, 2});
 }
 
 TEST_CASE("comfort layer: a tooltip waits for the pointer to rest and leaves with it", "[ui][comforts]") {
