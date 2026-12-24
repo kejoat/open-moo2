@@ -160,12 +160,16 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
     constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
                                                      "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
-    constexpr std::array<std::string_view, 6> kOfOneScreen{"Right click or E: change",
-                                                           "Rechtsklick oder E: ändern",
-                                                           "Also its key N.",
-                                                           "Also its key K.",
-                                                           "Auch Taste N.",
-                                                           "Auch Taste K."};
+    constexpr std::array<std::string_view, 9> kOfOneScreen{
+        "Right click or E: change",
+        "Rechtsklick oder E: ändern",
+        "Also its key N.",
+        "Also its key K.",
+        "Auch Taste N.",
+        "Auch Taste K.",
+        "Enter or A keeps the changes, Esc, F10 or C takes them all back, D sets",
+        "Enter oder U übernimmt die Änderungen, Esc, F10 oder A",
+        "macht alle rückgängig, S setzt diese Seite"};
     std::size_t texts = 0;
     for (const std::string_view part : {"ui/src", "app/src", "core/src", "core/include"}) {
         const auto folder = std::filesystem::path(OPENMOO2_SOURCE_DIR) / "src" / part;
