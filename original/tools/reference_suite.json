@@ -376,6 +376,16 @@
    }
   },
   {
+   "id": "turn-steps-rising",
+   "why": "a conquered colony rises for its old empire, the turn before the endless job loop of the original (#879)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/bugs-654"
+   }
+  },
+  {
    "id": "turn-steps-roles-whole",
    "why": "whole turns of saves changed for the steps 4, 7, 16 and 49 (turn_steps_ref.py --vary 1 --change roles, #172)",
    "tests": [

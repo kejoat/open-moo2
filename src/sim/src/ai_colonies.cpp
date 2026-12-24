@@ -22,7 +22,7 @@ constexpr std::uint32_t kWorking = 0x200;
 constexpr std::uint32_t kFlagged = 0x400;
 constexpr int kColonyTableAlign = 0;  // the colony table's address modulo 4 in the running game (hypothesis)
 constexpr std::uint64_t kLoopGuard =
-    1'000'000;  // the original has no such guard; a state that needs it never occurs (#166)
+    1'000'000;  // the original has no such guard; the only loop known to need it ends by itself (do_blockaded, #879)
 constexpr int kQueue = 0x115;
 }  // namespace
 
@@ -593,11 +593,20 @@ void Ai::do_blockaded(AiEntry& e) {
             }
             const int upkeep = col.u8(c, 0xFF) + col.u8(c, 0xFC) + col.u8(c, 0xFD) + col.u8(c, 0xFE);
             if (col.i16(c, 0xE7) * 2 < upkeep) {
-                if (e.farm_fixed < col.u8(c, 0xE0)) {
-                    set_job(c, e.first, 0);
-                    ++e.farm_fixed;
-                    ++e.first;
+                if (e.farm_fixed >= col.u8(c, 0xE0)) {
+                    // No field left, so nobody more can farm: the original looks on for ever (original-bugs.md L5,
+                    // #879). The rest works as in a colony without food.
+                    const int job = econ_.research_stopped(c) ? 2 : 1;
+                    for (; e.first < e.end; ++e.first) {
+                        set_job(c, e.first, job);
+                    }
+                    OPENMOO2_LOG_DEBUG("sim", "ai colonies: blockaded colony {} is short of food and has no field left",
+                                       c);
+                    break;
                 }
+                set_job(c, e.first, 0);
+                ++e.farm_fixed;
+                ++e.first;
             } else {
                 --e.end;
                 set_job(c, e.end, 1);

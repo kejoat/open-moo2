@@ -364,7 +364,8 @@ multiple of 4 keeps the pivot as a copy, any other list and the 13-byte entries 
 0, as in the model). The numeric tables are rules; the weight formulas of 6 and the structure of the planner stay in the
 code, like the research quirks. Differences to the model, none of them reachable with valid data: a ship with a negative
 owner is skipped by the data pass and the needs pass (the model would index before its table), and every loop that the
-original leaves open (the blockaded job loop of section 2, the farmer and buying loops) ends after a million rounds.
+original leaves open (the farmer and buying loops) ends after a million rounds. The blockaded job loop of section 2 **is** reached in play
+(`original-bugs.md` L5): with no field left the original looks for a farmer for ever; ours gives the rest of the people work at once, in both modes (#879).
 
 **Tests.** `tests/sim/ai_test.cpp` replays generated cases (`ai_cases.inc`, written by `original/tools/ai_unit_cases.py` from
 the models: 30 random worlds with invented values and no game data: stars with orbits, coordinates, lanes and wormholes,
