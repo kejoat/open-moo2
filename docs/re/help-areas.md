@@ -16,8 +16,7 @@ at a time: 0x1196b8 (table = EAX, count = EDX) sets it, 0x1196f7 clears it, poin
   screen never sees the click; without a hit the screen's own right click runs (leaving, deselecting, a ship's data sheet ...).
 - Many lists end with an area for the whole screen, so the special parts have to come first.
 - The box waits for any click or key. While it is open the list is off.
-- **No help** (list cleared): council, score, hall of fame, landing, films, the invaders' room, events, the answers of an audience, the
-  ruler's name.
+- **No help** (list cleared): council, score, hall of fame, landing, films, the invaders' room, events, the answers of an audience.
 
 ## The box (*verified*, pixel equal)
 
@@ -73,7 +72,7 @@ of the list. The remake has them in `src/ui/src/help_areas.cpp`.
 300 236,425-307,479; 297 311,428-381,475; 298 385,428-454,475; 299 461,428-527,475; 296 542,426-618,479; 0 0,0-0,0;
 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0; 0 0,0-0,0.
 
-**star name prompt** (table 0x179f88, setter 0x6fb5e; not the ruler name of a new game)
+**name box** of a star and of a new game's ruler (table 0x179f88, setter 0x6fb5e; the ruler's *verified* 2026-12-24)
 
 675 0,0-639,479.
 

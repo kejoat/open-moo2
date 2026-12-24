@@ -2659,8 +2659,10 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
                 session, sim::Command{.player = session.viewer, .order = sim::NameStar{.star = star, .name = name}});
             return to_colony();
         };
-        return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
-            *prompt_art, session.save->stars[star].name, std::move(accept), ui::kLandingPromptPlace));
+        auto box = std::make_unique<ui::HomeStarPromptScreen>(*prompt_art, session.save->stars[star].name,
+                                                              std::move(accept), ui::kLandingPromptPlace);
+        box->set_original_field(session.game_mode == save::SidecarMode::classic);
+        return ui::Transition::push(std::move(box));
     };
     if (!session.options.animations) {
         ui::Transition next = done();  // over the map: nothing to replace

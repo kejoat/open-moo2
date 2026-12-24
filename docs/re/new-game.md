@@ -323,10 +323,12 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
   at the speed of the computer, so without a period of its own ([`animation-speeds.md`](animation-speeds.md); the remake: half a second on and off).
 - **Input.** The field opens with the race's default ruler name (below). A key adds a character while the **text width before it
   is below 103 pixels** (font 3 advance sum; verified at the boundary: a text of width 102 took one more character, 103 did not;
-  so about 14 characters of average width, 7 of the widest). Backspace deletes the last character. **Enter accepts; an empty
-  field then means the proposed name** (0x5D2BB, *verified* 2026-12-24 in the player record). **A click beside the field ends the typing** (also a press on the button let go beside it): letters and
-  Enter do nothing any more, a click on the field then takes the name at once, and so do the button and Escape (0x91F14, *verified* 2026-12-24; the home star's prompt is the same routine). A click on the accept button accepts when the mouse button is let go on it; let go outside it does nothing. Escape does
-  nothing. The remake takes letters (shift = upper case), digits and the space; other characters were not examined.
+  so about 14 characters of average width, 7 of the widest). **Backspace as the first key empties the field**, later it deletes the last character.
+  Enter accepts. **Blanks at both ends go (0x13303E), and an empty name means the proposed one** (0x5D2BB, both in the player record). A click **on the
+  field**, 211,179 to 313,205, accepts, while the player types and after. **A click beside it ends the typing** (also a press on the button let go beside it): letters and Enter do nothing any
+  more. The accept button accepts when the mouse button is let go on it. **Escape goes back to the race selection** at once, without a fade. A right click opens help record 675 and the
+  typing goes on afterwards; that record also names CTRL + Backspace for emptying the field at any time (*hypothesis*, not tried). All *verified* 2026-12-24 (0x91F14; the home star's prompt is the same routine, its field
+  is 165,200 to 246,226). Classic does all this; in the Remake a click beside or on the field changes nothing and Backspace always takes one letter (#955). Both take letters (shift = upper case), digits and the space; other characters were not examined.
 - **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k). Four fresh starts
   gave k = 1, 7, 5 and 6 for different races, and the program draws `rnd(8)` with the game's generator when the box opens (0x5D2BB, *static*; the remake draws with the seed).
 - **Banner colour screen.** Draw order: the background; `RACESEL.LBX` 32 (534 x 341, with a colour part for 128..255) at **(55, 67)**;

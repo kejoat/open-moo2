@@ -1361,6 +1361,10 @@ static std::string finished_name(std::string_view typed) {
                                            : std::string{typed.substr(first, typed.find_last_not_of(' ') - first + 1)};
 }
 
+static bool on_name_field(const render::Rect& field, render::Point box, render::Point at) {
+    return field.contains({at.x - box.x, at.y - box.y});
+}
+
 // Whether one more character fits the field.
 bool ruler_name_has_room(const RulerNameArt& art, const std::string& name) {
     render::TextStyle field;
@@ -1388,7 +1392,11 @@ Transition RulerNameScreen::finish() {
 }
 
 Transition RulerNameScreen::handle(const InputEvent& e) {
-    if (e.type == InputEvent::Type::key_down) {
+    if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
+        OPENMOO2_LOG_DEBUG("ui", "ruler name: Escape, back to the races");
+        return cancel_();
+    }
+    if (e.type == InputEvent::Type::key_down && field_.typing) {
         char c = 0;
         if (e.key == Key::character) {
             c = e.character;
@@ -1398,19 +1406,21 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
         } else if (e.key == Key::space) {
             c = ' ';
         } else if (e.key == Key::backspace) {
-            if (!state_.name.empty()) {
-                state_.name.pop_back();
-            }
+            field_.backspace(state_.name);
         } else if (e.key == Key::enter) {
             return finish();
         }
+        field_.first_key = field_.first_key && c == 0;
         if (c != 0 && ruler_name_has_room(*art_, state_.name)) {
             state_.name.push_back(c);
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         pressed_ = true;
+        field_.touched(on_name_field(kRulerNameField, kRulerDialogAt, e.pos));
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
-        const bool act = std::exchange(pressed_, false) && on_accept(e.pos);
+        const bool on_field = on_name_field(kRulerNameField, kRulerDialogAt, e.pos);
+        const bool act = std::exchange(pressed_, false) && (on_accept(e.pos) || field_.takes_name(on_field));
+        field_.touched(on_field);
         if (act) {
             return finish();
         }
@@ -1420,7 +1430,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
 
 Transition RulerNameScreen::tick() {
     ++ticks_;
-    state_.cursor_on = (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
+    state_.cursor_on = field_.typing && (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
     return Transition::stay();
 }
 
@@ -1544,7 +1554,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
         return Transition::pop();  // closes without renaming (original 1.31, issue #181)
     }
-    if (e.type == InputEvent::Type::key_down) {
+    if (e.type == InputEvent::Type::key_down && field_.typing) {
         char c = 0;
         if (e.key == Key::character) {
             c = e.character;
@@ -1554,12 +1564,11 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         } else if (e.key == Key::space) {
             c = ' ';
         } else if (e.key == Key::backspace) {
-            if (!state_.name.empty()) {
-                state_.name.pop_back();
-            }
+            field_.backspace(state_.name);
         } else if (e.key == Key::enter) {
             return finish();
         }
+        field_.first_key = field_.first_key && c == 0;
         render::TextStyle field;
         field.font = kRulerNameFont;
         if (c != 0 && state_.name.size() < kHomePromptMaxChars &&
@@ -1568,8 +1577,12 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         pressed_ = true;
+        field_.touched(on_name_field(kStarNameField, place_.at, e.pos));
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
-        const bool act = std::exchange(pressed_, false) && accept_field().contains(e.pos);
+        const bool on_field = on_name_field(kStarNameField, place_.at, e.pos);
+        const bool act =
+            std::exchange(pressed_, false) && (accept_field().contains(e.pos) || field_.takes_name(on_field));
+        field_.touched(on_field);
         if (act) {
             return finish();
         }
@@ -1579,7 +1592,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
 
 Transition HomeStarPromptScreen::tick() {
     ++ticks_;
-    state_.cursor_on = (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
+    state_.cursor_on = field_.typing && (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
     return Transition::stay();
 }
 
