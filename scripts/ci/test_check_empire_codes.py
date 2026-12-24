@@ -72,6 +72,21 @@ class CheckEmpireCodesTest(unittest.TestCase):
             with self.subTest(line):
                 self.assertFalse(check_empire_codes.check_bits(line))
 
+    def test_run_time_arrays_and_loops(self):
+        for line in ("std::array<std::uint8_t, 8> interesting{};", "    std::array<SeatView, 8> views{};",
+                     "for (int p = 0; p < 8; ++p) {", "for (int e = 0; e < num && e <= 7; ++e) {",
+                     "known = static_cast<std::uint8_t>(sim::empire_mask(raw, kKnown));",
+                     "if (!kLayout8.empire(owner)) {", "constexpr int kEmpires = 8;",
+                     "constexpr int kColonies = 250, kMaxPlayers = 13;"):
+            with self.subTest(line):
+                self.assertTrue(check_empire_codes.check_run_time(line))
+        for line in ("PerEmpire<std::uint8_t> interesting{};", "for (int k = 0; k < 8; ++k) {",
+                     "for (int p = 0; p < ts.num_players; ++p) {", "std::array<int, 8> saved{};  // not an empire's: per slot",
+                     "constexpr int kPlayerSlotCount = 8;", "constexpr int kPlayerRace = 0x25;",
+                     "known = static_cast<EmpireMask>(sim::empire_mask(raw, kKnown));"):
+            with self.subTest(line):
+                self.assertFalse(check_empire_codes.check_run_time(line))
+
     def test_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             lists = Path(__file__).resolve().parents[2] / check_empire_codes.FIELD_LISTS

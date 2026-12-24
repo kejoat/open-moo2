@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-"""CI check against raw empire numbers in src/sim and src/save (docs/design/more-empires.md, #434).
+"""CI check against raw empire numbers in src/sim, src/save and src/app (docs/design/more-empires.md, #434).
 
 A game may later have 13 empires, then 8 is an empire and no longer the invaders. So the code asks
 `layout_of(players)` (openmoo2/sim/empire_layout.hpp) and never compares an owner, a side or a kind of people with a
-number from 7 to 15, nor cuts an empire's number with `& 7`. The check goes by the names of the variables; loops are
-left out (their arrays are step 6 of the plan). Fields with an entry or a bit per empire (the lists in
+number from 7 to 15, nor cuts an empire's number with `& 7`. The check goes by the names of the variables. What the
+program keeps per empire while it runs is a `PerEmpire<T>` or an `EmpireMask`, and a loop over it ends at the game's own
+number: arrays of eight, loops of eight over an empire, constants with the number of empires and the layout of eight
+empires by name are refused. Fields with an entry or a bit per empire (the lists in
 openmoo2/sim/empire_fields.hpp) are read and written with `u8_of`, `mask` and so on, never at a plain offset: the
 empires from 8 on have their entries elsewhere. The tables of the computer players have a row or an entry per empire;
 only `AiRows` (openmoo2/sim/ai_rows.hpp) knows their length, so the row lengths of 8 empires are refused in the files
@@ -21,7 +23,7 @@ from pathlib import Path
 
 log = logging.getLogger("empire-codes")
 
-FOLDERS = ("src/sim", "src/save")
+FOLDERS = ("src/sim", "src/save", "src/app")
 SOURCE_SUFFIXES = {".cpp", ".hpp"}
 MARKER = "// not an empire"
 # Variables that hold an empire's number, an owner code, a side of a battle or a kind of people.
@@ -40,8 +42,24 @@ RULES = (
 )
 CUT_BIT = re.compile(r"(?:1U? << (?![^;]*special_index)[^;]*& 0xFFU?\b"
                      r"|static_cast<std::uint8_t>\([^;]*1U? << \(?(?:owner|o|p|foe|empire)\b)")
-# Files with masks of 8 bits that steps 6 and 7 of the plan widen: what a player may see, the reports, the save's end.
-EIGHT_BITS_YET = {"turn.cpp", "turn_small.cpp", "message_queue.cpp", "seats.cpp"}
+# Files with masks of 8 bits that step 7 of the plan widens: the marks behind the ship table of a save.
+EIGHT_BITS_YET = {"message_queue.cpp", "seats.cpp"}
+
+# What lives only while the program runs. `k` is left out of the loops: it counts weapons, picks and bits as well.
+RUN_TIME_RULES = (
+    ("a loop over the empires with a fixed end",
+     re.compile(r"\bfor \([^;]*; [^;]*\b(?:p|q|e|o|empire|player|owner|viewer) (?:<|<=) (?:7|8|12|13)U?\b")),
+    ("an array with eight places", re.compile(
+        r"std::array<(?:bool|int|I|std::u?int(?:8|16|32|64)_t|std::string|std::vector<[^;]*>|SeatView|MapNotes), 8>")),
+    ("a mask of empires cut to 8 bits", re.compile(r"static_cast<std::uint8_t>\((?:sim::)?empire_mask\(")),
+    ("the layout of eight empires by name", re.compile(r"\bkLayout8\b")),
+)
+COUNT = re.compile(r"\bconstexpr [^;]*?\b(k\w*(?:Empire|Player)\w*) = (?:8|13)\b")
+# Numbers of empires with a reason: the original's record table and save (step 7), an empty battle, the new-game window.
+COUNTS = {"kPlayerSlotCount", "kPlayerSlots", "kTailEmpires", "kTacticalPlayers", "kMaxPlayersChoice"}
+# Files the run-time rules leave out: the galaxy generator is step 8, the records of a save step 7; the others tell the
+# original's places from the additional ones. Rule tables (`*_rules.hpp`) have rows of eight per government or size.
+RUN_TIME_YET = re.compile(r"^(?:galaxy_generator\.cpp|save\.hpp|ai_rows\.hpp|tactical_text\.cpp|\w+_rules\.hpp)$")
 LOOP = re.compile(r"\bfor \(")
 
 # The files that read or write the tables of the computer players, and what must not stand there: a product with the
@@ -144,6 +162,20 @@ def check_bits(text: str) -> list[tuple[int, str, str]]:
             if CUT_BIT.search(line.split("//", 1)[0]) and MARKER not in line]
 
 
+def check_run_time(text: str) -> list[tuple[int, str, str]]:
+    """(line number, what is wrong, the line) of every array, loop and count of eight empires."""
+    found = []
+    for number, line in enumerate(text.splitlines(), 1):
+        code = line.split("//", 1)[0]
+        what = next((w for w, pattern in RUN_TIME_RULES if pattern.search(code)), None)
+        count = COUNT.search(code)
+        if count and count.group(1) not in COUNTS:
+            what = "a number of empires of its own"
+        if what and MARKER not in line:
+            found.append((number, what, line.strip()))
+    return found
+
+
 def check_tables(text: str) -> list[tuple[int, str, str]]:
     """(line number, what is wrong, the line) of every row length of 8 empires in a file with AI tables."""
     found = []
@@ -170,7 +202,8 @@ def check(root: Path) -> list[str]:
                 tables = TABLE_FILES.match(path.name) and path.name != ROWS_HEADER
                 for number, what, line in check_text(text) + check_fields(text, fields, known) + (
                         check_tables(text) if tables else []) + (
-                        [] if path.name in EIGHT_BITS_YET else check_bits(text)):
+                        [] if path.name in EIGHT_BITS_YET else check_bits(text)) + (
+                        [] if RUN_TIME_YET.match(path.name) else check_run_time(text)):
                     problems.append(f"{path.relative_to(root).as_posix()}:{number}: {what}: {line}")
     return problems
 
@@ -186,7 +219,7 @@ def main() -> int:
         log.error("empire codes: %s", p)
     if problems:
         log.error("empire codes: use layout_of(players) of openmoo2/sim/empire_layout.hpp, and u8_of(), mask() ... of "
-                  "record_table.hpp for a field per empire, AiRows for a table of the computer players, or end the line "
+                  "record_table.hpp for a field per empire, AiRows for a table of the computer players, PerEmpire and EmpireMask for the rest, or end the line "
                   "with '%s'", MARKER)
     log.info("empire codes: %s", f"FAILED ({len(problems)} lines)" if problems else "ok")
     return 1 if problems else 0
