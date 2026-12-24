@@ -279,7 +279,7 @@ steps, the saved game right after the audience and the saved game after the next
 | gift | a technology, a system, BC, tribute |
 | exchange of technology | two exchanges in different saves, Forget It |
 | declare war, surrender | yes |
-| not replayed | counter-offers for a system and for a tribute (record cases below), demand 8, the network audience (a human on the other side) |
+| not replayed | counter-offers for a system and for a tribute, demand 8 (all three in the routine cases below), the network audience |
 
 ## Requests of other empires (#270, 2026-12-19, *verified* unless marked)
 
@@ -300,13 +300,17 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
 | 0x66, 0x67 | war against the third; 0x67 pays for it | (goods,) war | - | - |
 | 0x68 | an end of the treaty with the third | it ends | the treaty with the asking empire ends | - |
 | 0x69 | goods | pays, "pleased" | nothing (a relation event the original sends to the human changes nothing) | 0x26 / 0x25 |
-| 0x6A | goods, or war | pays, "pleased" | **the empire declares war at once**; when it had picked a planet (+0x837), that becomes the goal of its next war instead and no reply comes (*static*, read again 2026-12-24: 0x1A5A0 writes the plan +0x7C7 and its reason +0x7C9 and skips the declaration) | 0x26 / 0xB3 |
+| 0x6A | goods, or war | pays, "pleased" | **the empire declares war at once**; when it had picked a planet (+0x837), that becomes the goal of its next war instead and no reply comes (*verified (oracle)* 2026-12-25: the plan +0x7C7 and its reason +0x7C9 are written, no declaration) | 0x26 / 0xB3 |
 | 0x7D | nothing | - | - | - |
 
 - Every answer first moves the gift memory (+0x827, `remember_gift`): yes +1, no -1 (0x276E6). **Quirk of the exchange:** the routine looks at the
   number of the chosen line, so only the first technology of the list counts as a yes; every other line exchanges and is remembered as a no.
 - "Pleased" (0x1ABBE): a relation event of `rnd(13) + 11` and the counter of refusals (+0x71F) of both becomes 0.
-- 0x7C (war talk, `diplomacy.md`) is no request: one text and a click, no effect (*static*).
+- 0x7C (war talk, `diplomacy.md`) is no request: one text and a click, no effect (*verified (oracle)* 2026-12-25).
+- **Statements with an effect when they are heard:** 0x30 to 0x33 end all treaties and the tribute, 0x39 and 0x3A start the war, 0x60 and 0x6B hand over what is queued. The routine names the **player** as the one who does it, so his standing takes the
+  loss (*verified (oracle)* 2026-12-25, 36 cases; the statements 0x13, 0x46, 0x50, 0x59, 0x5E, 0x6C and 0x7C change nothing, 40 cases).
+- **All of this table is *verified (oracle)*, 2026-12-25:** 985 answers (every message above but the numbers between 0x1C and 0x24, of which three were taken; yes and no, with a tribute, a technology, money or a system queued) on changed states of recorded games; our program gives the same tables for players, stars, planets,
+  colonies and ships in every one (`local/refs/diplomacy-orders`, `pending-1038.txt`).
 - The message byte is cleared in any case.
 
 ## Verification
@@ -323,8 +327,7 @@ without war), war at once, surrender, war at the turn change, ignore. Added 2026
 amounts, a technology), 17 peace proposals (the refusal, an agreed counter-offer for a 10% tribute, counter-offers for a technology
 agreed twice, an accepted peace), 2 breaks of a **pact** (one with the AI's reaction going to war: reply 0x99 and the war records), and the
 three spy buttons (*verified*: the original writes the mode into `+0xE57 + o` (top two bits) only when the screen is left with RETURN; the
-remake writes at once, the table after RETURN is equal). Not covered by a case: a counter-offer for BC (the live search found a tribute and
-a technology), a system, the German and other languages' texts. Counter-offer cases that end with the audience leaving
+remake writes at once, the table after RETURN is equal). The German and other languages' texts are not covered by a case. Counter-offer cases that end with the audience leaving
 (reply 0x82 afterwards) skip the reply check: the UI decides that from the relations.
 
 The demand and gift cases come from three shaped situations: a tribute and stop-spying run (kinds 3, 4, 5: accepted, bad mood 0xA7, war 0xA5),
@@ -339,6 +342,6 @@ All 123 cases: 0 bytes differ. The case files (`tests/sim/commands_diplomacy_par
 `setcolony`, `setship` (the pokes made in the live game) and `expectstar` (star bytes after the order); `MOO2_LBX_DIR` supplies the design names.
 
 ## Part 7 (2026-12-17, WIP, branch feat-diplomacy-7)
-- **Counter-offer text:** reply 0xAA carries code 0x90, the offered item (decoder routine, static; BC and system live): a tribute treaty (JIMTEXT2 72, code 0x82 = percent, hypothesis: 5 x the offered value), a technology name, "<n> BC" (live: "800 BC"), or JIMTEXT2 58 with the star name (live: "<star> Star System"). The UI fills it (`AudienceScreen::offer_item`).
+- **Counter-offer text:** reply 0xAA carries code 0x90, the offered item (decoder routine 0x1D565; BC and system live): a tribute treaty (JIMTEXT2 72, code 0x82 = percent: 5 for the arrangement 1, 10 for every other, read in the code 2026-12-25), a technology name, "<n> BC" (live: "800 BC"), or JIMTEXT2 58 with the star name (live: "<star> Star System"). The UI fills it (`AudienceScreen::offer_item`).
 - **The AI's system counter-offer is ported** (`offer_star_candidates`, hook `star_candidates`): the giver's colonised stars within the taker's supply or its allies', no colony with flag +0x13F, a giver with one colonised star offers nothing, sorted by the giver's population there (byte sum, C library sort), then index `n - rnd((n+1)/2)` for level above 6 else `rnd((n+1)/2) - 1`. Only a peace proposal with answer class 2 (level 8) can reach it. **Verified live**: counter-offer agreed / forgotten, demand 7 and gift 3 accepted, demand 8 accepted: whole player, star, planet, colony (and ship) tables 0 bytes differ (parity cases `table KIND BEFORE AFTER`).
 - **Map picker box:** the box dimming needs the font archive's blend colours (the audience art lacked them: fixed); heading one pixel higher (y 117), "cancel" at y 141, both with a lower-right shadow in colour 0xF8, not highlighted; unused star slots are not drawn. Dot colours (2026-12-18): the crosses use palette entries of the scene palette, centre / arm: white (no holder) 227 / 225, empire colour 0 242 / 243, 1 239 / 240, 2 238 / 252, 4 233 / 245, 6 231 / 244 (all *verified*: pixel-equal in two captures); 5 and 7 follow the ramp and were not seen. Solved 2026-12-19 (#190, #235): the cross colours are the star marks the game derives from the colonies, the same owners the galaxy map names in colour (an empire the viewer has not met leaves the star white; pokes of the star's held byte +0x38 change nothing, which is why the poked capture showed only some stars coloured). A star of kind 6 has a cross of its own (centre 234, arm 233, verified in the capture), kind 5 is always white; colour 3 is the bold white pair (centre 229, arm 227, verified), not the plain white (227 / 225). The picker is the galaxy map box routine (180 x 110, mode 4) called from the diplomacy screen's system display; the remake's `save::picker_dot_colour` and `AudienceView::star_dots` follow it.

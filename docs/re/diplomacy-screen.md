@@ -162,7 +162,7 @@ lit: sections "Spies on the way" and "Click fields". Other hovers show nothing b
 - **Modes end with a click** (*verified* 2026-12-19, #235): a click on a portrait acts and puts the button out; a click on another button while one is lit
   only puts it out, the second button needs a click of its own. **An audience with an ignored empire ends the ignoring** (*verified*).
 - **IGNORE**: the mode and a portrait click toggle bit `o` of the viewer's ignore mask (+0xE60) *verified (run)* in #67; the
-  AI's proposals of an ignored empire are not shown (static, the message routine tests it).
+  proposals and statements of an ignored empire are not shown, stay unanswered and are thrown away at the start of the next turn (0xFE408, 0x5090C, *verified (oracle)* 2026-12-25: 400 states with every kind of mask; 809 messages held back).
 - The three buttons ESPIONAGE / SABOTAGE / HIDE of a panel set the spy mode, also with no spy there. How spies get there: next section.
 
 ## Spies on the way (*verified (run)* 2026-12-24, English and German, #903 and #935)
