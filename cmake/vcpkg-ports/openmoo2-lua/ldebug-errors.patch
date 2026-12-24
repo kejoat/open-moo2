@@ -1,0 +1,58 @@
+--- a/src/ldebug.c
++++ b/src/ldebug.c
+@@ -164,8 +164,10 @@
+   CallInfo *ci;
+   if (level < 0) return 0;  /* invalid (negative) level */
+   lua_lock(L);
+-  for (ci = L->ci; level > 0 && ci != &L->base_ci; ci = ci->previous)
++  for (ci = L->ci; level > 0 && ci != &L->base_ci; ci = ci->previous) {
+     level--;
++    openmoo2_lua_compare_bytes(4);  /* OpenMOO2: thousands of calls can be open */
++  }
+   if (level == 0 && ci != &L->base_ci) {  /* level found? */
+     status = 1;
+     ar->i_ci = ci;
+@@ -446,6 +448,7 @@
+   int jmptarget = 0;  /* any code before this address is conditional */
+   if (testMMMode(GET_OPCODE(p->code[lastpc])))
+     lastpc--;  /* previous instruction was not actually executed */
++  openmoo2_lua_compare_bytes(cast_sizet(lastpc) * 2);  /* OpenMOO2: reads the function from its start */
+   for (pc = 0; pc < lastpc; pc++) {
+     Instruction i = p->code[pc];
+     OpCode op = GET_OPCODE(i);
+@@ -838,6 +841,7 @@
+ 
+ 
+ l_noret luaG_errormsg (lua_State *L) {
++  openmoo2_lua_work(20);  /* OpenMOO2: a handler that fails is called again, up to the limit of C calls */
+   if (L->errfunc != 0) {  /* is there an error handling function? */
+     StkId errfunc = restorestack(L, L->errfunc);
+     lua_assert(ttisfunction(s2v(errfunc)));
+--- a/src/ldo.c
++++ b/src/ldo.c
+@@ -123,6 +123,7 @@
+ 
+ 
+ l_noret luaD_throw (lua_State *L, TStatus errcode) {
++  openmoo2_lua_work(200);  /* OpenMOO2: a C++ exception takes some microseconds */
+   if (L->errorJmp) {  /* thread has an error handler? */
+     L->errorJmp->status = errcode;  /* set status */
+     LUAI_THROW(L, L->errorJmp);  /* jump to it */
+@@ -397,6 +398,7 @@
+   int res;
+   StkId lim = L->top.p;
+   for (ci = L->ci; ci != NULL; ci = ci->previous) {
++    openmoo2_lua_compare_bytes(4);  /* OpenMOO2: looked through after every error that is caught */
+     if (lim < ci->top.p) lim = ci->top.p;
+   }
+   lua_assert(lim <= L->stack_last.p + EXTRA_STACK);
+--- a/src/lfunc.c
++++ b/src/lfunc.c
+@@ -303,6 +303,7 @@
+ const char *luaF_getlocalname (const Proto *f, int local_number, int pc) {
+   int i;
+   for (i = 0; i<f->sizelocvars && f->locvars[i].startpc <= pc; i++) {
++    openmoo2_lua_compare_bytes(2);  /* OpenMOO2: a function can have thousands of variables */
+     if (pc < f->locvars[i].endpc) {  /* is variable active? */
+       local_number--;
+       if (local_number == 0)
