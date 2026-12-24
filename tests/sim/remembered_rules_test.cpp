@@ -191,15 +191,60 @@ TEST_CASE("remembered rules: the lists of older versions are read as what was ch
     CHECK(read_remembered(registry, RuleMode::classic, gentle).enabled == recommended(RuleMode::classic));
     CHECK(read_remembered(registry, RuleMode::remake, gentle).enabled == gentle);  // no preset there
 
-    // An own choice of that time: it stays, and only what came later is new.
+    // An own choice of that time: it stays, and only what came later is new. In the Remake that is without what it
+    // always did before there was a switch: those are on.
+    Ids always;
+    for (const RuleOptionDef& d : registry) {
+        if (d.remake_always && !holds(kList135, d.id)) {
+            always.emplace_back(d.id);
+        }
+    }
+    REQUIRE(holds(always, "fix.ui.lone_repeat"));
     const RememberedRules own = read_remembered(registry, RuleMode::remake, without(kList135, {"fix.ui.queue_moves"}));
-    CHECK(own.enabled.size() == 39);
-    CHECK(own.newer.size() == recommended(RuleMode::remake).size() - 40);
+    CHECK(own.enabled.size() == 39 + always.size());
+    CHECK(own.newer.size() == recommended(RuleMode::remake).size() - 40 - always.size());
+    CHECK_FALSE(holds(own.enabled, "fix.ui.queue_moves"));
     CHECK_FALSE(holds(own.newer, "fix.ui.queue_moves"));
-    CHECK(holds(own.newer, "fix.ui.lone_repeat"));
+    CHECK(holds(own.enabled, "fix.ui.lone_repeat"));
+    CHECK(holds(own.newer, "fix.combat.sphere_reach"));
     CHECK_FALSE(holds(own.newer, "fix.colony.garrison_limit"));  // held back, so nothing to get
+    const RememberedRules classic =
+        read_remembered(registry, RuleMode::classic, without(gentle, {"fix.ui.queue_moves"}));
+    CHECK(classic.enabled.size() == 25);  // Classic had the original's way: nothing goes on by itself
+    CHECK(holds(classic.newer, "fix.ui.lone_repeat"));
     // A list without any fix does not tell when it was written: none of the old ones is called new.
     const RememberedRules galaxy = read_remembered(registry, RuleMode::remake, {"opt.galaxy.wide"});
-    CHECK(galaxy.enabled == Ids{"opt.galaxy.wide"});
+    CHECK(holds(galaxy.enabled, "opt.galaxy.wide"));
     CHECK_FALSE(holds(galaxy.newer, "fix.ui.lone_repeat"));
+}
+
+TEST_CASE("remembered rules: a running game keeps what the Remake always did (#1030)", "[sim][rules]") {
+    constexpr std::array<RuleOptionDef, 3> kAlways{{
+        {"fix.area.a", kFix, true, true, "A", "A", "a", "a"},
+        {"fix.area.b", kFix, true, true, "B", "B", "b", "b", true},
+        {"fix.area.c", kFix, true, true, "C", "C", "c", "c", true},
+    }};
+    const std::span<const RuleOptionDef> registry{kAlways};
+    // A save that says nothing: both are on. One that switched them off says so.
+    CHECK(read_saved_options(registry, {}) == Ids{"fix.area.b", "fix.area.c"});
+    CHECK(read_saved_options(registry, {"fix.area.a"}) == Ids{"fix.area.a", "fix.area.b", "fix.area.c"});
+    CHECK(saved_options(registry, {"fix.area.b"}) == Ids{"fix.area.b", "-fix.area.c"});
+    for (const Ids& on : {Ids{}, Ids{"fix.area.a"}, Ids{"fix.area.b"}, Ids{"fix.area.a", "fix.area.b", "fix.area.c"}}) {
+        CHECK(read_saved_options(registry, saved_options(registry, on)) == on);
+    }
+    // c came after the save: only b is off on purpose.
+    CHECK(read_saved_options(registry, {"-fix.area.b"}) == Ids{"fix.area.c"});
+
+    // A game of 2026-12-24 that has another repair of the same day left this one out on purpose.
+    const auto real = rule_option_registry();
+    CHECK_FALSE(holds(read_saved_options(real, {"fix.colony.spy_without_room"}), "fix.colony.bought_item_locked"));
+    CHECK(holds(read_saved_options(real, {"fix.combat.sphere_reach"}), "fix.colony.bought_item_locked"));
+    // What such a game gets are repairs of the Remake's "Recommended", and nothing else.
+    const Ids recommended = preset_options(real, RuleMode::remake, RulePreset::recommended);
+    const Ids old = read_saved_options(real, {});
+    CHECK(old.size() == 14);
+    for (const std::string& id : old) {
+        INFO(id);
+        CHECK(holds(recommended, id));
+    }
 }

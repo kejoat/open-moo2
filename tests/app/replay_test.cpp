@@ -257,7 +257,18 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         REQUIRE(differs.has_value());
         CHECK_FALSE((*differs)->go_to(2));
         CHECK_FALSE((*differs)->problem().empty());
+        // A recording of an older program does not say which switches it did not have; it is played with what that
+        // program did, and comes out the same (#1030).
         app::ReplayRecord old = *s.replay.record();
+        std::erase_if(old.options, [](const std::string& o) { return o.starts_with('-'); });
+        CHECK(old.options.size() < s.replay.record()->options.size());
+        auto older = app::ReplayPlayer::open(s, old);
+        REQUIRE(older.has_value());
+        CHECK((*older)->go_to(states.size() - 1));
+        CHECK((*older)->problem().empty());
+        CHECK(app::rule_option_on((*older)->session(), "fix.ui.lone_repeat"));
+        CHECK_FALSE(app::rule_option_on(p.session(), "fix.ui.lone_repeat"));
+        old = *s.replay.record();
         old.version = "0.0.0";
         CHECK_FALSE(app::ReplayPlayer::open(s, old).has_value());
         old = *s.replay.record();

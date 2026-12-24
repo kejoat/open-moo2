@@ -19,6 +19,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -135,7 +136,7 @@ TEST_CASE("remake save: an original save imports, round-trips and exports byte f
     const RemakeSave r = imported();
     CHECK(r.meta.origin == kOriginOriginal131);
     CHECK(r.meta.origin_sha256 == sha256_hex(orig));
-    CHECK(r.meta.options == settings().options);
+    CHECK(r.meta.options == sim::saved_options(sim::rule_option_registry(), settings().options));
     CHECK(r.journal == settings().journal);
     CHECK(r.description == "Synthetic, test");
     CHECK(r.tables.size() == 7);
@@ -159,6 +160,29 @@ TEST_CASE("remake save: an original save imports, round-trips and exports byte f
     CHECK(sc.mode == SidecarMode::modern);
     CHECK(sc.options == settings().options);
     CHECK(sc.journal == settings().journal);
+}
+
+TEST_CASE("remake save: what the Remake always did stays on in a game that does not know its switch (#1030)",
+          "[save][remake][rules]") {
+    const auto registry = sim::rule_option_registry();
+    std::vector<std::string> always;
+    for (const sim::RuleOptionDef& d : registry) {
+        if (d.remake_always) {
+            always.emplace_back(d.id);
+        }
+    }
+    // Off on purpose: the save says so, and it is off after loading.
+    RemakeSave none = imported();
+    none.meta.options = sim::saved_options(registry, {});
+    CHECK(none.meta.options.size() == always.size());
+    auto back = parse_remake_save(serialized(none), "none.omsave");
+    REQUIRE(back.has_value());
+    CHECK(remake_settings_sidecar(*back).options.empty());
+    // A save of an older program does not say it: everything is on that this program did without a switch.
+    none.meta.options.clear();
+    back = parse_remake_save(serialized(none), "old.omsave");
+    REQUIRE(back.has_value());
+    CHECK(remake_settings_sidecar(*back).options == always);
 }
 
 TEST_CASE("remake save: the invaders' tables travel in the GAME section and the settings sidecar (#223)",

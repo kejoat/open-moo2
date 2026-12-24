@@ -269,7 +269,9 @@ TEST_CASE("menus: after an update the next new game still starts with what was c
         for (const bool own : {false, true}) {
             INFO("classic " << classic << ", own choice " << own);
             const sim::RuleMode mode = classic ? sim::RuleMode::classic : sim::RuleMode::remake;
-            const Ids now = own ? old_own : sim::preset_options(registry, mode, sim::RulePreset::recommended);
+            const Ids now = own ? sim::read_remembered(registry, mode, old_own).enabled
+                                : sim::preset_options(registry, mode, sim::RulePreset::recommended);
+            CHECK((!own || now.size() < sim::preset_options(registry, mode, sim::RulePreset::recommended).size()));
             Program p(dir, classic);
             auto& kept = classic ? p.session.last_rules_classic : p.session.last_rules_remake;
             kept = own ? old_own : old_recommended;
