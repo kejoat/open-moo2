@@ -664,7 +664,7 @@ TacticalPanel tactical_panel(const sim::TacticalState& state, const sim::Tactica
     if (p.left.ship < 0) {
         return p;
     }
-    if (target.ship >= 0 && target.ship != cur) {
+    if (target.ship >= 0 && target.ship != cur && !target.list_only) {
         p.right = tactical_panel_ship(state, target.ship, design, &rules);
     }
     if (target.stack >= 0) {

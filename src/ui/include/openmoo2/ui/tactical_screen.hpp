@@ -260,7 +260,10 @@ struct TacticalRun {
     int result = 0;  // the winner when that battle is over already and only its last box is to be shown
     // What made the boxes that still waited when the game was saved (#548), with the battle at that moment.
     std::vector<std::pair<sim::TacticalEvent, sim::TacticalState>> open_boxes{};
-    std::function<Transition()> menu{};         // Escape opens it (the game menu of the Remake); null = nothing
+    std::function<Transition()> menu{};  // Escape opens it (the game menu of the Remake); null = nothing
+    // Classic without fix.ui.refused_boarding_list: under the box of a refused boarding the weapon lines light up that
+    // bear on what the corner of the box's own pointer stands on (docs/re/tactical-boarding.md, #615).
+    bool box_lights_weapons = false;
     std::optional<std::int32_t> time_of_day{};  // a clock that stands still for the tremble of fighters (tests)
 };
 
@@ -343,6 +346,8 @@ public:
     [[nodiscard]] bool listed_specials() const;
     [[nodiscard]] const TacticalOptionsPanel& options() const noexcept { return options_; }
     [[nodiscard]] const TacticalRun* run() const noexcept { return run_.get(); }
+    // What the weapon list is lit for under the box of a refused boarding.
+    [[nodiscard]] const std::optional<TacticalTarget>& box_target() const noexcept { return box_target_; }
 
 protected:
     void canvas_changed() override;
@@ -391,7 +396,8 @@ private:
     std::unique_ptr<TacticalPlayer> player_;  // before the battle, which tells it what happens
     std::unique_ptr<sim::TacticalBattle> battle_;
     std::optional<render::Point> mouse_{};
-    bool specials_ = false;  // the specials tab of the panel
+    std::optional<TacticalTarget> box_target_{};  // while the box of a refused boarding is open
+    bool specials_ = false;                       // the specials tab of the panel
     // A tab let go beside it lights at once, but the list stays until the panel is made again (#347): the list still
     // drawn and the ship it is of.
     std::optional<std::pair<int, bool>> old_list_{};

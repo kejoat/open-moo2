@@ -874,12 +874,13 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options, Session& session,
-                                                                     const fs::path& path) {
+                                                                     const fs::path& path, bool at_one_computer) {
     OPENMOO2_LOG_SCOPE("app::load_into_session", "file={}", log::path_str(path));
     RunningGame before(session);
     // The start of the program with --load, on this session.
     Options load = options;
     load.load = content::to_utf8(path);
+    load.at_one_computer = at_one_computer;
     if (load.data_dir.empty() && session.files) {
         load.data_dir = content::to_utf8(session.files->dir());  // the folder that is open already
     }
@@ -897,8 +898,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
     return map;
 }
 
-Expected<LoadedGame, std::string> load_game(const Options& options, Session& session, const fs::path& file) {
-    auto map = load_into_session(options, session, file);
+Expected<LoadedGame, std::string> load_game(const Options& options, Session& session, const fs::path& file,
+                                            bool at_one_computer) {
+    auto map = load_into_session(options, session, file, at_one_computer);
     if (!map) {
         return Unexpected<std::string>{std::move(map).error()};
     }

@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 105> kRegistry{{
+constexpr std::array<RuleOptionDef, 106> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -522,6 +522,13 @@ constexpr std::array<RuleOptionDef, 105> kRegistry{{
      "remake clips every drawing: no effect beyond the menu.",
      "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
      "werden geprüft. Der Nachbau beschneidet jedes Zeichnen: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.refused_boarding_list", F, true, true, "Weapon list under a refused boarding",
+     "Waffenliste unter einem verweigerten Entern",
+     "1.31: while the message about a refused boarding is open, weapons that could fire at the ship under the pointer "
+     "light up in the list, though nobody aims. It depends on a few pixels. Fix: the list stays as it was.",
+     "1.31: Solange die Meldung über ein verweigertes Entern offen ist, leuchten in der Liste Waffen auf, die auf das "
+     "Schiff unter dem Zeiger feuern könnten, obwohl niemand zielt. Es hängt an wenigen Pixeln. Fix: Die Liste "
+     "bleibt, wie sie war."},
     {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
      "Richtige Kosten wiederholbarer Forschung",
      "1.31: the research window shows 10000 points too many for every research field that can be repeated: 25000 for "

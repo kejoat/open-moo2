@@ -1144,6 +1144,7 @@ void TacticalScreen::advance() {
 // One screen tick: timer, options panel, animations or the next ships; pops when the turn may go on.
 Transition TacticalScreen::tick() {
     scan_open_ = false;  // only the uppermost screen gets ticks: the window is closed
+    box_target_.reset();
     ++ticks_;
     const auto timer = static_cast<std::int32_t>(ticks_ * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100));
     if (timer != timer_ && !animating()) {
@@ -1487,7 +1488,22 @@ Transition TacticalScreen::click_map(render::Point at) {
         return Transition::stay();
     }
     if (s.boarding != 0) {
-        return board(p.index);
+        Transition t = board(p.index);
+        if (run_->box_lights_weapons && t.next && t.next->name() == "warning-box") {
+            // The box takes the plain pointer, whose hot point is its corner, and has the screen drawn once with it.
+            const TacticalPick on = pick({at.x - kHot, at.y - kHot});
+            const std::size_t cell =
+                static_cast<std::size_t>(on.x) * sim::kTacticalGridH + static_cast<std::size_t>(on.y);
+            box_target_ = TacticalTarget{.list_only = true};
+            if (on.what == What::stack) {
+                box_target_->stack = on.index;
+            } else if (on.what == What::ship && s.grid[cell] == on.index) {  // not one that only the arrow would catch
+                box_target_->ship = on.index;
+            }
+            OPENMOO2_LOG_DEBUG("ui", "battle screen: under the box the list is lit for ship {} or stack {}",
+                               box_target_->ship, box_target_->stack);
+        }
+        return t;
     }
     if (S.u8(p.index, sim::sf::owner) == S.u8(s.current, sim::sf::owner)) {
         return order({Kind::select, p.index});
@@ -1846,6 +1862,9 @@ int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
 // What the pointer is on, for the panel's target window.
 TacticalTarget TacticalScreen::target() const {
     TacticalTarget t;
+    if (box_target_) {
+        return *box_target_;
+    }
     // While SCAN or BOARD is lit the panel shows nothing under the pointer: the target window and the lit weapon lines
     // stay as they are (recording 2026-12-20, #252).
     if (!mouse_ || !run_ || scan_open_ || !waiting() || mouse_->y >= tactical_map_height(canvas_height()) ||

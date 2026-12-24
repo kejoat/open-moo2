@@ -133,6 +133,7 @@ TEST_CASE("tactical options: the panel and the overlays equal DOSBox captures of
         run->rules = &*tactical;
         run->panel = *panel_art;
         run->animations = false;
+        run->box_lights_weapons = true;  // as the original (#615)
         auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
         auto map_art = ui::load_tactical_art(assets, setup);
         REQUIRE(map_art);

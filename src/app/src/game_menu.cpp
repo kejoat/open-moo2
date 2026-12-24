@@ -143,6 +143,14 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
         return notice(session, render::utf8_to_font_text(newer_save_text(session, slot.file)));
     }
+    if (slot.state == SlotState::network && session.program_mode != save::SidecarMode::classic) {
+        return notice(session,
+                      own_text(session,
+                               "This game was played over a network. All its players can go on at this computer: main "
+                               "menu, MULTI PLAYER, HOTSEAT, LOAD GAME.",
+                               "Dieses Spiel lief über ein Netzwerk. Alle können an diesem Computer weiterspielen: "
+                               "Hauptmenü, MULTI PLAYER, HOTSEAT, LOAD GAME."));
+    }
     const std::size_t number = slot.state == SlotState::empty     ? kHNoFile
                                : slot.state == SlotState::network ? kHNetworkGame
                                                                   : kHDamaged;
@@ -178,10 +186,11 @@ void remember_slot(Session& session, int number) {
     }
 }
 
-// Loads a slot; a failure is a notice.
-ui::Transition load_slot(const Options& options, Session& session, const SaveSlot& slot, bool own) {
+// Loads a slot; a failure is a notice. `several`: from the list for several people.
+ui::Transition load_slot(const Options& options, Session& session, const SaveSlot& slot, bool own,
+                         bool several = false) {
     OPENMOO2_LOG_DEBUG("app", "game menu: load slot {}", slot.number);
-    auto game = load_game(options, session, slot.file);
+    auto game = load_game(options, session, slot.file, several);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, game.error());
         return notice(session, std::format("{}. {}", h_text(session, kHNotLoaded, slot.number),
@@ -208,7 +217,7 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
     // The lists as they were drawn: a click means the file the player saw.
     auto shown = std::make_shared<std::vector<SaveList>>();
     ui::GameMenuActions actions;
-    actions.lists = [&session, shown] {
+    actions.lists = [&session, shown, several] {
         *shown = list_saves(session);
         std::vector<ui::SaveRows> rows;
         for (const SaveList& list : *shown) {
@@ -216,6 +225,9 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
             out.label = list_label(session, list.kind);
             for (std::size_t i = 0; i < out.rows.size(); ++i) {
                 out.rows[i] = row_of(session, list.slots[i]);
+                if (several && out.rows[i].state == ui::SaveRow::State::network) {
+                    out.rows[i].state = ui::SaveRow::State::ready;  // it goes on with everybody at this computer
+                }
             }
         }
         return rows;
@@ -228,7 +240,7 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
                           own_text(session, "This is a game for one player. LOAD GAME in the main menu opens it.",
                                    "Das ist ein Spiel für eine Person. LOAD GAME im Hauptmenü öffnet es."));
         }
-        return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own);
+        return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own, several);
     };
     actions.not_loadable = [&session, shown, art](std::size_t list, std::size_t row) {
         return not_loadable(session, art, (*shown)[list].slots[row]);
@@ -410,9 +422,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
         return Unexpected<std::string>{"saves for several: the data is not open"};
     }
     auto art = ui::load_multiplayer_load_art(*session.assets);
-    auto boxes = ui::load_game_menu_art(*session.assets, true);
-    if (!art || !boxes) {
-        return Unexpected<std::string>{!art ? art.error() : boxes.error()};
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
     }
     auto warning = ui::load_warning_box_art(*session.assets, ui::multiplayer_load_palette((*art)->base));
     if (!warning) {
@@ -441,17 +452,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::MultiplayerLoadScreen>(
         std::move(*art), std::move(rows),
-        [&options, &session, slots, fixes, fonts = (*art)->base.fonts, warning = *warning,
-         boxes = *boxes](std::size_t row) -> ui::Transition {
+        [&options, &session, slots, fixes, fonts = (*art)->base.fonts,
+         warning = *warning](std::size_t row) -> ui::Transition {
             const SaveSlot& slot = (*slots)[row];
             if (!for_several(slot)) {
                 return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(
                     warning, fonts, h_text(session, kHNotForSeveral, refused_slot_number(fixes, row)), std::nullopt));
             }
-            if (slot.state == SlotState::network) {
-                return not_loadable(session, boxes, slot);
-            }
-            return into_game(load_slot(options, session, slot, true));
+            return into_game(load_slot(options, session, slot, true, true));
         },
         [] { return ui::Transition::pop().fading(true, true); })};
 }

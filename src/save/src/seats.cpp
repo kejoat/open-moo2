@@ -42,6 +42,14 @@ void set_game_mode(SaveFile& save, GameMode mode) {
     save.header.raw[kGameModeOffset] = static_cast<std::uint8_t>(mode);
 }
 
+void to_one_computer(SaveFile& save) {
+    set_game_mode(save, GameMode::hotseat);
+    for (std::size_t p = 0; p < players(save); ++p) {
+        save.players[p].raw[kSeatLineOffset] = 0xFF;
+        save.players[p].raw[kSeatLineOffset + 1] = 0xFF;
+    }
+}
+
 std::vector<Seat> living_seats(const SaveFile& save) {
     std::vector<Seat> out;
     for (std::size_t p = 0; p < players(save); ++p) {
