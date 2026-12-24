@@ -1,7 +1,8 @@
 # 0008: Multiplayer: hotseat in 1.0, host-authoritative network play later
 
 - Date: 2026-12-13
-- Status: partly accepted (owner, 2026-12-13): hotseat for 1.0 accepted; the network part is **deferred** to its own planning session (issue #23)
+- Status: accepted in parts: hotseat for 1.0 (owner, 2026-12-13; built, #291); network play belongs to 1.0 at low priority (S16, 2026-12-15) and one computer decides (S46, 2026-12-23).
+  All network decisions: [`../design/network-play.md`](../design/network-play.md); the steps, a proposal: [`../design/network-steps.md`](../design/network-steps.md) (issue #23)
 - Research: [`../design/remake-planning.md`](../design/remake-planning.md) section 5
 
 ## Context
@@ -25,10 +26,9 @@ runs even single-player games through its server), or asynchronous turn exchange
 
 ## Decision
 
-- **Owner, 2026-12-13: hotseat stays as proposed for 1.0. Network multiplayer gets its own planning session later
-  (issue #23); everything about network play below is a non-binding draft for that session.**
+- **Owner, 2026-12-13: hotseat stays as proposed for 1.0.** Network play was planned on its own (issue #23) and decided on 2026-12-15, 2026-12-23 and 2026-12-24: S16, S46 to S48, S50 to S53, S66, S96 to S98.
 
-## Draft (hotseat accepted, network deferred)
+## Draft of 2026-12-13 (where it differs, the decisions count)
 
 - **1.0: hotseat** (option 1), with the architecture network-ready: commands, player views, serializable state.
 - **After 1.0: host-authoritative LAN and Internet play** (option 3), direct connect first, relay or lobby later;
@@ -47,7 +47,7 @@ runs even single-player games through its server), or asynchronous turn exchange
 ## Consequences
 
 - The player view (ADR 0005) is built in 1.0 and used by hotseat (no peeking at the previous player's screens).
-- A `net` module and a server mode of the executable come after 1.0 with their own design document and ADR.
+- A `net` module and a server mode of the executable have their own design documents (see Status); they are not built.
 
 - Hotseat is made (2026-12-20, #291): what the original does and what the Remake hides is in [`../re/hotseat.md`](../re/hotseat.md).
 
