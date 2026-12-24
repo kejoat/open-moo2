@@ -25,9 +25,17 @@ namespace {
 constexpr std::size_t kKeepEvery = 25;  // turns between two kept games, for jumping back
 constexpr std::size_t kMostKept = 200;  // a very long recording is played again from the last of them
 
-std::string program_version() {
-    const Version v = version();
-    return std::format("{}.{}.{}", v.major, v.minor, v.patch);
+// Who recorded a game: "1.0.0 build 3f2a91c04d", or the version alone before builds had numbers (#943).
+struct Recorder {
+    std::string_view version{};
+    std::string_view build{};
+};
+Recorder recorder_of(std::string_view text) {
+    constexpr std::string_view kBuild = " build ";
+    const std::size_t at = text.find(kBuild);
+    return at == std::string_view::npos
+               ? Recorder{.version = text}
+               : Recorder{.version = text.substr(0, at), .build = text.substr(at + kBuild.size())};
 }
 
 bool is_turn(const ReplayEntry& e) {
@@ -52,10 +60,12 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     if (!running.rules || !running.files) {
         return refuse("The game data are not loaded.", "Die Spieldaten sind nicht geladen.");
     }
-    if (record.version != program_version()) {
+    const std::string own = full_version();
+    const Recorder by = recorder_of(record.version);
+    if (by.version != recorder_of(own).version) {
         return Unexpected<std::string>{std::format(
             "{} {}{} {}.", german ? "Die Aufzeichnung stammt von Version" : "The recording was made by version",
-            record.version, german ? "; dies ist Version" : "; this is version", program_version())};
+            record.version, german ? "; dies ist Version" : "; this is version", own)};
     }
     if (record.rules_hash != running.rules->rules_hash) {
         return refuse("The recording was made with other rules and cannot be played again.",
@@ -76,6 +86,14 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     s.sidecar->options = sim::read_saved_options(sim::rule_option_registry(), record.options);
     s.sidecar->rules_hash = record.rules_hash;
     s.save_name = running.save_name;
+    // Another build of this version may play the same: the recording is tried, and a difference names both.
+    if (!by.build.empty() && by.build != build_number()) {
+        p->other_build_ =
+            german ? std::format(" Aufgezeichnet hat es Build {}, dies ist Build {}.", by.build, build_number())
+                   : std::format(" It was recorded by build {}, this is build {}.", by.build, build_number());
+        OPENMOO2_LOG_INFO("app", "replay: recorded by build {}, this is build {}", log::untrusted(by.build),
+                          build_number());
+    }
     open_assets(s);
     (void)s.assets->set_natural_names(natural_names(running));
     if (record.language != static_cast<std::uint32_t>(s.assets->language())) {
@@ -144,7 +162,8 @@ bool ReplayPlayer::fail(const ReplayEntry& entry, std::uint32_t got) {
                                     to_hex(entry.after).substr(0, 8));
     }
     problem_ = std::format("{} {} ({} {}): {}.", german ? "Abweichung in Zug" : "Difference in turn", turn_ + 1,
-                           german ? "Sternzeit" : "stardate", stardate_text(shadow_, entry.stardate), what);
+                           german ? "Sternzeit" : "stardate", stardate_text(shadow_, entry.stardate), what) +
+               other_build_;
     OPENMOO2_LOG_WARN("app", "replay: {}", problem_);
     return false;
 }

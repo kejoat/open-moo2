@@ -167,7 +167,7 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
         line += ' ';
         line += arg;  // folders are left out by the log (hide_folders)
     }
-    OPENMOO2_LOG_INFO("start", "{} ({}) starts on {}; mode {}{}; command line:{}", version_string(), kBuildKind,
+    OPENMOO2_LOG_INFO("start", "OpenMOO2 {} ({}) starts on {}; mode {}{}; command line:{}", full_version(), kBuildKind,
                       system_info(), mode_name(o), o.headless ? ", headless" : "", line.empty() ? " empty" : line);
     if (run_by_machine(o)) {
         OPENMOO2_LOG_INFO(
@@ -212,7 +212,7 @@ int start(std::span<const std::string_view> args) {
         return 0;
     }
     if (o.show_version) {
-        std::cout << version_string() << '\n';
+        std::cout << "OpenMOO2 " << full_version() << '\n';
         return 0;
     }
     if (o.print_config) {

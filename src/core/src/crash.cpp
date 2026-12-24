@@ -367,6 +367,8 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
     NumberBuffer num{};
     out("OpenMOO2 crash report\n===================\nversion:  ");
     out(version_string());
+    out(" build ");
+    out(build_number());
     line.clear();
     append_readable(line, utc_now());
     out("\ntime:     ");
@@ -894,7 +896,7 @@ std::filesystem::path write_support_bundle(const std::filesystem::path& out_dir,
     }
 
     std::string manifest = std::format(
-        "OpenMOO2 support bundle\nversion: {}\ncreated: {}\n", version_string(),
+        "OpenMOO2 support bundle\nversion: {}\ncreated: {}\n", full_version(),
         std::format("{:%F %T} UTC", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())));
     std::size_t copied = 0;
     std::size_t missing = 0;
