@@ -397,6 +397,26 @@ TEST_CASE("script host: lines of print of one turn are limited", "[scripting][se
     CHECK(given == std::vector<std::uint32_t>{32, 32, 32, 32, 0, 0, 32});
 }
 
+TEST_CASE("script host: loading changes nothing in the state", "[scripting][security]") {
+    FakeEngine engine;
+    FakeCampaign campaign;
+    for (const Fault fault : {Fault::none, Fault::error, Fault::instructions, Fault::memory}) {
+        engine.work = [fault](ApiSession&, const Limits& limits) {
+            return EngineResult{.fault = fault, .instructions = limits.instructions + 14'713};
+        };
+        ScriptHost host;
+        REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+        for (int i = 0; i < 7; ++i) {
+            host.notify(kTurnEnd, campaign);
+            CHECK(host.state().instructions <= Limits{}.instructions_per_turn);
+            ScriptHost loaded;
+            REQUIRE(loaded.start(GameMode::remake, "x", engine).empty());
+            loaded.restore(host.state());
+            CHECK(loaded.state() == host.state());
+        }
+    }
+}
+
 TEST_CASE("script host: a changed save gives no more than the limits", "[scripting][security]") {
     FakeEngine engine;
     FakeCampaign campaign;
