@@ -161,6 +161,7 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 | `give_leader`, `reserved_leaders` of a map | a leader enters the service; reserved leaders never offer themselves by chance |
 | `change_people`, `give_spies`, `hand_over_star`, `allow`, `forbid` | a few people more or less, spies, a system, things that do not exist on this map |
 | `change_planet`, `place_guard` (only `at_start`) | size, climate, minerals and find of a planet; the monster at a star |
+| `home` of an empire, `"homes": "fitted"` of a galaxy | who sits at which home star, and stars that do not depend on the races, so several peoples can play on the same star map ([`campaign-start.md`](campaign-start.md) section 5) |
 | `council` of a map | turn of the meeting, two candidates, extra votes by condition |
 | `"show"` of a counter (a text key), `"bar": true` | the player sees the counter with its name in the goals window and the tracker |
 
@@ -169,7 +170,7 @@ also an optional `place`; `building` takes a list of numbers ("this one or bette
 `package.series`: `{ "id", "title", "place" }`, files of one series are one entry in the list. `needs_mods` becomes a list of objects (`id`, `version`, `sha256`); it is
 refused until there are mods (#158), so nothing breaks.
 
-### 3.6 The start, and ways by race (decided in kind, S105; the words of the format are worked out in #994)
+### 3.6 The start, and ways by race (decided in kind, S105; the words of the format: [`campaign-start.md`](campaign-start.md), #994)
 
 Each option of a new game is written in one of four ways, the same for all: **a value** = fixed; **a list, or a lowest and a highest number** = a choice among these; **`"ask"`** = free as
 in a normal game; **left out** = what it is today, so a campaign written before loads and plays as it did. That holds for difficulty, size and age of the galaxy, players, technology
@@ -228,7 +229,7 @@ seeds in every version and language of the data we have, without a window, answe
 ### Step 1b. The start, and ways by race (#994)
 
 Decided by the owner (S105, 2026-12-24): a campaign sets which races can be played, its way may depend on the race, and it starts through the usual windows of a new game. Campaigns with
-several ways through them must be possible. How it is written and shown is worked out in #994 and stays a proposal until that has been reviewed.
+several ways through them must be possible. How it is written and shown stands in [`campaign-start.md`](campaign-start.md) and stays a proposal until that has been reviewed.
 
 - **Player:** after START the windows he knows from a new game: galaxy, race, picks of an own race, ruler, banner. What the campaign has fixed is shown but cannot be clicked, and says so; a
   window in which nothing is open is left out. Without anything open the campaign starts as today. A campaign with a way for each people shows the page of the peoples as its choice of the race.
@@ -310,7 +311,8 @@ several ways through them must be possible. How it is written and shown is worke
 ### Step 10. Stars as a story needs them
 
 - **Author:** `openmoo2-tool campaign find-map` looks through seeds for wishes ("two empires, a good planet between them, at least six stars apart") and prints the best with their
-  fingerprints; `change_planet` and `place_guard` do the rest. **Player:** sees nothing of it.
+  fingerprints; `change_planet` and `place_guard` do the rest. `home` and `"homes": "fitted"` come with step 1b; if they do not hold what they promise, each people of a series needs star maps of its own, and step 13 becomes much larger.
+  **Player:** sees nothing of it.
 - **What can go wrong:** a seed that depends on the version of the program: the fingerprint says so today. When the generator changes, all fingerprints of official campaigns are
   checked by a test.
 - **Tests:** each change once and at its limits; a changed star looks right in all lists; the found seeds are found again.
