@@ -123,7 +123,7 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
 
 void Room::add_silently(std::uint64_t amount) noexcept {
     executed_ += std::min(amount, std::numeric_limits<std::uint64_t>::max() - executed_);
-    if (executed_ > limits_.instructions && abort_ == Fault::none && !hurried_) {
+    if (executed_ > limits_.instructions && abort_ == Fault::none && !hurried_ && lua_ != nullptr) {
         // Look at the count after the next instruction, not only after the next thousand. Setting a hook is allowed
         // at any time, it only marks the state; there is one thread per room, because coroutines are missing.
         hurried_ = true;
@@ -176,9 +176,14 @@ void Room::charge(lua_State* lua, std::uint64_t amount) {
 // freeze the game.
 void Room::match_steps(lua_State* lua, std::size_t steps) {
     void* user = nullptr;
-    // Other states (tests) are left alone, and so is the search for names in message_handler().
-    if (lua_getallocf(lua, &user) == allocate && !of(lua).tracing_) {
-        of(lua).charge(lua, steps);
+    // Other states (tests) are left alone, and so are a state that is still being made and the search for names in
+    // message_handler(). The room comes from the allocator: the state itself does not know it from the first moment.
+    if (lua_getallocf(lua, &user) != allocate) {
+        return;
+    }
+    Room& room = *static_cast<Room*>(user);
+    if (room.lua_ != nullptr && !room.tracing_) {
+        room.charge(lua, steps);
     }
 }
 
@@ -233,6 +238,9 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
         throw std::runtime_error(
             "the C library does not use '.' as decimal point, scripts would calculate differently");
     }
+    // The library is not the script's work: it is put in with a count of its own, and the first blocks of the state
+    // belong to it.
+    limits_.instructions = 1'000'000;
     [[maybe_unused]] static const bool installed = [] {
         openmoo2_lua_set_step_function(match_steps);
         openmoo2_lua_set_compare_function(compare_bytes);
@@ -246,8 +254,6 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
     *static_cast<Room**>(lua_getextraspace(lua_)) = this;
     lua_atpanic(lua_, on_panic);
 
-    // The library is not the script's work: it is put in with a count of its own.
-    limits_.instructions = 1'000'000;
     const EngineResult setup = protect([this](lua_State* lua) {
         openmoo2_lua_disable_weak_tables(lua);
         // How long the head of a string object is in this build: 100 bytes are always a new object.
