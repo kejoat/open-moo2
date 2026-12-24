@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The repairs of the reported faults of colonies, production and research (#766): every case shows the fault with the
+// switch off (Classic "None", as the original) and what the switch changes. Hand-made states.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "ai_support.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/colonist_transport.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+using openmoo2::sim::test::init_base;
+using openmoo2::sim::test::make_state;
+
+namespace {
+
+constexpr PlayerId kPlayer = 0;
+constexpr PlayerId kOther = 1;
+constexpr int kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65;
+constexpr int kColonyShip = 1, kOutpostShip = 4;
+constexpr int kBaseReady = 0x136 + 11;
+constexpr int kController = 0x37, kTreasury = 0x32;
+constexpr int kNobody = 0xFF;
+
+// The classic rules, with the switch or without; on the heap like every table set of a test.
+std::unique_ptr<TurnRules> rules_with(std::vector<std::string> ids) {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    auto out = std::make_unique<TurnRules>(std::move(*rules));
+    apply_rule_fixes(*out, ids);
+    return out;
+}
+
+// Star 0 with `kinds` as its planets (3 = a planet, 1 = asteroids); the empire's colony 0 stands on planet 0.
+TurnState one_star(const std::vector<int>& kinds) {
+    TurnState s;
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, kNobody);
+        s.colonies.w8(c, 1, kNobody);  // no slot is kept for an empire (see reserve)
+        s.colonies.w16(c, 2, 0xFFFF);
+    }
+    for (int st = 0; st < kStarSlotCount; ++st) {
+        for (int k = 0; k < 8; ++k) {
+            s.stars.w8(st, 0x42 + k, kNobody);
+        }
+        for (int k = 0; k < 5; ++k) {
+            s.stars.w16(st, 0x4A + 2 * k, 0xFFFF);
+        }
+    }
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x3A, kNobody);
+    }
+    for (int sh = 0; sh < kShipSlotCount; ++sh) {
+        s.ships.w8(sh, kShipOwner, kNobody);
+        s.ships.w8(sh, kShipMode, 5);
+        s.ships.w16(sh, 0x74, 0xFFFF);
+    }
+    s.num_players = 2;
+    s.num_colonies = 1;
+    s.num_ships = 4;
+    s.num_stars = 1;
+    s.num_planets = static_cast<int>(kinds.size());
+    s.stardate = 35010;
+    s.players.w8(kPlayer, 0x28, 100);
+    s.players.w8(kPlayer, 0x5A1, kNobody);  // no leader offers itself
+    s.players.w8(kOther, 0x28, 1);
+    s.players.w32(kPlayer, kTreasury, 1000);
+    for (int p = 0; p < s.num_planets; ++p) {
+        s.stars.w16(0, 0x4A + 2 * p, static_cast<std::uint16_t>(p));
+        s.planets.w16(p, 0, p == 0 ? 0 : 0xFFFF);
+        s.planets.w8(p, 2, 0);
+        s.planets.w8(p, 4, static_cast<std::uint32_t>(kinds[static_cast<std::size_t>(p)]));
+        s.planets.w8(p, 5, 2);
+        s.planets.w8(p, 6, 1);
+        s.planets.w8(p, 8, 8);
+    }
+    s.stars.w8(0, 0x14, kNobody);
+    s.stars.w8(0, kController, kPlayer);
+    return s;
+}
+
+// Colony `c` of `owner` on planet `planet`, as an outpost or with four workers.
+void put_colony(TurnState& s, int c, int planet, PlayerId owner, bool outpost) {
+    s.num_colonies = std::max(s.num_colonies, c + 1);
+    s.planets.w16(planet, 0, static_cast<std::uint16_t>(c));
+    s.colonies.w8(c, 0, owner);
+    s.colonies.w16(c, 2, static_cast<std::uint16_t>(planet));
+    s.colonies.w8(c, 6, outpost ? 1 : 0);
+    s.colonies.w8(c, 0x0A, outpost ? 0 : 4);
+    for (int k = 0; k < 4 && !outpost; ++k) {
+        s.colonies.w32(c, 0x0C + 4 * k, 0x200 | (1U << 7));
+    }
+    for (int k = 0; k < kQueueSlots; ++k) {
+        s.colonies.w16(c, 0x115 + 2 * k, 0xFFFF);
+    }
+}
+
+// A ship of the kind waits in orbit of star 0.
+void put_ship(TurnState& s, int ship, int kind, PlayerId owner = kPlayer) {
+    s.ships.w8(ship, kShipKind, static_cast<std::uint32_t>(kind));
+    s.ships.w8(ship, kShipOwner, owner);
+    s.ships.w8(ship, kShipMode, 0);
+    s.ships.w16(ship, kShipStar, 0);
+}
+
+// Free colony slots kept for the empire, as the turn hands them out.
+void reserve(TurnState& s) {
+    for (int c = s.num_colonies; c < s.num_colonies + 4; ++c) {
+        s.colonies.w8(c, 1, kPlayer);
+    }
+}
+
+CommandResult settle(TurnState& s, const TurnRules& rules, int planet) {
+    return apply_command(
+        s, rules,
+        Command{.player = kPlayer, .order = SettleStar{.star = 0, .planet = static_cast<std::int16_t>(planet)}});
+}
+
+Command queue_of(int colony, std::array<std::int16_t, kQueueSlots> items) {
+    return {.player = kPlayer, .order = SetBuildQueue{.colony = static_cast<std::uint16_t>(colony), .items = items}};
+}
+
+}  // namespace
+
+TEST_CASE("faults: a colony ship and an outpost ship at one star, who may settle (#767)", "[sim][faults]") {
+    SECTION("only asteroids are free: the outpost ship has the place") {
+        for (const bool colony_ship_last : {false, true}) {
+            CAPTURE(colony_ship_last);
+            TurnState s = one_star({3, 1});
+            put_colony(s, 0, 0, kPlayer, false);
+            put_ship(s, colony_ship_last ? 2 : 1, kColonyShip);
+            put_ship(s, colony_ship_last ? 1 : 2, kOutpostShip);
+            TurnState none = s;
+            star_controller_pass(none, 100);
+            CHECK(none.stars.u8(0, kController) == (colony_ship_last ? kNobody : kPlayer));  // the last ship decides
+            star_controller_pass(s, 100, true);
+            CHECK(s.stars.u8(0, kController) == kPlayer);
+            const auto q = next_colonise_question(s, kPlayer, true);
+            REQUIRE(q);
+            CHECK(q->outpost);
+        }
+    }
+    SECTION("only the own outpost is left: the colony ship has the place and asks") {
+        TurnState s = one_star({3, 3});
+        put_colony(s, 0, 0, kPlayer, false);
+        put_colony(s, 1, 1, kPlayer, true);
+        put_ship(s, 1, kColonyShip);
+        put_ship(s, 2, kOutpostShip);
+        TurnState none = s;
+        star_controller_pass(none, 100);
+        CHECK(none.stars.u8(0, kController) == kNobody);
+        star_controller_pass(s, 100, true);
+        reserve(s);
+        CHECK(s.stars.u8(0, kController) == kPlayer);
+        const auto q = next_colonise_question(s, kPlayer, true);
+        REQUIRE(q);
+        CHECK_FALSE(q->outpost);
+        CHECK(q->ship == 1);
+        // The colony is founded; the outpost ship has no place left and asks nothing.
+        const auto rules = rules_with({"fix.fleets.settlers_together"});
+        REQUIRE(settle(s, *rules, 1).ok());
+        CHECK_FALSE(next_colonise_question(s, kPlayer, true));
+    }
+    SECTION("a planet and asteroids: both land in the same turn") {
+        TurnState s = one_star({3, 3, 1});
+        put_colony(s, 0, 0, kPlayer, false);
+        s.colonies.w8(0, kBaseReady, 1);  // a finished base asks first
+        put_ship(s, 1, kOutpostShip);
+        star_controller_pass(s, 100, true);
+        const auto rules = rules_with({"fix.fleets.settlers_together"});
+        REQUIRE(settle(s, *rules, 1).ok());
+        const auto q = next_colonise_question(s, kPlayer, true);
+        REQUIRE(q);
+        CHECK(q->outpost);
+        CHECK(settle(s, *rules, 2).ok());
+        CHECK_FALSE(next_colonise_question(s, kPlayer, true));
+    }
+    SECTION("settlers of two empires still block each other") {
+        TurnState s = one_star({3, 3});
+        put_colony(s, 0, 0, kPlayer, false);
+        put_ship(s, 1, kColonyShip);
+        put_ship(s, 2, kColonyShip, kOther);
+        put_ship(s, 3, kOutpostShip);
+        star_controller_pass(s, 100, true);
+        CHECK(s.stars.u8(0, kController) == kNobody);
+    }
+}
+
+TEST_CASE("faults: a settlement base is offered for a planet it can get (#768)", "[sim][faults]") {
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.colony.base_needs_place"});
+    TurnState s = one_star({3, 3});
+    put_colony(s, 0, 0, kPlayer, false);
+    s.players.w8(kPlayer, 0x117 + none->ai.building_tech[kColonyBaseBuilding], 3);
+    const auto one_base = queue_of(0, {kColonyBaseBuilding, -1, -1, -1, -1, -1, -1});
+    const auto free = [&](const TurnRules& rules, int colony) {
+        const auto v = build_screen_view(s, rules, kPlayer, static_cast<std::uint16_t>(colony));
+        REQUIRE(v);
+        return v->free_planets;
+    };
+    SECTION("the outpost of another empire is no place, an own one is") {
+        put_colony(s, 1, 1, kOther, true);
+        CHECK(free(*none, 0) == 1);
+        CHECK(free(*fixed, 0) == 0);
+        TurnState classic = s;
+        CHECK(apply_command(classic, *none, one_base).ok());
+        CHECK(apply_command(s, *fixed, one_base).refusal == CommandRefusal::duplicate_item);
+        s.colonies.w8(1, 0, kPlayer);
+        CHECK(free(*fixed, 0) == 1);
+        CHECK(apply_command(s, *fixed, one_base).ok());
+    }
+    SECTION("the base that another own colony of the star has ordered or finished takes the planet") {
+        s = one_star({3, 3, 3});
+        put_colony(s, 0, 0, kPlayer, false);
+        put_colony(s, 1, 1, kPlayer, false);
+        s.players.w8(kPlayer, 0x117 + none->ai.building_tech[kColonyBaseBuilding], 3);
+        CHECK(free(*fixed, 0) == 1);
+        s.colonies.w16(1, 0x115, kColonyBaseBuilding);
+        CHECK(free(*none, 0) == 1);
+        CHECK(free(*fixed, 0) == 0);
+        CHECK(free(*fixed, 1) == 1);  // its own order is counted by the queue
+        s.colonies.w16(1, 0x115, 0xFFFF);
+        s.colonies.w8(1, kBaseReady, 1);
+        CHECK(free(*fixed, 0) == 0);
+    }
+    SECTION("what stands in the queue already may stay when the planet is lost") {
+        s.colonies.w16(0, 0x115, kColonyBaseBuilding);
+        put_colony(s, 1, 1, kOther, true);
+        CHECK(apply_command(s, *fixed, queue_of(0, {kColonyBaseBuilding, 7, -1, -1, -1, -1, -1})).refusal !=
+              CommandRefusal::duplicate_item);
+        CHECK(apply_command(s, *fixed, one_base).ok());
+    }
+}
+
+TEST_CASE("faults: finished bases without a planet, and one given up (#769, #770)", "[sim][faults]") {
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.colony.base_needs_place"});
+    TurnState s = one_star({3, 3, 3, 3});
+    for (int c = 0; c < 3; ++c) {
+        put_colony(s, c, c, kPlayer, false);
+        s.colonies.w8(c, kBaseReady, 1);
+    }
+    reserve(s);
+    SECTION("the star is full after a founding: the others are paid back, the result tells how much") {
+        const auto r = settle(s, *fixed, 3);
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(r.bc == 2 * kColonyBaseRefund);
+        CHECK(s.players.u32(kPlayer, kTreasury) == 1000U + 2 * kColonyBaseRefund);
+    }
+    SECTION("one YES to giving up: 1.31 takes all three, the switch the one that asked") {
+        TurnState classic = s;
+        CHECK(settle(classic, *none, -1).bc == 3 * kColonyBaseRefund);
+        CHECK_FALSE(next_colonise_question(classic, kPlayer));
+        for (int left = 2; left >= 0; --left) {
+            CAPTURE(left);
+            CHECK(settle(s, *fixed, -1).bc == kColonyBaseRefund);
+            int bases = 0;
+            for (int c = 0; c < 3; ++c) {
+                bases += s.colonies.u8(c, kBaseReady);
+            }
+            CHECK(bases == left);
+            CHECK(next_colonise_question(s, kPlayer).has_value() == (left > 0));
+        }
+        CHECK(s.players.u32(kPlayer, kTreasury) == 1000U + 3 * kColonyBaseRefund);
+    }
+}
+
+TEST_CASE("faults: the ship that founded a colony no longer counts (#774)", "[sim][faults]") {
+    constexpr int kPointsUsed = 0x3C;
+    for (const bool outpost : {false, true}) {
+        CAPTURE(outpost);
+        TurnState s = one_star({3, 3});
+        put_colony(s, 0, 0, kPlayer, false);
+        put_ship(s, 1, outpost ? kOutpostShip : kColonyShip);
+        put_ship(s, 2, 0);
+        reserve(s);
+        const auto none = rules_with({});
+        REQUIRE(calculate_colony(s, *none, kPlayer, 0).ok());  // the colony and its empire's sums
+        const int before = s.players.i16(kPlayer, kPointsUsed);
+        CHECK(before == 2);
+        for (const bool by_panel : {false, true}) {
+            CAPTURE(by_panel);
+            const auto found = [&](TurnState& state, const TurnRules& rules) {
+                const CommandResult r =
+                    by_panel ? apply_command(state, rules,
+                                             Command{.player = kPlayer, .order = FoundByShip{.ship = 1, .planet = 1}})
+                             : settle(state, rules, 1);
+                INFO(r.message);
+                REQUIRE(r.ok());
+                return static_cast<int>(state.players.i16(kPlayer, kPointsUsed));
+            };
+            TurnState classic = s;
+            TurnState repaired = s;
+            CHECK(found(classic, *none) == before);
+            CHECK(found(repaired, *rules_with({"fix.ui.points_after_landing"})) == before - 1);
+        }
+    }
+}
+
+TEST_CASE("faults: the garrison within the limit by population stays (#773)", "[sim][faults]") {
+    const auto count = [](const EconomyRules& rules, int offset, int units) {
+        EconomyState s = make_state(economy_cases::all().front());
+        Economy econ(s, rules);
+        s.planets.w8(s.colonies.i16(0, 2), 5, 0);  // the smallest planet: 5, so 2 infantry and 1 tank
+        s.colonies.w8(0, 0x0A, 16);                // but 16 people: 8 infantry and 4 tanks
+        s.colonies.w8(0, 0x136 + (offset == 0x130 ? 22 : 2), 1);
+        s.colonies.w16(0, offset, static_cast<std::uint16_t>(units));
+        econ.apply_colony_changes(0, false);
+        return static_cast<int>(s.colonies.i16(0, offset));
+    };
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.colony.garrison_limit"});
+    CHECK(count(none->economy, 0x130, 8) == 7);
+    CHECK(count(fixed->economy, 0x130, 8) == 8);
+    CHECK(count(fixed->economy, 0x130, 9) == 8);  // above both limits: one is disbanded
+    CHECK(count(none->economy, 0x132, 4) == 3);
+    CHECK(count(fixed->economy, 0x132, 4) == 4);
+}
+
+TEST_CASE("faults: food from production stops at the last production (#775)", "[sim][faults]") {
+    const auto industry = [](const EconomyRules& rules) {
+        EconomyState s = make_state(economy_cases::all().front());
+        Economy econ(s, rules);
+        s.colonies.w8(0, 0x136 + 16, 1);
+        s.colonies.w8(0, 0x0A, 22);
+        for (int k = 0; k < 22; ++k) {  // two workers, the rest scientists
+            s.colonies.w32(0, 0x0C + 4 * k, 0x200U | ((k < 2 ? 1U : 2U) << 7));
+        }
+        econ.colony_pass(0);
+        CHECK(s.colonies.u8(0, 0xEF) > 0);
+        return static_cast<int>(s.colonies.i16(0, 0xE9));
+    };
+    CHECK(industry(rules_with({})->economy) < 0);
+    CHECK(industry(rules_with({"fix.economy.food_from_production"})->economy) >= 0);
+}
+
+TEST_CASE("faults: a spy without room pays like trade goods and loses nothing else (#777)", "[sim][faults]") {
+    struct Result {
+        std::int64_t money;
+        std::vector<int> queue;
+    };
+    const auto finish = [](const EconomyRules& rules, int spies) {
+        EconomyState s = make_state(economy_cases::all().front());
+        Economy econ(s, rules);
+        econ.use_building_routines(true);
+        econ.use_spy_routine(true);
+        econ.all_colony_calculations();
+        const int own = s.colonies.i8(0, 0);
+        s.players.w8(own, 0xE57 + own, static_cast<std::uint32_t>(spies));
+        const std::array<int, 7> items{-7, 22, -7, 7, -1, -1, -1};
+        for (int k = 0; k < 7; ++k) {
+            s.colonies.w16(0, 0x115 + 2 * k, static_cast<std::uint16_t>(items[static_cast<std::size_t>(k)]));
+        }
+        s.colonies.w16(0, 0x125, 100);  // the spy's price
+        const std::int64_t before = s.players.u32(own, kTreasury);
+        econ.apply_colony_changes(0, true);
+        Result r{static_cast<std::int64_t>(s.players.u32(own, kTreasury)) - before, {}};
+        for (int k = 0; k < 7 && s.colonies.i16(0, 0x115 + 2 * k) != -1; ++k) {
+            r.queue.push_back(s.colonies.i16(0, 0x115 + 2 * k));
+        }
+        return r;
+    };
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.colony.spy_without_room"});
+    const Result classic = finish(none->economy, 63);
+    CHECK(classic.money == 101);
+    CHECK(classic.queue == std::vector<int>{7});
+    const Result repaired = finish(fixed->economy, 63);
+    CHECK(repaired.money == 50);
+    CHECK(repaired.queue == std::vector<int>{22, 7});
+    // With room nothing changes: the spy is there and his first upkeep comes back.
+    CHECK(finish(none->economy, 10).queue == finish(fixed->economy, 10).queue);
+    CHECK(finish(none->economy, 10).money == finish(fixed->economy, 10).money);
+}
+
+TEST_CASE("faults: research without a chosen field, and the turns until a breakthrough (#778, #780)", "[sim][faults]") {
+    ResearchState s;
+    s.num_players = 1;
+    s.players.w16(0, 0xAC, 39);  // points a turn
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.research.first_turn_points"});
+    CHECK(Research(s, none->research).check_breakthrough(0) == false);
+    CHECK(s.players.u32(0, 0x1EB) == 0);
+    const auto seed = s.rng.seed();
+    CHECK(Research(s, fixed->research).check_breakthrough(0) == false);
+    CHECK(s.players.u32(0, 0x1EB) == 39);
+    CHECK(s.rng.seed() == seed);  // no draw: every other turn of the game goes as before
+
+    // 0 of 900 points and 2700 a turn: sure in the next turn, but 1.31 says two.
+    CHECK(Research::expected_turns(0, 900, 2700) == 2);
+    CHECK(Research::expected_turns(0, 900, 2700, true) == 1);
+    CHECK(Research::expected_turns(80, 80, 80) == 2);
+    CHECK(Research::expected_turns(80, 80, 80, true) == 1);
+    CHECK(Research::expected_turns(1000, 900, 2700) == Research::expected_turns(1000, 900, 2700, true));
+    CHECK(Research::expected_turns(0, 80, 0, true) == -1);
+}
+
+TEST_CASE("faults: who can build the smallest warship can refit (#782)", "[sim][faults]") {
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.design.refit_condition"});
+    TurnState s = one_star({3});
+    put_colony(s, 0, 0, kPlayer, false);
+    const auto known = [&](const TurnRules& rules) { return build_screen_view(s, rules, kPlayer, 0)->refit_known; };
+    s.players.w16(kPlayer, 0x324, 4);  // fuel
+    s.players.w8(kPlayer, 0x5A0, 2);   // and a drive, but no field yet
+    CHECK_FALSE(known(*fixed));
+    s.players.w8(kPlayer, 0xDA, 3);
+    CHECK_FALSE(known(*none));
+    CHECK(known(*fixed));
+    s.players.w16(kPlayer, 0x324, 0);  // without fuel no warship either
+    CHECK_FALSE(known(*fixed));
+    s.players.w8(kPlayer, 0xDB, 3);  // both fields: as in 1.31
+    CHECK(known(*none));
+    CHECK(known(*fixed));
+}
+
+TEST_CASE("faults: a surrendering empire hands over the technologies above 82 too (#783)", "[sim][faults]") {
+    constexpr int kApps = 0x117;
+    for (const bool fix : {false, true}) {
+        CAPTURE(fix);
+        const auto rules = rules_with(fix ? std::vector<std::string>{"fix.diplomacy.surrender_technologies"}
+                                          : std::vector<std::string>{});
+        TurnState s = one_star({3});
+        put_colony(s, 0, 0, kPlayer, false);
+        for (const int app : {40, 82, 83, 150, 0x41}) {
+            s.players.w8(kPlayer, kApps + app, 3);
+        }
+        apply_council_bodies(s, *rules, {{CouncilEffectKind::absorb, {kPlayer, kOther}}});
+        CHECK(s.players.u8(kOther, kApps + 40) == 3);
+        CHECK(s.players.u8(kOther, kApps + 82) == 3);
+        CHECK((s.players.u8(kOther, kApps + 83) == 3) == fix);
+        CHECK((s.players.u8(kOther, kApps + 150) == 3) == fix);
+        CHECK(s.players.u8(kOther, kApps + 0x41) != 3);  // of another government: never
+    }
+}
+
+TEST_CASE("faults: a debt takes as many ships as it needs (#784)", "[sim][faults]") {
+    const auto scrapped = [](const EconomyRules& econ) {
+        EconomyState s;
+        init_base(s);
+        s.num_players = 2;
+        s.num_ships = 3;
+        s.difficulty = 2;
+        s.players.w8(0, 0x28, 100);
+        s.players.w8(1, 0x28, 3);
+        // Three large ships, 18 points used of 5: 13 x 10 BC a turn; without one of them 70, for which 75 BC are
+        // enough.
+        s.players.w32(1, kTreasury, 75);
+        for (int k = 0; k < 3; ++k) {
+            s.ships.w8(k, 0x10, 5);
+            s.ships.w8(k, kShipKind, 4);
+            s.ships.w8(k, kShipOwner, 1);
+            s.ships.w8(k, kShipMode, 0);
+            s.ships.w16(k, 0x74, 0xFFFF);
+        }
+        DesignRules design{};
+        RuleMatrix<5, 4> crew{};
+        AiDesignEnv env;
+        env.design = &design;
+        env.crew = &crew;
+        const auto rules = rules_with({});
+        Ai ai(s, econ, rules->ai);
+        ai.set_design_env(&env);
+        ai.set_num_stars(1);
+        ai.player_calculations(1);
+        CHECK(s.players.i16(1, 0xB2) == -130);
+        ai.cover_deficit(1, {});
+        int gone = 0;
+        for (int k = 0; k < 3; ++k) {
+            gone += s.ships.u8(k, kShipMode) == 7 ? 1 : 0;
+        }
+        return gone;
+    };
+    CHECK(scrapped(rules_with({})->economy) == 2);
+    CHECK(scrapped(rules_with({"fix.economy.scrap_count"})->economy) == 1);
+}

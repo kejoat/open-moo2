@@ -333,6 +333,16 @@ void draw_refit_ship_popup(Surface& surface, const RefitPopupArt& art, const sim
     }
 }
 
+// See the header.
+std::string refit_price_line(const sim::BuildScreenView& view, std::size_t ship, std::size_t design) {
+    const std::size_t at = view.refit_price_words.find("{}");
+    if (at == std::string::npos || ship >= view.refit_ships.size() || view.refit_ships[ship].price[design] < 0) {
+        return {};
+    }
+    std::string line = view.refit_price_words;
+    return line.replace(at, 2, std::to_string(view.refit_ships[ship].price[design]));
+}
+
 void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const sim::BuildScreenView& view,
                              const RefitDesignState& state) {
     surface.clear_clip();
@@ -377,12 +387,7 @@ void draw_refit_design_popup(Surface& surface, const RefitPopupArt& art, const s
     // Below: the pointed design's values, or the hint.
     if (state.hover >= 0 && state.hover < 5 && view.refit_designs[static_cast<std::size_t>(state.hover)].named) {
         const auto design = static_cast<std::size_t>(state.hover);
-        const std::int32_t price = ship != nullptr ? ship->price[design] : -1;
-        DesignInfoHeader header;
-        if (const std::size_t at = view.refit_price_words.find("{}"); price >= 0 && at != std::string::npos) {
-            header.text = view.refit_price_words;
-            header.text.replace(at, 2, std::to_string(price));
-        }
+        const DesignInfoHeader header{refit_price_line(view, state.ship, design)};
         draw_design_info(surface, fonts, art.texts, view.refit_designs[design].record, kRefitInfoAt,
                          header.text.empty() ? nullptr : &header);
     } else if (state.hover == 5) {

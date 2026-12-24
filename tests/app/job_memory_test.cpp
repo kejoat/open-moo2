@@ -10,6 +10,7 @@
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
@@ -32,6 +33,8 @@ sim::TurnState two_colonies(sim::TurnState s) {
     s.num_players = 2;
     s.num_colonies = 2;
     s.num_ships = 0;
+    s.num_stars = 1;
+    s.num_planets = 2;
     s.stardate = 35120;
     for (int p = 0; p < 2; ++p) {
         for (int i = 0; i < sim::kPlayerRecord; ++i) {
@@ -77,11 +80,18 @@ app::Session session_with(std::vector<std::string> options) {
     s.sidecar = save::Sidecar{};
     s.sidecar->mode = save::SidecarMode::classic;
     s.sidecar->options = std::move(options);
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    save::Bytes bytes = test::synthetic_galaxy_save_bytes();
+    bytes[save::kDifficultyOffset] = 2;
+    bytes[0x25B] = 2;  // the number of colony slots in use
+    bytes[0x25C] = 0;
+    for (std::size_t c = 0; c < save::kColonySlots; ++c) {  // random owners would be refused
+        bytes[save::kColonyOffset + c * save::kColonySize] = save::kColonyFreeOwner;
+    }
+    auto parsed = save::parse_save(bytes, "s.gam");
     REQUIRE(parsed.has_value());
-    auto state = save::to_turn_state(*parsed);
-    REQUIRE(state.has_value());
-    REQUIRE_FALSE(save::apply_turn_state(*parsed, two_colonies(std::move(*state)), "s.gam").has_value());
+    const auto refused = save::apply_turn_state(*parsed, two_colonies({}), "s.gam");
+    INFO((refused ? refused->message : std::string{}));
+    REQUIRE_FALSE(refused.has_value());
     s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     s.viewer = 0;
     return s;

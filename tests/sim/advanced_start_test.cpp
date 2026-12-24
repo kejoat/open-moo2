@@ -137,6 +137,20 @@ TEST_CASE("advanced start: technologies an empire can never use stay away", "[ne
     }
 }
 
+TEST_CASE("advanced start: a race whose ships repair themselves is not offered the same with the switch (#781)",
+          "[newgame][sim]") {
+    constexpr int kSelfRepair = 17, kRepairApp = 4;
+    for (const bool trait : {false, true}) {
+        for (const bool fix : {false, true}) {
+            CAPTURE(trait, fix);
+            auto s = research_state(2);
+            s.players.w8(0, kPicks + kSelfRepair, trait ? 1 : 0);
+            REQUIRE(sim::start_technologies(s, rules().research, rules().new_game, 0, 25, fix));
+            CHECK((s.players.u8(0, kApps + kRepairApp) == 0) == (trait && fix));
+        }
+    }
+}
+
 TEST_CASE("advanced start: pops follow the planet's limit, a home colony has at least 8", "[newgame][sim]") {
     for (int size = 0; size < 5; ++size) {
         auto s = one_colony(size, 8, 2);

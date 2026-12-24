@@ -248,6 +248,36 @@ TEST_CASE("what stops a colonist, in the original's order", "[commands][transpor
     }
 }
 
+TEST_CASE("colonists sent as farmers: the fields of the target count with the switch, else those they leave (#771)",
+          "[commands][transport]") {
+    const TurnRules none = classic_rules();
+    TurnRules fixed = classic_rules();
+    fixed.small.fix_settler_job_check = true;
+    constexpr int kFields = 0xE0;
+    constexpr int kAsFarmers = 0;
+    TurnState s = state();
+    // From a world without fields to one with fields.
+    s.colonies.w8(kHome, kFields, 0);
+    s.colonies.w8(kFar, kFields, 4);
+    CHECK(plan(s, none, 2, kFar, kAsFarmers).pick_up.refusal == CommandRefusal::no_food_here);
+    CHECK(plan(s, fixed, 2, kFar, kAsFarmers).pick_up.ok());
+    CHECK(plan(s, fixed, 2, kFar, kAsFarmers).steps.size() == 2);
+    // One field: the second one on the way finds no place; at the same star the first one stands on it already.
+    for (const int target : {kFar, kNear}) {
+        CAPTURE(target);
+        s.colonies.w8(target, kFields, 1);
+        CHECK(plan(s, fixed, 2, target, kAsFarmers).pick_up.refusal == CommandRefusal::job_full);
+        CHECK(apply_command(s, fixed, send(2, target, kAsFarmers, 1)).ok());
+        s = state();
+        s.colonies.w8(kHome, kFields, 0);
+    }
+    // To a world without fields.
+    s.colonies.w8(kHome, kFields, 4);
+    s.colonies.w8(kFar, kFields, 0);
+    CHECK(plan(s, none, 2, kFar, kAsFarmers).pick_up.ok());
+    CHECK(plan(s, fixed, 2, kFar, kAsFarmers).pick_up.refusal == CommandRefusal::no_food_here);
+}
+
 TEST_CASE("orders that cannot be given at all", "[commands][transport]") {
     const TurnRules rules = classic_rules();
     TurnState s = state();

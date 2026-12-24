@@ -131,9 +131,10 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.repeat_cost_shown",
                                                      "fix.ui.research_turns",
                                                      "fix.ui.score_icons"};
-    // ... and the one rule change the owner wants on (open-decisions 0.1 item 3).
+    // ... and the one rule change the owner wants on (open-decisions 0.1 item 3), and a line in a window (#776).
     std::vector<std::string> remake_recommended = implemented_fixes;
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
+    remake_recommended.emplace_back("opt.ui.refit_price_shown");
     std::sort(remake_recommended.begin(), remake_recommended.end());
     for (const auto& d : reg) {
         const bool listed =

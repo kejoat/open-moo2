@@ -81,6 +81,10 @@ struct RefitPopupArt {
 // (sim::colour_picture, 8 = nobody's); a new colour has the drawings of an old one.
 [[nodiscard]] std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept;
 
+// The line above a pointed design that names the price of the refit (opt.ui.refit_price_shown, #776); empty without the
+// option or when the design does not fit the ship.
+[[nodiscard]] std::string refit_price_line(const sim::BuildScreenView& view, std::size_t ship, std::size_t design);
+
 // State of the ship list: scroll position, pointed ship, pulse frame.
 struct RefitShipState {
     std::size_t first = 0;    // index of the first ship shown (a multiple of 5)
