@@ -60,9 +60,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q65-1.webp | The three windows: A: one list, two groups, for question Q65 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q65-2.webp | The three windows: B: two lists, for question Q65 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q65-3.webp | The three windows: C: two pages, for question Q65 | own drawn sketch, nothing of the game in it, 2026-12-24 |
-| decisions/q66-1.webp | The same four cases under each choice: A: refuse, and offer the recipe, for question Q66 | own drawn sketch, nothing of the game in it, 2026-12-24 |
-| decisions/q66-2.webp | The same four cases under each choice: B: refuse only exact copies, for question Q66 | own drawn sketch, nothing of the game in it, 2026-12-24 |
-| decisions/q66-3.webp | The same four cases under each choice: C: refuse, without a recipe, for question Q66 | own drawn sketch, nothing of the game in it, 2026-12-24 |
 | decisions/q75-1.webp | The closest view, all in one picture: before, a / b, c, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q75-2.webp | One zoom in six moments: as it was, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q75-3.webp | One zoom in six moments: a: light, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
