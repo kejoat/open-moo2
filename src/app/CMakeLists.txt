@@ -45,9 +45,11 @@ openmoo2_add_module(app
         src/planet_facts.cpp
         src/open_windows.cpp
         src/options.cpp
+        src/own_pictures.cpp
         src/planets_undo.cpp
         src/send_here.cpp
         src/scouts.cpp
+        src/scene_stage.cpp
         src/panel_extras.cpp
         src/forecast.cpp
         src/reimport.cpp

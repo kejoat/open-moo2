@@ -227,9 +227,9 @@ struct Seated {
     std::size_t first = 0;
     std::size_t end = 0;
 };
-Seated seated(const sim::CouncilView& view, std::size_t round) {
-    const std::size_t first = round * kCouncilSeats;
-    return {first, std::min({first + kCouncilSeats, view.voters.size(), kMostVoters})};
+Seated seated(const sim::CouncilView& view, std::size_t round, std::size_t seats = kCouncilSeats) {
+    const std::size_t first = round * seats;
+    return {first, std::min({first + seats, view.voters.size(), kMostVoters})};
 }
 // Where the voter's head stands.
 render::Point seat_of(std::size_t voter) {
@@ -305,23 +305,23 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
 
 }  // namespace
 
-std::size_t council_rounds(const sim::CouncilView& view) noexcept {
+std::size_t council_rounds(const sim::CouncilView& view, std::size_t seats) noexcept {
     const std::size_t voters = std::min(view.voters.size(), kMostVoters);
-    return std::max<std::size_t>((voters + kCouncilSeats - 1) / kCouncilSeats, 1);
+    return std::max<std::size_t>((voters + seats - 1) / seats, 1);
 }
 
-// The first six until the last of them has voted; the candidates, the human and the result follow the last round.
-std::size_t council_round(const sim::CouncilView& view, const CouncilState& state) noexcept {
-    const std::size_t last = council_rounds(view) - 1;
+// The first ones until the last of them has voted; the candidates, the human and the result follow the last round.
+std::size_t council_round(const sim::CouncilView& view, const CouncilState& state, std::size_t seats) noexcept {
+    const std::size_t last = council_rounds(view, seats) - 1;
     if (state.stage < CouncilStage::ai_vote) {
         return 0;
     }
     if (state.stage == CouncilStage::ai_vote && state.step < state.steps.size()) {
         const int voter = state.steps[state.step].voter;
-        return voter < 0 ? last : std::min(static_cast<std::size_t>(voter) / kCouncilSeats, last);
+        return voter < 0 ? last : std::min(static_cast<std::size_t>(voter) / seats, last);
     }
     if (state.stage == CouncilStage::ceremony) {  // figure 0 is the other candidate's
-        return std::min((std::max<std::size_t>(state.ceremony_step, 1) - 1) / kCouncilSeats, last);
+        return std::min((std::max<std::size_t>(state.ceremony_step, 1) - 1) / seats, last);
     }
     return last;
 }
@@ -376,8 +376,8 @@ const std::string& CouncilArt::message(std::size_t n) const {
 }
 
 // Loads the chamber, seats, banners, texts and, for a human candidate, the ceremony.
-Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets,
-                                                                          const sim::CouncilView& view) {
+Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets& assets, const sim::CouncilView& view,
+                                                                          bool large_heads) {
     auto art = std::make_shared<CouncilArt>();
     const auto fail = [](const std::string& what) {
         OPENMOO2_LOG_WARN("ui", "council screen: not loaded: {}", what);
@@ -423,6 +423,11 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         if (speaking) {
             art->speaking[k] = *speaking;
             art->speaking_frames[k] = frames_of(race * 6 + kCouncilSpeaking + seat);
+        }
+        for (std::size_t side = 0; large_heads && side < 2; ++side) {
+            if (const auto large = assets.sprite(kCouncilArchive, race * 6 + kCouncilIdle + side)) {
+                art->large[k][side] = {*large, frames_of(race * 6 + kCouncilSpeaking + side)};
+            }
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
@@ -546,12 +551,7 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
                 state.ceremony_step < state.figure_frame.size() ? state.figure_frame[state.ceremony_step] : 0;
             surface.draw(*picked(art.figure[state.ceremony_step], frames, frame), {0, 0});
         }
-        if (art.fonts && state.ceremony_step < state.ceremony_messages.size()) {
-            const auto message = static_cast<std::size_t>(state.ceremony_messages[state.ceremony_step]);
-            if (message < art.ceremony_text.size()) {
-                draw_bottom_message(surface, art, art.ceremony_text[message]);
-            }
-        }
+        draw_council_texts(surface, art, view, state);
         return;
     }
     // The voter who speaks now shows the speaking head on its current frame.
@@ -571,7 +571,22 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
                          {kCouncilBannerAt[0] + static_cast<std::int32_t>(side) * 205, kCouncilBannerAt[1]});
         }
     }
+    draw_council_texts(surface, art, view, state);
+}
+
+// The head line and the message or menu; in the ceremony the congratulation alone.
+void draw_council_texts(Surface& surface, const CouncilArt& art, const sim::CouncilView& view,
+                        const CouncilState& state, std::size_t seats) {
     if (!art.fonts) {
+        return;
+    }
+    if (state.stage == CouncilStage::ceremony) {
+        if (state.ceremony_step < state.ceremony_messages.size()) {
+            const auto message = static_cast<std::size_t>(state.ceremony_messages[state.ceremony_step]);
+            if (message < art.ceremony_text.size()) {
+                draw_bottom_message(surface, art, art.ceremony_text[message]);
+            }
+        }
         return;
     }
     const render::FontSet& fonts = *art.fonts;
@@ -587,7 +602,8 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         draw_line(surface, fonts, kHeadFont, kHeadX + static_cast<std::int32_t>(side) * kHeadStep, kHeadY, line);
     }
     centred(surface, fonts, kHeadFont, kTotalCx, kHeadY, std::format("{} {}", view.total, art.message(kJimTotal)));
-    if (const std::size_t rounds = council_rounds(view); rounds > 1) {
+    if (const std::size_t rounds = council_rounds(view, seats); rounds > 1) {
+        const std::size_t round = council_round(view, state, seats);
         centred(surface, fonts, kHeadFont, kTotalCx, kRoundY,
                 art.german ? std::format("Runde {} von {}", round + 1, rounds)
                            : std::format("Round {} of {}", round + 1, rounds));
@@ -608,6 +624,39 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         return;
     }
     draw_bottom_message(surface, art, text);
+}
+
+// The same heads, banners and ceremony figure as draw_council, on the seats of another hall.
+HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state,
+                           std::size_t seats, const std::function<bool(std::size_t seat)>& left_side) {
+    HallShow show;
+    const bool all_seated = council_rounds(view, seats) == 1;
+    const Seated voters = seated(view, council_round(view, state, seats), seats);
+    const bool ceremony = state.stage == CouncilStage::ceremony;
+    const int speaker = ceremony ? -1 : speaking_voter(view, state);
+    for (std::size_t k = ceremony ? std::max(state.ceremony_step, voters.first) : voters.first; k < voters.end; ++k) {
+        const std::size_t seat = all_seated ? static_cast<std::size_t>(std::max(view.voters[k].place, 0)) : k % seats;
+        const CouncilArt::LargeHead& head = art.large[k][left_side(seat) ? 0 : 1];
+        const bool speaks = static_cast<int>(k) == speaker && state.head_frame[k] < head.speaking.size();
+        show.heads.push_back({speaks ? head.speaking[state.head_frame[k]].get() : head.idle.get(), seat});
+    }
+    if (ceremony) {
+        const std::size_t step = state.ceremony_step;
+        if (!state.still && step < art.figure.size() && art.figure[step]) {
+            const auto& frames = step < art.figure_frames.size() ? art.figure_frames[step] : kNoFrames;
+            const std::size_t frame = step < state.figure_frame.size() ? state.figure_frame[step] : 0;
+            show.figures.push_back({picked(art.figure[step], frames, frame).get(), {0, 0}});
+        }
+        return show;
+    }
+    for (std::size_t side = 0; side < 2; ++side) {
+        if (art.banner[side]) {
+            show.figures.push_back(
+                {picked(art.banner[side], art.banner_frames[side], state.banner_frame[side]).get(),
+                 {kCouncilBannerAt[0] + (static_cast<std::int32_t>(side) * 205), kCouncilBannerAt[1]}});
+        }
+    }
+    return show;
 }
 
 // One animation step of the chamber, the speaker and the ceremony figure.
@@ -799,9 +848,97 @@ const render::Framebuffer8* CouncilScreen::side_picture() const {
     return &side_;
 }
 
-// Draws the meeting.
+// Chooses the picture for the window and makes its painter; without one the original's hall is drawn.
+void CouncilScreen::open_own_hall(const SceneFrame& frame) {
+    hall_painter_.reset();
+    const auto chosen =
+        own_halls_ && frame.area.w > 0 && frame.area.h > 0 ? choose_hall(*own_halls_, frame.area) : std::nullopt;
+    if (!chosen) {
+        return;
+    }
+    const OwnHalls::Hall& hall = own_halls_->halls[*chosen];
+    const HallPlace place = place_hall(hall.size, frame.area);
+    std::vector<render::PictureWindow> windows = seen_windows(hall.windows, place, frame.area, view_.voters.size());
+    if (windows.size() < kFewestHallSeats) {
+        OPENMOO2_LOG_INFO("ui", "council: picture {} shows {} of its {} windows in {}x{}, needs {}: the usual hall",
+                          log::untrusted(hall.name), windows.size(), hall.windows.size(), frame.area.w, frame.area.h,
+                          kFewestHallSeats);
+        return;
+    }
+    if (hall_ != chosen) {
+        hall_picture_ = own_halls_->open ? own_halls_->open(*chosen) : nullptr;
+        hall_ = chosen;
+    }
+    if (!hall_picture_ || static_cast<std::int32_t>(hall_picture_->width) != hall.size.w ||
+        static_cast<std::int32_t>(hall_picture_->height) != hall.size.h) {
+        return;  // whoever opens it has logged why
+    }
+    // The original's hall and its colours: the figures are painted over it.
+    Surface old;
+    if (art_->palette) {
+        old.apply(*art_->palette);
+    }
+    CouncilState empty;
+    empty.still = true;
+    draw_chamber(old.pixels(), *art_, empty);
+    OPENMOO2_LOG_INFO("ui", "council: hall from {} ({}x{}) in {}x{}, {} seats for {} voters", log::untrusted(hall.name),
+                      hall.size.w, hall.size.h, frame.area.w, frame.area.h, windows.size(), view_.voters.size());
+    hall_painter_ =
+        std::make_unique<HallPainter>(hall_picture_, std::move(windows), place, frame, old.pixels(), old.rgb_palette());
+    // A dark and a light colour that no text uses: outline 0 and the three of style_of.
+    const render::TextStyle texts = style_of(old, kBodyFont, false);
+    const render::TextStyle bright = style_of(old, kBodyFont, true);
+    const auto light = [&](std::size_t i) {
+        const formats::Vga6& c = old.palette()[i];
+        return c.r + c.g + c.b;
+    };
+    int lowest = 1 << 20;
+    int highest = -1;
+    for (std::size_t i = 1; i < old.palette().size(); ++i) {
+        const auto index = static_cast<std::uint8_t>(i);
+        if (std::ranges::count(texts.colours, index) + std::ranges::count(bright.colours, index) > 0) {
+            continue;
+        }
+        if (light(i) < lowest) {
+            lowest = light(i);
+            holes_[0] = index;
+        }
+        if (light(i) > highest) {
+            highest = light(i);
+            holes_[1] = index;
+        }
+    }
+    hole_ = holes_[0];
+}
+
+// The hall of the player's own for this window, null when there is none.
+TrueScene CouncilScreen::true_scene(const SceneFrame& frame) {
+    if (frame != scene_frame_) {
+        scene_frame_ = frame;
+        open_own_hall(frame);
+    }
+    if (!hall_painter_) {
+        return {};
+    }
+    const HallShow show = council_hall_show(*art_, view_, last_ ? *last_ : state_, hall_painter_->seats(),
+                                            [&](std::size_t seat) { return hall_painter_->left_side(seat); });
+    const render::Rgba32Image& picture = hall_painter_->paint(show);
+    return {.picture = &picture, .number = hall_painter_->number(), .holes = holes_};
+}
+
+// Draws the meeting; before a hall of the player's own only its texts.
 void CouncilScreen::draw(Surface& surface) {
-    draw_council(surface, *art_, view_, last_ ? *last_ : state_);
+    const CouncilState& state = last_ ? *last_ : state_;
+    if (!hall_painter_) {
+        draw_council(surface, *art_, view_, state);
+        return;
+    }
+    surface.clear_clip();
+    if (art_->palette) {
+        surface.apply(*art_->palette);
+    }
+    surface.fill(hole_);
+    draw_council_texts(surface, *art_, view_, state, hall_painter_->seats());
 }
 
 }  // namespace openmoo2::ui

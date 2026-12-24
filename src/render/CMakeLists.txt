@@ -11,9 +11,11 @@ openmoo2_add_module(render
         src/paragraph.cpp
         src/scaling.cpp
         src/pattern_line.cpp
+        src/picture_windows.cpp
         src/plain_font.cpp
         src/smooth_sprite.cpp
         src/sprite.cpp
         src/text.cpp
         src/test_pattern.cpp
+        src/true_colour.cpp
     DEPS openmoo2::core openmoo2::formats)

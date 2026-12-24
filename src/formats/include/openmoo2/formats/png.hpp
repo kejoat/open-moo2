@@ -24,6 +24,14 @@ struct RgbImage {
 // Largest accepted side (a hostile header must not ask for gigabytes).
 inline constexpr std::uint32_t kMaxPngSide = 8192;
 
+// Width and height from the first bytes of a file, without reading the picture; within the limits of decode_png.
+inline constexpr std::size_t kPngHeadBytes = 24;
+struct PngSize {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+[[nodiscard]] Expected<PngSize, std::string> png_size(std::span<const std::uint8_t> data);
+
 // Reads an 8-bit non-interlaced PNG.
 [[nodiscard]] Expected<RgbImage, std::string> decode_png(std::span<const std::uint8_t> data);
 // rgb holds width * height * 3 bytes; a mismatch gives an empty result.

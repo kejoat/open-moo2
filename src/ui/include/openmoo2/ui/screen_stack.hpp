@@ -74,6 +74,10 @@ public:
     [[nodiscard]] const render::Framebuffer8* side_picture() const;
     // The film that fills the window now (Screen::film): that of the top screen, none when it is no full screen.
     [[nodiscard]] std::optional<FilmFrame> film() const;
+    // The scene in true colours of the screen that fills the picture (Screen::true_scene), and the colour draw() leaves
+    // open for it.
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame);
+    void set_scene_hole(std::uint8_t colour);
     // Draws into `surface`, which gets picture_size(); with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one
