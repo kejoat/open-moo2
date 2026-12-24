@@ -58,4 +58,25 @@ void TacticalBattle::release_far_beams(int i) {
     }
 }
 
+// fix.combat.ship_without_shots: whether a ship without move points and loaded shots should still wait for an order: it
+// has no weapon that could ever fire again (so it may want to leave), or it can board somebody now.
+bool TacticalBattle::still_of_use(int i) {
+    constexpr int kBoarded = 1;  // bit of flag_48
+    if (!options_.stay_without_shots) {
+        return false;
+    }
+    if (out_of_ammo(i) != 0) {
+        return true;
+    }
+    if (flag48(i, kBoarded) != 0) {
+        return false;
+    }
+    for (int t = 1; t < count(); ++t) {
+        if (check_board({TacticalOrder::Kind::raid, t, 1}) == TacticalRefusal::none) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace openmoo2::sim

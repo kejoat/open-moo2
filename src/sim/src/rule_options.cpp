@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 81> kRegistry{{
+constexpr std::array<RuleOptionDef, 82> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -140,6 +140,15 @@ constexpr std::array<RuleOptionDef, 81> kRegistry{{
      "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
      "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
      "Kampfergebnisse."},
+    {"fix.combat.ship_without_shots", F, false, true, "Unarmed ships are not passed over",
+     "Unbewaffnete Schiffe werden nicht übergangen",
+     "1.31: after its last step a ship without loaded weapons is done at once; with the last ship the whole turn is "
+     "over, though it could still retreat, board or destroy itself. Fix: a ship without any usable weapon, or with an "
+     "enemy it can board, waits until you say that it is done. Changes no rule.",
+     "1.31: Nach seinem letzten Schritt ist ein Schiff ohne geladene Waffen sofort fertig; beim letzten Schiff endet "
+     "der ganze Zug, obwohl es sich noch zurückziehen, entern oder selbst zerstören könnte. Fix: Ein Schiff ganz ohne "
+     "brauchbare Waffen oder mit einem Gegner, den es entern kann, wartet, bis du es für fertig erklärst. Ändert keine "
+     "Regel."},
     {"fix.combat.sphere_reach", F, false, true, "Aim and blast of sphere weapons", "Zielen und Wirkung der Kugelwaffen",
      "1.31: a weapon that strikes all round the ship also hits ships it cannot be aimed at, and the weakest of them "
      "can be fired at a large ship that its blast does not reach. Fix: it can be aimed at exactly the ships its blast "

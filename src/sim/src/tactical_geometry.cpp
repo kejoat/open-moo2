@@ -48,6 +48,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.true_signs = on("fix.combat.battle_signs");
     o.black_hole_retreat = on("fix.combat.black_hole_retreat");
     o.captured_retreat = on("fix.combat.captured_retreat");
+    o.stay_without_shots = on("fix.combat.ship_without_shots");
     return o;
 }
 

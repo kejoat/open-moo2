@@ -367,7 +367,7 @@ void TacticalBattle::human_move(int x, int y) {
     for (int k = 0; k < 8; ++k) {
         spent = spent && S.u8(cur, sf::weapon(k, sf::w_shots)) == 0;
     }
-    if (spent || S.u8(cur, sf::owner) != owner) {
+    if ((spent && !still_of_use(cur)) || S.u8(cur, sf::owner) != owner) {
         ship_done();
     }
 }
