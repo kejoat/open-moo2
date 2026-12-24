@@ -249,7 +249,7 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
             keep.box.push_back(races_field_rect(panel, places));
         }
         // The plates of the two columns, without the pipe between them.
-        constexpr std::int32_t kSide = 14, kColumn = 298;
+        constexpr std::int32_t kSide = 14, kColumn = 298;  // not an empire: pixels
         const std::int32_t column = kColumn + places.half();
         keep.columns = {{kSide, 0, column, picture.h}, {width - kSide - column, 0, column, picture.h}};
         const std::int32_t left = kRacesButtons.front().x + places.buttons_x() - 3;
@@ -366,7 +366,8 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         pressed_.reset();
         return answer;
     }
-    if (!box_ || event.type == InputEvent::Type::mouse_move) {
+    // So is every other release the screens': they saw the press, and what it began must end.
+    if (!box_ || event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_up) {
         return answer;
     }
     const auto at = layout();

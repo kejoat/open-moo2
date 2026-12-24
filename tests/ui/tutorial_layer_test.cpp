@@ -263,6 +263,20 @@ TEST_CASE("tutorial box: a button answers on release, the body moves the box, th
     CHECK_FALSE(layer.layout().value().box == first.box);
 }
 
+TEST_CASE("tutorial box: a button let go over the box still belongs to the screen it was pressed on",
+          "[ui][tutorial]") {
+    using Type = ui::InputEvent::Type;
+    for (const bool modal : {false, true}) {  // the question may have come while the button was held
+        ui::TutorialLayer layer;
+        layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}}, {640, 480});
+        const render::Point on_box = middle(layer.layout().value().box);
+        CHECK_FALSE(layer.handle(mouse(Type::mouse_down, {620, 20})).taken);  // the map is dragged
+        layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}, .modal = modal}, {640, 480});
+        CHECK_FALSE(layer.handle(mouse(Type::mouse_move, on_box)).taken);
+        CHECK_FALSE(layer.handle(mouse(Type::mouse_up, on_box)).taken);  // else the map would stick to the pointer
+    }
+}
+
 TEST_CASE("tutorial box: a question takes every click", "[ui][tutorial]") {
     ui::TutorialLayer layer;
     layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}, .modal = true}, {640, 480});
