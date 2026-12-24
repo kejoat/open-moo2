@@ -12,6 +12,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/map_values.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -33,7 +34,7 @@ std::string job_line(const sim::ColonyView& view, std::size_t job, Language lang
 }
 
 // The tooltip of one column of the colonies list.
-std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Language language) {
+std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Language language, unsigned data_language) {
     const bool de = language == Language::german;
     switch (what) {
         case ColonyColumn::population:
@@ -44,14 +45,14 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Lang
         case ColonyColumn::morale:
             return std::format("{}: {:+}%", de ? "Moral" : "Morale", row.morale * 5);
         case ColonyColumn::food:
-            return production_line(row.view, 0, language);
+            return production_line(row.view, 0, language, data_language);
         case ColonyColumn::industry:
         case ColonyColumn::pollution:
-            return production_line(row.view, 1, language);
+            return production_line(row.view, 1, language, data_language);
         case ColonyColumn::science:
-            return production_line(row.view, 2, language);
+            return production_line(row.view, 2, language, data_language);
         case ColonyColumn::bc:
-            return production_line(row.view, 3, language);
+            return production_line(row.view, 3, language, data_language);
     }
     return {};
 }
@@ -59,7 +60,7 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, Lang
 }  // namespace
 
 // Made and used of one kind of production.
-std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language) {
+std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language, unsigned data_language) {
     const bool de = language == Language::german;
     const sim::ProductionRow& row = view.production[std::min(kind, sim::kProductionKinds - 1)];
     const int made = static_cast<std::int16_t>(row.total);
@@ -86,13 +87,15 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
         case 2:
             return de ? std::format("Forschung: {} Punkte", made) : std::format("Research: {} points", made);
         default:
-            return de ? std::format("Geld: {} MC eingenommen, {} MC Unterhalt", made, used)
-                      : std::format("Money: {} BC earned, {} BC upkeep", made, used);
+            return de ? std::format("Geld: {0} {2} eingenommen, {1} {2} Unterhalt", made, used,
+                                    money_unit(data_language))
+                      : std::format("Money: {0} {2} earned, {1} {2} upkeep", made, used, money_unit(data_language));
     }
 }
 
 // The tooltip of a value box of the map's right panel.
-std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::MapValues& v, Language language) {
+std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::MapValues& v, Language language,
+                              unsigned data_language) {
     const MapLayout layout = MapLayout::for_canvas(canvas);
     const auto box = std::ranges::find_if(kValueBoxes, [&](render::Rect r) { return layout.place(r).contains(at); });
     if (box == kValueBoxes.end()) {
@@ -101,8 +104,10 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
     const bool de = language == Language::german;
     switch (static_cast<ValueBox>(box - kValueBoxes.begin())) {
         case ValueBox::money:
-            return de ? std::format("Staatskasse: {} MC\n{:+} MC pro Spielzug", v.treasury, v.income)
-                      : std::format("Treasury: {} BC\n{:+} BC a turn", v.treasury, v.income);
+            return de ? std::format("Staatskasse: {0} {2}\n{1:+} {2} pro Spielzug", v.treasury, v.income,
+                                    money_unit(data_language))
+                      : std::format("Treasury: {0} {2}\n{1:+} {2} a turn", v.treasury, v.income,
+                                    money_unit(data_language));
         case ValueBox::command:
             return de ? std::format("Kommandopunkte: {} von {} belegt", v.command_used, v.command_points)
                       : std::format("Command points: {} of {} used", v.command_used, v.command_points);
@@ -136,7 +141,7 @@ std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, La
 }
 
 // The tooltip at a point of the colony screen.
-std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language,
+std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language, unsigned data_language,
                            const ColonyPlaces& places) {
     if (render::Rect{kColonyJobs.x + places.colonists_x(), kColonyJobs.y, kColonyJobs.w + places.colonists,
                      kColonyJobs.h}
@@ -149,7 +154,7 @@ std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Langua
     }
     for (std::size_t row = 0; row < sim::kProductionKinds; ++row) {
         if (at.y >= kProductionRowY[row] && at.y < kProductionRowY[row] + kColonyRowHeight - 2) {
-            return production_line(view, kProductionRowKind[row], language);
+            return production_line(view, kProductionRowKind[row], language, data_language);
         }
     }
     return {};
@@ -157,7 +162,7 @@ std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Langua
 
 // The tooltip at a point of the colonies list.
 std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state, const sim::ColoniesListView& view,
-                                  Language language, const ColoniesListLayout& layout) {
+                                  Language language, unsigned data_language, const ColoniesListLayout& layout) {
     render::Rect icons = kListIcons;
     icons.w += layout.extra();
     icons.y += layout.boxes_down();
@@ -167,7 +172,8 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
         });
         return row == view.rows.end()
                    ? std::string{}
-                   : production_line(row->view, static_cast<std::size_t>((at.y - icons.y) / kListIconPitch), language);
+                   : production_line(row->view, static_cast<std::size_t>((at.y - icons.y) / kListIconPitch), language,
+                                     data_language);
     }
     const std::int32_t down = at.y - kListFieldTop;
     if (down < 0 || down >= kListFieldHeight * static_cast<std::int32_t>(layout.rows())) {
@@ -180,12 +186,12 @@ std::string colonies_list_tooltip(render::Point at, const ColoniesListState& sta
     for (std::size_t job = 0; job < sim::kJobCount; ++job) {
         if (at.x >= layout.pop_x[job] && at.x < layout.pop_limit[job]) {
             const sim::ColonyView& colony = view.rows[state.order[index]].view;
-            return job_line(colony, job, language) + "\n" + production_line(colony, job, language);
+            return job_line(colony, job, language) + "\n" + production_line(colony, job, language, data_language);
         }
     }
     for (const ColoniesListLayout::Column& column : layout.columns) {
         if (at.x >= column.x && at.x < column.x + column.w) {
-            return column_line(view.rows[state.order[index]], column.what, language);
+            return column_line(view.rows[state.order[index]], column.what, language, data_language);
         }
     }
     return {};

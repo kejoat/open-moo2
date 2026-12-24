@@ -3,7 +3,8 @@
 #pragma once
 // The texts of the tooltips (#234, comfort setting `tooltips`): what a picture without a word stands for and the number
 // behind it, only what the viewer already knows. Pure functions from a screen point to a text ("" = nothing there), so
-// tests need no window; ComfortLayer draws them. English and German are the remake's own words.
+// tests need no window; ComfortLayer draws them. English and German are the remake's own words; the units are those of
+// `data_language` (Assets::language, units.hpp), as in the box the text is about (#885).
 #include <cstdint>
 #include <string>
 
@@ -23,19 +24,20 @@ struct ColoniesListState;
 // The galaxy map's five pictures at the right border of a canvas: money, command points, food,
 // freighters, research. The numbers are the ones the panel itself shows (GalaxyView::values).
 [[nodiscard]] std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::MapValues& values,
-                                            Language language);
+                                            Language language, unsigned data_language);
 // A fleet icon of the galaxy map: whose, how many ships the viewer sees and the turns left of a moving one.
 [[nodiscard]] std::string fleet_tooltip(const sim::FleetSight& fleet, sim::PlayerId viewer, Language language);
 // The icon rows of the colony screen: money, food, industry and research at the left, the three jobs in the middle.
 [[nodiscard]] std::string colony_tooltip(render::Point at, const sim::ColonyView& view, Language language,
-                                         const ColonyPlaces& places = {});
+                                         unsigned data_language, const ColonyPlaces& places = {});
 // The colonies list: the colonists of a row by job with what they make, the columns of a wide canvas and the icon rows
 // of the selected colony.
 [[nodiscard]] std::string colonies_list_tooltip(render::Point at, const ColoniesListState& state,
                                                 const sim::ColoniesListView& view, Language language,
-                                                const ColoniesListLayout& layout = {});
+                                                unsigned data_language, const ColoniesListLayout& layout = {});
 
 // One line about production kind `kind` (0 food, 1 industry, 2 research, 3 money), e.g. "Food: 16 made, 15 eaten".
-[[nodiscard]] std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language);
+[[nodiscard]] std::string production_line(const sim::ColonyView& view, std::size_t kind, Language language,
+                                          unsigned data_language);
 
 }  // namespace openmoo2::ui

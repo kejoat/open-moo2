@@ -155,8 +155,6 @@ render::TextStyle draw_research(Writer& w, const render::FontSet& fonts, const M
 
 // The units and texts of the panel.
 Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
-    // The unit letters are constants of the original's program, not texts of its data files.
-    static constexpr std::array<std::string_view, 5> kResearchUnits{"RP", "FP", "PR", "PI", "PR"};
     auto strings = assets.h_strings();
     if (!strings) {
         return Unexpected<std::string>{std::format("map values: {}", strings.error())};
@@ -164,7 +162,7 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     const unsigned language = assets.language();
     MapValueTexts out;
     out.money_unit = money_unit(language);
-    out.research_unit = std::string{kResearchUnits[language < kResearchUnits.size() ? language : 0]};
+    out.research_unit = std::string{research_unit(language)};
     out.thousands = language == 1 ? ' ' : ',';
     struct Wanted {
         std::size_t number;
@@ -179,11 +177,6 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
         *wanted.text = std::string{*text};
     }
     return out;
-}
-
-// A stardate as the map writes it.
-std::string stardate_words(std::int64_t stardate_x10, unsigned language) {
-    return std::format("{}{}{}", stardate_x10 / 10, stardate_separator(language), stardate_x10 % 10);
 }
 
 // A number with its thousands separated.

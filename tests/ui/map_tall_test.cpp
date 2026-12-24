@@ -298,8 +298,8 @@ TEST_CASE("tall map: help areas, tooltips and the tutorial follow the parts", "[
             const render::Point money = middle(l.place(ui::kValueBoxes[0]));
             const render::Point frame{(width - 640) / 2, rows / 2};
             CHECK(ui::help::map_popup(canvas, frame).record_at({money.x - frame.x, money.y - frame.y}) == 286U);
-            CHECK(ui::map_panel_tooltip(money, canvas, values, Language::english).starts_with("Treasury"));
-            CHECK(ui::map_panel_tooltip({money.x, 24}, canvas, values, Language::english).empty());
+            CHECK(ui::map_panel_tooltip(money, canvas, values, Language::english, 0).starts_with("Treasury"));
+            CHECK(ui::map_panel_tooltip({money.x, 24}, canvas, values, Language::english, 0).empty());
 
             CHECK(ui::tutorial_place_rect(TutorialPlace::turn_button, canvas) == l.place(ui::kTurnButton));
             const ui::TutorialKeep keep = ui::tutorial_keep_free("galaxy-map", {}, canvas);

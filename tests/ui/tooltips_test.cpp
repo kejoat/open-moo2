@@ -3,10 +3,14 @@
 // The texts of the tooltips (#234) and when the layer shows one. Synthetic data.
 #include "openmoo2/ui/tooltips.hpp"
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <string_view>
 
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
+#include "openmoo2/ui/units.hpp"
 
 using namespace openmoo2;
 
@@ -38,15 +42,55 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
     e.command_used = 5;
     for (const std::int32_t width : {640, 854}) {
         const std::int32_t x = width - 60;
-        CHECK(ui::map_panel_tooltip({x, 80}, {width, 480}, e, Language::english) == "Treasury: 200 BC\n-4 BC a turn");
-        CHECK(ui::map_panel_tooltip({x, 150}, {width, 480}, e, Language::english) == "Command points: 5 of 7 used");
-        CHECK(ui::map_panel_tooltip({x, 230}, {width, 480}, e, Language::german) == "Nahrung: +3 pro Spielzug");
-        CHECK(ui::map_panel_tooltip({x, 300}, {width, 480}, e, Language::german) == "Frachtschiffe: 10 von 13 frei");
-        CHECK(ui::map_panel_tooltip({x, 380}, {width, 480}, e, Language::english).starts_with("Research: 44 points"));
-        CHECK(ui::map_panel_tooltip({x, 30}, {width, 480}, e, Language::english).empty());   // the stardate
-        CHECK(ui::map_panel_tooltip({x, 450}, {width, 480}, e, Language::english).empty());  // TURN
-        CHECK(ui::map_panel_tooltip({300, 80}, {width, 480}, e, Language::english).empty());
+        CHECK(ui::map_panel_tooltip({x, 80}, {width, 480}, e, Language::english, 0) ==
+              "Treasury: 200 BC\n-4 BC a turn");
+        CHECK(ui::map_panel_tooltip({x, 150}, {width, 480}, e, Language::english, 0) == "Command points: 5 of 7 used");
+        CHECK(ui::map_panel_tooltip({x, 230}, {width, 480}, e, Language::german, 1) == "Nahrung: +3 pro Spielzug");
+        CHECK(ui::map_panel_tooltip({x, 300}, {width, 480}, e, Language::german, 1) == "Frachtschiffe: 10 von 13 frei");
+        CHECK(
+            ui::map_panel_tooltip({x, 380}, {width, 480}, e, Language::english, 0).starts_with("Research: 44 points"));
+        CHECK(ui::map_panel_tooltip({x, 30}, {width, 480}, e, Language::english, 0).empty());   // the stardate
+        CHECK(ui::map_panel_tooltip({x, 450}, {width, 480}, e, Language::english, 0).empty());  // TURN
+        CHECK(ui::map_panel_tooltip({300, 80}, {width, 480}, e, Language::english, 0).empty());
     }
+}
+
+TEST_CASE("tooltips: money has the unit of the box, whatever the program's language (#885)", "[ui][comforts]") {
+    sim::MapValues e;
+    e.treasury = 200;
+    e.income = -4;
+    const sim::ColonyView v = colony();
+    sim::ColoniesListView list;
+    list.rows.resize(1);
+    list.rows[0].colony = 7;
+    list.rows[0].view = v;
+    ui::ColoniesListState state;
+    state.order = {0};
+    state.selected = 7;
+    for (const unsigned data : {0U, 1U}) {
+        const std::string unit{data == 1 ? "MC" : "BC"};
+        CHECK(ui::money_unit(data) == unit);  // what the map's box shows
+        for (const Language language : {Language::english, Language::german}) {
+            const bool de = language == Language::german;
+            INFO("data " << data << ", program " << (de ? "German" : "English"));
+            CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, language, data) ==
+                  (de ? "Staatskasse: 200 " + unit + "\n-4 " + unit + " pro Spielzug"
+                      : "Treasury: 200 " + unit + "\n-4 " + unit + " a turn"));
+            const std::string money = de ? "Geld: 12 " + unit + " eingenommen, 3 " + unit + " Unterhalt"
+                                         : "Money: 12 " + unit + " earned, 3 " + unit + " upkeep";
+            CHECK(ui::colony_tooltip({150, 40}, v, language, data) == money);
+            CHECK(ui::colonies_list_tooltip({150, 405}, state, list, language, data) == money);
+        }
+    }
+}
+
+TEST_CASE("units: one word for each language of the data (#885)", "[ui][comforts]") {
+    constexpr std::array<std::string_view, 5> kResearch{"RP", "FP", "PR", "PI", "PR"};
+    for (unsigned data = 0; data < kResearch.size(); ++data) {
+        CHECK(ui::research_unit(data) == kResearch[data]);
+        CHECK(ui::money_unit(data) == (data == 1 ? "MC" : "BC"));
+    }
+    CHECK(ui::research_unit(9) == "RP");  // unknown: English
 }
 
 TEST_CASE("tooltips: a fleet says whose it is, how many ships and when it arrives", "[ui][comforts]") {
@@ -63,17 +107,18 @@ TEST_CASE("tooltips: a fleet says whose it is, how many ships and when it arrive
 
 TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     const sim::ColonyView v = colony();
-    CHECK(ui::colony_tooltip({150, 40}, v, Language::english) == "Money: 12 BC earned, 3 BC upkeep");
-    CHECK(ui::colony_tooltip({150, 70}, v, Language::english) == "Food: 16 made, 15 eaten");
-    CHECK(ui::colony_tooltip({150, 100}, v, Language::english) == "Industry: 9 made\n2 lost to pollution");
-    CHECK(ui::colony_tooltip({150, 130}, v, Language::german) == "Forschung: 5 Punkte");
+    CHECK(ui::colony_tooltip({150, 40}, v, Language::english, 0) == "Money: 12 BC earned, 3 BC upkeep");
+    CHECK(ui::colony_tooltip({150, 70}, v, Language::english, 0) == "Food: 16 made, 15 eaten");
+    CHECK(ui::colony_tooltip({150, 100}, v, Language::english, 0) == "Industry: 9 made\n2 lost to pollution");
+    CHECK(ui::colony_tooltip({150, 130}, v, Language::german, 1) == "Forschung: 5 Punkte");
     const auto wide = ui::ColonyPlaces::for_width(1066);
-    CHECK(ui::colony_tooltip({290 + wide.colonists_x(), 70}, v, Language::english, wide) == "Food: 16 made, 15 eaten");
-    CHECK(ui::colony_tooltip({320 + wide.colonists_x(), 70}, v, Language::english, wide) ==
-          ui::colony_tooltip({320, 70}, v, Language::english));
-    CHECK(ui::colony_tooltip({320, 70}, v, Language::english) == "Farmers: 2");  // the unemployed one does not count
-    CHECK(ui::colony_tooltip({320, 130}, v, Language::english) == "Scientists: 1");
-    CHECK(ui::colony_tooltip({320, 300}, v, Language::english).empty());
+    CHECK(ui::colony_tooltip({290 + wide.colonists_x(), 70}, v, Language::english, 0, wide) ==
+          "Food: 16 made, 15 eaten");
+    CHECK(ui::colony_tooltip({320 + wide.colonists_x(), 70}, v, Language::english, 0, wide) ==
+          ui::colony_tooltip({320, 70}, v, Language::english, 0));
+    CHECK(ui::colony_tooltip({320, 70}, v, Language::english, 0) == "Farmers: 2");  // the unemployed one does not count
+    CHECK(ui::colony_tooltip({320, 130}, v, Language::english, 0) == "Scientists: 1");
+    CHECK(ui::colony_tooltip({320, 300}, v, Language::english, 0).empty());
 }
 
 TEST_CASE("tooltips: the colonies list follows its scroll position", "[ui][comforts]") {
@@ -85,14 +130,17 @@ TEST_CASE("tooltips: the colonies list follows its scroll position", "[ui][comfo
     ui::ColoniesListState state;
     state.order = {1, 0};
     state.selected = 7;
-    CHECK(ui::colonies_list_tooltip({150, 40}, state, list, Language::english) ==
+    CHECK(ui::colonies_list_tooltip({150, 40}, state, list, Language::english, 0) ==
           "Farmers: 2\nFood: 16 made, 15 eaten");
-    CHECK(ui::colonies_list_tooltip({400, 40}, state, list, Language::english) == "Scientists: 1\nResearch: 5 points");
-    CHECK(ui::colonies_list_tooltip({150, 70}, state, list, Language::english) == "Farmers: 0\nFood: 0 made, 0 eaten");
-    CHECK(ui::colonies_list_tooltip({150, 100}, state, list, Language::english).empty());  // no third colony
-    CHECK(ui::colonies_list_tooltip({150, 405}, state, list, Language::english) == "Money: 12 BC earned, 3 BC upkeep");
+    CHECK(ui::colonies_list_tooltip({400, 40}, state, list, Language::english, 0) ==
+          "Scientists: 1\nResearch: 5 points");
+    CHECK(ui::colonies_list_tooltip({150, 70}, state, list, Language::english, 0) ==
+          "Farmers: 0\nFood: 0 made, 0 eaten");
+    CHECK(ui::colonies_list_tooltip({150, 100}, state, list, Language::english, 0).empty());  // no third colony
+    CHECK(ui::colonies_list_tooltip({150, 405}, state, list, Language::english, 0) ==
+          "Money: 12 BC earned, 3 BC upkeep");
     state.selected = -1;
-    CHECK(ui::colonies_list_tooltip({150, 405}, state, list, Language::english).empty());
+    CHECK(ui::colonies_list_tooltip({150, 405}, state, list, Language::english, 0).empty());
 }
 
 TEST_CASE("tooltips: shown after the pointer has rested, gone with another text, a key or a click", "[ui][comforts]") {

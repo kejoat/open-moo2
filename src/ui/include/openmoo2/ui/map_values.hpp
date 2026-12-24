@@ -12,6 +12,7 @@
 #include "openmoo2/sim/map_values.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
 
@@ -31,18 +32,6 @@ struct MapValueTexts {
     std::string one_turn{};
     std::string turns{};
 };
-
-// The monetary unit of a text language (Assets::language): German "MC", every other "BC".
-[[nodiscard]] inline std::string money_unit(unsigned language) {
-    return language == 1 ? "MC" : "BC";
-}
-
-// What the map writes between a stardate's whole part and its tenth, and the whole date from the stardate x 10
-// (Assets::language): "3500,1" in German and French, "3500.1" in every other language. Our own texts use it too (#873).
-[[nodiscard]] inline char stardate_separator(unsigned language) noexcept {
-    return language == 1 || language == 2 ? ',' : '.';
-}
-[[nodiscard]] std::string stardate_words(std::int64_t stardate_x10, unsigned language);
 
 // The units and texts from the player's data.
 [[nodiscard]] Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets);

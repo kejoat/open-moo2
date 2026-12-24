@@ -29,7 +29,6 @@
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/planet_words.hpp"
-#include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 
 namespace openmoo2::app {
@@ -212,7 +211,7 @@ private:
             page.facts.push_back({tr("Research:", "Forschung:"), tr("known from the start", "von Beginn an bekannt")});
         } else {
             page.facts.push_back({tr("Field:", "Gebiet:"), name_at(static_cast<std::size_t>(field))});
-            const std::string_view points = ui::research_unit_text(assets_.language());
+            const std::string_view points = ui::research_unit(assets_.language());
             std::string cost = std::format("{} {}", r.field_cost[static_cast<std::size_t>(field)], points);
             if (field >= sim::kFirstRepeatField) {
                 cost += std::format(", +{} {}", r.hyper_step, points) + tr(" per level", " je Stufe");
@@ -274,7 +273,7 @@ private:
     }
 
     // Money as the player's game writes it.
-    [[nodiscard]] std::string unit() const { return ui::money_unit(german_data_ ? 1U : 0U); }
+    [[nodiscard]] std::string_view unit() const { return ui::money_unit(assets_.language()); }
     [[nodiscard]] std::string money(std::int32_t amount) const { return std::format("{} {}", amount, unit()); }
     // The values of the six hull classes (or of the smallest and the largest load) as one: "5 to 200".
     [[nodiscard]] std::string by_hull(std::span<const std::int32_t> values) const {
@@ -283,7 +282,7 @@ private:
     }
     [[nodiscard]] std::vector<ui::BookFact> hull_sizes(std::span<const std::int32_t> row) const {
         return {{tr("Space by hull:", "Platz je Rumpf:"), by_hull(row.subspan(1, 6))},
-                {tr("Cost by hull:", "Kosten:"), by_hull(row.subspan(7, 6)) + " " + unit()}};
+                {tr("Cost by hull:", "Kosten:"), std::format("{} {}", by_hull(row.subspan(7, 6)), unit())}};
     }
 
     // Weapons, specials, shields, computers, drives, armour, fuel cells and weapon modifications.
@@ -308,7 +307,7 @@ private:
                 facts = {
                     {tr("Space by shots:", "Platz je Vorrat:"), by_hull(std::array{w[2] + shots[0], w[2] + shots[1]})},
                     {tr("Cost by shots:", "Kosten:"),
-                     by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}) + " " + unit()}};
+                     std::format("{} {}", by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}), unit())}};
             }
             if (w[5] > 0) {
                 facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});
@@ -330,7 +329,7 @@ private:
             const std::span<const std::int32_t> s{d.computer[row].data(), d.computer[row].size()};
             part(s[0], "computer", "Computer",
                  {{tr("Attack:", "Angriff:"), std::format("+{} %", s[7])},
-                  {tr("Cost:", "Kosten:"), by_hull(s.subspan(1, 6)) + " " + unit()}});
+                  {tr("Cost:", "Kosten:"), std::format("{} {}", by_hull(s.subspan(1, 6)), unit())}});
         }
         for (std::size_t row = 0; row < sim::kDesignDrives; ++row) {
             const std::span<const std::int32_t> s{d.drive[row].data(), d.drive[row].size()};
@@ -610,7 +609,7 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
             field.unfinished = !marked && !step.finished;
             marked = marked || !step.finished;
             branch.lines.push_back(std::move(field));
-            std::string cost = std::format("{} {}", step.cost, ui::research_unit_text(session.assets->language()));
+            std::string cost = std::format("{} {}", step.cost, ui::research_unit(session.assets->language()));
             if (step.repeatable && step.completions > 0) {
                 cost += render::utf8_to_font_text(german ? std::format(", Stufe {}", step.completions + 1)
                                                          : std::format(", level {}", step.completions + 1));

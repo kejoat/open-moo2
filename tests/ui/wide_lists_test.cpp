@@ -396,14 +396,14 @@ TEST_CASE("wide colonies list: the tooltips name the added columns", "[ui][colon
         return render::Point{c->x + c->w / 2, 45};
     };
     const auto text = [&](ui::ColonyColumn what, Language language) {
-        return ui::colonies_list_tooltip(at(what), state, view, language, layout);
+        return ui::colonies_list_tooltip(at(what), state, view, language, language == Language::german ? 1 : 0, layout);
     };
     CHECK(text(ui::ColonyColumn::population, Language::english) == "Population: 4 of at most 9\nGrowth: +55k a turn");
     CHECK(text(ui::ColonyColumn::morale, Language::english) == "Morale: -10%");
     CHECK(text(ui::ColonyColumn::morale, Language::german) == "Moral: -10%");
     CHECK(text(ui::ColonyColumn::science, Language::english) ==
-          ui::production_line(view.rows[0].view, 2, Language::english));
-    CHECK(ui::colonies_list_tooltip({layout.pop_x[1] + 5, 45}, state, view, Language::english, layout)
+          ui::production_line(view.rows[0].view, 2, Language::english, 0));
+    CHECK(ui::colonies_list_tooltip({layout.pop_x[1] + 5, 45}, state, view, Language::english, 0, layout)
               .starts_with("Workers"));
 }
 
@@ -770,7 +770,7 @@ TEST_CASE("tall colonies list: the tooltips know the new lines and the lower box
     const auto layout = ui::ColoniesListLayout::for_canvas({640, 542});
     REQUIRE(layout.rows() == 12);
     const auto tip = [&](render::Point at, const ui::ColoniesListLayout& l) {
-        return ui::colonies_list_tooltip(at, state, view, Language::english, l);
+        return ui::colonies_list_tooltip(at, state, view, Language::english, 0, l);
     };
     CHECK_FALSE(tip({layout.pop_x[1] + 5, 35 + 31 * 11 + 5}, layout).empty());
     CHECK(tip({layout.pop_x[1] + 5, 35 + 31 * 11 + 5}, {}) == tip({layout.pop_x[1] + 5, 35 + 31 * 11 + 67}, layout));
