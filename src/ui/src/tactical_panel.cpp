@@ -199,6 +199,9 @@ TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::Tactic
     const Look look = weapon_look(state, battle, cur, slot, target);
     l.count_look = slot_spent(state, cur, slot, kind) ? Look::used : look;
     l.look = look == Look::off ? l.count_look : look;  // the original picks no colour for the name then
+    if (state.true_signs && look == Look::off) {       // switched off shows, empty or not
+        l.count_look = l.look = Look::off;
+    }
     l.count = std::to_string(
         shots == 0 && S.u8(cur, sf::weapon(slot, sf::w_fired)) == 1 ? S.u8(cur, sf::weapon(slot, sf::w_count)) : shots);
     if ((mods & 2) != 0) {
