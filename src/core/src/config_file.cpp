@@ -682,6 +682,12 @@ void add_remake_keys(std::vector<Key>& t) {
 
     for (const ComfortFlag& f : kComfortFlags) {
         t.push_back(flag_key(f.key, file_words(f), [m = f.member](auto& c) -> auto& { return c.comfort.comforts.*m; }));
+        if (f.member == &ComfortFeatures::map_depth) {  // the words of its trial (#1005)
+            t.back().read = [usual = t.back().read](PlayerConfig& c, std::string_view text) {
+                const std::string word = lower(text);
+                return usual(c, word == "light" || word == "strong" ? std::string_view{"true"} : text);
+            };
+        }
     }
     t.push_back(window_order_key());
     t.push_back(number_key("log_keep", "How many messages the message log keeps.", kLogKeepMin, kLogKeepMax, 1000,

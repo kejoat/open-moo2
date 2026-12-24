@@ -84,6 +84,7 @@ struct FineLook {
     FinePoint corner{};   // galaxy point at the window's top-left corner
     // The same of the whole galaxy: near it the pictures go to the pixels they have there (growing_place).
     std::optional<render::Point> whole_corner{};
+    bool depth = false;              // the map looks deep (#1005)
     std::array<FinePoint, 3> far{};  // how far the layers of the far stars are moved, in pixels
 };
 
@@ -107,7 +108,8 @@ struct MapViewport {
     std::optional<FineLook> fine{};    // only between and beyond the original's scales with the seamless zoom (#600)
     // The signs beside the colours, placed already (while the map glides); null = placed anew.
     const std::vector<StarSigns>* signs = nullptr;
-    render::SmoothPainter* painter = nullptr;  // only with `fine`; null = one for this drawing alone
+    const std::vector<float>* star_most = nullptr;  // star_limits (map_growth.hpp); null = no limits
+    render::SmoothPainter* painter = nullptr;       // only with `fine`; null = one for this drawing alone
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -249,6 +251,8 @@ public:
     void set_camera(MapCamera* camera);
     // Remake (#600): the setting for the seamless zoom, read all the time like the overlays. Null = off.
     void set_seamless(const bool* on);
+    // Remake (#1005): whether the map looks deep with it, read all the time. Null = off.
+    void set_depth(const bool* on) noexcept { depth_ = on; }
     // A zoomed-in map shows this galaxy point in its middle, as far as the limits allow; at once.
     void centre_on(render::Point galaxy);
     // True while the seamless zoom moves the map.
@@ -430,6 +434,7 @@ public:
     // Replaces the galaxy view after an order changed the ships.
     void set_view(sim::GalaxyView view) {
         view_ = std::move(view);
+        star_most_old_ = true;
         apply_selection();
     }
     // Called at every tick while the map is the top screen: the app replaces the view after orders on other screens.
@@ -480,6 +485,9 @@ private:
     render::TextStyle draw_map(Surface& surface, const MapViewport& viewport);
     void draw_old_pictures(Surface& surface);  // the last ones fade into the new ones
     const bool* seamless_ = nullptr;
+    const bool* depth_ = nullptr;
+    std::vector<float> star_most_{};  // for the view shown; worked out again when it changes
+    bool star_most_old_ = true;
     bool seamless_shown_ = false;  // the viewport comes from the glide
     MapGlide glide_{};
     // The pictures before the last change of their size, and the ticks since.

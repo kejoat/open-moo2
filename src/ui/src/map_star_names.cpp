@@ -88,20 +88,22 @@ struct NamePlace {
 
 // The row where a star's picture ends. Rounded once, place and size together, so that a name under a growing star moves
 // evenly.
-std::int32_t below_star(const MapViewport& viewport, const sim::StarSight& s) noexcept {
+std::int32_t below_star(const MapViewport& viewport, const sim::GalaxyView& view, std::size_t star) noexcept {
+    const sim::StarSight& s = view.stars[star];
     if (!viewport.fine) {
-        return viewport.to_screen(s.x, s.y).y + shown_star_side(viewport, s.size) / 2;
+        return viewport.to_screen(s.x, s.y).y + shown_star_side(viewport, view, star) / 2;
     }
     return static_cast<std::int32_t>(
-        std::floor(growing_place(viewport, s.x, s.y).y + exact_star_side(viewport, s.size) / 2.0 - kHalfPixel));
+        std::floor(growing_place(viewport, s.x, s.y).y + exact_star_side(viewport, view, star) / 2.0 - kHalfPixel));
 }
 
-NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::StarSight& s,
+NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::GalaxyView& view, std::size_t star,
                      const MapViewport& viewport) {
+    const sim::StarSight& s = view.stars[star];
     const render::TextStyle style = name_style(viewport.scale);
     NamePlace out{.text = shown_name(s), .centre = viewport.to_screen(s.x, s.y)};
     const std::int32_t width = render::text_width(*art.fonts, style, out.text);
-    const std::int32_t top = below_star(viewport, s) - s.size;
+    const std::int32_t top = below_star(viewport, view, star) - s.size;
     std::int32_t left = out.centre.x + 1 - width / 2;
     // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
     // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does not. On the
@@ -276,15 +278,19 @@ render::Rect map_name_box(render::Size screen, const GalaxyMapArt& art, const si
                           const MapViewport& viewport, std::size_t star) {
     const sim::StarSight& s = view.stars[star];
     if (art.fonts && has_map_name(view, star)) {
-        return name_place(screen, art, s, viewport).box;
+        return name_place(screen, art, view, star, viewport).box;
     }
     const render::Point c = viewport.to_screen(s.x, s.y);
-    return {c.x + 1, c.y + shown_star_side(viewport, s.size) / 2 - s.size, 0, 0};
+    return {c.x + 1, c.y + shown_star_side(viewport, view, star) / 2 - s.size, 0, 0};
 }
 
 std::size_t name_font(std::uint16_t scale) noexcept {
     // Between the original's four scales (10, 15, 20, 30: larger and wide galaxies): the font of the nearest.
     return scale <= 10 ? 3 : (scale >= 25 ? 1 : 2);
+}
+
+std::int32_t map_name_width(const GalaxyMapArt& art, const MapViewport& viewport, const sim::StarSight& star) {
+    return art.fonts ? render::text_width(*art.fonts, name_style(viewport.scale), shown_name(star)) : 0;
 }
 
 std::string_view class_letter(sim::StarClass spectral) noexcept {
@@ -312,7 +318,7 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
         const render::Point c = viewport.to_screen(s.x, s.y);
         middles[i] = {c.x - kMiddle, c.y - kMiddle, 2 * kMiddle + 1, 2 * kMiddle + 1};
         if (has_map_name(view, i)) {
-            places[i] = name_place(screen, art, s, viewport);
+            places[i] = name_place(screen, art, view, i, viewport);
             names[i] = {places[i].box.x - 1, places[i].box.y, places[i].box.w + 2, places[i].box.h};
         }
     }
@@ -345,7 +351,7 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
         wishes.push_back({.own = star, .places = std::move(rects), .stays = stays, .seen = seen});
         takes.push_back({star, std::move(colours)});
     };
-    const auto half_of = [&](std::size_t i) { return shown_star_side(viewport, view.stars[i].size) / 2; };
+    const auto half_of = [&](std::size_t i) { return shown_star_side(viewport, view, i) / 2; };
     for (const bool promise : {false, true}) {
         for (std::size_t i = 0; i < stars; ++i) {
             const sim::StarSight& s = view.stars[i];
@@ -431,7 +437,7 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
             style.colours[k] = static_cast<std::uint8_t>(std::max(style.colours[k] - darker, 0));
         }
     }
-    const NamePlace place = name_place(surface.pixels().size(), art, s, viewport);
+    const NamePlace place = name_place(surface.pixels().size(), art, view, star, viewport);
     const std::int32_t left = place.box.x;
     const std::int32_t top = place.box.y;
     const std::int32_t width = place.box.w;
@@ -503,7 +509,8 @@ void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::Galax
 // The marks of jump gates at their stars.
 void draw_gate_marks(Surface& surface, render::SmoothPainter* painter, const GalaxyMapArt& art,
                      const sim::GalaxyView& view, const MapViewport& viewport) {
-    for (const sim::StarSight& s : view.stars) {
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        const sim::StarSight& s = view.stars[i];
         if (!s.gate_first && !s.gate_second) {
             continue;
         }
@@ -533,7 +540,8 @@ void draw_gate_marks(Surface& surface, render::SmoothPainter* painter, const Gal
             continue;
         }
         const double growth = map_growth(viewport);
-        const auto way = [&](double a, double b) { return grown(a, b * kClosestGrowth, growth); };
+        const double most = star_limit(viewport, i);
+        const auto way = [&](double a, double b) { return grown(a, b * most, growth); };
         const FinePoint c = growing_place(viewport, s.x, s.y);
         const auto from = original(whole_step(viewport));
         const auto to = original(0);
