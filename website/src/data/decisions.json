@@ -50,26 +50,6 @@
 			"why": "Cancel would promise to undo the changes, and it does not."
 		},
 		{
-			"id": "Q42",
-			"when": "now",
-			"issue": 538,
-			"title": "New menus: what does the button Mods do until there are mods?",
-			"asked": "2026-12-24",
-			"about": "The new game menu and the options screen get a button for mods, but the game cannot load mods yet (#158).",
-			"pictures": [
-				{ "title": "The button Mods in the new game menu", "note": "Test pictures of the planned menu. Look at the button at the bottom left. In the second picture Graphics is just being pressed, which has nothing to do with the question. The page that choice b would open is not drawn yet.", "images": [
-					{ "file": "q42-1.webp", "label": "a: dimmed", "alt": "Game menu in which the button Mods is dark", "width": 640, "height": 480 },
-					{ "file": "q42-2.webp", "label": "b: works like the others", "alt": "Game menu in which the button Mods is as bright as the others", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Dimmed", "means": "The button is shown dimmed, the way the original dims buttons; the help text says that mods come later." },
-				{ "key": "b", "name": "A page that says so", "means": "The button works and opens a page that only says that there are no mods yet." }
-			],
-			"recommend": "a",
-			"why": "No button leads into nothing."
-		},
-		{
 			"id": "Q41",
 			"when": "now",
 			"issue": 532,
@@ -127,6 +107,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S75", "issue": 538, "date": "2026-12-24", "title": "New menus: the button Mods is dimmed until there are mods", "decision": "The button Mods is shown dimmed, the way the original dims buttons, and its help text says that mods come later.", "effect": "Counts for the new game menu and the options screen of the Remake. The button becomes active with mod support (#158)." },
 		{ "id": "S74", "issue": 544, "date": "2026-12-24", "title": "Painted scenes: enlarged to the full height, with a drawn continuation at the sides", "decision": "Council, audience, news and the room of the invaders are enlarged with their own proportions until they reach the top and the bottom, like the main menu. The rest at the sides shall not be a mirror image: the program draws a continuation of the background that makes sense.", "effect": "Nothing is seen twice any more. Enlarging is built first, because the full screen height waits for it. For the sides test pictures come first as a new question. Classic keeps the original's scenes." },
 		{ "id": "S73", "issue": 538, "date": "2026-12-24", "title": "German game: all words of the new menus are German", "decision": "In the Remake every button of the game menu, the main menu and the options screen is German when the language is German, the old buttons included. Classic keeps the painted English words.", "effect": "Lettering in the style of the original's buttons for the old words too; one language on every menu." },
 		{ "id": "S72", "issue": 495, "date": "2026-12-23", "title": "Rule 'Empire economy before colonies': no money from new buildings and spies", "decision": "The fix stays on by default in the Remake, but its side effect goes: a new building or spy brings in no money in its first turn.", "effect": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake differs here from the fans' version 1.40. Classic without the fix is unchanged (#495)." },

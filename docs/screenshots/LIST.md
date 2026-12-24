@@ -32,5 +32,3 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/leaders.webp | leaders screen | rules/leaders |
 | decisions/q43-1.webp | The options screen of the main menu: a: seven buttons and Return below, for question Q43 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q43-2.webp | The options screen of the main menu: b: eight buttons and Cancel below, for question Q43 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q42-1.webp | The button Mods in the new game menu: a: dimmed, for question Q42 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q42-2.webp | The button Mods in the new game menu: b: works like the others, for question Q42 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
