@@ -330,7 +330,7 @@ public:
     Transition order(const sim::TacticalOrder& order);
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
-    [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side
+    [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side, or the one that moves
     [[nodiscard]] bool waiting() const;               // a ship of the human player waits for an order
     [[nodiscard]] bool animating() const noexcept;    // frames of an animation are still to be shown
     [[nodiscard]] bool box_waiting() const noexcept;  // a box (after a boarding) waits for a click or a key
@@ -355,6 +355,7 @@ private:
     void finish_if_over();
     void scroll_at_edge();
     Transition press_auto();
+    [[nodiscard]] int auto_side() const noexcept;
     Transition press(TacticalButton button);
     Transition click_options(const TacticalOptionsHit& hit);
     Transition self_destruct();

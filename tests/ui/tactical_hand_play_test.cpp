@@ -675,3 +675,37 @@ TEST_CASE("tactical screen: a tab let go beside it lights, but the list stays un
     mouse(Type::mouse_up, {150, 367});
     CHECK_FALSE(screen.listed_specials());
 }
+
+TEST_CASE("tactical screen: with two people a click takes back the AUTO of the side that is moving", "[ui][tactical]") {
+    auto run = human_run();
+    sim::CombatState& c = run->state.combat;
+    c.players.w8(c.defender_player, sim::pf::control, 0x64);
+    auto screen = open_screen(std::move(run));
+    const sim::TacticalState& s = screen->run()->state;
+    const auto owner = [&s] { return s.combat.ships.u8(s.current, sf::owner); };
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const int first = owner();
+    const bool attacks = first == s.combat.attacker_player;
+    const int& on = attacks ? s.auto_attacker : s.auto_defender;
+    const int& other_on = attacks ? s.auto_defender : s.auto_attacker;
+    key(*screen, 'a');
+    REQUIRE(on == 1);
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    REQUIRE(owner() != first);  // the other one plays by hand
+    key(*screen, 't');
+    for (int k = 0; k < 5000 && !screen->ended() && (owner() != first || screen->waiting()); ++k) {
+        if (screen->waiting()) {
+            key(*screen, 't');
+        }
+        screen->tick();
+    }
+    REQUIRE_FALSE(screen->ended());
+    REQUIRE(owner() == first);
+    click(*screen, {300, 200});
+    CHECK(on == 0);
+    CHECK(other_on == 0);
+    ticks_to_wait(*screen);
+    CHECK(owner() == first);  // his ships wait for his orders again
+}
