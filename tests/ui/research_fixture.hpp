@@ -81,6 +81,9 @@ inline std::filesystem::path make_research_data(const std::string& name) {
     for (std::size_t a = 0; a < 212; ++a) {
         names += "A" + std::to_string(a) + '\0';
     }
+    for (std::size_t n = 83 + 212; n < 600; ++n) {
+        names += "N" + std::to_string(n) + '\0';  // the game's list is longer: buildings, hulls (#541)
+    }
     write_galaxy_file(dir / "TECHNAME.LBX", make_lbx({bytes_of(names)}));
 
     std::vector<Bytes> bill(6 * 73, make_table(1, 8, ""));

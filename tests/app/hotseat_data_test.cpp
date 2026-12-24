@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -345,4 +346,69 @@ TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of
     CHECK(session.map_camera.scale == 10);
     CHECK_FALSE(session.fleet_filters.combat);
     CHECK(session.last_destination == 3);
+}
+
+// The battle asks for a target, but the pictures of the dialog are not there: nobody decides for the player (#541).
+TEST_CASE("hotseat: the Remake gives a turn up whose question cannot be shown (needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (dir.empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    constexpr std::string_view kDialog = "CONFIRM.LBX";
+    const fs::path source = content::from_utf8(dir);
+    const fs::path data = test::unique_root("safe-battle-data", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(data);
+    for (const auto& file : fs::directory_iterator(source)) {
+        const std::string name = content::to_upper_ascii(content::to_utf8(file.path().filename()));
+        constexpr std::uintmax_t kLargest = 8U << 20U;  // no videos and music
+        if (file.is_regular_file() && name.ends_with(".LBX") && name != kDialog && file.file_size() <= kLargest) {
+            fs::copy_file(file.path(), data / name);
+        }
+    }
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    app::Options options;
+    options.data_dir = content::to_utf8(data);
+    options.load = save;
+    app::Session session;
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.game_mode = save::SidecarMode::modern;
+    session.program_mode = save::SidecarMode::modern;
+    auto screen = app::open_galaxy_map(options, session);
+    INFO((screen ? std::string{} : screen.error()));
+    REQUIRE(screen.has_value());
+    ui::ScreenStack stack;
+    stack.push(std::move(*screen));
+    const auto shown = [&stack] { return std::string{stack.top()->name()}; };
+    const auto game = [&session] {
+        auto bytes = save::serialize_save(*session.save);
+        REQUIRE(bytes.has_value());
+        return *bytes;
+    };
+    run_step(stack, "click:250,258");  // human 1 ends his turn, then human 0
+    REQUIRE(shown() == "galaxy-map");
+    run_step(stack, "click:576,455");
+    run_step(stack, "click:250,222");
+    REQUIRE(shown() == "galaxy-map");
+    const save::Bytes before = game();
+    run_step(stack, "click:576,455");
+    REQUIRE(shown() == "hand-over");
+    run_step(stack, "click:320,300");
+    REQUIRE(shown() == "hand-over");  // human 1 sits there: the console calls human 0 back to his map
+    run_step(stack, "click:320,300");
+    CHECK(shown() == "galaxy-map");
+    CHECK(session.viewer == 0);
+    CHECK_FALSE(session.turn);
+    CHECK(session.data_notice.find(kDialog) != std::string::npos);
+    CHECK(save_test::differences(game(), before, {}) == "");
+    // The file is back: the same button asks for the target now.
+    session.data_notice.clear();
+    fs::copy_file(source / kDialog, data / kDialog);
+    run_step(stack, "click:576,455");
+    REQUIRE(shown() == "hand-over");
+    run_step(stack, "click:320,300");
+    CHECK(shown() == "battle-target");
+    CHECK(session.data_notice.empty());
 }

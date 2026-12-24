@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A turn, an order or a new game never goes on without a file of the game data (#541): an error names the file, the
+// game stays as it was, and the next try works when the file is back. Made-up data; the [data] test takes files away
+// from a copy of the player's own (MOO2_LBX_DIR), below local/tmp of this checkout.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../../src/app/src/game_inputs.hpp"
+#include "../../src/app/src/turn_run.hpp"
+#include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::shared_ptr<const content::GameRules> game_rules() {
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    return std::make_shared<const content::GameRules>(std::move(*rules));
+}
+
+// The game of a session as bytes.
+save::Bytes bytes_of_game(const app::Session& s) {
+    auto bytes = save::serialize_save(*s.save, "state");
+    REQUIRE(bytes.has_value());
+    return *bytes;
+}
+
+// A file taken out of the folder for as long as this lives.
+class Hidden {
+public:
+    explicit Hidden(fs::path file) : file_(std::move(file)), away_(file_.string() + ".away") {
+        fs::rename(file_, away_);
+    }
+    ~Hidden() { back(); }
+    Hidden(const Hidden&) = delete;
+    Hidden& operator=(const Hidden&) = delete;
+    Hidden(Hidden&&) = delete;
+    Hidden& operator=(Hidden&&) = delete;
+    void back() {
+        std::error_code ec;
+        if (fs::exists(away_, ec)) {
+            fs::rename(away_, file_, ec);
+        }
+    }
+
+private:
+    fs::path file_, away_;
+};
+
+// A made-up game with its data folder.
+struct Game {
+    app::Options options;
+    fs::path data;
+    app::Session session;
+};
+
+void setup(Game& g, const std::string& name) {
+    g.data = test::make_galaxy_data(name);
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.raw[save::kGameModeOffset] = 0;
+    parsed->header.raw[save::kDifficultyOffset] = 2;
+    parsed->header.stardate_x10 = 35001;
+    parsed->header.raw[save::kStardateHighOffset] = 0;
+    parsed->header.raw[save::kStardateHighOffset + 1] = 0;
+    REQUIRE(save::write_original_save_file(g.data / "SAVE1.GAM", *parsed).has_value());
+    g.options.load = (g.data / "SAVE1.GAM").string();
+    g.options.data_dir = g.data.string();
+    g.session.rules = game_rules();
+    g.session.game_mode = save::SidecarMode::classic;
+}
+
+// Loads the game.
+void load(Game& g) {
+    const auto map = app::open_galaxy_map(g.options, g.session);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map);
+    g.session.finish_edition_check(false);  // it reads the files that are taken away
+}
+
+// Opens the data folder anew: nothing of it is in memory.
+void open_again(Game& g) {
+    g.session.assets.reset();
+    g.session.files = std::make_unique<content::DataFiles>(g.data);
+    app::open_assets(g.session);
+}
+
+}  // namespace
+
+TEST_CASE("app: the file an error names (#541)", "[app][turn]") {
+    CHECK(app::data_file_of("archive 'TECHNAME.LBX' is not in the data folder 'C:/a.b/c'") == "TECHNAME.LBX");
+    CHECK(app::data_file_of("C:/games/data/shipname.lbx: cannot open the file for reading") == "SHIPNAME.LBX");
+    CHECK(app::data_file_of("C:\\data\\Rstring0.lbx:0: too short") == "RSTRING0.LBX");
+    CHECK(app::data_file_of("C:/X.LBX.d/STARBG.LBX: x") == "STARBG.LBX");
+    CHECK(app::data_file_of("colony slot 0: owner 200").empty());
+    CHECK(app::data_file_of(".LBX").empty());
+    CHECK(app::data_file_of("").empty());
+}
+
+TEST_CASE("app: a turn does not run without a file it reads, and runs when it is back (#541)", "[app][turn]") {
+    Game whole;
+    setup(whole, "openmoo2-safe-turn-whole");
+    load(whole);
+    REQUIRE(app::end_turn(whole.session).empty());
+    const save::Bytes expected = bytes_of_game(whole.session);
+
+    Game g;
+    setup(g, "openmoo2-safe-turn");
+    for (const bool gone_at_start : {false, true}) {
+        for (const std::string& name : test::turn_files()) {
+            INFO(name << (gone_at_start ? " missing when the folder is opened" : " taken away later"));
+            g.session = app::Session{};
+            g.session.rules = whole.session.rules;
+            g.session.game_mode = save::SidecarMode::classic;
+            load(g);
+            std::unique_ptr<Hidden> away;
+            if (gone_at_start) {
+                away = std::make_unique<Hidden>(g.data / name);
+                open_again(g);
+            } else {
+                open_again(g);
+                away = std::make_unique<Hidden>(g.data / name);
+            }
+            const auto before = g.session.save;
+            const save::Bytes bytes = bytes_of_game(g.session);
+            const std::string error = app::end_turn(g.session);
+            INFO(error);
+            CHECK(app::data_file_of(error) == name);
+            CHECK(g.session.save == before);
+            CHECK((bytes_of_game(g.session) == bytes));
+            CHECK(g.session.pending_reports.empty());
+            // The button: no other map, and the notice in the player's language.
+            for (const Language language : {Language::english, Language::german}) {
+                g.session.language = language;
+                const ui::Transition t = app::turn_button(g.session, "game");
+                CHECK(t.kind == ui::Transition::Kind::stay);
+                CHECK(g.session.save == before);
+                CHECK(g.session.data_notice.find(name) != std::string::npos);
+                CHECK(g.session.data_notice.starts_with(language == Language::german ? "Der Spielzug" : "The turn"));
+                g.session.data_notice.clear();
+            }
+            away->back();
+            const std::string again = app::end_turn(g.session);
+            INFO(again);
+            CHECK(again.empty());
+            CHECK((bytes_of_game(g.session) == expected));
+        }
+    }
+}
+
+TEST_CASE("app: an order is not carried out without the names it may write (#541)", "[app][commands]") {
+    Game g;
+    setup(g, "openmoo2-safe-order");
+    load(g);
+    const auto order = sim::Command{.player = g.session.viewer, .order = sim::NameStar{.star = 0, .name = "NEW"}};
+    for (const std::string name : {"TECHNAME.LBX", "KENTEXT1.LBX", "ESTRINGS.LBX"}) {
+        INFO(name);
+        open_again(g);
+        const Hidden away(g.data / name);
+        const auto before = g.session.save;
+        const sim::CommandResult r = app::issue_command(g.session, order);
+        CHECK_FALSE(r.ok());
+        CHECK(app::data_file_of(r.message) == name);
+        CHECK(g.session.save == before);
+        CHECK(g.session.data_notice.find(name) != std::string::npos);
+        g.session.data_notice.clear();
+    }
+    // With the files the answer is the rules' own.
+    CHECK(app::data_file_of(app::issue_command(g.session, order).message).empty());
+    CHECK(g.session.data_notice.empty());
+}
+
+TEST_CASE("app: data of an edition without the later text files still play (#541)", "[app][turn]") {
+    Game g;
+    setup(g, "openmoo2-safe-turn-old");
+    load(g);
+    for (const char* name : {"ESTRINGS.LBX", "KENTEXT1.LBX", "JIMTEXT2.LBX", "RSTRING0.LBX", "HESTRNGS.LBX"}) {
+        fs::remove(g.data / name);
+    }
+    open_again(g);
+    const std::string error = app::end_turn(g.session);
+    INFO(error);
+    CHECK(error.empty());
+}
+
+TEST_CASE("app: a window that needs a missing file waits for TURN (#541)", "[app][reports]") {
+    Game g;
+    setup(g, "openmoo2-safe-window");
+    load(g);
+    CHECK_FALSE(app::hold_question(g.session, "no field is left"));
+    CHECK_FALSE(g.session.windows_held);
+    CHECK(app::hold_question(g.session, "archive 'SCIENCE.LBX' is not in the data folder"));
+    CHECK(g.session.windows_held);
+    CHECK(g.session.data_notice.find("SCIENCE.LBX") != std::string::npos);
+    auto map = app::build_galaxy_map(g.session, "game");
+    REQUIRE(map);
+    auto& galaxy = dynamic_cast<ui::GalaxyMapScreen&>(**map);
+    const auto before = g.session.save;
+    // TURN asks for the window again and does not end the turn.
+    CHECK(galaxy.press_turn().kind == ui::Transition::Kind::stay);
+    CHECK_FALSE(g.session.windows_held);
+    CHECK(galaxy.has_start_prompt());
+    CHECK(g.session.save == before);
+}
+
+namespace {
+
+// What a new game and its first turns come to with the data as they are: the error, or the game's bytes.
+struct Outcome {
+    std::string error{};
+    save::Bytes bytes{};
+};
+Outcome play(const fs::path& data, const std::shared_ptr<const content::GameRules>& rules) {
+    app::Options options;
+    options.seed = 4711;
+    app::Session s;
+    s.rules = rules;
+    s.files = std::make_unique<content::DataFiles>(data);
+    app::open_assets(s);
+    const sim::NewGameSettings settings;
+    auto map = app::start_new_game(options, s, settings, app::NewGameChoices{0, "RULER", 0, std::nullopt});
+    if (!map) {
+        return {.error = map.error()};
+    }
+    for (int turn = 0; turn < 3; ++turn) {
+        if (std::string error = app::end_turn(s); !error.empty()) {
+            return {.error = std::move(error)};
+        }
+    }
+    return {.bytes = bytes_of_game(s)};
+}
+
+}  // namespace
+
+// Every archive of the data in turn, not only the ones the program is known to read: without it a new game and its
+// first turns are an error that names it, or the game is the same byte by byte.
+TEST_CASE("app: no missing file of the player's data changes the game (#541)", "[app][turn][data]") {
+    const std::string source = content::environment_variable("MOO2_LBX_DIR");
+    if (source.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path data = test::unique_root("safe-turn-data", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(data);
+    constexpr std::uintmax_t kLargest = 8U << 20U;  // videos, music and the rooms of the audiences stay out
+    std::vector<std::string> names;
+    for (const auto& file : fs::directory_iterator(content::from_utf8(source))) {
+        std::string name = content::to_upper_ascii(content::to_utf8(file.path().filename()));
+        if (file.is_regular_file() && name.ends_with(".LBX") && file.file_size() <= kLargest) {
+            fs::copy_file(file.path(), data / name);
+            names.push_back(std::move(name));
+        }
+    }
+    REQUIRE(names.size() > 100);
+    const auto rules = game_rules();
+    const Outcome whole = play(data, rules);
+    INFO(whole.error);
+    REQUIRE(whole.error.empty());
+    int needed = 0;
+    for (const std::string& name : names) {
+        INFO(name);
+        const Hidden away(data / name);
+        const Outcome without = play(data, rules);
+        INFO(without.error);
+        if (without.error.empty()) {
+            CHECK((without.bytes == whole.bytes));
+        } else {
+            CHECK(app::data_file_of(without.error) == name);
+            ++needed;
+        }
+    }
+    CHECK(needed >= 12);
+}

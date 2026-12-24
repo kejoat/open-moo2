@@ -10,6 +10,8 @@
 //   star class c, size+step i: (7 - (i % 3) * 2)-wide square of colour 100 + 6c + i
 //   black hole step s: 9x9 square of colour 200 + s
 //   HESTRNGS.LBX: 393 strings; 225 "%d turn", 226 "%d turns", 387 "pending", 392 "no target", the others "x"
+//   what a turn reads (#541), without words: ESTRINGS, RSTRING0, KENTEXT1, JIMTEXT2, EVENTMSE, TECHNAME, SHIPNAME,
+//   RACESTUF, CMBTSFX and SPHERSFX (explosions of width 7 and 1 frame)
 //   fleet icon entry e (205..264): square of side 3 + e % 5, colour 20 + (e - 205)
 #include <filesystem>
 #include <fstream>
@@ -17,6 +19,7 @@
 #include <vector>
 
 #include "../formats/gfx_builder.hpp"
+#include "../formats/text_builder.hpp"
 #include "../test_tmp.hpp"
 
 namespace openmoo2::test {
@@ -28,8 +31,8 @@ inline void write_galaxy_file(const std::filesystem::path& path, const formats::
               static_cast<std::streamsize>(bytes.size()));
 }
 
-// A HESTRNGS.LBX with the given strings.
-inline void write_h_strings(const std::filesystem::path& dir, const std::vector<std::string>& strings) {
+// The entry of a string table with the given strings.
+inline formats::Bytes string_table(const std::vector<std::string>& strings) {
     formats::Bytes payload;
     for (const std::string& s : strings) {
         payload.insert(payload.end(), s.begin(), s.end());
@@ -38,7 +41,44 @@ inline void write_h_strings(const std::filesystem::path& dir, const std::vector<
     formats::Bytes entry{1, 0, static_cast<std::uint8_t>(payload.size() & 0xFF),
                          static_cast<std::uint8_t>(payload.size() >> 8)};
     entry.insert(entry.end(), payload.begin(), payload.end());
-    write_galaxy_file(dir / "HESTRNGS.LBX", make_lbx({entry}));
+    return entry;
+}
+
+// A HESTRNGS.LBX with the given strings.
+inline void write_h_strings(const std::filesystem::path& dir, const std::vector<std::string>& strings) {
+    write_galaxy_file(dir / "HESTRNGS.LBX", make_lbx({string_table(strings)}));
+}
+
+// The archives a turn does not run without (src/app/src/game_inputs.cpp): tables of the right size, all texts empty.
+inline const std::vector<std::string>& turn_files() {
+    static const std::vector<std::string> kNames{"TECHNAME.LBX", "SHIPNAME.LBX", "KENTEXT1.LBX", "JIMTEXT2.LBX",
+                                                 "ESTRINGS.LBX", "RSTRING0.LBX", "EVENTMSE.LBX", "RACESTUF.LBX",
+                                                 "CMBTSFX.LBX",  "SPHERSFX.LBX"};
+    return kNames;
+}
+inline void write_turn_files(const std::filesystem::path& dir) {
+    const Bytes strings = string_table([] {
+        std::vector<std::string> empty(700);
+        empty.emplace_back("x");  // the last one shows how many there are
+        return empty;
+    }());
+    write_galaxy_file(dir / "ESTRINGS.LBX", make_lbx({strings}));
+    write_galaxy_file(dir / "RSTRING0.LBX", make_lbx({strings}));
+    write_galaxy_file(dir / "TECHNAME.LBX", make_lbx({[] {
+                          Bytes names(600, 0);
+                          names.push_back('x');
+                          names.push_back(0);
+                          return names;
+                      }()}));
+    write_galaxy_file(dir / "SHIPNAME.LBX", make_lbx({make_table(672, 16, "")}));
+    const Bytes message = make_table(1, 200, "");
+    write_galaxy_file(dir / "KENTEXT1.LBX", make_lbx(std::vector<Bytes>(30, message)));
+    write_galaxy_file(dir / "JIMTEXT2.LBX", make_lbx(std::vector<Bytes>(30, message)));
+    write_galaxy_file(dir / "EVENTMSE.LBX", make_lbx({message}));
+    write_galaxy_file(dir / "RACESTUF.LBX", make_lbx(std::vector<Bytes>(7, Bytes(64, 0))));
+    const Bytes explosion = make_picture(7, 1, {RleFrame(0).done()});
+    write_galaxy_file(dir / "CMBTSFX.LBX", make_lbx(std::vector<Bytes>(0x35, explosion)));
+    write_galaxy_file(dir / "SPHERSFX.LBX", make_lbx({explosion, explosion}));
 }
 
 // The strings the map itself reads: the words of the right panel's values.
@@ -127,6 +167,7 @@ inline std::filesystem::path make_galaxy_data(const std::string& name) {
         }
     }
     write_galaxy_file(dir / "STARBG.LBX", make_lbx(starbg));
+    write_turn_files(dir);
     return dir;
 }
 

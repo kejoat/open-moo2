@@ -99,13 +99,14 @@ TEST_CASE("session: the leaders of a loaded game have the titles of the data's l
     CHECK(s.save->star_gap[5 * kRecord] == 'X');
     CHECK(s.save->star_gap[5 * kRecord + kTitle + 8] == 'E');
     CHECK(static_cast<int>(s.save->star_gap[5 * kRecord + 0x23]) == 7);
-    // A new game takes the whole record of that file, the kind included; a language without its file the general one.
+    // A new game takes the whole record of that file, the kind included; a language without its file is an error that
+    // names it, not the English records in its place (#541).
     const auto german = content::load_leader_pool(*s.files, 1);
     const auto french = content::load_leader_pool(*s.files, 2);
     REQUIRE(german);
-    REQUIRE(french);
+    REQUIRE_FALSE(french);
     CHECK(static_cast<int>((*german)[5][0x23]) == 0);
-    CHECK(static_cast<int>((*french)[5][0x23]) == 1);
+    CHECK(french.error().find("HERODATF.LBX") != std::string::npos);
 }
 
 TEST_CASE("session: errors name the save or the data folder", "[app][galaxy]") {
