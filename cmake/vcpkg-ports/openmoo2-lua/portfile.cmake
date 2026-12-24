@@ -12,7 +12,8 @@
 #   lvm-keys-and-chains   tables and functions cannot be keys (order by address); chains of metatables end after 100 and
 #                         report every step
 #   ltable-next-rehash    next() reports every place it looks at, a table that is built anew reports its size
-#   lobject-number-text   numbers from texts and texts from numbers have a price
+#   lobject-number-text   numbers from texts and texts from numbers have a price; a text of more than 500 letters is no
+#                         number, because some C libraries read only its first 768 digits
 #   ltm-varargs           copying "..." and the parameters before it reports the number of values
 #   ltablib-sort-steps    table.sort reports every comparison
 #   ltable-chains, lstring-chains   keys and texts made to have the same hash: chains report every eight steps; '#' of a
