@@ -84,7 +84,7 @@ For candidate C (the other candidate O) and voter V the score is a signed 16-bit
 * V has treaty state >= 4 (war) with C: **-1** (never); treaty 2 (alliance): **200** (always);
 * otherwise: attitude of V about C (+0x617) + reputation (+0x6D7) + 2 x opinion (+0x7EE) - 20 x the s16 at +0x827 for C;
   +100 when V is at war (state >= 4) with O; +40 when C owns the Orion planet's colony (`orion_owner` 0x78398: first normal planet at star 0 with
-  a colony); +40 when C has the race pick +0x8B3, -100 with the pick +0x8B2; +30 when C's government is 3; +50 when V voted for C at the last
+  people); +40 when C has the race pick +0x8B3, -100 with the pick +0x8B2; +30 when C knows technology #200 (byte +0x1DF = 3); +50 when V voted for C at the last
   meeting (+0xE71); +50 for a non-aggression pact (treaty 1); +25 for a trade treaty; +25 for a research treaty;
 * when C is the human and the difficulty is above 2: score = score x 6 / (difficulty + 6) (integer division);
 * the voter backs C when a draw `rnd(200)` (1..200) is <= the score.

@@ -51,7 +51,8 @@ empire. Names are ours; offsets are record offsets and the arrays are indexed by
 | +0x897 | u8 | `pending` | 0xFF none; **0 = declare war, 1 = make peace, 2 = cancel the pact** at the next turn end |
 
 Other fields of the record that the diplomacy code reads: `eliminated` +0x24, `race` +0x25, **`personality` +0x27 (0..5)**, `control` +0x28
-(100 = human), population +0xA6, food balance +0xB0, upkeep stat +0xB4 (s32), government +0x1DF, race picks +0x8B2 / +0x8B3 / +0x8B8 (the
+(100 = human), population +0xA6, food balance +0xB0, upkeep stat +0xB4 (s32), **technology #200** +0x1DF (3 = known; the technology states begin at +0x117. Called
+"government" here until 2026-12-24, #927; the government is +0x89F and plays no part in these sums), and of the race +0x8B2 / +0x8B3 / +0x8B8 (the
 picks that make an empire easier to deal with: +0x8B3 doubles good and halves bad events, see 2.1 and 5.1).
 Globals: stardate x10 (0x18AFD8), difficulty (0x191CB0: 0 Tutor .. 4 Impossible), a mode word 0x1920E2 (3 = every pair at total war),
 the player count (0x191998).
@@ -108,7 +109,7 @@ by the step towards `attitude_target` without passing it, clamp. In a war (`trea
 (d) `att[i][j] = att[j][i]` (the higher index's view wins), diagonal 0; two countdowns tick; mode 3 sets every pair to total war and -100.
 
 **3.2 Pressure on humans (`pressure_on_humans`, 277CF, difficulty 3 and 4 only).** For every human a sum over its contacts: 100 per
-non-aggression pact, 200 per alliance, 50 per trade treaty, 50 per research treaty (x 2/3 with the government value 3; halved at difficulty 3).
+non-aggression pact, 200 per alliance, 50 per trade treaty, 50 per research treaty (x 2/3 when the human knows technology #200; halved at difficulty 3).
 Every AI that has contact but **no** treaty of any kind with that human, and is not personality 5, likes it `sum / 100` less per turn (plus 1 with
 chance `sum % 100` percent). Meaning: at the high levels a human who signs many treaties is disliked by all uninvolved AIs.
 
@@ -141,7 +142,7 @@ chance `sum % 100` percent). Meaning: at the high levels a human who signs many 
 s = reputation[a][b] + attitude[a][b] + opinion[a][b]  (+ opinion again for personality 4)
 bias = temper_relation[personality value]   # table in docs/re/rule-tables.md; -70 for the "provoked" value 6
 score = rnd(100) + s - (hardness - bias) + relation[comp][a][b]
-score += +50 if b has the race pick +0x8B3, else -50 if it has +0x8B2;  +25 for pick +0x8B8;  +30 for government 3;  + b's best officer diplomacy value
+score += +50 if b has the race pick +0x8B3, else -50 if it has +0x8B2;  +25 for pick +0x8B8;  +30 when b knows technology #200;  + the diplomacy bonus of b's best officer
 class: score < -75 -> 0 (flat refusal), < -50 -> 2 (refusal), < 0 -> 1 (reluctant), else 3 (accepts)
 ```
 
@@ -284,14 +285,14 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
   e > 10: an offer from the AI at level (e - 10) / 5 + 2 (0x54 and queued, else 0x53); otherwise 0x53. The counter is reset in all three cases.
 - **Wishes `ai_wish` (0x501CA)**, from the message chooser when nothing else was chosen, not at war: first the **gate** (0x2736E): score
   10 - relation0 / 20 - reputation / 20 + attitude / 20 - officer / 15 + 3 x (+0x827) + 4 x difficulty - personality bias / 5, minus 4 / 8 when the other side
-  has a pact / an alliance with the AI, minus 5 for the other's government 3, clamped to 0..40; the wish is voiced when rnd(100) <= (+0x817 wish pressure) /
+  has a pact / an alliance with the AI, minus 5 when the other knows technology #200, clamped to 0..40; the wish is voiced when rnd(100) <= (+0x817 wish pressure) /
   (score^2 / 50 + 1). Then three draws of rnd(20), each can set the wish, the last one stays: 1..5 tech swap offer, 6..9 alliance request (only without any treaty),
   10..12 trade (attitude >= 0, none yet), 13..15 research treaty (attitude >= 0, none yet), 16..18 upgrade of a non-aggression pact, 19..20 (not allied, 1 in 3,
   attitude >= 0) a wish that has no handler. Outcomes: the alliance request (message 0x61) and the pact upgrade (0x62) come when rnd(500 - 50 x difficulty + 2 x
   bias) (350 for the pact) is at least the strength ratio; trade (0x63) and research treaty (0x64) when ratio + 1 + 50 x difficulty - 2 x bias (16 bit, minus 25 with a
   pact, 50 with an alliance) is at most rnd(300) (ratio = upkeep of the AI x 100 / (the other's upkeep + 1), resp. the same with the empire scores); the tech swap
   offer (`gift_tech`, 0x2720F, message 0x65): the AI picks one of the better half of the techs the other knows (value x 2, one draw), asks value x willingness / 100
-  (0x26FBA: a draw 1..150 + reputation - 25 x difficulty + 50 (pick +0x8B3) + 50 (government 3) + bias; positive: +100, negative: 10000 / (100 - v)) and only
+  (0x26FBA: a draw 1..150 + reputation - 25 x difficulty + 50 (pick +0x8B3) + 50 (technology #200) + bias; positive: +100, negative: 10000 / (100 - v)) and only
   offers when it has a tech that the other values at most at that price (price in +0x78F, tech in +0x7AF). A trade wish that fails tries an offer about a third
   empire (message 0x7D, BC word / tech byte / third empire in +0x7CC / +0x7DC / +0x7E4): candidates are met by both, not at war with the other, disliked
   (attitude <= -50), with the AI's war counter against them >= 20 and a positive +0x6EF value larger than theirs; the original then divides the +0x6EF values of the record
@@ -323,7 +324,7 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   personality 1 with a stored war memory (+0x857 >= 200, target +0x837 set, strength ratio >= 100): -memory / 20, byte +0x7EE x 3 / 5, -ratio / 40 for a human that is far
   stronger (ratio >= 300 or no population; not personality 5), -10 when the AI is the largest of at most two AIs (or the only one), a turn-statistics comparison from turn 100
   (the human's growth over the last 40 turns above the AI's: -(difference) / 2), +10 / +20 for a non-aggression pact / alliance, a personality column (data 0x179080: -10 -5
-  -3 0 20 20 -10), +5 / +10 for the human's government 3 / race pick +0x8B3, the human's best officer, +15, minus difficulty. The chance to speak is `counter / sqrt(s^3 + 5)`
+  -3 0 20 20 -10), +5 / +10 for the human's technology #200 / race pick +0x8B3, the human's best officer, +15, minus difficulty. The chance to speak is `counter / sqrt(s^3 + 5)`
   (s >= 0; counter +0x88F = turns since the last exchange) or `counter x -s` (16 bit), 0 with a treaty and personality value 4; a level is drawn (rnd(3) + ratio / 40 - 1, at least 1)
   and checked with the offer assembly (all four parts allowed, treaty flag 1; level 0 when it builds nothing). Returns 0 when `rnd(100)` exceeds the chance or the counter is below 10; with
   `rnd(16)` + difficulty < 16, level > 0 and the score not at the -150 floor: kind 4 (the AI has the largest population, mode word 1, level > 3, rnd(4) <= 3), else (0 when either side has
