@@ -10,7 +10,7 @@ Der Remake-Modus kann dasselbe mit Formen, Buchstaben und Strichen zeigen. **Cla
 hat nichts davon.
 
 :::note[Entwicklungsstand]
-Von OpenMOO2 gibt es noch keine Version zum Herunterladen (Stand 2026-12-23). Diese Seite beschreibt den aktuellen
+Von OpenMOO2 gibt es noch keine Version zum Herunterladen (Stand 2026-12-24). Diese Seite beschreibt den aktuellen
 Entwicklungsstand.
 :::
 
