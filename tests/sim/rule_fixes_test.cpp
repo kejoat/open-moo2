@@ -81,6 +81,8 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK(with({"fix.diplomacy.surrender_technologies"})->endgame.fix_surrender_technologies);
     CHECK_FALSE(none->economy.fix_scrap_count);
     CHECK(with({"fix.economy.scrap_count"})->economy.fix_scrap_count);
+    CHECK_FALSE(none->small.fix_lone_repeat);
+    CHECK(with({"fix.ui.lone_repeat"})->small.fix_lone_repeat);
     CHECK_FALSE(none->small.fix_bought_item_locked);
     CHECK(with({"fix.colony.bought_item_locked"})->small.fix_bought_item_locked);
     CHECK_FALSE(with({"fix.economy.job_memory"})->small.fix_economy_step_first);

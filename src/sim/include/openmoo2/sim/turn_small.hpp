@@ -82,6 +82,9 @@ struct TurnSmallRules {
     bool refit_price_shown = false;
     // fix.design.refit_condition: REFIT needs what a small warship needs, not a second field (#782).
     bool fix_refit_condition = false;
+    // fix.ui.lone_repeat: NO to a special colonist with REPEAT BUILD on adds no marker to the queue
+    // (#878).
+    bool fix_lone_repeat = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

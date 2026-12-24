@@ -39,6 +39,7 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       colony_(view.colony),
       bought_(view.bought),
       whole_moves_(view.whole_moves),
+      lone_repeat_(view.lone_repeat),
       repeat_locked_(view.repeat_locked),
       free_ship_records_(view.free_ship_records),
       committed_ships_(0) {
@@ -401,10 +402,11 @@ void BuildQueueEditor::decline_add() {
     }
     repeat_mode_ = false;
     const int slot = first_empty();
-    // The original puts the marker behind anything; only behind an item it means something.
-    if (slot > 0 && !marker_code(queue_[static_cast<std::size_t>(slot - 1)])) {
+    if (lone_repeat_ && slot >= 0) {
         queue_[static_cast<std::size_t>(slot)] = sim::kQueueRepeat;
     }
+    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: NO with REPEAT BUILD on, marker {}", colony_,
+                       lone_repeat_ ? slot : -1);
 }
 
 // The order OK sends.

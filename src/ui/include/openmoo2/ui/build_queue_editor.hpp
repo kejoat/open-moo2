@@ -64,8 +64,8 @@ public:
     void drop_pick() noexcept { picked_ = -1; }
     // The designs changed while the queue is edited: what the ship list offers now.
     void set_ships(const std::vector<sim::BuildListEntry>& ships) { ships_ = ships; }
-    // NO at the question of a special pop: nothing is added, but what the click would have ended ends (the picked slot
-    // is put down; repeat mode still adds its marker, the original's behaviour).
+    // NO at the question of a special pop: the item is not added, but what the click would have ended ends: the picked
+    // slot is put down, and in 1.31 repeat mode still adds its marker, whatever stands before it (0xB1715).
     void decline_add();
     // A refit the popups chose: its item goes into the queue like any other (repeat mode applies). The order goes with
     // the command even when the item is taken out again: the ship is lost then.
@@ -116,6 +116,7 @@ private:
     std::uint16_t colony_ = 0;
     std::uint16_t bought_ = 0;
     bool whole_moves_ = true;
+    bool lone_repeat_ = true;     // that marker is added (fix.ui.lone_repeat off)
     bool repeat_locked_ = false;  // the marker in slot 1 belongs to the bought item and stays
     int free_ship_records_ = 0;
     int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens

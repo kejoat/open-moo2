@@ -369,6 +369,7 @@ it. *Played* = the state stands in a save of a whole game recorded in the origin
 | ID | Where | Original does | Mark |
 |---|---|---|---|
 | R103 | research box (U9) | **refuted** as a gain: the box writes 1 or 2 too much into the colony, the whole turn gives the same points with and without looks | verified; `fix.popup.colony_numbers` |
+| R10 | build screen, NO to a special colonist with REPEAT BUILD on (0xB1715) | the repeat marker is added alone, also as the first line; with items behind it the colony screen then waits for a key at every picture and the game stands still | verified, live; `fix.ui.lone_repeat` |
 | R105 | build screen, key B (0xB2542) | a line picked before the purchase stays picked, so a click in the lists puts the new item before the bought one, which gives it the bought production | verified, live; `fix.colony.bought_item_locked` |
 | R107 | last item of a list (B4) | the surplus is kept as progress and the whole production of the turn is paid as trade goods too; `fix.turn.economy_step_first` | verified |
 | R109 | who may settle (0xE6170) | only the kind of the first ship met (highest record) is noted: a colony ship hides an outpost ship when only bodies for outposts are free, an outpost ship hides a colony ship when only an own outpost is left | verified, live, played; `fix.fleets.settlers_together` |
