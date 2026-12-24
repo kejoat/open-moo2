@@ -15,9 +15,8 @@ namespace {
 // The frame of the settings dialog, so both pages look alike.
 // Places in the panel and text colours.
 constexpr MetalPanel kPanel{{127, 22}, {106, 58}};
-constexpr std::int32_t kNameLeft = 30;
-constexpr std::array<std::int32_t, 2> kCellLeft{196, 270};
-constexpr std::int32_t kCellWidth = 70;
+constexpr std::array<std::int32_t, 2> kCellLeft{184, 264};
+constexpr std::int32_t kCellWidth = 80;
 constexpr std::int32_t kScrollLeft = 344;
 constexpr std::int32_t kTextDown = 4;
 constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kKeyPageLines) * kMetalRowPitch + 4;
@@ -43,6 +42,15 @@ render::Rect key_page_line_rect(std::size_t visible_line) noexcept {
 render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noexcept {
     const render::Rect line = key_page_line_rect(visible_line);
     return {kPanel.at.x + kCellLeft[std::min<std::size_t>(slot, 1)], line.y, kCellWidth, line.h};
+}
+
+std::string key_cell_text(const KeyChord& chord, Language language) {
+    std::string text = shown_key(chord, language);
+    constexpr std::string_view kLong = "Umschalt";
+    if (text.starts_with(kLong)) {
+        text.replace(0, kLong.size(), "Umsch");
+    }
+    return text;
 }
 
 // The page of the key bindings; `handler` gets every change.
@@ -274,11 +282,11 @@ void KeyPageScreen::draw(Surface& surface) {
         const std::size_t i = scroller_.first() + v;
         const KeyAction& action = kKeyActions[i];
         const render::Rect r = key_page_line_rect(v);
-        painter.text(kLabel, {kPanel.at.x + kNameLeft, r.y + kTextDown}, de ? action.german : action.english);
+        painter.text(kLabel, {kPanel.at.x + kKeyPageNameLeft, r.y + kTextDown}, de ? action.german : action.english);
         for (std::size_t slot = 0; slot < 2; ++slot) {
             const std::pair cell{i, slot};
             const bool twice = !key_conflicts(bindings_, i, slot).empty();
-            std::string text = waiting_ == cell ? "?" : shown_key(bindings_.keys[i][slot], language_);
+            std::string text = waiting_ == cell ? "?" : key_cell_text(bindings_.keys[i][slot], language_);
             if (twice) {
                 text += " !";  // a sign, not only the colour
             }

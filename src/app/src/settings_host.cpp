@@ -212,10 +212,6 @@ void install_settings_pages(Session& session, const SettingsHost& host, GameMenu
         return;
     }
     session.settings_page = [&session, &host](ui::SettingsPage page) {
-        if (!host.shown.expired()) {
-            OPENMOO2_LOG_DEBUG("app", "settings: a page is open already");
-            return ui::Transition::stay();
-        }
         return opened(open_settings_page(session, host, page));
     };
     menu.remake_settings = [&session] { return opened(open_settings_menu(session)); };
@@ -261,15 +257,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
     if (host.display != nullptr) {
         display = std::make_shared<DisplayRows>(*host.display, host.start_is_set, host.display_chosen);
     }
-    const auto alive = std::make_shared<int>(0);  // lives in the handler of the page
-    host.shown = alive;
     auto screen = std::make_unique<ui::SettingsScreen>(
-        std::move(*art), std::move(shown),
-        [&host, alive](const ComfortSettings& values, bool final) {
-            if (host.changed) {
-                host.changed(values, final);
-            }
-        },
+        std::move(*art), std::move(shown), host.changed,
         ui::SettingsList{.title = ui::settings_page_info(page).title,
                          .rows = ui::page_rows(page, all_setting_rows(session, host, display.get()))});
     screen->set_lock([&session](const ui::SettingRow& row) { return setting_lock(session, row); });

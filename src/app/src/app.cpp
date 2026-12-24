@@ -126,7 +126,6 @@
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
-#include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -4639,7 +4638,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     };
     // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
+    bool settings_unsaved = false;
     const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
+        settings_unsaved = !final;
         // --language is never written back, unless the player picks a language on the screen itself (#194).
         const bool picked = values.language != session.language;
         const Language file_language = picked ? values.language : stored.language;
@@ -4725,8 +4726,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     install_settings_pages(session, settings_host, menu_host, classic_mode);
     // F10: the way to the pages over whatever is open.
     const auto open_settings = [&]() {
-        if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
-            !settings_host.shown.expired() || stack.top()->name() == "help-box" || stack.top()->name() == "video") {
+        // Not over a page that is open further down (its rules, its keys): that one still holds the older values.
+        if (classic_mode || stack.fading() || stack.empty() || stack.has("settings") ||
+            stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
         const auto page = ui::settings_page_named(options.settings_page);
@@ -5084,6 +5086,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     }
     window.on_session_end({});  // nothing is left to save
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
+    if (settings_unsaved) {
+        store_settings();  // the window was closed with a page of the settings open
+    }
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
     if (!options.snap.empty() && !snapshot(options.snap)) {
