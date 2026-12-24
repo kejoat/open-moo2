@@ -494,6 +494,52 @@ TEST_CASE("ruler name: typing, backspace, the width limit and accept", "[ui][new
     CHECK(accepted.back() == "A B");
 }
 
+namespace {
+
+// Art of the home star's box: a font of 8 columns a letter, ACCEPT and its pressed picture.
+std::shared_ptr<const ui::HomePromptArt> prompt_art() {
+    auto art = std::make_shared<ui::HomePromptArt>();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(8);
+    art->fonts = fonts;
+    art->dialog = block(288, 151);
+    art->accept = block(98, 28);
+    art->accept_held = block(98, 28, 1);
+    art->dialog_palette = formats::PalettePart{.start = 0, .colours = {{0, 0, 0}, {63, 63, 63}}};
+    return art;
+}
+
+}  // namespace
+
+TEST_CASE("home star prompt: ACCEPT is lit while it is held, and let go beside it takes nothing (#954)",
+          "[ui][newgame]") {
+    int taken = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::HomeStarPromptScreen>(prompt_art(), "Ab", [&](const std::string&) {
+        ++taken;
+        return ui::Transition::pop();
+    }));
+    const render::Point accept{ui::kHomePromptAcceptAt.x + 20, ui::kHomePromptAcceptAt.y + 10};
+    ui::Surface surface;
+    formats::Vga6Palette palette{};
+    palette[200] = {63, 63, 63};
+    surface.set_palette(palette);
+    const auto shown = [&] {
+        stack.draw(surface);
+        return static_cast<int>(surface.pixels().at(accept));
+    };
+    const int plain = shown();
+    stack.handle(click_down(accept));
+    CHECK(shown() == 200);  // the pressed picture, in the colours of the screen
+    stack.handle(mouse(ui::InputEvent::Type::mouse_move, {400, 400}));
+    CHECK(shown() == plain);
+    stack.handle(click_up({400, 400}));
+    CHECK(taken == 0);
+    stack.handle(click_down(accept));
+    stack.handle(click_up(accept));
+    CHECK(taken == 1);
+}
+
 TEST_CASE("home star prompt: an empty name and Escape close it without renaming (issue #181)", "[ui][newgame]") {
     auto art = std::make_shared<ui::HomePromptArt>();
     auto fonts = std::make_shared<render::FontSet>();
