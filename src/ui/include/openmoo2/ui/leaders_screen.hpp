@@ -151,6 +151,12 @@ struct LeadersState {
     std::int32_t flash_dir = 1;      // +1 or -1
     std::uint32_t system_frame = 0;  // the system display's planet rotation counter (the original's global counter)
     PopupHover system_hover{};       // the planet under the pointer and the bracket frame
+    // Classic: the original's first pass after another system was loaded has no planets yet; under a notice that pass
+    // stays, with the fleet icons, or on the ship page the grid, of what was shown before.
+    bool first_pass = false;
+    std::int16_t fleets_of = -1;      // the star whose fleet icons still stand in the system display, -1 the shown one
+    std::int32_t grid_of = -1;        // the fleet icon whose ships still stand in the grid, -1 the shown one
+    std::int32_t grid_first_row = 0;  // ... and its first row
     // The Remake's parts of a wide canvas (#469).
     std::int32_t first_post = 0;  // the first visible row of the list of posts
     ScrollBar post_bar{.track = kLeaderScrollBar.h};
@@ -272,8 +278,14 @@ public:
         art_->running->system = frame;
         state_.fleet_flash = frame;
     }
-    // Classic: an asteroid belt answers where the original looks for it, beside its picture (kLeadersBeltShift).
-    void set_original(bool on) noexcept { original_ = on; }
+    // Classic: a new system is drawn without its planets for one pass, and an asteroid belt answers where the original
+    // looks for it, beside its picture (kLeadersBeltShift).
+    void set_original(bool on) noexcept {
+        original_ = on;
+        state_.first_pass = on;  // the first picture after opening
+    }
+    // The pass after the first one of a new system: everything is drawn.
+    void end_first_pass() noexcept;
     // Shows the system of a star of the viewer (as a click on its marker does; for the pixel tests).
     void show_star(std::int16_t star) noexcept {
         state_.star = star;

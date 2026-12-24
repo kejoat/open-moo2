@@ -24,9 +24,12 @@ struct Cell {
     std::int32_t stop = 0;  // of a tab: where the next character goes
 };
 
-// Pen move of a character and the style's letter spacing.
-std::int32_t advance_of(const FontFace& face, std::int32_t hspace, char c) noexcept {
-    return c == kSoftHyphen ? 0 : face.advance[static_cast<std::uint8_t>(c)] + hspace;
+// The width of a character without the letter spacing (a style may set the blank's), and the pen move with it.
+std::int32_t glyph_of(const FontFace& face, std::optional<std::int32_t> blank, char c) noexcept {
+    return c == ' ' && blank ? *blank : face.advance[static_cast<std::uint8_t>(c)];
+}
+std::int32_t advance_of(const FontFace& face, std::int32_t hspace, std::optional<std::int32_t> blank, char c) noexcept {
+    return c == kSoftHyphen ? 0 : glyph_of(face, blank, c) + hspace;
 }
 
 std::int32_t hspace_of(const FontFace& face, const ParagraphStyle& style) noexcept {
@@ -61,6 +64,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
                                  std::int32_t width) {
     const FontFace& face = fonts.faces[std::min<std::size_t>(style.font, formats::kFontCount - 1)];
     const std::int32_t hsp = hspace_of(face, style);
+    const std::optional<std::int32_t> blank = style.space_width;
     ParagraphLayout out;
     out.style = style;
     out.width = width;
@@ -78,13 +82,13 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
         std::erase_if(left, [](const Cell& c) { return c.ch == kSoftHyphen; });
         ParagraphLine line;
         line.hyphenated = hyphenated;
-        line.runs = runs_of(left, false, [&](char ch) { return advance_of(face, hsp, ch); });
+        line.runs = runs_of(left, false, [&](char ch) { return advance_of(face, hsp, blank, ch); });
         std::int32_t w = 0;
         for (const Cell& c : right) {
-            w += advance_of(face, hsp, c.ch);
+            w += advance_of(face, hsp, blank, c.ch);
         }
         // The right edge of the last glyph is one pixel past the box (verified for font 2, spacing 2: 3 - spacing).
-        auto tail = runs_of(right, true, [&](char ch) { return advance_of(face, hsp, ch); });
+        auto tail = runs_of(right, true, [&](char ch) { return advance_of(face, hsp, blank, ch); });
         const std::int32_t start = width + 1 - (w - hsp);
         for (ParagraphRun& r : tail) {
             r.x += start;
@@ -134,7 +138,7 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             right.push_back({.ch = c, .set = set});
             continue;
         }
-        const std::int32_t glyph = face.advance[static_cast<std::uint8_t>(c)];
+        const std::int32_t glyph = glyph_of(face, blank, c);
         if (cur + glyph > width) {
             // Break at the last space of the line when there is one; a space that does not fit only ends the line.
             if (c == ' ') {
@@ -163,11 +167,11 @@ ParagraphLayout layout_paragraph(const FontSet& fonts, const ParagraphStyle& sty
             finish_line(hyphen);
             left = std::move(carry);
             for (const Cell& k : left) {
-                cur += advance_of(face, hsp, k.ch);
+                cur += advance_of(face, hsp, blank, k.ch);
             }
         }
         left.push_back({.ch = c, .set = set});
-        cur += advance_of(face, hsp, c);
+        cur += advance_of(face, hsp, blank, c);
     }
     if (!left.empty() || !right.empty() || out.lines.empty()) {
         finish_line();
@@ -186,7 +190,7 @@ ParagraphLayout fitted_paragraph(const FontSet& fonts, const ParagraphStyle& sty
         if (!line.runs.empty()) {
             std::int32_t end = line.runs.back().x - hsp;
             for (const char c : line.runs.back().text) {
-                end += advance_of(face, hsp, c);
+                end += advance_of(face, hsp, style.space_width, c);
             }
             widest = std::max(widest, end);
         }
@@ -195,18 +199,23 @@ ParagraphLayout fitted_paragraph(const FontSet& fonts, const ParagraphStyle& sty
 }
 
 ParagraphLayout squeeze_paragraph(const FontSet& fonts, const ParagraphStyle& style, std::string_view text,
-                                  std::int32_t width, std::int32_t max_height) {
-    // Tighter spacing, then smaller fonts, until the height fits.
+                                  std::int32_t width, std::int32_t max_height, bool narrow_blanks) {
+    // Narrower blanks, tighter spacing, then smaller fonts, until the height fits.
     ParagraphStyle s = style;
     ParagraphLayout layout = layout_paragraph(fonts, s, text, width);
     while (layout.height() > max_height) {
-        const FontFace& face = fonts.faces[std::min<std::size_t>(s.font, formats::kFontCount - 1)];
+        const std::size_t font = std::min<std::size_t>(s.font, formats::kFontCount - 1);
+        const FontFace& face = fonts.faces[font];
         const std::int32_t hsp = hspace_of(face, s);
-        if (hsp > kMinSqueezeSpacing) {
+        const std::int32_t blank = glyph_of(face, s.space_width, ' ');
+        if (narrow_blanks && blank > kSmallestBlank[font]) {
+            s.space_width = blank - 1;
+        } else if (hsp > kMinSqueezeSpacing) {
             s.hspace = hsp - 1;
         } else if (s.font > 0) {
             --s.font;
             s.hspace.reset();
+            s.space_width.reset();
             s.outline_style = 0;
         } else {
             break;
@@ -227,6 +236,7 @@ void draw_paragraph(Framebuffer8& fb, const FontSet& fonts, const ParagraphLayou
             ts.outline_style = layout.style.outline_style;
             ts.outline_colour = layout.style.outline_colour;
             ts.hspace = layout.style.hspace;
+            ts.space_width = layout.style.space_width;
             draw_text(fb, fonts, ts, {origin.x + run.x, y}, run.text, clip);
         }
     }

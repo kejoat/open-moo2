@@ -26,6 +26,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -137,6 +138,9 @@ TEST_CASE("help boxes: they equal DOSBox captures of the original (needs MOO2_LB
                                      static_cast<std::uint8_t>(c[2])};
             } else {
                 run_step(stack, word);
+                if (auto* leaders = dynamic_cast<ui::LeadersScreen*>(stack.top())) {
+                    leaders->end_first_pass();  // no pass of the screen loop runs here
+                }
             }
         }
         ui::Surface surface;

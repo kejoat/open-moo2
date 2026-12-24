@@ -1291,7 +1291,7 @@ void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& p
 }
 
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
-                            std::uint32_t frame_counter, const PopupHover& hover) {
+                            std::uint32_t frame_counter, const PopupHover& hover, const PopupFirstPass& first) {
     const std::optional<render::ClipRect> saved_clip = surface.clip();
     const render::ClipRect clip = art.layout == PopupLayout::leaders ? render::ClipRect{0, 0, 639, 479} : kPopupClip;
     surface.set_clip(clip);
@@ -1329,7 +1329,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
         if (!art.sun_after_planets) {
             draw_sun();
         }
-        for (std::size_t k = 0; k < art.planets.size(); ++k) {
+        for (std::size_t k = 0; k < art.planets.size() && !first.no_planets; ++k) {
             const auto same_picture = [&](const PopupPlanet& p) {
                 return p.kind != 1 && !p.frames.empty() && !art.planets[k].frames.empty() &&
                        p.frames.front() == art.planets[k].frames.front();
@@ -1357,8 +1357,9 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
             draw_info_box(surface, art, art.planets[*hover.planet], origin, clip);
         }
         // A fleet icon under the pointer gets its tooltip first, then plays its frames; the others show frame 0.
-        for (std::size_t k = 0; k < art.ships.size(); ++k) {
-            const PopupIcon& icon = art.ships[k];
+        const std::vector<PopupIcon>& ships = first.fleets != nullptr ? first.fleets->ships : art.ships;
+        for (std::size_t k = 0; k < ships.size(); ++k) {
+            const PopupIcon& icon = ships[k];
             const bool hot = hover.ship && *hover.ship == k;
             if (hot && icon.tip) {
                 draw_tip(surface, art, *icon.tip, origin, clip);

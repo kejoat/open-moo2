@@ -44,7 +44,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     };
     return ui::Transition::push(std::make_unique<ui::LeaderOfferScreen>(
         *art, view.row, view.kind, ui::LeaderOfferMode::after_turn, view.treasury,
-        ui::leader_gift_text(*session.assets, view.gifts), std::move(answer)));
+        ui::leader_gift_text(*session.assets, view), std::move(answer)));
 }
 
 }  // namespace openmoo2::app
