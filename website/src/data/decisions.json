@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q53",
+			"when": "later",
+			"issue": 234,
+			"title": "More comforts for the Remake: which of these ideas do you want?",
+			"asked": "2026-12-24",
+			"about": "Ideas that players of other versions like and that we probably do not have yet. All of them are for the Remake only, each with its own switch where it makes sense. (1) Map: show the area each empire controls, with borders. (2) Battle: one key with which all ships wait. (3) Ship design: fill all free design slots by one key, for players who do not like designing. (4) Main screen: the tax rate is always visible. (5) Turn summary: settlers on their way, with the turn of arrival. (6) Research: the chance of a breakthrough is shown instead of plain points. (7) Leaders: see which technology a leader brings before you hire them. (8) New game: a random number of opponents. (9) Rules, off at first: research beyond a breakthrough is kept; your ships on AUTO may retreat like those of the computer. Whatever changes the look comes to you with pictures first.",
+			"options": [
+				{ "key": "a", "name": "All of them", "means": "Each idea becomes a task of its own; those that turn out to be there already are left out. The two rules are off at first." },
+				{ "key": "b", "name": "Only the comforts, 1 to 8", "means": "No changes of the rules." },
+				{ "key": "c", "name": "Only some", "means": "Write the numbers in the note." }
+			],
+			"recommend": "a",
+			"why": "They are small, they save clicks or surprises, and nobody has to use them."
+		},
+		{
 			"id": "Q52",
 			"when": "later",
 			"issue": 166,
