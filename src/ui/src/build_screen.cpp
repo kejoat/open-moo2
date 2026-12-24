@@ -1141,6 +1141,7 @@ void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<con
         }
     }
     view_ = std::move(view);
+    editor_.set_ships(view_.ships);
     art_ = std::move(art);
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: designs changed, edits stay", view_.colony);
 }
