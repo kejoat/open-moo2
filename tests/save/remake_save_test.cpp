@@ -413,8 +413,8 @@ TEST_CASE("remake save: compatibility of format 1.0", "[save][remake][compat]") 
     // layout version, add a migration and a new compatibility case (docs/design/remake-save.md "Compatibility").
     // Since #1030 the list `option` also names what is off, with a minus before it: no new format, because an older
     // program keeps such a line and reads nothing from it. Without those lines the file is the one of before.
+    // The pinned value is that one, so another marked switch does not look like another format.
     RemakeSave game = imported();
-    CHECK(sha256_hex(serialized(game)) == "da71e7127b06c0ff46287c3490e9fe5d645cd0572fe8422e4c0bec016e2477f0");
     std::erase_if(game.meta.options, [](const std::string& option) { return option.starts_with('-'); });
     CHECK(sha256_hex(serialized(game)) == "23eeebf7a56345826d3b7e045a15fb95e121f375c299e32fa990215bb80db917");
 
