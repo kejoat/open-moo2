@@ -2682,7 +2682,8 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     ship_slots_reserve(ts, c.r.small, ts.current_player);
                     break;
                 case kStepStarControllerPass:
-                    star_controller_pass(ts, static_cast<int>(kBuildingRules[11].cost / 2));
+                    star_controller_pass(ts, static_cast<int>(kBuildingRules[11].cost / 2),
+                                         c.r.small.fix_settlers_together);
                     break;
                 case kStepSupplyRecallPass:
                     withdraw(c, [](Movement& m) { return m.recall_pass(); });
@@ -2904,7 +2905,7 @@ static bool reports_turn(const TurnState& ts, int player) {
     return ts.players.u8(player, kCtl) == kHumanCtl && (ts.game_mode != kHotseatMode || player == ts.current_player);
 }
 
-void update_reports_done(TurnState& ts) {
+void update_reports_done(TurnState& ts, bool settlers_together) {
     if (ts.stardate == 35000) {
         return;  // the probe does nothing at the start of the game
     }
@@ -2917,7 +2918,8 @@ void update_reports_done(TurnState& ts) {
         const bool no_field = ts.players.u8(p, 0x321) == 0 && ts.players.u8(p, 0xC4) == 3;
         const bool pending = no_field || ts.players.u8(p, 0x30) != 0 || ts.players.u8(p, 0x5A1) != 0xFF ||
                              (ts.players.u8(p, 0x155) == 3 && ts.players.u8(p, 0x8DD) == 0) ||
-                             turn_window_waits(ts, static_cast<PlayerId>(p)) || mark_settled_stars(ts, p);
+                             turn_window_waits(ts, static_cast<PlayerId>(p)) ||
+                             mark_settled_stars(ts, p, settlers_together);
         OPENMOO2_LOG_TRACE("sim", "turn {}: empire {} has something to look at: {}", turn_text(ts.stardate), p,
                            pending);
         if (!pending) {
@@ -2927,13 +2929,13 @@ void update_reports_done(TurnState& ts) {
 }
 
 void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
-    update_reports_done(ts);
+    update_reports_done(ts, rules.small.fix_settlers_together);
     if (ts.stardate == 35000) {
         return;
     }
     for (int p = 0; p < std::min(ts.num_players, layout_of(ts.players).slots); ++p) {
         // The audiences come first too: a tribute agreed there counts in the calculation (#235).
-        if (reports_turn(ts, p) && !mark_settled_stars(ts, p) &&
+        if (reports_turn(ts, p) && !mark_settled_stars(ts, p, rules.small.fix_settlers_together) &&
             !next_empire_message(ts, static_cast<PlayerId>(p)).has_value()) {
             OPENMOO2_LOG_TRACE("sim", "turn {}: the new ships of empire {} leave", turn_text(ts.stardate), p);
             (void)send_new_ships(ts, rules, static_cast<PlayerId>(p));

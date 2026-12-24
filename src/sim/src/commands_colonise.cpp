@@ -112,17 +112,49 @@ struct Waiting {
     [[nodiscard]] bool founds_outpost() const { return base == kNone && (colony == kNone || outpost != kNone); }
 };
 
+// Planets of kind "planet" at the star that are free or hold an outpost of the empire (0xe60c8).
+template <class State>
+int colonizable_planets(const State& st, int player, int star) {
+    int n = 0;
+    for (int k = 0; k < 5; ++k) {
+        const int planet = star_planet(st.stars, star, k);
+        if (planet < 0 || st.planets.u8(planet, cmd::kPlanetKind) != cmd::kPlanetKindPlanet) {
+            continue;
+        }
+        const int colony = st.planets.i16(planet, 0);
+        if (colony < 0 || (st.colonies.u8(colony, kColonyOutpost) != 0 && st.colonies.i8(colony, 0) == player)) {
+            ++n;
+        }
+    }
+    return n;
+}
+
+// Bodies of any kind at the star where nothing stands.
+template <class State>
+int free_bodies(const State& st, int star) {
+    int n = 0;
+    for (int k = 0; k < 5; ++k) {
+        const int planet = star_planet(st.stars, star, k);
+        n += planet >= 0 && st.planets.i16(planet, 0) == kNone ? 1 : 0;
+    }
+    return n;
+}
+
 // The star that asks next, highest number first; the stars passed on the way are the ones the original marks as done.
 template <class Passed>
-std::optional<Waiting> next_star(const TurnState& ts, int player, const Passed& passed) {
+std::optional<Waiting> next_star(const TurnState& ts, int player, bool together, const Passed& passed) {
     for (int star = ts.num_stars - 1; star >= 0; --star) {
         if (ts.stars.i8(star, kStarController) != player || star_done(ts, star)) {
             continue;
         }
-        const Waiting w{.star = star,
-                        .base = base_colony(ts, player, star),
-                        .colony = waiting_ship(ts, player, kColonyShip, star),
-                        .outpost = waiting_ship(ts, player, kOutpostShip, star)};
+        Waiting w{.star = star,
+                  .base = base_colony(ts, player, star),
+                  .colony = waiting_ship(ts, player, kColonyShip, star),
+                  .outpost = waiting_ship(ts, player, kOutpostShip, star)};
+        if (together) {  // fix.fleets.settlers_together: a ship without a place here does not ask for the others
+            w.colony = colonizable_planets(ts, player, star) > 0 ? w.colony : kNone;
+            w.outpost = free_bodies(ts, star) > 0 ? w.outpost : kNone;
+        }
         const bool ships = w.colony != kNone || w.outpost != kNone;
         if (w.base != kNone ||
             (ships && (ts.stars.mask(star, kStarDeclined) & layout_of(ts.players).bit(player)) == 0)) {
@@ -142,22 +174,6 @@ ColoniseQuestion question_of(const TurnState& ts, const Waiting& w) {
             .planet = planet == kNone ? kNoColonisePlanet : static_cast<std::uint16_t>(planet),
             .star = static_cast<std::uint8_t>(w.star),
             .outpost = outpost};
-}
-
-// Planets of kind "planet" at the star that are free or hold an outpost of the empire (0xe60c8).
-int colonizable_planets(const EconomyState& st, int player, int star) {
-    int n = 0;
-    for (int k = 0; k < 5; ++k) {
-        const int planet = star_planet(st.stars, star, k);
-        if (planet < 0 || st.planets.u8(planet, cmd::kPlanetKind) != cmd::kPlanetKindPlanet) {
-            continue;
-        }
-        const int colony = st.planets.i16(planet, 0);
-        if (colony < 0 || (st.colonies.u8(colony, kColonyOutpost) != 0 && st.colonies.i8(colony, 0) == player)) {
-            ++n;
-        }
-    }
-    return n;
 }
 
 // What the box says about a clicked planet: a colony needs a planet without a colony (an outpost may stand there), an
@@ -259,7 +275,8 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
                 st.colonies.w16(colony, kColonyNotice, 0xFFFF);
             }
             if (!outpost && colonizable_planets(st, player, w.star) == 0) {
-                done = true;
+                // With fix.fleets.settlers_together an outpost ship may still have a place.
+                done = !rules.small.fix_settlers_together || free_bodies(st, w.star) == 0;
                 refund = refund_bases(st, player, w.star);
             }
         }
@@ -290,26 +307,26 @@ CommandResult no_question(int star) {
 
 }  // namespace
 
-std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, PlayerId player) {
+std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, PlayerId player, bool settlers_together) {
     if (!plays(ts, player) || ts.stardate == 35000) {
         return std::nullopt;  // the original reports nothing at the start of a game
     }
     if (((ts.reports_done >> player) & 1) != 0) {
         return std::nullopt;  // the reports of this turn are through: a loaded save asks after the next turn
     }
-    const auto w = next_star(ts, player, [](int) {});
+    const auto w = next_star(ts, player, settlers_together, [](int) {});
     return w ? std::optional{question_of(ts, *w)} : std::nullopt;
 }
 
-bool mark_settled_stars(TurnState& ts, int player) {
-    return next_star(ts, player, [&ts](int star) { set_star_done(ts, star); }).has_value();
+bool mark_settled_stars(TurnState& ts, int player, bool settlers_together) {
+    return next_star(ts, player, settlers_together, [&ts](int star) { set_star_done(ts, star); }).has_value();
 }
 
 CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player, const ColoniseShip& o) {
     if (!plays(ts, player)) {
         return not_in_game(ts, player);
     }
-    const auto w = next_star(ts, player, [](int) {});
+    const auto w = next_star(ts, player, rules.small.fix_settlers_together, [](int) {});
     const ColoniseQuestion q = w ? question_of(ts, *w) : ColoniseQuestion{};
     if (!w || q.ship != o.ship || q.planet == kNoColonisePlanet) {
         return refuse(
@@ -325,7 +342,7 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
     if (!plays(ts, player)) {
         return not_in_game(ts, player);
     }
-    const auto w = next_star(ts, player, [](int) {});
+    const auto w = next_star(ts, player, rules.small.fix_settlers_together, [](int) {});
     if (!w || w->star != o.star || question_of(ts, *w).planet != kNoColonisePlanet) {
         return no_question(o.star);
     }

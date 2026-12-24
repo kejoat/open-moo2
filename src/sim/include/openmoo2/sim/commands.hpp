@@ -450,7 +450,9 @@ struct ColoniseQuestion {
 };
 // The question the empire has to answer now (one star at a time, highest star number first); nullopt when there is
 // none. Changes nothing.
-[[nodiscard]] std::optional<ColoniseQuestion> next_colonise_question(const TurnState& state, PlayerId player);
+// `settlers_together`: the game's fix.fleets.settlers_together (TurnSmallRules).
+[[nodiscard]] std::optional<ColoniseQuestion> next_colonise_question(const TurnState& state, PlayerId player,
+                                                                     bool settlers_together = false);
 
 // The figures of the question that follows the choice of a planet for a colony (0xE5430): what a colonist of the empire
 // makes there without buildings, the penalties and the largest population.

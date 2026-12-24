@@ -383,7 +383,7 @@ CollectedTurn collect_turn_events(Session& session) {
             tr(session, "A leader offers to join your empire.", "Ein Anführer bietet an, dein Reich zu verstärken."),
             StopCause::question);
     }
-    if (const auto q = sim::next_colonise_question(*state, viewer)) {
+    if (const auto q = sim::next_colonise_question(*state, viewer, rules->small.fix_settlers_together)) {
         const std::string star = star_name(session, q->star);
         const std::string planet = q->planet != sim::kNoColonisePlanet && q->planet < session.save->planets.size()
                                        ? printed_planet_name(session, q->star, q->planet)

@@ -53,6 +53,8 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK_FALSE(none->small.fix_economy_step_first);
     CHECK_FALSE(none->small.fix_job_memory);
     CHECK(with({"fix.economy.job_memory"})->small.fix_job_memory);
+    CHECK_FALSE(none->small.fix_settlers_together);
+    CHECK(with({"fix.fleets.settlers_together"})->small.fix_settlers_together);
     CHECK_FALSE(none->small.fix_bought_item_locked);
     CHECK(with({"fix.colony.bought_item_locked"})->small.fix_bought_item_locked);
     CHECK_FALSE(with({"fix.economy.job_memory"})->small.fix_economy_step_first);
