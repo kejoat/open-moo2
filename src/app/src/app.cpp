@@ -975,11 +975,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The recording belongs to the file as it was read, before anything below touches the copy in memory.
     const auto as_read = std::make_shared<const save::SaveFile>(*save);
-    if (options.at_one_computer) {
-        const auto played = static_cast<int>(save::game_mode(*save));
+    // The original's list does this to every game it opens; in the Remake only a network game needs it.
+    if (const save::GameMode played = save::game_mode(*save);
+        options.at_one_computer && (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic ||
+                                    played == save::GameMode::network || played == save::GameMode::modem)) {
         save::to_one_computer(*save);
         OPENMOO2_LOG_INFO("app", "{}: game of kind {} goes on with all its people at one computer",
-                          log::path_str(load_path), played);
+                          log::path_str(load_path), static_cast<int>(played));
     }
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
