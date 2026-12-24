@@ -6,6 +6,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -27,6 +28,12 @@ std::uint8_t pattern_phase(std::uint32_t pictures) noexcept {
 render::ClipRect MapZoomScreen::frame() const noexcept {
     const MapViewport& v = map_.viewport();
     return zoom_frame(pointer_, v.scale, zoom_step_scale(map_.zoom_step(), v.whole_scale));
+}
+
+// The original's table of regions ends the map one column and one row before the window does (0x17A175).
+int MapZoomScreen::pointer_cursor(render::Point at) const noexcept {
+    const render::ClipRect area = MapLayout::for_canvas({canvas_width(), canvas_height()}).area();
+    return at.x >= area.x1 && at.x < area.x2 && at.y >= area.y1 && at.y < area.y2 ? kPointerNone : kPointerNormal;
 }
 
 // Right click leaves; zoom keys change the step; a click in the map zooms in.

@@ -157,6 +157,12 @@ TEST_CASE("galaxy map: the original's zoom choice", "[ui][galaxy][zoom]") {
     click(stack, press(kPlus));
     REQUIRE(stack.size() == 2);
     CHECK(stack.top()->name() == "map-zoom");
+    // Over the map there is only the frame, no pointer; over the panel and the bar the normal one (#956).
+    CHECK(stack.pointer_cursor({200, 200}) == ui::kPointerNone);
+    CHECK(stack.pointer_cursor({526, 420}) == ui::kPointerNone);
+    CHECK(stack.pointer_cursor({527, 200}) == ui::kPointerNormal);
+    CHECK(stack.pointer_cursor({200, 421}) == ui::kPointerNormal);
+    CHECK(stack.pointer_cursor({580, 300}) == ui::kPointerNormal);
     ui::InputEvent escape;
     escape.key = ui::Key::escape;
     stack.handle(escape);            // does not end the choice
@@ -185,6 +191,7 @@ TEST_CASE("galaxy map: the original's zoom choice", "[ui][galaxy][zoom]") {
     stack.handle(move({300, 300}));
     click(stack, press({300, 300}));
     CHECK(stack.size() == 1);
+    CHECK(stack.pointer_cursor({200, 200}) == ui::kPointerNormal);
     CHECK(m.viewport().scale == 20);
     CHECK(m.viewport().x == 504);
     CHECK(zoom.corner == render::Point{504, 399});
