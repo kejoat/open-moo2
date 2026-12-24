@@ -63,9 +63,9 @@ test('state of a line for players', () => {
 	assert.equal(state(issue(1, 'dropped'), issue(2, 'done')), 'done');
 	assert.equal(planState(plan(9), map()), undefined);
 	const both = planState(plan(1, 2), map(issue(1, 'done'), issue(2, 'done', [], { closed: '2026-12-22' })));
-	assert.deepEqual(both, { state: 'done', done: 2, total: 2, closed: '2026-12-22', later: false });
-	assert.equal(planState(plan(1), map(issue(1, 'open', [], { milestone: 'X.X' }))).later, true);
-	assert.equal(planState(plan(1), map(issue(1, 'open', ['deferred', 'ready']))).later, true);
+	assert.deepEqual(both, { state: 'done', done: 2, total: 2, closed: '2026-12-22', later: '' });
+	assert.equal(planState(plan(1), map(issue(1, 'open', [], { milestone: 'X.X' }))).later, 'after');
+	assert.equal(planState(plan(1), map(issue(1, 'open', ['deferred', 'ready']))).later, 'putoff');
 });
 
 test('state of a row of the comparison page', () => {
