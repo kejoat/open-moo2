@@ -117,12 +117,24 @@ bool Combat::on_side(int j, int owner) const {
 
 // ---- current speed (0x4528f) ---------------------------------------------------------------------------------------
 // Combat speed: drive damage, bonuses and slowing beams (0 without a drive or in a black hole).
-int combat_speed(const CombatState& state, int i) {
+int combat_speed(const CombatState& state, int i, std::uint32_t* faults) {
+    const auto div = [faults](std::int64_t a, std::int64_t b) -> std::int64_t {
+        if (b == 0) {
+            if (faults != nullptr) {
+                ++*faults;  // the original raises a divide error
+            }
+            return 0;
+        }
+        return a / b;
+    };
+    const auto has = [&](int at, int special) {
+        return ((state.ships.u8(i, at + special / 8) >> (special % 8)) & 1) != 0;
+    };
     const EmpireLayout& lay = layout_of(state.players);
     const RecordTable& S = state.ships;
     if (S.u8(i, sf::drive) != 0 && S.u8(i, sf::black_hole_by) == 0xFF) {
         int base = S.u8(i, sf::base_speed);
-        if (bit(S, i, sf::specials, sp::speed_plus5) && !bit(S, i, sf::damaged_specials, sp::speed_plus5)) {
+        if (has(sf::specials, sp::speed_plus5) && !has(sf::damaged_specials, sp::speed_plus5)) {
             base += 5;
         }
         std::int64_t v = 0;
@@ -131,10 +143,10 @@ int combat_speed(const CombatState& state, int i) {
         const int drive_max = S.i16(i, sf::drive_max);
         if (!lay.from_monsters(owner)) {
             // A damaged drive loses speed; players' ships stop at half damage.
-            const int half = static_cast<int>(tdiv(drive_max, 2));
-            v = tdiv(static_cast<std::int64_t>(drive_hp - half) * s16(base), drive_max - half);
+            const int half = static_cast<int>(div(drive_max, 2));
+            v = div(static_cast<std::int64_t>(drive_hp - half) * s16(base), drive_max - half);
         } else {
-            v = tdiv(static_cast<std::int64_t>(s16(base)) * drive_hp, drive_max);
+            v = div(static_cast<std::int64_t>(s16(base)) * drive_hp, drive_max);
         }
         if (s16(v) < 0) {
             v = 0;
@@ -158,7 +170,7 @@ int combat_speed(const CombatState& state, int i) {
             }
             const int need = S.u8(i, sf::hull_class) + 1;
             if (s16(beams) < need) {
-                v = s16(v - tdiv(static_cast<std::int64_t>(s16(beams)) * v, need));
+                v = s16(v - div(static_cast<std::int64_t>(s16(beams)) * v, need));
                 if (v < 1) {
                     v = 1;
                 }
@@ -172,7 +184,7 @@ int combat_speed(const CombatState& state, int i) {
 }
 
 int Combat::speed_now(int i) const {
-    return combat_speed(s_, i);
+    return combat_speed(s_, i, &faults_);
 }
 
 // Speed now; a ship that cannot move stops retreating.

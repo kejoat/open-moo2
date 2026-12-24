@@ -19,6 +19,7 @@ array <name> <v0> <v1> ...          an array with exactly its number of values (
 table <name> <record size> <count>  a record table; its records start as zeros
 record <index> <hex>                one record of the table above (2 hex digits per byte); zero records are left out
 effect <kind> <width> <frames>      explosion picture of kind 0..4 (the player's graphics: blast radius = width / 2)
+option <id>                         only for `--tactical`: this switch of the rules window is on in the battle (none without such lines)
 ```
 
 Anything not given keeps its default: values 0 (`fleet_aim` and `moving` -1), the grid -1 (empty), ordnance 100,
