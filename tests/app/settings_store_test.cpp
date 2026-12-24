@@ -391,3 +391,66 @@ TEST_CASE("configuration file: the example in the documentation is the file the 
     // Out of date? Put the output of `openmoo2 --print-config` between the marks.
     CHECK(page.substr(from + open.size(), to - from - open.size()) == format_config({}, app::rule_names()));
 }
+
+TEST_CASE("configuration store: a file in UTF-16 or with old line ends counts, and is copied before a change (#669)",
+          "[app][config]") {
+    const fs::path dir = test::unique_root("config-encoding");
+    const fs::path file = dir / "openmoo2.ini";
+    const std::string plain = "# mine: \xC3\xA4\r\n[sound]\r\nmusic_volume = 7\r\n";
+    // The same text as UTF-16 with a byte order mark; its characters are below U+0800.
+    const auto utf16 = [&](bool big) {
+        std::string out = big ? "\xFE\xFF" : "\xFF\xFE";
+        for (std::size_t i = 0; i < plain.size(); ++i) {
+            const auto c = static_cast<unsigned char>(plain[i]);
+            const char low = static_cast<char>(c < 0x80 ? c : ((c & 0x03U) << 6U) | (plain[++i] & 0x3F));
+            out += big ? '\0' : low;
+            out += big ? low : '\0';
+        }
+        return out;
+    };
+    std::string old_mac = plain;
+    std::erase(old_mac, '\n');
+    const auto put = [&](const std::string& bytes) { write(file, bytes); };
+    const auto copies = [&] {
+        std::size_t n = 0;
+        for (const auto& e : fs::directory_iterator(dir)) {
+            n += e.path() != file ? std::size_t{1} : std::size_t{0};
+        }
+        return n;
+    };
+    for (const std::string& bytes : {utf16(false), utf16(true), old_mac}) {
+        put(bytes);
+        const app::LoadedConfig loaded = app::load_config(file);
+        CHECK(loaded.warnings.empty());
+        CHECK(loaded.config.comfort.music_volume == 7);
+        CHECK(read(file) == bytes);  // reading changes nothing
+        ComfortSettings changed = loaded.config.comfort;
+        changed.music_volume = 8;
+        CHECK(app::save_settings(file, changed).empty());
+        CHECK(app::load_config(file).config.comfort.music_volume == 8);
+        CHECK(read(file).find("# mine: \xC3\xA4") != std::string::npos);
+        CHECK(read(dir / "openmoo2-old.ini") == bytes);
+        CHECK(copies() == 1);
+        fs::remove(dir / "openmoo2-old.ini");
+    }
+    // No text at all, or UTF-16 without its mark: said, kept in a copy, never written behind.
+    for (const std::string& bytes : {std::string("\xFF\xFEx", 3), utf16(false).substr(2)}) {
+        put(bytes);
+        CHECK(app::load_config(file).warnings.size() == 1);
+        CHECK_FALSE(app::change_program_settings(file, [](ProgramSettings& p) { p.vsync = false; }).empty());
+        CHECK(read(file) == bytes);
+        ComfortSettings changed;
+        changed.music_volume = 8;
+        CHECK(app::save_settings(file, changed).empty());
+        CHECK(app::load_config(file).warnings.empty());
+        CHECK(app::load_config(file).config.comfort.music_volume == 8);
+        CHECK(read(dir / "openmoo2-old.ini") == bytes);
+        fs::remove(dir / "openmoo2-old.ini");
+    }
+    // A plain file gets no copy.
+    put(plain);
+    ComfortSettings changed = app::load_config(file).config.comfort;
+    changed.music_volume = 9;
+    CHECK(app::save_settings(file, changed).empty());
+    CHECK(copies() == 0);
+}

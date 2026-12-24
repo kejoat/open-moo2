@@ -12,6 +12,8 @@
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::app {
@@ -120,6 +122,40 @@ fs::path backup_name(const fs::path& file, const std::string& text) {
     return {};
 }
 
+// Keeps the file as it is under the name of an old one; the name, or the error text.
+Expected<fs::path, std::string> keep_copy(const fs::path& file, const std::string& bytes) {
+    const fs::path backup = backup_name(file, bytes);
+    if (backup.empty()) {
+        return Unexpected<std::string>{"no free name for a copy beside it"};
+    }
+    std::error_code ec;
+    if (fs::exists(backup, ec)) {
+        return backup;
+    }
+    if (std::string error = write_text(backup, bytes); !error.empty()) {
+        return Unexpected<std::string>{std::move(error)};
+    }
+    if (read_text(backup) != bytes) {
+        fs::remove(backup, ec);
+        return Unexpected<std::string>{"its copy is not complete"};
+    }
+    return backup;
+}
+
+// Writes the settings `text` over a file that held `bytes`. When `text` was not made from these very bytes (another
+// encoding, no text at all, #669), they are kept in a copy first; without a copy nothing is written.
+std::string write_over(const fs::path& file, const std::string& bytes, bool as_it_was, const std::string& text) {
+    if (!as_it_was) {
+        const auto kept = keep_copy(file, bytes);
+        if (!kept) {
+            return std::format("'{}' is not changed: {}", content::to_utf8(file), kept.error());
+        }
+        OPENMOO2_LOG_INFO("app", "'{}' is written as UTF-8 text; the file as it was is '{}'", log::path_str(file),
+                          log::path_str(kept->filename()));
+    }
+    return write_text(file, text);
+}
+
 // A file the player protected is not to be changed; replacing it would work on some systems all the same.
 bool write_protected(const fs::path& file) {
     std::error_code ec;
@@ -195,7 +231,14 @@ LoadedConfig load_config(const fs::path& file) {
         out.warnings.push_back(std::format("cannot read '{}'; the default settings are used", content::to_utf8(file)));
         return out;
     }
-    ConfigParse parsed = parse_config(*text);
+    const std::optional<std::string> plain = config_text(*text);
+    if (!plain) {
+        out.warnings.push_back(
+            std::format("'{}' is no text this program can read (save it as UTF-8); the default settings are used",
+                        content::to_utf8(file)));
+        return out;
+    }
+    ConfigParse parsed = parse_config(*plain);
     out.config = std::move(parsed.config);
     for (const std::string& w : parsed.warnings) {
         out.warnings.push_back(std::format("'{}' {}", content::to_utf8(file), w));
@@ -216,7 +259,8 @@ ConfigCreation create_config(const ConfigLocation& at) {
         if (!fs::exists(older, ec)) {
             continue;
         }
-        const std::optional<std::string> text = read_text(older);
+        const std::optional<std::string> bytes = read_text(older);
+        const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
         if (!text) {
             // Not written now: the next start tries again, else the player's settings would be forgotten.
             out.problems.push_back(std::format("cannot read '{}', so '{}' is not written yet and the defaults are used",
@@ -269,7 +313,8 @@ ConfigCreation rearrange_file(const fs::path& file) {
             std::format("'{}' is of an older version and stays as it is; all its settings count: {}", name, why));
         return out;
     };
-    const std::optional<std::string> text = read_text(file);
+    const std::optional<std::string> bytes = read_text(file);
+    const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
     if (!text) {
         return out;  // load_config says it
     }
@@ -283,18 +328,13 @@ ConfigCreation rearrange_file(const fs::path& file) {
     if (write_protected(file)) {
         return leave("it is write-protected");
     }
-    const fs::path backup = backup_name(file, *text);
-    if (backup.empty()) {
-        return leave("no free name for a copy beside it");
+    const bool there = fs::exists(backup_name(file, *bytes), ec);
+    const auto kept = keep_copy(file, *bytes);
+    if (!kept) {
+        return leave(kept.error());
     }
-    const bool there = fs::exists(backup, ec);
-    if (!there) {
-        if (const std::string error = write_text(backup, *text); !error.empty()) {
-            return leave(error);
-        }
-    }
-    std::string error = read_text(backup) == text ? write_text(file, ordered.text) : "its copy is not complete";
-    if (!error.empty()) {
+    const fs::path& backup = *kept;
+    if (const std::string error = write_text(file, ordered.text); !error.empty()) {
         if (!there) {
             fs::remove(backup, ec);
         }
@@ -331,10 +371,15 @@ std::string change_program_settings(const fs::path& file, const std::function<vo
     if (!text) {
         return std::format("cannot read '{}'; the choice is not saved", content::to_utf8(file));
     }
-    const PlayerConfig before = parse_config(*text).config;
+    const std::optional<std::string> plain = config_text(*text);
+    if (!plain) {
+        return std::format("'{}' is no text this program can read; the choice is not saved", content::to_utf8(file));
+    }
+    const PlayerConfig before = parse_config(*plain).config;
     PlayerConfig config = before;
     change(config.program);
-    return config == before ? std::string{} : write_text(file, update_config(*text, config, rule_names()));
+    return config == before ? std::string{}
+                            : write_over(file, *text, plain == text, update_config(*plain, config, rule_names()));
 }
 
 // Saves the comfort settings; the player's other lines and sections stay.
@@ -347,10 +392,14 @@ std::string save_settings(const fs::path& file, const ComfortSettings& settings)
     if (!text) {
         return std::format("cannot read '{}'; the settings are not saved", content::to_utf8(file));
     }
-    PlayerConfig config = parse_config(*text).config;  // the other sections as the player has them now
+    const std::optional<std::string> plain = config_text(*text);
+    if (!plain) {  // nothing of it counts: a whole new file
+        return write_over(file, *text, false, format_config({.comfort = settings}, rule_names()));
+    }
+    PlayerConfig config = parse_config(*plain).config;  // the other sections as the player has them now
     config.comfort = settings;
-    const std::string updated = update_config(*text, config, rule_names());
-    return updated == *text ? std::string{} : write_text(file, updated);
+    const std::string updated = update_config(*plain, config, rule_names());
+    return updated == *plain ? std::string{} : write_over(file, *text, plain == text, updated);
 }
 
 std::string replace_file(const fs::path& file, const std::string& text) {
