@@ -35,6 +35,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/science_screen.hpp"
+#include "planet_facts.hpp"
 
 namespace openmoo2::app {
 namespace {
