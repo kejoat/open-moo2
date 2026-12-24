@@ -566,8 +566,9 @@ private:
     }
 
     // ---- designs ------------------------------------------------------------------------------------------------
-    [[nodiscard]] sim::DesignState design_state() const {
+    [[nodiscard]] sim::DesignState design_state(int p) const {
         sim::DesignState ds;
+        ds.current = in_.design->fix_own_prices ? p : 0;  // whose prices count: the original's first human, or `p`
         ds.ship_names = &in_.ship_names;
         ds.scout_name = in_.scout_name;
         ds.players = es_.players;
@@ -582,7 +583,7 @@ private:
     // Before every ship of an advanced start fleet the original refreshes the designs of its empire: a step of every
     // picture with Tactical Combat off, new designs of a computer player with it on.
     void refresh_designs(int p) {
-        sim::DesignState ds = design_state();
+        sim::DesignState ds = design_state(p);
         sim::ShipDesign sd(*in_.design, ds);
         sd.update_player_ship_designs(p, in_.hull_names, !human(p), in_.settings.difficulty, 0);
         es_.players = ds.players;
@@ -590,7 +591,7 @@ private:
     }
 
     void designs_of(int p) {
-        sim::DesignState ds = design_state();
+        sim::DesignState ds = design_state(p);
         sim::ShipDesign sd(*in_.design, ds);
         sd.init_player_ship_designs(p, in_.hull_names, advanced(), in_.settings.difficulty);
         if (in_.settings.tech_level == 1) {

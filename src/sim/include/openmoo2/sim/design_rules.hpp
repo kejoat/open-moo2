@@ -35,6 +35,7 @@ struct DesignRules {
     bool fix_largest_class_simple = false;  // fix.design.largest_class_simple (#834; set per game, likewise)
     bool fix_miniaturization_loop = false;  // fix.design.miniaturization_loop (set per game, not read from files)
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)
+    bool fix_own_prices = false;            // fix.design.own_prices (likewise)
     // columns: cost, space, hit points, combat scale, beam / missile / special / bomb counts, auto-resolve hit points
     RuleMatrix<kDesignHulls, 9> hull{};
     // columns: technology, kind, base space, base cost, rank, top damage

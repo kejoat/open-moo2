@@ -127,6 +127,9 @@ public:
     // battle, an attacking human) and the current player (the human whose select-combat dialog is shown).
     PerEmpire<std::uint8_t>* interesting = nullptr;
     int* current_player = nullptr;
+    // A human who attacks the extra star, which needs no question, becomes the current player too, so his ships stand
+    // on the left like in every other attack (TurnState::people_equal). The original leaves the one who sat there last.
+    bool attacker_in_front = false;
 
     // ---- the parts, public for tests ----
     void build_presence();

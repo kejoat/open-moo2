@@ -3059,7 +3059,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                                     .initiative = switches.ship_initiative ? 1 : 0};
         state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
     }
-    state->treaties_told_to_all = session.game_mode == save::SidecarMode::modern && hotseat_game(session);
+    state->people_equal = session.game_mode == save::SidecarMode::modern && hotseat_game(session);
     // The turn itself; afterwards the battle switches the player left are remembered.
     // A turn that goes on after loading begins with the job values it was started with (#1028).
     const bool given_jobs = again && session.turn->jobs;

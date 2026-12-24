@@ -371,7 +371,7 @@ private:
     bool build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, int rec_c, int rec_i,
                          std::array<std::uint8_t, kDesignRecord>& doom, std::vector<int>& weights, bool no_ships);
     void top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf);
-    void sync_design(bool ships_too);
+    void sync_design(bool ships_too, int designer = -1);  // `designer`: for the designs of this empire
     void design_ships_back();
     [[nodiscard]] ShipDesign design_routines();
     // planet defence parts (ai_planet_defence.cpp)

@@ -1057,9 +1057,9 @@ void ai_research_pass(Ctx& c) {
     });
 }
 
-// The ship design routines on the loop's tables and generator.
+// The ship design routines on the loop's tables and generator, for the designs of empire `p`.
 template <class Fn>
-void with_ship_design(Ctx& c, Fn fn) {
+void with_ship_design(Ctx& c, int p, Fn fn) {
     TurnState& ts = c.ts;
     DesignState ds;
     Lend lend;
@@ -1067,7 +1067,8 @@ void with_ship_design(Ctx& c, Fn fn) {
     lend.table(ds.ships, ts.ships);
     ds.num_ships = ts.num_ships;
     ds.num_players = ts.num_players;
-    ds.current = ts.current_player;
+    // Whose prices the weapons have: the human who sat at the computer last, or the empire itself.
+    ds.current = c.r.design.fix_own_prices ? p : ts.current_player;
     ds.tactical_off = ts.options.tactical_combat_off;
     ds.stardate = static_cast<int>(ts.stardate);
     ds.rng = ts.rng;
@@ -1083,7 +1084,7 @@ void with_ship_design(Ctx& c, Fn fn) {
 void design_update(Ctx& c, int p) {
     OPENMOO2_LOG_TRACE("sim", "turn {}: ship designs of empire {} updated (computer={})", turn_text(c.ts.stardate), p,
                        is_ai(c.ts, p));
-    with_ship_design(c, [&c, p, ai = is_ai(c.ts, p)](ShipDesign& sd) {
+    with_ship_design(c, p, [&c, p, ai = is_ai(c.ts, p)](ShipDesign& sd) {
         sd.update_player_ship_designs(p, c.ts.hull_names, ai, c.ts.difficulty, c.ts.no_design_global);
     });
 }
@@ -1091,7 +1092,7 @@ void design_update(Ctx& c, int p) {
 // The designs of a new game (0x54FBF). The original writes them again, over whatever an empire has, when it completes
 // the fields a pre-warp game starts with (0x16, 0x37 and 0x39).
 void first_designs(Ctx& c, int p) {
-    with_ship_design(c, [&c, p](ShipDesign& sd) {
+    with_ship_design(c, p, [&c, p](ShipDesign& sd) {
         sd.init_player_ship_designs(p, c.ts.hull_names, c.ts.options.civilization_level == 2, c.ts.difficulty);
     });
 }
@@ -2312,6 +2313,7 @@ void battle_step(Ctx& c) {
         BattleSearch bs(st, ts.num_stars, ts.options.tactical_combat_off, ts.game_mode, be);
         bs.interesting = &ts.interesting;
         bs.current_player = &ts.current_player;
+        bs.attacker_in_front = ts.people_equal;
         bs.run();
         // The star discoveries read the presence marks as the battles left them.
         const auto n = static_cast<std::size_t>(std::max(ts.num_stars, 0));
@@ -2869,8 +2871,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     with_diplomacy(c, [](Diplomacy& d) { d.ai_messages(); });
                     break;
                 case kStepDiplomacyTurnEnd:
-                    with_diplomacy(
-                        c, [&ts](Diplomacy& d) { d.turn_start(ts.treaties_told_to_all ? -1 : ts.current_player); });
+                    with_diplomacy(c, [&ts](Diplomacy& d) { d.turn_start(ts.people_equal ? -1 : ts.current_player); });
                     break;
                 case kStepCouncilTrigger:
                     council_trigger(c);
