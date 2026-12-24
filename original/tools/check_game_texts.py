@@ -13,7 +13,9 @@ usage:
     py -3 -I original/tools/check_game_texts.py --self-check                      # how many names were loaded
 
 Standard input is taken as a diff only when it begins like one (`diff --git`, or `---` and `+++` lines); anything
-else is a plain text and every line is checked (#474). --text / --diff force one of the two.
+else is a plain text and every line is checked (#474). --text / --diff force one of the two. An empty input, an input
+that does not end within --wait seconds (a call without a pipe or file) and --diff with something else are setup errors,
+never a pass (#541).
 
 --install DIR   directory with the .LBX files of one install (repeatable); default: every `1.31-*` and `1.40b*`
                 folder of `<repo>/original/install` (repo found via the repo root of this file, the git common
@@ -36,6 +38,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -195,6 +198,28 @@ def is_diff(text: str) -> bool:
     return first[0].startswith("diff --git ") or (len(first) > 1 and first[0].startswith("--- ") and first[1].startswith("+++ "))
 
 
+class InputError(Exception):
+    """Standard input cannot be checked; the message says why."""
+
+
+def read_stdin(wait: float) -> str:
+    """Standard input to its end. A caller without a pipe or file leaves it open for ever, so there is a time limit."""
+    stream = sys.stdin
+    if stream is None or stream.isatty():
+        raise InputError("no input: send a diff or text with a pipe, or name the files")
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    got: list[str] = []
+    reader = threading.Thread(target=lambda: got.append(stream.read()), daemon=True)
+    reader.start()
+    reader.join(wait)
+    if not got:
+        raise InputError(f"standard input did not end within {wait:g} s (called without a pipe or file?)")
+    if not got[0]:
+        raise InputError("the input is empty: send a diff or text with a pipe, or name the files")
+    return got[0]
+
+
 def repo_roots() -> list[Path]:
     """Folders that may hold the game install: MOO2_REPO_ROOT, this checkout and the main tree of a worktree."""
     here = Path(__file__).resolve().parent
@@ -231,11 +256,12 @@ def main(argv: list[str] | None = None) -> int:
     kind.add_argument("--diff", action="store_true", help="stdin is a unified diff: check the added lines")
     ap.add_argument("--install", action="append", type=Path, help="install directory with .LBX files (repeatable)")
     ap.add_argument("--ignore", action="append", type=Path, default=[], help="extra ignore list")
+    ap.add_argument("--wait", type=float, default=120, help="seconds to wait for the end of standard input (120)")
     ap.add_argument("--self-check", action="store_true", help="only report how many names were loaded")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
 
     installs = args.install or default_installs()
@@ -259,9 +285,21 @@ def main(argv: list[str] | None = None) -> int:
     hits: list[tuple[str, int, str, str]] = []
     if args.files:
         for f in args.files:
-            hits += scan_text(Path(f).read_text(encoding="utf-8", errors="replace"), f, rx, table)
+            try:
+                text = Path(f).read_text(encoding="utf-8", errors="replace")
+            except OSError as e:
+                print(f"check_game_texts: {f} cannot be read ({e}); nothing was checked", file=sys.stderr)
+                return 2
+            hits += scan_text(text, f, rx, table)
     else:
-        text = sys.stdin.read()
+        try:
+            text = read_stdin(args.wait)
+            # An empty diff with a line end is a branch without a change, no wrong call.
+            if args.diff and text.strip() and not is_diff(text):
+                raise InputError(f"--diff, but the input is no diff (it begins with {text.strip()[:40]!r})")
+        except InputError as e:
+            print(f"check_game_texts: {e}; nothing was checked", file=sys.stderr, flush=True)
+            return 2
         diff = args.diff or (not args.text and is_diff(text))
         log.info("standard input is checked as %s", "a diff (added lines)" if diff else "a plain text (every line)")
         hits = scan_diff(text, rx, table) if diff else scan_text(text, "<stdin>", rx, table)
@@ -272,4 +310,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)  # at once, also while a thread still waits for an input that never ends

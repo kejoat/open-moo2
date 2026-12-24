@@ -4,6 +4,7 @@
 import contextlib
 import io
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -77,7 +78,7 @@ class MatcherTests(unittest.TestCase):
         out, old = io.StringIO(), sys.stdin
         sys.stdin = io.StringIO(text)
         try:
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 code = G.main(["--install", str(self.inst), *switches])
         finally:
             sys.stdin = old
@@ -88,14 +89,25 @@ class MatcherTests(unittest.TestCase):
             self.assertEqual(self.stdin(text)[0], 1, text)
         self.assertIn("<stdin>:3: [Zorbium]", self.stdin("title\n\n- a Zorbium plate\n")[1])
         self.assertEqual(self.stdin("clean\n")[0], 0)
-        self.assertEqual(self.stdin("")[0], 0)
 
     def test_diff_on_stdin_keeps_to_the_added_lines(self):
         old = "--- a/x.md\n+++ b/x.md\n@@ -1 +1 @@\n-old Foo Cannon\n+fine\n"
         for diff in (old, "diff --git a/x.md b/x.md\n" + old, "\ufeff" + old):
             self.assertEqual(self.stdin(diff)[0], 0, diff)
         self.assertEqual(self.stdin(old, "--text")[0], 1)
-        self.assertEqual(self.stdin("plain Foo Cannon\n", "--diff")[0], 0)
+        self.assertEqual(self.stdin("\n", "--diff")[0], 0)  # a branch without a change
+
+    def test_a_wrong_call_is_no_pass(self):
+        """No input, no diff, a missing file or an input that never ends: exit code 2 and no line with a count (#541)."""
+        for text, switches in (("", ()), ("", ("--diff",)), ("plain Foo Cannon\n", ("--diff",)),
+                               ("x", (str(Path(self.tmp.name) / "none.md"),))):
+            code, out = self.stdin(text, *switches)
+            self.assertEqual((code, out), (2, ""), (text, switches))
+        with subprocess.Popen([sys.executable, "-I", G.__file__, "--install", str(self.inst), "--wait", "1"], text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+            self.assertEqual(p.wait(timeout=60), 2)
+            self.assertIn("did not end within 1 s", p.stderr.read())
+            self.assertEqual(p.stdout.read(), "")
 
     def test_clean_name_rejects_non_names(self):
         self.assertIsNone(G.clean_name(b"%d of %s"))
