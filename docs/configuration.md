@@ -209,13 +209,13 @@ voice_volume = 100
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
 #  - fix.colony.garrison_limit: Trained troops stay in a full colony
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
+#  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
+#    fix.colony.spy_without_room: Spy without room
 #  * fix.combat.battle_signs: Signs in battle tell the truth
 #    fix.combat.black_hole_retreat: No retreat out of a black hole
 #    fix.combat.broken_weapon_fires: Broken weapons do not fire
 #    fix.combat.capture_crew: Crew experience counts in a capture
 #    fix.combat.captured_retreat: A captured ship does not retreat
-#  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
-#    fix.colony.spy_without_room: Spy without room
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
@@ -243,9 +243,9 @@ voice_volume = 100
 #    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
 #    fix.galaxy.lone_wormhole: No wormhole without a partner
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
-#    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.galaxy.nebula_mark: Nebulae where you see them
 #    fix.galaxy.neighbour_promise: A planet to settle near every home
+#    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
 #  * fix.popup.colony_numbers: Numbers explained on the colony screen
@@ -510,7 +510,8 @@ keys_fleets = true
 # Only in the Remake.
 battle_wait_all = true
 
-# Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are.
+# Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are. Your own
+# keys: key_design_fill.
 # Values: true or false. Default: true. Example: design_fill = false
 # Only in the Remake.
 design_fill = true
