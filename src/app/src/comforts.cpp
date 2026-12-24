@@ -482,6 +482,11 @@ void Comforts::quick_save() {
     if (ui::is_battle_screen(stack_.top()->name()) && !session_.turn) {
         return;  // a battle that belongs to no game (--tactical)
     }
+    if (campaign_forbids_saving(session_)) {
+        const std::string why = campaign_saving_text(session_);  // in the session's language already
+        message("the campaign allows no save", why, why);
+        return;
+    }
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
         message("no folder for quick saves", "No folder for quick saves (--save-dir)",

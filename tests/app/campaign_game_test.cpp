@@ -495,3 +495,33 @@ TEST_CASE("campaign game: after a ruling of the council that does not end the ma
     CHECK(state->council.winner == -1);
     CHECK(talks());
 }
+
+TEST_CASE("campaign game: F5 says why a campaign cannot be saved (#925)", "[app][campaign][saves]") {
+    Game g = running_game("campaign-f5", save::SidecarMode::modern);
+    put_campaign(g.session,
+                 test::with(patient(), "\"start\": \"first\",", "\"start\": \"first\", \"saving\": \"never\","));
+    g.options.auto_save_dir = (g.root / "saves").string();
+    const ComfortSettings settings;
+    ui::ScreenStack stack;
+    auto map = app::build_galaxy_map(g.session, "f5");
+    REQUIRE(map.has_value());
+    stack.push(std::move(*map));
+    app::Comforts comforts(g.options, g.session, stack, settings);
+    ui::InputEvent f5;
+    f5.type = ui::InputEvent::Type::key_down;
+    f5.key = ui::Key::function;
+    f5.number = 5;
+    g.session.language = Language::english;
+    REQUIRE(comforts.key(f5));
+    CHECK(comforts.layer().shown_message() == "This campaign is played in one go, it cannot be saved.");
+    g.session.language = Language::german;
+    REQUIRE(comforts.key(f5));
+    CHECK(comforts.layer().shown_message() ==
+          "Diese Kampagne wird in einem Zug gespielt, sie l\u00E4sst sich nicht speichern.");
+    CHECK((!fs::exists(g.root / "saves") || fs::is_empty(g.root / "saves")));
+    // An ordinary game is saved as ever.
+    g.session.campaign.reset();
+    REQUIRE(comforts.key(f5));
+    CHECK(comforts.layer().shown_message() == "Spiel gespeichert");
+    CHECK(fs::exists(app::quick_save_path(g.options, g.session)));
+}
