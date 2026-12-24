@@ -77,6 +77,7 @@ struct Event {
     render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
     std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
     std::int32_t wheel = 0;      // mouse_wheel: rows scrolled, positive = up (away from the user)
+    bool by_system = false;      // quit: the system ends the program (a signal), so nobody can answer a question
 };
 
 // SDL's codes of the keys the program names.
@@ -145,6 +146,9 @@ public:
     [[nodiscard]] MonitorState monitor_state() const noexcept;
     // Test pictures: the next present() hands the finished window picture, with the look, to `sink`.
     void grab_next_frame(std::function<void(const render::Rgba32Image&)> sink);
+    // Windows signs out or shuts down (session_end.hpp): `ended` runs inside poll_events(), and the program may be gone
+    // right after it.
+    void on_session_end(std::function<void()> ended);
     // Shows or hides the system mouse pointer over the window (hidden while the game draws the original's own pointer).
     void set_system_pointer_visible(bool visible);
     [[nodiscard]] const std::string& renderer_name() const noexcept;

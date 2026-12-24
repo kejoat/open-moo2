@@ -49,7 +49,9 @@ One command per line, `#` starts a comment, blank lines are ignored.
 
 **`close`** runs the same code as a click on the window's X: the running game is saved in slot 10 (`SAVE10.omsave`, Classic `SAVE10.GAM`; with
 `--auto-save-dir` there) and the program ends with exit code 0; what stands behind it in the script and later screenshots are left out. From the
-main menu nothing is saved. Because it writes a save, it needs `--save-dir` with a folder of the run's own: without the option, or with a folder inside the
+main menu nothing is saved. When slot 10 cannot be written the game goes to the second place `CLOSED` (#603,
+[`../design/save-games.md`](../design/save-games.md) "Closing the window"); when that fails too the log says so and the program ends all the same: a script is
+never asked. Because it writes a save, it needs `--save-dir` with a folder of the run's own: without the option, or with a folder inside the
 player's own one (`%APPDATA%\OpenMOO2`, Linux `~/.local/share/OpenMOO2`), also for `--auto-save-dir`, the program says so and ends with exit code 1
 before anything starts. All other headless runs still save nothing when they are closed (#556).
 

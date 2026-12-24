@@ -103,6 +103,8 @@ Platform::Platform(const InitOptions& options) : headless_(options.headless) {
     // ADR 0004: raw mouse in relative mode, no OS acceleration curve, no extra speed scale.
     set_hint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
     set_hint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
+    // SDL's quit event then only comes from the system, never after a click on the window's X (Event::by_system).
+    set_hint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
     if (options.headless) {
         // "dummy", not "offscreen": the offscreen driver initialises EGL, whose Mesa drivers leak at exit under
         // LeakSanitizer.

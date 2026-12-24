@@ -8,6 +8,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -84,6 +85,11 @@ Game running_game(const std::string& name, save::SidecarMode mode, std::uint16_t
     INFO((map ? std::string{} : map.error()));
     REQUIRE(map.has_value());
     return g;
+}
+
+std::string bytes_of(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
 }
 
 // The session's game as save bytes.
@@ -473,6 +479,57 @@ TEST_CASE("leaving the program saves the running game in slot 10; Continue and L
     }
 }
 
+TEST_CASE("closing the window: a second place takes the game when slot 10 cannot be written (#603)", "[app][saves]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "classic" : "remake"));
+        Game g = running_game(classic ? "openmoo2-closed-c" : "openmoo2-closed", mode);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        const fs::path slot = g.root / ("SAVE10" + suffix);
+        const fs::path second = g.root / ("CLOSED" + suffix);
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK(fs::exists(slot));
+        CHECK_FALSE(fs::exists(second));  // only when it is needed
+        fs::remove_all(g.root);
+        fs::create_directories(slot / "in-the-way");
+        CHECK_FALSE(app::write_auto_save(g.session).empty());
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);  // no question: the game is safe
+        const app::SaveSlot kept = app::read_save_slot(second, 1);
+        CHECK(kept.state == app::SlotState::ready);
+        CHECK(kept.stardate_x10 == 35001);
+        // The lists show it, among the other files.
+        const auto lists = app::list_saves(g.session);
+        CHECK(std::ranges::any_of(lists, [&](const app::SaveList& l) {
+            return l.kind == app::SaveListKind::others && l.slots[0].file == second;
+        }));
+        // Continue takes it in the Remake, until slot 10 is newer; the original knows slot 10 only.
+        CHECK(app::main_menu_saves(g.session).can_continue == !classic);
+        fs::remove_all(slot);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        fs::last_write_time(second, fs::last_write_time(slot) + std::chrono::hours(1));
+        const app::SaveSlot ten = app::read_save_slot(slot, app::kAutoSaveSlot);
+        CHECK(app::continue_slot(g.session, ten).file == (classic ? slot : second));
+        fs::last_write_time(second, fs::last_write_time(slot) - std::chrono::hours(1));
+        CHECK(app::continue_slot(g.session, ten).file == slot);
+        // Another game in the second place is kept first (#556).
+        fs::remove_all(slot);
+        fs::create_directories(slot / "in-the-way");
+        fs::remove(second);
+        std::ofstream(second, std::ios::binary) << "something else";
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK(bytes_of(g.root / ("CLOSED" + suffix + ".backup")) == "something else");
+        // Neither place: a run by a machine and the end of the Windows session never wait for an answer.
+        fs::remove_all(second);
+        fs::create_directories(second / "in-the-way");
+        CHECK_FALSE(app::write_closing_save(g.session).empty());
+        CHECK(app::close_program(g.options, g.session, false) == nullptr);
+        g.options.headless = true;
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        g.session.in_game = false;
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+    }
+}
+
 // Runs the whole program on the game's start save with an input script; `save_dir` as given on the command line.
 int run_script(const Game& g, const std::string& text, bool classic, const std::string& save_dir,
                const std::string& auto_save_dir = {}) {
@@ -597,11 +654,6 @@ std::map<std::string, std::string> backups_in(const fs::path& dir) {
         }
     }
     return out;
-}
-
-std::string bytes_of(const fs::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), {}};
 }
 
 // Makes the running game another one: its first star stands elsewhere.

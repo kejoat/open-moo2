@@ -4827,17 +4827,26 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     ui::TickPacer pacer{tick_length};
     std::int64_t frame = 0;
     bool running = true;
-    // The window was closed, by the player or by a script: no time for a question, so the game goes to the auto-save
-    // slot as when the player leaves through the menu.
-    const auto close_window = [&](bool may_save) {
-        OPENMOO2_LOG_DEBUG("app", "the window is closed: in game={}, may save={}", session.in_game, may_save);
-        if (may_save && session.in_game) {
-            if (const std::string err = write_auto_save(session); !err.empty()) {
-                report_error(std::format("the game could not be saved: {}", err));
-            }
+    // The window was closed, by the player, a script or the system: the game is saved as when the player leaves through
+    // the menu. When that fails and the player can answer, the window stays open and asks (#603).
+    std::weak_ptr<void> leave_question;  // the question stands
+    const auto close_window = [&](bool may_save, bool may_ask) {
+        OPENMOO2_LOG_DEBUG("app", "the window is closed: in game={}, may save={}, may ask={}", session.in_game,
+                           may_save, may_ask);
+        const auto standing = std::make_shared<int>(0);
+        auto question = may_save ? close_program(options, session, may_ask, standing) : nullptr;
+        if (!question) {
+            running = false;
+        } else if (leave_question.expired()) {
+            leave_question = standing;
+            stack.push(std::move(question));
         }
-        running = false;
     };
+    // A test run without a folder of its own saves nothing (#556).
+    const bool saves_on_close =
+        !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
+    bool close_asked = false;  // the X was clicked; waits for the end of a fade
+    window.on_session_end([&] { close_window(saves_on_close, false); });
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         if (options.test_crash) {  // the hidden test option only (#451)
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
@@ -4847,9 +4856,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
                 case platform::EventType::quit:
-                    // A test run without a folder of its own saves nothing (#556).
-                    close_window(!options.headless && !(run_by_machine(options) && session.save_dir.empty() &&
-                                                        session.auto_save_dir.empty()));
+                    if (e.by_system) {
+                        close_window(saves_on_close, false);
+                    } else {
+                        close_asked = true;
+                    }
                     break;
                 case platform::EventType::key_down:
                     deliver_key(key_event(e.key, e.modifiers));
@@ -4899,11 +4910,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     break;
             }
         }
+        if (close_asked && !stack.fading()) {
+            close_asked = false;
+            close_window(saves_on_close, true);
+        }
         // Scripted input of this tick, through the same path as the translated platform events.
         while (next_event < script.events.size() && script.events[next_event].tick <= frame) {
             const ScriptedEvent& next = script.events[next_event++];
             if (next.close_window) {  // checked at the start: the folder is the run's own (#576)
-                close_window(true);
+                close_window(true, false);
                 continue;
             }
             ui::InputEvent scripted = next.event;
@@ -5006,6 +5021,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
+    window.on_session_end({});  // nothing is left to save
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);

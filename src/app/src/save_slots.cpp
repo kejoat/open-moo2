@@ -23,6 +23,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -636,6 +637,44 @@ std::string write_auto_save(const Session& session) {
     copy.header.description = "(Auto Save)";       // as the original names it
     return write_slot(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir, kAutoSaveSlot,
                       std::move(copy));
+}
+
+std::string write_closing_save(const Session& session) {
+    std::string first = write_auto_save(session);
+    if (first.empty() || !session.save) {
+        return first;
+    }
+    const fs::path& dir = !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir;
+    if (dir.empty() || !prepare_folder(dir).empty()) {
+        return first;
+    }
+    save::SaveFile copy = *game_to_save(session);
+    copy.header.description = render::utf8_to_font_text(
+        session.language == Language::german ? "Beim Schließen gesichert" : "Saved when the window was closed");
+    const fs::path file = game_save_path(session, dir, kClosedSaveName);
+    keep_other_game(session, file);
+    if (const std::string err = write_game_save(session, copy, file); !err.empty()) {
+        OPENMOO2_LOG_ERROR("app", "the second place {} is not written either: {}", log::path_str(file), err);
+        return first;
+    }
+    OPENMOO2_LOG_WARN("app", "slot {} could not be written, the game is in {} instead: {}", kAutoSaveSlot,
+                      log::path_str(file), first);
+    return {};
+}
+
+SaveSlot continue_slot(const Session& session, SaveSlot slot) {
+    if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        return slot;  // the original continues with slot 10 alone
+    }
+    const fs::path file =
+        find_file(files_of(session.save_dir), std::format("{}{}", kClosedSaveName, save::kRemakeSuffix));
+    std::error_code ec;
+    if (file.empty() ||
+        (slot.state == SlotState::ready && fs::last_write_time(file, ec) <= fs::last_write_time(slot.file, ec))) {
+        return slot;
+    }
+    SaveSlot closed = read_save_slot(file, kAutoSaveSlot);
+    return closed.state == SlotState::ready ? closed : slot;
 }
 
 // Two games of one seed with the same names count as one.
