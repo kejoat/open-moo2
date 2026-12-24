@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q63",
+			"when": "later",
+			"issue": 464,
+			"title": "Campaign from a link: how does the program load the file?",
+			"asked": "2026-12-24",
+			"about": "You decided (S63) that a player can paste a link and the game loads the campaign into the folder. For that the program needs a part that can load a file over a safe connection (https). There are two ways, and the possibility to leave it out. In every case: only https, at most 64 MB, no addresses of the own computer or home network, no log-in and no data about the player, the address is shown and the player is asked first, the file is checked and never started by itself. Facts, looked up on 2026-12-24. Windows brings such a part (WinHTTP); it is kept up to date by Windows Update and shares no cookies or passwords with the browser. Most Linux systems have the library libcurl and keep it up to date. libcurl (curl.se) has a free licence like MIT, its newest version is 8.24.0 of 2026-12-09, and it is looked after very actively: 258 security faults have been published over the years, 19 of them on 2026-12-09, all of low or medium weight.",
+			"options": [
+				{ "key": "a", "name": "Use what the system has", "means": "WinHTTP on Windows, the libcurl of the system on Linux. Nothing foreign is put into our program, and security holes are closed by the updates of the system. Two small pieces of code instead of one. On a Linux without libcurl the game says so and names the folder." },
+				{ "key": "b", "name": "Put libcurl into our program", "means": "The same code on Windows and Linux. But with every security fault of the library we have to bring out a new version of the game quickly, and Linux needs one more library for the encryption." },
+				{ "key": "c", "name": "No loading in the game", "means": "The player loads the file with the browser and drops it on the window of the game. Nothing to build and nothing to attack, but it takes back a part of S63." }
+			],
+			"recommend": "a",
+			"why": "The system keeps its own part safe, also when we do not bring out a new version for a while."
+		},
+		{
 			"id": "Q62",
 			"when": "later",
 			"issue": 287,
