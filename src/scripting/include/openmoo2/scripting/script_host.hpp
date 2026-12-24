@@ -21,10 +21,10 @@ namespace openmoo2::scripting {
 
 // Limits in instructions and bytes, never in time: the same script ends at the same place on every PC.
 struct Limits {
-    std::uint64_t instructions = 2'000'000;                  // per event, compiling the text included
-    std::uint64_t instructions_per_turn = 10'000'000;        // all events of a turn together
-    std::size_t memory = std::size_t{16} * 1024 * 1024;      // per event, bytes
-    std::size_t string_length = std::size_t{64} * 1024;      // longest text a script can build, bytes
+    std::uint64_t instructions = 2'000'000;              // per event, compiling the text included
+    std::uint64_t instructions_per_turn = 10'000'000;    // all events of a turn together
+    std::size_t memory = std::size_t{16} * 1024 * 1024;  // per event, bytes
+    std::size_t string_length = std::size_t{64} * 1024;  // longest text a script can build, bytes
 };
 inline constexpr std::size_t kMaxScriptBytes = std::size_t{256} * 1024;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
@@ -35,10 +35,10 @@ enum class Fault : std::uint8_t { none, error, instructions, memory };
 
 struct EngineResult {
     Fault fault = Fault::none;
-    std::string message{};             // "main.lua:3: ...", empty if there is no fault
-    std::string traceback{};           // where in the script, for the log
-    std::uint64_t instructions = 0;    // used
-    std::uint32_t events = 0;          // load(): one bit per Event the script listens to
+    std::string message{};           // "main.lua:3: ...", empty if there is no fault
+    std::string traceback{};         // where in the script, for the log
+    std::uint64_t instructions = 0;  // used
+    std::uint32_t events = 0;        // load(): one bit per Event the script listens to
 };
 
 // Executes script texts. Every call starts from nothing: no value of the script lives on to the next event, so a
@@ -69,7 +69,7 @@ struct ScriptStop {
 // What a save has to keep of a script (its lasting values are flags and counters of the campaign).
 struct ScriptState {
     std::optional<ScriptStop> stop{};
-    std::int64_t turn = 0;              // the turn the instructions below were used in
+    std::int64_t turn = 0;  // the turn the instructions below were used in
     std::uint64_t instructions = 0;
     bool operator==(const ScriptState&) const = default;
 };
@@ -85,7 +85,9 @@ public:
     // Goes on from a save; call it after start(). A stopped script stays stopped.
     void restore(ScriptState state);
 
-    [[nodiscard]] bool wants(Event event) const noexcept { return ((events_ >> static_cast<unsigned>(event)) & 1U) != 0; }
+    [[nodiscard]] bool wants(Event event) const noexcept {
+        return ((events_ >> static_cast<unsigned>(event)) & 1U) != 0;
+    }
     // Tells the script about a moment. Without a script (or when it does not listen) this is one bit test.
     void notify(const EventInfo& event, CampaignAccess& campaign) {
         if (wants(event.event)) {
