@@ -121,66 +121,10 @@
 			],
 			"recommend": "c",
 			"why": "You see that there is more, and reach everything without leaving the battle."
-		},
-		{
-			"id": "Q50",
-			"when": "now",
-			"issue": 618,
-			"title": "Painted scenes: does the drawn continuation at the sides look right?",
-			"asked": "2026-12-24",
-			"about": "You asked for a drawn continuation at the left and right of the painted scenes instead of the mirror image (S74). State of the evening of 2026-12-24: the program still shows the mirror image; the pictures \"New\" are test pictures and still the latest ones, nothing is built in. One thing has changed: the council hall can show a player's own pictures (#904, a trial). Such pictures stay on the player's computer and cannot be given to others, so this question is about what everybody else sees, in all five scenes. Own pictures would go before it wherever a player has some. How the new sides are made: the program computes them while it runs, from the player's own painting; it carries walls, pillars and floor on, darker towards the outside, and nothing of the paintings is stored in the project. Council, news studio and audience look as if they had been painted wider; in the audience an upright line can still be seen where the painting ends. The two pictures of the invaders are clearly weaker: the cave looks smeared at the sides, and beside the speaker the joints show. They would be worked on again, but it is not certain how good they get. Remake only; Classic keeps the original's scenes.",
-			"pictures": [
-				{ "title": "Council, Full HD, shown at half size", "note": "The hall goes on with its next pillar and doorway; the panel above is plain stone, so no further portrait.", "images": [
-					{ "file": "q50-1.webp", "label": "New: the room goes on", "alt": "Council, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
-					{ "file": "q50-2.webp", "label": "Today: mirror image", "alt": "Council, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Audience, Full HD, shown at half size", "note": "The next pillar and the rest of the hanging. An upright line stays where the painting ends; it will be worked on.", "images": [
-					{ "file": "q50-3.webp", "label": "New: the room goes on", "alt": "Audience, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
-					{ "file": "q50-4.webp", "label": "Today: mirror image", "alt": "Audience, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "News studio, Full HD, shown at half size", "note": "The wall rails, one more pillar, the floor cables; no second desk and no further screens.", "images": [
-					{ "file": "q50-5.webp", "label": "New: the room goes on", "alt": "News studio, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
-					{ "file": "q50-6.webp", "label": "Today: mirror image", "alt": "News studio, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Invaders: the cave at the beginning, Full HD, shown at half size", "note": "Rock and floor go on, but smeared, and the thick stems break off. This is the weakest of the five.", "images": [
-					{ "file": "q50-7.webp", "label": "New: the room goes on", "alt": "Invaders: the cave at the beginning, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
-					{ "file": "q50-8.webp", "label": "Today: mirror image", "alt": "Invaders: the cave at the beginning, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Invaders: the speaker, Full HD, shown at half size", "note": "The grown walls close round the opening; no second pair of arms. The joints beside the arms can still be seen.", "images": [
-					{ "file": "q50-9.webp", "label": "New: the room goes on", "alt": "Invaders: the speaker, Full HD: the room is carried on at both sides", "width": 960, "height": 540 },
-					{ "file": "q50-10.webp", "label": "Today: mirror image", "alt": "Invaders: the speaker, Full HD: a dark mirror image at both sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Council, ultrawide 3440 x 1440, shown at half size", "note": "The hall goes on with its next pillar and doorway; the panel above is plain stone, so no further portrait.", "images": [
-					{ "file": "q50-11.webp", "label": "New: the room goes on", "alt": "Council, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
-					{ "file": "q50-12.webp", "label": "Today: mirror image", "alt": "Council, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Audience, ultrawide 3440 x 1440, shown at half size", "note": "The next pillar and the rest of the hanging. An upright line stays where the painting ends; it will be worked on.", "images": [
-					{ "file": "q50-13.webp", "label": "New: the room goes on", "alt": "Audience, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
-					{ "file": "q50-14.webp", "label": "Today: mirror image", "alt": "Audience, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "News studio, ultrawide 3440 x 1440, shown at half size", "note": "The wall rails, one more pillar, the floor cables; no second desk and no further screens.", "images": [
-					{ "file": "q50-15.webp", "label": "New: the room goes on", "alt": "News studio, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
-					{ "file": "q50-16.webp", "label": "Today: mirror image", "alt": "News studio, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size", "note": "Rock and floor go on, but smeared, and the thick stems break off. This is the weakest of the five.", "images": [
-					{ "file": "q50-17.webp", "label": "New: the room goes on", "alt": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
-					{ "file": "q50-18.webp", "label": "Today: mirror image", "alt": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size", "note": "The grown walls close round the opening; no second pair of arms. The joints beside the arms can still be seen.", "images": [
-					{ "file": "q50-19.webp", "label": "New: the room goes on", "alt": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: the room is carried on at both sides", "width": 1720, "height": 720 },
-					{ "file": "q50-20.webp", "label": "Today: mirror image", "alt": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: a dark mirror image at both sides", "width": 1720, "height": 720 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The rooms go on, in all scenes", "means": "All scenes get the new sides. The joints and the invaders are worked on once more, and you see the invaders again before they are built in." },
-				{ "key": "b", "name": "Council, audience and news go on, the invaders keep the mirror image", "means": "The three good scenes are built in. The invaders stay as they are today." },
-				{ "key": "c", "name": "Keep the mirror image everywhere", "means": "Everything stays as it is today; the test code is removed." }
-			],
-			"recommend": "a",
-			"why": "In the three good scenes no figure, desk or pillar is seen twice any more, and the rooms are believable. The invaders are worth one more try; if they do not get good, they keep the mirror image."
 		}
 	],
 	"solved": [
+		{ "id": "S114", "issue": 618, "date": "2026-12-24", "title": "Council hall: a player's own pictures", "decision": "The council hall shows the player's own pictures for 16:9, 21:9 and 32:9 when there are some. The two candidates stand further apart, and at 16:10 the outermost windows are used although a little of them is cut off.", "effect": "On a computer with such pictures the hall fills every screen and seats all voters at once. The other scenes follow; what players without own pictures see is asked on its own." },
 		{ "id": "S113", "issue": 166, "date": "2026-12-24", "title": "Eight faults the original may have meant: two gameplay options, one corrected number, four left as they are", "decision": "Point defence: another click on a weapon switches it off completely, also against missiles. Ship initiative counts the whole beam attack. Both are gameplay options and on in the Remake. The window of repeatable technologies shows the real cost. Distance for strong attackers, fighters of the invaders' home world, black holes against each other and officers' skills for fighters stay as in the original for now. The minefield is asked again on its own.", "effect": "You can keep a weapon silent when you want to, and the better ship moves first. What would change the game's rules is kept as a deferred idea." },
 		{ "id": "S112", "issue": 996, "date": "2026-12-24", "title": "Refit and then CANCEL: the Remake keeps the ship", "decision": "In the Remake a ship is not lost when its refit is taken back with CANCEL. It is a gameplay option of its own, on in the Remake; Classic keeps the original and can switch it on in the bug-fix menu.", "effect": "CANCEL really takes everything back. Whoever wants the original's way switches the option off." },
 		{ "id": "S111", "issue": 287, "date": "2026-12-24", "title": "Campaigns of other people: the same rule as for mods", "decision": "The program judges neither the pictures and sounds of mods nor those of campaigns. The project hosts nothing of others, and its own campaigns contain nothing of the original.", "effect": "One simple rule for both. The safety checks of the files stay." },

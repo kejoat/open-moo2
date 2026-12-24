@@ -30,26 +30,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q50-1.webp | Council, Full HD, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-2.webp | Council, Full HD, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-3.webp | Audience, Full HD, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-4.webp | Audience, Full HD, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-5.webp | News studio, Full HD, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-6.webp | News studio, Full HD, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-7.webp | Invaders: the cave at the beginning, Full HD, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-8.webp | Invaders: the cave at the beginning, Full HD, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-9.webp | Invaders: the speaker, Full HD, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-10.webp | Invaders: the speaker, Full HD, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-11.webp | Council, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-12.webp | Council, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-13.webp | Audience, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-14.webp | Audience, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-15.webp | News studio, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-16.webp | News studio, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-17.webp | Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-18.webp | Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-19.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q50-20.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-1.webp | All seven windows switched on, 1280 columns: a: fixed order, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-2.webp | All seven windows switched on, 1280 columns: b: the last one switched on first, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-3.webp | All seven windows switched on, 1280 columns: c: with an arrow in the heading, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
