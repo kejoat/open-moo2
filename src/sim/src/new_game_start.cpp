@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <format>
 #include <span>
 
 #include "openmoo2/core/log.hpp"
@@ -304,6 +305,19 @@ void remap_picks(const NewGameRules& rules, PickBlock& picks) {
     }
 }
 
+std::string player_count_error(const NewGameRules& rules, std::uint8_t players) {
+    if (players < 1 || players > kMostPlayers) {
+        return std::format("{} players, a game has 1 to {}", players, kMostPlayers);
+    }
+    if (rules.races < players) {
+        return std::format("{} players, but the rule table newgame.races has {} races", players, rules.races);
+    }
+    if (players <= kMaxPlayersChoice && rules.banners < players) {
+        return std::format("{} players, but the rule table newgame.banners has {} banners", players, rules.banners);
+    }
+    return {};
+}
+
 // The players of a new game: humans as chosen, computers draw race, banner and leader name.
 std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::uint8_t players,
                                       std::span<const HumanSetup> humans, std::uint8_t difficulty,
@@ -322,7 +336,8 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
             out.push_back(s);
             continue;
         }
-        // The race: drawn again while an earlier player has it (a full set of races never happens: 13 > 8).
+        // The race: drawn again while an earlier player has it. This ends with 13 of 13 races too: before the last
+        // player at most twelve are taken.
         for (;;) {
             s.race = static_cast<std::uint8_t>(rng.rnd(race_count) - 1U);
             if (std::none_of(out.begin(), out.end(), [&](const PlayerSetup& o) { return o.race == s.race; })) {
@@ -334,7 +349,9 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
         customise_race(rng, rules, s.race, difficulty, s.picks, s.picks_copy);
         remap_picks(rules, s.picks);
         remap_picks(rules, s.picks_copy);
-        const auto banners = static_cast<std::uint32_t>(rules.banners);
+        // More than 8 empires have a banner number each; the rule table names the original's eight.
+        const auto banners =
+            players > kMaxPlayersChoice ? std::uint32_t{kMostPlayers} : static_cast<std::uint32_t>(rules.banners);
         auto banner = static_cast<std::uint32_t>(rng.rnd(banners) - 1U);
         while (std::any_of(out.begin(), out.end(), [&](const PlayerSetup& o) { return o.banner == banner; })) {
             banner = (banner + 1U) % banners;

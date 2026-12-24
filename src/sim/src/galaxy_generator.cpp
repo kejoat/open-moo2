@@ -71,6 +71,23 @@ constexpr std::array<StarStep, kStarSteps> kStarStepFactors{
     {{10, 10, 1000}, {15, 12, 1225}, {20, 14, 1414}, {30, 18, 1732}}};
 }  // namespace
 
+namespace {
+// Empires a galaxy holds, by size and step of the star count; then the same with the stars on the next smaller map.
+// Measured (tests/content/empires_held_test.cpp): every one of 1000 seeds gave a map within 50 tries, not so with one
+// more. Only the smallest galaxy would hold 9; it stays at eight (S59).
+using HeldBySize = std::array<std::array<std::uint8_t, kStarSteps>, kGalaxySizes>;
+constexpr HeldBySize kHeld{{{8, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}}};
+constexpr HeldBySize kHeldCluster{{{8, 13, 13, 13}, {11, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}}};
+}  // namespace
+
+// The most empires a galaxy of this size holds. The wide shape has the same area and holds as many; homes closer
+// together (GalaxyOptions::home_distance) do not raise the number.
+int most_empires(std::uint8_t size, const GalaxyOptions& options) noexcept {
+    const HeldBySize& held = options.star_cluster ? kHeldCluster : kHeld;
+    return held[std::min<std::size_t>(size, kGalaxySizes - 1)]
+               [std::min<std::size_t>(options.star_step, kStarSteps - 1)];
+}
+
 // The galaxy of a new game of size 0..3: star count, placement grid, map extent and table sizes.
 GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, const GalaxyOptions& options) {
     const auto& row = rules.size.at(size < kGalaxySizes ? size : kGalaxySizes - 1);
@@ -151,6 +168,10 @@ constexpr int LEADER_OFFERED = 4;  // leader state
 constexpr int CLIMATE_TERRAN = 8, CLIMATE_OCEAN = 5, CLIMATE_GAIA = 9;
 
 struct GenError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+// Every map a game with more than 8 empires may try had too little room.
+struct NoPlaceError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
@@ -393,7 +414,7 @@ std::pair<int, int> step_toward(int x1, int y1, int x2, int y2, int step) {
 class Generator {
 public:
     Generator(const GalaxyRules& rules, const GalaxyInputs& in, const GalaxySettings& cfg)
-        : R(rules), in_(in), cfg_(cfg), rng_(cfg.seed) {
+        : R(rules), in_(in), cfg_(cfg), lay_(layout_for_slots(cfg.players)), rng_(cfg.seed) {
         dims_ = galaxy_dimensions(rules, cfg.size, cfg.options);
         star_total_ = dims_.stars;
         cols_ = dims_.cols;
@@ -413,7 +434,7 @@ public:
             races_.assign(cfg.players, RaceTraits{});
         }
         home_planets_.assign(cfg.players, -1);
-        food_worlds_.assign(8, -1);
+        food_worlds_.assign(uz(lay_.slots), -1);
         leader_state_.assign(67, -1);
         if (!cfg.leaders.empty()) {
             leader_state_.assign(cfg.leaders.begin(), cfg.leaders.end());
@@ -425,12 +446,17 @@ public:
     GeneratedGalaxy run() {
         rng_.set_seed(cfg_.seed);
         bool first = true;
-        // Stars and home worlds are made again until a home star group is found.
-        for (;;) {
+        // Stars and home worlds are made again until a home star group is found: without a limit in the original, with
+        // more than 8 empires kMostTries times.
+        for (int tries = 1;; ++tries) {
             universe(first);
             first = false;
-            if (home_worlds()) {
+            if (wide() ? home_worlds_or_none() : home_worlds()) {
+                tries_ = tries;
                 break;
+            }
+            if (wide() && tries >= kMostTries) {
+                throw NoPlaceError(std::string{kNoPlaceForHomes});
             }
             OPENMOO2_LOG_TRACE("sim",
                                "galaxy: no home star group for {} players, the universe is made again (draws {})",
@@ -482,6 +508,7 @@ private:
     const GalaxyRules& R;
     const GalaxyInputs& in_;
     const GalaxySettings& cfg_;
+    const EmpireLayout& lay_;  // the codes of this game: for 8 empires or for 13
     Rng rng_;
     GalaxyDimensions dims_{};
     int star_total_ = 0, cols_ = 0, rows_ = 0, ext_x_ = 0, ext_y_ = 0, scale_ = 0;
@@ -497,11 +524,12 @@ private:
     std::vector<int> home_list_, home_planets_, food_worlds_;
     std::vector<RaceTraits> races_;
     int passes_ = 0;
+    int tries_ = 0;  // universes made until every empire had a home
     int companion_ = 0;
     bool make_food_ = false;
     int wormhole_count_ = 0, hero_count_ = 0, monster_count_ = 0;
     int monster_ships_ = 0;  // ship records the monsters and the Orion guardian take in the ship table
-    std::vector<std::pair<int, int>> monster_list_;  // (star, owner code 10..14; 9 = the guardian), in table order
+    std::vector<std::pair<int, int>> monster_list_;  // (star, owner code), in ship table order
     std::vector<int> leader_state_;
     std::vector<std::pair<int, int>> stranded_;
     std::vector<std::pair<std::int32_t, std::int32_t>> offers_;
@@ -1366,6 +1394,25 @@ private:
     }
 
     // ---- home worlds -------------------------------------------------------------------------------------------
+    // More than 8 empires: only the Remake has such games.
+    [[nodiscard]] bool wide() const { return lay_.slots > kLayout8.slots; }  // not an empire
+
+    // home_worlds() with more than 8 empires: a map on which a home gets no neighbour or no food world counts as one
+    // without room for the homes, and everything the attempt left is taken back.
+    bool home_worlds_or_none() {
+        try {
+            return home_worlds();
+        } catch (const GenError& e) {
+            OPENMOO2_LOG_TRACE("sim", "galaxy: the homes of {} players do not fit: {}", static_cast<int>(cfg_.players),
+                               e.what());
+            colonies_.clear();
+            home_list_.clear();
+            make_food_ = false;
+            std::ranges::fill(home_planets_, -1);
+            return false;
+        }
+    }
+
     // Picks one home star per player far enough apart, then makes the home worlds; false = no group found.
     bool home_worlds() {
         const int players = cfg_.players;
@@ -1639,7 +1686,7 @@ private:
     void modify_homes() {
         for (int s = 0; s < star_total_; ++s) {
             const int owner = sget_signed(s, S_OWNER);
-            if (!kLayout8.empire(owner)) {
+            if (!lay_.empire(owner)) {
                 continue;
             }
             const RaceTraits race = races_.at(uz(owner));
@@ -2221,7 +2268,7 @@ private:
             }
         }
         const int sel = s16(adv_[uz(p)].selected);
-        if (sel == 0 && cfg_.options.fix_advanced_start_lists) {
+        if (sel == 0 && (cfg_.options.fix_advanced_start_lists || wide())) {
             return 0;  // the original divides by zero here
         }
         if (sel == 0) {
@@ -2344,25 +2391,24 @@ private:
     void adv_choose() {
         const int n_pl = cfg_.players;
         const int limit = adv_limit();
-        std::array<int, 8> order{};
-        order.fill(-1);
+        const int slots = lay_.slots;
+        std::vector<int> order(uz(slots), -1);
         for (int p = 0; p < n_pl; ++p) {
             order[uz(p)] = p;
         }
         int left = n_pl;
         for (;;) {
-            std::array<int, 8> chosen{};
-            chosen.fill(-1);
+            std::vector<int> chosen(uz(slots), -1);
             const std::vector<int> owners = adv_owner_;
             adv_build();
-            for (int k = 0; k < R.advanced.order_swaps; ++k) {  // shuffle of the 8 order slots
-                const int u = rnd(8) - 1;
-                const int v = rnd(8) - 1;
+            for (int k = 0; k < R.advanced.order_swaps; ++k) {  // shuffle of the order slots, used or not
+                const int u = rnd(slots) - 1;
+                const int v = rnd(slots) - 1;
                 if (u != v) {
                     std::swap(order[uz(u)], order[uz(v)]);
                 }
             }
-            for (int i = 0; i < 8; ++i) {
+            for (int i = 0; i < slots; ++i) {
                 const int p = order[uz(i)];
                 if (p == -1) {
                     continue;
@@ -2433,7 +2479,7 @@ private:
                 best_p = p;
             }
         }
-        std::array<int, 8> cnt{};
+        PerEmpire<int> cnt{};
         for (int p = 0; p < n_pl; ++p) {
             for (int pl = 0; pl < bodies_used_; ++pl) {
                 const int sp = pget(pl, P_SPECIAL);
@@ -2623,6 +2669,11 @@ private:
         }
     }
 
+    // The owner code of a monster in this game; the kinds are drawn as the original's codes 10 to 14.
+    [[nodiscard]] int monster_owner(int kind) const {
+        return lay_.code(SpecialOwner::monster_1) + kLayout8.monster_kind(kind);  // not an empire
+    }
+
     // Turns the marks into monster ships (and the Orion guardian) and enriches the guarded planet.
     void monsters_into_ships() {
         monster_ships_ = 0;
@@ -2644,7 +2695,7 @@ private:
             const int p = orbit(s, o);
             rnd(5);  // placement of the monster ship
             ++monster_ships_;
-            monster_list_.emplace_back(s, kind);
+            monster_list_.emplace_back(s, monster_owner(kind));
             sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
             sset(s, S_SAVED_SPECIAL, 0);
             upgrade_guarded(p, kind);
@@ -2654,7 +2705,7 @@ private:
             if (sget(s, S_SPECIAL) == SPECIAL_ORION) {
                 rnd(5);  // placement of the Orion guardian ship
                 ++monster_ships_;
-                monster_list_.emplace_back(s, 9);
+                monster_list_.emplace_back(s, lay_.code(SpecialOwner::guardian));
                 break;
             }
         }
@@ -2908,6 +2959,7 @@ private:
             g.stranded.emplace_back(h, s);
         }
         g.draws = rng_.calls();
+        g.tries = tries_;
         g.offers = offers_;
         g.rng_after = rng_after_;
         g.monster_ships = static_cast<std::uint8_t>(monster_ships_);
@@ -2929,8 +2981,9 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
                           std::to_string(settings.age) + " (0..2), difficulty " + std::to_string(settings.difficulty) +
                           " (0..4)"};
     }
-    if (settings.players < 1 || settings.players > kLayout8.slots) {
-        return Unexpected{"players must be 1..8, is " + std::to_string(settings.players)};
+    if (settings.players < 1 || settings.players > kMostEmpires) {
+        return Unexpected{"players must be 1.." + std::to_string(kMostEmpires) + ", is " +
+                          std::to_string(settings.players)};
     }
     if (!settings.races.empty() && settings.races.size() != settings.players) {
         return Unexpected{"races: " + std::to_string(settings.races.size()) + " given for " +
@@ -2960,6 +3013,10 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
             static_cast<int>(settings.players), static_cast<int>(settings.difficulty), static_cast<int>(settings.tech),
             settings.options.any() ? "changed" : "original");
         return Generator(rules, inputs, settings).run();
+    } catch (const NoPlaceError& e) {
+        OPENMOO2_LOG_INFO("sim", "galaxy generator: seed {}: {} homes found no place on {} maps", settings.seed,
+                          static_cast<int>(settings.players), kMostTries);
+        return Unexpected{std::string{e.what()}};
     } catch (const std::exception& e) {
         OPENMOO2_LOG_TRACE("sim", "galaxy generator failed (seed {}): {}", settings.seed, e.what());
         return Unexpected{std::string("galaxy generator failed (seed ") + std::to_string(settings.seed) +
