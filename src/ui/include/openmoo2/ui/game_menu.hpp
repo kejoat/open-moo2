@@ -227,8 +227,11 @@ public:
     }
     Transition tick() override;
     void draw(Surface& surface) override;
+    // A second reason: its box follows when this one is closed.
+    void set_next(std::string text) { next_ = std::move(text); }
 
 private:
+    std::string next_{};
     std::shared_ptr<const WarningBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;
     std::string text_;

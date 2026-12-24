@@ -47,6 +47,7 @@ inline constexpr int kEffectHoleBeam = 0x2F;
 inline constexpr int kEffectSpinColours = 0x44;
 
 struct TacticalEffectArt {
+    std::shared_ptr<RunningFrames> running = std::make_shared<RunningFrames>();  // shared by all battles
     std::map<int, std::vector<std::shared_ptr<const render::Sprite>>> pictures{};
     struct Colours {
         std::size_t first = 0;  // counted from kBeamColours

@@ -1183,12 +1183,15 @@ Transition TacticalScreen::notice(int message) {
 }
 
 // The reasons against a boarding stand in the red-lit warning box (0x45a53, 0x45b99, 0x45bd1), all others in a notice.
-Transition TacticalScreen::refused(sim::TacticalRefusal refusal) {
+Transition TacticalScreen::refused(sim::TacticalRefusal refusal, bool also_hard) {
     const int message = tactical_refusal_message(refusal);
     if (message >= tm::board_monster && message <= tm::board_hard_shield && run_->panel && art_ && art_->warning) {
         const TacticalPanelArt& art = *run_->panel;
-        return Transition::push(
-            std::make_unique<WarningBoxScreen>(art_->warning, art.fonts, art.texts.message(message)));
+        auto box = std::make_unique<WarningBoxScreen>(art_->warning, art.fonts, art.texts.message(message));
+        if (also_hard) {
+            box->set_next(art.texts.message(tm::board_hard_shield));
+        }
+        return Transition::push(std::move(box));
     }
     return notice(message);
 }
@@ -1236,9 +1239,12 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     if (order.kind != Kind::scan_mode && order.kind != Kind::board_mode && order.kind != Kind::scroll) {
         old_list_.reset();
     }
+    // A facing shield does not end the original's checks: a hard shield below it gets a box of its own (0x45ba8).
+    const bool also_hard = refusal == sim::TacticalRefusal::board_shield &&
+                           battle_->combat().has_special(order.a, sim::sp::shield_hard) != 0;
     finish_if_over();
     update();
-    return refused(refusal);
+    return refused(refusal, also_hard);
 }
 
 // BOARD click on a ship: asks how many marines go, or shows why they cannot.

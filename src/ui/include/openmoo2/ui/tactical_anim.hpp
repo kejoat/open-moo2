@@ -83,7 +83,7 @@ public:
     [[nodiscard]] const std::array<formats::Vga6, 32>& colours() const noexcept { return beam_colours_; }
 
     // The pictures of the explosions, for the number of their frames.
-    void set_effect_art(std::shared_ptr<const TacticalEffectArt> art) { effect_art_ = std::move(art); }
+    void set_effect_art(std::shared_ptr<const TacticalEffectArt> art);
 
     // Off: nothing is recorded, the screen shows the result at once.
     void enable(bool on) { on_ = on; }
@@ -159,7 +159,6 @@ private:
     std::shared_ptr<const TacticalEffectArt> effect_art_{};
     std::array<formats::Vga6, 32> beam_colours_{};  // what the last volley left
     int beam_balls_ = 0;
-    int beam_fields_ = 0;
     bool on_ = true;
     std::int32_t tick_ = 0;
     std::deque<TacticalFrame> frames_{};
@@ -182,9 +181,9 @@ private:
         int facing = 0;
     };
     std::optional<OldFacing> old_facing_{};
-    int turned_ = -1;        // the ship that has just turned a step where it is; stacks that reach it hit it now
-    int field_picture_ = 0;  // the next picture of the field that catches stacks: it runs on through the battle
-    int turning_ = -1;       // a ship that turns where it is, and what the panel showed before
+    int turned_ = -1;  // the ship that has just turned a step where it is; stacks that reach it hit it now
+    std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();  // fields that run on over battles
+    int turning_ = -1;  // a ship that turns where it is, and what the panel showed before
     std::shared_ptr<const TacticalScene> before_turn_{};
     std::shared_ptr<const TacticalScene> before_fire_{};  // what the panel shows during a volley
     std::shared_ptr<const TacticalScene> bars_{};  // but for the ship's status after a beam was thrown back at it
