@@ -52,6 +52,10 @@ struct TurnRecord {
     bool again = false;
     std::string saved_check{};
     bool broken = false;  // the lines are no record of a turn
+    // The steps are being played again, the turn is not yet where it was saved. A turn that ends like this never came
+    // there (`missed`, #547): the record does not belong to it, and nothing of the turn may count.
+    bool replaying = false;
+    bool missed = false;
     // It waits on the map for a file of the game data (#541): saves hold it, no order changes the game, TURN goes on.
     bool kept = false;
 };

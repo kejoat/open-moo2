@@ -410,6 +410,23 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 wrong->run(3);
                 CHECK(wrong->shown() == "notice-box");
                 CHECK((app::hotseat_game(wrong->session) || !wrong->session.turn));  // there the turn starts again
+                // Another answer to "whom to attack": the battle never comes, the turn would run to its end (#547).
+                auto other_way = *saved;
+                bool changed = false;
+                for (std::string& line : other_way.turn) {
+                    if (!changed && line.starts_with("answer 0 ")) {
+                        line = "answer 0 -1 -1";
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    REQUIRE(save::write_remake_save_file(folder / "WRONG.omsave", other_way).has_value());
+                    wrong = open(folder / "WRONG.omsave", data, save::SidecarMode::modern, rules, folder);
+                    const auto own = wrong->session.save;
+                    wrong->run(3);
+                    CHECK(wrong->shown() == "notice-box");
+                    CHECK(wrong->session.save == own);
+                }
                 saved->turn = {"nonsense"};
                 REQUIRE(save::write_remake_save_file(folder / "WRONG.omsave", *saved).has_value());
                 wrong = open(folder / "WRONG.omsave", data, save::SidecarMode::modern, rules, folder);

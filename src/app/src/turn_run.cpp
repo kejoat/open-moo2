@@ -116,7 +116,7 @@ public:
             record_->invader_prices = session.invader_prices;
             session.turn = record_;
         }
-        again_ = record_->again;
+        again_ = record_->replaying = record_->again;
         record_->check = [this] { return check(); };
     }
     TurnWorker(const TurnWorker&) = delete;
@@ -307,6 +307,12 @@ private:
                 throw TurnLeft{.lost = "the record of the turn is not readable"};
             }
             err = end_turn(session_, hooks);
+            if (record_->missed) {
+                err.clear();
+                throw TurnLeft{.lost = std::format("the turn is over after step {} of {}, it never came to the place "
+                                                   "it was saved at",
+                                                   next_, record_->steps.size())};
+            }
         } catch (const TurnLeft& left) {
             OPENMOO2_LOG_DEBUG("app", "turn thread: the turn is dropped ({})",
                                left.lost.empty() ? "the player left" : left.lost);
@@ -376,7 +382,7 @@ private:
         if (!again_) {
             return;
         }
-        again_ = false;
+        again_ = record_->replaying = false;
         if (next_ != record_->steps.size() || (!record_->saved_check.empty() && now != record_->saved_check)) {
             throw TurnLeft{.lost = std::format("step {} of {}, checksum {} instead of {}", next_, record_->steps.size(),
                                                now, record_->saved_check)};

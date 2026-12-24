@@ -2597,6 +2597,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     // The turn itself; afterwards the battle switches the player left are remembered.
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
+    if (session.turn && session.turn->replaying) {
+        session.turn->missed = true;  // before anything of this turn reaches the session or a file
+        return "end turn: the turn is over without coming to the place it was saved at";
+    }
     const sim::TacticalSettings& left = state->tactical_settings;
     if (const BattleSwitches now{.fast = left.speed != 0,
                                  .moves = left.legal_boxes != 0,

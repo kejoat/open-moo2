@@ -15,6 +15,7 @@
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -23,6 +24,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -224,6 +226,35 @@ TEST_CASE("app: a window that needs a missing file waits for TURN (#541)", "[app
     CHECK_FALSE(g.session.windows_held);
     CHECK(galaxy.has_start_prompt());
     CHECK(g.session.save == before);
+}
+
+TEST_CASE("app: a turn that never comes to the saved question does not count (#547)", "[app][turn][battle-save]") {
+    Game g;
+    setup(g, "openmoo2-missed-turn");
+    load(g);
+    const auto before = g.session.save;
+    const save::Bytes bytes = bytes_of_game(g.session);
+    // This turn asks nothing at all: an answer is left over, or the place of the save is missing.
+    for (const std::vector<std::string>& lines :
+         {std::vector<std::string>{"options 0", "answer 0 -1 -1"}, {"options 0", "battle", "step 3"}, {"options 0"}}) {
+        INFO(lines.back());
+        auto record = app::parse_turn_record(lines);
+        REQUIRE(record);
+        g.session.turn = std::make_shared<app::TurnRecord>(std::move(*record));
+        const std::uint64_t revision = g.session.revision;
+        ui::ScreenStack stack;
+        stack.push(app::turn_screen(g.session, "game"));
+        stack.tick();
+        CHECK(stack.top()->name() == "galaxy-map");  // the made-up data have no pictures for the notice
+        CHECK(g.session.save == before);
+        CHECK((bytes_of_game(g.session) == bytes));
+        CHECK(g.session.revision == revision);
+        CHECK_FALSE(g.session.turn);
+        CHECK(g.session.data_notice.empty());
+    }
+    // The turn itself still runs.
+    CHECK(app::end_turn(g.session).empty());
+    CHECK(g.session.save != before);
 }
 
 namespace {
