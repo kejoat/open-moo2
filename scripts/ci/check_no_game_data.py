@@ -5,9 +5,10 @@
 Checks the files tracked by git (what a push publishes). Run: python3 -I scripts/ci/check_no_game_data.py [--verbose]
 Mirrors the safety net in .gitignore; keep both in sync.
 
-Website (#64, website-plan.md section 6): `website/` holds no pictures except the project's own art (OWN_ART), and no
-fonts, sounds or videos as files (fonts come from npm packages at build time). Screenshots of the running game live
-only in `docs/screenshots/` and each one must be listed in `docs/screenshots/LIST.md` (curated, with the credit line).
+Pictures, fonts, sounds and videos (#64, website-plan.md section 6): in the whole tree the only pictures are the
+project's own art (OWN_ART) and screenshots of the running game in `docs/screenshots/`, each one listed in
+`docs/screenshots/LIST.md` (curated, with the credit line). No fonts, sounds or videos as files (the website's fonts come
+from npm packages at build time): the tool exports the game's pictures as .png and its sounds as .wav.
 """
 import argparse
 import functools
@@ -27,7 +28,7 @@ BAD_EXTENSIONS = {
 ARCHIVE_EXTENSIONS = {".zip", ".7z", ".rar"}  # only forbidden under original/
 BAD_PREFIXES = (
     "original/cd/", "original/editions/", "original/install/", "original/image/", "original/capture/",
-    "original/imports/", "local/", ".claude/", "dumps/", "snapshots/", "extracted/", "assets-extracted/",
+    "original/imports/", "local/", ".claude/", "dumps/", "snapshots/", "extracted/", "assets-extracted/", "out/",
 )
 BAD_NAMES = {"CLAUDE.md", "STATUS.md", ".mcp.json"}
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".svg", ".tif", ".tiff"}
@@ -35,7 +36,7 @@ MEDIA_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf", ".fon", ".fnt", ".wav", "
                     ".avi", ".mov"}
 # own drawings of the project (never cut from or modelled closely on the game's art)
 OWN_ART_FILES = {"website/public/favicon.svg"}
-OWN_ART_DIRS = ("website/src/assets/art/",)
+OWN_ART_DIRS = ("website/src/assets/art/", "packaging/icon/")
 SCREENSHOT_DIR = "docs/screenshots/"
 SCREENSHOT_LIST = "docs/screenshots/LIST.md"
 # Built from pieces so this file does not match its own pattern.
@@ -76,15 +77,17 @@ def listed_screenshots() -> frozenset[str]:
 
 
 def check_media(path: str, suffix: str, screenshots: frozenset[str]) -> str | None:
-    """Pictures only as own art or listed screenshots; no font, sound or video files on the website."""
-    if path.startswith("website/"):
-        if suffix in MEDIA_EXTENSIONS:
-            return f"font/sound/video file '{suffix}' in website/ (fonts come from npm packages, never from the game)"
-        if suffix in IMAGE_EXTENSIONS and path not in OWN_ART_FILES and not path.startswith(OWN_ART_DIRS):
-            return (f"picture in website/ outside the own-art places ({', '.join(sorted(OWN_ART_FILES) + list(OWN_ART_DIRS))}); "
-                    f"screenshots belong in {SCREENSHOT_DIR} and in {SCREENSHOT_LIST}")
-    if path.startswith(SCREENSHOT_DIR) and suffix in IMAGE_EXTENSIONS and PurePosixPath(path).name.lower() not in screenshots:
-        return f"screenshot not listed in {SCREENSHOT_LIST} (only curated captures with the credit line)"
+    """Pictures only as own art or listed screenshots; no font, sound or video files."""
+    if suffix in MEDIA_EXTENSIONS:
+        return f"font/sound/video file '{suffix}' (fonts come from npm packages, sounds and videos only from the player's data)"
+    if suffix not in IMAGE_EXTENSIONS:
+        return None
+    if path.startswith(SCREENSHOT_DIR):
+        if PurePosixPath(path).name.lower() not in screenshots:
+            return f"screenshot not listed in {SCREENSHOT_LIST} (only curated captures with the credit line)"
+    elif path not in OWN_ART_FILES and not path.startswith(OWN_ART_DIRS):
+        return (f"picture outside the own-art places ({', '.join(sorted(OWN_ART_FILES) + list(OWN_ART_DIRS))}); "
+                f"screenshots belong in {SCREENSHOT_DIR} and in {SCREENSHOT_LIST}")
     return None
 
 
