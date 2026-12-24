@@ -88,6 +88,10 @@ public:
     // The same with the number of empires (#647): `room` follows every change of the galaxy's settings; `size` = the
     // chosen size.
     void offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size);
+    // The recommended options that came after the player's own choice (#1027): marked in the list, and a line says how
+    // to get them until they are all on.
+    void set_newer(std::vector<std::string> ids) { newer_ = std::move(ids); }
+    [[nodiscard]] std::string newer_note() const;
     [[nodiscard]] Language language() const noexcept { return language_; }
     // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
@@ -115,7 +119,8 @@ private:
         std::string_view text{};
     };
     [[nodiscard]] Explained explained() const;
-    // The remark behind an option in the list: planned, or (Classic) a correction that changes how the game plays.
+    // The remark behind an option in the list: planned, new since the player's own choice, or (Classic) a correction
+    // that changes how the game plays.
     [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
     void draw_choices(NativePainter& painter) const;
     void draw_list(NativePainter& painter) const;
@@ -127,6 +132,7 @@ private:
     Language language_ = Language::english;
     std::function<Language()> language_now_{};
     RulesState state_{};
+    std::vector<std::string> newer_{};
     std::vector<const sim::RuleOptionDef*> rows_{};
     std::vector<RulesLine> lines_{};
     ListScroller scroller_;

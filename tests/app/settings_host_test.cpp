@@ -118,6 +118,13 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
     pages.session.last_rules_remake = std::vector<std::string>{};
     CHECK(pages.row("last_rules_remake").value(Language::german) == "Keine");
     CHECK(pages.row("open:changes").value(Language::german).starts_with("0 von "));
+    // The word of a preset, and a list that was "Recommended" in the first version that remembered one (#1027).
+    pages.session.last_rules_remake = std::vector<std::string>{"none"};
+    CHECK(pages.row("last_rules_remake").value(Language::english) == "None");
+    pages.session.last_rules_remake = std::vector<std::string>{
+        "fix.design.miniaturization_loop", "fix.popup.colony_ship_count", "fix.research.ai_pick_nothing_finishable",
+        "fix.research.chain_self_loop", "fix.specials.claimed_system_keeps_planets"};
+    CHECK(pages.row("last_rules_remake").value(Language::english) == "Recommended");
     // In a game its own rules count, whatever is remembered for the next one.
     pages.session.in_game = true;
     pages.session.sidecar = save::Sidecar{};

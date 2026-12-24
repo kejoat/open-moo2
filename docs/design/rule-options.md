@@ -143,14 +143,25 @@ the text to those codes (the sharp s of the English fonts is two letters s). Wit
 codes show its real letters, the sharp s included. It works with any edition's data, English or German, and never
 changes the original's font data. The settings screen uses the same mechanism.
 
-**Remembered choice (#194)**: accepting the Rules window **of a new game** (not the one of an imported save, #241)
-stores the chosen set in the settings file: `last_rules_classic`
-or `last_rules_remake` (comma separated ids; an empty value means "None"; the line is absent until a game was started
-in that mode). The next Rules window of that mode starts with it instead of the default preset; ids that no longer
-exist, are stubs or belong to the other mode are dropped (`sim::sanitize_rule_options`, logged). It is a comfort
-setting in the sense of `settings.md`: it only pre-selects and is never part of a save (the game's own set is in its
-sidecar); Classic keeps it (`effective_comfort_settings`), the "Defaults" button of the settings screen keeps it and the
-language. Headless runs write it only when `--settings FILE` is given.
+**Remembered choice (#194, #1027)**: accepting the Rules window **of a new game** (not the one of an imported save, #241)
+stores the choice in the settings file, `last_rules_classic` or `last_rules_remake`; the line is absent until a game was
+started in that mode. The next Rules window of that mode starts with it instead of the default preset. The file holds
+**what was chosen, not what it meant that day** (`sim/remembered_rules.hpp`):
+
+- a preset is its word, `recommended`, `none` or (Classic) `all`, so it takes in every switch that comes later;
+- an own choice is its ids, and with a minus before them the recommended ones it leaves out. It stays as it was. What is
+  recommended by now and stands in neither form is new: the window marks it "new" and says in one line how many there are and
+  how to get them. After the next Accept they are known, and the line is gone.
+- Files from before #1027 hold every choice as a plain list, also a preset; an update then left "Recommended" standing at the
+  repairs of its day. A list that was a preset in any version since #194 is read as that preset. The table behind it
+  (`kOldSteps`) is closed: no new switch needs a line in it. In an own list of that time, what came after its newest id is new.
+- An empty value means "None". Ids that no longer exist, are stubs or belong to the other mode are dropped
+  (`sim::sanitize_rule_options`, logged).
+- A program from before #1027 does not know the words and offers "None" for them once.
+
+It is a comfort setting in the sense of `settings.md`: it only pre-selects and is never part of a save (the game's own set is
+in its sidecar, as ids, and an update changes nothing in it); Classic keeps it (`effective_comfort_settings`), the "Defaults"
+button of the settings screen keeps it and the language. Headless runs write it only when `--settings FILE` is given.
 
 **From the settings (#540, Remake):** the page Gameplay opens the same window. Outside a game it changes `last_rules_remake`, so what the next new
 game is offered first; in a running game it shows that game's rules and switches nothing (`RulesUse`, `open_rules_of_settings`).

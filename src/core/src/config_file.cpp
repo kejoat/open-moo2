@@ -397,23 +397,26 @@ Key log_modules_key() {
 
 Key rules_key(std::string_view name, std::string_view mode,
               std::optional<std::vector<std::string>> ComfortSettings::* field) {
-    return {.name = std::string{name},
-            .meaning = std::format("The rules of your last new {} game, offered again before the next one: ids of the "
-                                   "list above. No line = the recommended ones, an empty value = none of them.",
-                                   mode),
-            .values = "ids with commas between them",
-            .example = "",
-            .read =
-                [field](PlayerConfig& c, std::string_view text) {
-                    c.comfort.*field = rule_ids(text);
-                    return true;
-                },
-            .write =
-                [field](const PlayerConfig& c) {
-                    const auto& ids = c.comfort.*field;
-                    return ids ? Lines{joined(*ids)} : Lines{};
-                },
-            .optional = true};
+    return {
+        .name = std::string{name},
+        .meaning = std::format("The rules of your last new {} game, offered again before the next one: the name of a "
+                               "preset, or your own choice: ids of the list above, with a minus before the "
+                               "recommended ones you leave out. No line = recommended.",
+                               mode),
+        .values = mode == "Classic" ? "recommended, all, none, or ids with commas between them"
+                                    : "recommended, none, or ids with commas between them",
+        .example = "",
+        .read =
+            [field](PlayerConfig& c, std::string_view text) {
+                c.comfort.*field = rule_ids(text);
+                return true;
+            },
+        .write =
+            [field](const PlayerConfig& c) {
+                const auto& ids = c.comfort.*field;
+                return ids ? Lines{joined(*ids)} : Lines{};
+            },
+        .optional = true};
 }
 
 Key build_list_key() {

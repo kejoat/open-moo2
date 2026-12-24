@@ -123,6 +123,12 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# How many messages the message log (M) keeps.",
     "# Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.",
     "# Small boxes and help texts at double size where the picture has room for them.",
+    // Until 2026-12-24 (#1027).
+    "# The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =\n"
+    "# the recommended ones, an empty value = none of them.",
+    "# The rules of your last new Classic game, offered again before the next one: ids of the list above. No line =\n"
+    "# the recommended ones, an empty value = none of them.",
+    "# Values: ids with commas between them.",
 });
 
 }  // namespace

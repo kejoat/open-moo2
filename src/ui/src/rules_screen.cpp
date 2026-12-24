@@ -42,7 +42,7 @@ constexpr std::int32_t kButtonY = 448;
 // The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -60,7 +60,8 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "Changes and additions that were never part of the original. The numbers: switched on / "
                          "available.",
                          "Galaxy",
-                         "A running game keeps its rules."};
+                         "A running game keeps its rules.",
+                         "new"};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -77,7 +78,8 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Korrekturen von Fehlern in den Regeln des Originals. Die Zahlen: eingeschaltet / verfügbar.",
                         "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar.",
                         "Galaxie",
-                        "Ein laufendes Spiel behält seine Regeln."};
+                        "Ein laufendes Spiel behält seine Regeln.",
+                        "neu"};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
@@ -686,7 +688,29 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     if (!sim::selectable_in(d, state_.mode)) {
         return tx.planned;
     }
+    if (has(newer_, d.id)) {
+        return tx.is_new;
+    }
     return state_.mode == sim::RuleMode::classic && !d.recommended ? tx.changes_gameplay : std::string_view{};
+}
+
+// How many recommended options the player's own choice does not know, and how to get them; empty when all are on.
+std::string RulesScreen::newer_note() const {
+    const auto missing =
+        std::ranges::count_if(newer_, [this](const std::string& id) { return !has(state_.enabled, id); });
+    if (missing == 0) {
+        return {};
+    }
+    if (language_ == Language::german) {
+        return missing == 1
+                   ? "1 Eintrag ist neu seit deiner letzten Auswahl. \"Empfohlen\" schaltet ihn ein."
+                   : std::format("{} Einträge sind neu seit deiner letzten Auswahl. \"Empfohlen\" schaltet alle ein.",
+                                 missing);
+    }
+    return missing == 1
+               ? "1 entry is new since your last choice. \"Recommended\" switches it on."
+               : std::format("{} entries are new since your last choice. \"Recommended\" switches all of them on.",
+                             missing);
 }
 
 // The visible lines of the option list.
@@ -737,10 +761,15 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     for (std::size_t i = 0; i < lines.size() && i < room; ++i) {
         painter.line(text, {x, y + static_cast<std::int32_t>(i) * kHelpPitch}, lines[i]);
     }
-    painter.text(option_look(art.palette, Look::taken, false),
-                 {x, kHelpTop + canvas_height() - kScreenSize.h + kHelpPitch + 3 +
-                         static_cast<std::int32_t>(kHelpLines - 1) * kHelpPitch},
-                 empires);
+    const auto lowest = [this](std::size_t up) {
+        return kHelpTop + canvas_height() - kScreenSize.h + kHelpPitch + 3 +
+               static_cast<std::int32_t>(kHelpLines - 1 - up) * kHelpPitch;
+    };
+    painter.text(option_look(art.palette, Look::taken, false), {x, lowest(0)}, empires);
+    // Above it what is new since the player's own choice; the long text of an option needs the place.
+    if (!state_.cursor || state_.at_preset || state_.at_page) {
+        painter.text(option_look(art.palette, Look::taken, false), {x, lowest(1)}, newer_note());
+    }
 }
 
 // The whole screen in the look of the custom race screen.

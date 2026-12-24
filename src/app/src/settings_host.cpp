@@ -339,9 +339,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
                 OPENMOO2_LOG_WARN("app", "{}", valid.error());
                 return ui::Transition::stay();
             }
-            session.last_rules_remake = *valid;  // the file waits for Accept on the page
+            session.last_rules_remake = sim::remembered_form(registry, mode, *valid);
             if (kept) {
-                kept(*valid);
+                kept(*session.last_rules_remake);  // the file waits for Accept on the page
             }
             return ui::Transition::pop();
         },
@@ -351,6 +351,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
     } else {
         window->set_use(ui::RulesUse::settings);
         window->offer_galaxy_settings();
+        window->set_newer(remembered_choice(session, sim::RuleMode::remake).newer);
     }
     window->show_page(page);
     return std::unique_ptr<ui::Screen>{std::move(window)};
