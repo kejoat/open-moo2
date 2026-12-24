@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// State, memory, instruction count and protected calls of the closed room.
+#include "room.hpp"
+
+#include <lauxlib.h>
+#include <openmoo2_lua.h>
+
+#include <algorithm>
+#include <clocale>
+#include <cstdlib>
+#include <exception>
+#include <format>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::scripting {
+
+namespace {
+
+// Room above the limit once the end because of memory is certain, so that the error can travel up.
+constexpr std::size_t kUnwindReserve = std::size_t{1024} * 1024;
+// What Lua code sees of an end by a limit; the result names the real reason.
+constexpr const char* kAbortMessage = "script ended by the game";
+constexpr std::size_t kMaxErrorText = 500;
+
+// The room whose call runs on this thread (compare_bytes gets no lua_State to find it).
+thread_local Room* running_room = nullptr;
+
+// Error object as text, without metamethods and without memory of the state.
+std::string error_text(lua_State* lua, int index) {
+    if (lua_type(lua, index) == LUA_TSTRING) {
+        std::size_t length = 0;
+        const char* text = lua_tolstring(lua, index, &length);
+        return log::untrusted(std::string_view(text, length), kMaxErrorText);
+    }
+    if (lua_isinteger(lua, index) != 0) {
+        return std::format("{}", lua_tointeger(lua, index));
+    }
+    return std::format("(the error is a {})", lua_typename(lua, lua_type(lua, index)));
+}
+
+int on_panic(lua_State* lua) {
+    // Only possible when code of the program touches the state outside run() and protect().
+    throw std::runtime_error("Lua error outside a protected call: " + error_text(lua, -1));
+}
+
+}  // namespace
+
+int raise_exception(lua_State* lua, const char* what) {
+    return luaL_error(lua, "%s", what);
+}
+
+Room& Room::of(lua_State* lua) noexcept {
+    return **static_cast<Room**>(lua_getextraspace(lua));
+}
+
+// Lua's allocator with a limit.
+void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t new_size) noexcept {
+    Room& room = *static_cast<Room*>(user);
+    const std::size_t old_bytes = ptr != nullptr ? old_size : 0;  // without a block old_size is the kind of object
+    if (new_size == 0) {
+        std::free(ptr);  // NOLINT(*-no-malloc,*-owning-memory): Lua's allocator works like realloc
+        room.used_ -= old_bytes;
+        return nullptr;
+    }
+    const bool retry = room.refusal_pending_ && ptr == room.refused_ptr_ && old_size == room.refused_old_ &&
+                       new_size == room.refused_new_;
+    // Texts are limited in length, so that no single instruction or C function works on more than that.
+    const bool new_string = ptr == nullptr && old_size == LUA_TSTRING;
+    std::size_t length = 0;
+    if (new_string) {
+        room.last_string_bytes_ = new_size;
+        length = new_size > room.string_header_ + 1 ? new_size - room.string_header_ - 1 : 0;
+    }
+    const bool too_long = new_string && length > room.limits_.string_length;
+    if (too_long || new_size > old_bytes) {
+        const bool ending = room.abort_ == Fault::memory && !room.refusal_pending_;
+        const std::size_t limit = room.limits_.memory + (ending ? kUnwindReserve : 0);
+        const std::size_t grow = new_size > old_bytes ? new_size - old_bytes : 0;
+        if (too_long || room.used_ > limit || grow > limit - room.used_) {
+            if (too_long && room.abort_ == Fault::none) {
+                room.refused_string_ = length;
+            }
+            if (retry) {
+                room.refusal_pending_ = false;  // collecting garbage did not help: final
+            } else if (room.abort_ == Fault::none) {
+                room.abort_ = Fault::memory;
+                room.refusal_pending_ = true;
+                room.refused_ptr_ = ptr;
+                room.refused_old_ = old_size;
+                room.refused_new_ = new_size;
+            }
+            return nullptr;
+        }
+    }
+    void* block = std::realloc(ptr, new_size);  // NOLINT(*-no-malloc,*-owning-memory)
+    if (block == nullptr) {
+        return nullptr;  // the system has no memory: Lua raises a memory error
+    }
+    room.used_ = room.used_ - old_bytes + new_size;
+    if (new_string && length >= kChargedStringBytes) {
+        // Nothing may be raised here: the next look at the count ends the script.
+        room.add_silently(length / kBytesPerInstruction);
+    }
+    if (room.refusal_pending_) {
+        // The second try worked: no fault. Any other success means that Lua has given up on the refused one.
+        if (retry) {
+            room.abort_ = Fault::none;
+            room.refused_string_ = 0;
+        }
+        room.refusal_pending_ = false;
+    }
+    return block;
+}
+
+void Room::add_silently(std::uint64_t amount) noexcept {
+    executed_ += std::min(amount, std::numeric_limits<std::uint64_t>::max() - executed_);
+}
+
+void Room::raise_abort(lua_State* lua) {
+    // From now on after every instruction: a pcall of the script that catches the end runs one more instruction at
+    // most before the next one. Hooks stay on, else a message handler would run uncounted.
+    lua_sethook(lua, count_hook, LUA_MASKCOUNT, 1);
+    openmoo2_lua_allow_hooks(lua);
+    refusal_pending_ = false;
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, abort_message_ref_);
+    lua_error(lua);
+    std::abort();  // not reached: lua_error does not return
+}
+
+void Room::count_hook(lua_State* lua, lua_Debug* /*debug*/) {
+    Room& room = of(lua);
+    if (room.abort_ == Fault::none) {
+        room.add_silently(static_cast<std::uint64_t>(kHookInterval));
+        if (room.executed_ <= room.limits_.instructions) {
+            return;
+        }
+        room.abort_ = Fault::instructions;
+    }
+    room.raise_abort(lua);
+}
+
+void Room::charge(lua_State* lua, std::uint64_t amount) {
+    if (abort_ == Fault::none) {
+        add_silently(amount);
+        if (executed_ <= limits_.instructions) {
+            return;
+        }
+        abort_ = Fault::instructions;
+    }
+    raise_abort(lua);
+}
+
+// Steps of the pattern matcher (port patch): without them one line with "a*a*a*..." would freeze the game.
+void Room::match_steps(lua_State* lua, std::size_t steps) {
+    void* user = nullptr;
+    if (lua_getallocf(lua, &user) == allocate) {  // other states (tests) are left alone
+        of(lua).charge(lua, steps);
+    }
+}
+
+// Bytes of a comparison of long texts (port patch): one instruction can compare two whole texts.
+void Room::compare_bytes(std::size_t bytes) {
+    if (running_room != nullptr && bytes >= kChargedStringBytes) {
+        running_room->add_silently(bytes / kBytesPerInstruction);
+    }
+}
+
+// Notes where the script was; the error itself stays as it is.
+int Room::message_handler(lua_State* lua) {
+    Room& room = of(lua);
+    room.refusal_pending_ = false;  // an error travels: a refusal that is still open is final
+    luaL_traceback(lua, lua, nullptr, 1);
+    std::size_t length = 0;
+    const char* text = lua_tolstring(lua, -1, &length);
+    try {
+        room.traceback_.assign(text != nullptr ? text : "", length);
+    } catch (const std::exception&) {
+        room.traceback_.clear();
+    }
+    lua_pop(lua, 1);
+    return 1;
+}
+
+int Room::run_block(lua_State* lua) {
+    const auto* block = static_cast<const Block*>(lua_touserdata(lua, 1));
+    lua_settop(lua, 0);
+    (*block)(lua);
+    return 0;
+}
+
+Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std::move(print)) {
+    // Numbers are read and written by the C library: with a comma as decimal point the same script would give other
+    // results. Checked for every room, because a library may change it at any time.
+    const std::lconv* conventions = std::localeconv();
+    if (conventions == nullptr || std::string_view(conventions->decimal_point) != ".") {
+        throw std::runtime_error("the C library does not use '.' as decimal point, scripts would calculate differently");
+    }
+    [[maybe_unused]] static const bool installed = [] {
+        openmoo2_lua_set_step_function(match_steps);
+        openmoo2_lua_set_compare_function(compare_bytes);
+        return true;
+    }();
+    lua_ = openmoo2_lua_newstate(allocate, this);
+    if (lua_ == nullptr) {
+        throw std::runtime_error(std::format("no Lua state within {} bytes", limits_.memory));
+    }
+    *static_cast<Room**>(lua_getextraspace(lua_)) = this;
+    lua_atpanic(lua_, on_panic);
+    openmoo2_lua_disable_weak_tables(lua_);
+
+    const EngineResult setup = protect([this](lua_State* lua) {
+        // How long the head of a string object is in this build: 100 bytes are always a new object.
+        const std::string probe(100, '-');
+        lua_pushlstring(lua, probe.data(), probe.size());
+        string_header_ = last_string_bytes_ - probe.size() - 1;
+        lua_pop(lua, 1);
+        lua_pushstring(lua, kAbortMessage);
+        abort_message_ref_ = luaL_ref(lua, LUA_REGISTRYINDEX);
+        open_room_library(lua);
+    });
+    if (setup.fault != Fault::none) {
+        lua_close(lua_);
+        throw std::runtime_error(std::format("the room for scripts could not be made: {}", setup.message));
+    }
+    executed_ = 0;  // the library is not the script's work
+}
+
+Room::~Room() {
+    lua_close(lua_);
+}
+
+EngineResult Room::run(std::string_view chunk_name, std::string_view text) {
+    const std::string name = "=" + std::string(chunk_name);
+    return protect([&](lua_State* lua) {
+        // Compiling is work that the count does not see: one instruction per byte.
+        charge(lua, text.size());
+        if (luaL_loadbufferx(lua, text.data(), text.size(), name.c_str(), "t") != LUA_OK) {
+            lua_error(lua);
+        }
+        lua_call(lua, 0, 0);
+    });
+}
+
+EngineResult Room::protect(const Block& block) {
+    if (failed_) {
+        return {.fault = Fault::error, .message = "the script has already ended"};
+    }
+    traceback_.clear();
+    lua_sethook(lua_, count_hook, LUA_MASKCOUNT, kHookInterval);
+    lua_pushcfunction(lua_, message_handler);
+    lua_pushcfunction(lua_, guarded<run_block>);
+    lua_pushlightuserdata(lua_, const_cast<Block*>(&block));  // NOLINT(*-const-cast): read back as const
+    Room* const outer = std::exchange(running_room, this);
+    const int status = lua_pcall(lua_, 1, 0, 1);
+    running_room = outer;
+
+    EngineResult result{.instructions = executed_};
+    if (abort_ == Fault::instructions || (status == LUA_OK && executed_ > limits_.instructions)) {
+        // The second case: silent charges after the last look at the count.
+        result.fault = Fault::instructions;
+        result.message = std::format("more than {} instructions in one event", limits_.instructions);
+    } else if (abort_ == Fault::memory || status == LUA_ERRMEM) {
+        result.fault = Fault::memory;
+        result.message = refused_string_ != 0
+                             ? std::format("a text of {} bytes, at most {} are allowed", refused_string_,
+                                           limits_.string_length)
+                             : std::format("more than {} bytes of memory", limits_.memory);
+    } else if (status != LUA_OK) {
+        result.fault = Fault::error;
+        result.message = error_text(lua_, -1);
+    }
+    if (result.fault != Fault::none) {
+        failed_ = true;
+        result.traceback = traceback_;
+    }
+    lua_settop(lua_, 0);
+    return result;
+}
+
+void Room::print(std::string_view line) {
+    if (++printed_ > kMaxPrintLines) {
+        return;
+    }
+    const std::string text = log::untrusted(line, kMaxPrintBytes);
+    if (print_) {
+        print_(text);
+    } else {
+        OPENMOO2_LOG_INFO("scripting", "print: {}", text);
+    }
+}
+
+}  // namespace openmoo2::scripting
