@@ -218,6 +218,8 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
     lua_atpanic(lua_, on_panic);
     openmoo2_lua_disable_weak_tables(lua_);
 
+    // The library is not the script's work: it is put in with a count of its own.
+    limits_.instructions = 1'000'000;
     const EngineResult setup = protect([this](lua_State* lua) {
         // How long the head of a string object is in this build: 100 bytes are always a new object.
         const std::string probe(100, '-');
@@ -232,7 +234,8 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
         lua_close(lua_);
         throw std::runtime_error(std::format("the room for scripts could not be made: {}", setup.message));
     }
-    executed_ = 0;  // the library is not the script's work
+    limits_.instructions = limits.instructions;
+    executed_ = 0;
 }
 
 Room::~Room() {
