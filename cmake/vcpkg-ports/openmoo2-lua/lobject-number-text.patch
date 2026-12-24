@@ -1,14 +1,18 @@
 --- a/src/lobject.c
 +++ b/src/lobject.c
-@@ -371,6 +371,7 @@
+@@ -371,6 +371,11 @@
  size_t luaO_str2num (const char *s, TValue *o) {
    lua_Integer i; lua_Number n;
    const char *e;
-+  openmoo2_lua_work(4 + strlen(s));  /* OpenMOO2: reading a number is charged */
++  size_t length = strlen(s);
++  openmoo2_lua_work(4 + length / 16);  /* OpenMOO2: looking for its end is charged, below also reading it */
++  /* OpenMOO2: some C libraries read only the first 768 digits. No honest number is longer than this */
++  if (length > OPENMOO2_MAX_NUMBER_TEXT) return 0;
++  openmoo2_lua_work(length);
    if ((e = l_str2int(s, &i)) != NULL) {  /* try as an integer */
      setivalue(o, i);
    }
-@@ -452,6 +453,7 @@
+@@ -452,6 +457,7 @@
  unsigned luaO_tostringbuff (const TValue *obj, char *buff) {
    int len;
    lua_assert(ttisnumber(obj));
