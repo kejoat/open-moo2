@@ -1,0 +1,10 @@
+--- a/src/lfunc.c
++++ b/src/lfunc.c
+@@ -92,6 +92,7 @@
+     lua_assert(!isdead(G(L), p));
+     if (uplevel(p) == level)  /* corresponding upvalue? */
+       return p;  /* return it */
++    openmoo2_lua_compare_bytes(8);  /* OpenMOO2: 255 variables of a closure look through 255 each */
+     pp = &p->u.open.next;
+   }
+   /* not found: create a new upvalue after 'pp' */
