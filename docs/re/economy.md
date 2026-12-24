@@ -421,8 +421,8 @@ planner also buys items, which sets the carry before the step, and changes jobs)
   not. Only the text path is affected (static). The food breakdown is right: it works +0xE7 out again and then adds the
   replicated food (+0x114) once (static, corrected 2026-12-19). The box that shows both is not ported yet.
 - Three per-race caches (food, industry, research base values) are keyed by colony and empire only; a recalculation of
-  the same colony right after a change, without another colony in between, would reuse stale per-pop values (static;
-  the whole pass never does this).
+  the same colony right after a change, without another colony in between, reuses stale per-pop values
+  (it happens in some turns: "Job memory" above).
 - The load routine moves a non-zero u16 at player +0x2E into the u32 research store +0x1EB and sets player bytes
   +0x897.. to 0xFF (both modelled in `Game.from_save`; in the remake `save::apply_load_fixups`, run once when the program opens an
   original save). **Player view, verified 2026-12-19:** a war or peace agreed for the next turn is lost when the game is saved and loaded

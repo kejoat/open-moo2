@@ -40,7 +40,10 @@
 					"want": "Turn goes on",
 					"kind": "original",
 					"source": "fan patch 1.50.15",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.research.chain_self_loop"
+					]
 				},
 				{
 					"n": 5,
@@ -131,7 +134,10 @@
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "safe",
-					"note": "a fault of the old screen drawing"
+					"note": "a fault of the old screen drawing",
+					"fixes": [
+						"fix.ui.redraw_bounds_checks"
+					]
 				}
 			]
 		},
@@ -268,7 +274,10 @@
 					"kind": "original",
 					"source": "orion2re",
 					"state": "part",
-					"note": "the rules part has a switch"
+					"note": "the rules part has a switch",
+					"fixes": [
+						"fix.combat.explosion_draws"
+					]
 				},
 				{
 					"n": 30,
@@ -277,7 +286,10 @@
 					"want": "Same as at normal speed",
 					"kind": "original",
 					"source": "orion2re",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.combat.screen_independent_rules"
+					]
 				},
 				{
 					"n": 31,
@@ -349,7 +361,10 @@
 					"want": "Same rule for all",
 					"kind": "original",
 					"source": "fan patch 1.40",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"opt.tech.cloak_expires_for_all_players"
+					]
 				},
 				{
 					"n": 39,
@@ -394,7 +409,10 @@
 					"want": "Ship is destroyed after a while",
 					"kind": "original",
 					"source": "fan patch 1.40",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"opt.combat.special_destroys_with_initiative"
+					]
 				},
 				{
 					"n": 44,
@@ -557,7 +575,10 @@
 					"kind": "original",
 					"source": "fan patch 1.50.3",
 					"state": "part",
-					"note": "a switch ends the endless loop in this case"
+					"note": "a switch ends the endless loop in this case",
+					"fixes": [
+						"fix.combat.immobile_ship_end"
+					]
 				},
 				{
 					"n": 62,
@@ -855,7 +876,10 @@
 					"want": "At least a few planets, as intended",
 					"kind": "original",
 					"source": "fan patch 1.50.9",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.galaxy.home_planet_minimum"
+					]
 				},
 				{
 					"n": 97,
@@ -864,7 +888,10 @@
 					"want": "Food world in reach",
 					"kind": "original",
 					"source": "fan patch 1.50.23",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.galaxy.generator_quirks"
+					]
 				},
 				{
 					"n": 98,
@@ -923,7 +950,10 @@
 					"want": "Purchase stays bound to the product",
 					"kind": "original",
 					"source": "fan patch 1.40",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.colony.repeat_cancel_after_purchase"
+					]
 				},
 				{
 					"n": 105,
@@ -941,7 +971,10 @@
 					"want": "Both keep their Repeat",
 					"kind": "original",
 					"source": "orion2re",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.ui.queue_moves"
+					]
 				},
 				{
 					"n": 107,
@@ -951,7 +984,10 @@
 					"kind": "original",
 					"source": "fan patch 1.40",
 					"state": "part",
-					"note": "the order of the turn has a switch"
+					"note": "the order of the turn has a switch",
+					"fixes": [
+						"fix.turn.economy_step_first"
+					]
 				},
 				{
 					"n": 108,
@@ -960,7 +996,10 @@
 					"want": "Ship is used up",
 					"kind": "original",
 					"source": "fan patch 1.40",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.fleets.consumed_ship_revive"
+					]
 				},
 				{
 					"n": 109,
@@ -1271,7 +1310,10 @@
 					"want": "Stop at the limit",
 					"kind": "original",
 					"source": "fan patch 1.50.1",
-					"state": "known"
+					"state": "known",
+					"fixes": [
+						"none.economy.narrow_counters"
+					]
 				},
 				{
 					"n": 144,
@@ -1380,7 +1422,10 @@
 					"kind": "original",
 					"source": "fan patch 1.50.10",
 					"state": "part",
-					"note": "costs and ship limits have a switch"
+					"note": "costs and ship limits have a switch",
+					"fixes": [
+						"fix.invaders.tables_in_save"
+					]
 				},
 				{
 					"n": 160,
@@ -1457,7 +1502,10 @@
 					"want": "Right count",
 					"kind": "original",
 					"source": "orion2re",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"fix.popup.colony_ship_count"
+					]
 				},
 				{
 					"n": 169,
@@ -1475,7 +1523,10 @@
 					"want": "Harder to see",
 					"kind": "original",
 					"source": "fan patch 1.40, 1.50.1",
-					"state": "menu"
+					"state": "menu",
+					"fixes": [
+						"opt.view.cloaked_ships_stay_hidden"
+					]
 				},
 				{
 					"n": 171,
@@ -1493,7 +1544,10 @@
 					"want": "Half shown",
 					"kind": "original",
 					"source": "orion2re",
-					"state": "known"
+					"state": "known",
+					"fixes": [
+						"none.popup.half_food"
+					]
 				},
 				{
 					"n": 173,
@@ -1610,7 +1664,10 @@
 					"want": "Lines of enemy fleets in scanner range",
 					"kind": "original",
 					"source": "fan patch 1.50.14",
-					"state": "known"
+					"state": "known",
+					"fixes": [
+						"none.ui.enemy_moves"
+					]
 				},
 				{
 					"n": 186,
@@ -1709,7 +1766,10 @@
 					"want": "Stays high",
 					"kind": "original",
 					"source": "orion2re",
-					"state": "known"
+					"state": "known",
+					"fixes": [
+						"none.economy.narrow_counters"
+					]
 				}
 			]
 		},

@@ -1,0 +1,4549 @@
+{
+	"_comment": "Register of all repairs of faults of the original (#661). Written by hand, only added to; rules and fields: docs/design/fix-register.md; checked by scripts/ci/check_fix_register.py.",
+	"groups": [
+		{
+			"id": "galaxy",
+			"en": "Galaxy",
+			"de": "Galaxie",
+			"areas": [
+				"galaxy",
+				"newgame",
+				"specials"
+			]
+		},
+		{
+			"id": "ai",
+			"en": "Computer players",
+			"de": "Computergegner",
+			"areas": [
+				"ai"
+			]
+		},
+		{
+			"id": "colonies",
+			"en": "Colonies",
+			"de": "Kolonien",
+			"areas": [
+				"colony",
+				"economy"
+			]
+		},
+		{
+			"id": "research",
+			"en": "Research",
+			"de": "Forschung",
+			"areas": [
+				"research",
+				"tech"
+			]
+		},
+		{
+			"id": "fleets",
+			"en": "Fleets",
+			"de": "Flotten",
+			"areas": [
+				"fleets",
+				"movement"
+			]
+		},
+		{
+			"id": "combat",
+			"en": "Ships and combat",
+			"de": "Schiffe und Kampf",
+			"areas": [
+				"combat",
+				"design",
+				"invaders"
+			]
+		},
+		{
+			"id": "events",
+			"en": "Events",
+			"de": "Ereignisse",
+			"areas": [
+				"council",
+				"events",
+				"turn"
+			]
+		},
+		{
+			"id": "screens",
+			"en": "Screens",
+			"de": "Bildschirme",
+			"areas": [
+				"ui",
+				"popup",
+				"view"
+			]
+		},
+		{
+			"id": "other",
+			"en": "Other",
+			"de": "Weiteres",
+			"areas": []
+		}
+	],
+	"no_repair": [
+		"opt.galaxy.*",
+		"opt.newgame.post_warp_start"
+	],
+	"fixes": [
+		{
+			"id": "fix.galaxy.endless_loops",
+			"state": "removed",
+			"group": "galaxy",
+			"title": {
+				"en": "Galaxy generator endless loops",
+				"de": "Endlosschleifen des Galaxiegenerators"
+			},
+			"sees": {
+				"en": "The game would hang.",
+				"de": "Das Spiel würde hängen."
+			},
+			"when": {
+				"en": "Feared while a galaxy is made: two stars at the same place, or a star that cannot get nearer to its home.",
+				"de": "Befürchtet beim Erzeugen einer Galaxie: zwei Sterne am selben Ort oder ein Stern, der seiner Heimat nicht näher kommt."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "In the first case the program leaves before the loop, in the second each pass brings the star nearer.",
+				"de": "Im ersten Fall verlässt das Programm die Stelle vor der Schleife, im zweiten kommt der Stern mit jedem Durchgang näher."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L6"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.galaxy.generator_quirks",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Galaxy generator slips",
+				"de": "Fehler des Galaxiegenerators"
+			},
+			"sees": {
+				"en": "Three slips while a galaxy is made: the world that shall feed one home can lie near another, full galaxies drop the wrong planet, and monsters stand closer together on larger maps.",
+				"de": "Drei Fehler beim Erzeugen einer Galaxie: Die Welt, die eine Heimat ernähren soll, kann bei einer anderen liegen, volle Galaxien lassen den falschen Planeten weg, und auf größeren Karten stehen Monster dichter beieinander."
+			},
+			"when": {
+				"en": "In every new game; the second only when the galaxy reaches its limit of planets.",
+				"de": "Bei jedem neuen Spiel; der zweite nur, wenn die Galaxie ihre Höchstzahl an Planeten erreicht."
+			},
+			"right": {
+				"en": "Each home gets its own list of worlds, the limit looks at the planet it is about, and distances are compared in the same unit. The steps of the program show that this was meant.",
+				"de": "Jede Heimat bekommt ihre eigene Liste von Welten, die Höchstzahl prüft den Planeten, um den es geht, und Abstände werden in derselben Einheit verglichen. Der Ablauf des Programms zeigt, dass es so gemeint war."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Corrects all three.",
+				"de": "Behebt alle drei."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/galaxy-generator.md",
+				"ref": "Q5"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "fix.galaxy.home_planet_minimum",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Guaranteed planets in home systems",
+				"de": "Garantierte Planeten in Heimatsystemen"
+			},
+			"former": [
+				"fix.galaxy.home-planet-minimum"
+			],
+			"sees": {
+				"en": "A home system can end up with nothing but the home planet.",
+				"de": "In einem Heimatsystem kann es außer dem Heimatplaneten keinen weiteren Planeten geben."
+			},
+			"when": {
+				"en": "When a new galaxy is made. The game tries at most three times to add a planet, and a try can hit a place that already has one.",
+				"de": "Beim Erzeugen einer neuen Galaxie. Das Spiel versucht höchstens dreimal, einen Planeten hinzuzufügen, und ein Versuch kann einen schon belegten Platz treffen."
+			},
+			"right": {
+				"en": "At least two planets, as version 1.40 guarantees them.",
+				"de": "Mindestens zwei Planeten, wie Version 1.40 sie garantiert."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Goes on after the third try until there are two planets. Galaxies in which the original reaches two stay exactly the same; that differs from 1.40 on purpose.",
+				"de": "Versucht es nach dem dritten Mal weiter, bis es zwei Planeten sind. Galaxien, in denen das Original selbst auf zwei kommt, bleiben genau gleich; das ist mit Absicht anders als in 1.40."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B5"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.galaxy.home-planet-minimum. All ids got the same style.",
+						"de": "Vorher: fix.galaxy.home-planet-minimum. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.galaxy.nebula_kind_repeat",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Every nebula looks different",
+				"de": "Jeder Nebel sieht anders aus"
+			},
+			"sees": {
+				"en": "Two nebulae of one galaxy can look exactly the same.",
+				"de": "Zwei Nebel einer Galaxie können genau gleich aussehen."
+			},
+			"when": {
+				"en": "When a new galaxy with several nebulae is made.",
+				"de": "Beim Erzeugen einer neuen Galaxie mit mehreren Nebeln."
+			},
+			"right": {
+				"en": "Every nebula has its own picture: the program has a check for it, but the check never works.",
+				"de": "Jeder Nebel hat sein eigenes Bild: Das Programm hat eine Prüfung dafür, aber sie greift nie."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Draws again when a picture is taken. The rest of such a galaxy then differs as well, because more random numbers are used.",
+				"de": "Zieht neu, wenn ein Bild schon vergeben ist. Auch der Rest einer solchen Galaxie wird dann anders, weil mehr Zufallszahlen verbraucht werden."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/galaxy-generator.md",
+				"ref": "U7"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "fix.newgame.advanced_start_lists",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Fair colonies for an advanced start",
+				"de": "Gerechte Kolonien beim fortgeschrittenen Start"
+			},
+			"sees": {
+				"en": "At an advanced start some empires begin with one colony more or fewer than others, and good planets near a home are passed over.",
+				"de": "Beim fortgeschrittenen Start beginnen manche Reiche mit einer Kolonie mehr oder weniger als andere, und gute Planeten nahe der Heimat werden übergangen."
+			},
+			"when": {
+				"en": "At an advanced start, when one empire finds no further planet.",
+				"de": "Beim fortgeschrittenen Start, wenn ein Reich keinen weiteren Planeten findet."
+			},
+			"right": {
+				"en": "Every empire starts with the same number of colonies. The program takes an unfinished round back, but at the wrong planets.",
+				"de": "Alle Reiche starten mit gleich vielen Kolonien. Das Programm nimmt eine unvollständige Runde zwar zurück, aber bei den falschen Planeten."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Keeps a clean list for each empire and takes an unfinished round back completely.",
+				"de": "Führt für jedes Reich eine saubere Liste und nimmt eine unvollständige Runde ganz zurück."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-16",
+				"doc": "docs/re/advanced-start.md",
+				"ref": "Q4"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "fix.specials.claimed_system_keeps_planets",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Claiming a special keeps planet specials",
+				"de": "Beanspruchte Besonderheit lässt Planetenbesonderheiten"
+			},
+			"former": [
+				"fix.galaxy.special-claim-keeps-specials"
+			],
+			"sees": {
+				"en": "After a ship has claimed the special find of a system, the planets of that system lose their own finds one turn later, for example a bonus to research.",
+				"de": "Hat ein Schiff den besonderen Fund eines Systems beansprucht, verlieren die Planeten dieses Systems eine Runde später ihre eigenen Funde, zum Beispiel einen Forschungsbonus."
+			},
+			"when": {
+				"en": "Seen when a computer player claims the find. A person who closes the report in time keeps the finds.",
+				"de": "Gesehen, wenn ein Computergegner den Fund beansprucht. Wer als Mensch den Bericht vorher schließt, behält die Funde."
+			},
+			"right": {
+				"en": "Only the mark at the system has to go; the finds of the planets have nothing to do with it. Version 1.40 repairs it too.",
+				"de": "Nur die Marke am System muss weg; die Funde der Planeten haben damit nichts zu tun. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Removes the mark and leaves the planets alone.",
+				"de": "Entfernt die Marke und lässt die Planeten in Ruhe."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B1"
+			},
+			"issue": 194,
+			"commit": "ed973359",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.galaxy.special-claim-keeps-specials. All ids got the same style.",
+						"de": "Vorher: fix.galaxy.special-claim-keeps-specials. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 194,
+					"commit": "ed973359"
+				}
+			]
+		},
+		{
+			"id": "fix.ai.colony_job_loop",
+			"state": "removed",
+			"group": "ai",
+			"title": {
+				"en": "AI colony job loop limit",
+				"de": "Begrenzung der KI-Kolonie-Schleife"
+			},
+			"sees": {
+				"en": "The game would hang.",
+				"de": "Das Spiel würde hängen."
+			},
+			"when": {
+				"en": "Feared where computer players share out the work of a colony.",
+				"de": "Befürchtet dort, wo Computergegner die Arbeit einer Kolonie verteilen."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Every pass uses something up, and the one exception depends on two values that are always written together.",
+				"de": "Jeder Durchgang verbraucht etwas, und die eine Ausnahme hängt an zwei Werten, die immer gemeinsam geschrieben werden."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L5"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ai.colony_worth_flags",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "AI rates colonies with its own traits",
+				"de": "KI bewertet Kolonien mit eigenen Merkmalen"
+			},
+			"sees": {
+				"en": "Computer players misjudge colonies: they rate them with the traits of the people who live there instead of their own, and pick defence buildings by the costs and dangers of another colony.",
+				"de": "Computergegner schätzen Kolonien falsch ein: Sie bewerten sie nach den Eigenschaften der Bewohner statt nach den eigenen und wählen Abwehranlagen nach Kosten und Gefahr einer anderen Kolonie."
+			},
+			"when": {
+				"en": "In every turn of a computer player who rates colonies.",
+				"de": "In jeder Runde, in der ein Computergegner Kolonien bewertet."
+			},
+			"right": {
+				"en": "The empire that decides uses its own traits and looks at the colony that builds; the routine is asked about exactly that empire.",
+				"de": "Das Reich, das entscheidet, nimmt die eigenen Eigenschaften und sieht auf die Kolonie, die baut; das Programm fragt genau nach diesem Reich."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Uses the right empire and the right colony. Computer players decide differently, so games run differently.",
+				"de": "Nimmt das richtige Reich und die richtige Kolonie. Computergegner entscheiden anders, Partien verlaufen daher anders."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/ai-colonies.md",
+				"ref": "Q2"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "none.ai.first_cover",
+			"state": "kept",
+			"group": "ai",
+			"title": {
+				"en": "Computer player keeps a ship at its place by chance",
+				"de": "Computergegner lässt ein Schiff aus Zufall stehen"
+			},
+			"sees": {
+				"en": "The same turn can run differently after a load: a ship of a computer player stays that would otherwise leave.",
+				"de": "Dieselbe Runde kann nach dem Laden anders verlaufen: Ein Schiff eines Computergegners bleibt, das sonst aufbricht."
+			},
+			"when": {
+				"en": "Rarely, when computer players plan their defence: the program reads a value that nobody has set.",
+				"de": "Selten, wenn Computergegner ihre Verteidigung planen: Das Programm liest einen Wert, den niemand gesetzt hat."
+			},
+			"right": {
+				"en": "Not known: the value is chance.",
+				"de": "Nicht bekannt: Der Wert ist Zufall."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "No rule can give the chance value. Both modes do what the original does right after a load.",
+				"de": "Keine Regel kann den Zufallswert liefern. Beide Modi tun, was das Original direkt nach dem Laden tut."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-23",
+				"doc": "docs/re/ai-fleet-planner.md",
+				"ref": "U13"
+			},
+			"issue": 410,
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 172
+				},
+				{
+					"date": "2026-12-23",
+					"event": "checked",
+					"issue": 410,
+					"note": {
+						"en": "Proved with nine turns of recorded games.",
+						"de": "Mit neun Runden aufgezeichneter Partien nachgewiesen."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.ai.fleet_planner",
+			"state": "open",
+			"group": "ai",
+			"title": {
+				"en": "Computer players plan fleets with slips",
+				"de": "Computergegner planen Flotten mit Fehlern"
+			},
+			"sees": {
+				"en": "Computer players leave out a good star, misjudge how long transports take, or order moves that cannot be made.",
+				"de": "Computergegner lassen einen guten Stern aus, schätzen die Reisezeit von Transportern falsch ein oder befehlen Flüge, die nicht möglich sind."
+			},
+			"when": {
+				"en": "While they plan their fleets, in every game.",
+				"de": "Wenn sie ihre Flotten planen, in jeder Partie."
+			},
+			"right": {
+				"en": "The star that cannot be reached is left out, and each number is read whole.",
+				"de": "Weggelassen wird der Stern, der nicht erreichbar ist, und jede Zahl wird ganz gelesen."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "A switch is proposed (fix.ai.fleet_planner_quirks), but not decided and not built.",
+				"de": "Ein Schalter ist vorgeschlagen (fix.ai.fleet_planner_quirks), aber weder entschieden noch gebaut."
+			},
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-17",
+				"doc": "docs/re/ai-fleet-planner.md",
+				"ref": "Q7"
+			},
+			"issue": 192,
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 192
+				}
+			]
+		},
+		{
+			"id": "none.ai.fleet_zero_threat",
+			"state": "open",
+			"group": "ai",
+			"title": {
+				"en": "Computer player divides by a threat of nothing",
+				"de": "Computergegner teilt durch eine Bedrohung von null"
+			},
+			"sees": {
+				"en": "The game could crash while a computer player plans its fleets.",
+				"de": "Das Spiel könnte abstürzen, während ein Computergegner seine Flotten plant."
+			},
+			"when": {
+				"en": "When a star is threatened by nobody; met in 2 of 4,700 tried cases, not in a played game.",
+				"de": "Wenn ein Stern von niemandem bedroht wird; in 2 von 4.700 geprüften Fällen, nicht in einer gespielten Partie."
+			},
+			"right": {
+				"en": "Such a star simply counts as no better.",
+				"de": "Ein solcher Stern zählt einfach nicht als besser."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 already does that and cannot crash here. A switch is proposed (fix.ai.fleet_zero_threat), but not decided.",
+				"de": "OpenMOO2 macht es schon so und kann hier nicht abstürzen. Ein Schalter ist vorgeschlagen (fix.ai.fleet_zero_threat), aber nicht entschieden."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-17",
+				"doc": "docs/re/ai-fleet-planner.md",
+				"ref": "U12"
+			},
+			"issue": 192,
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 192
+				}
+			]
+		},
+		{
+			"id": "fix.colony.repeat_cancel_after_purchase",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "No money from cancelled repeat builds",
+				"de": "Kein Geld aus abgebrochenen Wiederholungsbauten"
+			},
+			"former": [
+				"fix.economy.cancel-repeat-refund"
+			],
+			"sees": {
+				"en": "Money can be turned into free production: buy an item that is set to repeat, then cancel the repeat, and the price stays as stored production.",
+				"de": "Geld lässt sich in kostenlose Produktion verwandeln: Man kauft einen Auftrag mit Wiederholung, bricht die Wiederholung ab, und der Preis bleibt als gespeicherte Produktion liegen."
+			},
+			"when": {
+				"en": "In the build queue, in the turn of the purchase.",
+				"de": "In der Bauliste, in der Runde des Kaufs."
+			},
+			"right": {
+				"en": "A bought item can no longer be changed in that turn; the original has this rule and forgets only the repeat. Version 1.40 repairs it too.",
+				"de": "Ein gekaufter Auftrag lässt sich in dieser Runde nicht mehr ändern; das Original hat diese Regel und vergisst nur die Wiederholung. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Refuses to cancel the repeat in that turn.",
+				"de": "Lehnt es ab, die Wiederholung in dieser Runde abzubrechen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B3"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.economy.cancel-repeat-refund. All ids got the same style.",
+						"de": "Vorher: fix.economy.cancel-repeat-refund. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.economy.job_memory",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Colony output without remembered job values",
+				"de": "Kolonieertrag ohne gemerkte Arbeitswerte"
+			},
+			"sees": {
+				"en": "A colony goes on producing with old values for one calculation after its values have changed.",
+				"de": "Eine Kolonie produziert nach einer Änderung noch für eine Berechnung mit den alten Werten."
+			},
+			"when": {
+				"en": "When a colony is calculated twice in a row and something changed in between: a building sold to cover a deficit, or an event that changes its minerals.",
+				"de": "Wenn eine Kolonie zweimal hintereinander berechnet wird und sich dazwischen etwas geändert hat: ein Gebäude, das wegen leerer Kasse verkauft wurde, oder ein Ereignis, das die Mineralien ändert."
+			},
+			"right": {
+				"en": "Every calculation uses the current values; the next full calculation of the original does so as well.",
+				"de": "Jede Berechnung nimmt die aktuellen Werte; bei der nächsten vollen Berechnung tut das auch das Original."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Forgets the remembered values, so the colony counts right at once.",
+				"de": "Merkt sich die alten Werte nicht, die Kolonie rechnet sofort richtig."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/economy.md",
+				"ref": "Q12"
+			},
+			"issue": 223,
+			"commit": "d90737b7",
+			"built": "2026-12-18",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166,
+					"note": {
+						"en": "First noted as something that never happens in a game.",
+						"de": "Zuerst als etwas notiert, das in keinem Spiel vorkommt."
+					}
+				},
+				{
+					"date": "2026-12-18",
+					"event": "checked",
+					"issue": 192,
+					"note": {
+						"en": "It does happen: found while turns of computer players were compared.",
+						"de": "Es kommt doch vor: gefunden beim Vergleich der Runden von Computergegnern."
+					}
+				},
+				{
+					"date": "2026-12-18",
+					"event": "built",
+					"issue": 223,
+					"commit": "d90737b7"
+				}
+			]
+		},
+		{
+			"id": "none.colony.spy_without_room",
+			"state": "open",
+			"group": "colonies",
+			"title": {
+				"en": "Spy without room takes the next item with it",
+				"de": "Spion ohne Platz reißt den nächsten Auftrag mit"
+			},
+			"sees": {
+				"en": "When a spy is finished but the empire has no room for another one, the next item of the build queue is lost too.",
+				"de": "Wird ein Spion fertig und das Reich hat keinen Platz mehr für ihn, geht auch der nächste Auftrag der Bauliste verloren."
+			},
+			"when": {
+				"en": "With 63 spies, when a colony finishes one more.",
+				"de": "Bei 63 Spionen, wenn eine Kolonie noch einen fertigstellt."
+			},
+			"right": {
+				"en": "Only the spy should leave the queue, and its price comes back, as it does.",
+				"de": "Nur der Spion sollte aus der Liste fallen, und sein Preis kommt zurück, wie es ja auch geschieht."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Known, but no switch is planned yet and no decision is recorded.",
+				"de": "Bekannt, aber noch kein Schalter geplant und keine Entscheidung festgehalten."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-23",
+				"doc": "docs/re/economy.md"
+			},
+			"issue": 235,
+			"history": [
+				{
+					"date": "2026-12-23",
+					"event": "found",
+					"issue": 235
+				}
+			]
+		},
+		{
+			"id": "none.economy.narrow_counters",
+			"state": "open",
+			"group": "colonies",
+			"title": {
+				"en": "Numbers that jump to the other end",
+				"de": "Zahlen, die ans andere Ende springen"
+			},
+			"sees": {
+				"en": "Some numbers are too large for the space the original keeps them in and jump to the other end: relations between empires, the score, research in one turn.",
+				"de": "Manche Zahlen sind zu groß für den Platz, den das Original für sie hat, und springen ans andere Ende: Beziehungen zwischen Reichen, die Punktzahl, die Forschung einer Runde."
+			},
+			"when": {
+				"en": "Only with very large values, late in a long game.",
+				"de": "Nur bei sehr großen Werten, spät in einer langen Partie."
+			},
+			"right": {
+				"en": "The number stays at its limit or gets more space.",
+				"de": "Die Zahl bleibt an ihrer Grenze stehen oder bekommt mehr Platz."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "A repair for the Remake is proposed (fix.economy.wide_counters), but not decided and not built.",
+				"de": "Eine Korrektur für das Remake ist vorgeschlagen (fix.economy.wide_counters), aber weder entschieden noch gebaut."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q6"
+			},
+			"issue": 166,
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				}
+			]
+		},
+		{
+			"id": "fix.research.ai_pick_nothing_finishable",
+			"state": "switch",
+			"group": "research",
+			"title": {
+				"en": "AI research pick with nothing finishable",
+				"de": "KI-Forschungswahl ohne Abschließbares"
+			},
+			"sees": {
+				"en": "The game hangs while a computer player looks for its next research.",
+				"de": "Das Spiel hängt, während ein Computergegner seine nächste Forschung sucht."
+			},
+			"when": {
+				"en": "When there is no research at all that it could finish. Never seen in a played game.",
+				"de": "Wenn es gar keine Forschung gibt, die er abschließen könnte. In einer gespielten Partie nie gesehen."
+			},
+			"right": {
+				"en": "The computer player picks nothing, and the turn goes on.",
+				"de": "Der Computergegner wählt nichts, und die Runde geht weiter."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Lets it pick nothing. Without the switch OpenMOO2 stops the search and reports an error instead of hanging.",
+				"de": "Lässt ihn nichts wählen. Ohne den Schalter bricht OpenMOO2 die Suche ab und meldet einen Fehler, statt zu hängen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/research.md",
+				"ref": "L2"
+			},
+			"issue": 194,
+			"commit": "ed973359",
+			"built": "2026-12-17",
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 194,
+					"commit": "ed973359"
+				}
+			]
+		},
+		{
+			"id": "fix.research.ai_quirks",
+			"state": "switch",
+			"group": "research",
+			"title": {
+				"en": "AI research choice",
+				"de": "Forschungswahl der KI"
+			},
+			"sees": {
+				"en": "Computer players choose their research by wrong numbers: they compare things that do not belong together, and guess the time with the first player's research.",
+				"de": "Computergegner wählen ihre Forschung nach falschen Zahlen: Sie vergleichen, was nicht zusammengehört, und schätzen die Dauer mit der Forschung des ersten Spielers."
+			},
+			"when": {
+				"en": "Whenever a computer player chooses, above all when it wants to catch up with a rival.",
+				"de": "Immer wenn ein Computergegner wählt, vor allem, wenn er einen Rivalen einholen will."
+			},
+			"right": {
+				"en": "Technology level against technology level, and each empire with its own research.",
+				"de": "Technologiestufe gegen Technologiestufe, und jedes Reich mit seiner eigenen Forschung."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Does exactly that. Computer players research differently, so games run differently.",
+				"de": "Macht genau das. Computergegner forschen anders, Partien verlaufen daher anders."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/research.md",
+				"ref": "Q3"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "fix.research.chain_self_loop",
+			"state": "switch",
+			"group": "research",
+			"title": {
+				"en": "Research chain self loop",
+				"de": "Selbstschleife der Forschungskette"
+			},
+			"sees": {
+				"en": "The game hangs at the end of a turn after a lucky research event.",
+				"de": "Das Spiel hängt am Ende einer Runde nach einem glücklichen Forschungsereignis."
+			},
+			"when": {
+				"en": "When the event that completes a research comes to a person who has never chosen one.",
+				"de": "Wenn das Ereignis, das eine Forschung abschließt, jemanden trifft, der noch nie eine gewählt hat."
+			},
+			"right": {
+				"en": "The turn goes on.",
+				"de": "Die Runde geht weiter."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Ends the search at that point. Without the switch OpenMOO2 stops it as well, but reports an error.",
+				"de": "Beendet die Suche an dieser Stelle. Ohne den Schalter bricht OpenMOO2 sie auch ab, meldet aber einen Fehler."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"reading",
+					"routine"
+				],
+				"date": "2026-12-23",
+				"doc": "docs/re/research.md",
+				"ref": "L1"
+			},
+			"issue": 194,
+			"commit": "ed973359",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 194,
+					"commit": "ed973359"
+				},
+				{
+					"date": "2026-12-23",
+					"event": "checked",
+					"issue": 166,
+					"note": {
+						"en": "Seen for the first time, in 7 of 35 long games run with the original's own routines. Until then known from reading only.",
+						"de": "Zum ersten Mal gesehen, in 7 von 35 langen Partien mit den Routinen des Originals. Bis dahin nur aus dem Programm gelesen."
+					}
+				}
+			]
+		},
+		{
+			"id": "opt.tech.cloak_expires_for_all_players",
+			"state": "switch",
+			"group": "research",
+			"title": {
+				"en": "Cloaking wears off for every player",
+				"de": "Tarnung lässt für jeden Spieler nach"
+			},
+			"former": [
+				"opt.tech.cloak-expires-for-all-players"
+			],
+			"sees": {
+				"en": "A cloak that should wear off during a battle never does, except for the first player's ships.",
+				"de": "Eine Tarnung, die im Kampf nachlassen sollte, tut das nie, außer bei den Schiffen des ersten Spielers."
+			},
+			"when": {
+				"en": "In a tactical battle with ship initiative switched on.",
+				"de": "Im taktischen Kampf mit eingeschalteter Schiffsinitiative."
+			},
+			"right": {
+				"en": "The rule holds for every player. Version 1.40 repairs it too.",
+				"de": "Die Regel gilt für jeden Spieler. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Applies the rule to all ships. Switched off at first; you choose it on the page of rule changes.",
+				"de": "Wendet die Regel auf alle Schiffe an. Anfangs aus; du wählst es auf der Seite der Regeländerungen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"patch"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "B7"
+			},
+			"issue": 228,
+			"commit": "bd592b56",
+			"built": "2026-12-18",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The rule changes of version 1.40 become options of the Remake only.",
+						"de": "Die Regeländerungen der Version 1.40 werden Optionen nur im Remake."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: opt.tech.cloak-expires-for-all-players. All ids got the same style.",
+						"de": "Vorher: opt.tech.cloak-expires-for-all-players. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-18",
+					"event": "built",
+					"issue": 228,
+					"commit": "bd592b56",
+					"note": {
+						"en": "Switched off at first, because it was decided as an optional rule.",
+						"de": "Anfangs aus, weil es als wählbare Regel entschieden wurde."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.fleets.chain_bounds",
+			"state": "switch",
+			"group": "fleets",
+			"title": {
+				"en": "Fleet icon chain bounds",
+				"de": "Grenzen der Flottensymbolkette"
+			},
+			"former": [
+				"fix.ui.fleet-screen-crash-guard"
+			],
+			"sees": {
+				"en": "The screen with the list of fleets can crash.",
+				"de": "Der Bildschirm mit der Liste der Flotten kann abstürzen."
+			},
+			"when": {
+				"en": "When the list starts with an invalid entry, probably when the leaders of ships are shown and there are no ships.",
+				"de": "Wenn die Liste mit einem ungültigen Eintrag beginnt, vermutlich beim Ansehen der Schiffsoffiziere ohne ein einziges Schiff."
+			},
+			"right": {
+				"en": "The list is checked before it is read. Version 1.40 does so too.",
+				"de": "Die Liste wird geprüft, bevor sie gelesen wird. Das macht auch Version 1.40."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B9"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.ui.fleet-screen-crash-guard. All ids got the same style.",
+						"de": "Vorher: fix.ui.fleet-screen-crash-guard. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.fleets.consumed_ship_revive",
+			"state": "switch",
+			"group": "fleets",
+			"title": {
+				"en": "Used colony ship cannot fly on",
+				"de": "Verbrauchtes Kolonieschiff fliegt nicht weiter"
+			},
+			"former": [
+				"fix.colony.landing-ship-reuse"
+			],
+			"sees": {
+				"en": "A colony or outpost ship founds a colony and flies on, ready for the next one.",
+				"de": "Ein Kolonie- oder Außenpostenschiff gründet eine Kolonie und fliegt weiter, bereit für die nächste."
+			},
+			"when": {
+				"en": "When the fleet window still holds an old list of ships. How a player gets there is not known.",
+				"de": "Wenn das Flottenfenster noch eine alte Liste der Schiffe hat. Wie man das im Spiel erreicht, ist nicht bekannt."
+			},
+			"right": {
+				"en": "The ship is used up. Version 1.40 repairs it too.",
+				"de": "Das Schiff ist verbraucht. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B2"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.colony.landing-ship-reuse. All ids got the same style.",
+						"de": "Vorher: fix.colony.landing-ship-reuse. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.movement.endless_trip",
+			"state": "removed",
+			"group": "fleets",
+			"title": {
+				"en": "Endless trip planner",
+				"de": "Endlose Reiseplanung"
+			},
+			"sees": {
+				"en": "The game would hang.",
+				"de": "Das Spiel würde hängen."
+			},
+			"when": {
+				"en": "Feared when the way of a ship is worked out and a step does not bring it nearer.",
+				"de": "Befürchtet, wenn der Weg eines Schiffs berechnet wird und ein Schritt es nicht näher bringt."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Every step brings a ship nearer. A test does this over the whole of the largest map.",
+				"de": "Jeder Schritt bringt ein Schiff näher. Ein Test prüft das über die ganze größte Karte."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L3"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.fleets.guarded_star_question",
+			"state": "kept",
+			"group": "fleets",
+			"title": {
+				"en": "Empty place in the question about a guarded star",
+				"de": "Leere Stelle in der Frage zu einem bewachten Stern"
+			},
+			"sees": {
+				"en": "The question before ships are sent to a guarded star has an empty place, or nonsense in it.",
+				"de": "In der Frage, bevor Schiffe zu einem bewachten Stern geschickt werden, bleibt eine Stelle leer, oder es steht Unsinn darin."
+			},
+			"when": {
+				"en": "On the fleets screen, when a fleet is relocated there.",
+				"de": "Auf dem Flottenbildschirm, wenn eine Flotte dorthin verlegt wird."
+			},
+			"right": {
+				"en": "The text has three places for names, but the program fills only two. What belongs into the third is not known.",
+				"de": "Der Text hat drei Stellen für Namen, das Programm füllt aber nur zwei. Was in die dritte gehört, ist nicht bekannt."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "OpenMOO2 leaves the place empty and shows no nonsense, so no switch is needed.",
+				"de": "OpenMOO2 lässt die Stelle leer und zeigt keinen Unsinn, ein Schalter ist nicht nötig."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/fleets-screen.md",
+				"ref": "U15"
+			},
+			"issue": 248,
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 248
+				}
+			]
+		},
+		{
+			"id": "fix.combat.damage_quirks",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Combat damage slips",
+				"de": "Schadensfehler im Kampf"
+			},
+			"sees": {
+				"en": "Four slips in battles: a ship's evasion device can save a missile, weapons that break structure do their extra damage twice, faster missiles are no harder to hit, and in quick battles a ship goes on firing at a wreck.",
+				"de": "Vier Fehler im Kampf: Das Ausweichsystem eines Schiffs kann eine Rakete retten, Waffen gegen die Struktur machen ihren Zusatzschaden doppelt, schnellere Raketen sind nicht schwerer zu treffen, und in Schnellkämpfen feuert ein Schiff weiter auf ein Wrack."
+			},
+			"when": {
+				"en": "In every battle with such weapons; the last one only in battles that are calculated without the tactical screen.",
+				"de": "In jedem Kampf mit solchen Waffen; der letzte nur in Kämpfen, die ohne den taktischen Bildschirm berechnet werden."
+			},
+			"right": {
+				"en": "The device belongs to the ship alone, extra damage counts once, speed helps a missile, and the next weapon takes the next target.",
+				"de": "Das System gehört nur dem Schiff, der Zusatzschaden zählt einmal, Tempo hilft einer Rakete, und die nächste Waffe nimmt das nächste Ziel."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Corrects all four.",
+				"de": "Behebt alle vier."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/combat.md",
+				"ref": "Q1"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "fix.combat.explosion_draws",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Explosions without random draws",
+				"de": "Explosionen ohne Zufallsziehungen"
+			},
+			"sees": {
+				"en": "The same battle ends differently, depending on how the explosions are shown.",
+				"de": "Derselbe Kampf endet anders, je nachdem, wie die Explosionen gezeigt werden."
+			},
+			"when": {
+				"en": "In tactical battles with the combat effects on: the shaking of ships near a blast, some sounds and the pictures of fighters take random numbers away from the battle.",
+				"de": "Im taktischen Kampf mit eingeschalteten Kampfeffekten: Das Schütteln der Schiffe neben einer Explosion, manche Klänge und die Bilder von Jägern nehmen dem Kampf Zufallszahlen weg."
+			},
+			"right": {
+				"en": "Pictures and sounds must not decide a battle. For its beams the original itself puts the random numbers back.",
+				"de": "Bilder und Klänge dürfen einen Kampf nicht entscheiden. Bei seinen Strahlen stellt das Original die Zufallszahlen selbst wieder her."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Pictures and sounds take no random numbers of the game any more, and an exploding ship is gone before its blast hits.",
+				"de": "Bilder und Klänge verbrauchen keine Zufallszahlen des Spiels mehr, und ein explodierendes Schiff ist weg, bevor seine Druckwelle trifft."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-17",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "Q8"
+			},
+			"issue": 187,
+			"commit": "3cedf75e",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 187
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 187,
+					"commit": "3cedf75e"
+				},
+				{
+					"date": "2026-12-23",
+					"event": "checked",
+					"issue": 235,
+					"note": {
+						"en": "The pictures of fighters do the same; the switch covers them too.",
+						"de": "Die Bilder von Jägern tun dasselbe; der Schalter gilt auch für sie."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.combat.immobile_ship_end",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Battle end with a ship that cannot move",
+				"de": "Kampfende mit einem Schiff ohne Geschwindigkeit"
+			},
+			"sees": {
+				"en": "The game hangs when a battle is over.",
+				"de": "Das Spiel hängt, wenn ein Kampf vorbei ist."
+			},
+			"when": {
+				"en": "When one of the ships cannot move: it was built with tactical combat off and the option was switched later, or, very rarely, enemy beams still hold it at the last round.",
+				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktischen Kampf gebaut und die Option später umgestellt, oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
+			},
+			"right": {
+				"en": "The battle ends, and the ship keeps its drive as it is.",
+				"de": "Der Kampf endet, und das Schiff behält seinen Antrieb, wie er ist."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The beams let go, and such a ship goes back unchanged. OpenMOO2 never hangs here, also without the switch; it then notes the ship.",
+				"de": "Die Strahlen lassen los, und ein solches Schiff kehrt unverändert zurück. OpenMOO2 hängt hier nie, auch nicht ohne den Schalter; es vermerkt dann das Schiff."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"reading",
+					"routine"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "L10"
+			},
+			"issue": 187,
+			"commit": "76d47000",
+			"built": "2026-12-18",
+			"history": [
+				{
+					"date": "2026-12-18",
+					"event": "found",
+					"issue": 187
+				},
+				{
+					"date": "2026-12-18",
+					"event": "built",
+					"issue": 187,
+					"commit": "76d47000"
+				}
+			]
+		},
+		{
+			"id": "fix.combat.no_weapon_result",
+			"state": "removed",
+			"group": "combat",
+			"title": {
+				"en": "Defined result when no weapon fires",
+				"de": "Definiertes Ergebnis ohne feuernde Waffe"
+			},
+			"sees": {
+				"en": "A computer player would act on a random value.",
+				"de": "Ein Computergegner würde nach einem zufälligen Wert handeln."
+			},
+			"when": {
+				"en": "Feared when a ship without any weapon fires.",
+				"de": "Befürchtet, wenn ein Schiff ohne Waffe feuert."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The value is only read after a working weapon has been found.",
+				"de": "Der Wert wird nur gelesen, nachdem eine brauchbare Waffe gefunden ist."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "U2"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.combat.out_of_range_reads",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Ground battery shots are not lost",
+				"de": "Schüsse der Bodenbatterie gehen nicht verloren"
+			},
+			"sees": {
+				"en": "The big ground battery of a colony fires, and its four shots simply vanish.",
+				"de": "Die große Bodenbatterie einer Kolonie feuert, und ihre vier Schüsse verschwinden einfach."
+			},
+			"when": {
+				"en": "In a quick battle, when every attacker is already badly damaged on arrival.",
+				"de": "Im Schnellkampf, wenn alle Angreifer schon schwer beschädigt ankommen."
+			},
+			"right": {
+				"en": "The shots hit an attacker, as they do in every other case.",
+				"de": "Die Schüsse treffen einen Angreifer, wie in jedem anderen Fall."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Lets them hit the next attacker that is still alive.",
+				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"reading",
+					"routine"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/combat.md",
+				"ref": "U3"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "Until this day our Classic ended such a battle at once, which was wrong; repaired as well.",
+						"de": "Bis dahin beendete unser Classic einen solchen Kampf sofort, das war falsch; auch das ist behoben."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.combat.screen_independent_rules",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Combat rules independent of the screen",
+				"de": "Kampfregeln unabhängig vom Bildschirm"
+			},
+			"sees": {
+				"en": "Battles follow other rules when the combat effects are switched off: weapons fire in every direction, and beams shoot down no missiles or fighters.",
+				"de": "Kämpfe folgen anderen Regeln, wenn die Kampfeffekte aus sind: Waffen feuern in jede Richtung, und Strahlen schießen weder Raketen noch Jäger ab."
+			},
+			"when": {
+				"en": "In every tactical battle without the effects. Moving the view can also change the next move of the computer player.",
+				"de": "In jedem taktischen Kampf ohne die Effekte. Auch das Verschieben der Ansicht kann den nächsten Zug des Computergegners ändern."
+			},
+			"right": {
+				"en": "A display option must not change the rules. We take the rules with the effects on, because only there all of them apply.",
+				"de": "Eine Einstellung der Anzeige darf keine Regeln ändern. Wir nehmen die Regeln mit Effekten, denn nur dort gelten alle."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Always uses the rules with the effects on.",
+				"de": "Nimmt immer die Regeln mit eingeschalteten Effekten."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-17",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "Q9, Q17"
+			},
+			"issue": 187,
+			"commit": "3cedf75e",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 187
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 187,
+					"commit": "3cedf75e"
+				},
+				{
+					"date": "2026-12-19",
+					"event": "changed",
+					"issue": 228,
+					"commit": "5e2dd29d",
+					"note": {
+						"en": "Beams at missiles and fighters were found to depend on the effects as well; the switch covers them since.",
+						"de": "Auch Strahlen gegen Raketen und Jäger hängen von den Effekten ab; seitdem gilt der Schalter auch dafür."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.combat.self_following_stack",
+			"state": "removed",
+			"group": "combat",
+			"title": {
+				"en": "Stack that follows itself",
+				"de": "Stapel, der sich selbst folgt"
+			},
+			"sees": {
+				"en": "The game would hang.",
+				"de": "Das Spiel würde hängen."
+			},
+			"when": {
+				"en": "Feared when a group of missiles has itself as its target.",
+				"de": "Befürchtet, wenn eine Gruppe von Raketen sich selbst als Ziel hat."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "A group gets a target in three places only, and none of them can give it itself.",
+				"de": "Eine Gruppe bekommt nur an drei Stellen ein Ziel, und keine davon kann sie selbst eintragen."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L8"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.combat.unreachable_faults",
+			"state": "removed",
+			"group": "combat",
+			"title": {
+				"en": "Guard unreachable combat faults",
+				"de": "Absicherung unerreichbarer Kampffehler"
+			},
+			"sees": {
+				"en": "The game would crash.",
+				"de": "Das Spiel würde abstürzen."
+			},
+			"when": {
+				"en": "Feared in battles with impossible values for crew, range or space.",
+				"de": "Befürchtet in Kämpfen mit unmöglichen Werten für Besatzung, Entfernung oder Platz."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "These values never occur: crew, range and space stay within their limits.",
+				"de": "Diese Werte kommen nie vor: Besatzung, Entfernung und Platz bleiben in ihren Grenzen."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "U4"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.combat.zero_hp_stack",
+			"state": "removed",
+			"group": "combat",
+			"title": {
+				"en": "Stack with 0 hit points",
+				"de": "Stapel mit 0 Trefferpunkten"
+			},
+			"sees": {
+				"en": "The game would hang.",
+				"de": "Das Spiel würde hängen."
+			},
+			"when": {
+				"en": "Feared when a missile or fighter has no hit points.",
+				"de": "Befürchtet, wenn eine Rakete oder ein Jäger keine Trefferpunkte hat."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Each has at least one, with every armour and every kind.",
+				"de": "Jede hat mindestens einen, mit jeder Panzerung und jeder Art."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L7"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.design.miniaturization_loop",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Miniaturization chain loop",
+				"de": "Schleife der Miniaturisierungskette"
+			},
+			"sees": {
+				"en": "The game hangs while a ship is designed.",
+				"de": "Das Spiel hängt beim Entwerfen eines Schiffs."
+			},
+			"when": {
+				"en": "When a part belongs to a research field that points to itself. No real part does; never seen in a game.",
+				"de": "Wenn ein Bauteil zu einem Forschungsfeld gehört, das auf sich selbst zeigt. Kein echtes Bauteil tut das; im Spiel nie gesehen."
+			},
+			"right": {
+				"en": "Each field counts once, then the count ends.",
+				"de": "Jedes Feld zählt einmal, dann endet die Zählung."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Does exactly that. Without the switch OpenMOO2 stops after a limit instead of hanging.",
+				"de": "Macht genau das. Ohne den Schalter hört OpenMOO2 nach einer Grenze auf, statt zu hängen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/ship-design.md",
+				"ref": "L4"
+			},
+			"issue": 194,
+			"commit": "ed973359",
+			"built": "2026-12-17",
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 194,
+					"commit": "ed973359"
+				}
+			]
+		},
+		{
+			"id": "fix.design.tech_of_player_zero",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "AI ship design uses the right technologies",
+				"de": "KI-Schiffsentwurf mit den richtigen Technologien"
+			},
+			"sees": {
+				"en": "Computer players design ships by the first player's technologies instead of their own or their rival's.",
+				"de": "Computergegner entwerfen Schiffe nach den Technologien des ersten Spielers statt nach ihren eigenen oder denen des Rivalen."
+			},
+			"when": {
+				"en": "In four steps of every design by a computer player.",
+				"de": "In vier Schritten bei jedem Entwurf eines Computergegners."
+			},
+			"right": {
+				"en": "The step looks at the empire it was asked about.",
+				"de": "Der Schritt sieht auf das Reich, nach dem gefragt wurde."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Looks at the rival where the step is about the rival, otherwise at the computer player itself.",
+				"de": "Sieht auf den Rivalen, wo es um ihn geht, sonst auf den Computergegner selbst."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/ship-design.md",
+				"ref": "Q3"
+			},
+			"issue": 239,
+			"commit": "fdd4a855",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 239,
+					"commit": "fdd4a855"
+				}
+			]
+		},
+		{
+			"id": "fix.invaders.tables_in_save",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Invaders' tables in the save",
+				"de": "Tabellen der Invasoren im Spielstand"
+			},
+			"sees": {
+				"en": "After loading, the invaders start again from small: they pay full prices and rebuild small ships they had given up. A new game after such a game starts with their lowered prices.",
+				"de": "Nach dem Laden fangen die Invasoren wieder klein an: Sie zahlen volle Preise und bauen kleine Schiffe nach, die sie schon aufgegeben hatten. Ein neues Spiel danach beginnt dafür mit ihren gesenkten Preisen."
+			},
+			"when": {
+				"en": "After loading a game in which the invaders have already grown, or a new game without leaving the program.",
+				"de": "Nach dem Laden einer Partie, in der die Invasoren schon gewachsen sind, oder bei einem neuen Spiel, ohne das Programm zu beenden."
+			},
+			"right": {
+				"en": "A loaded game goes on as if it had never been left.",
+				"de": "Eine geladene Partie geht weiter, als wäre sie nie verlassen worden."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Stores their prices and limits with the game and reads them back. The file of the original's save stays unchanged.",
+				"de": "Speichert ihre Preise und Grenzen mit der Partie und liest sie wieder ein. Die Datei des Original-Spielstands bleibt unverändert."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/rule-tables.md",
+				"ref": "Q13"
+			},
+			"issue": 223,
+			"commit": "bf600483",
+			"built": "2026-12-18",
+			"history": [
+				{
+					"date": "2026-12-18",
+					"event": "found",
+					"issue": 192
+				},
+				{
+					"date": "2026-12-18",
+					"event": "built",
+					"issue": 223,
+					"commit": "bf600483"
+				},
+				{
+					"date": "2026-12-18",
+					"event": "default",
+					"issue": 223,
+					"commit": "320b3d50",
+					"note": {
+						"en": "Taken out of Classic \"Recommended\" the same day: after loading, the invaders are stronger than in 1.31, and that changes the game.",
+						"de": "Noch am selben Tag aus Classic \"Empfohlen\" genommen: Nach dem Laden sind die Invasoren stärker als in 1.31, und das ändert das Spiel."
+					}
+				}
+			]
+		},
+		{
+			"id": "opt.combat.special_destroys_with_initiative",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Destroying specials with ship initiative",
+				"de": "Zerstörende Spezialwaffen mit Schiffsinitiative"
+			},
+			"former": [
+				"opt.combat.special-destroys-with-initiative"
+			],
+			"sees": {
+				"en": "The weapon that should swallow a ship only holds it for ever.",
+				"de": "Die Waffe, die ein Schiff verschlingen sollte, hält es nur für immer fest."
+			},
+			"when": {
+				"en": "In a tactical battle with ship initiative switched on.",
+				"de": "Im taktischen Kampf mit eingeschalteter Schiffsinitiative."
+			},
+			"right": {
+				"en": "The ship is destroyed two turns later, as without ship initiative. Version 1.40 repairs it too.",
+				"de": "Das Schiff wird zwei Runden später zerstört, wie ohne Schiffsinitiative. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Does the same with ship initiative.",
+				"de": "Macht dasselbe auch mit Schiffsinitiative."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"patch"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "B8"
+			},
+			"issue": 228,
+			"commit": "bd592b56",
+			"built": "2026-12-18",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The rule changes of version 1.40 become options of the Remake only.",
+						"de": "Die Regeländerungen der Version 1.40 werden Optionen nur im Remake."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: opt.combat.special-destroys-with-initiative. All ids got the same style.",
+						"de": "Vorher: opt.combat.special-destroys-with-initiative. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-18",
+					"event": "built",
+					"issue": 228,
+					"commit": "bd592b56"
+				}
+			]
+		},
+		{
+			"id": "none.combat.colony_attack",
+			"state": "open",
+			"group": "combat",
+			"title": {
+				"en": "Attack on a colony: a list of slips",
+				"de": "Angriff auf eine Kolonie: eine Reihe von Fehlern"
+			},
+			"sees": {
+				"en": "When a colony is bombed or taken, several details are wrong: one more colonist can die than was hit, tanks can fall below zero, and the colony's own bases bomb their planet.",
+				"de": "Wird eine Kolonie bombardiert oder erobert, stimmen mehrere Einzelheiten nicht: Es kann ein Kolonist mehr sterben als getroffen, die Zahl der Panzer kann unter null fallen, und die eigenen Basen bombardieren ihren Planeten."
+			},
+			"when": {
+				"en": "After a won battle at a colony.",
+				"de": "Nach einem gewonnenen Kampf an einer Kolonie."
+			},
+			"right": {
+				"en": "Only what was hit is lost, and bases do not fire at their own planet.",
+				"de": "Verloren geht nur, was getroffen wurde, und Basen feuern nicht auf den eigenen Planeten."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "A switch is proposed (fix.combat.colony_attack_quirks), but not decided and not built.",
+				"de": "Ein Schalter ist vorgeschlagen (fix.combat.colony_attack_quirks), aber weder entschieden noch gebaut."
+			},
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-17",
+				"doc": "docs/re/combat.md",
+				"ref": "Q11"
+			},
+			"issue": 187,
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 187
+				}
+			]
+		},
+		{
+			"id": "none.combat.dead_target_loop",
+			"state": "refuted",
+			"group": "combat",
+			"title": {
+				"en": "Computer player fires at a dead ship for ever",
+				"de": "Computergegner feuert endlos auf ein totes Schiff"
+			},
+			"sees": {
+				"en": "The game would hang.",
+				"de": "Das Spiel würde hängen."
+			},
+			"when": {
+				"en": "Only when a ship is dead before the battle begins.",
+				"de": "Nur wenn ein Schiff schon vor Beginn des Kampfes tot ist."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Only an invented battle gets there. OpenMOO2 stops such a battle after a limit.",
+				"de": "Nur ein erfundener Kampf kommt dorthin. OpenMOO2 beendet einen solchen Kampf nach einer Grenze."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "L9"
+			},
+			"issue": 187,
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 187
+				}
+			]
+		},
+		{
+			"id": "none.combat.energy_picture",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Shield lights up at the wrong moment",
+				"de": "Schild leuchtet im falschen Moment"
+			},
+			"sees": {
+				"en": "When a ship releases its stored energy, the shield of its target lights up although the shot got through, and stays dark although it held.",
+				"de": "Gibt ein Schiff seine gespeicherte Ladung ab, leuchtet der Schild des Ziels, obwohl der Schuss durchkam, und bleibt dunkel, obwohl er hielt."
+			},
+			"when": {
+				"en": "In tactical battles. The damage is right.",
+				"de": "Im taktischen Kampf. Der Schaden stimmt."
+			},
+			"right": {
+				"en": "The other way round, as with other beams.",
+				"de": "Umgekehrt, wie bei anderen Strahlen."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Only the picture is wrong; shown as in the original.",
+				"de": "Nur das Bild ist falsch; gezeigt wie im Original."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/tactical-animations.md",
+				"ref": "Q20"
+			},
+			"issue": 252,
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 252
+				}
+			]
+		},
+		{
+			"id": "none.combat.monster_fighter_rating",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Monsters rate fighters by the battle before",
+				"de": "Monster bewerten Jäger nach dem vorigen Kampf"
+			},
+			"sees": {
+				"en": "The same battle against a monster can go differently after another battle.",
+				"de": "Derselbe Kampf gegen ein Monster kann nach einem anderen Kampf anders verlaufen."
+			},
+			"when": {
+				"en": "When your fighters fly against a monster.",
+				"de": "Wenn deine Jäger gegen ein Monster fliegen."
+			},
+			"right": {
+				"en": "The weapons of the fighters themselves.",
+				"de": "Die Waffen der Jäger selbst."
+			},
+			"basis": "judgement",
+			"reason": null,
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "Q16"
+			},
+			"issue": 228,
+			"gaps": [
+				"reason"
+			],
+			"history": [
+				{
+					"date": "2026-12-18",
+					"event": "found",
+					"issue": 228
+				}
+			]
+		},
+		{
+			"id": "none.combat.planet_shield_estimate",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Computer player misjudges the shield of a planet",
+				"de": "Computergegner schätzt den Schild eines Planeten falsch ein"
+			},
+			"sees": {
+				"en": "The computer player leaves a special weapon unused, or uses it for nothing.",
+				"de": "Der Computergegner lässt eine Spezialwaffe ungenutzt oder setzt sie umsonst ein."
+			},
+			"when": {
+				"en": "In battles at a colony with a planetary shield: the strength of the shield is read from the wrong place.",
+				"de": "In Kämpfen an einer Kolonie mit Planetenschild: Die Stärke des Schilds wird an der falschen Stelle gelesen."
+			},
+			"right": {
+				"en": "The real strength of the shield.",
+				"de": "Die wirkliche Stärke des Schilds."
+			},
+			"basis": "judgement",
+			"reason": null,
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "Q15"
+			},
+			"issue": 187,
+			"gaps": [
+				"reason"
+			],
+			"history": [
+				{
+					"date": "2026-12-18",
+					"event": "found",
+					"issue": 187
+				}
+			]
+		},
+		{
+			"id": "none.combat.side_modes",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "A battle depends on the battle before",
+				"de": "Ein Kampf hängt vom vorigen Kampf ab"
+			},
+			"sees": {
+				"en": "The same battle can go differently when another one was fought before it.",
+				"de": "Derselbe Kampf kann anders verlaufen, wenn davor ein anderer ausgetragen wurde."
+			},
+			"when": {
+				"en": "In tactical battles against the computer: it remembers its way of fighting from the last battle since the program was started.",
+				"de": "Im taktischen Kampf gegen den Computer: Er merkt sich seine Kampfweise vom letzten Kampf seit dem Programmstart."
+			},
+			"right": {
+				"en": "Each battle starts afresh.",
+				"de": "Jeder Kampf beginnt neu."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 remembers it only within one turn, so that a save alone decides what its next turn brings. No switch is planned.",
+				"de": "OpenMOO2 merkt sie sich nur innerhalb einer Runde, damit ein Spielstand allein bestimmt, was die nächste Runde bringt. Ein Schalter ist nicht geplant."
+			},
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-18",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "Q14"
+			},
+			"issue": 187,
+			"history": [
+				{
+					"date": "2026-12-18",
+					"event": "found",
+					"issue": 187
+				}
+			]
+		},
+		{
+			"id": "none.combat.stack_numbers",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Computer player misjudges missiles and fighters",
+				"de": "Computergegner schätzt Raketen und Jäger falsch ein"
+			},
+			"sees": {
+				"en": "In a battle the computer player rates groups of missiles or fighters by the data of a ship that has nothing to do with them.",
+				"de": "Im Kampf bewertet der Computergegner Gruppen von Raketen oder Jägern nach den Daten eines Schiffs, das nichts mit ihnen zu tun hat."
+			},
+			"when": {
+				"en": "When it chooses a target among them; sometimes a rare volley aims beside its target as well.",
+				"de": "Wenn er unter ihnen ein Ziel wählt; selten zielt auch eine Salve daneben."
+			},
+			"right": {
+				"en": "The data of the group itself.",
+				"de": "Die Daten der Gruppe selbst."
+			},
+			"basis": "judgement",
+			"reason": null,
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-17",
+				"doc": "docs/re/tactical-ai.md",
+				"ref": "Q10"
+			},
+			"issue": 187,
+			"gaps": [
+				"reason"
+			],
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 187
+				}
+			]
+		},
+		{
+			"id": "fix.council.candidate_unset",
+			"state": "removed",
+			"group": "events",
+			"title": {
+				"en": "Defined council candidate",
+				"de": "Definierter Ratskandidat"
+			},
+			"sees": {
+				"en": "The council would vote on a candidate left over from before.",
+				"de": "Der Rat würde über einen Kandidaten von früher abstimmen."
+			},
+			"when": {
+				"en": "Feared when nobody qualifies as the second candidate.",
+				"de": "Befürchtet, wenn sich niemand als zweiter Kandidat eignet."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "That takes several living empires of which at most one has any people. Empires without a colony leave the game before the council meets.",
+				"de": "Dazu bräuchte es mehrere lebende Reiche, von denen höchstens eines Einwohner hat. Reiche ohne Kolonie scheiden aus, bevor der Rat tagt."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "U6"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.events.victim_none",
+			"state": "removed",
+			"group": "events",
+			"title": {
+				"en": "Random event without victim",
+				"de": "Zufallsereignis ohne Opfer"
+			},
+			"sees": {
+				"en": "A random event would hit an empire picked by a stray value.",
+				"de": "Ein Zufallsereignis träfe ein Reich, das ein zufälliger Wert bestimmt."
+			},
+			"when": {
+				"en": "Feared when no empire has the right size.",
+				"de": "Befürchtet, wenn kein Reich die passende Größe hat."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Empires without people are out of the game before the events, and any other has the right size.",
+				"de": "Reiche ohne Einwohner sind vor den Ereignissen ausgeschieden, und jedes andere passt."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "U5"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "It never did anything. A switch without an effect is not offered.",
+						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.turn.economy_step_first",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Empire economy before colonies",
+				"de": "Imperiumswirtschaft vor den Kolonien"
+			},
+			"former": [
+				"fix.turn.economy-before-colony"
+			],
+			"sees": {
+				"en": "Free money: a colony that finishes an item and falls back to trade goods earns with them in the same turn, although its work went into the item.",
+				"de": "Geld umsonst: Eine Kolonie, die einen Auftrag beendet und auf Handelswaren zurückfällt, verdient damit noch in derselben Runde, obwohl ihre Arbeit im Auftrag steckt."
+			},
+			"when": {
+				"en": "In every turn in which such an item is finished. The money is booked after the colonies have been calculated.",
+				"de": "In jeder Runde, in der so ein Auftrag fertig wird. Das Geld wird erst nach der Berechnung der Kolonien gebucht."
+			},
+			"right": {
+				"en": "The income you saw during your turn is what you get. Version 1.40 books the money first as well.",
+				"de": "Du bekommst das Einkommen, das du während deiner Runde gesehen hast. Auch Version 1.40 bucht das Geld zuerst."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Books the money first. New buildings, spies and freighters cost and bring nothing in their first turn. Research is then completed before the battles of a turn.",
+				"de": "Bucht das Geld zuerst. Neue Gebäude, Spione und Frachter kosten und bringen in ihrer ersten Runde nichts. Forschung wird dadurch vor den Kämpfen einer Runde fertig."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"patch"
+				],
+				"date": "2026-12-23",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B4"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.turn.economy-before-colony. All ids got the same style.",
+						"de": "Vorher: fix.turn.economy-before-colony. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				},
+				{
+					"date": "2026-12-23",
+					"event": "changed",
+					"issue": 495,
+					"commit": "c47fa4bc",
+					"note": {
+						"en": "The help text was wrong and says now what a played turn shows.",
+						"de": "Der Hilfetext war falsch und sagt jetzt, was eine gespielte Runde zeigt."
+					}
+				},
+				{
+					"date": "2026-12-23",
+					"event": "decided",
+					"issue": 495,
+					"decision": "S72",
+					"note": {
+						"en": "The switch stays on in the Remake, but a new building or spy must not bring extra money, as it did with it. We differ from 1.40 here on purpose.",
+						"de": "Der Schalter bleibt im Remake an, aber ein neues Gebäude oder ein neuer Spion darf kein zusätzliches Geld bringen, wie es damit geschah. Hier weichen wir mit Absicht von 1.40 ab."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 495,
+					"commit": "ecbd9c53",
+					"note": {
+						"en": "Built as decided.",
+						"de": "So umgesetzt."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.popup.colony_numbers",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Numbers explained on the colony screen",
+				"de": "Erklärte Zahlen im Kolonieschirm"
+			},
+			"sees": {
+				"en": "The box that explains a colony's research can show too high a total, and small parts lose their zero: 0.05 reads .5.",
+				"de": "Die Box, die die Forschung einer Kolonie erklärt, kann eine zu hohe Summe zeigen, und kleine Anteile verlieren ihre Null: Aus 0,05 wird .5."
+			},
+			"when": {
+				"en": "On the colony screen; the total only on a planet with a special find.",
+				"de": "Im Kolonieschirm; die Summe nur auf einem Planeten mit einem besonderen Fund."
+			},
+			"right": {
+				"en": "The box shows what the turn really counts.",
+				"de": "Die Box zeigt, was die Runde wirklich zählt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows the right total and the right parts. The game itself counted right all along.",
+				"de": "Zeigt die richtige Summe und die richtigen Anteile. Das Spiel selbst hat immer richtig gerechnet."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/colony-screen.md",
+				"ref": "U9"
+			},
+			"issue": 264,
+			"commit": "24af2f4c",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 264,
+					"commit": "24af2f4c",
+					"note": {
+						"en": "Takes the place of fix.ui.colony_text_double_count.",
+						"de": "Tritt an die Stelle von fix.ui.colony_text_double_count."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.popup.colony_ship_count",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Colony ship count in the fleet tooltip",
+				"de": "Kolonieschiffzahl im Flotten-Tooltip"
+			},
+			"sees": {
+				"en": "The small window of a fleet shows an absurdly high number of colony ships.",
+				"de": "Das kleine Fenster einer Flotte zeigt eine absurd hohe Zahl von Kolonieschiffen."
+			},
+			"when": {
+				"en": "When a fleet at a star has two or more of them.",
+				"de": "Wenn eine Flotte an einem Stern zwei oder mehr davon hat."
+			},
+			"right": {
+				"en": "The number of ships, as in every other line. The program forgets to hand it over and prints a piece of the text before it.",
+				"de": "Die Zahl der Schiffe, wie in jeder anderen Zeile. Das Programm vergisst sie zu übergeben und druckt ein Stück des Textes davor als Zahl."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows the real number.",
+				"de": "Zeigt die echte Zahl."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-16",
+				"doc": "docs/re/star-system-popup.md",
+				"ref": "U1"
+			},
+			"issue": 167,
+			"commit": "2bfcf78e",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-15",
+					"event": "found",
+					"issue": 138
+				},
+				{
+					"date": "2026-12-16",
+					"event": "checked",
+					"issue": 167,
+					"note": {
+						"en": "The odd number could be predicted exactly.",
+						"de": "Die seltsame Zahl ließ sich genau vorhersagen."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 165,
+					"commit": "2bfcf78e"
+				}
+			]
+		},
+		{
+			"id": "fix.popup.freighter_box",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Text and keys of the freighter box",
+				"de": "Text und Tasten der Frachterbox"
+			},
+			"sees": {
+				"en": "A click on the freighters shows a message about something else, and in their box plus takes a freighter away and minus adds one.",
+				"de": "Ein Klick auf die Frachter zeigt eine Meldung über etwas anderes, und in ihrer Box nimmt Plus einen Frachter weg und Minus fügt einen hinzu."
+			},
+			"when": {
+				"en": "The message when all freighters are in use, the keys always.",
+				"de": "Die Meldung, wenn alle Frachter im Einsatz sind, die Tasten immer."
+			},
+			"right": {
+				"en": "The message about the freighters exists in the game, and the keys do what stands on them.",
+				"de": "Die Meldung über die Frachter gibt es im Spiel, und die Tasten tun, was auf ihnen steht."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows the right message and turns the keys round.",
+				"de": "Zeigt die richtige Meldung und dreht die Tasten um."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/galaxy-map.md",
+				"ref": "U14"
+			},
+			"issue": 243,
+			"commit": "d750a865",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 243
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 243,
+					"commit": "d750a865"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.battle_report_names",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Monster names in the battle report",
+				"de": "Monsternamen im Gefechtsbericht"
+			},
+			"sees": {
+				"en": "The report of a battle names monsters and invaders in English, also in a German game.",
+				"de": "Der Bericht eines Gefechts nennt Monster und Invasoren auf Englisch, auch in einem deutschen Spiel."
+			},
+			"when": {
+				"en": "After a battle that was calculated without the tactical screen, in every language but English.",
+				"de": "Nach einem Kampf, der ohne den taktischen Bildschirm berechnet wurde, in jeder Sprache außer Englisch."
+			},
+			"right": {
+				"en": "The names of the game's own language.",
+				"de": "Die Namen in der Sprache des Spiels."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Takes them from your game data. No effect with English data.",
+				"de": "Nimmt sie aus deinen Spieldaten. Mit englischen Daten ohne Wirkung."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/turn-reports.md",
+				"ref": "B12"
+			},
+			"issue": 272,
+			"commit": "597ff57a",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 262
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 272,
+					"commit": "597ff57a"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.colony_text_double_count",
+			"state": "removed",
+			"group": "screens",
+			"title": {
+				"en": "Colony screen text double count",
+				"de": "Doppelzählung im Kolonie-Text"
+			},
+			"sees": {
+				"en": "The colony screen explains food and research with totals that are too high.",
+				"de": "Der Kolonieschirm erklärt Nahrung und Forschung mit zu hohen Summen."
+			},
+			"when": {
+				"en": "In the boxes that explain the numbers.",
+				"de": "In den Boxen, die die Zahlen erklären."
+			},
+			"right": {
+				"en": "Research: see fix.popup.colony_numbers. Food: was never wrong.",
+				"de": "Forschung: siehe fix.popup.colony_numbers. Nahrung: war nie falsch."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "fix.popup.colony_numbers has taken its place since the boxes exist.",
+				"de": "Seit es die Boxen gibt, steht fix.popup.colony_numbers an seiner Stelle."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/colony-screen.md",
+				"ref": "U9"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-17",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-19",
+					"event": "removed",
+					"issue": 239,
+					"commit": "fdd4a855",
+					"note": {
+						"en": "OpenMOO2 did not have these boxes yet, so the switch did nothing. The food part turned out to be wrong.",
+						"de": "OpenMOO2 hatte diese Boxen noch nicht, der Schalter bewirkte also nichts. Der Teil über die Nahrung stellte sich als falsch heraus."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ui.list_put_back",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Colonists put back in the colonies list",
+				"de": "Zurückgelegte Kolonisten in der Kolonieliste"
+			},
+			"sees": {
+				"en": "You leave the list of colonies with colonists in hand: they go back to work, but the numbers of the colony and the empire do not count them.",
+				"de": "Du verlässt die Kolonieliste mit Kolonisten in der Hand: Sie arbeiten wieder, aber die Zahlen der Kolonie und des Reiches zählen sie nicht mit."
+			},
+			"when": {
+				"en": "Until the next calculation. If you end the turn right away, that turn lacks their work.",
+				"de": "Bis zur nächsten Berechnung. Beendest du die Runde sofort, fehlt ihr auch die Arbeit dieser Kolonisten."
+			},
+			"right": {
+				"en": "Whoever works is counted.",
+				"de": "Wer arbeitet, wird gezählt."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Calculates the numbers at once.",
+				"de": "Berechnet die Zahlen sofort."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-23",
+				"doc": "docs/re/colonies-list.md",
+				"ref": "B15"
+			},
+			"issue": 235,
+			"commit": "84f4596c",
+			"built": "2026-12-23",
+			"history": [
+				{
+					"date": "2026-12-23",
+					"event": "found",
+					"issue": 235
+				},
+				{
+					"date": "2026-12-23",
+					"event": "built",
+					"issue": 235,
+					"commit": "84f4596c"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.modem_info_button_disabled",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Modem info button disabled",
+				"de": "Modem-Info-Schaltfläche gesperrt"
+			},
+			"former": [
+				"fix.ui.modem-info-button-disabled"
+			],
+			"sees": {
+				"en": "The set-up for several players has a button for modem information.",
+				"de": "In der Einrichtung für mehrere Spieler gibt es einen Knopf für Modem-Informationen."
+			},
+			"when": {
+				"en": "With some kinds of connection.",
+				"de": "Bei manchen Arten der Verbindung."
+			},
+			"right": {
+				"en": "Version 1.40 takes the button away. Whether that is a repair or only makes room is not known.",
+				"de": "Version 1.40 entfernt den Knopf. Ob das eine Korrektur ist oder nur Platz schafft, ist nicht bekannt."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 has no play by modem and no such button. The switch changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 hat kein Spiel per Modem und keinen solchen Knopf. Der Schalter ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B9"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.ui.modem-info-button-disabled. All ids got the same style.",
+						"de": "Vorher: fix.ui.modem-info-button-disabled. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.no_false_vesa_message",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "No false graphics-mode message",
+				"de": "Keine falsche Grafikmodus-Meldung"
+			},
+			"former": [
+				"fix.ui.no-false-vesa-message"
+			],
+			"sees": {
+				"en": "At the start the game reports a missing graphics driver although the picture works.",
+				"de": "Beim Start meldet das Spiel einen fehlenden Grafiktreiber, obwohl das Bild funktioniert."
+			},
+			"when": {
+				"en": "With some old graphics cards; not seen by us.",
+				"de": "Mit manchen alten Grafikkarten; von uns nicht gesehen."
+			},
+			"right": {
+				"en": "The message comes only when the driver is really missing. Version 1.40 repairs it too.",
+				"de": "Die Meldung kommt nur, wenn der Grafiktreiber wirklich fehlt. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B9"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.ui.no-false-vesa-message. All ids got the same style.",
+						"de": "Vorher: fix.ui.no-false-vesa-message. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.no_last_race_button_multiplayer",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "No last-race button in multiplayer",
+				"de": "Kein Letztes-Volk-Knopf im Mehrspieler"
+			},
+			"former": [
+				"fix.ui.no-last-race-button-multiplayer"
+			],
+			"sees": {
+				"en": "The button that takes the people of the last game again is offered in games for several players too.",
+				"de": "Der Knopf, der das Volk der letzten Partie noch einmal nimmt, wird auch in Partien für mehrere Spieler angeboten."
+			},
+			"when": {
+				"en": "When a people is chosen for such a game.",
+				"de": "Bei der Wahl des Volkes für so eine Partie."
+			},
+			"right": {
+				"en": "Version 1.40 takes the button away there. Why it does harm is not known.",
+				"de": "Version 1.40 entfernt den Knopf dort. Warum er schadet, ist nicht bekannt."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 has no such button. The switch changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 hat keinen solchen Knopf. Der Schalter ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B9"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.ui.no-last-race-button-multiplayer. All ids got the same style.",
+						"de": "Vorher: fix.ui.no-last-race-button-multiplayer. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.no_transport_text",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Message without a marked transport",
+				"de": "Meldung ohne markierten Truppentransporter"
+			},
+			"sees": {
+				"en": "The button for troop transports answers with a text about games for several players.",
+				"de": "Der Knopf für Truppentransporter antwortet mit einem Text über Partien mit mehreren Spielern."
+			},
+			"when": {
+				"en": "In the fleet window, when no transport is marked.",
+				"de": "Im Flottenfenster, wenn kein Transporter markiert ist."
+			},
+			"right": {
+				"en": "The game has a text that says what is missing; it belongs here.",
+				"de": "Das Spiel hat einen Text, der sagt, was fehlt; der gehört hierher."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows that text.",
+				"de": "Zeigt diesen Text."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/fleet-panel.md",
+				"ref": "B11"
+			},
+			"issue": 248,
+			"commit": "5ab031e5",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 248
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 248,
+					"commit": "5ab031e5"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.panel_after_order",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Fleet panel after an order",
+				"de": "Flottenfenster nach einem Befehl"
+			},
+			"sees": {
+				"en": "You send a part of a fleet away, and the window often shows the ships that just left instead of those that stay.",
+				"de": "Du schickst einen Teil einer Flotte weg, und das Fenster zeigt oft die Schiffe, die gerade aufbrechen, statt derer, die bleiben."
+			},
+			"when": {
+				"en": "After every order to a part of a fleet.",
+				"de": "Nach jedem Befehl an einen Teil einer Flotte."
+			},
+			"right": {
+				"en": "The window shows the ships that stay. The program looks for them, but by the wrong number.",
+				"de": "Das Fenster zeigt die Schiffe, die bleiben. Das Programm sucht sie auch, aber unter der falschen Nummer."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Finds the right ships. When none stays, it shows the ones you sent.",
+				"de": "Findet die richtigen Schiffe. Bleibt keines, zeigt es die losgeschickten."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/fleet-panel.md",
+				"ref": "B10"
+			},
+			"issue": 248,
+			"commit": "5ab031e5",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 248
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 248,
+					"commit": "5ab031e5"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.panel_place",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Fleet panel place",
+				"de": "Platz des Flottenfensters"
+			},
+			"sees": {
+				"en": "The fleet window does not always open at the same place: from the second time on it stands 2 pixels further right.",
+				"de": "Das Flottenfenster öffnet sich nicht immer an derselben Stelle: Ab dem zweiten Mal steht es 2 Pixel weiter rechts."
+			},
+			"when": {
+				"en": "On the right side of the map.",
+				"de": "Auf der rechten Seite der Karte."
+			},
+			"right": {
+				"en": "Always the same place. The program uses the width of the window before.",
+				"de": "Immer dieselbe Stelle. Das Programm nimmt die Breite des Fensters davor."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Always takes the place of the first time.",
+				"de": "Nimmt immer die Stelle vom ersten Mal."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/fleet-panel.md",
+				"ref": "B13"
+			},
+			"issue": 285,
+			"commit": "e378efa3",
+			"built": "2026-12-19",
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 285
+				},
+				{
+					"date": "2026-12-19",
+					"event": "built",
+					"issue": 285,
+					"commit": "e378efa3"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.queue_moves",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Moving a repeated item in the build queue",
+				"de": "Verschieben eines wiederholten Auftrags in der Bauliste"
+			},
+			"sees": {
+				"en": "You move a repeated item in the build queue, and the item behind it is gone. Or an item you moved is suddenly repeated.",
+				"de": "Du verschiebst einen wiederholten Auftrag in der Bauliste, und der Auftrag dahinter ist weg. Oder ein verschobener Auftrag wird plötzlich wiederholt."
+			},
+			"when": {
+				"en": "When an item with the mark for repeating is moved, or another one is put onto it. The item that settles a planet of the same star also stays in the list after the last free planet is taken.",
+				"de": "Wenn ein Auftrag mit der Marke für Wiederholung verschoben oder ein anderer auf ihn gelegt wird. Der Auftrag, der einen Planeten desselben Sterns besiedelt, bleibt außerdem in der Liste, wenn kein Planet mehr frei ist."
+			},
+			"right": {
+				"en": "Item and mark belong together, and a move loses nothing.",
+				"de": "Auftrag und Marke gehören zusammen, und beim Verschieben geht nichts verloren."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Moves both together and keeps the list up to date.",
+				"de": "Verschiebt beide gemeinsam und hält die Liste aktuell."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-23",
+				"doc": "docs/re/build-screen.md",
+				"ref": "B16"
+			},
+			"issue": 235,
+			"commit": "ce769306",
+			"built": "2026-12-23",
+			"history": [
+				{
+					"date": "2026-12-23",
+					"event": "found",
+					"issue": 235
+				},
+				{
+					"date": "2026-12-23",
+					"event": "built",
+					"issue": 235,
+					"commit": "ce769306"
+				},
+				{
+					"date": "2026-12-23",
+					"event": "changed",
+					"issue": 235,
+					"commit": "89daaac5",
+					"note": {
+						"en": "Covers the item that settles a planet as well.",
+						"de": "Gilt auch für den Auftrag, der einen Planeten besiedelt."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ui.race_selection_custom_button",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Custom race button and picture",
+				"de": "Eigenes-Volk-Knopf und -Bild"
+			},
+			"former": [
+				"fix.ui.custom-race-picture-after-escape"
+			],
+			"sees": {
+				"en": "After Escape the button for a people of your own shows the wrong picture.",
+				"de": "Nach Escape zeigt der Knopf für ein eigenes Volk das falsche Bild."
+			},
+			"when": {
+				"en": "When you make a people of your own and go back.",
+				"de": "Wenn du ein eigenes Volk erstellst und zurückgehst."
+			},
+			"right": {
+				"en": "The picture that belongs to the button; the other way to this screen shows it. Version 1.40 repairs it too.",
+				"de": "Das Bild, das zu dem Knopf gehört; der andere Weg zu diesem Bildschirm zeigt es. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B9"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.ui.custom-race-picture-after-escape. All ids got the same style.",
+						"de": "Vorher: fix.ui.custom-race-picture-after-escape. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.redraw_bounds_checks",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Redraw bounds checks",
+				"de": "Grenzprüfungen beim Neuzeichnen"
+			},
+			"former": [
+				"fix.ui.redraw-bounds-checks"
+			],
+			"sees": {
+				"en": "Crashes at random, or a damaged save.",
+				"de": "Abstürze ohne erkennbaren Grund oder ein beschädigter Spielstand."
+			},
+			"when": {
+				"en": "While the screen is drawn: 14 places can write outside of it. Reported with version 1.40; not seen by us.",
+				"de": "Beim Zeichnen des Bildschirms: 14 Stellen können darüber hinaus schreiben. Mit Version 1.40 gemeldet; von uns nicht gesehen."
+			},
+			"right": {
+				"en": "Nothing is written outside the screen. Version 1.40 repairs it too.",
+				"de": "Nichts wird außerhalb des Bildschirms geschrieben. Auch Version 1.40 behebt das."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
+				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The repairs of version 1.40 become switches in both modes.",
+						"de": "Die Korrekturen der Version 1.40 werden Schalter in beiden Modi."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: fix.ui.redraw-bounds-checks. All ids got the same style.",
+						"de": "Vorher: fix.ui.redraw-bounds-checks. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.score_icons",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Icon rows of the score screen",
+				"de": "Symbolreihen der Punktetafel"
+			},
+			"sees": {
+				"en": "The score at the end shows people who do not belong to the empire, or a wrong people among the captured colonists.",
+				"de": "Die Punktetafel am Ende zeigt Leute, die nicht zum Reich gehören, oder ein falsches Volk unter den gefangenen Kolonisten."
+			},
+			"when": {
+				"en": "When the empire has fewer than 16 people, or fewer than 16 captured ones.",
+				"de": "Wenn das Reich weniger als 16 Einwohner hat oder weniger als 16 gefangene."
+			},
+			"right": {
+				"en": "The rows show only those who are really there.",
+				"de": "Die Reihen zeigen nur, wer wirklich da ist."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Fills the row with the empire's own people and leaves empty places out.",
+				"de": "Füllt die Reihe mit den eigenen Einwohnern und lässt leere Plätze weg."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-22",
+				"doc": "docs/re/hall-of-fame.md",
+				"ref": "B14",
+				"note": {
+					"en": "The row of the inhabitants was seen in the running game, the one of the captured colonists only read in the program.",
+					"de": "Die Reihe der Einwohner wurde im laufenden Spiel gesehen, die der gefangenen Kolonisten nur im Programm gelesen."
+				}
+			},
+			"issue": 235,
+			"commit": "65e1729d",
+			"built": "2026-12-22",
+			"history": [
+				{
+					"date": "2026-12-22",
+					"event": "found",
+					"issue": 235
+				},
+				{
+					"date": "2026-12-22",
+					"event": "built",
+					"issue": 235,
+					"commit": "65e1729d"
+				}
+			]
+		},
+		{
+			"id": "opt.view.cloaked_ships_stay_hidden",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Cloaked ships stay hidden on the map",
+				"de": "Getarnte Schiffe bleiben auf der Karte verborgen"
+			},
+			"former": [
+				"opt.view.cloaked-ships-stay-hidden"
+			],
+			"sees": {
+				"en": "Ships with a cloaking or stealth device are visible on the galaxy map as if they had none.",
+				"de": "Schiffe mit Tarnung sind auf der Galaxiekarte zu sehen, als hätten sie keine."
+			},
+			"when": {
+				"en": "Always, unless the device is damaged: the program looks at the damaged devices instead of the installed ones.",
+				"de": "Immer, außer das Gerät ist beschädigt: Das Programm sieht auf die beschädigten Geräte statt auf die eingebauten."
+			},
+			"right": {
+				"en": "The device hides the ship from scanners far away. Version 1.40 does so.",
+				"de": "Die Tarnung verbirgt das Schiff vor weit entfernten Scannern. So macht es Version 1.40."
+			},
+			"basis": "patch140",
+			"repair": {
+				"en": "Hides such ships on the map and in the window of a star. Switched off at first; you choose it on the page of rule changes.",
+				"de": "Verbirgt solche Schiffe auf der Karte und im Fenster eines Sterns. Anfangs aus; du wählst es auf der Seite der Regeländerungen."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"patch"
+				],
+				"date": "2026-12-13",
+				"doc": "docs/re/fixes-140b23.md",
+				"ref": "B6"
+			},
+			"issue": 15,
+			"commit": "5c9f7c01",
+			"built": "2026-12-17",
+			"history": [
+				{
+					"date": "2026-12-13",
+					"event": "found",
+					"issue": 26
+				},
+				{
+					"date": "2026-12-15",
+					"event": "decided",
+					"issue": 156,
+					"decision": "S22",
+					"note": {
+						"en": "The rule changes of version 1.40 become options of the Remake only.",
+						"de": "Die Regeländerungen der Version 1.40 werden Optionen nur im Remake."
+					}
+				},
+				{
+					"date": "2026-12-16",
+					"event": "listed",
+					"issue": 165
+				},
+				{
+					"date": "2026-12-17",
+					"event": "renamed",
+					"issue": 165,
+					"note": {
+						"en": "Before: opt.view.cloaked-ships-stay-hidden. All ids got the same style.",
+						"de": "Vorher: opt.view.cloaked-ships-stay-hidden. Alle Kennungen bekamen dieselbe Form."
+					}
+				},
+				{
+					"date": "2026-12-17",
+					"event": "built",
+					"issue": 15,
+					"commit": "5c9f7c01",
+					"note": {
+						"en": "Switched off at first, because it was decided as an optional rule.",
+						"de": "Anfangs aus, weil es als wählbare Regel entschieden wurde."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.hotseat.load_list",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "Several people: number and date in the list of saves",
+				"de": "Mehrere Personen: Nummer und Datum in der Liste der Spielstände"
+			},
+			"sees": {
+				"en": "The list of saves shows dates without the month, and the message about a save that does not fit names a number one too low.",
+				"de": "Die Liste der Spielstände zeigt Daten ohne Monat, und die Meldung über einen unpassenden Spielstand nennt eine um eins zu niedrige Nummer."
+			},
+			"when": {
+				"en": "When a game for several people is loaded.",
+				"de": "Beim Laden einer Partie für mehrere Personen."
+			},
+			"right": {
+				"en": "Full dates and the number of the line.",
+				"de": "Vollständige Daten und die Nummer der Zeile."
+			},
+			"basis": "judgement",
+			"reason": null,
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/hotseat.md"
+			},
+			"issue": 586,
+			"gaps": [
+				"reason"
+			],
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 586
+				}
+			]
+		},
+		{
+			"id": "none.hotseat.system_question",
+			"state": "open",
+			"group": "screens",
+			"title": {
+				"en": "Two people talk: the wrong ambassador asks",
+				"de": "Zwei Personen verhandeln: Der falsche Botschafter fragt"
+			},
+			"sees": {
+				"en": "Someone is offered a star system, and their own ambassador asks whether they want it.",
+				"de": "Jemandem wird ein Sternensystem angeboten, und der eigene Botschafter fragt, ob er es haben will."
+			},
+			"when": {
+				"en": "In talks of two people at one computer.",
+				"de": "Bei Verhandlungen zweier Personen an einem Computer."
+			},
+			"right": {
+				"en": "The ambassador of the one who offers it.",
+				"de": "Der Botschafter dessen, der es anbietet."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Known, but no switch is planned yet and no decision is recorded.",
+				"de": "Bekannt, aber noch kein Schalter geplant und keine Entscheidung festgehalten."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/hotseat.md"
+			},
+			"issue": 291,
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-20",
+					"event": "found",
+					"issue": 291
+				}
+			]
+		},
+		{
+			"id": "none.popup.food_total",
+			"state": "refuted",
+			"group": "screens",
+			"title": {
+				"en": "Food counted twice in the colony screen",
+				"de": "Nahrung im Kolonieschirm doppelt gezählt"
+			},
+			"sees": {
+				"en": "The box that explains a colony's food was said to count a part of it twice.",
+				"de": "Die Box, die die Nahrung einer Kolonie erklärt, sollte einen Teil doppelt zählen."
+			},
+			"when": {
+				"en": "With a building that makes extra food.",
+				"de": "Mit einem Gebäude, das zusätzliche Nahrung erzeugt."
+			},
+			"right": {
+				"en": "The box is right.",
+				"de": "Die Box stimmt."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The program works the total out again before it adds the extra food.",
+				"de": "Das Programm rechnet die Summe neu aus, bevor es die zusätzliche Nahrung addiert."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/economy.md",
+				"ref": "U9"
+			},
+			"issue": 239,
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				},
+				{
+					"date": "2026-12-19",
+					"event": "refuted",
+					"issue": 239,
+					"note": {
+						"en": "Our own note was wrong.",
+						"de": "Unsere eigene Notiz war falsch."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.popup.half_food",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "Half a unit of food shown as .1",
+				"de": "Halbe Nahrung als .1 angezeigt"
+			},
+			"sees": {
+				"en": "The question before a colony is founded shows half a unit of food as .1 instead of .5.",
+				"de": "Die Frage vor dem Gründen einer Kolonie zeigt eine halbe Nahrung als .1 statt .5."
+			},
+			"when": {
+				"en": "On planets whose farmers make a half more.",
+				"de": "Auf Planeten, deren Bauern eine halbe Einheit mehr erzeugen."
+			},
+			"right": {
+				"en": ".5, because half a unit is meant.",
+				"de": ".5, denn gemeint ist eine halbe Einheit."
+			},
+			"basis": "program",
+			"reason": null,
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/colonise-question.md",
+				"ref": "Q18"
+			},
+			"issue": 255,
+			"gaps": [
+				"reason"
+			],
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 255
+				}
+			]
+		},
+		{
+			"id": "none.popup.sun_place",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "Width and height of the sun mixed up",
+				"de": "Breite und Höhe der Sonne vertauscht"
+			},
+			"sees": {
+				"en": "Nothing: the picture of the sun stands where it should.",
+				"de": "Nichts: Das Bild der Sonne steht, wo es soll."
+			},
+			"when": {
+				"en": "In the window of a star.",
+				"de": "Im Fenster eines Sterns."
+			},
+			"right": {
+				"en": "Width for the width, height for the height.",
+				"de": "Breite für die Breite, Höhe für die Höhe."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The result is the same for every kind of star.",
+				"de": "Das Ergebnis ist bei jeder Art von Stern dasselbe."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/star-system-popup.md",
+				"ref": "U11"
+			},
+			"issue": 88,
+			"history": [
+				{
+					"date": "2026-12-15",
+					"event": "found",
+					"issue": 88
+				}
+			]
+		},
+		{
+			"id": "none.ui.enemy_moves",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "The option for enemy moves does nothing",
+				"de": "Die Option für gegnerische Züge bewirkt nichts"
+			},
+			"sees": {
+				"en": "You can switch the option on or off; nothing changes.",
+				"de": "Man kann die Option ein- oder ausschalten; es ändert sich nichts."
+			},
+			"when": {
+				"en": "Always.",
+				"de": "Immer."
+			},
+			"right": {
+				"en": "Not known: what the option was meant to show was not looked at yet.",
+				"de": "Nicht bekannt: Was die Option zeigen sollte, wurde noch nicht untersucht."
+			},
+			"basis": null,
+			"reason": null,
+			"play": "no",
+			"evidence": {
+				"mark": "unknown",
+				"how": [],
+				"date": null,
+				"doc": "docs/design/menus.md"
+			},
+			"issue": 538,
+			"gaps": [
+				"reason",
+				"basis",
+				"evidence.date",
+				"evidence",
+				"history"
+			],
+			"history": []
+		},
+		{
+			"id": "none.diplomacy.pending_lost_on_load",
+			"state": "open",
+			"group": "other",
+			"title": {
+				"en": "War or peace is lost by loading",
+				"de": "Krieg oder Frieden geht beim Laden verloren"
+			},
+			"sees": {
+				"en": "You agree on peace, or declare war, for the next turn, save and load: nothing of it happens.",
+				"de": "Du vereinbarst für die nächste Runde Frieden oder erklärst Krieg, speicherst und lädst: Nichts davon geschieht."
+			},
+			"when": {
+				"en": "When the game is loaded before that turn has ended.",
+				"de": "Wenn die Partie geladen wird, bevor diese Runde zu Ende ist."
+			},
+			"right": {
+				"en": "A loaded game goes on as if it had never been left.",
+				"de": "Eine geladene Partie geht weiter, als wäre sie nie verlassen worden."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Known, but no switch is planned yet and no decision is recorded.",
+				"de": "Bekannt, aber noch kein Schalter geplant und keine Entscheidung festgehalten."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/economy.md"
+			},
+			"issue": 249,
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 249
+				}
+			]
+		},
+		{
+			"id": "none.diplomacy.retaliation_message",
+			"state": "kept",
+			"group": "other",
+			"title": {
+				"en": "Broken treaty: the angry answer never comes",
+				"de": "Gebrochener Vertrag: Die wütende Antwort kommt nie"
+			},
+			"sees": {
+				"en": "You break a treaty and the other empire strikes back, but its answer does not say so.",
+				"de": "Du brichst einen Vertrag und das andere Reich schlägt zurück, sagt es in seiner Antwort aber nicht."
+			},
+			"when": {
+				"en": "When a computer player answers with war or ends another treaty.",
+				"de": "Wenn ein Computergegner mit Krieg antwortet oder einen anderen Vertrag beendet."
+			},
+			"right": {
+				"en": "The program prepares the fitting answer and then replaces it with the ordinary one.",
+				"de": "Das Programm bereitet die passende Antwort vor und ersetzt sie dann durch die gewöhnliche."
+			},
+			"basis": "program",
+			"reason": null,
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/diplomacy-actions.md"
+			},
+			"issue": 190,
+			"gaps": [
+				"reason",
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-17",
+					"event": "found",
+					"issue": 190
+				}
+			]
+		},
+		{
+			"id": "none.leaders.stale_marks",
+			"state": "kept",
+			"group": "other",
+			"title": {
+				"en": "Marks of leaders who are gone",
+				"de": "Marken von Anführern, die nicht mehr da sind"
+			},
+			"sees": {
+				"en": "Nothing: the star of a stranded leader keeps its mark although the leader is gone.",
+				"de": "Nichts: Der Stern eines gestrandeten Anführers behält seine Marke, obwohl der Anführer fort ist."
+			},
+			"when": {
+				"en": "Until a ship explores the star.",
+				"de": "Bis ein Schiff den Stern erkundet."
+			},
+			"right": {
+				"en": "The mark goes with the leader.",
+				"de": "Die Marke verschwindet mit dem Anführer."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "It has no visible effect.",
+				"de": "Es hat keine sichtbare Wirkung."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q19"
+			},
+			"issue": 172,
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 172
+				}
+			]
+		},
+		{
+			"id": "none.spies.treaty_counters",
+			"state": "refuted",
+			"group": "other",
+			"title": {
+				"en": "Counters of the spies too few",
+				"de": "Zu wenige Zähler bei den Spionen"
+			},
+			"sees": {
+				"en": "The game would write over other values.",
+				"de": "Das Spiel würde andere Werte überschreiben."
+			},
+			"when": {
+				"en": "Only with a kind of treaty that does not exist.",
+				"de": "Nur bei einer Art von Vertrag, die es nicht gibt."
+			},
+			"right": {
+				"en": "Nothing to repair in a game.",
+				"de": "In einer Partie gibt es nichts zu beheben."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The seven counters are enough for all treaties of the game.",
+				"de": "Die sieben Zähler reichen für alle Verträge des Spiels."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": null,
+				"doc": "docs/re/espionage.md",
+				"ref": "U8"
+			},
+			"issue": 166,
+			"gaps": [
+				"evidence.date"
+			],
+			"history": [
+				{
+					"date": "2026-12-16",
+					"event": "found",
+					"issue": 166
+				}
+			]
+		}
+	]
+}

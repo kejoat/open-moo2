@@ -32,8 +32,8 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 
 ## The registry
 
-Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
-`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 70 entries today,
+Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 70 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -116,7 +116,9 @@ would be greyed in the window and in no preset. The other optional 1.40b23 start
    `implemented = true`.
 3. Decide `recommended` (does the fix change the gameplay of a game played without the bug?) and tell the owner; the
    owner may move any option.
-4. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
+4. A repair of a fault of the original gets its entry in the register ([`fix-register.md`](fix-register.md)); any other
+   `opt.*` id goes into its `no_repair` list. `scripts/ci/check_fix_register.py` refuses a switch without one.
+5. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
 
 ## The Rules window
 

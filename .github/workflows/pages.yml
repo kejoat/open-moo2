@@ -84,6 +84,14 @@ jobs:
         run: node scripts/check-plans.mjs --ci
       - name: Check the questions and decisions (#428)
         run: python3 -I website/scripts/check_decisions.py
+      # A push to main is compared with the state before it, so that no entry and no line of a history gets lost (#661).
+      - name: Check the register of all bug fixes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=()
+          if [ -n "$BEFORE" ] && git fetch --quiet --depth=1 origin "$BEFORE"; then base=(--base FETCH_HEAD); fi
+          python3 -I scripts/ci/check_fix_register.py --verbose "${base[@]}"
       - name: Build (fails on broken internal links)
         working-directory: website
         run: npm run build

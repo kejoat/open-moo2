@@ -1,0 +1,166 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Page "Bug fixes" (#661): the register of all repairs (src/data/fixes.json), in the groups of the rules window. Each entry shows
+   its name, state and what the player sees; the rest opens. Nothing here is written by hand; rules: docs/design/fix-register.md. */
+import data from '../data/fixes.json';
+import { langOf, REPO } from '../data/site';
+import { page } from '../lib/paths';
+
+interface Text { en: string; de: string }
+interface Line { date: string; event: string; issue: number; decision?: string; commit?: string; note?: Text }
+interface Entry {
+	id: string; state: string; group: string; former?: string[]; title: Text; sees: Text; when: Text; right: Text; basis: string | null;
+	repair?: Text; reason?: Text | null; play: string; default?: { remake: string; classic: string };
+	evidence: { mark: string; how: string[]; date: string | null; doc: string; note?: Text };
+	issue: number; commit?: string | null; built?: string; gaps?: string[]; history: Line[];
+}
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const fixes = data.fixes as unknown as Entry[];
+const groups = data.groups.map((g) => ({ ...g, items: fixes.filter((f) => f.group === g.id) })).filter((g) => g.items.length);
+const count = (s: string) => fixes.filter((f) => f.state === s).length;
+
+// state, its name on the page, its meaning in the summary
+const STATES: [string, string, string][] = de
+	? [['switch', 'Schalter', 'im Fenster der Regeln wählbar'], ['open', 'offen', 'bekannter Fehler, noch keine Korrektur'], ['kept', 'bleibt', 'bekannter Fehler, bei uns wie im Original oder ohne Wirkung'], ['removed', 'entfernt', 'früherer Schalter, den es nicht mehr gibt'], ['refuted', 'widerlegt', 'geprüft: kein Fehler in einer Partie']]
+	: [['switch', 'switch', 'can be chosen in the rules window'], ['open', 'open', 'a known fault, no repair yet'], ['kept', 'kept', 'a known fault, here as in the original or without effect'], ['removed', 'removed', 'a former switch that is gone'], ['refuted', 'refuted', 'checked: no fault in a game']];
+const stateName = (s: string) => STATES.find((x) => x[0] === s)?.[1] ?? s;
+const t = de
+	? {
+			when: 'Wann', right: 'Was richtig ist', repair: 'Was die Korrektur tut', reason: 'Warum kein Schalter', play: 'Ändert es das Spiel?', first: 'Am Anfang', checked: 'Geprüft', history: 'Verlauf',
+			source: 'Fundstellen', built: 'eingebaut am', former: 'früher', research: 'Untersuchung', decision: 'Entscheidung', unknown: 'nicht bekannt', noReason: 'Nicht bekannt: Der Grund ist nicht festgehalten.', noHistory: 'Nicht bekannt.',
+			gone: 'Warum es den Schalter nicht mehr gibt', refuted: 'Warum es kein Fehler ist', jump: 'Zu den Gruppen', noDate: 'Der Tag ist nicht festgehalten.', noEvidence: 'Nicht bekannt: Es ist nicht festgehalten, wie das geprüft wurde.',
+		}
+	: {
+			when: 'When', right: 'What is right', repair: 'What the repair does', reason: 'Why no switch', play: 'Does it change the game?', first: 'At first', checked: 'Checked', history: 'History',
+			source: 'Sources', built: 'built on', former: 'formerly', research: 'research', decision: 'decision', unknown: 'not known', noReason: 'Not known: the reason was not written down.', noHistory: 'Not known.',
+			gone: 'Why the switch is gone', refuted: 'Why it is no fault', jump: 'Go to a group', noDate: 'The day was not written down.', noEvidence: 'Not known: how this was checked was not written down.',
+		};
+const BASIS: Record<string, string> = de
+	? { help: 'Grundlage: die Hilfe des Spiels.', manual: 'Grundlage: das Handbuch.', program: 'Grundlage: das Programm des Originals selbst.', patch140: 'Grundlage: die Version 1.40.', judgement: 'Grundlage: unsere eigene Einschätzung.' }
+	: { help: "Based on the game's help.", manual: 'Based on the manual.', program: "Based on the original's own program.", patch140: 'Based on version 1.40.', judgement: 'Based on our own judgement.' };
+const PLAY: Record<string, string> = de
+	? { no: 'Nein.', only_then: 'Nur dort, wo der Fehler sonst zuschlägt.', yes: 'Ja, Partien verlaufen damit anders.' }
+	: { no: 'No.', only_then: 'Only where the fault would strike.', yes: 'Yes, games run differently with it.' };
+const HOW: Record<string, string> = de
+	? { played: 'im laufenden Original gesehen', routine: 'mit den Routinen des Originals nachgerechnet', reading: 'im Programm gelesen', patch: 'mit der Version 1.40 verglichen' }
+	: { played: 'seen in the running original', routine: "worked out with the original's own routines", reading: 'read in the program', patch: 'compared with version 1.40' };
+const EVENT: Record<string, string> = de
+	? { found: 'gefunden', listed: 'als Schalter vorgesehen', built: 'eingebaut', renamed: 'umbenannt', changed: 'geändert', default: 'Voreinstellung geändert', removed: 'Schalter entfernt', refuted: 'widerlegt', checked: 'nachgeprüft', decided: 'entschieden', grouped: 'zusammengelegt' }
+	: { found: 'found', listed: 'listed as a switch', built: 'built', renamed: 'renamed', changed: 'changed', default: 'default changed', removed: 'switch removed', refuted: 'refuted', checked: 'checked again', decided: 'decided', grouped: 'grouped' };
+const ON: Record<string, string> = de ? { on: 'an', off: 'aus' } : { on: 'on', off: 'off' };
+const classic = (s: string) =>
+	s === 'none' ? (de ? 'in Classic nicht angeboten' : 'not offered in Classic') : `Classic "${de ? 'Empfohlen' : 'Recommended'}" ${ON[s]}`;
+const headOf = (f: Entry) => (f.state === 'removed' ? t.gone : f.state === 'refuted' ? t.refuted : t.reason);
+// "Seen in the running original, compared with version 1.40 (2026-12-13)."
+function evidence(f: Entry): string {
+	const e = f.evidence;
+	if (e.mark === 'unknown') return t.noEvidence;
+	const how = e.how.map((h) => HOW[h]).join(', ');
+	const seen = e.mark === 'static' ? (de ? ' Im laufenden Spiel nicht gesehen.' : ' Not seen in a running game.') : '';
+	return `${how[0].toUpperCase()}${how.slice(1)}${e.date ? ` (${e.date}).` : `. ${t.noDate}`}${seen}`;
+}
+---
+
+<div class="fx not-content">
+	<ul class="fx-sum">
+		{STATES.filter(([s]) => count(s)).map(([s, label, text]) => (
+			<li>
+				<strong>{count(s)}</strong> <span class={`fx-s fx-${s}`}>{label}</span> {text}
+			</li>
+		))}
+	</ul>
+	<nav class="fx-jump" aria-label={t.jump}>
+		{groups.map((g) => <a href={`#group-${g.id}`}>{g[lang]} <span>{g.items.length}</span></a>)}
+	</nav>
+	{groups.map((g) => (
+		<section>
+			<h2 id={`group-${g.id}`}>{g[lang]}</h2>
+			{g.items.map((f) => (
+				<details id={f.id}>
+					<summary>
+						<span class="fx-head"><strong>{f.title[lang]}</strong> <span class={`fx-s fx-${f.state}`}>{stateName(f.state)}</span></span>
+						<span class="fx-sees">{f.sees[lang]}</span>
+					</summary>
+					<dl>
+						<dt>{t.when}</dt><dd>{f.when[lang]}</dd>
+						<dt>{t.right}</dt><dd>{f.right[lang]} <small>{f.basis && BASIS[f.basis]}</small></dd>
+						{f.repair && <><dt>{t.repair}</dt><dd>{f.repair[lang]}</dd></>}
+						{f.state !== 'switch' && <><dt>{headOf(f)}</dt><dd>{f.reason?.[lang] ?? t.noReason}</dd></>}
+						{f.default && <><dt>{t.play}</dt><dd>{PLAY[f.play]}</dd><dt>{t.first}</dt><dd>Remake {ON[f.default.remake]}, {classic(f.default.classic)}.</dd></>}
+						<dt>{t.checked}</dt><dd>{evidence(f)} {f.evidence.note?.[lang]}</dd>
+						<dt>{t.history}</dt>
+						<dd>
+							{f.history.length === 0 && t.noHistory}
+							<ul>
+								{f.history.map((h) => (
+									<li>
+										{h.date}: {EVENT[h.event]}{h.note ? `. ${h.note[lang]}` : '.'} <a href={`${REPO}/issues/${h.issue}`}>#{h.issue}</a>
+										{h.decision && <> <a href={`${page(lang, '/about/decisions/')}#${h.decision.toLowerCase()}`}>{t.decision} {h.decision}</a></>}
+										{h.commit && h.commit !== f.commit && <> <a href={`${REPO}/commit/${h.commit}`}>{h.commit}</a></>}
+									</li>
+								))}
+							</ul>
+						</dd>
+						<dt>{t.source}</dt>
+						<dd class="fx-src">
+							<a href={`${REPO}/issues/${f.issue}`}>GitHub #{f.issue}</a>
+							<a href={`${REPO}/blob/main/${f.evidence.doc}`}>{t.research}</a>
+							{f.state === 'switch' && <span>{t.built} {f.built} {f.commit && <a href={`${REPO}/commit/${f.commit}`}>{f.commit}</a>}</span>}
+							<code>{f.id}</code>
+							{f.former && <span>{t.former} <code>{f.former.join(', ')}</code></span>}
+						</dd>
+					</dl>
+				</details>
+			))}
+		</section>
+	))}
+</div>
+
+<script>
+	// A link to one entry opens it.
+	const open = () => {
+		const at = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+		if (at instanceof HTMLDetailsElement) {
+			at.open = true;
+			at.scrollIntoView();
+		}
+	};
+	window.addEventListener('hashchange', open);
+	open();
+</script>
+
+<style>
+	.fx { line-height: 1.55; margin: 1rem 0 2rem; overflow-wrap: anywhere; }
+	.fx-sum { list-style: none; padding: 0; margin: 0 0 1.2rem; display: grid; gap: 0.3rem; }
+	.fx-sum strong { display: inline-block; min-width: 2.4rem; text-align: right; margin-right: 0.4rem; color: var(--mo-text); }
+	.fx-jump { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+	.fx-jump a { border: 1px solid var(--mo-line2); border-radius: var(--mo-r); padding: 0.25rem 0.7rem; text-decoration: none; color: var(--mo-a1); }
+	.fx-jump span { color: var(--mo-muted); }
+	.fx h2 { font-size: 1.4rem; margin: 2.2rem 0 0.8rem; color: var(--mo-text); scroll-margin-top: 5rem; }
+	.fx details { border-top: 1px solid var(--mo-line); scroll-margin-top: 5rem; }
+	.fx details[open] { background: var(--mo-surface); }
+	.fx summary { cursor: pointer; display: block; padding: 0.7rem 0.6rem; }
+	.fx summary::-webkit-details-marker { display: none; }
+	.fx-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+	.fx-head strong { font-weight: 600; color: var(--mo-text); }
+	.fx-head strong::before { content: '+'; display: inline-block; width: 1.1rem; color: var(--mo-a1); }
+	.fx details[open] .fx-head strong::before { content: '\2212'; }
+	.fx-sees { display: block; padding-left: 1.1rem; color: var(--mo-muted); }
+	.fx-s { font-weight: 600; font-size: 0.9rem; color: var(--mo-muted); }
+	.fx-switch { color: var(--mo-ok); }
+	.fx-open { color: var(--mo-a2); }
+	.fx dl { margin: 0; padding: 0.2rem 0.6rem 1rem 1.7rem; display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.5rem 1rem; font-size: 0.95rem; }
+	.fx dt { font-weight: 600; color: var(--mo-text); }
+	.fx dd { margin: 0; }
+	.fx dd small { color: var(--mo-muted); font-size: 0.9em; }
+	.fx dd ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+	.fx dd a { color: var(--mo-a1); }
+	.fx-src { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+	.fx code { font-family: var(--mo-fm); font-size: 0.85em; color: var(--mo-muted); }
+	@media (max-width: 40rem) {
+		.fx dl { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+		.fx dd { margin-bottom: 0.6rem; }
+	}
+</style>
