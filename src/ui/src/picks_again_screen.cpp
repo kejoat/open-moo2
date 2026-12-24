@@ -61,10 +61,10 @@ Expected<std::shared_ptr<const PicksAgainArt>, std::string> load_picks_again_art
 
 // Choosing the race picks again, starting from those owned.
 PicksAgainScreen::PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, const sim::CustomRace& owned,
-                                   Accept accept)
+                                   Accept accept, bool fix_owned_price)
     : art_(std::move(art)),
       accept_(std::move(accept)),
-      state_(art_->sheet->rules, owned),
+      state_(art_->sheet->rules, owned, fix_owned_price),
       // The original leaves the box where the map's boxes are.
       introduction_(std::make_unique<NoticeBoxScreen>(art_->notice, art_->sheet->fonts, art_->introduction,
                                                       kNoticeTextBaseMap, kNoticeMapShift)),

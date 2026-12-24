@@ -41,7 +41,9 @@ std::optional<ui::Transition> race_picks_window(Session& session) {
                             sim::Command{.player = session.viewer, .order = sim::ChoosePicksAgain{.picks = picks}});
         return ui::Transition::pop().fading(true, true);
     };
-    return ui::Transition::push(std::make_unique<ui::PicksAgainScreen>(*art, *owned, std::move(accept)))
+    return ui::Transition::push(
+               std::make_unique<ui::PicksAgainScreen>(*art, *owned, std::move(accept),
+                                                      rule_option_on(session, "fix.newgame.mutation_choices")))
         .fading(true, true);
 }
 

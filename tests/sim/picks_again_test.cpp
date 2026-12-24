@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <memory>
 #include <set>
@@ -56,7 +57,7 @@ std::string key(const CustomRace& race) {
 TEST_CASE("picks again: four more picks, the government and the home world stay", "[sim][race][picks-again]") {
     const RaceRules& r = race_rules();
     CustomRace owned;
-    PicksAgain s{r, owned};
+    PicksAgain s{r, owned, true};
     CHECK(s.picks_left(r) == 14);
     CHECK(s.score_percent(r) == 240);
     for (std::size_t a = 4; a <= 7; ++a) {
@@ -75,13 +76,47 @@ TEST_CASE("picks again: four more picks, the government and the home world stay"
     CHECK(s == before);
 }
 
+TEST_CASE("picks again: the original takes the price of an owned step from another line (#802, #859)",
+          "[sim][race][picks-again]") {
+    const RaceRules& r = race_rules();
+    CustomRace owned;
+    owned.stat[kGrowth] = 1;
+    owned.stat[kFood] = 2;
+    owned.stat[2] = 2;
+    owned.stat[3] = 2;
+    REQUIRE(owned.picks_left(r) + kPicksAgainBonus == 8);
+    // One step more food: 7 less the 4 picks paid. The original reads the food line one choice of growth further on:
+    // -3.
+    CHECK(PicksAgain{r, owned, true}.stat_open(r, kFood, 2));
+    CHECK_FALSE(PicksAgain{r, owned, false}.stat_open(r, kFood, 2));
+    // The line after a group with the same choice gives the right price in both.
+    CHECK(PicksAgain{r, owned, true}.stat_open(r, 3, 2));
+    CHECK(PicksAgain{r, owned, false}.stat_open(r, 3, 2));
+    // The first line is read with the government; the first government reads the byte before the table, a 0.
+    CustomRace first;
+    first.stat[kGrowth] = 2;
+    first.government = 0;
+    CustomRace wanted = first;
+    wanted.stat[kGrowth] = 3;
+    CHECK(picks_again_possible(r, first, wanted, true));
+    CHECK(picks_again_possible(r, first, wanted, false));
+    first.ability[13] = true;  // 8 picks less
+    first.stat[5] = 2;
+    wanted = first;
+    wanted.stat[kGrowth] = 3;
+    REQUIRE(first.picks_left(r) + kPicksAgainBonus >= 3);
+    REQUIRE(first.picks_left(r) + kPicksAgainBonus < 6);
+    CHECK(picks_again_possible(r, first, wanted, true));
+    CHECK_FALSE(picks_again_possible(r, first, wanted, false));
+}
+
 TEST_CASE("picks again: a click takes, a second one falls back to the owned option", "[sim][race][picks-again]") {
     const RaceRules& r = race_rules();
     CustomRace owned;
     owned.stat[kGrowth] = 1;  // a penalty
     owned.stat[kFood] = 2;
     owned.ability[kLightGravity] = true;
-    PicksAgain s{r, owned};
+    PicksAgain s{r, owned, true};
     const int left = s.picks_left(r);
     (void)s.click_stat(r, kGrowth, 0);
     CHECK(s.race().stat[kGrowth] == 0);  // the penalty is bought off
@@ -112,7 +147,7 @@ TEST_CASE("picks again: a food click beside the rock-eater ability brings the ow
     owned.stat[kGrowth] = 1;  // the picks for the rock-eater ability
     owned.stat[kFood] = 2;
     owned.ability[kMachineBody] = true;
-    PicksAgain s{r, owned};
+    PicksAgain s{r, owned, true};
     (void)s.click_ability(r, kRockEater);
     CHECK(s.race().ability[kRockEater]);
     CHECK_FALSE(s.race().ability[kMachineBody]);
@@ -124,6 +159,8 @@ TEST_CASE("picks again: a food click beside the rock-eater ability brings the ow
 
 TEST_CASE("picks again: the order is possible exactly when clicks lead there", "[sim][race][picks-again]") {
     const RaceRules& r = race_rules();
+    const bool fixed = GENERATE(true, false);  // fix.newgame.mutation_choices
+    CAPTURE(fixed);
     // Every state that clicks on two stat groups and six abilities reach, against every combination of them.
     const std::vector<std::size_t> groups{kGrowth, kFood};
     const std::vector<std::size_t> abilities{0, 1, 8, 9, 10, 11};
@@ -142,7 +179,7 @@ TEST_CASE("picks again: the order is possible exactly when clicks lead there", "
             owned.ability[a] = true;
         }
         std::set<std::string> seen, accepted;
-        std::vector<PicksAgain> open{PicksAgain{r, owned}};
+        std::vector<PicksAgain> open{PicksAgain{r, owned, fixed}};
         seen.insert(key(owned));
         while (!open.empty()) {
             const PicksAgain now = open.back();
@@ -178,7 +215,7 @@ TEST_CASE("picks again: the order is possible exactly when clicks lead there", "
             for (std::size_t i = 0; i < abilities.size(); ++i) {
                 wanted.ability[abilities[i]] = ((code >> (4 + i)) & 1) != 0;
             }
-            if (picks_again_possible(r, owned, wanted) != accepted.contains(key(wanted)) && wrong++ == 0) {
+            if (picks_again_possible(r, owned, wanted, fixed) != accepted.contains(key(wanted)) && wrong++ == 0) {
                 first = key(owned) + " -> " + key(wanted);
             }
         }

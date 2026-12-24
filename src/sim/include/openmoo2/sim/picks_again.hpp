@@ -30,6 +30,7 @@ struct PicksAgainRules {
     RaceRules race{};
     // A player record holds the amount of a stat pick, not its value: entry 3 * pick + value (newgame.pick_remap).
     std::array<std::int32_t, kPickBytes> amount{};
+    bool fix_owned_price = false;  // fix.newgame.mutation_choices: see PicksAgain
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<PicksAgainRules, std::string> from_rule_file(const RuleFile& file);
@@ -41,12 +42,18 @@ struct PicksAgainRules {
 [[nodiscard]] std::array<std::int8_t, kPickBytes> record_of_race(const PicksAgainRules& rules,
                                                                  const CustomRace& race) noexcept;
 
-// The state of the screen: what the empire has (`owned`), what is taken now.
+// The state of the screen: what the empire has (`owned`), what is taken now. `fix_owned_price` (the switch
+// fix.newgame.mutation_choices): the original takes the price of the owned step of a trait with the choice of the trait
+// before it in the list (for the first one: the government), so steps that fit can stay closed. With the switch the
+// price is the trait's own.
 class PicksAgain {
 public:
     PicksAgain() = default;
-    PicksAgain(const RaceRules& rules, const CustomRace& owned) noexcept
-        : owned_(owned), now_(owned), start_(owned.picks_left(rules) + kPicksAgainBonus) {}
+    PicksAgain(const RaceRules& rules, const CustomRace& owned, bool fix_owned_price) noexcept
+        : owned_(owned),
+          now_(owned),
+          start_(owned.picks_left(rules) + kPicksAgainBonus),
+          fix_owned_price_(fix_owned_price) {}
 
     // The race as chosen now and as owned before.
     [[nodiscard]] const CustomRace& race() const noexcept { return now_; }
@@ -77,14 +84,17 @@ public:
     friend bool operator==(const PicksAgain&, const PicksAgain&) = default;
 
 private:
+    [[nodiscard]] int owned_price(const RaceRules& rules, std::size_t group) const noexcept;
+
     CustomRace owned_{};
     CustomRace now_{};
     int start_ = 0;  // the picks left when the screen opened
+    bool fix_owned_price_ = true;
 };
 
 // Whether clicks can lead from `owned` to `wanted` and the screen would accept it.
-[[nodiscard]] bool picks_again_possible(const RaceRules& rules, const CustomRace& owned,
-                                        const CustomRace& wanted) noexcept;
+[[nodiscard]] bool picks_again_possible(const RaceRules& rules, const CustomRace& owned, const CustomRace& wanted,
+                                        bool fix_owned_price) noexcept;
 
 // ACCEPT of the screen: the 31 pick bytes as the custom race screen gives them (CustomRace::to_picks).
 struct ChoosePicksAgain {
