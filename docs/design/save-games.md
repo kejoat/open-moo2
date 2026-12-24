@@ -30,6 +30,7 @@ the data was imported from.
 | `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn` |
+| `CLOSED` | closing the window, only when `SAVE10` cannot be written ("Closing the window" below) |
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
 empires ([`more-empires.md`](more-empires.md)): Classic refuses it and says so. A file of a later program is named as such, not as damaged. Every file is written completely under
@@ -61,6 +62,18 @@ it afterwards. The player is told so in the game's language and moves the file o
 (`save::is_original_save`): the format number `0xE0`, without which the original loads nothing. Whatever
 else a file holds is unknown and counts as damaged. In Classic the place holds the original's format anyway, so nothing is refused there.
 
+### Closing the window (#603)
+
+The X of the window saves the game to slot 10, as leaving through the menu does. When that fails (write-protected file, a folder of that name, a save of the
+original in the place):
+
+1. The game goes to the file `CLOSED` in the same folder. The load lists show it among the other files. *Continue* of the Remake takes it while it is newer
+   than slot 10; Classic continues with slot 10 alone, as the original.
+2. When that fails too (full disk, folder gone), the window stays open and the game asks whether to leave anyway, with the reason, like the menu.
+
+**Nobody is asked** when the system ends the program: when Windows signs out or shuts down (`platform/session_end.hpp`), and after a signal on Linux.
+Then only step 1 is left, and the log says when it failed. The same for test runs (`run_by_machine`), which never wait for an answer.
+
 ## What the player sees
 
 - **Classic** shows the original's menu, pixel for pixel.
@@ -70,7 +83,9 @@ else a file holds is unknown and counts as damaged. In Classic the place holds t
 - **Remake:** the settings page has one more line that opens the settings of F10; the message about a damaged file says what is wrong with it.
 - A save that fails shows a box with the reason and the list stays open. A failing automatic save does not stop the turn; its box comes with the
   reports of the turn. If the save on leaving fails, the program asks whether to leave anyway.
-- Closing the window during a game writes slot 10 like leaving through the menu.
+- Closing the window during a game writes slot 10 like leaving through the menu; if that fails: "Closing the window" above.
+- The name field of a place with a damaged file starts empty in the Remake, as in an empty place, so the new save gets the usual name (#597). Classic
+  goes on behind the mark for a damaged file, as the original does ([`../re/game-menu.md`](../re/game-menu.md)).
 - **Remake, in a battle:** saving and leaving work too, and the save opens in the battle ([`battle-save.md`](battle-save.md)). In Classic the
   window saves the game from before the turn.
 
@@ -87,12 +102,13 @@ compare "load A, play, load B" with loading B directly, and playing on after sav
 | `save_folder`, `save_folder_problem`, `original_save_folders` | the folders above |
 | `list_saves`, `read_save_slot` | the lists with name, star date, time, format and state (empty, ready, damaged, network) |
 | `save_to_slot`, `write_auto_save`, `write_quick_save`, `shift_auto_saves` | writing; they return the error text, empty = written |
+| `write_closing_save`, `continue_slot` | slot 10 or the second place when the window is closed; what *Continue* loads (#603) |
 | `keep_other_game` | the backup before writing over another game; the writing functions call it |
 | `keep_unknown_file` | the same for a file that is no save, called by `write_game_save` itself, so also for `--save-to` |
 | `script_close_problem` | why the script command `close` is refused (#576) |
 | `load_into_session`, `load_game` | loading; `load_game` adds the rule question of an imported save and closes every screen |
 
-The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hpp` (connects both).
+The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hpp` (connects both; `close_program` for the X of the window).
 
 ## The switches of the settings page
 

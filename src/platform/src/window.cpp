@@ -14,6 +14,7 @@
 
 #include "monitor_gpu.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/session_end.hpp"
 #include "openmoo2/render/monitor_look.hpp"
 #include "sdl_error.hpp"
 
@@ -172,6 +173,7 @@ struct Window::Impl {
     bool cheap = false;
     std::chrono::steady_clock::time_point last_present{};
     std::function<void(const render::Rgba32Image&)> grab;
+    std::unique_ptr<SessionEndWatch> session_end;  // after the window: goes first
 
     [[nodiscard]] bool monitor_drawn() const noexcept {
         return monitor.enabled() && passes.ready() && monitor_state != MonitorState::failed &&
@@ -345,6 +347,14 @@ void Window::grab_next_frame(std::function<void(const render::Rgba32Image&)> sin
     impl_->grab = std::move(sink);
 }
 
+void Window::on_session_end(std::function<void()> ended) {
+    void* native =
+        SDL_GetPointerProperty(SDL_GetWindowProperties(impl_->window.get()), SDL_PROP_WINDOW_WIN32_HWND_POINTER,
+                               nullptr);  // null: not on Windows, headless
+    impl_->session_end.reset();
+    impl_->session_end = std::make_unique<SessionEndWatch>(native, std::move(ended));
+}
+
 Window::~Window() = default;
 
 const std::string& Window::renderer_name() const noexcept {
@@ -360,7 +370,7 @@ std::vector<Event> Window::poll_events() {
         switch (e.type) {
             case SDL_EVENT_QUIT:
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-                events.push_back({.type = EventType::quit});
+                events.push_back({.type = EventType::quit, .by_system = e.type == SDL_EVENT_QUIT});
                 break;
             case SDL_EVENT_KEY_DOWN: {
                 std::uint8_t mods = 0;

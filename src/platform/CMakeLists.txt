@@ -13,6 +13,10 @@ openmoo2_add_module(platform
         src/display_plan.cpp
         src/monitor_gpu.cpp
         src/platform.cpp
+        src/session_end.cpp
         src/window.cpp
     DEPS openmoo2::core openmoo2::render openmoo2::audio)
 target_link_libraries(openmoo2_platform PRIVATE SDL3::SDL3)
+if(WIN32)
+    target_link_libraries(openmoo2_platform PRIVATE comctl32)  # session_end.cpp
+endif()

@@ -43,12 +43,18 @@ struct MainMenuSaves {
     bool can_load = false;
 };
 [[nodiscard]] MainMenuSaves main_menu_saves(const Session& session);
-// Continue: loads the auto-save slot.
+// Continue: loads the auto-save slot, or the newer save of a closed window (continue_slot).
 [[nodiscard]] ui::Transition continue_game(const Options& options, Session& session);
 
 // The player leaves the program from inside a game: the game goes to the auto-save slot first, as in the original. An
 // error is shown in a question whether to leave anyway. Nothing is saved without a game or in a headless run without a
 // save folder.
 [[nodiscard]] ui::Transition leave_program(const Options& options, Session& session);
+
+// The window is closed (#603): the game is saved (write_closing_save). Null = the program ends; else the same question
+// as above, which has to be shown. `may_ask`: somebody can answer it. A run by a machine is never asked, nor when the
+// system ends the program: then the log says what was lost. `standing`: lives as long as the question.
+[[nodiscard]] std::unique_ptr<ui::Screen> close_program(const Options& options, Session& session, bool may_ask,
+                                                        std::shared_ptr<void> standing = {});
 
 }  // namespace openmoo2::app
