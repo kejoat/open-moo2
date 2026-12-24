@@ -54,6 +54,12 @@ Each key works on the screens its action belongs to (`KeyScope`): a letter for t
 being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); the tooltips name no keys. An action without a key
 has a dash there ("- / N", #884); a line whose keys belong to one screen alone names that in `KeyHelp::action` and keeps its letters (#883).
 
+**Texts that name a key** (#892) hold the action in braces, never a letter: `{quick_save} saves the game at once`. `with_keys()`
+(`core/key_texts.hpp`) puts the player's first key there, or "(no key)". So the explanations of the settings, the line below a star's box and
+the tutorial are always right. The comments of the settings file show the program's own keys and name the lines of the player's. Keys that
+cannot be chosen and those of one screen alone (N and K on the leaders screen, E in the list of notes) are written as they are.
+A test in `tests/ui/key_map_test.cpp` looks for fixed letters in all texts of the program.
+
 The table of actions is `core/key_bindings.hpp` (`kKeyActions`); a new key of the program gets a line there and, for
 F1, one in `ui/comfort_keys.cpp`.
 

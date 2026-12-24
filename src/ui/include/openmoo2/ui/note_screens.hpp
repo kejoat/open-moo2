@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -108,8 +109,10 @@ void draw_note_mark(NativePainter& painter, render::Point at, NoteSign sign, Lan
 // The words of a note in a plate that stays inside `area`.
 void draw_note_words(NativePainter& painter, render::Point near, const render::ClipRect& area, const MapNote& note,
                      Language language);
-// The strip below (or above) a star's box: the note of the star, or the way to make one.
+// The strip below (or above) a star's box: the note of the star, or the way to make one (note_strip_words).
 void draw_note_strip(NativePainter& painter, const MetalArt& art, render::Rect strip, const MapNote* note,
-                     Language language);
+                     Language language, const KeyBindings& keys);
+// "B or a click: ..." with the player's key; without a key only the click.
+[[nodiscard]] std::string note_strip_words(Language language, const KeyBindings& keys);
 
 }  // namespace openmoo2::ui

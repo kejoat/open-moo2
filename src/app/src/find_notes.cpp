@@ -415,7 +415,8 @@ void add_note_footer(Session& session, ui::StarSystemPopup& popup, std::uint16_t
                               }
                               surface.clear_clip();
                               ui::NativePainter painter(surface, art->palette, art->fonts.get());
-                              ui::draw_note_strip(painter, *art, strip, notes->at(star), session.language);
+                              ui::draw_note_strip(painter, *art, strip, notes->at(star), session.language,
+                                                  session.keys);
                           },
                       .open = [&session, star] { return open_note_editor(session, star); }});
 }

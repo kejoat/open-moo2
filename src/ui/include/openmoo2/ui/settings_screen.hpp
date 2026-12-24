@@ -12,10 +12,12 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -112,6 +114,10 @@ public:
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
     // The explanation shown for `row`: the program's note, else the row's own.
     [[nodiscard]] Bilingual explanation(std::size_t row) const;
+    // The same as the player reads it: in the chosen language, with the player's own keys (#892).
+    [[nodiscard]] std::string explained(std::size_t row, KeyForm form = KeyForm::full) const {
+        return with_keys(explanation(row).in(values_.language), values_.keys, values_.language, form);
+    }
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
     // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
     void change(const std::function<void(ComfortSettings& values)>& how) {

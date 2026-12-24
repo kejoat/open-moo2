@@ -4413,6 +4413,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.turn_save_dir = turn_dir(comfort);
     session.overlays = comfort.overlays;
     session.comforts = comfort.comforts;
+    session.keys = comfort.keys;
     session.language = options.language.value_or(comfort.language);
     ui::set_access_look(comfort.access, session.language);
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
@@ -4817,6 +4818,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.turn_save_dir = turn_dir(comfort);
         session.overlays = comfort.overlays;
         session.comforts = comfort.comforts;
+        session.keys = comfort.keys;
         session.options = stored.game;
         ui::set_access_look(comfort.access, session.language);
         if (final && !settings_file.empty()) {

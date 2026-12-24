@@ -5,14 +5,24 @@
 #include "openmoo2/ui/key_map.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/key_texts.hpp"
+#include "openmoo2/core/tutorial.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
+#include "openmoo2/ui/note_screens.hpp"
+#include "openmoo2/ui/settings_rows.hpp"
 
 using namespace openmoo2;
 
@@ -55,6 +65,142 @@ std::size_t action(std::string_view id) {
 }
 
 }  // namespace
+
+// #892: a text of the program names the player's key, never a letter that may have moved.
+TEST_CASE("keys: a text names the player's key", "[ui][keys]") {
+    KeyBindings keys;
+    CHECK(with_keys("{quick_save} saves, {next_fleet} jumps", keys, Language::english) ==
+          "F5 saves, Shift + Tab jumps");
+    CHECK(with_keys("{next_fleet}", keys, Language::german) == "Umschalt + Tab");
+    CHECK(with_keys("{next_fleet}", keys, Language::german, KeyForm::brief) == "Umsch.+Tab");
+    CHECK(with_keys("no {such} action, {", keys, Language::english) == "no {such} action, {");
+    keys.keys[action("notes")] = {key_of('x'), KeyChord{}};
+    keys.keys[action("quick_save")] = {KeyChord{}, key_f(4)};  // only the second one
+    keys.keys[action("quick_load")] = {};
+    CHECK(with_keys("{notes} {quick_save} {quick_load}", keys, Language::english) == "X F4 (no key)");
+    CHECK(with_keys("{quick_load}", keys, Language::german) == "(keine Taste)");
+    CHECK(actions_in("{notes}, {find} or {notes}") == std::vector<std::string_view>{"notes", "find"});
+    // The line below a star's box.
+    CHECK(ui::note_strip_words(Language::english, KeyBindings{}).starts_with("B or a click"));
+    CHECK(ui::note_strip_words(Language::german, keys).starts_with("X oder Klick"));
+    keys.keys[action("notes")] = {};
+    CHECK(ui::note_strip_words(Language::english, keys).starts_with("A click"));
+}
+
+namespace {
+
+// The keys of the program's own actions that stand in a text as fixed words. A word is what stands between blanks and
+// punctuation; "A" at the beginning of a sentence is English, not a key.
+std::vector<std::string> fixed_keys(std::string_view text) {
+    std::vector<std::string> out;
+    std::string word;
+    bool begins = true;  // of a sentence
+    const auto end_word = [&](char next) {
+        const bool article = begins && word == "A" && next == ' ';
+        for (const KeyAction& a : kKeyActions) {
+            for (const KeyChord& chord : a.keys) {
+                KeyChord plain = chord;
+                plain.shift = false;
+                if (!chord.none() && key_chord_name(plain) == word && !article &&
+                    std::ranges::find(out, word) == out.end()) {
+                    out.push_back(word);
+                }
+            }
+        }
+        begins = begins && word.empty();
+        word.clear();
+    };
+    bool action_name = false;  // inside of braces
+    for (const char c : text) {
+        action_name = c == '{' || (action_name && c != '}');
+        if (action_name || c == '}') {
+            begins = false;
+            word.clear();
+            continue;
+        }
+        if (std::isalnum(static_cast<unsigned char>(c)) != 0 || (static_cast<unsigned char>(c) & 0x80U) != 0) {
+            word += c;
+            continue;
+        }
+        end_word(c);
+        begins = begins || c == '.' || c == ';';
+    }
+    end_word(0);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][keys]") {
+    CHECK(fixed_keys("Press F5 or V.") == std::vector<std::string>{"F5", "V"});
+    CHECK(fixed_keys("A click. A key; so A all, {quick_save}, F10") == std::vector<std::string>{"A"});
+    // The explanations of all settings. The leaders screen has two keys of its own, which nobody can change.
+    for (const ui::SettingRow& row : ui::settings_rows()) {
+        const std::string own = row.key == "leaders_map_names" ? "N" : row.key == "leaders_card" ? "K" : "";
+        for (const std::string_view text : {row.label.en, row.label.de, row.help.en, row.help.de}) {
+            INFO(row.key << ": " << text);
+            for (const std::string& key : fixed_keys(text)) {
+                CHECK(key == own);
+            }
+            // Every name in braces is an action, else the player would read the braces.
+            CHECK(with_keys(text, KeyBindings{}, Language::english).find('{') == std::string::npos);
+        }
+    }
+    for (const TutorialEntry& step : tutorial_steps()) {
+        INFO(step.english);
+        CHECK(fixed_keys(step.english).empty());
+        CHECK(fixed_keys(step.german).empty());
+        CHECK(with_keys(step.english, KeyBindings{}, Language::english).find('{') == std::string::npos);
+        CHECK(with_keys(step.german, KeyBindings{}, Language::german).find('{') == std::string::npos);
+    }
+    // Every other text in the source of the screens and the program: words in quotation marks with a blank in them.
+    // Left out: the list of keys itself, which bound_help_keys() translates, what stands in the settings file or on
+    // the command line, and the goals of a campaign, whose key is asked for (goals_key_free).
+    constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
+                                                     "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
+    // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
+    constexpr std::array<std::string_view, 6> kOfOneScreen{"Right click or E: change",
+                                                           "Rechtsklick oder E: ändern",
+                                                           "Also its key N.",
+                                                           "Also its key K.",
+                                                           "Auch Taste N.",
+                                                           "Auch Taste K."};
+    std::size_t texts = 0;
+    for (const std::string_view part : {"ui/src", "app/src", "core/src", "core/include"}) {
+        const auto folder = std::filesystem::path(OPENMOO2_SOURCE_DIR) / "src" / part;
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
+            const std::string name = entry.path().filename().string();
+            if (!entry.is_regular_file() || std::ranges::find(kOther, name) != kOther.end() ||
+                name.starts_with("config_")) {
+                continue;
+            }
+            std::ifstream in(entry.path(), std::ios::binary);
+            std::string line;
+            while (std::getline(in, line)) {
+                const bool other =
+                    line.find("LOG_") != std::string::npos || line.find("#include") != std::string::npos ||
+                    line.substr(0, line.find('"')).find("//") != std::string::npos ||
+                    std::ranges::any_of(kOfOneScreen,
+                                        [&](std::string_view s) { return line.find(s) != std::string::npos; });
+                for (std::size_t at = other ? std::string::npos : line.find('"'); at != std::string::npos;) {
+                    std::size_t end = at + 1;
+                    while (end < line.size() && line[end] != '"') {
+                        end += line[end] == '\\' ? 2 : 1;
+                    }
+                    end = std::min(end, line.size());
+                    const std::string text = line.substr(at + 1, end - at - 1);
+                    if (text.find(' ') != std::string::npos && text.find("{:") == std::string::npos) {
+                        ++texts;
+                        INFO(name << ": " << text);
+                        CHECK(fixed_keys(text).empty());
+                    }
+                    at = end < line.size() ? line.find('"', end + 1) : std::string::npos;
+                }
+            }
+        }
+    }
+    CHECK(texts > 500);
+}
 
 TEST_CASE("keys: every key has a name that reads back", "[ui][keys]") {
     for (const KeyAction& a : kKeyActions) {

@@ -10,6 +10,7 @@
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/ui/input.hpp"
 
 namespace openmoo2::ui {
@@ -27,8 +28,6 @@ inline constexpr std::string_view kKeyPageName = "key-page";
                                                            const KeyBindings& bindings);
 // The other actions that use the key in (action, slot) on some screen where this one works.
 [[nodiscard]] std::vector<std::size_t> key_conflicts(const KeyBindings& bindings, std::size_t action, std::size_t slot);
-// A key as the player reads it: "Umschalt + Tab".
-[[nodiscard]] std::string shown_key(const KeyChord& chord, Language language);
 // The key column of a line of the list of keys (comfort_keys' KeyHelp) with the player's own keys in it.
 // `action_id` is the line's KeyHelp::action.
 [[nodiscard]] std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language,

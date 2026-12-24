@@ -8,6 +8,7 @@
 
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -351,7 +352,7 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     }
     ui::TutorialBox out;
     out.title = std::format("{} {}/{}", german ? "Einführung" : "Tutorial", run_.index() + 1, kTutorialSteps);
-    out.text = run_.text_on(screen, german);
+    out.text = with_keys(run_.text_on(screen, german), settings_.keys, session_.language);
     out.buttons = ui::tutorial_button_labels(german, run_.last());
     out.mark = mark(*place, picture);
     out.keep = keep_free(picture);

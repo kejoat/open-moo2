@@ -23,6 +23,7 @@ openmoo2_add_module(core SOURCES
     src/config_rearrange.cpp
     src/system_info.cpp
     src/key_bindings.cpp
+    src/key_texts.cpp
     src/tutorial.cpp
     src/json.cpp
     src/message_log.cpp

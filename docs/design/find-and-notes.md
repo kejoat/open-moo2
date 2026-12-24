@@ -30,7 +30,7 @@ the window closes it. Up / Down / Page Up / Page Down / Home / End and the wheel
 One note per star and empire: a sign (attack, defend, settle, avoid, note) and a text of at most 60 bytes (switch
 `map_notes`, default on).
 
-- **In the star's box** a strip below it (above it when there is no room) shows the note; **B** or a click on the strip
+- **In the star's box** a strip below it (above it when there is no room) shows the note; **B** (or the player's own key, which the strip names) or a click on the strip
   opens the editor. Up / Down or a click choose the sign, typing writes the text, Enter or OK keeps, Del or DELETE
   removes, Escape, CANCEL or a right click leave it as it was. A long text goes on in up to three lines.
 - A line being typed (here, in find, build list names and the encyclopedia's search) never leaves its window: the end
