@@ -134,6 +134,17 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
         local t = {} for i = 1, 50000 do t[i] = i % 7 end
         while true do pcall(table.sort, t, function(a, b) return true end) end)lua",
      End::instructions},
+    {"sorting again and again", R"lua(
+        local t = {} for i = 1, 20000 do t[i] = (i * 7919) % 20011 end
+        while true do table.sort(t) t[1], t[20000] = t[20000], t[1] end)lua",
+     End::instructions},
+    {"a large list built anew for a key beside it", R"lua(
+        local t = {} for i = 1, 100000 do t[i] = i end
+        t.a, t.b, t.c, t.d = 1, 1, 1, 1
+        local i, old = 0, 'a'
+        while true do i = i + 1 t[old] = nil old = 'k' .. i % 64 t[old] = 1 end)lua",
+     End::instructions},
+    {"rest of large numbers", "local a, b = 1e308, 5e-324 while true do local x = a % b end", End::instructions},
     {"next over a large table", R"lua(
         local t = {} for i = 1, 100000 do t[i] = i end for i = 1, 99999 do t[i] = nil end
         while true do next(t) end)lua",

@@ -1,0 +1,23 @@
+--- a/src/lvm.c
++++ b/src/lvm.c
+@@ -47,7 +47,7 @@
+ 
+ 
+ /* limit for table tag-method chains (to avoid infinite loops) */
+-#define MAXTAGLOOP	2000
++#define MAXTAGLOOP	100  /* OpenMOO2: a chain is one instruction, was 2000 */
+ 
+ 
+ /*
+@@ -340,6 +340,11 @@
+       Table *h = hvalue(t);  /* save 't' table */
+       tm = fasttm(L, h->metatable, TM_NEWINDEX);  /* get metamethod */
+       if (tm == NULL) {  /* no metamethod? */
++        /* OpenMOO2: such keys would be ordered by their address, which differs from run to run */
++        if (hres == HNOTFOUND && iscollectable(key) && !ttisstring(key) && !ttisnil(val))
++          luaG_runerror(L, "a %s cannot be a key of a table", luaT_objtypename(L, key));
++        if (hres == HNOTFOUND && (ttislightuserdata(key) || ttislcf(key)) && !ttisnil(val))
++          luaG_runerror(L, "a %s cannot be a key of a table", luaT_objtypename(L, key));
+         sethvalue2s(L, L->top.p, h);  /* anchor 't' */
+         L->top.p++;  /* assume EXTRA_STACK */
+         luaH_finishset(L, h, key, val, hres);  /* set new value */

@@ -245,8 +245,8 @@ Room::~Room() {
 EngineResult Room::run(std::string_view chunk_name, std::string_view text) {
     const std::string name = "=" + std::string(chunk_name);
     return protect([&](lua_State* lua) {
-        // Compiling is work that the count does not see: one instruction per byte.
-        charge(lua, text.size());
+        // Compiling is work that the count does not see.
+        charge(lua, text.size() * kCompileCost);
         if (luaL_loadbufferx(lua, text.data(), text.size(), name.c_str(), "t") != LUA_OK) {
             lua_error(lua);
         }

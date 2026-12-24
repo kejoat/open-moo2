@@ -24,6 +24,8 @@ inline constexpr std::uint64_t kBytesPerInstruction = 16;
 // Texts and other blocks from this size on are charged when they are made or compared; below it is at most 64
 // instructions' worth.
 inline constexpr std::size_t kChargedStringBytes = 1024;
+// Instructions that compiling one byte of a script costs.
+inline constexpr std::uint64_t kCompileCost = 4;
 // Lines a script may print into the log per event, and their longest length.
 inline constexpr int kMaxPrintLines = 32;
 inline constexpr std::size_t kMaxPrintBytes = 200;
