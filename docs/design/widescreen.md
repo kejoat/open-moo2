@@ -114,9 +114,20 @@ Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothin
   Dragging and scrolling move by whole pixels, also during the glide. With "Calm pictures" the map is at its goal at once.
 - **Positions** all come from `MapViewport::to_screen`: the exact value, rounded down. Two stars are never more than a pixel off their
   exact distance. The canvas has whole pixels, so towards the end of a glide far stars still move pixel by pixel, not all in the same tick.
-- **Pictures.** Stars, icons and names are never scaled. They are those of the original's next scale further away (switch points 10, 15 and 20, exactly
-  where the original has its own pictures, so ZOOM + shows the original's look). A new size fades in during 6 ticks, with colours of the screen's palette. A
-  nebula is scaled with the distances, because it must cover the stars it slows down; its picture is the next larger one.
+- **Everything grows** (#905, the owner's wish after trying it). One number says how far the map has grown: 0 = the whole galaxy, 1 = the closest view
+  (`ui::map_growth`, `ui/map_growth.hpp`). At 0 everything has the size it has without the setting, at 1 it is 1.8 times as large as the original's largest
+  picture, in every galaxy the same. In between the size grows by the same factor for the same part of the way. Distances grow faster than sizes, so what lies
+  apart in the whole galaxy never comes to cover each other. It holds for stars, black holes, fleets and monsters with their places beside the star, the
+  marks of gates, and the width of the lines (wormholes, fleets, new ships sent elsewhere). A click reaches as far as the star is large.
+- **Nebulae** grow with the distances, because they must cover the stars they slow down. The original has four pictures of each, which are not made in the
+  ratio of its scales (kind 0: 185, 138, 87, 61 pixels wide; exact would be 185, 123, 92, 62). Taking the next larger one, as before #905, let the cloud stand
+  still for a moment and then jump; now it goes evenly from the size of the whole galaxy to that of the largest picture.
+- **Smooth and at parts of a pixel** (`render::SmoothPainter`). The source is the original's largest picture; near the whole galaxy the small one turns into
+  it. Mixed colours become the nearest of the palette's first 192 entries, because boxes over the map change the others. Places are not rounded to pixels, so
+  nothing trembles: `tests/ui/map_growth_test.cpp` measures middle and brightness over a series of 240 pictures.
+- **Names and figures** are never scaled: they stay sharp. They have the original's three sizes of letters, which change at the scales 10 and 20 and fade
+  during 6 ticks. The signs beside the colours keep their size, they are as small as a shape can be read.
+- **Far stars** spread a little from the middle, the nearest of the three layers most (1.35 times in the closest view); they stay single pixels.
 - **Limits.** Out: the whole galaxy, drawn exactly as without the setting. In: scale 5, twice as close as the original's closest, in every galaxy. Closer
   the window at 640 columns would hold two or three stars, and the nebula pictures, already doubled, become coarse. Beside the galaxy there may
   be as much empty space as in the whole view: otherwise a wide window would push the galaxy away from the pointer until it fills the window.

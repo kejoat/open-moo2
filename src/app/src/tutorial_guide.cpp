@@ -19,6 +19,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 
@@ -215,7 +216,7 @@ std::optional<ui::TutorialMark> TutorialGuide::mark(TutorialPlace place, render:
             const sim::StarSight& star = map->view().stars[home_star_];
             const render::Point middle = map->viewport().to_screen(star.x, star.y);
             // As wide as in the star box, or as the star needs; they end above the name.
-            const std::int32_t star_half = ui::star_sprite_width(map->viewport().sprite_step(), star.size) / 2;
+            const std::int32_t star_half = ui::shown_star_side(map->viewport(), star.size) / 2;
             const std::int32_t half = std::max(17, star_half + 6);
             const std::int32_t below = std::max(star_half - star.size, 6);
             at = around(*map, middle, {middle.x - half, middle.y - half + 2, 2 * half + 1, half - 2 + below});

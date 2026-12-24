@@ -12,6 +12,7 @@ openmoo2_add_module(render
         src/scaling.cpp
         src/pattern_line.cpp
         src/plain_font.cpp
+        src/smooth_sprite.cpp
         src/sprite.cpp
         src/text.cpp
         src/test_pattern.cpp

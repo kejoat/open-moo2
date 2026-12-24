@@ -57,7 +57,8 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
 void draw_flux_label(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, std::uint8_t pulse);
 
 // The viewer's gate buildings at a star: small pictures left and right below it.
-void draw_gate_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport);
+// `painter`: only while the seamless zoom looks, else null.
+void draw_gate_marks(Surface& surface, render::SmoothPainter* painter, const GalaxyMapArt& art,
+                     const sim::GalaxyView& view, const MapViewport& viewport);
 
 }  // namespace openmoo2::ui

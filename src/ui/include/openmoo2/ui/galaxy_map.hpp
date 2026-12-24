@@ -19,6 +19,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/formats/picture.hpp"
+#include "openmoo2/render/smooth_sprite.hpp"
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
@@ -76,11 +77,11 @@ inline constexpr std::uint32_t kBlackHoleFramesPer600Ticks = 91;
 
 struct StarSigns;  // map_star_names.hpp
 
-// Where the seamless zoom looks (#600). MapViewport::scale is then only the scale whose pictures are shown.
+// Where the seamless zoom looks (#600). MapViewport::scale is then only the scale whose letters are shown; how large
+// everything else is: map_growth.hpp.
 struct FineLook {
-    double scale = 10.0;     // tenths of a galaxy unit per pixel
-    FinePoint corner{};      // galaxy point at the window's top-left corner
-    std::size_t nebula = 0;  // the nebula picture that is scaled, 0 (largest) .. 3
+    double scale = 10.0;  // tenths of a galaxy unit per pixel
+    FinePoint corner{};   // galaxy point at the window's top-left corner
 };
 
 // Which part of the galaxy the map shows and how large (presentation state, not simulation).
@@ -103,6 +104,7 @@ struct MapViewport {
     std::optional<FineLook> fine{};    // only between and beyond the original's scales with the seamless zoom (#600)
     // The signs beside the colours, placed already (while the map glides); null = placed anew.
     const std::vector<StarSigns>* signs = nullptr;
+    render::SmoothPainter* painter = nullptr;  // only with `fine`; null = one for this drawing alone
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -480,7 +482,6 @@ private:
     // The pictures before the last change of their size, and the ticks since.
     struct OldPictures {
         std::uint16_t scale = 0;
-        std::size_t nebula = 0;
         std::int32_t ticks = 0;
     };
     std::optional<OldPictures> old_pictures_{};
@@ -542,6 +543,7 @@ private:
     HeldCounters held_{};
     std::uint32_t pass_count_ = 0;  // passes of the original since the screen opened
     std::shared_ptr<const GalaxyMapArt> art_;
+    render::SmoothPainter painter_{};  // for the pictures of art_
 };
 
 }  // namespace openmoo2::ui

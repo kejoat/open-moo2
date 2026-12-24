@@ -14,6 +14,7 @@
 #include "openmoo2/sim/star_colonies.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/map_growth.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -91,12 +92,11 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     MapFigures& places = figures != nullptr ? *figures : only_these;
     const std::int32_t text_height = fonts.faces[kSmallFont].height;
     constexpr render::Size kGlyph{kGlyphSide, kGlyphSide};
-    const std::size_t step = viewport.sprite_step();
     const auto& colonies = overlays.data.colonies;
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const sim::StarSight& star = view.stars[i];
         const render::Point c = viewport.to_screen(star.x, star.y);
-        const std::int32_t half = star_sprite_width(step, star.size) / 2;
+        const std::int32_t half = shown_star_side(viewport, star.size) / 2;
         const std::int32_t below = c.y + half - star.size;  // where the star's name starts
         const FigureStar place{
             .centre = c, .half = half, .name = map_name_box(surface.pixels().size(), art, view, viewport, i)};
