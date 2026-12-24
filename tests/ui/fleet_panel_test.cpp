@@ -431,6 +431,40 @@ TEST_CASE("fleet panel: the title names the invaders, and a monster by its ship 
     }
 }
 
+TEST_CASE("fleet panel: Classic's box is dragged by its title and stays whole with both buttons (#986)",
+          "[ui][fleet-panel]") {
+    const auto event = [](ui::InputEvent::Type type, render::Point at, ui::MouseButton button) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = button;
+        return e;
+    };
+    using Type = ui::InputEvent::Type;
+    const auto drag = [&](ui::FleetPanel& panel, render::Point from, render::Point to, ui::MouseButton button) {
+        panel.handle(event(Type::mouse_down, from, button));
+        panel.handle(event(Type::mouse_move, to, button));
+        panel.handle(event(Type::mouse_up, to, button));
+        return panel.place();
+    };
+    ui::FleetPanelHooks hooks;
+    hooks.movable = true;
+    ui::FleetPanel panel(view_with(3), test_art(), {100, 100}, hooks);
+    REQUIRE(panel.place() == render::Point{327, 261});
+    CHECK(panel.layout().title() == render::Rect{327, 261, 199, 36});
+    // Two drags recorded in the original.
+    CHECK(drag(panel, {382, 270}, {347, 201}, ui::MouseButton::left) == render::Point{292, 192});
+    CHECK(drag(panel, {347, 203}, {312, 415}, ui::MouseButton::right) == render::Point{257, 261});
+    CHECK(drag(panel, {300, 270}, {600, 20}, ui::MouseButton::left) == render::Point{329, 22});
+    // A press below the title drags nothing, and the marks are as before.
+    const render::Point cell = panel.layout().cell(0);
+    CHECK(drag(panel, {cell.x + 5, cell.y + 30}, {100, 300}, ui::MouseButton::left) == render::Point{329, 22});
+    CHECK(panel.marked_slots().size() == 2);
+    // The Remake's panel stays.
+    ui::FleetPanel fixed(view_with(3), test_art(), {100, 100}, {});
+    CHECK(drag(fixed, {382, 270}, {347, 201}, ui::MouseButton::left) == render::Point{327, 261});
+}
+
 TEST_CASE("fleet panel: another empire's warship is named by its hull only", "[ui][fleet-panel]") {
     sim::FleetPanelView v = view_with(2);
     v.ships[0].name = "One";

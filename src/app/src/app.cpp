@@ -1251,7 +1251,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                          ui::Transition again = box_at_once(galaxy->open_star(star));
                          return again.next ? ui::Transition::replace(std::move(again.next)) : ui::Transition::pop();
                      },
-                 .star = star});
+                 .star = star,
+                 .movable = session.game_mode == save::SidecarMode::classic});
         }
         const render::Point box = ui::popup_origin(place.anchor);
         return grow_open(session, place.anchor, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),
@@ -1750,6 +1751,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         hooks.last_width = session.panel_width;  // the original's place on the right side
     }
     hooks.whole_status = session.game_mode == save::SidecarMode::modern;  // no text over the box's frame
+    hooks.movable = session.game_mode == save::SidecarMode::classic;
     for (const sim::StarSight& s : map.view().stars) {
         hooks.stars.push_back({s.name, s.explored});
     }

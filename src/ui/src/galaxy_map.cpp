@@ -367,7 +367,7 @@ void draw_fleets(Surface& surface, render::SmoothPainter* painter, const GalaxyM
         if (f.picture >= kFleetPictures || !art.fleet_icons[f.picture][step]) {
             return;
         }
-        const std::uint8_t frame = marks.take_icon(f.picture, marked);
+        const std::uint8_t frame = marks.take_icon(f.picture, marked && !viewport.first_icons);
         const auto picture = [&](std::size_t at) -> const render::Sprite& {
             const auto& other = art.fleet_icon_frames[f.picture][at];
             return frame != 0 && frame <= other.size() ? *other[frame - 1U] : *art.fleet_icons[f.picture][at];
@@ -2115,6 +2115,7 @@ void GalaxyMapScreen::draw(Surface& surface) {
     viewport_.marks.box_star = box_above() ? box_above()->star : std::nullopt;
     viewport_.turn_button = turn_picture_ && !disabled_by_box();
     viewport_.lines_below_nebulae = renewed_by_box();
+    viewport_.first_icons = held_by_box();
     viewport_.measuring = disabled_by_box() && box_above();  // only F9 does both
     if (art_) {
         if (art_->frame && !map_layout_.original() && !wide_frame_) {
