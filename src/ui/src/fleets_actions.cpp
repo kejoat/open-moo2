@@ -217,6 +217,18 @@ void FleetsScreen::next_fleet(std::int32_t step) {
     }
 }
 
+// The arrows and their keys. The original places the bar with the height it had for the fleet before (0x743B0).
+void FleetsScreen::next_fleet_by_arrow(std::int32_t step) {
+    const std::int32_t before = state_.icon;
+    ScrollBar old = state_.bar;
+    old.total = layout_.rows_of(fleets_listed(view_, state_).size());
+    next_fleet(step);
+    if (!hooks_.fix_scroll_bar && state_.icon != before) {
+        state_.bar.misplace(layout_.rows_of(fleets_listed(view_, state_).size()), 0, old.height());
+        state_.first_row = state_.bar.first;
+    }
+}
+
 // One of the two filters is always on: switching the last one off switches the other one on.
 void FleetsScreen::toggle_filter(bool support) {
     if (view_.own_ships == 0) {
@@ -481,10 +493,10 @@ Transition FleetsScreen::press(const InputEvent& event) {
             scroll(1);
             break;
         case ',':
-            next_fleet(-1);
+            next_fleet_by_arrow(-1);
             break;
         case '.':
-            next_fleet(1);
+            next_fleet_by_arrow(1);
             break;
         default:
             break;
@@ -568,7 +580,7 @@ Transition FleetsScreen::click(render::Point at) {
         return Transition::stay();
     }
     if (kPrevButton.contains(at) || kNextButton.contains(at)) {
-        next_fleet(kPrevButton.contains(at) ? -1 : 1);
+        next_fleet_by_arrow(kPrevButton.contains(at) ? -1 : 1);
         return Transition::stay();
     }
     if (const std::int32_t k = own_fleet() && state_.mode != FleetsMode::relocate ? cell_at(at) : -1; k >= 0) {

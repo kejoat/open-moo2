@@ -323,6 +323,7 @@ TEST_CASE("fleets screen: only the original reports an empty part of a scrapped 
         hooks.scrap_facts = [](const std::vector<std::uint16_t>&) {
             sim::ScrapFacts f;
             f.at_own_colony = true;
+            f.value = 10;
             return f;
         };
         std::function<ui::Transition(bool)> answer;
@@ -359,6 +360,35 @@ TEST_CASE("fleets screen: only the original reports an empty part of a scrapped 
     REQUIRE(reports({9, 0, 9}, false).size() == 1);
     CHECK(times(reports({9, 0, 9}, false)[0], "entry 92") == 2);
     CHECK(times(reports({9, 0, 9}, false)[0], "entry") == 2);
+}
+
+TEST_CASE("fleets screen: an arrow to another fleet misplaces the bar only in the original (#803, #861)",
+          "[ui][fleets][scroll]") {
+    sim::FleetsView view = map_view();
+    view.icons = {icon(1, sim::FleetSpot::star_primary, 0), icon(1, sim::FleetSpot::star_primary, 1)};
+    view.ships.resize(2);
+    const std::int32_t first = ui::fleets_initial_state(view).icon;
+    REQUIRE((first == 0 || first == 1));
+    view.ships[static_cast<std::size_t>(first)].assign(25, ship(0, 0, 1));
+    view.ships[static_cast<std::size_t>(1 - first)].assign(49, ship(0, 0, 1));
+    for (const bool fixed : {true, false}) {
+        INFO("fixed " << fixed);
+        ui::FleetsHooks hooks;
+        hooks.fix_scroll_bar = fixed;
+        ui::FleetsScreen screen(view, screen_art(), hooks);
+        REQUIRE(screen.state().icon == first);
+        screen.handle(key('.'));
+        REQUIRE(screen.state().icon == 1 - first);
+        ui::ScrollBar bar = screen.state().bar;
+        CHECK(screen.state().first_row == 0);
+        bar.follow(13, screen.state().first_row);
+        CHECK(bar.top() == (fixed ? 0 : 38));  // read from the original with these two fleets
+        screen.handle(key('.'));               // back to the smaller fleet: the bar would hang over the end
+        bar = screen.state().bar;
+        bar.follow(7, screen.state().first_row);
+        CHECK(screen.state().first_row == 0);
+        CHECK(bar.top() == 0);
+    }
 }
 
 TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]") {

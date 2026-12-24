@@ -226,7 +226,10 @@ The box picture 1 at (300, 12) holds the 5 x 3 cells and the scroll bar; its **t
   screen (`+ ((57 - w) / 2 + 1, (57 - h) / 2 + 2)`). Fifteen cells; with more ships a scroll bar (3 visible rows, the first row is set
   by the bar). *Verified* (3 ships of three sizes, and 20 ships, every pixel equal). With more ships the arrows (pictures 5 and 6,
   keys `-` and `+`) scroll by one row (*verified*). The bar takes clicks and dragging over the field (612, 45), 11 x 122, by the rule in
-  [`planets-list.md`](planets-list.md) "Scroll bar" (#275, *verified*); its thumb is hard to see, the colours are nearly the track's.
+  [`planets-list.md`](planets-list.md) "Scroll bar" (#275, *verified*); its thumb cannot be seen, as the track's picture is drawn over it (*verified*: the same pixels with
+  the bar in other places, 2026-12-24). After the arrows showed another
+  fleet the bar stands at its top while the first row stays as far as the new list reaches, else row 0; a click on a fleet of the small map stops
+  scrolling until the arrows or a tab are used (*verified*, memory and pictures 2026-12-24, V188). `fix.ui.fleet_scroll_bar` repairs all three.
 - **Damage bars** (#268): below each ship picture at cell + (3, 52), 55 wide, the rule of the fleets screen. **Right click** on a ship
   opens the window with all its data ([`ship-window.md`](ship-window.md)). *Verified* 2026-12-19.
 - **Selection:** a chosen ship has the brighter cell picture 14 at the cell's corner (-1, -1); a click chooses the ship for the selected

@@ -114,7 +114,7 @@ void draw_posts(Surface& surface, const LeadersArt& art, const sim::LeadersView&
         ScrollBar bar = state.post_bar;
         bar.visible = places.visible;
         bar.follow(static_cast<std::int32_t>(posts.size()), state.first_post);
-        draw_thumb(surface, art, bar, dx);
+        draw_thumb(surface, art, bar, dx, state.bar_visible);
     }
     if (!art.fonts) {
         return;

@@ -159,6 +159,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
         return hooks;  // without the rule tables the screen only shows
     }
     hooks.fix_scrap_message = rule_option_on(session, "fix.ui.scrap_message");
+    hooks.fix_scroll_bar = rule_option_on(session, "fix.ui.fleet_scroll_bar");
     hooks.revision = [&session] { return session.revision; };
     hooks.load = [&session]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
         auto view = fleets_view_of(session);

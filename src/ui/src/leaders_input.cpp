@@ -532,6 +532,7 @@ void LeadersScreen::show_page(std::size_t page) {
     if (page == 0) {
         state_.fleet_icon = view_.fleets.first_own_icon();
         state_.first_row = 0;
+        state_.bar_dead = false;
     } else {
         const auto star = static_cast<std::size_t>(state_.star);  // only looked at without an own colony (open_at_star)
         state_.chosen = star < view_.has_colony.size() && view_.has_colony[star] ? state_.star : std::int16_t{-1};
@@ -559,15 +560,27 @@ void LeadersScreen::cycle(std::int32_t direction) {
         state_.fleet_icon, direction, [&](std::size_t i) { return view_.fleets.icons[i].owner == view_.viewer; });
     if (icon >= 0) {
         OPENMOO2_LOG_DEBUG("ui", "leaders screen: fleet icon {} shown", icon);
+        const std::int32_t row = state_.first_row;
         state_.fleet_icon = icon;
         state_.first_row = 0;
+        state_.bar_dead = false;
         state_.hover_ship = -1;
         state_.selected_ship = -1;
+        if (!fix_scroll_bar_) {  // the original keeps the first row of the fleet before (0x9562B)
+            const auto* ships = shown_ships();
+            ScrollBar now = state_.bar;
+            now.total = layout_.rows_of(ships ? ships->size() : 0);
+            state_.bar.misplace(now.total, row, now.height());
+            state_.first_row = state_.bar.first;
+        }
     }
 }
 
 // Scrolls the ship grid.
 void LeadersScreen::scroll(std::int32_t rows) noexcept {
+    if (state_.bar_dead) {
+        return;
+    }
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
     state_.bar.follow(count, std::clamp(state_.first_row, 0, std::max(0, count - layout_.grid_rows())));
@@ -596,7 +609,7 @@ bool LeadersScreen::hold_bar(const InputEvent& event) {
     const auto* ships = shown_ships();
     const std::int32_t count = layout_.rows_of(ships ? ships->size() : 0);
     const bool on_bar = bar_hold_.takes(event, field, layout_.right());
-    if (state_.page != 0 || state_.mode != LeadersMode::none || count <= layout_.grid_rows()) {
+    if (state_.page != 0 || state_.mode != LeadersMode::none || count <= layout_.grid_rows() || state_.bar_dead) {
         return false;
     }
     if (!on_bar) {
@@ -804,6 +817,7 @@ Transition LeadersScreen::click(render::Point at) {
             OPENMOO2_LOG_DEBUG("ui", "leaders screen: fleet icon {} chosen on the small map", icon);
             state_.fleet_icon = icon;
             state_.first_row = 0;
+            state_.bar_dead = !fix_scroll_bar_;  // the original empties the bar's record
             state_.hover_ship = -1;
             state_.selected_ship = -1;
         } else if (state_.scanned >= 0 && state_.page == 1) {
