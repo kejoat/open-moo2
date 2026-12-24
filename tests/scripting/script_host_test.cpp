@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Start, events and end of a script, with a made-up engine instead of Lua.
+#include "openmoo2/scripting/script_host.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <functional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "fake_campaign.hpp"
+
+using Catch::Matchers::ContainsSubstring;
+using namespace openmoo2;
+using namespace openmoo2::scripting;
+using openmoo2::scripting::test::FakeCampaign;
+
+namespace {
+
+constexpr std::uint32_t bit(Event event) {
+    return 1U << static_cast<unsigned>(event);
+}
+
+// An engine that does what the test says and counts its calls.
+class FakeEngine final : public ScriptEngine {
+public:
+    int loads = 0;
+    int runs = 0;
+    EngineResult loaded{.events = bit(Event::turn_end)};
+    std::function<EngineResult(ApiSession&, const Limits&)> work = [](ApiSession&, const Limits&) {
+        return EngineResult{};
+    };
+
+    EngineResult load(std::string_view /*text*/, const Limits& /*limits*/) override {
+        ++loads;
+        return loaded;
+    }
+    EngineResult run(std::string_view /*text*/, const EventInfo& /*event*/, ApiSession& session,
+                     const Limits& limits) override {
+        ++runs;
+        return work(session, limits);
+    }
+};
+
+// Adds 1 to the counter "n".
+void count_one(ApiSession& session) {
+    REQUIRE(session.call(Function::add, std::vector<Value>{Value{std::string("n")}, Value{std::int64_t{1}}}));
+}
+
+const EventInfo kTurnEnd{.event = Event::turn_end, .turn = 3};
+
+}  // namespace
+
+TEST_CASE("script host: Classic never loads a script", "[scripting][classic]") {
+    FakeEngine engine;
+    FakeCampaign campaign;
+    ScriptHost host;
+    CHECK_THAT(host.start(GameMode::classic, "on('turn_end', f)", engine), ContainsSubstring("Classic"));
+    for (std::size_t i = 0; i < kEventCount; ++i) {
+        host.notify({.event = static_cast<Event>(i), .turn = 1}, campaign);
+    }
+    CHECK(engine.loads == 0);
+    CHECK(engine.runs == 0);
+    CHECK(campaign.questions == 0);
+    CHECK(campaign.applied.empty());
+}
+
+TEST_CASE("script host: without a script nothing happens and nothing is kept", "[scripting]") {
+    FakeCampaign campaign;
+    ScriptHost host;
+    for (std::size_t i = 0; i < kEventCount; ++i) {
+        CHECK_FALSE(host.wants(static_cast<Event>(i)));
+        host.notify({.event = static_cast<Event>(i), .turn = 1}, campaign);
+    }
+    CHECK(host.state() == ScriptState{});
+    CHECK(campaign.questions == 0);
+    CHECK(campaign.applied.empty());
+}
+
+TEST_CASE("script host: only the events the script listens to reach it", "[scripting]") {
+    FakeEngine engine;
+    engine.work = [](ApiSession& session, const Limits&) {
+        count_one(session);
+        return EngineResult{.instructions = 1000};
+    };
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    host.notify({.event = Event::turn_start, .turn = 3}, campaign);
+    CHECK(engine.runs == 0);
+    host.notify(kTurnEnd, campaign);
+    CHECK(engine.runs == 1);
+    CHECK(campaign.counters["n"] == 1);
+    CHECK(host.state().instructions == 1000 + kEventCost);
+}
+
+TEST_CASE("script host: a fault changes nothing, stops the script and not the game", "[scripting][security]") {
+    FakeEngine engine;
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    SECTION("fault reported by the engine") {
+        engine.work = [](ApiSession& session, const Limits&) {
+            count_one(session);
+            return EngineResult{.fault = Fault::error, .message = "main.lua:3: boom\nfalse line"};
+        };
+        host.notify(kTurnEnd, campaign);
+        REQUIRE(host.state().stop);
+        CHECK(host.state().stop->message == "main.lua:3: boom\\x0afalse line");
+    }
+    SECTION("exception out of the engine") {
+        engine.work = [](ApiSession& session, const Limits&) -> EngineResult {
+            count_one(session);
+            throw std::runtime_error("no memory");
+        };
+        host.notify(kTurnEnd, campaign);
+    }
+    SECTION("exception out of the game while a command is carried out") {
+        engine.work = [](ApiSession& session, const Limits&) {
+            count_one(session);
+            return EngineResult{};
+        };
+        campaign.throws = true;
+        host.notify(kTurnEnd, campaign);
+    }
+    CHECK(campaign.applied.empty());
+    REQUIRE(host.state().stop);
+    CHECK(host.state().stop->turn == 3);
+    CHECK(host.state().stop->event == Event::turn_end);
+    const int runs = engine.runs;
+    host.notify(kTurnEnd, campaign);
+    CHECK(engine.runs == runs);
+
+    // A loaded game keeps it stopped.
+    ScriptHost loaded;
+    REQUIRE(loaded.start(GameMode::remake, "x", engine).empty());
+    loaded.restore(host.state());
+    loaded.notify(kTurnEnd, campaign);
+    CHECK(engine.runs == runs);
+}
+
+TEST_CASE("script host: the events of one turn share a limit", "[scripting][security]") {
+    FakeEngine engine;
+    std::vector<std::uint64_t> given;
+    engine.work = [&given](ApiSession&, const Limits& limits) {
+        given.push_back(limits.instructions);
+        return EngineResult{.instructions = 400'000};
+    };
+    FakeCampaign campaign;
+    ScriptHost host;
+    const Limits limits{.instructions = 500'000, .instructions_per_turn = 1'000'000};
+    REQUIRE(host.start(GameMode::remake, "x", engine, limits).empty());
+    host.notify(kTurnEnd, campaign);
+    host.notify(kTurnEnd, campaign);
+    host.notify({.event = Event::turn_end, .turn = 4}, campaign);  // the next turn starts anew
+    CHECK(given == std::vector<std::uint64_t>{500'000, 500'000, 500'000});
+    CHECK_FALSE(host.state().stop);
+    for (int i = 0; i < 3; ++i) {
+        host.notify({.event = Event::turn_end, .turn = 4}, campaign);
+    }
+    CHECK(given.size() == 5);  // the third of them got only the rest, the fourth nothing
+    CHECK(given.back() == 1'000'000 - 2 * 420'000 - kEventCost);
+    REQUIRE(host.state().stop);
+    CHECK(host.state().stop->fault == Fault::instructions);
+}
+
+TEST_CASE("script host: events without work are limited too", "[scripting][security]") {
+    FakeEngine engine;
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    for (int i = 0; i < 100'000; ++i) {
+        host.notify(kTurnEnd, campaign);
+    }
+    CHECK(engine.runs < 501);
+    CHECK(host.state().stop);
+}
+
+TEST_CASE("script host: an event caused by the script's own command does not start it again", "[scripting][security]") {
+    // The campaign answers the command with the next event, as a goal that is reached by a counter would.
+    class Echo final : public CampaignAccess {
+    public:
+        ScriptHost* host = nullptr;
+        int applied = 0;
+        Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            return Value{std::int64_t{0}};
+        }
+        std::string refusal(const Command&) const override { return {}; }
+        std::string apply(const Command&) override {
+            ++applied;
+            host->notify(kTurnEnd, *this);
+            return {};
+        }
+    };
+    FakeEngine engine;
+    engine.work = [](ApiSession& session, const Limits&) {
+        count_one(session);
+        return EngineResult{};
+    };
+    ScriptHost host;
+    Echo echo;
+    echo.host = &host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    host.notify(kTurnEnd, echo);
+    CHECK(echo.applied == 1);
+    CHECK(engine.runs == 1);
+    host.notify(kTurnEnd, echo);
+    CHECK(engine.runs == 2);
+}
+
+TEST_CASE("script host: what is not a text of a script is refused before anything runs", "[scripting][security]") {
+    FakeEngine engine;
+    const auto why = [&engine](std::string text) {
+        ScriptHost host;
+        return host.start(GameMode::remake, std::move(text), engine);
+    };
+    CHECK_THAT(why("\x1bLua..."), ContainsSubstring("compiled code"));
+    CHECK_THAT(why(std::string("a\0b", 3)), ContainsSubstring("zero byte at 1"));
+    CHECK_THAT(why(std::string(kMaxScriptBytes + 1, ' ')), ContainsSubstring("at most"));
+    // Lone continuation, cut character, overlong form, surrogate, above U+10FFFF, bytes that never occur.
+    for (const char* broken : {"x\x80", "x\xC3", "x\xE2\x82", "\xC0\xAF", "\xE0\x80\xAF", "\xED\xA0\x80",
+                               "\xF4\x90\x80\x80", "\xF0\x9F\x98", "\xFF", "\xFE"}) {
+        CHECK_THAT(why(broken), ContainsSubstring("UTF-8"));
+    }
+    CHECK(engine.loads == 0);
+    CHECK(why("-- \xC3\xA4 \xE2\x82\xAC \xF0\x9F\x98\x80").empty());
+    CHECK(why(std::string(kMaxScriptBytes, ' ')).empty());
+    CHECK(engine.loads == 2);
+}
+
+TEST_CASE("script host: a script that does not load is no script", "[scripting]") {
+    FakeEngine engine;
+    engine.loaded = {.fault = Fault::error, .message = "main.lua:1: syntax error", .events = 31};
+    ScriptHost host;
+    CHECK_THAT(host.start(GameMode::remake, "x", engine), ContainsSubstring("syntax error"));
+    CHECK_FALSE(host.wants(Event::turn_end));
+}
