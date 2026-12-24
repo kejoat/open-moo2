@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "openmoo2/app/hotseat.hpp"
-#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -557,7 +556,7 @@ private:
 
 // What the viewer may see of his own research: nothing without a game, or while nobody has sat down.
 std::optional<sim::ResearchState> own_research(const Session& session) {
-    if (!session.save || (human_empires(session) > 1 && !(session.seats && session.seats->at_computer))) {
+    if (!human_at_computer(session)) {
         return std::nullopt;
     }
     auto state = save::to_research_state(*session.save);
@@ -584,8 +583,9 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
     };
     const sim::ResearchRules& rules = session.rules->research;
     const auto state = own_research(session);
-    const auto tree = sim::tech_tree(rules, state ? &*state : nullptr, static_cast<int>(session.viewer));
-    OPENMOO2_LOG_TRACE("app", "tree_branches: viewer {}, own research shown={}", session.viewer, state.has_value());
+    const std::uint16_t reader = human_at_computer(session).value_or(session.viewer);
+    const auto tree = sim::tech_tree(rules, state ? &*state : nullptr, static_cast<int>(reader));
+    OPENMOO2_LOG_TRACE("app", "tree_branches: viewer {}, own research shown={}", reader, state.has_value());
     const bool german = session.language == Language::german;
     for (std::size_t place = 0; place < tree.size(); ++place) {
         ui::TreeBranch branch;

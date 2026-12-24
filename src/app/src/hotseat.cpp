@@ -11,6 +11,7 @@
 
 #include "game_inputs.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -70,20 +71,27 @@ void store_view(Session& session) {
     view.colony_scroll = session.colony_scroll;
     view.fleet_filters = session.fleet_filters;
     view.last_destination = session.last_destination;
+    view.shown_star = session.shown_star;
+    view.log_filter = session.log_filter;
     view.design_memory = session.design_memory;
     view.log = session.log;
 }
 
-// Nothing of the human before stays in the session, not even while nobody has sat down yet.
+// Nothing of the human before stays in the session, not even while nobody has sat down yet. In Classic the original's
+// way: tabs, scroll places, filters and the star shown last belong to the program (docs/re/hotseat.md).
 void show_view(Session& session, const SeatView& view) {
     session.map_camera = view.map_camera;
     session.map_zoom = view.map_zoom;
     session.turn_box = view.turn_box;
-    session.report_tab = view.report_tab;
-    session.colony_scroll = view.colony_scroll;
-    session.fleet_filters = view.fleet_filters;
+    if (session.game_mode == save::SidecarMode::modern) {
+        session.report_tab = view.report_tab;
+        session.colony_scroll = view.colony_scroll;
+        session.fleet_filters = view.fleet_filters;
+        session.design_memory = view.design_memory;
+        session.shown_star = view.shown_star;
+        session.log_filter = view.log_filter;
+    }
     session.last_destination = view.last_destination;
-    session.design_memory = view.design_memory;
     session.log = view.log;  // his own log; nothing of the human before stays
     session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
     session.idle_colony_shown.reset();
@@ -93,6 +101,7 @@ void show_view(Session& session, const SeatView& view) {
     session.pending_reports.clear();
     session.pending_summary = false;
     session.pending_invaders.reset();
+    session.news_events.clear();
     session.open_window.reset();
 }
 
@@ -178,6 +187,48 @@ bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
 }
 
+// See hotseat.hpp.
+std::optional<std::uint16_t> human_at_computer(const Session& session) {
+    if (!session.save) {
+        return std::nullopt;
+    }
+    if (!hotseat_game(session) && human_empires(session) <= 1) {
+        return session.viewer;
+    }
+    const SeatMemory* seats = session.seats.get();
+    if (seats == nullptr) {
+        return std::nullopt;
+    }
+    if (seats->window_for) {
+        return *seats->window_for < 0 ? std::nullopt : std::optional{static_cast<std::uint16_t>(*seats->window_for)};
+    }
+    return seats->at_computer;
+}
+
+// After a turn that did not end: his map is built already, his drawer is opened unless it is open.
+void sit_down_at_map(Session& session) {
+    SeatMemory& seats = seats_of(session);
+    seats.window_for.reset();
+    if (seats.at_computer != session.viewer) {
+        store_view(session);
+        show_view(session, seats.views[session.viewer % seats.views.size()]);
+        seats.at_computer = session.viewer;
+    }
+    OPENMOO2_LOG_DEBUG("app", "hot seat: player {} sits at the computer", session.viewer);
+}
+
+// The list for open_next_player().
+void note_humans(Session& session) {
+    if (!hotseat_game(session)) {
+        return;
+    }
+    std::vector<std::uint16_t>& living = seats_of(session).before_turn;
+    living.clear();
+    for (const save::Seat& seat : save::living_seats(*session.save)) {
+        living.push_back(seat.empire);
+    }
+}
+
 // A human sits down: stores the last one's view, shows this one's, runs what the turn kept for him, opens the map.
 Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
                                                              const std::string& name) {
@@ -197,6 +248,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     save::set_current_player(*next, empire);
     session.viewer = empire;
     seats.at_computer = empire;
+    seats.window_for.reset();
     SeatView& drawer = seats.views[empire % seats.views.size()];
     show_view(session, drawer);
     // His first look at the reports of this turn: what they tell goes into his log, once.
@@ -233,27 +285,86 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     return map;
 }
 
+namespace {
+
+// Nobody sits at the computer any more: the last one's view goes into his drawer.
+void leave_seat(Session& session) {
+    store_view(session);
+    SeatMemory& seats = seats_of(session);
+    seats.at_computer.reset();
+    seats.window_for.reset();
+    show_view(session, {});
+}
+
+// One human left: a game of one from here on, with the council and everything else of it.
+Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session, std::uint16_t empire,
+                                                               const std::string& name) {
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    save::set_game_mode(*next, save::GameMode::single);
+    session.save = std::move(next);
+    OPENMOO2_LOG_INFO("app", "one human is left: the game goes on with one player");
+    return take_seat(session, empire, name);
+}
+
+// A screen that follows a click; a failure stays where it is and is logged.
+ui::Transition follow_to(Expected<std::unique_ptr<ui::Screen>, std::string> screen, bool fade_in) {
+    if (!screen) {
+        OPENMOO2_LOG_ERROR("app", "{}", screen.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::replace(std::move(*screen)).fading(true, fade_in);
+}
+
+// Remake: the word to a human whose empire the turn has ended, one after the other; null when nobody is left to tell.
+std::unique_ptr<ui::Screen> tell_fallen(Session& session, const std::string& name) {
+    std::vector<std::uint16_t>& fallen = seats_of(session).fallen;
+    if (fallen.empty()) {
+        return nullptr;
+    }
+    const std::uint16_t empire = fallen.front();
+    fallen.erase(fallen.begin());
+    leave_seat(session);
+    OPENMOO2_LOG_INFO("app", "hot seat: player {} is out of the game and is told so", empire);
+    return hand_over_screen(session, empire, "Your empire has fallen.", "Dein Reich ist untergegangen.",
+                            [&session, name] { return follow_to(open_next_player(session, name), false); });
+}
+
+}  // namespace
+
 // The screen that asks for the next player; with one human left a single game, with all done the turn.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& session, const std::string& name) {
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"next player: no save, data or rule tables are loaded"};
     }
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
+    const bool remake = session.game_mode == save::SidecarMode::modern;
+    SeatMemory& memory = seats_of(session);
+    for (const std::uint16_t empire : std::exchange(memory.before_turn, {})) {
+        if (remake && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
+            memory.fallen.push_back(empire);
+        }
+    }
+    if (auto word = tell_fallen(session, name)) {
+        return word;
+    }
     if (seats.size() <= 1) {
-        // One human left: a game of one from here on, with the council and everything else of it.
-        auto next = std::make_shared<save::SaveFile>(*session.save);
-        save::set_game_mode(*next, save::GameMode::single);
-        session.save = std::move(next);
-        OPENMOO2_LOG_INFO("app", "one human is left: the game goes on with one player");
-        return take_seat(session, seats.empty() ? session.viewer : seats.front().empire, name);
+        const std::uint16_t last = seats.empty() ? session.viewer : seats.front().empire;
+        if (remake && !seats.empty() && human_at_computer(session) != last) {
+            // Somebody else sits there, or a game was loaded: the last human is called first (#569).
+            leave_seat(session);
+            if (auto call = hand_over_screen(
+                    session, last, "It is your turn.", "Du bist am Zug.",
+                    [&session, last, name] { return follow_to(go_on_alone(session, last, name), true); })) {
+                return call;
+            }
+        }
+        return go_on_alone(session, last, name);
     }
     if (std::ranges::all_of(seats, &save::Seat::done)) {
         OPENMOO2_LOG_DEBUG("app", "hot seat: all {} humans are done, the turn runs", seats.size());
         return turn_screen(session, name);
     }
-    store_view(session);
-    seats_of(session).at_computer.reset();
-    show_view(session, {});
+    leave_seat(session);
     auto rows = seat_rows(session, seats);
     if (!rows) {
         return Unexpected<std::string>{rows.error()};
@@ -275,7 +386,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
 
 // "Give the computer to player N" in the middle of a turn (-1: back to the turn).
 std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::string_view english,
-                                             std::string_view german) {
+                                             std::string_view german, std::function<ui::Transition()> follow) {
     auto art = ui::load_multiplayer_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
@@ -287,7 +398,7 @@ std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::
     const save::Player& player = session.save->players[static_cast<std::size_t>(empire)];
     return std::make_unique<ui::HandOverScreen>(
         std::move(*art), player.leader, player.raw[kBannerByte],
-        render::utf8_to_font_text(session.language == Language::german ? german : english));
+        render::utf8_to_font_text(session.language == Language::german ? german : english), std::move(follow));
 }
 
 // The banners of the players whose turn is done, on the map.

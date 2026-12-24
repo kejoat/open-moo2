@@ -246,7 +246,7 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.message_log || !session.assets) {
         return ui::Transition::stay();
     }
-    if (human_empires(session) > 1 && !(session.seats && session.seats->at_computer)) {  // nobody sits at the computer
+    if (!human_at_computer(session)) {  // nobody sits at the computer
         session.run.note_english = "The message log needs a game with one human player.";
         session.run.note_german = "Das Meldungsprotokoll braucht ein Spiel mit einem menschlichen Spieler.";
         return ui::Transition::stay();

@@ -332,7 +332,10 @@ Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets) {
 Transition HandOverScreen::handle(const InputEvent& e) {
     const bool closes =
         e.type == InputEvent::Type::key_down || (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left);
-    return closes ? Transition::pop() : Transition::stay();
+    if (!closes) {
+        return Transition::stay();
+    }
+    return follow_ ? follow_() : Transition::pop();
 }
 
 void HandOverScreen::draw(Surface& surface) {

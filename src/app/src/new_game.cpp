@@ -419,6 +419,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
         return Unexpected<std::string>{art.error()};
     }
     session.in_game = false;
+    if (session.seats) {
+        session.seats->window_for = -1;  // the menu belongs to nobody
+    }
     auto menu = std::make_unique<ui::MainMenuScreen>(
         std::move(*art), [&options, &session](ui::MenuButton button) -> ui::Transition {
             OPENMOO2_LOG_DEBUG("app", "main menu: button {}", static_cast<int>(button));
