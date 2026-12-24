@@ -908,6 +908,7 @@ void TacticalBattle::end_held_effects(int i) {
 void TacticalBattle::retreat_ship(int i) {
     RecordTable& S = ships();
     i = s16(i);
+    const int side = S.u8(i, sf::owner);
     OPENMOO2_LOG_DEBUG("sim", "retreat: ship {} leaves the map", i);
     if (rules_effects()) {
         // the flight off the map: the ship turns towards its side's edge with the enemies' point defence firing
@@ -926,8 +927,11 @@ void TacticalBattle::retreat_ship(int i) {
             const int py = s16(S.u8(i, sf::grid_y) * 20 - s16(s_.view_y * 20));
             rotate(i, facing, px, py);
         }
-        if (options_.captured_retreat && S.u8(i, sf::retreating) != 1 && c_.is_dead(i) == 0) {  // taken on the way
-            OPENMOO2_LOG_DEBUG("sim", "retreat: ship {} was taken by side {} and stays", i, S.u8(i, sf::owner));
+        // Taken on the way, or blown up by its own device when it was taken. A missing order says neither: a ship that
+        // was only shot to a standstill has none any more, and leaves (#988).
+        if (options_.captured_retreat && (S.u8(i, sf::owner) != side || S.u8(i, sf::removed) != 0)) {
+            OPENMOO2_LOG_DEBUG("sim", "retreat: ship {} does not leave: side {}, removed {}", i, S.u8(i, sf::owner),
+                               S.u8(i, sf::removed));
             computer_plays_ = played;
             return;
         }
@@ -1303,6 +1307,11 @@ void TacticalBattle::turn_start(int i) {
             return;
         }
         retreat_ship(i);
+        // Taken and still here: with ship initiative it acts in this very turn, so it starts it like the others.
+        if (options_.captured_retreat && s_.initiative != 0 && S.u8(i, sf::removed) == 0 &&
+            S.u8(i, sf::retreating) == 0) {
+            turn_start(i);
+        }
     } else if (S.u8(i, sf::departed) == 1) {
         S.w16(i, sf::moves_left, 0);
         S.w8(i, sf::cloak_state, 2);
