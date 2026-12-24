@@ -675,9 +675,11 @@ TEST_CASE("new game: a random number of empires is a game like any other (#705)"
     fs::remove_all(folder);
 }
 
-// The computer players' first designs of an advanced start with Tactical Combat on: with fix.design.tech_of_player_zero
-// they look at their own technologies, not at the first player's. Without switches the Remake designs as Classic.
-TEST_CASE("new game: the first designs follow the repairs of the game (#976)", "[app][wide-game][data]") {
+// An advanced start of eight empires with Tactical Combat on. The computer players' first designs: with
+// fix.design.tech_of_player_zero they look at their own technologies, not at the first player's. The technologies all
+// begin with are chosen as a computer player would: with fix.research.ai_quirks by the repaired choice (#995). Without
+// switches the Remake starts as Classic.
+TEST_CASE("new game: the first designs follow the repairs of the game (#976, #995)", "[app][wide-game][data]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
     if (data.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
@@ -705,17 +707,31 @@ TEST_CASE("new game: the first designs follow the repairs of the game (#976)", "
         const auto& raw = game.players.at(empire).raw;
         return std::vector<std::uint8_t>(raw.begin() + 0x326, raw.begin() + 0x326 + 5 * sim::kDesignBytes);
     };
+    // What an empire knows: a byte for every technology.
+    const auto technologies = [](const save::SaveFile& game, std::size_t empire) {
+        const auto& raw = game.players.at(empire).raw;
+        return std::vector<std::uint8_t>(raw.begin() + 0x117, raw.begin() + 0x117 + sim::kResearchApps);
+    };
+    // Other designs draw other random numbers, so the empires after them can know other technologies: only those count
+    // that know the same and still design otherwise.
     int changed = 0;
+    int learned = 0;
     for (std::uint32_t seed = 976; seed < 980; ++seed) {
         CAPTURE(seed);
         const save::SaveFile plain = start(seed, kModern, {});
         const save::SaveFile fixed = start(seed, kModern, {"fix.design.tech_of_player_zero"});
         CHECK((app::replay_image(plain) == app::replay_image(start(seed, save::SidecarMode::classic, {}))));
         for (std::size_t empire = 1; empire < 8; ++empire) {
-            changed += designs(plain, empire) != designs(fixed, empire) ? 1 : 0;
+            const bool same_start = technologies(plain, empire) == technologies(fixed, empire);
+            changed += same_start && designs(plain, empire) != designs(fixed, empire) ? 1 : 0;
+        }
+        const save::SaveFile chosen = start(seed, kModern, {"fix.research.ai_quirks"});
+        for (std::size_t empire = 0; empire < 8; ++empire) {
+            learned += technologies(plain, empire) != technologies(chosen, empire) ? 1 : 0;
         }
     }
     CHECK(changed > 0);
+    CHECK(learned > 0);
     fs::remove_all(folder);
 }
 
