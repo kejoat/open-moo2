@@ -99,7 +99,7 @@ TEST_CASE("configuration file: bad lines are named with line, key and allowed va
     CHECK(has(p.warnings[1], "line 3: vsync = 'maybe'"));
     CHECK(has(p.warnings[4], "a whole number 1 to 20"));
     CHECK(has(p.warnings[5], "line 10: unknown setting 'foo'"));
-    CHECK(p.config == PlayerConfig{});
+    CHECK(p.config == silent_file_config());
 }
 
 TEST_CASE("configuration file: an update touches only the lines whose value changes", "[core][config]") {
@@ -130,12 +130,12 @@ TEST_CASE("configuration file: the order of the battle's windows", "[core][confi
     CHECK(some.warnings.empty());
     CHECK(some.settings.comforts.battle_window_order == BattleWindowOrder{2, 6, 0, 1, 3, 4, 5});
     CHECK(parse_comfort_settings(format_comfort_settings(some.settings)).settings == some.settings);
-    CHECK(parse_comfort_settings("battle_window_order =\n").settings == ComfortSettings{});
+    CHECK(parse_comfort_settings("battle_window_order =\n").settings == silent_file_config().comfort);
     for (const char* bad : {"crew, crew", "crew numbers", "sails", "crew,,numbers"}) {
         const ComfortParse p = parse_comfort_settings("battle_window_order = " + std::string{bad} + "\n");
         INFO(bad);
         CHECK(p.warnings.size() == 1);
-        CHECK(p.settings == ComfortSettings{});
+        CHECK(p.settings == silent_file_config().comfort);
     }
 }
 

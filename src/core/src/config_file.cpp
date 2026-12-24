@@ -546,8 +546,8 @@ void add_window_keys(std::vector<Key>& t) {
         choice_key("widescreen",
                    "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "
                    "rows where that is possible, fill = always the original's 480 rows, larger and a little softer, "
-                   "off = 640x480 with bars.",
-                   std::array<std::string_view, 3>{"off", "crisp", "fill"}, "fill",
+                   "off = 640x480 with bars. A file without this line means crisp.",
+                   std::array<std::string_view, 3>{"off", "crisp", "fill"}, "crisp",
                    [](auto& c) -> auto& { return c.comfort.widescreen; }));
     t.push_back(
         flag_key("video_letterbox",
@@ -1182,8 +1182,14 @@ std::optional<std::string> config_text(std::string_view bytes) {
     return text;
 }
 
+PlayerConfig silent_file_config() {
+    PlayerConfig config;
+    config.comfort.widescreen = Widescreen::crisp;
+    return config;
+}
+
 ConfigParse parse_config(std::string_view text) {
-    ConfigParse result;
+    ConfigParse result{.config = silent_file_config()};
     int line_no = 0;
     for (const Line& line : split_lines(text).lines) {
         ++line_no;

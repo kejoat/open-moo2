@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/core/config_file.hpp"
+
 using namespace openmoo2;
 
 TEST_CASE("comfort settings: defaults are the original's behaviour", "[core][settings]") {
@@ -258,7 +260,7 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     CHECK(classic.overlays == OverlaySettings{});
     const ComfortParse bad = parse_comfort_settings("autosave_slots = 11\nquick_save = perhaps\n");
     CHECK(bad.warnings.size() == 2);
-    CHECK(bad.settings == default_comfort_settings());
+    CHECK(bad.settings == silent_file_config().comfort);
 }
 
 TEST_CASE("comfort settings: tax rate, settlers and chance are on at first and never in Classic (#701, #702, #703)",
@@ -278,7 +280,7 @@ TEST_CASE("comfort settings: tax rate, settlers and chance are on at first and n
 }
 
 TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)", "[core][settings]") {
-    CHECK(default_comfort_settings().widescreen == Widescreen::crisp);
+    CHECK(default_comfort_settings().widescreen == Widescreen::fill);  // a new player (#1055)
     for (const Widescreen w : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {
         ComfortSettings s;
         s.widescreen = w;
@@ -291,6 +293,17 @@ TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)
     const ComfortParse bad = parse_comfort_settings("widescreen = yes\n");
     CHECK(bad.warnings.size() == 1);
     CHECK(bad.settings.widescreen == Widescreen::crisp);
+}
+
+TEST_CASE("comfort settings: a file that does not name widescreen keeps the preset of before (#1055)",
+          "[core][settings]") {
+    CHECK(parse_comfort_settings("").settings.widescreen == Widescreen::crisp);
+    CHECK(parse_comfort_settings("music_volume = 30\n").settings.widescreen == Widescreen::crisp);
+    CHECK(parse_comfort_settings("widescreen = fill\n").settings.widescreen == Widescreen::fill);
+    ComfortSettings only = silent_file_config().comfort;  // the only difference to a new player
+    only.widescreen = Widescreen::fill;
+    CHECK(only == default_comfort_settings());
+    CHECK(silent_file_config().program == ProgramSettings{});
 }
 
 TEST_CASE("comfort settings: the old monitor look is off, round-trips and stays in Classic (#307)",
