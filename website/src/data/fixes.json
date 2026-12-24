@@ -1164,7 +1164,7 @@
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "R111, R112, R113"
+				"ref": "R111"
 			},
 			"issue": 768,
 			"commit": null,
@@ -1416,6 +1416,54 @@
 					"event": "built",
 					"issue": 784,
 					"commit": null
+				}
+			]
+		},
+		{
+			"id": "none.colony.settlers_over_limit",
+			"state": "open",
+			"group": "colonies",
+			"title": {
+				"en": "Settlers in a full colony",
+				"de": "Siedler in einer vollen Kolonie"
+			},
+			"sees": {
+				"en": "Settlers of another race get into a colony that is full already, so more people live there than the highest number shown.",
+				"de": "Siedler einer anderen Rasse kommen in eine Kolonie, die schon voll ist, sodass dort mehr Bewohner leben als die gezeigte Höchstzahl."
+			},
+			"when": {
+				"en": "It would need a full colony of a race that also lives below the ground and settlers of a race with a lower limit. No game is known in which it happened.",
+				"de": "Nötig wären eine volle Kolonie einer Rasse, die auch unter der Erde lebt, und Siedler einer Rasse mit niedrigerer Grenze. Es ist kein Spiel bekannt, in dem es geschah."
+			},
+			"right": {
+				"en": "Nobody should get in beyond the highest number.",
+				"de": "Über die Höchstzahl hinaus sollte niemand hineinkommen."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "The routine of the original does it when it is given such a colony, but in 39007 colonies of recorded games none was above its limit. No switch until a game shows it.",
+				"de": "Die Routine des Originals tut es, wenn man ihr eine solche Kolonie gibt, aber von 39007 Kolonien aufgezeichneter Spiele lag keine über ihrer Grenze. Kein Schalter, bis ein Spiel es zeigt."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R116",
+				"note": {
+					"en": "Seen in the original's own routine with a state set by hand; not in a game.",
+					"de": "In der eigenen Routine des Originals mit einem von Hand gesetzten Zustand gesehen; in keinem Spiel."
+				}
+			},
+			"issue": 772,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 772
 				}
 			]
 		},
@@ -2145,6 +2193,54 @@
 					"event": "built",
 					"issue": 767,
 					"commit": null
+				}
+			]
+		},
+		{
+			"id": "none.fleets.scrap_refund_cut",
+			"state": "open",
+			"group": "fleets",
+			"title": {
+				"en": "Money for a very large scrapped fleet",
+				"de": "Geld für eine sehr große verschrottete Flotte"
+			},
+			"sees": {
+				"en": "You scrap a very large fleet at once and get no money, or far too little.",
+				"de": "Du verschrottest eine sehr große Flotte auf einmal und bekommst kein Geld oder viel zu wenig."
+			},
+			"when": {
+				"en": "It would need ships worth more than 131000 production at one star. The richest fleet at one star in 2412 recorded saves would bring 3604 BC; the fault begins above 32767.",
+				"de": "Nötig wären Schiffe für mehr als 131000 Produktion an einem Stern. Die teuerste Flotte an einem Stern in 2412 aufgezeichneten Spielständen brächte 3604 BC; der Fehler beginnt über 32767."
+			},
+			"right": {
+				"en": "A quarter of the price of every ship.",
+				"de": "Ein Viertel des Preises jedes Schiffs."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "The routine of the original cuts the sum off when it is given such a fleet, but no game seen comes near it. No switch until a game shows it.",
+				"de": "Die Routine des Originals schneidet die Summe ab, wenn man ihr eine solche Flotte gibt, aber kein gesehenes Spiel kommt in die Nähe. Kein Schalter, bis ein Spiel es zeigt."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R131",
+				"note": {
+					"en": "Seen in the original's own routine with a state set by hand; not in a game.",
+					"de": "In der eigenen Routine des Originals mit einem von Hand gesetzten Zustand gesehen; in keinem Spiel."
+				}
+			},
+			"issue": 785,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 785
 				}
 			]
 		},
