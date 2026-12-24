@@ -35,8 +35,6 @@ void print_centered(Surface& surface, const render::FontSet& fonts, const render
 void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& sprite, render::Point at);
 void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx,
                 bool visible = false);
-// The name and value of a skill as the panel prints them.
-std::string skill_value_text(std::int32_t format, std::int32_t value);
 
 // The lines of what a leader brings along (#704, leader_gifts.cpp), `at` = the corner of the first one.
 void draw_gifts(Surface& surface, const render::FontSet& fonts, const GiftPlaces& places, render::Point at,

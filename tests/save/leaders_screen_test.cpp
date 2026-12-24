@@ -9,6 +9,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -134,6 +135,22 @@ TEST_CASE("leaders rules: the skill table has 54 rows with the documented first 
         last_format = std::max(last_format, row[5]);
     }
     CHECK(last_format == 6);
+}
+
+TEST_CASE("leaders: two common skills are printed without a percent sign, the table keeps its format (#1012)",
+          "[ui][leaders]") {
+    const Rules rules = classic_rules();
+    // A recording plays only with the same rules number, so the exception must not stand in the table.
+    for (const std::size_t skill : {4, 5}) {
+        CHECK(rules.leaders.skills[skill][5] == 2);
+        CHECK(ui::leader_skill_value(rules.leaders, skill, 20) == "+20");
+    }
+    for (const std::size_t skill : {44, 45, 48, 49, 50, 51}) {
+        CHECK(rules.leaders.skills[skill][5] == 2);
+        CHECK(ui::leader_skill_value(rules.leaders, skill, 20) == "+20%");
+    }
+    CHECK(ui::leader_skill_value(rules.leaders, 0, 4) == "4%");
+    CHECK(ui::leader_skill_value(rules.leaders, 2, 4) == "+4");
 }
 
 TEST_CASE("leaders screen view: the first four hired or offered leaders of each kind, in record order",

@@ -393,7 +393,7 @@ void draw_card(Surface& surface, const LeadersArt& art, const sim::LeadersView& 
             break;  // more skills than any leader has
         }
         draw_sprite(surface, art.skill_icons[std::min<std::size_t>(skill.skill / 2, 26)], {box.x + kMargin, y - 4});
-        const std::string value = skill_value_text(entry[5], skill.value);
+        const std::string value = leader_skill_value(art.rules, skill.skill, skill.value);
         print_right(surface, fonts, make_style(3, kNormal, 1, 4), box.x + box.w - kMargin - 2, y, value);
         print_fitted(surface, fonts, kNormal, 3, {box.x + kNames, y}, width - width_of(fonts, 3, value) - 4,
                      art.texts.e_string(static_cast<std::size_t>(entry[4])));

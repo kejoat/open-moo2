@@ -75,26 +75,6 @@ void draw_sprite(Surface& surface, const std::shared_ptr<const render::Sprite>& 
     }
 }
 
-// The value of a skill line in the format of its table row (docs/re/leaders-screen.md "Skill lines").
-std::string skill_value_text(std::int32_t format, std::int32_t value) {
-    switch (format) {
-        case 0:
-            return std::format("{}%", value);
-        case 1:
-            return std::format("+{}", value);
-        case 2:
-            return std::format("+{}%", value);
-        case 3:
-            return std::format("-{}%", value);
-        case 4:
-            return std::format("-{}BC", value);
-        case 5:
-            return "+10BC";
-        default:
-            return "+15BC";
-    }
-}
-
 // The scroll thumb of the ship grid (the bar picture's own thumb fills the track while three rows are enough): the same
 // colour steps as the fleets screen's. The track's picture is drawn over it and leaves nothing of it to see: the
 // original's fault. `visible` draws it in the track's channel afterwards, in the fleets screen's blue.
@@ -355,25 +335,38 @@ std::string leader_full_name(const LeadersTexts& texts, const sim::LeaderRow& ro
     return row.title.empty() ? name : name + texts.h_string(kHTitleJoiner) + row.title;
 }
 
+std::string leader_skill_value(const sim::LeaderRules& rules, std::size_t skill, std::int32_t value) {
+    const bool lone_sign = skill == 4 || skill == 5;  // the original's fault, see the header
+    switch (rules.skills[skill][5]) {
+        case 0:
+            return std::format("{}%", value);
+        case 1:
+            return std::format("+{}", value);
+        case 2:
+            return std::format("+{}{}", value, lone_sign ? "" : "%");
+        case 3:
+            return std::format("-{}%", value);
+        case 4:
+            return std::format("-{}BC", value);
+        case 5:
+            return "+10BC";
+        default:
+            return "+15BC";
+    }
+}
+
 void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, const LeadersTexts& texts,
                              const sim::LeaderRules& rules,
                              const std::array<std::shared_ptr<const render::Sprite>, 27>& icons,
                              const std::vector<sim::LeaderSkillLine>& skills, render::Point at, std::int32_t width,
-                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours, bool without_percent,
-                             std::int32_t pitch) {
+                             const std::array<std::uint8_t, formats::kFontColourSlots>& colours, std::int32_t pitch) {
     const render::TextStyle style = make_style(3, colours, 1, 4);
     std::int32_t line = at.y;
     for (const sim::LeaderSkillLine& skill : skills) {
         const auto& entry = rules.skills[skill.skill];
         draw_sprite(surface, icons[std::min<std::size_t>(skill.skill / 2, 26)], {at.x + 2, line - 4});
         print(surface, fonts, style, at.x + 2 + 22, line, texts.e_string(static_cast<std::size_t>(entry[4])) + " ");
-        std::string value = skill_value_text(entry[5], skill.value);
-        // The notice card (a leader's new level, a leader found at a star) prints a skill of the colony leaders'
-        // special kind (table column 0 = 2) with its percent sign and every other without it (three captures, #269).
-        if (without_percent && entry[0] != 2 && !value.empty() && value.back() == '%') {
-            value.pop_back();
-        }
-        print_right(surface, fonts, style, at.x + width - 3, line, value);
+        print_right(surface, fonts, style, at.x + width - 3, line, leader_skill_value(rules, skill.skill, skill.value));
         line += pitch;
     }
 }
