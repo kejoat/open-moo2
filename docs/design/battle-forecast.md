@@ -1,16 +1,32 @@
-# Battle forecast before an attack (#303)
+# Battle forecast before an attack (#303, #888)
 
-Status 2026-12-22. A comfort of the Remake (switch `battle_forecast`, **off** by default, forced off in Classic). It
+Status 2026-12-25. A comfort of the Remake (switch `battle_forecast`, **off** by default, forced off in Classic). It
 reads only: no rule, no draw of the game's generator and nothing in a save changes.
 
 ## Use
 
 - **The window that asks whom to attack** shows a strip below it: one line for every side that can be attacked at this
-  star, with "good chances", "an even fight", "poor chances" or "unknown".
-- **The fleet panel** shows the same for the marked ships while the pointer is on a star where the player sees monsters
-  or a fleet of an empire he is at war with.
+  star, with "good chances", "an even fight", "poor chances" or "unknown". A side with several colonies there gets a line
+  for each, because each has its own defences. The pointer on the strip shows what was counted.
+- **The fleet panel** shows the same for the marked ships while the pointer is on a star where the player sees monsters,
+  or a fleet or a colony of an empire he is at war with.
 
 The words come from 48 automatic battles: "good" from 4 of 5 won, "poor" up to 1 of 5, else "even".
+
+## What the player can know
+
+The forecast uses what the original's star system window shows, and nothing else (`docs/re/star-system-popup.md`):
+
+| Thing | Known when | Else |
+|---|---|---|
+| a colony, its owner and its people | the star is explored | the colony is not mentioned |
+| the base in orbit; missiles, beams, fighters and the great beam on the ground | an own colony or a visible own fleet is at the star, or the player sees everything (`sim::sees_buildings`, the window uses the same function) | "defences unknown" |
+| the minefield | the star is explored: the window shows it with its owners | "system unexplored" |
+| planet shield, troops, other buildings | never | not counted; the pointer's box says that shields are not |
+
+In the attack window the own fleet is at the star, so the defences are always known there. The game keeps no memory of an
+earlier visit, so there is no "seen in turn ..."; spies and scanners show no buildings. With several people at one
+computer only the sight of the one who plays counts. Ships the map hides stay hidden here, too.
 
 ## What goes in
 
@@ -18,18 +34,32 @@ The words come from 48 automatic battles: "good" from 4 of 5 won, "poor" up to 1
 |---|---|
 | own | the armed ships as they are (officer, damage, special devices) |
 | another empire | only owner and hull class of the ships seen. The automatic battle arms every ship with its owner's best equipment, which the race report shows; officers, special devices and damage are left out |
+| its colony | owner, number of people and the seven defence buildings of the table above; everything else is zero. Base and ground weapons get the owner's best equipment, as in the automatic battle |
+| its minefield | as the campaign does it: before the first round, each ship by the chance of its hull class |
 | monsters, invaders | as they stand, without officer and damage; the strip's last line says so and speaks of the best equipment only for empires (#374) |
 
-"Unknown" when the player sees no ship of that side or has not met the empire. Defences of a planet and the minefield of
-its system are not counted and the line says so. The estimate is for the **automatic** battle; a battle fought by hand can end differently, and the
-strip says "rough estimate".
+"Unknown" when the player sees neither ship nor colony of that side or has not met the empire. The estimate is for the
+**automatic** battle; a battle fought by hand can end differently, and the strip says "rough estimate".
+
+## Words
+
+| | English | German |
+|---|---|---|
+| defences not seen | good chances, defences unknown | gute Chancen, Abwehr unbekannt |
+| only a colony, defences not seen | defences unknown | Abwehr unbekannt |
+| star not explored | good chances, system unexplored | gute Chancen, System nicht erkundet |
+| mines | Mines: 1 to 2 of 6 ships lost | Minen: 1 bis 2 von 6 Schiffen verloren |
+| mines, hardly a loss | Mines: probably no ship lost | Minen: wohl kein Schiff verloren |
+| pointer's box | 3 ships; small base in orbit, missiles on the ground; mines | 3 Schiffe; kleine Basis im Orbit, Raketen am Boden; Minen |
+| its last line | A planet shield cannot be seen and is not counted. | Ein Planetenschild ist nicht zu sehen und nicht mitgerechnet. |
+
+The range of the mines leaves out the best and the worst tenth of the 48 runs.
 
 ## How
 
-`sim::forecast_battle` copies the campaign tables for every run, reduces the other empire's ship records to what is
-known and calls the campaign's automatic battle on the copy with a generator of its own with fixed seeds, so the same
-sides give the same words. One estimate of up to eight ships took at most 17 ms on the owner's PC (40 pairs from real
-saves).
+`sim::forecast_battle` copies the campaign tables for every run, reduces the other empire's ships and its colony to what
+is known and calls the campaign's automatic battle on the copy with a generator of its own with fixed seeds, so the same
+sides give the same words. The campaign's battle tells how many ships the minefield took (`CampaignCombatEnv::minefield`).
 
 | What | Where |
 |---|---|
@@ -37,5 +67,8 @@ saves).
 | the sides from the player's sight, the words | `app/forecast.*` |
 | strips | `app/panel_extras.cpp`, `ui::TargetDialog::set_footer` |
 
-Tests: `tests/sim/battle_forecast_test.cpp`; `tests/app/forecast_test.cpp` (real saves: needs `MOO2_LBX_DIR` and
-`OPENMOO2_SCOUT_SAVES`) checks that the tables and the generator are unchanged.
+The comparison with the real battles is still to come.
+
+Tests: `tests/sim/battle_forecast_test.cpp` (what is not known changes nothing); `tests/app/forecast_test.cpp` (the same
+for the lines on the screen; with real saves, needs `MOO2_LBX_DIR` and `OPENMOO2_SCOUT_SAVES`, that the tables and the
+generator are unchanged).

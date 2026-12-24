@@ -122,14 +122,22 @@ struct TargetPick {
     int value = 0;           // planet: its orbit 0..4; fleet: its owner 0..14
 };
 
+// Remake comforts: something of our own under the window (the battle forecast, #303).
+struct TargetFooter {
+    std::function<void(Surface&)> draw{};
+    std::shared_ptr<const render::Rect> place{};  // where it was drawn last
+    std::string tip{};                            // the tooltip there, "" none
+};
+
 // The box that asks which ship or colony of the other side to attack.
 class TargetDialog final : public Screen {
 public:
     // Returns what follows: the dialog closes (pop), or a notice opens over it and it stays.
     using Pick = std::function<Transition(const TargetPick&)>;
     TargetDialog(std::shared_ptr<const StarSystemPopupArt> art, Pick pick);
-    // Remake comforts: something of our own under the window (the battle forecast, #303).
-    void set_footer(std::function<void(Surface&)> footer) { footer_ = std::move(footer); }
+    void set_footer(TargetFooter footer) { footer_ = std::move(footer); }
+    // The tooltip of the footer at a point of the screen, "" elsewhere.
+    [[nodiscard]] std::string tooltip(render::Point at) const;
 
     [[nodiscard]] std::string_view name() const noexcept override { return "battle-target"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -144,7 +152,7 @@ public:
 private:
     std::shared_ptr<const StarSystemPopupArt> art_;
     Pick pick_;
-    std::function<void(Surface&)> footer_{};
+    TargetFooter footer_{};
     PassClock passes_{};
     PopupHover hover_{};
 };
