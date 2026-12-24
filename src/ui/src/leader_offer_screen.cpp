@@ -188,8 +188,7 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
     const auto skills = static_cast<std::int32_t>(row.skills.size());
     const GiftPlaces places = place_gifts(*art.fonts, brings, width - 6, kTextBox.y - kSkillsAt.y - 3, skills);
     draw_leader_skill_lines(surface, *art.fonts, art.texts, art.rules, art.skill_icons, row.skills,
-                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, width, kLeaderTextNormal, false,
-                            places.skill_pitch);
+                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, width, kLeaderTextNormal, places.skill_pitch);
     leaders_parts::draw_gifts(surface, *art.fonts, places,
                               {at.x + kSkillsAt.x + 3, at.y + kSkillsAt.y + skills * places.skill_pitch},
                               kLeaderTextNormal);
@@ -233,8 +232,7 @@ void draw_leader_card(Surface& surface, const LeaderOfferArt& art, const sim::Le
         surface.draw(*art.portrait, {at.x + kPortraitAt.x, at.y + kPortraitAt.y});
     }
     draw_leader_skill_lines(surface, *art.fonts, art.texts, art.rules, art.skill_icons, row.skills,
-                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, kSkillsWidthAfterTurn, kLeaderTextNormal,
-                            true);  // no % sign except for the special colony skills (captures)
+                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, kSkillsWidthAfterTurn, kLeaderTextNormal);
     const auto box = [&](render::Rect r) { return render::Rect{at.x + r.x, at.y + r.y, r.w, r.h}; };
     draw_centred(surface, *art.fonts, text, box(kTextBox));
     draw_centred(surface, *art.fonts, title, box(kTitleBox));

@@ -395,9 +395,8 @@ screen is not shown a second time in a row (as with the empty queues of check 13
 leader of status 5 (waiting) at the star joins (employer = the player, no place, status 0; the star's special byte is cleared) when the report opens and the box
 tells it ("you find X, who joins you ...", E 0x248), or, when the empire already has the most leaders of that kind (four ship officers in the case captured), he stays
 and the box says there is no room (E 0x249). Two cases of the reference suite (`pending-269c.txt` of `ui-turn-windows`) equal the captures but for the pointer
-and the three known pixels. The card prints the skill values **without a percent sign except for the colony leaders' special skills** (rows of kind 2 in the skill
-table: "+15%" for one, "+30" for the diplomat): three captures (two earlier, this one) agree; *hypothesis* beyond them (no capture of a ship officer with a
-percent row, or of the other kind-2 rows). The first version stripped every percent sign.
+and the three known pixels. The card prints the skill values as every other screen does: the two common skills without a
+percent sign ("+30" in one capture) are so by their format ([`leaders-screen.md`](leaders-screen.md) "Skill lines").
 
 **Harness artefact, not a game rule:** the first window that opens right after a game is loaded is closed at once by the click that pressed LOAD (the window's
 loop treats the leftover click as its own). That is why the original "showed no window for a spy record but marked it as read" (the first record of the crafted
