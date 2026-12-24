@@ -667,10 +667,6 @@ constexpr std::size_t kPlayersString = 421;
 constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextY{214, 214, 214, 359, 359};
 // Centre of each value plate (the plates are 101 pixels wide, x 119..219 / 275..375 / 431..531).
 constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextCentre{169, 325, 481, 169, 325};
-// Remake: the sentence about the number of empires stands on the free plate between the two buttons.
-constexpr render::Rect kNoteBox{216, 383, 211, 32};
-constexpr std::int32_t kNoteMargin = 5;
-constexpr std::int32_t kNotePitch = 13;
 
 }  // namespace
 
@@ -691,7 +687,8 @@ std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKi
         case sim::OptionKind::galaxy_age:
             return text(kAgeStrings[s.galaxy_age % kAgeStrings.size()]);
         case sim::OptionKind::players:
-            return s.random_players ? std::format("? {}", text(kPlayersString))
+            // A random number shows its limits (#705, S95).
+            return s.random_players ? std::format("{}-{} {}", sim::kMinPlayers, s.players, text(kPlayersString))
                                     : std::format("{} {}", s.players, text(kPlayersString));
         case sim::OptionKind::tech_level:
             return text(kTechStrings[s.tech_level % kTechStrings.size()]);
@@ -762,30 +759,6 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
     return std::shared_ptr<const NewGameOptionsArt>{std::move(art)};
 }
 
-// Remake: the sentence about the number of empires, on a dark field like the plates of the values, in the green of the
-// longer texts of these screens.
-static void draw_options_note(Surface& surface, const render::FontSet& fonts, std::string_view note) {
-    const ColourFinder finder(surface.palette());
-    render::Framebuffer8& fb = surface.pixels();
-    fb.fill_rect(kNoteBox, finder.closest({14, 15, 14}));
-    fb.fill_rect({kNoteBox.x + 1, kNoteBox.y + 1, kNoteBox.w - 2, kNoteBox.h - 2}, finder.closest({3, 4, 3}));
-    render::TextStyle style;
-    style.font = 2;
-    style.colours = {120, 124, 124, 124, 124, 124, 124, 124};
-    style.hspace = fonts.faces[style.font].hspace;  // the line breaking has to count it too
-    const auto lines = wrap_text(fonts, style, render::utf8_to_font_text(note), kNoteBox.w - 2 * kNoteMargin);
-    std::int32_t y = kNoteBox.y + (kNoteBox.h - static_cast<std::int32_t>(lines.size()) * kNotePitch) / 2 + 1;
-    for (const WrappedLine& line : lines) {
-        std::string text;
-        for (const std::string& word : line.words) {
-            text += (text.empty() ? "" : " ") + word;
-        }
-        const std::int32_t width = render::text_width(fonts, style, text);
-        render::draw_text(fb, fonts, style, {kNoteBox.x + (kNoteBox.w - width) / 2, y}, text, nullptr);
-        y += kNotePitch;
-    }
-}
-
 void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state,
                            const FrameSides* sides) {
     const sim::NewGameSettings& s = state.settings;
@@ -837,9 +810,6 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
         render::draw_text(surface.pixels(), *art.fonts, style, {kOptionTextCentre[k] - width / 2, kOptionTextY[k]},
                           text, nullptr);
     }
-    if (!state.note.empty()) {
-        draw_options_note(surface, *art.fonts, state.note);
-    }
 }
 
 NewGameOptionsScreen::NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept)
@@ -876,7 +846,6 @@ void NewGameOptionsScreen::settle_empires() {
     room_->fit(state_.settings.galaxy_size, galaxy_);
     state_.settings.players = room_->players();
     state_.settings.random_players = room_->random;
-    state_.note = empire_note(*room_, language_);
 }
 
 void NewGameOptionsScreen::look_again() {
@@ -892,7 +861,15 @@ void NewGameOptionsScreen::look_again() {
 }
 
 std::string NewGameOptionsScreen::tooltip(render::Point at) const {
-    return room_ && kPlayersArea.contains(at) ? empire_tooltip(*room_, language_) : std::string{};
+    if (!room_) {
+        return {};
+    }
+    // A smaller galaxy lowers the number by itself: told where the player clicked, too.
+    constexpr auto kSize = static_cast<std::size_t>(sim::OptionKind::galaxy_size);
+    if (room_->lowered() && (kOptionPictureField[kSize].contains(at) || kOptionPlateField[kSize].contains(at))) {
+        return empire_note(*room_, language_);
+    }
+    return kPlayersArea.contains(at) ? empire_tooltip(*room_, language_) : std::string{};
 }
 
 // The original's areas; the Remake explains the number of empires itself.
@@ -935,7 +912,7 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
         }
         if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right && art_->help) {
             return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{kEmpireTitle.in(language_)},
-                                                                    std::string{kEmpireHelp.in(language_)}));
+                                                                    empire_help(*room_, language_)));
         }
     }
     if (e.button != MouseButton::left || e.type != InputEvent::Type::mouse_down) {
