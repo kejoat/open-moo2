@@ -4690,6 +4690,1026 @@
 					"issue": 166
 				}
 			]
+		},
+		{
+			"id": "fix.combat.sphere_reach",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Aim and blast of sphere weapons",
+				"de": "Zielen und Wirkung der Kugelwaffen"
+			},
+			"sees": {
+				"en": "A weapon that strikes all round a ship hits ships it could not be aimed at, or is fired at a large ship and does nothing.",
+				"de": "Eine Waffe, die rund um ein Schiff wirkt, trifft Schiffe, auf die sie nicht gerichtet werden konnte, oder wird auf ein großes Schiff abgefeuert und bewirkt nichts."
+			},
+			"when": {
+				"en": "When the target is at the edge of the weapon's reach.",
+				"de": "Wenn das Ziel am Rand der Reichweite steht."
+			},
+			"right": {
+				"en": "What can be aimed at is what is hit: one limit for both.",
+				"de": "Worauf man zielen kann, das wird auch getroffen: eine Grenze für beides."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Aiming asks whether the blast reaches the ship. The blast stays as it is, and the computer follows the same rule.",
+				"de": "Beim Zielen zählt, ob die Wirkung das Schiff erreicht. Die Wirkung bleibt gleich, und der Computer folgt derselben Regel."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M54"
+			},
+			"issue": 720,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 720
+				}
+			]
+		},
+		{
+			"id": "fix.combat.planet_range",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Same distance to a planet on all sides",
+				"de": "Gleiche Entfernung zum Planeten von allen Seiten"
+			},
+			"sees": {
+				"en": "Bombs reach a larger planet from the left and from above, but not from the right or from below, not even from the next square.",
+				"de": "Bomben erreichen einen größeren Planeten von links und oben, aber nicht von rechts oder unten, nicht einmal vom Nachbarfeld aus."
+			},
+			"when": {
+				"en": "In every battle at a colony whose planet is larger than the smallest ones.",
+				"de": "In jedem Kampf an einer Kolonie, deren Planet größer als die kleinsten ist."
+			},
+			"right": {
+				"en": "The same distance counts on every side.",
+				"de": "Auf jeder Seite zählt dieselbe Entfernung."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The distance is measured to the planet's nearest square, for the attacker and for the planet.",
+				"de": "Die Entfernung wird zum nächsten Feld des Planeten gemessen, für den Angreifer und für den Planeten."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M55"
+			},
+			"issue": 721,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 721
+				}
+			]
+		},
+		{
+			"id": "fix.combat.jump_reach",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Jump reaches 20 squares",
+				"de": "Sprung reicht 20 Felder"
+			},
+			"sees": {
+				"en": "A fast ship jumps farther than a slow one.",
+				"de": "Ein schnelles Schiff springt weiter als ein langsames."
+			},
+			"when": {
+				"en": "When a ship with the jump device can move more than 20 squares in a turn.",
+				"de": "Wenn ein Schiff mit dem Sprunggerät mehr als 20 Felder je Zug schafft."
+			},
+			"right": {
+				"en": "20 squares for every ship; the game's help says so.",
+				"de": "20 Felder für jedes Schiff; so steht es in der Hilfe des Spiels."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "A jump goes 20 squares at most. Farther away the ship flies, if it can.",
+				"de": "Ein Sprung geht höchstens 20 Felder weit. Weiter weg fliegt das Schiff, wenn es kann."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M56"
+			},
+			"issue": 722,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 722
+				}
+			]
+		},
+		{
+			"id": "fix.combat.jump_breaks_beam",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "A jump ends a holding beam",
+				"de": "Ein Sprung beendet den Haltestrahl"
+			},
+			"sees": {
+				"en": "A ship jumps far away and is still held by the beam.",
+				"de": "Ein Schiff springt weit weg und wird vom Strahl weiter gehalten."
+			},
+			"when": {
+				"en": "When the held ship or the one that holds it jumps out of the beam's reach.",
+				"de": "Wenn das gehaltene oder das haltende Schiff aus der Reichweite des Strahls springt."
+			},
+			"right": {
+				"en": "The beam lets go, as it does when one of the two flies away.",
+				"de": "Der Strahl lässt los, wie wenn eines der beiden wegfliegt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "After a jump the same limit counts as after a flight.",
+				"de": "Nach einem Sprung gilt dieselbe Grenze wie nach einem Flug."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M57"
+			},
+			"issue": 723,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 723
+				}
+			]
+		},
+		{
+			"id": "fix.combat.battle_signs",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Signs in battle tell the truth",
+				"de": "Anzeigen im Kampf stimmen"
+			},
+			"sees": {
+				"en": "The battle screen shows or plays what is not true: the word for a ship that cannot move, the colour of an empty weapon, the direction of missiles, the cry of a leader.",
+				"de": "Der Kampfbildschirm zeigt oder spielt, was nicht stimmt: das Wort für ein unbewegliches Schiff, die Farbe einer leeren Waffe, die Richtung von Raketen, den Schrei eines Offiziers."
+			},
+			"when": {
+				"en": "After a holding beam lets go or a black hole opens; when an empty weapon is switched off; after a target has jumped; when a ship without a leader explodes.",
+				"de": "Wenn ein Haltestrahl loslässt oder ein Schwarzes Loch entsteht; wenn eine leere Waffe abgeschaltet wird; nach dem Sprung eines Ziels; wenn ein Schiff ohne Offizier explodiert."
+			},
+			"right": {
+				"en": "A sign should say what is so. The program itself decides by the real speed when a ship is boarded.",
+				"de": "Eine Anzeige soll sagen, was ist. Das Programm selbst entscheidet beim Entern nach der wirklichen Geschwindigkeit."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "All four signs fit what happens. One switch, because nobody would want one without the others.",
+				"de": "Alle vier Anzeigen stimmen. Ein Schalter, weil niemand die eine ohne die anderen wollte."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M58, M70, M71, M73"
+			},
+			"issue": 724,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 735
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 736
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 738
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 724
+				}
+			]
+		},
+		{
+			"id": "fix.combat.black_hole_retreat",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "No retreat out of a black hole",
+				"de": "Kein Rückzug aus einem Schwarzen Loch"
+			},
+			"sees": {
+				"en": "A ship in an artificial black hole leaves the battle.",
+				"de": "Ein Schiff in einem künstlichen Schwarzen Loch verlässt den Kampf."
+			},
+			"when": {
+				"en": "Rarely: a ship of the defender had its order before, and the attacker has no loaded ordinary beam weapon left.",
+				"de": "Selten: Ein Schiff des Verteidigers hatte den Befehl vorher, und der Angreifer hat keine geladene gewöhnliche Strahlenwaffe mehr."
+			},
+			"right": {
+				"en": "A ship in a black hole cannot move; the game's help says so.",
+				"de": "Ein Schiff in einem Schwarzen Loch kann sich nicht bewegen; so steht es in der Hilfe des Spiels."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "A ship that cannot move at the start of its turn stays, and its order is gone.",
+				"de": "Ein Schiff, das sich zu Beginn seines Zuges nicht bewegen kann, bleibt, und sein Befehl ist hinfällig."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M59"
+			},
+			"issue": 725,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 725
+				}
+			]
+		},
+		{
+			"id": "fix.combat.captured_retreat",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "A captured ship does not retreat",
+				"de": "Ein gekapertes Schiff zieht sich nicht zurück"
+			},
+			"sees": {
+				"en": "A ship that was just captured leaves the battle.",
+				"de": "Ein gerade erobertes Schiff verlässt den Kampf."
+			},
+			"when": {
+				"en": "When boarding shuttles reach it while it turns to leave.",
+				"de": "Wenn Shuttles mit Entermannschaften es erreichen, während es sich zum Rückzug dreht."
+			},
+			"right": {
+				"en": "It stays with its new owner, as when it is taken a moment earlier.",
+				"de": "Es bleibt bei seinem neuen Besitzer, wie wenn es einen Augenblick früher erobert wird."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The retreat ends when the ship is taken.",
+				"de": "Der Rückzug endet, wenn das Schiff erobert wird."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M60"
+			},
+			"issue": 726,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 726
+				}
+			]
+		},
+		{
+			"id": "fix.combat.system_exact_damage",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Devices break at their last point",
+				"de": "Geräte gehen beim letzten Punkt kaputt"
+			},
+			"sees": {
+				"en": "A device of a ship can no longer be destroyed.",
+				"de": "Ein Gerät eines Schiffs lässt sich nicht mehr zerstören."
+			},
+			"when": {
+				"en": "When a hit takes exactly its last points.",
+				"de": "Wenn ein Treffer genau seine letzten Punkte nimmt."
+			},
+			"right": {
+				"en": "No points left means destroyed.",
+				"de": "Keine Punkte übrig heißt zerstört."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The device breaks when its last point is gone.",
+				"de": "Das Gerät geht kaputt, wenn sein letzter Punkt weg ist."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M62"
+			},
+			"issue": 727,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 727
+				}
+			]
+		},
+		{
+			"id": "fix.combat.raid_last_system",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Raids reach the last system",
+				"de": "Überfälle erreichen das letzte System"
+			},
+			"sees": {
+				"en": "Raiders come back without having done anything.",
+				"de": "Ein Überfall endet, ohne etwas bewirkt zu haben."
+			},
+			"when": {
+				"en": "When only one system of the raided ship still works.",
+				"de": "Wenn nur noch ein System des überfallenen Schiffs arbeitet."
+			},
+			"right": {
+				"en": "The last system can be hit like every other.",
+				"de": "Das letzte System kann getroffen werden wie jedes andere."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The last system has a chance to be picked. With several systems nothing changes.",
+				"de": "Das letzte System hat eine Chance, ausgewählt zu werden. Bei mehreren Systemen ändert sich nichts."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M63"
+			},
+			"issue": 728,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 728
+				}
+			]
+		},
+		{
+			"id": "fix.combat.capture_crew",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Crew experience counts in a capture",
+				"de": "Erfahrung der Besatzung zählt beim Entern"
+			},
+			"sees": {
+				"en": "Experienced crews are no better at capturing a ship or defending it.",
+				"de": "Erfahrene Besatzungen entern und verteidigen ein Schiff nicht besser als neue."
+			},
+			"when": {
+				"en": "In every attempt to capture a ship, also by shuttles.",
+				"de": "Bei jedem Versuch, ein Schiff zu erobern, auch mit Shuttles."
+			},
+			"right": {
+				"en": "Experience counts, as it does in a raid and in the computer's own plan for a boarding.",
+				"de": "Erfahrung zählt, wie bei einem Überfall und wie im Plan der Computergegner für das Entern."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Both crews add the bonus that they have in a raid.",
+				"de": "Beide Besatzungen bringen den Bonus mit, den sie bei einem Überfall haben."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M63"
+			},
+			"issue": 728,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 728
+				}
+			]
+		},
+		{
+			"id": "fix.combat.broken_weapon_fires",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Broken weapons do not fire",
+				"de": "Zerstörte Waffen feuern nicht"
+			},
+			"sees": {
+				"en": "Weapons fire although they were just destroyed.",
+				"de": "Waffen feuern, obwohl sie gerade zerstört wurden."
+			},
+			"when": {
+				"en": "When a ship is hit in its own turn before it fires, for example while it flies past an enemy.",
+				"de": "Wenn ein Schiff in seinem eigenen Zug getroffen wird, bevor es feuert, zum Beispiel im Vorbeiflug."
+			},
+			"right": {
+				"en": "Only weapons that work can fire.",
+				"de": "Nur Waffen, die arbeiten, können feuern."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The loaded shots of a broken weapon are lost with it.",
+				"de": "Die geladenen Schüsse einer zerstörten Waffe gehen mit ihr verloren."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M64"
+			},
+			"issue": 729,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 729
+				}
+			]
+		},
+		{
+			"id": "fix.combat.ship_without_shots",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Unarmed ships are not passed over",
+				"de": "Unbewaffnete Schiffe werden nicht übergangen"
+			},
+			"sees": {
+				"en": "A ship without weapons is passed over before it can retreat or board; with the last ship the whole turn is over.",
+				"de": "Ein Schiff ohne Waffen wird übergangen, bevor es sich zurückziehen oder entern kann; beim letzten Schiff endet der ganze Zug."
+			},
+			"when": {
+				"en": "After the last step of a ship that has nothing loaded.",
+				"de": "Nach dem letzten Schritt eines Schiffs, das nichts geladen hat."
+			},
+			"right": {
+				"en": "It may still retreat, board or destroy itself, so it waits for you.",
+				"de": "Es kann sich noch zurückziehen, entern oder selbst zerstören, also wartet es auf dich."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "A ship without any usable weapon, or with an enemy it can board, waits. Ships that have fired this turn still end by themselves.",
+				"de": "Ein Schiff ohne brauchbare Waffen oder mit einem Gegner, den es entern kann, wartet. Schiffe, die in diesem Zug gefeuert haben, sind weiter von selbst fertig."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M67"
+			},
+			"issue": 732,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 732
+				}
+			]
+		},
+		{
+			"id": "fix.combat.turn_missile_warning",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Missile warning when turning",
+				"de": "Raketenwarnung beim Drehen"
+			},
+			"sees": {
+				"en": "Missiles hit a ship that only turns, without the warning that a flight gets.",
+				"de": "Raketen treffen ein Schiff, das sich nur dreht, ohne die Warnung, die es bei einem Flug gibt."
+			},
+			"when": {
+				"en": "When missiles are close and the ship turns on the spot.",
+				"de": "Wenn Raketen nahe sind und das Schiff sich auf der Stelle dreht."
+			},
+			"right": {
+				"en": "The warning is there for every move that lets missiles hit the ship; so says the game's help.",
+				"de": "Die Warnung ist für jede Bewegung da, bei der Raketen das Schiff treffen; so steht es in der Hilfe des Spiels."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "The turn stops and the warning comes. A click on it lets the turn go on.",
+				"de": "Die Drehung hält an und die Warnung kommt. Ein Klick darauf lässt die Drehung weitergehen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M69"
+			},
+			"issue": 734,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 734
+				}
+			]
+		},
+		{
+			"id": "fix.invaders.bomb_arc",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Bombs of the invaders in every direction",
+				"de": "Bomben der Invasoren in alle Richtungen"
+			},
+			"sees": {
+				"en": "The largest ships of the invaders drop no bombs unless they face the planet.",
+				"de": "Die größten Schiffe der Invasoren werfen keine Bomben, wenn sie nicht zum Planeten zeigen."
+			},
+			"when": {
+				"en": "In attacks with one of their two largest kinds of ships.",
+				"de": "Bei Angriffen mit einer ihrer zwei größten Schiffsarten."
+			},
+			"right": {
+				"en": "All directions, as with their smaller ships.",
+				"de": "Alle Richtungen, wie bei ihren kleineren Schiffen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Their bombs fall in every direction, on ships that are built from then on.",
+				"de": "Ihre Bomben fallen in alle Richtungen, bei Schiffen, die ab dann gebaut werden."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M76"
+			},
+			"issue": 740,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 740
+				}
+			]
+		},
+		{
+			"id": "none.ui.missile_alert_stays",
+			"state": "refuted",
+			"group": "combat",
+			"title": {
+				"en": "Missile warning stays on the screen",
+				"de": "Raketenwarnung bleibt stehen"
+			},
+			"sees": {
+				"en": "Reported: the missile warning stays on the screen after the enemy's turn.",
+				"de": "Gemeldet: Die Raketenwarnung bleibt nach dem Zug des Gegners auf dem Bildschirm."
+			},
+			"when": {
+				"en": "Not seen in 27 battles. Network games were not looked at.",
+				"de": "In 27 Kämpfen nicht gesehen. Netzwerkspiele wurden nicht angesehen."
+			},
+			"right": {
+				"en": "The warning belongs to the ship that was stopped, and goes with it.",
+				"de": "Die Warnung gehört zu dem Schiff, das angehalten wurde, und geht mit ihm."
+			},
+			"basis": "help",
+			"reason": {
+				"en": "The original does it right.",
+				"de": "Das Original macht es richtig."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M68"
+			},
+			"issue": 733,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 733,
+					"note": {
+						"en": "First taken for confirmed: the check had set a state that no battle reaches. Whole battles do not show it.",
+						"de": "Zuerst für bestätigt gehalten: Die Prüfung hatte einen Zustand gesetzt, den kein Kampf erreicht. Ganze Kämpfe zeigen es nicht."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.combat.initiative_steps",
+			"state": "open",
+			"group": "combat",
+			"title": {
+				"en": "Initiative ignores small differences",
+				"de": "Initiative übersieht kleine Unterschiede"
+			},
+			"sees": {
+				"en": "A ship with a slightly better attack does not act before the other.",
+				"de": "Ein Schiff mit etwas besserem Angriff handelt nicht vor dem anderen."
+			},
+			"when": {
+				"en": "With the option that orders the ships by initiative.",
+				"de": "Mit der Option, die die Schiffe nach Initiative ordnet."
+			},
+			"right": {
+				"en": "Not decided: the game's help describes the attack divided by ten.",
+				"de": "Nicht entschieden: Die Hilfe des Spiels beschreibt den Angriff geteilt durch zehn."
+			},
+			"basis": "judgement",
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M65"
+			},
+			"issue": 730,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				}
+			],
+			"gaps": [
+				"reason"
+			]
+		},
+		{
+			"id": "none.combat.range_strong_attack",
+			"state": "open",
+			"group": "combat",
+			"title": {
+				"en": "Range hardly matters for strong attackers",
+				"de": "Entfernung zählt für starke Angreifer kaum"
+			},
+			"sees": {
+				"en": "Every shot hits at any distance when the attack is far above the defence.",
+				"de": "Jeder Schuss trifft auf jede Entfernung, wenn der Angriff weit über der Abwehr liegt."
+			},
+			"when": {
+				"en": "From an attack 94 points above the defence; the damage still falls with the distance.",
+				"de": "Ab einem Angriff 94 Punkte über der Abwehr; der Schaden sinkt weiter mit der Entfernung."
+			},
+			"right": {
+				"en": "Not decided: it may be meant as the reward for a strong attack.",
+				"de": "Nicht entschieden: Es kann als Lohn für einen starken Angriff gemeint sein."
+			},
+			"basis": "judgement",
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M66"
+			},
+			"issue": 731,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				}
+			],
+			"gaps": [
+				"reason"
+			]
+		},
+		{
+			"id": "none.combat.point_defence_off",
+			"state": "open",
+			"group": "combat",
+			"title": {
+				"en": "Point defence fires although switched off",
+				"de": "Nahabwehr feuert, obwohl sie abgeschaltet ist"
+			},
+			"sees": {
+				"en": "A point defence weapon that you switched off fires at arriving missiles.",
+				"de": "Eine abgeschaltete Nahabwehrwaffe feuert auf ankommende Raketen."
+			},
+			"when": {
+				"en": "Every time missiles or fighters reach the ship.",
+				"de": "Jedes Mal, wenn Raketen oder Jäger das Schiff erreichen."
+			},
+			"right": {
+				"en": "Not decided: the game's help says that these weapons always fire just before a hit.",
+				"de": "Nicht entschieden: Die Hilfe des Spiels sagt, dass diese Waffen immer kurz vor einem Treffer feuern."
+			},
+			"basis": "judgement",
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M72"
+			},
+			"issue": 737,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				}
+			],
+			"gaps": [
+				"reason"
+			]
+		},
+		{
+			"id": "none.combat.home_fighters",
+			"state": "open",
+			"group": "combat",
+			"title": {
+				"en": "Defenders of the invaders' home have no fighters",
+				"de": "Verteidiger der Heimat der Invasoren haben keine Jäger"
+			},
+			"sees": {
+				"en": "The defenders never launch fighters, though the same ships do when they attack.",
+				"de": "Die Verteidiger starten nie Jäger, obwohl dieselben Schiffe es beim Angriff tun."
+			},
+			"when": {
+				"en": "In the battle at the invaders' home.",
+				"de": "Im Kampf an der Heimat der Invasoren."
+			},
+			"right": {
+				"en": "Not decided: their fixed equipment has none, and what was meant is not known.",
+				"de": "Nicht entschieden: Ihre feste Ausrüstung enthält keine, und was gemeint war, ist nicht bekannt."
+			},
+			"basis": "judgement",
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M75"
+			},
+			"issue": 739,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 649
+				}
+			],
+			"gaps": [
+				"reason"
+			]
 		}
 	]
 }
