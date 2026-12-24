@@ -29,7 +29,12 @@ struct WaitingWindows {
     std::vector<ui::NewsStory> news{};
     std::vector<std::string> reports{};  // boxes of the program, in the codes of the game's fonts
     bool summary = false;
-    [[nodiscard]] bool empty() const noexcept { return !invaders && news.empty() && reports.empty() && !summary; }
+    // Several humans at one computer: whom the turn cost the empire and who has not been told yet (#599), of any
+    // empire.
+    std::vector<std::uint16_t> fallen{};
+    [[nodiscard]] bool empty() const noexcept {
+        return !invaders && news.empty() && reports.empty() && !summary && fallen.empty();
+    }
 };
 
 // As lines of the Remake save's section `wind` (docs/design/remake-save.md); no lines when nothing waits.

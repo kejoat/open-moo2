@@ -50,7 +50,7 @@ struct SeatMemory {
     std::optional<int> window_for{};
     std::string notice{};  // for whoever comes next (a failed automatic save)
     // Remake: the humans who lived when the turn began, and those of them it cost their empire, still to be told
-    // (#569).
+    // (#569); a save keeps the second list (WaitingWindows::fallen).
     std::vector<std::uint16_t> before_turn{};
     std::vector<std::uint16_t> fallen{};
 };

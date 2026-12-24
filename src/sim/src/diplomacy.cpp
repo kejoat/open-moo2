@@ -858,7 +858,7 @@ void Diplomacy::treaty_messages(int viewer) {
     for (int a = 0; a < n(); ++a) {
         for (int b = a + 1; b < n(); ++b) {
             if (u8(a, kElim) != 0 || u8(b, kElim) != 0 ||
-                (u8(viewer, kContact, b) != 1 && u8(viewer, kContact, a) != 1)) {
+                (viewer >= 0 && u8(viewer, kContact, b) != 1 && u8(viewer, kContact, a) != 1)) {
                 continue;
             }
             const int now = static_cast<int>(u8(a, kTreaty, b));
