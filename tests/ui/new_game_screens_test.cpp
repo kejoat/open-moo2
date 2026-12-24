@@ -455,6 +455,33 @@ TEST_CASE("home star prompt: an empty name and Escape close it without renaming 
     }
 }
 
+TEST_CASE("home star prompt: 14 characters at most, one more while the text before it has 112 pixels",
+          "[ui][newgame]") {
+    // Both limits seen in the original (docs/re/new-game.md): nine of the widest letter fit, seven of them and three
+    // narrow ones; of the narrow ones 14. The star's record holds no more.
+    auto art = std::make_shared<ui::HomePromptArt>();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(5);
+    fonts->faces[3].advance['w'] = 14;
+    art->fonts = fonts;
+    art->accept = block(98, 28);
+    const auto typed = [&](std::string_view keys) {
+        std::string name;
+        ui::HomeStarPromptScreen screen(art, "", [&](const std::string& n) {
+            name = n;
+            return ui::Transition::pop();
+        });
+        for (const char c : keys) {
+            screen.handle(key(ui::Key::character, c));
+        }
+        screen.handle(key(ui::Key::enter));
+        return name;
+    };
+    CHECK(typed("wwwwwwwwwwww") == "wwwwwwwww");
+    CHECK(typed("wwwwwwwjjjjj") == "wwwwwwwjjj");
+    CHECK(typed("iiiiiiiiiiiiiiiiiiii") == "iiiiiiiiiiiiii");
+}
+
 TEST_CASE("ruler name: the accept button acts on release over it, the cursor blinks", "[ui][newgame]") {
     int accepted = 0;
     ui::RulerNameScreen screen(ruler_art(), "N", [&](const std::string&) {
