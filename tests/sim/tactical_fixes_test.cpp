@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The repairs of faults of movement, boarding and display (#720 to #740, docs/re/original-bugs.md 2.5) on an invented
+// battle: records 1 and 3 belong to player 0, record 2 to the other side. Every test shows the original's behaviour
+// without the switch and the repaired one with it.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "tactical_cases.inc"
+#include "tactical_test_access.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+using Kind = TacticalOrder::Kind;
+using Step = TacticalBattle::Step;
+using Access = TacticalTestAccess;
+
+namespace {
+
+// The rule groups of a battle.
+struct Rules {
+    CombatRules combat;
+    TacticalRules tactical;
+};
+
+// The classic rules from data/rules, loaded once.
+const Rules& classic() {
+    static const Rules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        const auto c = CombatRules::from_rule_file(*file);
+        REQUIRE(c.has_value());
+        const auto t = TacticalRules::from_rule_file(*file);
+        REQUIRE(t.has_value());
+        return Rules{*c, *t};
+    }();
+    return rules;
+}
+
+// A battle of unarmed ships with the switch `id` on (empty: none).
+struct Battle {
+    TacticalFile file;
+    CombatRules rules = classic().combat;
+    std::unique_ptr<TacticalBattle> b;
+
+    explicit Battle(const std::string& id) {
+        auto parsed = parse_tactical_state(tactical_cases::kBattles[0].state);
+        REQUIRE(parsed.has_value());
+        file = *parsed;
+        file.pictures = {{{240, 8}, {240, 8}, {160, 10}, {240, 12}, {240, 20}}};
+        TacticalState& s = file.state;
+        REQUIRE(s.combat.count == 4);
+        s.initiative = 0;
+        s.effects = 1;
+        s.fast_forward = 0;
+        s.impact_test = 0;
+        s.ai_retreat = 0;
+        RecordTable& S = s.combat.ships;
+        for (int i = 1; i < s.combat.count; ++i) {
+            for (int k = 0; k < 8; ++k) {
+                arm(i, k, 0, 0);
+                S.w16(i, sf::special_hp + 2 * k, 0);
+                S.w8(i, 0xB8 + k, 1);  // every special slot works
+            }
+            for (int k = 0; k < 5; ++k) {
+                S.w8(i, sf::specials + k, 0);
+                S.w8(i, sf::damaged_specials + k, 0);
+            }
+            S.w16(i, sf::leader, -1);
+            for (const int field :
+                 {sf::cloak_state, sf::removed, sf::departed, sf::flag_48, sf::retreating, sf::vortex_turns}) {
+                S.w8(i, field, 0);
+            }
+            for (const int field : {sf::stasis_by, sf::black_hole_by, sf::tractor_target}) {
+                S.w8(i, field, 0xFF);
+            }
+            S.w8(i, sf::hull_class, 3);
+            S.w8(i, sf::shield_type, 0);
+            S.w16(i, sf::structure_max, 5000);
+            S.w16(i, sf::structure_damage, 0);
+            S.w16(i, sf::armour, 5000);
+            S.w8(i, sf::drive, 2);
+            S.w16(i, sf::drive_max, 20);
+            S.w16(i, sf::drive_hp, 20);
+            S.w8(i, sf::marines, 20);
+            speed(i, 12);
+        }
+        for (int m = 0; m < kTacticalStacks; ++m) {
+            s.combat.stacks.w16(m, mf::weapon, 0);
+        }
+        const std::vector<std::string> ids{id};
+        apply_rule_fixes(rules, ids);
+        b = std::make_unique<TacticalBattle>(s, rules, classic().tactical, file.pictures, tactical_options_from(ids));
+        place(1, 30, 30);
+        place(2, 60, 30);
+        place(3, 5, 60);
+    }
+    RecordTable& ships() { return file.state.combat.ships; }
+    RecordTable& stacks() { return file.state.combat.stacks; }
+    void speed(int i, int v) {
+        ships().w8(i, sf::base_speed, v);
+        ships().w16(i, sf::speed, v);
+        ships().w16(i, sf::moves_left, v);
+    }
+    void place(int i, int x, int y, int facing = 0) {
+        ships().w8(i, sf::grid_x, x);
+        ships().w8(i, sf::grid_y, y);
+        ships().w8(i, 0x23, facing);
+    }
+    void special(int i, int bit) {
+        ships().w8(i, sf::specials + bit / 8, ships().u8(i, sf::specials + bit / 8) | 1 << (bit % 8));
+    }
+    void arm(int i, int slot, int weapon, int count, int ammo = 255, int arc = 15) {
+        RecordTable& S = file.state.combat.ships;
+        S.w16(i, sf::weapon(slot, sf::w_id), weapon);
+        S.w8(i, sf::weapon(slot, sf::w_count), count);
+        S.w8(i, sf::weapon(slot, sf::w_shots), count);
+        S.w8(i, sf::weapon(slot, sf::w_arc), arc);
+        S.w16(i, sf::weapon(slot, sf::w_mods), 0);
+        S.w16(i, sf::weapon(slot, sf::w_ammo), ammo);
+        S.w8(i, sf::weapon(slot, sf::w_state), 1);
+        S.w8(i, sf::weapon(slot, sf::w_fired), 0);
+        S.w16(i, sf::weapon_hp + 2 * slot, 10 * count);
+        S.w16(i, sf::weapon_unit_hp + 2 * slot, 10);
+    }
+    // Missiles of ship `from` in flight to `to`, `dx` pixels right of its middle.
+    void missiles(int from, int to, int dx, int units = 9) {
+        RecordTable& K = stacks();
+        K.w16(0, mf::weapon, 14);
+        K.w16(0, mf::owner, ships().u8(from, sf::owner));
+        K.w16(0, mf::ship, from);
+        K.w16(0, mf::target, to);
+        K.w8(0, mf::target_is_stack, 0);
+        K.w16(0, mf::x, ships().u8(to, sf::grid_x) * 20 + 30 + dx);
+        K.w16(0, mf::y, ships().u8(to, sf::grid_y) * 20 + 30);
+        K.w16(0, mf::partial, 0);
+        K.w16(0, mf::count, units);
+        K.w16(0, mf::mods, 0);
+        K.w16(0, mf::flight, 240);
+        K.w8(0, mf::facing, 8);
+        K.w8(0, mf::speed, 12);
+        K.w8(0, mf::shots, 0);
+        K.w8(0, mf::state, 1);
+    }
+    // Player 0 gives the orders: plays on until his ship waits.
+    void wait() {
+        TacticalState& s = file.state;
+        const int me = ships().u8(1, sf::owner);
+        s.combat.players.w8(me, pf::control, 0x64);
+        s.auto_attacker = 0;
+        s.auto_defender = 0;
+        for (int k = 0; k < 500; ++k) {
+            REQUIRE(b->unsupported().empty());
+            if (b->step() == Step::waiting) {
+                return;
+            }
+        }
+        FAIL("no ship of the player waits");
+    }
+};
+
+// Both runs of a test: without any switch and with this one.
+std::array<std::string, 2> off_and(const char* id) {
+    return {std::string{}, std::string{id}};
+}
+
+}  // namespace

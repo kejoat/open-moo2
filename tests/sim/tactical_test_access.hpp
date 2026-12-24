@@ -32,6 +32,8 @@ public:
         tb.combat().resolve_capture(i, t, marines, tb.ships().u8(t, sf::grid_x) * 20,
                                     tb.ships().u8(t, sf::grid_y) * 20);
     }
+    static void turn_start(TacticalBattle& tb, int i) { tb.turn_start(i); }
+    static int turn_direction(int from, int to) { return TacticalBattle::turn_direction(from, to); }
     static int fire_ship(TacticalBattle& tb, int i, int t) {
         const auto at = [&tb](int k, int field) { return tb.ships().u8(k, field) * 20; };
         return tb.fire_ship(i, at(i, sf::grid_x), at(i, sf::grid_y), t, at(t, sf::grid_x), at(t, sf::grid_y), 0);
