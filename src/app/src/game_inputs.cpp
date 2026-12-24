@@ -177,7 +177,7 @@ std::string fill_nebulae(const Session& session, sim::TurnState& state) {
     if (!galaxy) {
         return galaxy.error().message;
     }
-    auto nebulae = load_movement_nebulae(*session.files, *galaxy);
+    auto nebulae = load_movement_nebulae(*session.files, *galaxy, rule_option_on(session, "fix.galaxy.nebula_mark"));
     if (!nebulae) {
         return nebulae.error();
     }

@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 71> kRegistry{{
+constexpr std::array<RuleOptionDef, 72> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -139,6 +139,15 @@ constexpr std::array<RuleOptionDef, 71> kRegistry{{
      "Changes galaxies.",
      "1.31: Zwei Nebel einer Galaxie können dasselbe Bild haben, die Prüfung dagegen greift nie. Fix: Sie greift. "
      "Ändert Galaxien."},
+    {"fix.galaxy.nebula_mark", F, false, true, "Nebulae where you see them", "Nebel dort, wo man sie sieht",
+     "1.31: the game looks for a nebula a little to the left of a star or a ship. Stars beside the cloud count as "
+     "inside, others in the middle of it do not. Fix: a star is inside when at least half of the space around it is "
+     "cloud on the map, and ships are slowed down where the cloud is. It decides where shields fail. Stars get their "
+     "marks in new games.",
+     "1.31: Das Spiel sucht einen Nebel ein Stück links von einem Stern oder Schiff. Sterne neben der Wolke zählen als "
+     "innerhalb, andere mitten darin nicht. Fix: Ein Stern liegt im Nebel, wenn um ihn herum mindestens die Hälfte der "
+     "Karte Wolke ist, und Schiffe werden dort gebremst, wo die Wolke ist. Davon hängt ab, wo Schilde ausfallen. Die "
+     "Sterne erhalten ihre Angabe in neuen Spielen."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders' tables in the save",
      "Tabellen der Invasoren im Spielstand",
      "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "

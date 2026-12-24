@@ -1296,10 +1296,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
 
 // The cells of the nebula pictures of a game's nebulae, which the trip planner needs.
 Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(content::DataFiles& files,
-                                                                              const sim::GameState& galaxy) {
+                                                                              const sim::GameState& galaxy,
+                                                                              bool true_place) {
+    const std::size_t start = true_place ? 0x14 : 0x10;
     std::vector<sim::MovementNebula> out;
     for (const sim::Nebula& n : galaxy.galaxy.nebulae) {
-        // The smallest picture of the kind (3 map units per cell): width and height at +0, cells from +0x10.
+        // The smallest picture of the kind (3 map units per cell): width and height at +0, then the cells.
         const std::size_t entry = 9 + 4 * static_cast<std::size_t>(n.kind);
         auto bytes = files.entry("STARBG.LBX", entry);
         if (!bytes) {
@@ -1313,17 +1315,18 @@ Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(co
         const int w = b[0] | (b[1] << 8);
         const int h = b[2] | (b[3] << 8);
         const std::size_t cells = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
-        if (b.size() < 0x10 + cells) {
+        if (b.size() < start + cells) {
             return Unexpected<std::string>{
                 std::format("STARBG.LBX entry {}: {}x{} cells need {} bytes, the entry has {}", entry, w, h,
-                            0x10 + cells, b.size())};
+                            start + cells, b.size())};
         }
         sim::MovementNebula m;
         m.x = n.x;
         m.y = n.y;
         m.w = w;
         m.h = h;
-        m.cells.assign(b.begin() + 0x10, b.begin() + 0x10 + static_cast<std::ptrdiff_t>(cells));
+        const auto first = b.begin() + static_cast<std::ptrdiff_t>(start);
+        m.cells.assign(first, first + static_cast<std::ptrdiff_t>(cells));
         out.push_back(std::move(m));
     }
     return out;

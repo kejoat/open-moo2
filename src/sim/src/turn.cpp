@@ -1888,6 +1888,7 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         TacticalCampaignEnv te;
         const Movement mv(ts.movement_shell, c.r.movement, c.r.leaders);
         te.in_nebula = [&mv](int x, int y) { return mv.in_nebula(x, y); };
+        te.nebula_by_star_mark = c.r.movement.fix_nebula_mark;
         const std::string why = tactical_bombardment(st, fleet, rec, tactical_campaign(c), te);
         if (!why.empty()) {
             ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(rec[1]) +
@@ -2012,6 +2013,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
     set_screen_texts(env, ts.planet_names, ts.base_names);
     const Movement mv(ts.movement_shell, c.r.movement, c.r.leaders);
     env.in_nebula = [&mv](int x, int y) { return mv.in_nebula(x, y); };
+    env.nebula_by_star_mark = c.r.movement.fix_nebula_mark;
     env.remove_ship = [&fl](int ship) { fl.remove_campaign_ship(ship); };
     env.officer_pool = [&fl](int l) { fl.officer_to_pool(l); };
     env.officer_remove = [&fl](int l) { fl.officer_dismiss(l); };

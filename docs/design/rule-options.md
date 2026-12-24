@@ -33,7 +33,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 71 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 72 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -179,6 +179,7 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.galaxy.generator_quirks` | one list of food-poor bodies for all homes; the planet limit tests another body than the one it removes; monster distance in pixels | a list per home, the body itself, distance in units (`GalaxyOptions`) | verified (Q5) |
 | `fix.galaxy.nebula_kind_repeat` | two nebulae can have the same picture | a kind that is taken is drawn again (`GalaxyOptions`) | static (U7) |
 | `fix.galaxy.lone_wormhole` | a wormhole without a partner gets partner 0, the guarded star, one way | such a star has no wormhole; cleared after all wormholes are drawn, so nothing else changes (`GalaxyOptions`) | verified (original-bugs 2.8) |
+| `fix.galaxy.nebula_mark` | the picture of a nebula is read 4 bytes too early: marks of the stars, nebulae of battles and the slowing of ships lie 12 units left of the cloud | see "Where a star lies in a nebula" below | verified (original-bugs 2.8) |
 | `fix.newgame.advanced_start_lists` | stale records in the planet lists, and a round that not every empire can finish is taken back at the wrong planets, so empires start with different numbers of colonies | lists per empire, the round is taken back completely: every empire has the same number (`GalaxyOptions`) | verified (Q4) |
 | `fix.research.ai_quirks` | the AI compares the weight of a tier with a rival's tier and guesses research time with empire 0's points | tier with tier, its own points (`ResearchRules`) | verified (oracle, Q3) |
 | `fix.ui.panel_after_order` | after a move the fleet panel often shows the ships that were just sent instead of the ones that stay (a grid place used as a rank in the ship table) | it shows the ships that stay, or the ordered ones when none stays. Recommended: display only | verified (original-bugs B10) |
@@ -191,6 +192,17 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.ui.load_slot_number` | the same list: the notice for a slot that cannot be opened names the number one too low | the slot's own number; chosen as above | verified (hotseat.md, #604) |
 | `fix.ui.no_transport_text` | the fleet panel's transport button without a marked transport prints the text of another box | the text that belongs there. Recommended: display only | verified (B11) |
 | `fix.fleets.consumed_ship_revive`, `fix.fleets.chain_bounds`, `fix.ui.redraw_bounds_checks`, `fix.ui.no_false_vesa_message`, `fix.ui.modem_info_button_disabled`, `fix.ui.no_last_race_button_multiplayer`, `fix.ui.race_selection_custom_button` | defects of the original's code or screens (stale fleet list, unchecked walks and redraws, VESA test, modem button, race selection extras) | the remake has no such code path: move orders read the real ship state (a used ship is refused as `bad_ship`), list walks and drawing are bounds-checked, there is no VESA test, modem play, last-race button or picture slip. The ids are registered as implemented (structural, no code switch) so the menu and the presets are complete; enabling them changes nothing | static (1.40b23 items 3, 6, 10) |
+
+### Where a star lies in a nebula (`fix.galaxy.nebula_mark`, #881)
+
+**Rule: a star is inside when at least half of the space around it is cloud on the map.** "Around it" = the 149 cells within 7 cells (21 units) of the star in the
+smallest picture of the nebula, "cloud" = a cell above 5, the original's own limit, which also decides where ships are slowed down.
+Why not the one pixel at the star: the star's own picture hides it, the player sees the ring around the star, and single dark pixels lie all over the bright parts. Measured with the pictures of
+all 12 kinds at three map scales (47,481 places): how much of that ring is visibly brighter than the sky, for five limits of "visible" from 6 to 24 of 255. In places that are
+clearly inside or outside, 1.31 is wrong in 9.3 to 11.9 %, the right pixel alone in 8.2 to 11.1 %, this rule in 4.2 to 6.6 %. **The limit of 5 is a judgement:** cells of 2 to 5 are a faint grey that can
+be seen (17 to 46 of 255, the sky has 0; captures of the original, 2026-12-24). Counting them, too, gives 2.4 to 3.0 % if so faint a grey is cloud for the eye, but 9.8 to 10.9 % if it is not.
+The marks are made with a new galaxy; a saved game keeps its own. Battles with the switch on go by the star's mark, so mark and battle always agree. Ships in flight are slowed down where
+the cloud is (`load_movement_nebulae(..., true_place)`). A black hole that touches a nebula is still found in 1.31's way, because another result there would change all draws after it.
 
 `opt.view.cloaked_ships_stay_hidden` (open-decisions 0.1 item 1) is an optional Remake rule change, off by default and in
 no preset: `sim::ViewOptions` (`view_options_from(ids)`, the third parameter of `galaxy_view`; the app reads it from the
@@ -209,7 +221,7 @@ Every fix of this section is `recommended` (no gameplay change in a game played 
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the
 results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. The same holds for the
 eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_generator_test.cpp`) except
-`fix.combat.out_of_range_reads`, and for `fix.galaxy.lone_wormhole` (#880), which changes new galaxies.
+`fix.combat.out_of_range_reads`, and for the galaxy fixes of #880 and #881, which change new galaxies.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
 ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.

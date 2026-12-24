@@ -4765,6 +4765,62 @@
 			]
 		},
 		{
+			"id": "fix.galaxy.nebula_mark",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Nebulae where you see them",
+				"de": "Nebel dort, wo man sie sieht"
+			},
+			"sees": {
+				"en": "Shields fail in a battle at a star that lies beside the cloud, and work at a star in the middle of it.",
+				"de": "Schilde fallen in einem Kampf an einem Stern aus, der neben der Wolke liegt, und arbeiten an einem Stern mitten darin."
+			},
+			"when": {
+				"en": "In galaxies with nebulae: the program looks a little to the left of the star. Ships in flight are slowed down there, too.",
+				"de": "In Galaxien mit Nebeln: Das Programm sieht ein Stück links vom Stern nach. Auch Schiffe im Flug werden dort gebremst."
+			},
+			"right": {
+				"en": "What the map shows is true: a star is inside when at least half of the space around it is cloud.",
+				"de": "Was die Karte zeigt, stimmt: Ein Stern liegt im Nebel, wenn um ihn herum mindestens die Hälfte Wolke ist."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Stars of a new galaxy get their marks by that rule, battles follow the mark, and ships are slowed down where the cloud is.",
+				"de": "Die Sterne einer neuen Galaxie erhalten ihre Angabe nach dieser Regel, Kämpfe richten sich danach, und Schiffe werden gebremst, wo die Wolke ist."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md"
+			},
+			"issue": 881,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 654
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 881
+				}
+			]
+		},
+		{
 			"id": "none.combat.long_raid_report",
 			"state": "kept",
 			"group": "combat",

@@ -29,6 +29,8 @@ namespace openmoo2::sim {
 // Routines of other areas the set-up and the end call (the turn wires them; the defaults do nothing).
 struct TacticalCampaignEnv {
     std::function<bool(int x, int y)> in_nebula = [](int, int) { return false; };
+    // fix.galaxy.nebula_mark: the mark in the star's record says whether the battle is in a nebula, not in_nebula.
+    bool nebula_by_star_mark = false;
     std::function<void(int ship)> remove_ship = [](int) {};       // a destroyed campaign ship
     std::function<void(int leader)> officer_pool = [](int) {};    // an officer goes back to the hire pool
     std::function<void(int leader)> officer_remove = [](int) {};  // an officer leaves the game
