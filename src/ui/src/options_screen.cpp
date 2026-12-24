@@ -228,6 +228,9 @@ void OptionsScreen::draw(Surface& surface) {
     surface.set_pointer_images(art_->base.pointer_images);
     surface.clear_clip();
     sides_.paint(surface);
+    if (place_taken()) {
+        return;  // a page of the settings stands in the console's place
+    }
     surface.draw(*art_->console, kOptionsConsoleAt);
     for (std::size_t b = 0; b < kOptionsWords.size(); ++b) {
         const render::Point at = options_button_at(b);

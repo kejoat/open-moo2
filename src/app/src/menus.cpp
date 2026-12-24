@@ -41,8 +41,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& 
 }
 
 ui::Transition open_menu_page(Session& session, ui::MenuWord page) {
+    const auto to = ui::menu_page(page);
     OPENMOO2_LOG_DEBUG("app", "menus: page {}", ui::menu_word(page).en);
-    return session.menu_page ? session.menu_page(page) : ui::Transition::stay();
+    return to && session.settings_page ? session.settings_page(*to) : ui::Transition::stay();
 }
 
 ui::Transition explain_menu_word(Session& session, ui::MenuWord word) {
@@ -56,28 +57,32 @@ ui::Transition explain_menu_word(Session& session, ui::MenuWord word) {
         return ui::Transition::stay();
     }
     return ui::Transition::push(
-        std::make_unique<ui::HelpBoxScreen>((*metal)->help, std::string{ui::menu_word(word).in(session.language)},
+        std::make_unique<ui::HelpBoxScreen>((*metal)->help, std::string{ui::menu_word_title(word).in(session.language)},
                                             std::string{about.in(session.language)}));
 }
 
-std::unique_ptr<ui::Screen> open_menu_of_settings(Session& session, const ui::Screen& top) {
-    if (!menu_language(session) || top.name() == "options" || top.name() == "game-menu") {
-        return nullptr;
+bool is_menu_of_settings(const ui::Screen& screen) noexcept {
+    return screen.name() == "options" || screen.name() == "game-menu";
+}
+
+ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {
+    if (!menu_language(session)) {
+        return ui::Transition::stay();
     }
     if (session.in_game && session.game_menu) {
-        const bool map = top.name() == "galaxy-map";
         ui::Transition menu = session.game_menu();
-        if (auto* screen = dynamic_cast<ui::GameMenuScreen*>(menu.next.get()); screen != nullptr) {
-            screen->set_only_pages(!map);
-            return std::move(menu.next);
+        if (auto* screen = dynamic_cast<ui::GameMenuScreen*>(menu.next.get());
+            screen != nullptr && screen->has_pages()) {
+            screen->set_only_pages(top.name() != "galaxy-map");
+            return menu;
         }
     }
     auto screen = open_options_screen(session);
     if (!screen) {
         OPENMOO2_LOG_WARN("app", "{}", screen.error());
-        return nullptr;
+        return ui::Transition::stay();
     }
-    return std::move(*screen);
+    return ui::Transition::push(std::move(*screen));
 }
 
 std::string menu_tooltip(const ui::Screen& top, render::Point at, Language language) {
