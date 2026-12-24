@@ -368,7 +368,7 @@ the same as the original except R105 and R114.
 | R103 | research box (U9) | **refuted** as a gain: the box writes 1 or 2 too much into the colony, the whole turn gives the same points with and without looks | verified |
 | R105 | build screen, key B (0xB2542) | a line picked before the purchase stays picked, so a click in the lists puts the new item before the bought one, which gives it the bought production | verified, live |
 | R107 | last item of a list (B4) | the surplus is kept as progress and the whole production of the turn is paid as trade goods too; `fix.turn.economy_step_first` | verified |
-| R109 | who may settle (0xE6170) | only the kind of the first ship met (highest record) is noted: a colony ship hides an outpost ship when only bodies for outposts are free, an outpost ship hides a colony ship when only an own outpost is left | verified |
+| R109 | who may settle (0xE6170) | only the kind of the first ship met (highest record) is noted: a colony ship hides an outpost ship when only bodies for outposts are free, an outpost ship hides a colony ship when only an own outpost is left | verified, live |
 | R110 | building 11 in the ship list (B16) | the entry stays one click too long, does not come back, and items in other colonies of the star are not counted; `fix.ui.queue_moves` for the first two | verified |
 | R111 | building 11 | the list counts foreign outposts as free (0xAFE6E), the claim step only own ones (0xE60C8): the finished base is paid back at once, with a message | verified |
 | R112, R113 | founding question (0xFDB01) | when the star is full after a founding the other bases are paid back without a message; one YES to the give-up question, which names 100, gives back all | verified |
@@ -381,7 +381,7 @@ the same as the original except R105 and R114.
 | R120 | refit windows | they show the stored cost of a new ship; the refit price stands only in the list afterwards; its lowest value (a quarter of the hull) has no government discount | verified |
 | R121 | discount as a profit | not reproduced (**open**) | - |
 | R122 | spy without room | 101 BC for 100 production, all spies leave the list, the item behind is lost | verified |
-| R123 | research without a target | the points of the turn are lost | verified |
+| R123 | research without a target | the points of the turn are lost | verified, live |
 | R124 | repeatable fields | cost 15000 + 10000 per finished level; the box shows 10000 more | verified |
 | R125 | turn estimate (0xE1F24) | one turn too many while the points are not above the cost: 100 % beside 2 turns | verified, live |
 | R126 | technology rule (0x5E481) | race pick +0x8B0 excludes nothing; app 4 only gives the repair after a battle which the pick has already | verified (rule) |
