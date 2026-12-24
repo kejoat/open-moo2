@@ -337,6 +337,19 @@ std::string option_conflict(const Options& o) {
     return {};
 }
 
+bool scripted_run(const Options& o) noexcept {
+    return o.headless || o.frames > 0 || !o.input_script.empty() || !o.snap.empty() || !o.snap_at.empty() ||
+           !o.window_shot.empty();
+}
+
+// SDL takes a list of drivers in any letter case; nobody who wants to see the game names an invisible one in it.
+bool run_by_machine(const Options& o) {
+    std::string driver = o.video_driver;
+    std::ranges::transform(driver, driver.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? char(c + 32) : c; });
+    return scripted_run(o) || driver.find("dummy") != std::string::npos ||
+           driver.find("offscreen") != std::string::npos;
+}
+
 // --pointer, else the original's pictures in Classic and the system's pointer in Modern.
 PointerStyle pointer_style(const Options& options) noexcept {
     if (options.pointer) {
@@ -366,7 +379,8 @@ std::string_view usage_text() noexcept {
            "  --save-dir DIR   folder of the save games (default: save_dir of the settings file, else the saves "
            "folder\n"
            "                   beside the imported data); created when needed, never the original game's folder.\n"
-           "                   Headless runs save nothing without it\n"
+           "                   Test runs (--headless, --frames, --snap or an invisible SDL_VIDEO_DRIVER) save\n"
+           "                   nothing without it\n"
            "  --auto-save-dir DIR  another folder for the auto-save: SAVE10.GAM (+ sidecar; Remake: SAVE10.omsave) is\n"
            "                   written before every turn end whose stardate x 10 is a multiple of 4, as the original\n"
            "                   does (default: the save folder, while the auto-save switch of the GAME menu is on)\n"
@@ -429,7 +443,7 @@ std::string_view usage_text() noexcept {
            "  --video-letterbox  Modern: videos as large as the window allows (the default, unless the settings say "
            "no)\n"
            "  --settings FILE  configuration file (default: openmoo2.ini next to the program, or in the per-user\n"
-           "                   folder when that cannot be written to, docs/configuration.md; headless runs use none\n"
+           "                   folder when that cannot be written to, docs/configuration.md; test runs use none\n"
            "                   unless this or OPENMOO2_CONFIG_DIR is given). The command line wins over the file\n"
            "  --print-config   print a complete configuration file with all defaults and exit\n"
            "  --language L     language of the game's own windows (Rules window, settings): en or de\n"
@@ -438,7 +452,7 @@ std::string_view usage_text() noexcept {
            "                   finished picture changes; docs/design/monitor-look.md)\n"
            "  --settings-screen  open the settings screen at the start (Modern; F10 opens it in the game)\n"
            "  --import-screen  open the import screen of the first start (it also opens by itself when the program\n"
-           "                   finds no game data; never in headless or scripted runs)\n"
+           "                   finds no game data; never in test runs, which also need --data to import)\n"
            "  --import-source P  with --import-screen: list this folder, disc image or patch (repeatable) and do not\n"
            "                   search by itself\n"
            "  --mute           no sound\n"

@@ -39,7 +39,7 @@ struct ConfigLocation {
 };
 
 // Order: --settings, OPENMOO2_CONFIG_DIR, portable mode, next to the program if that folder can be written to, else the
-// user's folder. A headless run has a file only with one of the first two.
+// user's folder. A run by a machine (run_by_machine) has a file only with one of the first two.
 [[nodiscard]] ConfigLocation locate_config(const Options& options, const ConfigPlaces& places);
 
 // The file's settings and its problems.
@@ -70,6 +70,10 @@ struct ConfigCreation {
 
 // The file's values for what the command line and the environment (OPENMOO2_DATA_DIR) left open.
 void apply_program_settings(Options& options, const ProgramSettings& settings, bool data_dir_in_env);
+
+// The folder of the game data: options.data_dir, else the default one. Throws content::ImportError when the system
+// names none, or when a run by a machine (run_by_machine) names none with --data or OPENMOO2_DATA_DIR.
+[[nodiscard]] std::filesystem::path data_folder(const Options& options);
 
 // The default folder of the saved games: next to the imported data folder (`.../OpenMOO2/saves`); empty when it cannot
 // be determined.

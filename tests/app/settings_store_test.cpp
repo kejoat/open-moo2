@@ -116,6 +116,11 @@ TEST_CASE("configuration store: the place of the file", "[app][config]") {
     CHECK(beside.keep_dir == root / "user");  // the hall of fame stays where it is
     CHECK(fs::is_empty(places.program_dir));  // the write test left nothing
     CHECK(app::locate_config(headless, places).file.empty());
+    app::Options unseen;  // SDL's invisible driver, without --headless (#556)
+    unseen.video_driver = "offscreen";
+    const app::ConfigLocation nothing = app::locate_config(unseen, places);
+    CHECK(nothing.file.empty());
+    CHECK(nothing.keep_dir.empty());  // no hall of fame, no window.ini
 
     // A folder that cannot be written to (here: it does not exist), and a package that keeps nothing beside it.
     for (const fs::path& dir : {root / "no-such-folder", fs::path{}}) {

@@ -858,7 +858,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         dir = content::from_utf8(options.data_dir);
     } else {
         try {
-            dir = content::default_data_dir();
+            dir = data_folder(options);
         } catch (const content::ImportError& e) {
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }
@@ -3147,7 +3147,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Op
     if (!session.files) {
         std::filesystem::path dir;
         try {
-            dir = options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir);
+            dir = data_folder(options);
         } catch (const content::ImportError& e) {
             return Unexpected<std::string>{std::format("no data folder: {} (give one with --data)", e.what())};
         }
@@ -4158,8 +4158,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.auto_save_dir = content::from_utf8(options.auto_save_dir);
     session.options = comfort.game;
     try {
-        session.original_save_dirs = original_save_folders(
-            options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir));
+        session.original_save_dirs = original_save_folders(data_folder(options));
     } catch (const content::ImportError&) {
         OPENMOO2_LOG_DEBUG("app", "no data folder yet, no saves of the original game listed");
     }
@@ -4481,7 +4480,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // without a data folder simply does not have.
         std::filesystem::path dir;
         try {
-            dir = options.data_dir.empty() ? content::default_data_dir() : content::from_utf8(options.data_dir);
+            dir = data_folder(options);
         } catch (const content::ImportError& e) {
             OPENMOO2_LOG_INFO("app", "no start-up videos: {}", e.what());
         }
@@ -4725,8 +4724,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             switch (e.type) {
                 case platform::EventType::quit:
                     // The window was closed: no time for a question, so the game goes to the auto-save slot as when
-                    // the player leaves through the menu.
-                    if (!options.headless && session.in_game) {
+                    // the player leaves through the menu. A test run without a folder of its own saves nothing (#556).
+                    if (!options.headless && session.in_game &&
+                        !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
                         if (const std::string err = write_auto_save(session); !err.empty()) {
                             report_error(std::format("the game could not be saved: {}", err));
                         }

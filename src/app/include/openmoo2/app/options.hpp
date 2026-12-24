@@ -82,7 +82,9 @@ struct Options {
     // --settings FILE: the configuration file. main_entry() puts the file in use here when it was not given
     // (app::locate_config); empty = this run has none.
     std::string settings_file{};
-    std::string keep_dir{};              // the folder of the hall of fame; empty = that of settings_file
+    std::string keep_dir{};  // the folder of the hall of fame; empty = that of settings_file
+    // SDL's video driver the environment asks for (SDL_VIDEO_DRIVER); main_entry() fills it, empty = SDL chooses.
+    std::string video_driver{};
     std::optional<Language> language{};  // --language en|de: the language of the remake's own windows (over the file)
     bool settings_screen = false;  // --settings-screen: open the settings screen at the start (Modern; needs data)
     bool tutorial_offer = false;   // --tutorial-offer: headless tests ask about the tutorial as at a first start
@@ -109,6 +111,13 @@ struct ParseResult {
 
 // The pointer the program really uses: --pointer, else the original's in Classic and the system's in Modern.
 [[nodiscard]] PointerStyle pointer_style(const Options& options) noexcept;
+
+// A run with a script, a limit of frames or pictures of itself, or --headless: nobody sits in front of it.
+[[nodiscard]] bool scripted_run(const Options& options) noexcept;
+// The one decision whether a run belongs to a machine and not to a person at the screen (#556): a scripted run, or a
+// video driver that shows nothing (`dummy`, `offscreen`). Such a run uses none of the player's folders (saves, data,
+// configuration, window.ini, hall of fame, logs) unless the command line or an OPENMOO2_ variable names one.
+[[nodiscard]] bool run_by_machine(const Options& options);
 
 // The text of --help.
 [[nodiscard]] std::string_view usage_text() noexcept;

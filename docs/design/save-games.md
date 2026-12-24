@@ -12,8 +12,10 @@ How the original does it: [`../re/game-menu.md`](../re/game-menu.md). File forma
 | 2 | `save_dir` in `openmoo2.ini` ([`settings.md`](settings.md)) |
 | 3 | the folder `saves` next to the program's data folder: Windows `%APPDATA%\OpenMOO2\saves`, Linux `~/.local/share/OpenMOO2/saves` |
 
-It is created when the first game is saved. **A headless run has no default folder**: without `--save-dir` it neither lists nor writes saves,
-so no test or script touches the player's games.
+It is created when the first game is saved. **A test run has no default folder** (#556): with `--headless`, `--frames`, `--input-script`,
+`--snap`, `--snap-at` or `--window-shot`, or with a video driver of SDL that shows nothing (`SDL_VIDEO_DRIVER=dummy` or `offscreen`), the program neither
+lists nor writes saves without `--save-dir`, also not when its window is closed. One function decides it for all of the player's folders
+(`run_by_machine`, `app/options.hpp`; [`../configuration.md`](../configuration.md) "Test runs").
 
 **The original's folder is never written to.** A folder that holds the original's archives or its program is refused as a save folder with a
 message. Its saves are offered for loading on a page of their own: from the data folder when that is an installed game, else from the folder
@@ -31,6 +33,20 @@ the data was imported from.
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes. Every file is written completely under
 a temporary name and then replaces the old one, so a full disk or a crash never costs the old save. `--auto-save-dir` moves slot 10, the quick
 save and the turn's auto-saves elsewhere (for scripted runs).
+
+### The backup of another game's save (#556)
+
+Before the program writes over a file of the table above that belongs to **another game** than the running one, it keeps the old file beside it, with
+`.backup` behind its whole name: `SAVE10.omsave.backup`; in Classic `SAVE10.GAM.backup` and its sidecar `SAVE10.GAM.openmoo2.backup`. There is one
+backup per file; the next save of another game replaces it, saves of the running game leave it alone. No list of the game shows it. Classic and
+Remake do the same.
+
+**To get it back:** close the game, open the folder of the saves, move the present `SAVE10...` files elsewhere if you want to keep them, and remove
+`.backup` from the end of the names.
+
+Which game a save belongs to is told by what stays the same from the first turn to the last: the places of the stars, and the rulers' and races'
+names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails,
+the log says so and the save goes on.
 
 ## What the player sees
 
@@ -58,6 +74,7 @@ compare "load A, play, load B" with loading B directly, and playing on after sav
 | `save_folder`, `save_folder_problem`, `original_save_folders` | the folders above |
 | `list_saves`, `read_save_slot` | the lists with name, star date, time, format and state (empty, ready, damaged, network) |
 | `save_to_slot`, `write_auto_save`, `write_quick_save`, `shift_auto_saves` | writing; they return the error text, empty = written |
+| `keep_other_game` | the backup before writing over another game; the writing functions call it |
 | `load_into_session`, `load_game` | loading; `load_game` adds the rule question of an imported save and closes every screen |
 
 The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hpp` (connects both).

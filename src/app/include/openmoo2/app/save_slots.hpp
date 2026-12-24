@@ -71,8 +71,8 @@ struct SaveList {
 };
 
 // The folder for the player's saves: --save-dir, else `save_dir` of the settings, else the per-user default
-// (default_saves_dir). A headless run has no default: without an explicit folder the result is empty and nothing is
-// read or written.
+// (default_saves_dir). A run by a machine (run_by_machine) has no default: without an explicit folder the result is
+// empty and nothing is read or written.
 [[nodiscard]] std::filesystem::path save_folder(const Options& options, const ComfortSettings& settings);
 // The folders that may hold saves of the original game: the data folder when it is an installed game, else the folder
 // the data was imported from. Never written to.
@@ -96,8 +96,17 @@ struct SaveList {
 [[nodiscard]] std::filesystem::path auto_save_folder(const Session& session);
 [[nodiscard]] std::string write_auto_save(const Session& session);
 
+// The end of the name of a kept file, behind the whole name: SAVE10.omsave.backup, SAVE10.GAM.openmoo2.backup. No list
+// shows it.
+inline constexpr std::string_view kBackupSuffix = ".backup";
+// Before `file` is written over (#556): when it holds another game than the running one, or nothing readable, it is
+// copied with its sidecar to its backup, one per file. A file of the running game leaves the backup alone. A copy that
+// fails is logged; the save goes on.
+void keep_other_game(const Session& session, const std::filesystem::path& file);
+
 // Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
-// AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced. Sidecars move along. A file
+// AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced (keep_other_game first).
+// Sidecars move along. A file
 // that cannot be moved is logged and stays, the turn goes on.
 void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
 

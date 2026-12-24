@@ -13,6 +13,7 @@
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -120,8 +121,8 @@ bool first_start_wanted(const Options& o, content::DataState state, bool data_di
         return true;
     }
     // A plain start by a person only: scripted, headless and direct entry runs go their own way.
-    if (o.headless || o.frames > 0 || !o.input_script.empty() || !o.snap_at.empty() || !o.snap.empty() ||
-        !o.load.empty() || !o.tactical.empty() || o.settings_screen || o.show_help || o.show_version) {
+    if (run_by_machine(o) || !o.load.empty() || !o.tactical.empty() || o.settings_screen || o.show_help ||
+        o.show_version) {
         return false;
     }
     if ((!o.data_dir.empty() && !o.data_dir_from_config) || data_dir_from_env) {
@@ -131,7 +132,7 @@ bool first_start_wanted(const Options& o, content::DataState state, bool data_di
 }
 
 std::filesystem::path first_start_data_dir(const Options& o) {
-    return o.data_dir.empty() ? content::default_data_dir() : content::from_utf8(o.data_dir);
+    return data_folder(o);
 }
 
 // Runs the import screen until the player imports or leaves.
@@ -140,7 +141,11 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     try {
         data_dir = first_start_data_dir(options);
     } catch (const content::ImportError& e) {
-        OPENMOO2_LOG_WARN("app", "no import screen: {}", e.what());
+        if (options.import_screen) {  // asked for, so it cannot be passed over
+            OPENMOO2_LOG_ERROR("app", "no import screen: {}", e.what());
+            return FirstStart::failed;
+        }
+        OPENMOO2_LOG_INFO("app", "no import screen: {}", e.what());
         return FirstStart::not_needed;
     }
     const content::DataState state = content::data_state(data_dir, options.data_dir.empty());

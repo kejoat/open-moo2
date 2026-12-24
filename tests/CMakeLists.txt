@@ -61,6 +61,11 @@ add_test(NAME smoke_openmoo2_test_crash
          COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/test-crash"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/crash_option.cmake")
 set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 90)
+# Test runs never touch the player's folders (#556): the program with a made-up user folder.
+add_test(NAME smoke_openmoo2_player_folders
+         COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/player-folders"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/player_folders.cmake")
+set_tests_properties(smoke_openmoo2_player_folders PROPERTIES TIMEOUT 90)
 add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)
 set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES PASS_REGULAR_EXPRESSION "--compose")
 add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)
