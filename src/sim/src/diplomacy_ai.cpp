@@ -108,7 +108,8 @@ void Diplomacy::ally_attacked(int a, int b) {
         if (k == a) {
             continue;
         }
-        if (s8(u8(b, kTreaty, k)) >= 4 && s8(u8(a, kTreaty, k)) < 4 && u8(a, kContact, k) == 1 && u8(a, kOwn, k) == 1) {
+        if (s8(u8(b, kTreaty, k)) >= 4 && s8(u8(a, kTreaty, k)) < 4 && u8(a, kContact, k) == 1 && u8(a, kOwn, k) == 1 &&
+            !locked(a, k)) {
             if (human(k)) {
                 relation_event(-10000, k, a, 19, 0, 0);
             }
@@ -255,7 +256,7 @@ void Diplomacy::ai_peace() {
             if (u8(i, kTreaty, j) != 4 && u8(i, kTreaty, j) != 5) {
                 continue;
             }
-            if (u8(i, kContact, j) != 1) {
+            if (u8(i, kContact, j) != 1 || locked(i, j)) {
                 continue;
             }
             I cnt = 0;
@@ -425,6 +426,9 @@ void Diplomacy::war_planner() {
             }
         }
         for (int k = 0; k < n(); ++k) {
+            if (locked(i, k)) {
+                K(k) = kPlanNone;
+            }
             if (K(k) == kPlanCertain && s8(u8(i, kBond, k)) < 1 && k != i) {
                 if (human(k)) {
                     relation_event(-10000, k, i, W(k), 0, 0);
@@ -506,7 +510,7 @@ void Diplomacy::war_counter_message(int a, int b, I kind) {
 // What a computer empire says to b about its last event: protest, demand, broken treaty or war.
 void Diplomacy::react_to_event(int a, int b) {
     const I amt = i16(a, kEvAmt, b);
-    if (amt == 0) {
+    if (amt == 0 || locked(a, b)) {
         OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} has no event to answer from {}", a, b);
         return;
     }
@@ -635,7 +639,7 @@ void Diplomacy::ally_war_message(int a, int b) {
     int pick = -1;
     for (int k = 0; k < n(); ++k) {
         if (k != a && k != b && (u8(k, kTreaty, b) == 4 || u8(k, kTreaty, b) == 5) && u8(a, kContact, k) == 1 &&
-            u8(a, kOwn, k) == 1 && s8(u8(a, kTreaty, k)) < 4) {
+            u8(a, kOwn, k) == 1 && s8(u8(a, kTreaty, k)) < 4 && !locked(a, k)) {
             pick = k;
         }
     }
@@ -658,7 +662,7 @@ void Diplomacy::ally_peace_message(int a, int b) {
     int pick = -1;
     for (int k = 0; k < n(); ++k) {
         if (k != a && k != b && s8(u8(k, kTreaty, a)) >= 4 && u8(b, kContact, k) == 1 && u8(b, kOwn, k) == 1 &&
-            s8(u8(b, kTreaty, k)) < 4) {
+            s8(u8(b, kTreaty, k)) < 4 && !locked(b, k)) {
             pick = k;
         }
     }
@@ -694,7 +698,7 @@ void Diplomacy::ai_messages() {
                             react_to_event(i, j);
                         }
                     } else if (kind < 12) {
-                        if (s8(u8(i, kTreaty, j)) < 4) {
+                        if (s8(u8(i, kTreaty, j)) < 4 && !locked(i, j)) {
                             const I pv = (pers == 4 && u8(i, kV727, j) == 1) ? 6 : pers;
                             const bool deal = u8(i, kTreaty, j) == 1 || u8(i, kTreaty, j) == 2 ||
                                               u8(i, kTrade, j) != 0 || u8(i, kResearch, j) != 0;

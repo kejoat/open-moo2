@@ -1,0 +1,500 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Ships, presents and treaties of a campaign in whole games (#621): a held ship is where it was after 50 turns, it
+// never flees from a battle, a locked treaty stays, and the same start gives the same game. Made-up names, no player
+// data.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../new_game_input.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+using Order = sim::CampaignOrderKind;
+using sim::CampaignOrder;
+
+namespace {
+
+constexpr int kEliminated = 0x24, kTreasury = 0x32, kTreaty = 0x627, kTrade = 0x62F, kContact = 0x584;
+constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65, kKind = 0x11, kDrive = 0x13;
+
+// All rule tables, those of the battles too.
+const sim::TurnRules& all_rules() {
+    static const sim::TurnRules r = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto rules = sim::TurnRules::from_rule_file(*file);
+        REQUIRE(rules.has_value());
+        return *rules;
+    }();
+    return r;
+}
+
+// A new game of `players` empires in a small galaxy; the human is empire 0.
+std::unique_ptr<sim::TurnState> new_game(std::uint32_t seed, std::uint8_t players, std::uint8_t difficulty = 1,
+                                         bool tactical = false) {
+    sim::NewGameSettings s;
+    s.players = players;
+    s.galaxy_size = 0;
+    s.tech_level = 1;
+    s.difficulty = difficulty;
+    s.tactical_combat = tactical;
+    auto built = save::build_new_game_save(test::make_input(s, seed, test::plain_picks()), "campaign");
+    REQUIRE(built.has_value());
+    auto state = save::to_turn_state(*built, "campaign");
+    REQUIRE(state.has_value());
+    state->hull_names = {"H0", "H1", "H2", "H3", "H4", "H5"};
+    state->colony_ship_name = "Settler";
+    state->transport_name = "Troops";
+    return std::make_unique<sim::TurnState>(std::move(*state));
+}
+
+int home_star(const sim::TurnState& s, int empire) {
+    for (int c = 0; c < s.num_colonies; ++c) {
+        if (s.colonies.i8(c, 0) == empire) {
+            return s.planets.u8(s.colonies.i16(c, 2), 2);
+        }
+    }
+    FAIL("empire " << empire << " has no colony");
+}
+
+int distance2(const sim::TurnState& s, int a, int b) {
+    const int dx = s.stars.i16(a, 0x0F) - s.stars.i16(b, 0x0F), dy = s.stars.i16(a, 0x11) - s.stars.i16(b, 0x11);
+    return dx * dx + dy * dy;
+}
+
+// The star without ships and colonies that is farthest from the empire's home, out of its supply; or the nearest one.
+int far_star(const sim::TurnState& s, int empire, bool near = false) {
+    int best = -1;
+    for (int k = 0; k < s.num_stars; ++k) {
+        bool empty = s.stars.mask(k, 0x38) == 0;
+        for (int i = 0; i < s.num_ships; ++i) {
+            empty = empty && !(s.ships.u8(i, kMode) == 0 && s.ships.i16(i, kStar) == k);
+        }
+        const int home = home_star(s, empire);
+        if (empty && (best < 0 || (distance2(s, k, home) > distance2(s, best, home)) != near)) {
+            best = k;
+        }
+    }
+    REQUIRE(best >= 0);
+    return best;
+}
+
+// Designs: 0 a ship nothing beats soon, 1 the same without drive, 2 a colony ship, 3 a transport, 4 a tiny scout
+// without weapons, 5 a small ship with one weak beam, 6 the player's own warship.
+sim::Mission map_with_ships() {
+    sim::Mission m;
+    m.groups = 3;
+    m.designs.resize(7);
+    sim::CampaignDesign& strong = m.designs[0];
+    strong.hull = 5;
+    strong.drive = 6;
+    strong.armour = 6;
+    strong.shield = 5;
+    strong.computer = 5;
+    strong.weapons[0] = {.weapon = 11, .count = 50, .arc = 16};
+    m.designs[1] = strong;
+    m.designs[1].drive = 0;
+    m.designs[2].kind = sim::CampaignDesign::Kind::colony_ship;
+    m.designs[3].kind = sim::CampaignDesign::Kind::transport;
+    m.designs[4].hull = 0;
+    m.designs[5].hull = 0;
+    m.designs[5].weapons[0] = {.weapon = 3, .count = 1, .arc = 1};
+    m.designs[6].hull = 1;
+    m.designs[6].armour = 4;
+    m.designs[6].shield = 3;
+    m.designs[6].weapons[0] = {.weapon = 9, .count = 6, .arc = 16};
+    return m;
+}
+
+CampaignOrder ships(int who, int star, int design, int group, bool hold, int count = 1) {
+    return {.kind = Order::create_ships,
+            .who = who,
+            .star = star,
+            .index = group,
+            .number = design,
+            .amount = count,
+            .hold = hold};
+}
+
+std::vector<int> group_of(const sim::TurnState& s, int group) {
+    std::vector<int> out;
+    for (int i = 0; i < s.num_ships; ++i) {
+        if (sim::ship_group(s.ships, i) == group) {
+            out.push_back(i);
+        }
+    }
+    return out;
+}
+
+void must(const std::string& refusal) {
+    INFO(refusal);
+    REQUIRE(refusal.empty());
+}
+
+}  // namespace
+
+TEST_CASE("campaign ships: held ships are where they were after 50 turns in 100 galaxies (#621)",
+          "[save][campaign][held]") {
+    const sim::Mission m = map_with_ships();
+    int free_moved = 0, free_gone = 0, battles_there = 0, scrapped = 0;
+    for (std::uint32_t n = 0; n < 100; ++n) {
+        const std::uint32_t seed = 1000U + n * 7919U;
+        INFO("seed " << seed);
+        auto game = new_game(seed, 3, static_cast<std::uint8_t>(n % 5), n % 2 == 0);
+        sim::TurnState& s = *game;
+        const int who = 1 + static_cast<int>(n % 2);
+        // Where they are held: far out of supply, at the empire's own home, near it, or at the human's home in a war.
+        const int where = static_cast<int>(n / 2 % 4);
+        const int star = where == 0   ? far_star(s, who)
+                         : where == 1 ? home_star(s, who)
+                         : where == 2 ? far_star(s, who, true)
+                                      : home_star(s, 0);
+        sim::MissionState state = sim::start_mission(m, {});
+        const auto order = [&](const CampaignOrder& o) {
+            return sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules());
+        };
+        // Held: two warships, one without drive, a colony ship and a transport. The same warship, free, beside them.
+        const std::uint32_t draws = s.rng.seed();
+        for (int design = 0; design < 4; ++design) {
+            must(order(ships(who, star, design, 0, true)));
+        }
+        must(order(ships(who, star, 0, 1, false)));
+        must(order({.kind = where == 3 ? Order::declare_war : Order::set_treaty,
+                    .who = who,
+                    .whom = 0,
+                    .treaty = sim::TreatyKind::non_aggression}));
+        CHECK(s.rng.seed() == draws);  // the game's own random stream does not notice
+        const std::vector<int> held = group_of(s, 0);
+        REQUIRE(held.size() == 4);
+        const int free_ship = group_of(s, 1).front();
+        // A council that votes, so that its end is part of the turns.
+        sim::TurnHooks hooks;
+        hooks.council_vote = [](const sim::CouncilState&, const sim::CouncilRules&) { return sim::CouncilPlan{}; };
+        bool moved = false, gone = false;
+        for (int turn = 1; turn <= 50; ++turn) {
+            INFO("turn " << turn);
+            if (turn == 2 || turn == 30) {
+                s.players.w32(who, kTreasury, -2000);  // no money: everything that can be is scrapped
+            }
+            if (turn == 25 && s.players.u8(0, kEliminated) == 0) {  // peace
+                must(order({.kind = Order::set_treaty, .who = 0, .whom = who, .treaty = sim::TreatyKind::none}));
+            }
+            const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+            INFO(report.error);
+            REQUIRE(report.ok);
+            for (const sim::TurnEffect& e : s.effects) {
+                battles_there += e.source == "battles" && e.v.at(0) == 1 && e.v.at(3) == star ? 1 : 0;
+                scrapped += e.source == "deficit" && e.v.at(0) == who && e.v.at(1) == 6 ? 1 : 0;
+            }
+            s.effects.clear();
+            s.notes.clear();
+            if (s.players.u8(who, kEliminated) != 0) {
+                break;  // the ships of an empire go with it
+            }
+            for (const int ship : held) {
+                INFO("held ship " << ship << " kind " << s.ships.u8(ship, kKind) << " mode " << s.ships.u8(ship, kMode)
+                                  << " at " << s.ships.i16(ship, kStar) << " instead of " << star);
+                REQUIRE(sim::ship_held(s.ships, ship));
+                REQUIRE(s.ships.u8(ship, kMode) == 0);
+                REQUIRE(s.ships.i16(ship, kStar) == star);
+                REQUIRE(s.ships.i8(ship, kOwner) == who);
+            }
+            gone = gone || sim::ship_group(s.ships, free_ship) != 1;
+            moved = moved || (!gone && (s.ships.u8(free_ship, kMode) != 0 || s.ships.i16(free_ship, kStar) != star));
+        }
+        CHECK(s.players.u8(who, kEliminated) == 0);
+        free_moved += moved ? 1 : 0;
+        free_gone += gone ? 1 : 0;
+    }
+    WARN("100 galaxies, 50 turns: every held ship in its place; the free ship beside them left in "
+         << free_moved << " and was lost or scrapped in " << free_gone << "; " << battles_there
+         << " battles at the held ships; the empires scrapped " << scrapped << " other ships for want of money");
+    // So the turns do bite.
+    CHECK(free_moved + free_gone > 90);
+    CHECK(battles_there > 20);
+    CHECK(scrapped > 50);
+}
+
+TEST_CASE("campaign ships: a weak held ship fights to the end where a free one flees (#621)",
+          "[save][campaign][held]") {
+    // The end of the tutorial: a tiny enemy ship and a second one at a colony of the enemy, the player attacks with
+    // one good ship. Played by AUTO on both sides, on the tactical and on the computed battle.
+    const sim::Mission m = map_with_ships();
+    for (const bool tactical : {true, false}) {
+        std::array<int, 2> fled{}, beaten{}, lost{};
+        for (const bool hold : {false, true}) {
+            for (std::uint32_t n = 0; n < 100; ++n) {
+                INFO("tactical " << tactical << " hold " << hold << " galaxy " << n);
+                auto game = new_game(50U + n * 104729U, 2, 0, tactical);
+                sim::TurnState& s = *game;
+                const int star = far_star(s, 1);
+                sim::MissionState state = sim::start_mission(m, {});
+                const auto order = [&](const CampaignOrder& o) {
+                    must(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()));
+                };
+                order({.kind = Order::declare_war, .who = 0, .whom = 1});
+                order(ships(1, star, 4, 0, hold));
+                order(ships(1, star, 5, 0, hold));
+                order(ships(0, star, 6, 1, false));
+                sim::TurnHooks hooks;
+                hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{1, -1}; };
+                // Without the hold the planner sends them away before anybody arrives: only the battle is asked here.
+                hooks.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};
+                hooks.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};
+                const std::vector<int> enemy = group_of(s, 0);
+                const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+                INFO(report.error);
+                REQUIRE(report.ok);
+                const auto left = group_of(s, 0);
+                const bool away = std::ranges::any_of(
+                    left, [&](int i) { return s.ships.u8(i, kMode) != 0 || s.ships.i16(i, kStar) != star; });
+                fled[hold ? 1 : 0] += away ? 1 : 0;
+                beaten[hold ? 1 : 0] += left.empty() ? 1 : 0;
+                lost[hold ? 1 : 0] += group_of(s, 1).empty() ? 1 : 0;
+                if (left.empty()) {
+                    sim::MissionCondition gone;
+                    gone.kind = sim::ConditionKind::group_lost;
+                    gone.index = 0;
+                    CHECK(sim::holds(s, m, state, gone));
+                }
+            }
+        }
+        WARN((tactical ? "tactical" : "computed")
+             << " battle, 100 galaxies: free enemies fled in " << fled[0] << ", destroyed in " << beaten[0]
+             << "; held ones fled in " << fled[1] << ", destroyed in " << beaten[1] << "; the player's ship lost in "
+             << lost[0] << " and " << lost[1]);
+        CHECK(fled[1] == 0);
+        if (tactical) {  // the computed battle asks other numbers of a ship; the tutorial does not use it
+            CHECK(fled[0] > 50);
+            CHECK(beaten[1] == 100);
+            CHECK(lost[1] == 0);
+        }
+    }
+}
+
+TEST_CASE("campaign ships: the orders check first and change nothing when refused (#621)", "[save][campaign]") {
+    const sim::Mission m = map_with_ships();
+    auto game = new_game(77, 3);
+    sim::TurnState& s = *game;
+    sim::MissionState state = sim::start_mission(m, {});
+    const auto order = [&](const CampaignOrder& o, sim::MissionStep* step = nullptr) {
+        return sim::apply_campaign_order(s, m, state, o, step, &all_rules());
+    };
+    const int home = home_star(s, 1), empty = far_star(s, 1);
+    const auto all_bytes = [&] {
+        return std::vector{s.players.bytes(), s.ships.bytes(), s.colonies.bytes(), s.planets.bytes(), s.stars.bytes()};
+    };
+    const auto before = all_bytes();
+    const auto refused = [&](const CampaignOrder& o) {
+        const std::string why = order(o);
+        INFO(why);
+        CHECK(all_bytes() == before);
+        return !why.empty();
+    };
+    CHECK(refused(ships(9, empty, 0, 0, false)));      // no such empire
+    CHECK(refused(ships(1, 200, 0, 0, false)));        // no such star
+    CHECK(refused(ships(1, empty, 99, 0, false)));     // no such design
+    CHECK(refused(ships(1, empty, 0, 9, false)));      // no such group
+    CHECK(refused(ships(1, empty, 0, -1, true)));      // held without a group
+    CHECK(refused(ships(0, empty, 0, 0, true)));       // nobody holds the human's ships
+    CHECK(refused(ships(1, empty, 0, 0, false, 21)));  // too many at once
+    CHECK(refused({.kind = Order::remove_group, .index = 0}));
+    CHECK(refused({.kind = Order::hold_group, .index = 0, .hold = true}));
+    CHECK(refused({.kind = Order::give_technology, .who = 1, .number = 300}));
+    CHECK(refused({.kind = Order::give_building, .who = 1, .star = empty, .number = 7}));  // no colony there
+    CHECK(refused({.kind = Order::give_building, .who = 1, .star = home, .number = 11}));  // does not stay
+    CHECK(refused({.kind = Order::set_treaty, .who = 1, .whom = 1}));
+    CHECK(refused({.kind = Order::lock_treaty, .who = 0, .whom = 1, .amount = 0}));
+    CHECK_FALSE(sim::apply_campaign_order(s, m, state, ships(1, empty, 0, 0, false)).empty());  // no rules at hand
+    CHECK(all_bytes() == before);
+
+    // What is not refused, one after the other.
+    sim::MissionStep step;
+    must(order(ships(1, empty, 1, 0, true, 3), &step));
+    CHECK(step.game_changed);
+    REQUIRE(step.journal.size() == 1);
+    CHECK(step.journal[0].starts_with("campaign create_ships who=1"));
+    CHECK(state.groups[0] == 3);
+    REQUIRE(group_of(s, 0).size() == 3);
+    CHECK(s.ships.u8(group_of(s, 0).front(), kDrive) == 0);
+    must(order({.kind = Order::hold_group, .index = 0, .hold = false}));
+    CHECK_FALSE(sim::ship_held(s.ships, group_of(s, 0).front()));
+    must(order({.kind = Order::remove_group, .index = 0}));
+    CHECK(group_of(s, 0).empty());
+    sim::MissionCondition gone;
+    gone.kind = sim::ConditionKind::group_lost;
+    gone.index = 0;
+    CHECK(sim::holds(s, m, state, gone));
+    gone.index = 1;
+    CHECK_FALSE(sim::holds(s, m, state, gone));  // it never was
+
+    constexpr int kTechState = 0x117, kBuildings = 0x136;
+    must(order({.kind = Order::give_technology, .who = 1, .number = 100}));
+    CHECK(s.players.u8(1, kTechState + 100) == 3);
+    must(order({.kind = Order::give_technology, .who = 1, .number = 100}));  // once more: nothing happens
+    must(order({.kind = Order::give_building, .who = 1, .star = home, .number = 7}));
+    const auto colony = [&](int empire, int star) {
+        for (int c = 0; c < s.num_colonies; ++c) {
+            if (s.colonies.i8(c, 0) == empire && s.planets.u8(s.colonies.i16(c, 2), 2) == star) {
+                return c;
+            }
+        }
+        return -1;
+    };
+    CHECK(s.colonies.u8(colony(1, home), kBuildings + 7) == 1);
+    int founded = 0;
+    for (int star = 0; star < s.num_stars && founded == 0; ++star) {
+        if (s.stars.mask(star, 0x38) == 0 &&
+            order({.kind = Order::create_colony, .who = 1, .star = star, .amount = 3}).empty()) {
+            const int c = colony(1, star);
+            REQUIRE(c >= 0);
+            CHECK(s.colonies.u8(c, 0x0A) >= 1);
+            ++founded;
+        }
+    }
+    CHECK(founded == 1);
+    const auto after = sim::run_turn(s, all_rules());
+    CHECK(after.ok);
+}
+
+TEST_CASE("campaign ships: a locked treaty stays, whoever wants to change it (#621)", "[save][campaign]") {
+    const sim::Mission m = map_with_ships();
+    int free_changed = 0;
+    for (std::uint32_t n = 0; n < 30; ++n) {
+        INFO("galaxy " << n);
+        auto game = new_game(9U + n * 7919U, 4, static_cast<std::uint8_t>(n % 5));
+        sim::TurnState& s = *game;
+        sim::MissionState state = sim::start_mission(m, {});
+        const auto order = [&](const CampaignOrder& o) {
+            must(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()));
+        };
+        const auto treaty = [&](int a, int b) { return s.players.u8_of(a, kTreaty, b); };
+        // War between 0 and 1 and a pact between 0 and 2, locked for 40 turns; the same between 1, 2 and 3, not locked.
+        order({.kind = Order::declare_war, .who = 1, .whom = 0});
+        order({.kind = Order::set_treaty, .who = 0, .whom = 2, .treaty = sim::TreatyKind::non_aggression});
+        order({.kind = Order::set_treaty, .who = 1, .whom = 2, .treaty = sim::TreatyKind::alliance});
+        order({.kind = Order::set_treaty, .who = 1, .whom = 3, .treaty = sim::TreatyKind::trade});
+        CHECK(s.players.u8_of(3, kTrade, 1) == 1);
+        order({.kind = Order::lock_treaty, .who = 1, .whom = 0, .amount = 40});
+        order({.kind = Order::lock_treaty, .who = 2, .whom = 0, .amount = 40});
+        for (int turn = 0; turn < 40; ++turn) {
+            INFO("turn " << turn);
+            // The player tries it every turn, too.
+            for (const int other : {1, 2}) {
+                s.players.w8_of(0, kContact, other, 1);
+                CHECK_FALSE(sim::apply_command(
+                                s, all_rules(),
+                                {.player = 0,
+                                 .order = sim::DeclareWar{.other = static_cast<std::uint8_t>(other), .at_once = false}})
+                                .ok());
+            }
+            s.players.w8_of(0, 0x897, 1, 1);  // peace agreed for the next turn change: it does not come
+            REQUIRE(sim::run_turn(s, all_rules()).ok);
+            s.effects.clear();
+            if (s.players.u8(1, kEliminated) == 0) {
+                REQUIRE(treaty(0, 1) >= 4);
+            }
+            if (s.players.u8(2, kEliminated) == 0) {
+                REQUIRE(treaty(0, 2) == 1);
+            }
+        }
+        free_changed += treaty(1, 2) != 2 ? 1 : 0;
+        // After the last turn it is the player's again.
+        if (s.players.u8(2, kEliminated) == 0) {
+            s.players.w8_of(0, kContact, 2, 1);
+            CHECK(sim::apply_command(s, all_rules(),
+                                     {.player = 0, .order = sim::DeclareWar{.other = 2, .at_once = false}})
+                      .ok());
+        }
+    }
+    WARN("the alliance that was not locked had ended in " << free_changed << " of 30 galaxies");
+}
+
+TEST_CASE("campaign ships: the marks live in the save and the same start gives the same game (#621)",
+          "[save][campaign]") {
+    const sim::Mission m = map_with_ships();
+    const auto play = [&](bool through_save) {
+        auto built = save::build_new_game_save(test::make_input(3, 0, 1, 4242), "marks");
+        REQUIRE(built.has_value());
+        save::SaveFile game = std::move(*built);
+        sim::MissionState state = sim::start_mission(m, {});
+        auto s = std::make_unique<sim::TurnState>(std::move(*save::to_turn_state(game, "marks")));
+        const int star = far_star(*s, 1);
+        must(sim::apply_campaign_order(*s, m, state, ships(1, star, 0, 0, true, 2), nullptr, &all_rules()));
+        must(sim::apply_campaign_order(*s, m, state, {.kind = Order::lock_treaty, .who = 0, .whom = 1, .amount = 9},
+                                       nullptr, &all_rules()));
+        for (int turn = 0; turn < 12; ++turn) {
+            REQUIRE(sim::run_turn(*s, all_rules()).ok);
+            if (through_save) {
+                REQUIRE_FALSE(save::apply_turn_state(game, *s, "marks").has_value());
+                CHECK(game.campaign_marks.ships == s->ships.marks());
+                CHECK(game.campaign_marks.players == s->players.marks());
+                const auto prices = s->invaders.prices;
+                const int current = s->council.winner;
+                s = std::make_unique<sim::TurnState>(std::move(*save::to_turn_state(game, "marks")));
+                s->invaders.prices = prices;
+                s->council.winner = current;
+            }
+            CHECK(group_of(*s, 0).size() == 2);
+        }
+        REQUIRE_FALSE(save::apply_turn_state(game, *s, "marks").has_value());
+        const auto bytes = save::serialize_save(game, "marks");
+        REQUIRE(bytes.has_value());
+        return *bytes;
+    };
+    const auto once = play(false);
+    CHECK(once == play(false));
+    CHECK(once == play(true));
+}
+
+TEST_CASE("campaign: given races and banners stand, the others are drawn around them (#621)", "[save][campaign]") {
+    const auto& rules = test::rules().new_game;
+    const auto picks = test::plain_picks();
+    const std::array<sim::HumanSetup, 1> human{sim::HumanSetup{.race = 3, .banner = 2}};
+    for (std::uint32_t seed = 1; seed <= 500; ++seed) {
+        INFO("seed " << seed);
+        sim::NewGameSettings s;
+        s.players = 8;
+        s.given = {{}, {.race = 7, .banner = 5, .personality = 4}, {.race = 0}, {.banner = 1}};
+        const auto start = sim::new_game_start(rules, s, human, seed * 2654435761U, picks);
+        REQUIRE(start.players.size() == 8);
+        CHECK(start.players[2].race == 7);
+        CHECK(start.players[2].banner == 5);
+        CHECK(start.players[2].personality == 4);
+        CHECK(start.players[3].race == 0);
+        CHECK(start.players[4].banner == 1);
+        std::vector<int> races, banners;
+        for (const sim::PlayerSetup& p : start.players) {
+            races.push_back(p.race);
+            banners.push_back(p.banner);
+        }
+        std::ranges::sort(races);
+        std::ranges::sort(banners);
+        CHECK(std::ranges::adjacent_find(races) == races.end());
+        CHECK(std::ranges::adjacent_find(banners) == banners.end());
+        // Nothing given: every draw as in an ordinary game.
+        sim::NewGameSettings plain = s, empty = s;
+        plain.given.clear();
+        empty.given = {{}, {}};
+        const auto a = sim::new_game_start(rules, plain, human, seed, picks);
+        const auto b = sim::new_game_start(rules, empty, human, seed, picks);
+        CHECK(a.rng_after == b.rng_after);
+        CHECK(a.players[5].race == b.players[5].race);
+    }
+}

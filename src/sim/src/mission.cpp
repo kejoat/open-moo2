@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <format>
 
+#include "mission_orders.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -99,6 +101,17 @@ std::int64_t count_ships(const TurnState& game, const MissionCondition& c) {
     return n;
 }
 
+// Ships of the group that are left; with `at_star` only those in orbit of the condition's star.
+std::int64_t count_group(const TurnState& game, const MissionCondition& c, bool at_star) {
+    std::int64_t n = 0;
+    const int marked = static_cast<int>(game.ships.marks().size());
+    for (int s = 0; c.index >= 0 && s < marked; ++s) {
+        const bool here = !at_star || (game.ships.u8(s, kShipMode) == 0 && game.ships.i16(s, kShipStar) == c.star);
+        n += here && ship_group(game.ships, s) == c.index ? 1 : 0;
+    }
+    return n;
+}
+
 bool has_treaty(const TurnState& game, const MissionCondition& c) {
     switch (c.treaty) {
         case TreatyKind::non_aggression:
@@ -109,6 +122,8 @@ bool has_treaty(const TurnState& game, const MissionCondition& c) {
             return game.players.u8_of(c.who, kTrade, c.whom) != 0;
         case TreatyKind::research:
             return game.players.u8_of(c.who, kResearch, c.whom) != 0;
+        case TreatyKind::none:
+            break;
     }
     return false;
 }
@@ -143,7 +158,11 @@ bool names_fit(const TurnState& game, const MissionCondition& c) {
         case ConditionKind::counter:
         case ConditionKind::goal:
         case ConditionKind::difficulty:
+        case ConditionKind::group_alive:
+        case ConditionKind::group_lost:
             return true;
+        case ConditionKind::group_at:
+            return is_star(game, c.star);
         case ConditionKind::owns_star:
         case ConditionKind::ships_at:
         case ConditionKind::explored:
@@ -230,6 +249,13 @@ std::int64_t value_of(const TurnState& game, const Mission& mission, const Missi
         }
         case ConditionKind::difficulty:
             return yes(mission.difficulty == c.amount);
+        case ConditionKind::group_alive:
+        case ConditionKind::group_at:
+            return count_group(game, c, c.kind == ConditionKind::group_at);
+        case ConditionKind::group_lost: {
+            const std::int64_t* made = entry(state.groups, c.index);
+            return yes(made != nullptr && *made > 0 && count_group(game, c, false) == 0);
+        }
     }
     return 0;
 }
@@ -251,14 +277,14 @@ void tell(MissionStep* step, MissionNews news) {
 
 // Carries out a list of orders; refused and dropped ones are logged.
 void carry_out(TurnState& game, const Mission& mission, MissionState& state, const std::vector<CampaignOrder>& orders,
-               MissionStep& step, std::size_t& done) {
+               MissionStep& step, std::size_t& done, const TurnRules* rules) {
     for (const CampaignOrder& order : orders) {
         if (done >= kMissionOrdersPerTurn) {
             ++step.dropped;
             continue;
         }
         ++done;
-        if (const std::string why = apply_campaign_order(game, mission, state, order, &step); !why.empty()) {
+        if (const std::string why = apply_campaign_order(game, mission, state, order, &step, rules); !why.empty()) {
             ++step.refused;
             OPENMOO2_LOG_WARN("sim", "campaign: order {} not carried out in turn {}: {}", static_cast<int>(order.kind),
                               mission_turn(game), why);
@@ -267,7 +293,8 @@ void carry_out(TurnState& game, const Mission& mission, MissionState& state, con
 }
 
 // The events in their order; each at most once per evaluation.
-void run_triggers(TurnState& game, const Mission& mission, MissionState& state, MissionStep& step, std::size_t& done) {
+void run_triggers(TurnState& game, const Mission& mission, MissionState& state, MissionStep& step, std::size_t& done,
+                  const TurnRules* rules) {
     const std::int64_t turn = mission_turn(game);
     for (std::size_t i = 0; i < mission.triggers.size() && i < state.triggers.size(); ++i) {
         const MissionTrigger& trigger = mission.triggers[i];
@@ -280,7 +307,7 @@ void run_triggers(TurnState& game, const Mission& mission, MissionState& state, 
         ++progress.times;
         progress.last_turn = turn;
         OPENMOO2_LOG_DEBUG("sim", "campaign: event {} happens in turn {} (time {})", i, turn, progress.times);
-        carry_out(game, mission, state, trigger.then, step, done);
+        carry_out(game, mission, state, trigger.then, step, done, rules);
     }
 }
 
@@ -296,7 +323,8 @@ void close_goal(MissionState& state, int index, GoalState result, MissionStep* s
     }
 }
 
-void judge_goals(TurnState& game, const Mission& mission, MissionState& state, MissionStep& step, std::size_t& done) {
+void judge_goals(TurnState& game, const Mission& mission, MissionState& state, MissionStep& step, std::size_t& done,
+                 const TurnRules* rules) {
     const std::int64_t turn = mission_turn(game);
     for (std::size_t i = 0; i < mission.goals.size() && i < state.goals.size(); ++i) {
         const MissionGoal& goal = mission.goals[i];
@@ -308,7 +336,7 @@ void judge_goals(TurnState& game, const Mission& mission, MissionState& state, M
         if (progress.held >= std::max<std::int64_t>(goal.hold_turns, 1)) {
             OPENMOO2_LOG_INFO("sim", "campaign: goal {} reached in turn {}", i, turn);
             close_goal(state, static_cast<int>(i), GoalState::reached, &step);
-            carry_out(game, mission, state, goal.then, step, done);
+            carry_out(game, mission, state, goal.then, step, done, rules);
         } else if (goal.until_turn > 0 && turn >= goal.until_turn) {
             OPENMOO2_LOG_INFO("sim", "campaign: goal {} missed, turn {} was the last one", i, turn);
             close_goal(state, static_cast<int>(i), GoalState::failed, &step);
@@ -368,6 +396,8 @@ bool counts_up(ConditionKind kind) noexcept {
         case ConditionKind::income:
         case ConditionKind::ships_at:
         case ConditionKind::counter:
+        case ConditionKind::group_alive:
+        case ConditionKind::group_at:
             return true;
         default:
             return false;
@@ -398,6 +428,7 @@ MissionState start_mission(const Mission& mission, std::vector<std::int64_t> var
     }
     state.failures_held.assign(mission.failures.size(), 0);
     state.triggers.resize(mission.triggers.size());
+    state.groups.assign(static_cast<std::size_t>(std::max(mission.groups, 0)), 0);
     variables.resize(mission.variables.size(), 0);
     for (std::size_t i = 0; i < variables.size(); ++i) {
         variables[i] = std::clamp(variables[i], mission.variables[i].min, mission.variables[i].max);
@@ -408,7 +439,8 @@ MissionState start_mission(const Mission& mission, std::vector<std::int64_t> var
 
 bool fits_mission(const Mission& mission, const MissionState& state) noexcept {
     if (state.goals.size() != mission.goals.size() || state.failures_held.size() != mission.failures.size() ||
-        state.triggers.size() != mission.triggers.size() || state.variables.size() != mission.variables.size()) {
+        state.triggers.size() != mission.triggers.size() || state.variables.size() != mission.variables.size() ||
+        state.groups.size() != static_cast<std::size_t>(std::max(mission.groups, 0))) {
         return false;
     }
     for (std::size_t i = 0; i < state.variables.size(); ++i) {
@@ -420,10 +452,11 @@ bool fits_mission(const Mission& mission, const MissionState& state) noexcept {
 }
 
 std::string apply_campaign_order(TurnState& game, const Mission& mission, MissionState& state,
-                                 const CampaignOrder& order, MissionStep* step) {
+                                 const CampaignOrder& order, MissionStep* step, const TurnRules* rules) {
     const auto changed = [&] {
         if (step != nullptr) {
             step->game_changed = true;
+            step->journal.push_back(campaign_order_text(order));
         }
     };
     switch (order.kind) {
@@ -495,26 +528,35 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
             game.stars.add_to_mask(order.star, kStarExplored, layout_of(game.players).bit(order.who));
             changed();
             return {};
+        default: {
+            std::string why = rules == nullptr ? std::string{"the rules of the game are not at hand"}
+                                               : apply_game_order(game, *rules, mission, state, order);
+            if (why.empty()) {
+                changed();
+            }
+            return why;
+        }
     }
-    return std::format("order {} is not known", static_cast<int>(order.kind));
 }
 
-MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state) {
+MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state, const TurnRules* rules) {
     MissionStep step;
     std::size_t done = 0;
-    carry_out(game, mission, state, mission.at_start, step, done);
-    run_triggers(game, mission, state, step, done);
+    carry_out(game, mission, state, mission.at_start, step, done, rules);
+    run_triggers(game, mission, state, step, done, rules);
     return step;
 }
 
-MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state, UsualEnd usual) {
+MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state, UsualEnd usual,
+                             const TurnRules* rules) {
     MissionStep step;
     if (!state.result.empty()) {
         return step;
     }
     std::size_t done = 0;
-    run_triggers(game, mission, state, step, done);
-    judge_goals(game, mission, state, step, done);
+    tidy_ship_marks(game);
+    run_triggers(game, mission, state, step, done, rules);
+    judge_goals(game, mission, state, step, done, rules);
     const bool lost = is_lost(game, mission, state, usual, step);
     // An event that ended the map said how; otherwise a victory counts before a defeat.
     if (state.result.empty()) {

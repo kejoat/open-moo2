@@ -56,10 +56,10 @@ struct CampaignGame {
 void install_campaigns(const Options& options, Session& session);
 
 // For start_new_game: looks at the finished new game (galaxy as the author saw it, places inside it), applies what
-// happens at the start and gives the campaign of the session.
+// happens at the start and gives the campaign of the session. `first` = what was done and is to be told.
 [[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
-    std::vector<sim::MissionNews>& news);
+    sim::MissionStep& first);
 
 // ---- playing ----
 
@@ -69,8 +69,10 @@ struct CampaignTurn {
     std::shared_ptr<const CampaignGame> after{};
     sim::MissionStep step{};
 };
-[[nodiscard]] std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end);
-// Takes over the result once the turn is stored: the news go into the boxes after the turn.
+[[nodiscard]] std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end,
+                                                        const sim::TurnRules& rules);
+// Takes over the result once the turn is stored: the news go into the boxes after the turn, the orders into the
+// journal.
 void store_campaign_turn(Session& session, CampaignTurn turn);
 
 // True when the map of the running campaign has a result: the player reads it, then the story goes on.
@@ -86,10 +88,11 @@ void arm_campaign_end(Session& session, ui::Screen& map);
 [[nodiscard]] bool campaign_forbids_saving(const Session& session) noexcept;
 // That as a sentence for the player.
 [[nodiscard]] std::string campaign_saving_text(const Session& session);
-// The sections of the running campaign for a save.
-void write_campaign(const Session& session, save::Sidecar& sidecar);
-// The campaign of a loaded save; null for a game without one, an error when its parts do not fit together.
+// The sections of the running campaign for a save of `game`, whose ship groups and locked treaties go with them.
+void write_campaign(const Session& session, const save::SaveFile* game, save::Sidecar& sidecar);
+// The campaign of a loaded save; null for a game without one, an error when its parts do not fit together. `game` gets
+// the ship groups and locked treaties. `session` gives the language of the ships' names.
 [[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(
-    const save::Sidecar& sidecar);
+    const Session& session, const save::Sidecar& sidecar, save::SaveFile& game);
 
 }  // namespace openmoo2::app

@@ -38,6 +38,24 @@ struct DesignSpec {
     friend bool operator==(const DesignSpec&, const DesignSpec&) = default;
 };
 
+// A ship an author of a campaign made (docs/design/campaign.md section 5, #621): a design with drive and armour. -1 =
+// the best the empire knows. It is a present: nothing asks whether the empire knows the parts or whether the hull has
+// room for them. The kinds are the ship records' (kind byte): a warship, or one of the three ships the game designs
+// itself, for which only the name counts.
+struct CampaignDesign {
+    enum class Kind : std::uint8_t { warship = 0, colony_ship = 1, transport = 2, outpost_ship = 4 };
+    Kind kind = Kind::warship;
+    std::string name{};  // in the game's characters; empty = the game's own name of the class
+    int hull = 0;        // 0..5
+    int picture = 0;     // 0..7 of the hull class
+    int drive = -1;
+    int armour = -1;
+    int shield = -1;
+    int computer = -1;
+    std::array<DesignWeaponSpec, kDesignPartSlots> weapons{};
+    std::array<std::uint8_t, kDesignPartSlots> specials{};
+};
+
 // The spec as one word of a command line (docs/design/commands.md "design") and back; the error names the bad part.
 // A name as one word: every byte that is neither a letter nor a digit becomes %XX.
 [[nodiscard]] std::string name_to_text(std::string_view name);

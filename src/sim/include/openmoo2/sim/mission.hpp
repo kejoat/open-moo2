@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/sim/design_spec.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -45,10 +46,13 @@ enum class ConditionKind : std::uint8_t {
     counter,
     goal,
     difficulty,
+    group_alive,  // at least `amount` ships of the group are left
+    group_lost,   // the group was there, and no ship of it is left
+    group_at,     // at least `amount` ships of the group are in orbit of `star`
 };
 
 enum class GoalState : std::uint8_t { open, reached, failed };
-enum class TreatyKind : std::uint8_t { non_aggression, alliance, trade, research };
+enum class TreatyKind : std::uint8_t { non_aggression, alliance, trade, research, none };
 
 // One condition; which members count depends on the kind.
 struct MissionCondition {
@@ -58,7 +62,7 @@ struct MissionCondition {
     int star = -1;
     int number = -1;          // building, technology or leader
     int hull = -1;            // ships_at: warships of this hull class or larger, -1 = every ship
-    int index = -1;           // variable (flag, counter) or goal
+    int index = -1;           // variable (flag, counter), goal or ship group
     std::int64_t amount = 1;  // the turn, "at least" or count; the level of `difficulty` (0 easy .. 2 hard)
     GoalState state = GoalState::reached;
     TreatyKind treaty = TreatyKind::non_aggression;
@@ -76,15 +80,31 @@ enum class CampaignOrderKind : std::uint8_t {
     end_map,      // the map ends with the result `text`
     give_money,   // empire `who` gets `amount` BC, or loses them (never below 0)
     reveal_star,  // empire `who` has explored `star`
+    // The orders below need the rules of the game (campaign_orders.cpp).
+    create_ships,     // `amount` ships of design `number` for `who` at `star`, in group `index` (-1 none), held or not
+    remove_group,     // the ships of group `index` leave the game
+    hold_group,       // the ships of group `index` are held where they are (`hold`), or free again
+    give_technology,  // `who` knows technology `number`
+    give_building,    // the colony of `who` at `star` (`orbit`, -1 the largest one) has building `number`
+    create_colony,    // `who` has a colony at `star` (`orbit`, -1 the best free planet) with `amount` people
+    set_treaty,       // `treaty` between `who` and `whom`; they know each other from then on
+    declare_war,      // `who` declares war on `whom`; the same
+    lock_treaty,      // nobody ends the treaty or war between `who` and `whom` for `amount` turns
+    change_relation,  // what `who` and `whom` think of each other: + `amount`
 };
 
 struct CampaignOrder {
     CampaignOrderKind kind = CampaignOrderKind::message;
     int who = -1;
+    int whom = -1;
     int star = -1;
-    int index = -1;
+    int orbit = -1;   // place of the planet at the star, 0..4 from the inside
+    int index = -1;   // goal, variable or ship group
+    int number = -1;  // design, technology or building
     std::int64_t amount = 0;
+    bool hold = false;
     GoalState state = GoalState::reached;
+    TreatyKind treaty = TreatyKind::none;
     std::string text{};  // a text key or the name of a result; never shown or logged as it is by this layer
 };
 
@@ -117,6 +137,8 @@ struct Mission {
     int human = 0;
     int difficulty = 1;               // 0 easy, 1 normal, 2 hard
     bool usual_victory_wins = false;  // the game's own victories win the map; else they do not end it
+    int groups = 0;                   // ship groups the orders name
+    std::vector<CampaignDesign> designs{};
     std::vector<MissionVariable> variables{};
     std::vector<CampaignOrder> at_start{};
     std::vector<MissionGoal> goals{};
@@ -142,7 +164,8 @@ struct MissionState {
     std::vector<std::int64_t> failures_held{};
     std::vector<TriggerProgress> triggers{};
     std::vector<std::int64_t> variables{};
-    std::string result{};  // empty = the map goes on; "won", "lost" or a name of the author
+    std::vector<std::int64_t> groups{};  // ships that were ever put into each group; who is left: campaign_marks.hpp
+    std::string result{};                // empty = the map goes on; "won", "lost" or a name of the author
     friend bool operator==(const MissionState&, const MissionState&) = default;
 };
 
@@ -151,6 +174,8 @@ inline constexpr std::string_view kMissionLost = "lost";
 inline constexpr int kMissionLevels = 4;                   // conditions inside conditions
 inline constexpr std::size_t kMissionOrdersPerTurn = 256;  // what one evaluation carries out at most
 inline constexpr std::int64_t kMissionMoneyMax = 1'000'000'000;
+inline constexpr std::int64_t kMissionShipsPerOrder = 20;
+inline constexpr std::int64_t kMissionPeople = 42;  // of a new colony, at most
 
 // Something the player is told, in the order it happened.
 struct MissionNews {
@@ -165,9 +190,10 @@ struct MissionNews {
 // What an evaluation did.
 struct MissionStep {
     std::vector<MissionNews> news{};
-    bool game_changed = false;  // an order changed the game itself, not only the state of the map
-    std::size_t refused = 0;    // orders that could not be carried out (logged)
-    std::size_t dropped = 0;    // orders above kMissionOrdersPerTurn
+    std::vector<std::string> journal{};  // the orders that changed the game, as text for the journal of the game
+    bool game_changed = false;           // an order changed the game itself, not only the state of the map
+    std::size_t refused = 0;             // orders that could not be carried out (logged)
+    std::size_t dropped = 0;             // orders above kMissionOrdersPerTurn
 };
 
 // How the game's own end check ended the turn.
@@ -191,15 +217,20 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
                          const MissionCondition& condition);
 
 // The only way a campaign changes a game: checks one order and carries it out. The result is empty, or says why it was
-// refused; then nothing has changed. `step` (may be null) gets the news for the player.
+// refused; then nothing has changed. `step` (may be null) gets the news for the player. Without the `rules` the orders
+// that need them are refused. No order draws from the random stream of the game.
 [[nodiscard]] std::string apply_campaign_order(TurnState& game, const Mission& mission, MissionState& state,
-                                               const CampaignOrder& order, MissionStep* step = nullptr);
+                                               const CampaignOrder& order, MissionStep* step = nullptr,
+                                               const TurnRules* rules = nullptr);
+// The order as one line of numbers, for the journal.
+[[nodiscard]] std::string campaign_order_text(const CampaignOrder& order);
 
 // Before the first turn: `at_start`, then the events. Goals and failures are first judged at the end of turn 1.
-MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state);
+MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state,
+                          const TurnRules* rules = nullptr);
 // After a whole turn: events in their order, goals, failures, the end of the human's empire. When a victory and a
 // defeat fall together the victory counts. Does nothing once the map has a result.
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state,
-                             UsualEnd usual = UsualEnd::none);
+                             UsualEnd usual = UsualEnd::none, const TurnRules* rules = nullptr);
 
 }  // namespace openmoo2::sim

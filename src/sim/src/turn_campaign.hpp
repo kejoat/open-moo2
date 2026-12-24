@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The turn loop's routines for the orders of a campaign (campaign_orders.cpp; not part of the public interface): they
+// run between two turns on the state's tables. They leave no report, no note and no draw behind: the random stream of
+// the game is the same with and without them.
+#include <functional>
+#include <string>
+
+#include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/movement.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::sim {
+
+// Each returns the error of a routine the original would not have left, empty when all went well.
+[[nodiscard]] std::string run_ai_routine(TurnState& state, const TurnRules& rules, const std::function<void(Ai&)>& fn);
+[[nodiscard]] std::string run_movement_routine(TurnState& state, const TurnRules& rules,
+                                               const std::function<void(Movement&)>& fn);
+[[nodiscard]] std::string run_diplomacy_routine(TurnState& state, const TurnRules& rules,
+                                                const std::function<void(Diplomacy&)>& fn);
+// The empire knows the technology from now on, with everything that hangs on it (designs, marks, sums).
+[[nodiscard]] std::string run_technology_gain(TurnState& state, const TurnRules& rules, int empire, int technology);
+// A trade or research treaty as the audience signs it (commands_diplomacy.cpp).
+void sign_agreement(TurnState& state, const TurnRules& rules, int a, int b, bool research);
+
+}  // namespace openmoo2::sim

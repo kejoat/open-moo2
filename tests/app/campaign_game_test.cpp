@@ -17,6 +17,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -24,6 +25,7 @@
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -93,9 +95,9 @@ void put_campaign(app::Session& session, const std::string& json) {
         FAIL(campaign::sentences_of(package.error()));
     }
     auto game = std::make_shared<save::SaveFile>(*session.save);
-    std::vector<sim::MissionNews> news;
+    sim::MissionStep first;
     auto prepared = app::prepare_campaign_map(session, *package,
-                                              campaign::start_run(**package, campaign::Level::normal, 5), *game, news);
+                                              campaign::start_run(**package, campaign::Level::normal, 5), *game, first);
     INFO((prepared ? std::string{} : prepared.error()));
     REQUIRE(prepared.has_value());
     session.save = game;
@@ -177,17 +179,18 @@ TEST_CASE("campaign game: the end of a map belongs to the campaign, not to the g
     app::GameEnd end;
     end.over = true;
     end.ending = ui::EndingCase::council_won_by_self;
-    const auto turn = app::campaign_turn(g.session, *state, end);
+    const auto rules = app::session_turn_rules(g.session);
+    const auto turn = app::campaign_turn(g.session, *state, end, *rules);
     REQUIRE(turn.has_value());
     CHECK_FALSE(end.over);
     CHECK(turn->after->state.result.empty());  // "usual_victory" is off
     put_campaign(g.session, test::with(patient(), "\"places\":", "\"usual_victory\": \"wins_map\", \"places\":"));
     end.over = true;
     end.ending = ui::EndingCase::council_won_by_self;
-    CHECK(app::campaign_turn(g.session, *state, end)->after->state.result == "won");
+    CHECK(app::campaign_turn(g.session, *state, end, *rules)->after->state.result == "won");
     end.over = true;
     end.ending = ui::EndingCase::council_won_by_other;
-    CHECK(app::campaign_turn(g.session, *state, end)->after->state.result == "lost");
+    CHECK(app::campaign_turn(g.session, *state, end, *rules)->after->state.result == "lost");
 }
 
 TEST_CASE("campaign game: saved in the middle and loaded, it goes on as without", "[app][campaign][saves]") {
@@ -232,11 +235,12 @@ TEST_CASE("campaign game: damaged parts of a save are named and the running game
     set_money(g.session, 200);
     put_campaign(g.session, patient());
     const save::Sidecar whole = app::make_sidecar(g.session);
-    REQUIRE(app::read_campaign_game(whole).has_value());
+    save::SaveFile game = *g.session.save;
+    REQUIRE(app::read_campaign_game(g.session, whole, game).has_value());
     const auto damage = [&](auto change) {
         save::Sidecar sidecar = whole;
         change(sidecar);
-        const auto read = app::read_campaign_game(sidecar);
+        const auto read = app::read_campaign_game(g.session, sidecar, game);
         REQUIRE_FALSE(read.has_value());
         CHECK(contains(read.error(), "damaged"));
     };
@@ -299,13 +303,13 @@ TEST_CASE("campaign game: Classic starts none and lists none", "[app][campaign]"
 
 TEST_CASE("campaign game: a map that is not the author's is not played", "[app][campaign]") {
     Game g = running_game("campaign-map", save::SidecarMode::modern);
-    std::vector<sim::MissionNews> news;
+    sim::MissionStep first;
     const auto prepare = [&](const std::string& json) {
         const auto package = campaign::open_package(test::small_files(json));
         REQUIRE(package.has_value());
         save::SaveFile game = *g.session.save;
         const auto ready = app::prepare_campaign_map(
-            g.session, *package, campaign::start_run(**package, campaign::Level::normal, 5), game, news);
+            g.session, *package, campaign::start_run(**package, campaign::Level::normal, 5), game, first);
         return ready ? std::string{} : ready.error();
     };
     CHECK(prepare(test::small_campaign()).empty());
@@ -319,4 +323,85 @@ TEST_CASE("campaign game: a map that is not the author's is not played", "[app][
     CHECK(prepare(test::with(test::small_campaign(), "\"size\": 0",
                              "\"size\": 0, \"fingerprint\": \"" + campaign::map_fingerprint(*state) + "\""))
               .empty());
+}
+
+TEST_CASE("campaign game: held ships and a locked treaty through turns, a save and the replay (#621)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-held", save::SidecarMode::modern);
+    app::Session& s = g.session;
+    s.comforts.replays = true;
+    set_money(s, 200);
+    const std::string start =
+        R"("designs": [{ "id": "guard", "name": "title", "hull": 3, "armour": 6, "shield": 5, "weapons": [{ "number": 5, "count": 40, "arc": "all" }] }],
+"at_start": [{ "do": "create_ships", "who": "rival", "place": "gate", "design": "guard", "count": 2, "group": "watch", "hold": true },
+{ "do": "declare_war", "who": "rival", "whom": "player" }, { "do": "lock_treaty", "who": "rival", "whom": "player", "turns": 5 }],
+"goals": [)";
+    const std::string later =
+        R"("triggers": [{ "id": "more", "when": { "is": "turn_reached", "turn": 2 }, "then": [{ "do": "create_ships", "who": "rival", "place": "gate", "design": "guard", "group": "watch", "hold": true }] },
+)";
+    put_campaign(s, test::with(test::with(test::with(patient(), "\"star\": 3", "\"star\": 12"), "\"goals\": [", start),
+                               "\"triggers\": [", later));
+    REQUIRE(s.campaign->mission.designs.size() == 1);
+    CHECK(s.campaign->mission.designs[0].name == "Small");  // a text of the campaign
+    const auto held = [&s] {
+        std::vector<int> out;
+        const auto state = save::to_turn_state(*s.save, "s");
+        REQUIRE(state.has_value());
+        for (int i = 0; i < state->num_ships; ++i) {
+            if (sim::ship_held(state->ships, i)) {
+                CHECK(state->ships.i16(i, 0x65) == 12);  // a star where nobody lives
+                CHECK(state->ships.u8(i, 0x64) == 0);
+                out.push_back(i);
+            }
+        }
+        return out;
+    };
+    CHECK(held().size() == 2);
+
+    // The player may not end the war now; he is told why nothing happens.
+    s.data_notice.clear();
+    const auto peace = app::issue_command(s, {.player = 0, .order = sim::ProposeTreaty{.other = 1, .kind = 3}});
+    CHECK_FALSE(peace.ok());
+    CHECK_FALSE(s.data_notice.empty());
+    s.data_notice.clear();
+
+    REQUIRE(app::end_turn(s).empty());
+    CHECK(held().size() == 2);
+    REQUIRE(app::end_turn(s).empty());
+    CHECK(held().size() == 3);  // the event
+    CHECK(s.campaign->state.groups == std::vector<std::int64_t>{3});
+    CHECK(std::ranges::any_of(
+        s.journal, [](const std::string& line) { return line.starts_with("35002 campaign create_ships who=1"); }));
+    REQUIRE(app::save_to_slot(s, 4, "held").empty());
+    const save::CampaignMarks marks = s.save->campaign_marks;
+    CHECK_FALSE(marks.players.empty());
+    REQUIRE(app::end_turn(s).empty());
+    const auto end_ships = s.save->ships;
+
+    const app::ReplayBytes image = app::replay_image(*s.save);
+    auto player = app::ReplayPlayer::open(s);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    CHECK((*player)->problem().empty());
+    CHECK((*player)->at_end());
+    CHECK(app::replay_image(*(*player)->session().save) == image);
+
+    const fs::path file = app::game_save_path(s, s.save_dir, "SAVE4");
+    auto map = app::load_into_session(g.options, s, file);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    CHECK(s.save->campaign_marks == marks);
+    REQUIRE(app::end_turn(s).empty());
+    CHECK(held().size() == 3);
+    REQUIRE(end_ships.size() == s.save->ships.size());
+    for (std::size_t i = 0; i < end_ships.size(); ++i) {
+        INFO("ship slot " << i);
+        CHECK(end_ships[i].raw == s.save->ships[i].raw);
+    }
+
+    // The same marks do not go into a game without the campaign.
+    REQUIRE(app::load_into_session(g.options, s, fs::path{g.options.load}).has_value());
+    CHECK(s.save->campaign_marks.empty());
 }

@@ -8,6 +8,7 @@
 
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 
@@ -79,6 +80,7 @@ void Movement::remove_ship(int slot) {
     }
     s_.ships.w16(slot, kShTrip, 0xFFFF);
     s_.ships.w8(slot, kShMode, kModeFree);
+    s_.ships.set_mark(slot, 0);
 }
 
 // The officer of a lost ship: released if on the way, else killed and counted.
@@ -240,6 +242,9 @@ bool Movement::recall_pass() {
                 const int st = s16(s_.ships.u16(i, kShTrip));
                 if (st < 0 || st >= s_.num_stars) {
                     continue;  // outside the star list (the model stops here)
+                }
+                if (ship_held(s_.ships, i)) {
+                    continue;  // a campaign holds it there, in supply or not
                 }
                 if (!inside15[static_cast<std::size_t>(st)] ||
                     (!inside[static_cast<std::size_t>(st)] && bit_test(s_.ships, i, kShSpecials, 11) == 0)) {

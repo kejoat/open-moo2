@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -341,7 +342,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
     auto colony_ship = [&](int e, int star) {
         for (int i = s_.num_ships - 1; i >= 0; --i) {
             if (sh.u8(i, kShKind) == 1 && sh.i8(i, kShOwner) == e && sh.u16(i, kShTrip) == star &&
-                sh.i8(i, kShMode) <= 4) {
+                sh.i8(i, kShMode) <= 4 && !ship_held(sh, i)) {
                 return i;
             }
         }

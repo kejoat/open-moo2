@@ -92,6 +92,36 @@ private:
         }
     }
 
+    void ship_group(const std::string& id, std::uint32_t line) {
+        if (std::ranges::find(groups_, id) == groups_.end()) {
+            problem(line, std::format("no effect \"create_ships\" of this map makes the group {}", id));
+        }
+    }
+    // Ships for an empire: the design, and who may be held.
+    void ships(const Map& m, const Effect& e) {
+        if (index_of(m.designs, e.design) < 0) {
+            problem(e.line, std::format("there is no design {} on this map", e.design));
+        }
+        if (e.hold && e.ref.empty()) {
+            problem(e.line, "\"hold\" needs a \"group\"");
+        }
+        if (e.hold && empire_number(m, e.who) == 0) {
+            problem(e.line, "\"hold\" is for ships of a computer player: nobody orders the human's ships about");
+        }
+    }
+    // The empires of the computer: no race and no banner twice.
+    void given_empires(const Map& m) {
+        std::set<int> races{c_.race}, banners{c_.banner};
+        for (const Empire& e : m.empires) {
+            if (e.race >= 0 && !races.insert(e.race).second) {
+                problem(e.line, std::format("the race {} of the empire {} is on this map already", e.race, e.id));
+            }
+            if (e.banner >= 0 && !banners.insert(e.banner).second) {
+                problem(e.line, std::format("the banner {} of the empire {} is on this map already", e.banner, e.id));
+            }
+        }
+    }
+
     void condition(const Map& m, const Condition& c) {
         if (!c.who.empty()) {
             empire(m, c.who, c.line);
@@ -105,7 +135,11 @@ private:
         if (!c.place.empty()) {
             place(m, c.place, c.line);
         }
-        if (c.kind == ConditionKind::goal) {
+        const bool group = c.kind == ConditionKind::group_alive || c.kind == ConditionKind::group_lost ||
+                           c.kind == ConditionKind::group_at;
+        if (group) {
+            ship_group(c.ref, c.line);
+        } else if (c.kind == ConditionKind::goal) {
             goal(m, c.ref, c.line);
         } else if (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter) {
             variable(c.ref, c.kind == ConditionKind::counter, c.line);
@@ -120,10 +154,23 @@ private:
             if (!e.who.empty()) {
                 empire(m, e.who, e.line);
             }
+            if (!e.whom.empty()) {
+                empire(m, e.whom, e.line);
+                if (e.whom == e.who) {
+                    problem(e.line, std::format("\"who\" and \"whom\" are both {}", e.who));
+                }
+            }
             if (!e.place.empty()) {
                 place(m, e.place, e.line);
             }
             switch (e.kind) {
+                case CampaignOrderKind::create_ships:
+                    ships(m, e);
+                    break;
+                case CampaignOrderKind::remove_group:
+                case CampaignOrderKind::hold_group:
+                    ship_group(e.ref, e.line);
+                    break;
                 case CampaignOrderKind::show_goal:
                 case CampaignOrderKind::end_goal:
                     goal(m, e.ref, e.line);
@@ -150,6 +197,12 @@ private:
         once(m.goals, "goal");
         once(m.failures, "failure");
         once(m.triggers, "event");
+        once(m.designs, "design");
+        groups_ = ship_groups(m);
+        if (groups_.size() > kMaxGroups) {
+            problem(s.line, std::format("{} groups of ships on one map, at most {}", groups_.size(), kMaxGroups));
+        }
+        given_empires(m);
         if (const auto humans = std::ranges::count(m.empires, true, &Empire::human); humans != 1) {
             problem(s.line, std::format("a map has one empire with \"control\": \"human\", not {}", humans));
         }
@@ -242,13 +295,14 @@ private:
     std::vector<Problem>& problems_;
     std::string station_{};
     std::set<std::string> results_{};  // of the map that is checked
+    std::vector<std::string> groups_{};
 };
 
 // ---- the rules of a map ----
 
 class Resolver {
 public:
-    Resolver(const Campaign& c, const Map& m, Level level) : c_(c), m_(m), level_(level) {}
+    Resolver(const Campaign& c, const Map& m, Level level) : c_(c), m_(m), level_(level), groups_(ship_groups(m)) {}
 
     sim::Mission mission() const {
         sim::Mission out;
@@ -257,6 +311,10 @@ public:
         out.usual_victory_wins = m_.usual_victory_wins;
         for (const Variable& v : c_.variables) {
             out.variables.push_back({.min = v.min, .max = v.max});
+        }
+        out.groups = static_cast<int>(groups_.size());
+        for (const Design& d : m_.designs) {
+            out.designs.push_back(d.parts);
         }
         out.at_start = orders(m_.at_start);
         for (const Goal& g : m_.goals) {
@@ -287,7 +345,11 @@ private:
         out.star = place_star(m_, c.place);
         out.number = c.number;
         out.hull = c.hull;
-        out.index = c.kind == ConditionKind::goal ? index_of(m_.goals, c.ref) : index_of(c_.variables, c.ref);
+        out.index = c.kind == ConditionKind::goal ? index_of(m_.goals, c.ref)
+                    : c.kind == ConditionKind::group_alive || c.kind == ConditionKind::group_lost ||
+                            c.kind == ConditionKind::group_at
+                        ? group(c.ref)
+                        : index_of(c_.variables, c.ref);
         out.amount = c.amount.at(level_);
         out.state = c.state;
         out.treaty = c.treaty;
@@ -300,20 +362,36 @@ private:
         std::vector<sim::CampaignOrder> out;
         for (const Effect& e : list) {
             const bool of_goal = e.kind == CampaignOrderKind::show_goal || e.kind == CampaignOrderKind::end_goal;
-            out.push_back({.kind = e.kind,
-                           .who = empire_number(m_, e.who),
-                           .star = place_star(m_, e.place),
-                           .index = of_goal ? index_of(m_.goals, e.ref) : index_of(c_.variables, e.ref),
-                           .amount = e.amount.at(level_),
-                           .state = e.state,
-                           .text = e.text});
+            const bool of_group = e.kind == CampaignOrderKind::create_ships ||
+                                  e.kind == CampaignOrderKind::remove_group || e.kind == CampaignOrderKind::hold_group;
+            out.push_back(
+                {.kind = e.kind,
+                 .who = empire_number(m_, e.who),
+                 .whom = empire_number(m_, e.whom),
+                 .star = place_star(m_, e.place),
+                 .orbit = e.orbit,
+                 .index = of_goal    ? index_of(m_.goals, e.ref)
+                          : of_group ? group(e.ref)
+                                     : index_of(c_.variables, e.ref),
+                 .number = e.kind == CampaignOrderKind::create_ships ? index_of(m_.designs, e.design) : e.number,
+                 .amount = e.amount.at(level_),
+                 .hold = e.hold,
+                 .state = e.state,
+                 .treaty = e.treaty,
+                 .text = e.text});
         }
         return out;
+    }
+
+    int group(const std::string& id) const {
+        const auto found = std::ranges::find(groups_, id);
+        return found == groups_.end() ? -1 : static_cast<int>(found - groups_.begin());
     }
 
     const Campaign& c_;
     const Map& m_;
     Level level_;
+    std::vector<std::string> groups_;
 };
 
 }  // namespace
@@ -351,6 +429,12 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
         for (const Place& p : m.places) {
             use(p.name, p.line);
         }
+        for (const Empire& e : m.empires) {
+            use(e.ruler, e.line);
+        }
+        for (const Design& d : m.designs) {
+            use(d.name, d.line);
+        }
         of_effects(m.at_start);
         for (const Goal& g : m.goals) {
             use(g.text, g.line);
@@ -383,6 +467,43 @@ int empire_number(const Map& map, std::string_view id) noexcept {
 int place_star(const Map& map, std::string_view id) noexcept {
     const int at = index_of(map.places, id);
     return at < 0 ? -1 : map.places[static_cast<std::size_t>(at)].star;
+}
+
+namespace {
+// Calls `f(effect)` for every effect of the map that makes a group of ships, in the order of the file's lists.
+template <class F>
+void each_group_maker(const Map& map, F&& f) {
+    const auto look = [&f](const std::vector<Effect>& effects) {
+        for (const Effect& e : effects) {
+            if (e.kind == CampaignOrderKind::create_ships && !e.ref.empty()) {
+                f(e);
+            }
+        }
+    };
+    look(map.at_start);
+    for (const Goal& g : map.goals) {
+        look(g.then);
+    }
+    for (const Trigger& t : map.triggers) {
+        look(t.then);
+    }
+}
+}  // namespace
+
+std::vector<std::string> ship_groups(const Map& map) {
+    std::vector<std::string> out;
+    each_group_maker(map, [&out](const Effect& e) {
+        if (std::ranges::find(out, e.ref) == out.end()) {
+            out.push_back(e.ref);
+        }
+    });
+    return out;
+}
+
+const Effect* group_maker(const Map& map, std::string_view group) noexcept {
+    const Effect* out = nullptr;
+    each_group_maker(map, [&](const Effect& e) { out = out == nullptr && e.ref == group ? &e : out; });
+    return out;
 }
 
 sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level) {

@@ -9,6 +9,7 @@
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
@@ -87,7 +88,7 @@ bool AiFleets::can_order(int ship) const {  // 0xFF6BE
     const auto& s = ai_.state();
     const auto& sh = s.ships;
     const int owner = sh.i8(ship, kShOwner);
-    if (owner >= s.num_players) {
+    if (owner >= s.num_players || ship_held(sh, ship)) {
         return false;
     }
     const int mode = sh.u8(ship, kShMode);
@@ -678,7 +679,7 @@ void AiFleets::transports() {
             }
             continue;
         }
-        if (kind != kTransport) {
+        if (kind != kTransport || ship_held(sh, i)) {
             continue;
         }
         // From level 1 up a transport in orbit of an own star fills the garrison of a colony there.
@@ -898,7 +899,7 @@ void AiFleets::gather_fleets() {
         const int loc = sh.i16(i, kShLoc);
         if (mode == 0) {
             const int task = sh.u8(i, kShTask);
-            if ((task == 0 || task == kTaskIdle) && sh.u8(i, kShKind) == 0) {
+            if ((task == 0 || task == kTaskIdle) && sh.u8(i, kShKind) == 0 && !ship_held(sh, i)) {
                 cands.push_back(i);
             }
             occ(loc);
@@ -1128,6 +1129,7 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
     for (int k = 0; k < kShipRecord; ++k) {
         sh.w8(slot, k, k < 0x63 ? design[static_cast<std::size_t>(k)] : 0);
     }
+    sh.set_mark(slot, 0);
     sh.w8(slot, kShMode, 0);
     sh.w8(slot, kShOwner, owner);
     sh.w8(slot, 0x5D, owner);

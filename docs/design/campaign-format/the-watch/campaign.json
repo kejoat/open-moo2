@@ -1,0 +1,116 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.the-watch",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC-BY-4.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "watch",
+  "saving": "any_time",
+  "player": { "race": 5, "banner": 2, "ruler": "player.ruler" },
+  "difficulty": { "game_levels": { "easy": 0, "normal": 1, "hard": 3 } },
+  "rules": { "preset": "recommended" },
+  "nodes": [
+    {
+      "id": "watch",
+      "kind": "map",
+      "title": "watch.title",
+      "galaxy": { "source": "generated", "seed": 1505, "size": 0, "age": 1, "tech_level": 1, "fingerprint": "59e57345e2e702d716a93be28902ff654c94d350bf71d055c0e3fe7c688d6db8" },
+      "game": { "tactical_combat": true, "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "player", "control": "human" },
+        { "id": "rival", "control": "computer", "race": 8, "banner": 0, "personality": 2, "ruler": "rival.ruler" },
+        { "id": "neighbour", "control": "computer", "race": 3, "banner": 4 }
+      ],
+      "places": [
+        { "id": "home", "star": 4 },
+        { "id": "colony", "star": 6 },
+        { "id": "gate", "star": 10 }
+      ],
+      "designs": [
+        {
+          "id": "escort",
+          "name": "ship.escort",
+          "hull": 1,
+          "picture": 3,
+          "armour": 3,
+          "shield": 3,
+          "computer": 2,
+          "weapons": [{ "number": 5, "count": 3, "arc": "front_wide" }]
+        },
+        { "id": "picket", "name": "ship.picket", "hull": 0, "shield": 0, "computer": 0 },
+        {
+          "id": "sentry",
+          "name": "ship.sentry",
+          "hull": 0,
+          "drive": 0,
+          "armour": 1,
+          "shield": 0,
+          "computer": 0,
+          "weapons": [{ "number": 3, "count": 1 }]
+        }
+      ],
+      "at_start": [
+        { "do": "reveal_star", "who": "player", "place": "gate" },
+        { "do": "give_money", "who": "player", "amount": { "easy": 200, "normal": 100, "hard": 50 } },
+        { "do": "give_technology", "who": "player", "number": 100 },
+        { "do": "give_building", "who": "player", "place": "home", "number": 35 },
+        { "do": "create_colony", "who": "player", "place": "colony", "count": 3 },
+        { "do": "set_treaty", "who": "player", "whom": "neighbour", "treaty": "non_aggression" },
+        { "do": "change_relation", "who": "player", "whom": "neighbour", "amount": 20 },
+        { "do": "lock_treaty", "who": "player", "whom": "neighbour", "turns": 20 },
+        { "do": "declare_war", "who": "rival", "whom": "player" },
+        { "do": "lock_treaty", "who": "rival", "whom": "player", "turns": 20 },
+        {
+          "do": "create_ships",
+          "who": "rival",
+          "place": "gate",
+          "design": "picket",
+          "group": "watchers",
+          "hold": true
+        }
+      ],
+      "briefing": { "pages": [{ "text": "watch.briefing.1" }, { "text": "watch.briefing.2" }] },
+      "goals": [
+        {
+          "id": "ready",
+          "need": "required",
+          "points": 40,
+          "text": "goal.ready",
+          "when": { "is": "turn_reached", "turn": 3 },
+          "then": [
+            { "do": "message", "text": "watch.escort" },
+            { "do": "create_ships", "who": "player", "place": "gate", "design": "escort", "count": 2, "group": "escorts" },
+            { "do": "create_ships", "who": "rival", "place": "gate", "design": "sentry", "group": "watchers", "hold": true },
+            { "do": "show_goal", "goal": "clear" }
+          ]
+        },
+        {
+          "id": "clear",
+          "need": "required",
+          "hidden": true,
+          "points": 100,
+          "when": { "is": "group_lost", "group": "watchers" },
+          "until_turn": { "easy": 30, "normal": 20, "hard": 12 }
+        }
+      ],
+      "failures": [{ "id": "escorts_lost", "when": { "is": "group_lost", "group": "escorts" } }],
+      "medals": { "gold_turns": 6, "silver_turns": 12 },
+      "links": [{ "on": "won", "to": "open" }]
+    },
+    {
+      "id": "open",
+      "kind": "ending",
+      "title": "open.title",
+      "result": "victory",
+      "points": 50,
+      "epilogue": [{ "text": "open.text" }]
+    }
+  ]
+}

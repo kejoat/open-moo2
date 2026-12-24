@@ -275,6 +275,7 @@ public:
     [[nodiscard]] int target_value(int a, int t, int with_range);
     [[nodiscard]] int side_mode(int side);
     [[nodiscard]] int retreat_check(int side);
+    [[nodiscard]] bool held(int i) const;
     [[nodiscard]] int role(int a, int t);
     [[nodiscard]] int fire_target(int a, int prev);
     // Fills the move grid for a ship; reads a cell.
