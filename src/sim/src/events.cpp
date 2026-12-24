@@ -473,7 +473,8 @@ void Events::domination_tally() {
     const int phase = ev.i16(30, 5);
     if (phase < 3) {
         for (int s = 0; s < w_.num_stars; ++s) {
-            const int m = w_.stars.mask(s, starMask);
+            // A damaged save can have bits that are no empire's.
+            const int m = w_.stars.mask(s, starMask) & static_cast<int>(layout_of(w_.players).all_empires());
             if (m == 0 || (m & (m - 1)) != 0) {
                 continue;  // only a star that exactly one empire sees counts
             }
