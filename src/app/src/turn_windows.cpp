@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "game_inputs.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -124,6 +125,7 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
     }
     auto art = ui::load_research_advisor_art(*session.assets, *view, player_byte(session, session.viewer, kRaceByte));
     if (!art) {
+        (void)hold_question(session, art.error());
         return none(art.error());
     }
     const ui::ResearchTurns turns = sim::research_turns(*state, session.viewer, *view);
@@ -282,10 +284,10 @@ Window research_window(Session& session) {
     if (!session.assets || !session.rules || (!breakthrough && !needs_first_field(session))) {
         return std::nullopt;
     }
-    // The choice of the next field; without one the breakthrough is read all the same.
+    // The choice of the next field; without one the breakthrough is read all the same, unless a file is missing (#541).
     auto choose = [&session, breakthrough]() -> std::unique_ptr<ui::Screen> {
         auto screen = advisor(session, breakthrough);
-        if (!screen && breakthrough) {
+        if (!screen && breakthrough && !session.windows_held) {
             (void)read(session, Read::breakthrough);
         }
         return screen;
@@ -368,6 +370,12 @@ Window message_window(Session& session) {
     constexpr const char* kWhat = "message of an empire";
     const bool question = sim::is_proposal_message(message->message);
     // How many wordings the player's data has: a statement's order draws with it.
+    if (!question) {
+        if (auto texts = ui::load_diplomacy_message(*session.assets, message->message);
+            !texts && hold_question(session, texts.error())) {
+            return std::nullopt;
+        }
+    }
     const std::uint8_t wordings = question ? std::uint8_t{0} : ui::audience_wordings(*session.assets, message->message);
     auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
                                        session.rules->research);
@@ -397,6 +405,9 @@ Window message_window(Session& session) {
     }
     OPENMOO2_LOG_INFO("app", "empire {} has message {} for empire {}", message->empire, message->message,
                       session.viewer);
+    if (question && !art && hold_question(session, view ? art.error() : std::string{})) {
+        return std::nullopt;  // the player has to answer it himself, when the file is there again (#541)
+    }
     // Without its scene a request is refused, so that the other windows follow.
     const bool heard = question ? art || issue_command(session, {.player = session.viewer,
                                                                  .order = sim::AnswerEmpire{.empire = message->empire}})

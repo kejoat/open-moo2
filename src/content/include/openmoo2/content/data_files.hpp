@@ -4,6 +4,7 @@
 // Read-only access to the imported data folder for the game (#61): a flat folder of *.LBX files (ADR 0001 import
 // layout; an installed game folder works too). Names are matched case-insensitively; archives are read on first use
 // and kept, since a screen draws from the same few archives all the time. Never writes into the folder.
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -30,20 +31,25 @@ public:
     [[nodiscard]] const std::string& error() const noexcept { return error_; }
     [[nodiscard]] std::size_t archive_count() const noexcept { return paths_.size(); }
 
-    // The archive "NAME.LBX" (any letter case). Videos and broken files are errors; the message names the file.
+    // The archive "NAME.LBX" (any letter case). Videos and broken files are errors; the message names the file. A file
+    // the system does not let us read (another program holds it) is tried once more after a short pause.
     [[nodiscard]] Expected<std::shared_ptr<const formats::LbxArchive>, std::string> archive(std::string_view name);
     // The file "NAME.LBX" (any letter case) as a path, for files that are not LBX archives in the strict sense (the
     // video clips are Smacker streams with the extension .LBX); nullopt when it is not in the folder.
     [[nodiscard]] std::optional<std::filesystem::path> file_path(std::string_view name) const;
+    // Looks for an archive that was missing when the folder was opened; true = it is known now.
+    bool look_again(std::string_view name);
     // Bytes of one entry; valid as long as this object lives.
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> entry(std::string_view archive,
                                                                              std::size_t index);
 
 private:
+    [[nodiscard]] bool may_wait(const std::string& name);  // whether a second try may pause now
     std::filesystem::path dir_;
     std::string error_;
     std::map<std::string, std::filesystem::path, std::less<>> paths_;  // upper-case name -> file
     std::map<std::string, std::shared_ptr<const formats::LbxArchive>, std::less<>> open_;
+    std::map<std::string, std::chrono::steady_clock::time_point, std::less<>> waited_;  // the last pause per archive
 };
 
 }  // namespace openmoo2::content

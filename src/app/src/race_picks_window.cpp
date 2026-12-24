@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -29,6 +30,7 @@ std::optional<ui::Transition> race_picks_window(Session& session) {
     auto art = ui::load_picks_again_art(*session.assets, rules.race);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "race picks again: {}", art.error());
+        (void)hold_question(session, art.error());
         return std::nullopt;
     }
     OPENMOO2_LOG_INFO("app", "empire {} chooses race picks again ({} picks left)", session.viewer,

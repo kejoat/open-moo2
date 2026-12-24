@@ -56,6 +56,15 @@ turn runs again after the notice.
 **Leaving a turn** (quitting, loading another game) drops it: the thread ends at the hook where it waits and changes
 nothing any more.
 
+**A file of the game data is missing** for the battle or question that is to open (#541): the turn is given up, a notice names
+the file.
+- A turn of this run of the program: nothing of it stays, also no battle that was already fought in it. The game is the one
+  before the turn, saves hold no section `TURN`, and TURN starts the turn anew.
+- A turn from a save: the record stays (`TurnRecord::kept`). Every save, also the one made when the program is left while the
+  notice is open, holds it again unchanged, whatever the switch says. TURN, or loading, goes on when the file is back. Until
+  then the program refuses orders: they would make another turn of it.
+- With several humans the console calls the one back whose map is shown, when somebody else sat at the computer.
+
 ### Section `TURN`
 
 Text, critical (a program that does not know it refuses the file instead of losing the battle), written only while a
@@ -95,4 +104,5 @@ sentence that says to finish the turn first. Older saves have no such section an
 - `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
 - `tests/app/battle_save_data_test.cpp` (the player's data, group `battle-save` of the comparison suite): whole turns
   left at every question and every few orders end like the turns played through, byte for byte, with the same message
-  log; loading another game, quitting, a wrong checksum, Classic.
+  log; loading another game, quitting, a wrong checksum, a battle that never comes (#547), Classic; a missing file in a turn
+  of this run and in a loaded one, with saving, leaving and going on (#541).

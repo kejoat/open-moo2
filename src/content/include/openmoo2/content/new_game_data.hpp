@@ -53,8 +53,8 @@ inline constexpr std::size_t kShipNamesPerRace = 48;
 // The leader pool of a new game: the 67 records of 59 bytes of the leader file (names, titles, kinds, experience, skill
 // masks), which the new game copies into the leader table and then changes (docs/re/new-game-state.md). The file is the
 // one of the data's language (language.ini number) as in the original (0x7AAD3): not only the titles differ, the
-// HERODATA.LBX of a German install also holds ten leader kinds of an older version. The language's file missing =
-// HERODATA.LBX.
+// HERODATA.LBX of a German install also holds ten leader kinds of an older version. Without the language's file it
+// is an error (#541).
 inline constexpr std::size_t kLeaderPoolCount = 67;
 inline constexpr std::size_t kLeaderPoolRecord = 59;
 [[nodiscard]] Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> load_leader_pool(

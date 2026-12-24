@@ -34,6 +34,7 @@
 #include "build_screen_parts.hpp"
 #include "film_stage.hpp"
 #include "fleet_handlers.hpp"
+#include "game_inputs.hpp"
 #include "game_sound.hpp"
 #include "home_star.hpp"
 #include "leader_offers.hpp"
@@ -955,6 +956,8 @@ ui::Transition press_war_button(Session& session, const std::string& name, ui::G
 ui::Transition settle_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                  render::Point anchor, render::Point place, bool outpost,
                                  const std::vector<std::uint16_t>& fleet);
+// The windows that wait after a turn, from the map's next tick on.
+void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map);
 }  // namespace
 
 // Where the 640x480 frame of a popup about the map point `at` goes on a larger canvas, and the point inside it.
@@ -1161,7 +1164,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                session.save->players[session.viewer].raw[save::kPlayerCouncilVoteOffset] != 0xFF;
     };
     map->set_turn_demand(surrendered);
-    map->set_turn_handler([&session, run_turn, surrendered, self = map.get()]() -> ui::Transition {
+    map->set_turn_handler([&session, name, run_turn, surrendered, self = map.get()]() -> ui::Transition {
+        if (session.turn && session.turn->kept) {
+            return turn_button(session, name);  // the turn of a save that waited for a file; everybody was done
+        }
+        if (session.windows_held) {
+            // A window after the last turn could not be shown for want of a file (#541): it comes first.
+            session.windows_held = false;
+            session.data_notice.clear();
+            look_for_missing_file(session);
+            arm_turn_windows(session, *self);
+            return ui::Transition::stay();
+        }
         if (auto question = surrendered() ? std::nullopt : ask_before_turn(session, *self)) {
             return std::move(*question);
         }
@@ -1308,43 +1322,6 @@ static std::string auto_save(const Session& session, std::int64_t stardate_x10) 
     return err;
 }
 
-// The texts the design routines copy into ship records come from the player's own data: the six hull class names (the
-// strategic design update names slot 5 after the sixth, verified on a live technology gift 2026-12-17) and the names of
-// the colony ship, the outpost ship and the transport.
-static void fill_ship_texts(const Session& session, sim::TurnState& state) {
-    if (!session.assets) {
-        return;
-    }
-    if (auto tech = session.assets->tech_names()) {
-        const auto text = [&](std::size_t k) { return k < (*tech)->size() ? (**tech)[k] : std::string{}; };
-        state.hull_names.clear();
-        // Entries of the technology name table: the six hull classes, then colony ship, outpost ship, transport.
-        for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
-            state.hull_names.push_back(text(k));
-        }
-        state.colony_ship_name = text(124);
-        state.outpost_ship_name = text(192);
-        state.transport_name = text(272);
-    }
-    constexpr std::size_t kScoutNameMessage = 4;
-    if (auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage)) {
-        state.scout_name = std::move(*scout);
-    }
-    if (auto e = session.assets->e_strings()) {
-        const auto format = [&](std::size_t k) {
-            const auto s = (*e)->at(k);
-            return s ? std::string{*s} : std::string{};
-        };
-        // The monsters of owners 10..14: the breeding monster's young and the monsters random events bring.
-        constexpr std::array<std::size_t, 5> kMonsterNames{173, 246, 272, 281, 324};
-        for (std::size_t k = 0; k < kMonsterNames.size(); ++k) {
-            state.monster_names[k] = format(kMonsterNames[k]);
-        }
-        state.ship_name_format = format(0x2A);
-        state.ship_name_format_short = format(0x48);
-    }
-}
-
 // Gives one order of the player to the rules; on success the session's save, journal, undo and replay take it. The
 // result says why an order was refused.
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
@@ -1358,32 +1335,42 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (!session.save || !session.rules) {
         return failed("no save or rule tables are loaded");
     }
+    if (session.turn && session.turn->kept) {
+        // The game was saved in the middle of its turn, which waits for a file: an order would make it another turn.
+        session.data_notice = render::utf8_to_font_text(
+            session.language == Language::german
+                ? "Dieses Spiel steht mitten in einem Spielzug. Beende den Spielzug, um dort weiterzuspielen."
+                : "This game stands in the middle of a turn. Press TURN to go on there.");
+        return failed("the game stands in the middle of a turn that waits for a file of the game data");
+    }
+    look_for_missing_file(session);
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
         return failed(state.error().message);
     }
-    // Orders that move ships or answer an empire need the nebulae.
-    if ((std::holds_alternative<sim::MoveShips>(command.order) ||
-         std::holds_alternative<sim::PortalAttack>(command.order) ||
-         std::holds_alternative<sim::ColoniseShip>(command.order) ||
-         std::holds_alternative<sim::AnswerEmpire>(command.order) ||
-         std::holds_alternative<sim::ReadReport>(command.order)) &&
-        session.files) {
-        // The trip planner reads the nebula pictures, which are not in a save. New ships leave for the star their home
-        // sends them to with the last answer of a turn.
-        if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
-            if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
-                state->movement_shell.nebulae = std::move(*nebulae);
-            }
+    // Without a file of the data the order would write empty names or plan another trip: it is not carried out (#541).
+    const auto no_data = [&](const std::string& error) {
+        tell_data_stop(session, DataStop::order, error);
+        return failed(error);
+    };
+    const bool answers = std::holds_alternative<sim::AnswerEmpire>(command.order) ||
+                         std::holds_alternative<sim::ReadReport>(command.order);
+    if (answers || std::holds_alternative<sim::MoveShips>(command.order) ||
+        std::holds_alternative<sim::PortalAttack>(command.order) ||
+        std::holds_alternative<sim::ColoniseShip>(command.order)) {
+        // Orders that move ships or answer an empire need the nebulae: the trip planner reads their pictures, which are
+        // not in a save. New ships leave for the star their home sends them to with the last answer of a turn.
+        if (const std::string error = fill_nebulae(session, *state); !error.empty()) {
+            return no_data(error);
         }
     }
-    fill_ship_texts(session, *state);
-    if ((sim::is_diplomacy_order(command) || std::holds_alternative<sim::AnswerEmpire>(command.order) ||
-         std::holds_alternative<sim::ReadReport>(command.order)) &&
-        session.files) {
+    if (const std::string error = fill_ship_texts(session, *state); !error.empty()) {
+        return no_data(error);
+    }
+    if (answers || sim::is_diplomacy_order(command)) {
         // An empire that gains a technology designs ships (AI: draws), named from the player's own data.
-        if (auto names = content::load_ship_names(*session.files)) {
-            state->ship_names = std::move(*names);
+        if (const std::string error = fill_ship_names(session, *state); !error.empty()) {
+            return no_data(error);
         }
     }
     // Whether the order drew random numbers matters to the undo.
@@ -1452,12 +1439,9 @@ std::optional<sim::TurnState> planner_state(const Session& session) {
     if (!state) {
         return std::nullopt;
     }
-    if (session.files) {
-        if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
-            if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
-                state->movement_shell.nebulae = std::move(*nebulae);
-            }
-        }
+    if (const std::string error = fill_nebulae(session, *state); !error.empty()) {
+        OPENMOO2_LOG_WARN("app", "trip planner: {}", error);
+        return std::nullopt;
     }
     return std::move(*state);
 }
@@ -1738,9 +1722,22 @@ void fill_battle_texts(Session& session, sim::TurnState& state) {
     }
 }
 
+// Whether a file of the data was missing for a window or its answer: the windows wait then until TURN is pressed
+// (#541).
+bool windows_stop(Session& session) {
+    if (!session.data_notice.empty()) {
+        session.windows_held = true;
+    }
+    return session.windows_held;
+}
+
+void arm_turn_windows(Session& session, ui::GalaxyMapScreen& map) {
+    map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+}
+
 // The next window after a turn (or a colonise answer) over the map; when none is left, the turn box.
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
-    if (!session.save) {
+    if (!session.save || windows_stop(session)) {
         return ui::Transition::stay();
     }
     map.set_turn_picture(false);
@@ -1772,8 +1769,14 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (auto window = research_window(session)) {
         return show(std::move(*window));
     }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     if (auto window = race_picks_window(session)) {
         return show(std::move(*window));
+    }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
     }
     const auto offer_answered = [&session, &map, again] {
         if (session.save) {
@@ -1787,6 +1790,9 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         OPENMOO2_LOG_DEBUG("app", "turn_prompt: leader offer");
         return std::move(*offer);
     }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         if (const auto question = sim::next_colonise_question(*state, session.viewer)) {
             OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
@@ -1797,15 +1803,27 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (auto window = arrival_window(session)) {
         return show(std::move(*window));
     }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     if (auto window = leader_window(session)) {
         return show(std::move(*window));
+    }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
     }
     if (auto window = spy_window(session)) {
         map.set_turn_picture(true);  // the only window after a turn with it (three captures)
         return show(std::move(*window));
     }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     if (auto window = message_window(session)) {
         return show(std::move(*window));
+    }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
     }
     if (session.pending_summary) {
         return show(next_turn_summary(session));
@@ -1813,11 +1831,20 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (auto window = idle_colony_window(session)) {
         return show(std::move(*window));
     }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     if (auto window = conquered_window(session)) {
         return show(std::move(*window));
     }
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     OPENMOO2_LOG_DEBUG("app", "turn_prompt: no window left, the turn box");
     finish_turn_windows(session);
+    if (windows_stop(session)) {
+        return ui::Transition::stay();
+    }
     map.set_turn_picture(true);
     return open_turn_box(session, map);
 }
@@ -1862,12 +1889,13 @@ std::optional<MapBoxes> map_boxes(Session& session) {
     auto e = session.assets->e_strings();
     auto r = session.assets->r_strings();
     if (!confirm || !notice || !fonts || !e || !r) {
-        OPENMOO2_LOG_WARN("app", "colonise question: {}",
-                          !confirm  ? confirm.error()
-                          : !notice ? notice.error()
-                          : !fonts  ? fonts.error()
-                          : !e      ? e.error()
-                                    : r.error());
+        const std::string why = !confirm  ? confirm.error()
+                                : !notice ? notice.error()
+                                : !fonts  ? fonts.error()
+                                : !e      ? e.error()
+                                          : r.error();
+        OPENMOO2_LOG_WARN("app", "colonise question: {}", why);
+        (void)hold_question(session, why);
         return std::nullopt;
     }
     return MapBoxes{.confirm = *confirm, .notice = *notice, .fonts = *fonts, .e_strings = *e, .r_strings = *r};
@@ -1929,6 +1957,7 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
     auto art = system_box_art(session, *session.save, star, session.viewer, std::move(options));
     if (!art) {
         OPENMOO2_LOG_WARN("app", "planet choice: {}", art.error());
+        (void)hold_question(session, art.error());
         return nullptr;
     }
     auto on_pick = [&session, boxes = *boxes, star, outpost, troops = title == kEChooseTroops, pick = std::move(pick)](
@@ -1987,6 +2016,8 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
                 start_new_colony(session, *session.pending_landing);
             }
             map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
+        } else {
+            (void)windows_stop(session);
         }
         return ui::Transition::pop();
     };
@@ -2038,6 +2069,7 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
             session, sim::Command{.player = session.viewer, .order = sim::ColoniseShip{.ship = q.ship, .accept = yes}});
         refresh_map(session, map);
         if (!r.ok()) {
+            (void)windows_stop(session);
             return;
         }
         // A colony YES shows the landing scene, the star name prompt and the colony screen first (a report of the
@@ -2417,7 +2449,8 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
 namespace {
 
 // The numbers of the score screens for the empires that ended the game (docs/re/council.md section 9a); the race-pick
-// cost record is the player's own data (RACESTUF entry 6), zero costs without a data folder.
+// cost record is the player's own data (RACESTUF entry 6; the turn does not start without it), zero costs without a
+// data folder.
 void prepare_end_of_game(Session& session, const sim::TurnState& state, const GameEnd& end) {
     session.game_end = end;
     session.end_scores.clear();
@@ -2439,8 +2472,7 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
 
 namespace {
 
-// The turn state of the loaded save with everything the turn needs from the player's data (nebula pictures, the texts
-// of the AI's designs).
+// The turn state of the loaded save with everything the turn needs from the player's data.
 struct PreparedTurn {
     std::unique_ptr<sim::TurnState> state;
     std::unique_ptr<sim::TurnRules> rules;  // on the heap (issue #232)
@@ -2451,6 +2483,7 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
     if (!session.save || !session.rules) {
         return Unexpected<std::string>{"end turn: no save or rule tables are loaded"};
     }
+    look_for_missing_file(session);
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -2458,36 +2491,18 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
     PreparedTurn prepared{std::make_unique<sim::TurnState>(std::move(*state)),
                           make_turn_rules(*session.rules, active_rule_options(session))};
     sim::TurnState& ts = *prepared.state;
-    // The nebula pictures are not in a save: the movement step reads them from the player's data.
-    if (session.files) {
-        auto galaxy = save::to_game_state(*session.save, session.save_name);
-        if (!galaxy) {
-            return Unexpected<std::string>{galaxy.error().message};
-        }
-        auto nebulae = load_movement_nebulae(*session.files, *galaxy);
-        if (!nebulae) {
-            return Unexpected<std::string>{std::format("end turn: {}", nebulae.error())};
-        }
-        ts.movement_shell.nebulae = std::move(*nebulae);
-    }
-    // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
-    // six start designs; the sixth is also the colony ship's name).
-    fill_ship_texts(session, ts);
-    if (session.files) {
-        if (auto names = content::load_ship_names(*session.files)) {
-            ts.ship_names = std::move(*names);
+    // Everything the turn takes from the player's data, before anything of the turn happens: without one of the files
+    // it does not run, and the game stays as it is (#541). The nebula pictures are not in a save; the texts go into the
+    // designs of the computer players and the names of new ships; the battles calculate with the explosions' sizes.
+    for (auto* fill : {&fill_nebulae, &fill_ship_texts, &fill_ship_names, &fill_effect_pictures}) {
+        if (const std::string error = fill(session, ts); !error.empty()) {
+            return Unexpected<std::string>{std::format("end turn: {}", error)};
         }
     }
-    // The invaders' ships are named after entries of the same list, eight names per hull size.
-    constexpr std::size_t kFirstInvaderName = 624, kNamesPerSize = 8;
-    for (std::size_t k = 0; k < ts.invader_names.size(); ++k) {
-        if (const std::size_t at = kFirstInvaderName + kNamesPerSize * k; at < ts.ship_names.size()) {
-            ts.invader_names[k] = ts.ship_names[at];
-        }
+    if (const std::string error = check_report_data(session); !error.empty()) {
+        return Unexpected<std::string>{std::format("end turn: {}", error)};
     }
-    if (const std::size_t at = kFirstInvaderName + kNamesPerSize * ts.invader_names.size(); at < ts.ship_names.size()) {
-        ts.prize_ship_name = ts.ship_names[at];  // the list goes on with the ship of the special star's guardian
-    }
+    fill_battle_texts(session, ts);
     ts.invaders.prices = session.invader_prices;
     return prepared;
 }
@@ -2523,12 +2538,12 @@ sim::TurnHooks watch_decisions(const sim::TurnHooks& hooks, bool& decided) {
 // the writes. Returns "" or what failed; hooks ask the player during the turn.
 std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
-    session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto prepared = prepare_turn(session);
     const auto turn_started = std::chrono::steady_clock::now();
     if (!prepared) {
-        return prepared.error();
+        return prepared.error();  // nothing has changed yet, the orders can still be taken back
     }
+    session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto state = std::move(prepared->state);
     const sim::TurnRules& rules = *prepared->rules;
     // For the replay (#300): what the turn is given, and whether the player decides something in it.
@@ -2566,28 +2581,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
             OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(path));
         }
     }
-    // The nebula pictures are not in a save: the movement step reads them from the player's data.
-    if (session.files) {
-        auto galaxy = save::to_game_state(*session.save, session.save_name);
-        if (!galaxy) {
-            return galaxy.error().message;
-        }
-        auto nebulae = load_movement_nebulae(*session.files, *galaxy);
-        if (!nebulae) {
-            return std::format("end turn: {}", nebulae.error());
-        }
-        state->movement_shell.nebulae = std::move(*nebulae);
-    }
-    // The texts the AI's design routines copy into designs come from the player's own data (hull class names of the
-    // six start designs; the sixth is also the colony ship's name).
-    fill_ship_texts(session, *state);
-    fill_battle_texts(session, *state);
-    if (session.files) {
-        if (auto names = content::load_ship_names(*session.files)) {
-            state->ship_names = std::move(*names);
-        }
-    }
-    // The tactical battles of step 25 (#187): the rule options, the explosion picture sizes of the player's data. The
+    // The tactical battles of step 25 (#187): the rule options. The
     // option bytes of the game settings are the player's, never a save's: ship initiative and the switches the last
     // battle left.
     {
@@ -2600,9 +2594,6 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                                     .grid = on.grid ? 1 : 0,
                                     .initiative = switches.ship_initiative ? 1 : 0};
         state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
-    }
-    if (session.files) {
-        state->effect_pictures = load_effect_pictures(*session.files);
     }
     // The turn itself; afterwards the battle switches the player left are remembered.
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
@@ -4779,6 +4770,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 comforts.tick();
                 tutorial.tick();
                 session.undo.observe(session);
+            }
+        }
+        // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
+        if (!session.data_notice.empty() && !stack.empty() && !stack.fading()) {
+            const std::string text = std::exchange(session.data_notice, {});
+            if (auto box = note_box(session, text); box.next) {
+                stack.push(std::move(box.next));
             }
         }
         // Sound, layout, drawing and screenshots.

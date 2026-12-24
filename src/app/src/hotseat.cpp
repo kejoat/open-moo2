@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -181,6 +182,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     if (!session.save || empire >= session.save->players.size()) {
         return Unexpected<std::string>{std::format("player {} is not in the game", empire)};
     }
+    look_for_missing_file(session);
+    // The news of the turn are told, and marked as told, below: not without their texts (#541).
+    if (const std::string error = check_report_data(session); !error.empty()) {
+        tell_data_stop(session, DataStop::start, error);
+        return Unexpected<std::string>{std::format("player {}: {}", empire, error)};
+    }
     SeatMemory& seats = seats_of(session);
     store_view(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
@@ -263,7 +270,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
 }
 
 // "Give the computer to player N" in the middle of a turn (-1: back to the turn).
-std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire) {
+std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::string_view english,
+                                             std::string_view german) {
     auto art = ui::load_multiplayer_art(*session.assets);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
@@ -275,8 +283,7 @@ std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire) {
     const save::Player& player = session.save->players[static_cast<std::size_t>(empire)];
     return std::make_unique<ui::HandOverScreen>(
         std::move(*art), player.leader, player.raw[kBannerByte],
-        render::utf8_to_font_text(session.language == Language::german ? "Eine Schlacht braucht deine Entscheidung."
-                                                                       : "A battle needs your decision."));
+        render::utf8_to_font_text(session.language == Language::german ? german : english));
 }
 
 // The banners of the players whose turn is done, on the map.

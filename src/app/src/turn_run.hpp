@@ -10,6 +10,10 @@
 //
 // While the turn waits the game can be saved (#439, docs/design/battle-save.md): Session::turn writes down every answer
 // and every move of a battle, and the turn of a loaded game plays them again and goes on from there.
+//
+// When a file of the player's data is missing for a battle or a question, the turn is given up and the game stays as it
+// was (#541). Nothing of its record stays, except when the turn came from a save: then it is kept (TurnRecord::kept),
+// every save holds it again, and TURN goes on with it.
 #include <functional>
 #include <memory>
 #include <string>
@@ -18,15 +22,7 @@
 #include "openmoo2/sim/tactical_rules.hpp"
 #include "openmoo2/ui/screen.hpp"
 
-namespace openmoo2::content {
-class DataFiles;
-}
-
 namespace openmoo2::app {
-
-// Width and frame count of the explosion pictures by kind (the player's own graphics; the tactical battle's explosion
-// draws depend on them, docs/re/tactical-ai.md section 9). A picture that cannot be read stays 0 x 0 (logged).
-[[nodiscard]] sim::EffectPictures load_effect_pictures(content::DataFiles& files);
 
 // The TURN button: ends the turn and returns the next galaxy map, or, when the turn pauses, a screen that shows the
 // turn's battles and questions one after the other and then the next map.
