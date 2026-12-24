@@ -64,6 +64,10 @@ struct StartPlan {
 };
 // NOLINTEND(readability-redundant-member-init)
 
+// No window is smaller, whatever a damaged window.ini, the command line or a drag of its edge says (#555): the picture
+// at half size. Only a monitor that has less room gets less.
+inline constexpr render::Size kSmallestWindow{320, 240};
+
 // The remembered monitor among those there now: same name, of several the one nearest to the old place; without a name
 // the same place and size. Null = it is missing.
 [[nodiscard]] const Monitor* find_monitor(std::span<const Monitor> monitors, const MonitorIdentity& wanted) noexcept;
@@ -75,7 +79,7 @@ struct StartPlan {
 // The largest whole multiple of `base` within 90 % of the monitor's usable area (at least 1); 2 without a monitor.
 [[nodiscard]] render::Size automatic_window_size(render::Size base, const Monitor* monitor) noexcept;
 // `size` in the middle of the usable area, and `window` moved and if need be made smaller until it lies wholly in it,
-// with its title bar.
+// with its title bar; never smaller than kSmallestWindow where that fits.
 [[nodiscard]] render::Rect centred_window(render::Size size, const Monitor& monitor) noexcept;
 [[nodiscard]] render::Rect fit_window(render::Rect window, const Monitor& monitor) noexcept;
 // Whether enough of the title bar is visible to take hold of the window.

@@ -125,6 +125,26 @@ TEST_CASE("display: a window never lies outside the visible area", "[platform][d
     CHECK_FALSE(platform::reachable({-780, 100, 800, 600}, monitors));  // 20 columns are not enough to take hold of
 }
 
+TEST_CASE("display: a window is never too small to see (#555)", "[platform][display]") {
+    const auto monitors = test::two_monitors();
+    const Size least = platform::kSmallestWindow;
+    // A damaged window.ini, on its monitor, without it and without any monitor; only one side too small.
+    for (const Rect damaged : {Rect{0, 0, 1, 1}, Rect{100, 200, 319, 239}}) {
+        DisplayMemory memory = on_the_right(false);
+        memory.window = damaged;
+        for (const auto& present : {monitors, std::vector<Monitor>{monitors[0]}, std::vector<Monitor>{}}) {
+            const StartPlan plan = platform::plan_start(present, {.memory = memory});
+            CHECK(Size{plan.window.w, plan.window.h} == least);
+        }
+    }
+    CHECK(platform::fit_window({100, 100, 5, 600}, monitors[0]) == Rect{100, 100, 320, 600});
+    CHECK(platform::plan_start(monitors, {.size = {10, 10}}).window.w == 320);
+    // The smallest size itself stays, and a monitor without that much room is filled.
+    CHECK(platform::fit_window({100, 100, 320, 240}, monitors[0]) == Rect{100, 100, 320, 240});
+    const Monitor tiny = made_up(1, "Tiny", {0, 0, 300, 200}, true);
+    CHECK(wholly_visible(platform::fit_window({0, 0, 1, 1}, tiny), tiny));
+}
+
 TEST_CASE("display: monitors with different scaling", "[platform][display]") {
     auto monitors = test::two_monitors();
     monitors[1].title_bar = 48;  // 150 %

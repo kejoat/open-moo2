@@ -117,8 +117,8 @@ render::Rect fit_window(render::Rect window, const Monitor& monitor) noexcept {
     if (in.empty()) {
         return window;
     }
-    const std::int32_t w = std::clamp(window.w, 1, in.w);
-    const std::int32_t h = std::clamp(window.h, 1, in.h);
+    const std::int32_t w = std::clamp(window.w, std::min(kSmallestWindow.w, in.w), in.w);
+    const std::int32_t h = std::clamp(window.h, std::min(kSmallestWindow.h, in.h), in.h);
     return {std::clamp(window.x, in.x, in.x + in.w - w), std::clamp(window.y, in.y, in.y + in.h - h), w, h};
 }
 
@@ -150,7 +150,7 @@ StartPlan plan_start(std::span<const Monitor> monitors, const StartWish& wish) {
                               : has_window ? render::Size{wish.memory->window.w, wish.memory->window.h}
                                            : automatic_window_size(wish.base_size, on);
     if (on == nullptr) {
-        plan.window = {0, 0, size.w, size.h};
+        plan.window = {0, 0, std::max(size.w, kSmallestWindow.w), std::max(size.h, kSmallestWindow.h)};
         return plan;
     }
     plan.monitor = on->id;
