@@ -50,11 +50,3 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q50-18.webp | Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-19.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-20.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-1.webp | 1. How close can one zoom in?: as close as today, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-2.webp | 1. How close can one zoom in?: a little closer, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-3.webp | 1. How close can one zoom in?: twice as close (built), for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-4.webp | 1. How close can one zoom in?: three times as close, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-5.webp | 2. How do stars, icons and names change their size?: fading into each other (built), for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-6.webp | 2. How do stars, icons and names change their size?: at once, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-7.webp | 3. Do nebulae grow with the map?: they grow (built), for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q57-8.webp | 3. Do nebulae grow with the map?: they keep the original's sizes, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
