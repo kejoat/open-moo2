@@ -106,6 +106,63 @@ TEST_CASE("screen stack: drawing starts at the highest opaque screen", "[ui][scr
     CHECK(surface.pixels().at({1, 1}) == 77);
 }
 
+namespace {
+
+// A menu that gives its place to a page, or a page that takes it.
+class PlaceScreen final : public ui::Screen {
+public:
+    PlaceScreen(std::string name, Log& log, bool opaque, bool gives, bool takes)
+        : name_(std::move(name)), log_(&log), opaque_(opaque), gives_(gives), takes_(takes) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    [[nodiscard]] bool opaque() const noexcept override { return opaque_; }
+    [[nodiscard]] bool gives_place() const noexcept override { return gives_; }
+    [[nodiscard]] bool takes_menu_place() const noexcept override { return takes_; }
+    ui::Transition handle(const ui::InputEvent& /*e*/) override { return ui::Transition::pop(); }
+    void draw(ui::Surface& /*s*/) override { log_->lines.push_back(name_ + (place_taken() ? " without panel" : "")); }
+
+private:
+    std::string name_;
+    Log* log_;
+    bool opaque_;
+    bool gives_;
+    bool takes_;
+};
+
+}  // namespace
+
+TEST_CASE("screen stack: a page of settings stands in the place of the menu below it (#540)", "[ui][screens]") {
+    Log log;
+    ui::ScreenStack stack;
+    ui::Surface surface;
+    const auto drawn = [&] {
+        log.lines.clear();
+        stack.draw(surface);
+        return log.lines;
+    };
+    using Lines = std::vector<std::string>;
+    stack.push(std::make_unique<PlaceScreen>("map", log, true, false, false));
+    stack.push(std::make_unique<PlaceScreen>("menu", log, false, true, false));
+    stack.push(std::make_unique<PlaceScreen>("page", log, false, false, true));
+    CHECK(drawn() == Lines{"map", "page"});
+    CHECK(stack.has("menu"));
+    // A help box over the page changes nothing; closing brings the menu back.
+    stack.push(std::make_unique<PlaceScreen>("box", log, false, false, false));
+    CHECK(drawn() == Lines{"map", "page", "box"});
+    stack.handle(key(ui::Key::escape));
+    stack.handle(key(ui::Key::escape));
+    CHECK(drawn() == Lines{"map", "menu"});
+    CHECK_FALSE(stack.has("page"));
+    // Another box over the menu leaves it visible; a menu that fills the screen is told instead.
+    stack.push(std::make_unique<PlaceScreen>("question", log, false, false, false));
+    CHECK(drawn() == Lines{"map", "menu", "question"});
+    ui::ScreenStack full;
+    full.push(std::make_unique<PlaceScreen>("options", log, true, true, false));
+    full.push(std::make_unique<PlaceScreen>("page", log, false, false, true));
+    log.lines.clear();
+    full.draw(surface);
+    CHECK(log.lines == Lines{"options without panel", "page"});
+}
+
 TEST_CASE("screen stack: pop, replace and quit are applied after the handler returns", "[ui][screens]") {
     Log log;
     ui::ScreenStack stack;

@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/key_bindings.hpp"
@@ -16,6 +17,10 @@ namespace openmoo2::ui {
 inline constexpr std::size_t kKeyPageLines = 17;
 [[nodiscard]] render::Rect key_page_line_rect(std::size_t visible_line) noexcept;
 [[nodiscard]] render::Rect key_page_cell_rect(std::size_t visible_line, std::size_t slot) noexcept;
+
+// A key as its cell shows it: with the short word for Shift, so that both cells have room.
+[[nodiscard]] std::string key_cell_text(const KeyChord& chord, Language language);
+inline constexpr std::int32_t kKeyPageNameLeft = 30;  // the names of the actions, from the panel's left
 
 // The settings page that binds keys to the actions.
 class KeyPageScreen final : public Screen {

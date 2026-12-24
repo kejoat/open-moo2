@@ -13,6 +13,7 @@
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/key_page_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
@@ -265,6 +266,18 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             INFO("page: " << page.name);
             CHECK(painter.width(body, page.title.in(lang)) <= at.line(0).x + at.line(0).w - label_left - 8);
             CHECK(painter.wrap(body, page.about.in(lang), 318).size() <= 3);
+        }
+        // The page of the keys: a name ends before its first key, a key before the next cell, also with the marks.
+        const render::Rect first = ui::key_page_cell_rect(0, 0);
+        CHECK(first.x + first.w <= ui::key_page_cell_rect(0, 1).x);
+        for (const KeyAction& action : kKeyActions) {
+            INFO("action: " << action.id);
+            CHECK(ui::kKeyPageNameLeft +
+                      painter.width(body, lang == Language::german ? action.german : action.english) + 4 <=
+                  first.x - at.panel().at.x);
+            for (const KeyChord& chord : action.keys) {
+                CHECK(painter.width(body, "(" + ui::key_cell_text(chord, lang) + ")") <= first.w);
+            }
         }
         for (const ui::KeyHelp& line : ui::key_help()) {
             INFO("key: " << line.english);
