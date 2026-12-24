@@ -71,14 +71,19 @@ inline save::Bytes synthetic_galaxy_save_bytes(std::uint32_t seed = 7) {
 
 namespace openmoo2::test {
 
-// The same galaxy as a game that can be loaded: no record names one that does not exist (#689). Empty orbits, free
-// colonies and ships, every planet at star 0 without a colony.
+// The same galaxy as a game that can be loaded: no record names one that does not exist (#689, #991). Empty orbits,
+// free colonies, ships and leaders, every planet at star 0 without a colony; no wormhole, and no empire names anything.
 inline save::Bytes loadable_galaxy_save_bytes(std::uint32_t seed = 7) {
     save::Bytes b = synthetic_galaxy_save_bytes(seed);
     const auto none = [&](std::size_t off) { b[off] = b[off + 1] = 0xFF; };
     for (std::size_t s = 0; s < save::kStarSlots; ++s) {
         for (std::size_t k = 0; k < 5; ++k) {
             none(save::kStarOffset + s * save::kStarSize + 0x4A + 2 * k);
+        }
+        b[save::kStarOffset + s * save::kStarSize + 0x29] = 0xFF;  // wormhole
+        for (std::size_t e = 0; e < 8; ++e) {
+            b[save::kStarOffset + s * save::kStarSize + 0x42 + e] = 0xFF;  // governor
+            none(save::kStarOffset + s * save::kStarSize + 0x54 + 2 * e);  // where new ships gather
         }
     }
     for (std::size_t p = 0; p < save::kPlanetSlots; ++p) {
@@ -90,6 +95,15 @@ inline save::Bytes loadable_galaxy_save_bytes(std::uint32_t seed = 7) {
     }
     for (std::size_t k = 0; k < save::kShipSlots; ++k) {
         b[save::kShipOffset + k * save::kShipSize + 0x64] = save::kShipFreeMode;
+    }
+    for (std::size_t l = 0; l < 67; ++l) {
+        b[save::kStarGapOffset + l * 0x3B + 0x39] = 0xFF;  // the leader is in nobody's service
+    }
+    for (std::size_t e = 0; e < save::kPlayerSlots; ++e) {
+        const std::size_t at = save::kPlayerOffset + e * save::kPlayerSize;
+        none(at + 0x29);                  // home planet
+        b[at + 0x40] = b[at + 0x41] = 0;  // colonists on their way
+        b[at + 0x59E] = b[at + 0x5A1] = 0xFF;
     }
     return b;
 }

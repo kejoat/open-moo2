@@ -62,6 +62,32 @@ it afterwards. The player is told so in the game's language and moves the file o
 (`save::is_original_save`): the format number `0xE0`, without which the original loads nothing. Whatever
 else a file holds is unknown and counts as damaged. In Classic the place holds the original's format anyway, so nothing is refused there.
 
+### Impossible numbers (#689, #714, #991)
+
+Before a loaded game takes the place of the running one, `save::broken_link` looks at the numbers in it that **name a record** or **count the entries of a list inside a record**, in Classic and in the Remake. The first impossible one refuses
+the file with the record, the number and the limit ("colony 3 has 99 colonists, the most possible is 42"); the running game goes on and the file stays as it is. Only records in use count: free ones hold rests of older games.
+
+| Record | Looked at | Possible |
+|---|---|---|
+| star | its planets; the other end of its wormhole; for each empire in the game the governor and the star where new ships gather | a planet, star or leader of the game, or none |
+| planet | its star, its colony | a star of the game; a slot of the colony table, or none |
+| colony | owner, planet | an empire and a planet of the game |
+| colony | number of its colonists, the kind of each | 0 to 42; 10 kinds (15 in a game for 13 empires) |
+| colony | the seven entries of the build list | a building 0 to 48, a ship slot (-100 to -599), the original's own codes between them |
+| leader in service, on the way or offered | empire; the ship or the star of the post | an empire of the game; a ship slot or star, or none |
+| empire in the game | home planet, the star its computer player gathers at, the leader offered to it | a planet, star or leader, or none |
+| empire in the game | number of colonists on their way, the planet of each | 0 to 25; a planet of the game |
+| ship in use | star or journey; officer; owner | a star of the game; a leader, or none; an empire's number, the invaders, the guardian or a monster |
+
+The counts of the tables, the nebulae and the size of the galaxy are checked where they are read (`save.cpp`, `game_state.cpp`). Numbers of messages and spy reports that lead too far are cut to their lists, a wrong place in the history graph writes
+nothing, and a wrong number for the player at the computer becomes the first human.
+
+**Not looked at:** the targets of events and messages, because their meaning changes with the kind; and numbers that choose a row of the rule tables (kind of planet, race, hull, weapon). The tables read 0 outside. Tried on
+2026-12-24 with 2,162 files with one changed number each, of every kind: 246 were refused, all others played four turns, and the program never ended.
+
+**Measured** on 2026-12-24: none of 6,953 different recorded saves of the original has an impossible number, and none of 326 Remake saves of our tests (10 with more than 8 empires, 7 with more than 72 stars). The original itself checks only the format number when it loads (*static*); what it does
+with such a file was not tried.
+
 ### Closing the window (#603)
 
 The X of the window saves the game to slot 10, as leaving through the menu does. When that fails (write-protected file, a folder of that name, a save of the
