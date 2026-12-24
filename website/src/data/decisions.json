@@ -5,25 +5,29 @@
 			"id": "Q80",
 			"when": "later",
 			"issue": 454,
-			"title": "Size of the picture: may the player also choose the smallest step?",
+			"title": "A new setting \"Picture size\": may it also go down to very small, with much more of the map?",
 			"asked": "2026-12-24",
-			"about": "Your wish S54. A new line on the page Graphics says how large everything is drawn; every dot stays an exact square. 'Automatic' stays the first value, so nobody sees a difference who does not want one. The question is only about the smallest step, in which one dot of the picture is one dot of the screen.",
+			"about": "The original was painted for small screens of 640 x 480 dots. On today's screens the program enlarges it: at 1920 x 1080, for example, every dot of the game is drawn as a square of 2 x 2 dots of the screen. The larger it is drawn, the better one can read it, and the less of the galaxy fits on the screen. Until now the program chooses this size alone. You wished (S54) that players can choose it themselves, and that is built: a new line \"Picture size\" on the page Graphics. \"Automatic\" is preset and looks exactly as today. Whoever wants to see more of the map at once chooses a smaller size. The only question: may the choice go down to the very smallest size, where nothing is enlarged at all? Then nearly five times as much of the map is in sight, but letters and pictures are only half as large as today (at 1920 x 1080), and screens that cannot grow, such as the colony, stand small in the middle with stars around them. Nobody gets this size without choosing it, and one click leads back.",
 			"pictures": [
-				{ "title": "The galaxy map at 1920x1080", "note": "The same game and moment.", "images": [
-					{ "file": "q80-1.webp", "label": "automatic, as today", "alt": "Galaxy map at the automatic size", "width": 960, "height": 540 },
-					{ "file": "q80-2.webp", "label": "the smallest step (a)", "alt": "Galaxy map at the smallest size, much more of it in sight", "width": 960, "height": 540 }
+				{ "title": "The galaxy map at 1920 x 1080, whole screen", "note": "The same game and moment. Left as today, right the smallest size: more stars, everything smaller.", "images": [
+					{ "file": "q80-1.webp", "label": "Automatic, as today", "alt": "Galaxy map at the automatic size", "width": 960, "height": 540 },
+					{ "file": "q80-2.webp", "label": "The smallest size: nearly five times as much of the map", "alt": "Galaxy map at the smallest size, much more of it in sight", "width": 960, "height": 540 }
 				] },
-				{ "title": "What it means for other screens", "note": "Left the colony at the smallest step, right a battle on a 4K screen, one step smaller than automatic.", "images": [
-					{ "file": "q80-3.webp", "label": "colony, smallest step", "alt": "Colony screen in the middle of the picture", "width": 960, "height": 540 },
-					{ "file": "q80-4.webp", "label": "battle at 3840x2160, step 3", "alt": "Battle on a very large screen", "width": 960, "height": 540 }
+				{ "title": "How large the letters are: a piece of the same map in its real size", "note": "One dot of these pictures is one dot of a 1920 x 1080 screen, so on such a screen you see here how small the letters become.", "images": [
+					{ "file": "q80-5.webp", "label": "Automatic, as today", "alt": "A piece of the map with large letters", "width": 640, "height": 360 },
+					{ "file": "q80-6.webp", "label": "The smallest size: letters half as large", "alt": "A piece of the map with small letters and more stars", "width": 640, "height": 360 }
+				] },
+				{ "title": "What other screens look like then", "note": "Left the colony at the smallest size: it stands small in the middle. Right a battle on a 4K screen, one size smaller than automatic: more of the battlefield.", "images": [
+					{ "file": "q80-3.webp", "label": "Colony, the smallest size", "alt": "Colony screen in the middle of the picture", "width": 960, "height": 540 },
+					{ "file": "q80-4.webp", "label": "Battle at 3840 x 2160, one size smaller", "alt": "Battle on a very large screen", "width": 960, "height": 540 }
 				] }
 			],
 			"options": [
-				{ "key": "a", "name": "All steps, also the smallest", "means": "At 1920x1080 it is the only choice beside automatic: much more of the map at once, but small letters, and screens such as the colony stand in the middle with stars around them. This is built." },
-				{ "key": "b", "name": "Without the smallest", "means": "Letters never get tiny, but at 1920x1080 there is nothing to choose; only larger screens have steps." }
+				{ "key": "a", "name": "Yes, down to the smallest size", "means": "Every player can choose between large letters and much more map. On a 1920 x 1080 screen the smallest size is the only other one there is. This is built." },
+				{ "key": "b", "name": "No, not the very smallest", "means": "Letters never get tiny. But on a 1920 x 1080 screen there would be nothing to choose at all; only larger screens (2560 x 1440 and 4K) get one smaller size." }
 			],
 			"recommend": "a",
-			"why": "Whoever wants more of the map gets it, and everybody else keeps the automatic size."
+			"why": "It is only an offer: whoever wants more of the map gets it, and for everybody else nothing changes."
 		},
 		{
 			"id": "Q79",
