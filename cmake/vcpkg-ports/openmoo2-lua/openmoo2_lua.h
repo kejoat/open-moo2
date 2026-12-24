@@ -18,13 +18,13 @@ void openmoo2_lua_disable_weak_tables(lua_State *L);
 // (message handlers, coroutines).
 void openmoo2_lua_allow_hooks(lua_State *L);
 
-// Work of the pattern matcher (find, match, gmatch, gsub) that the count hook cannot see: every match step, scanned
-// character and compared byte is reported here (one function for the process; NULL = none). It may raise a Lua error.
+// Work that the count hook cannot see, one step per instruction it is worth: the pattern matcher, the loops of the table
+// library, next(). One function for the process; NULL = none. It may raise a Lua error, so it also ends these loops.
 typedef void (*openmoo2_lua_StepFunction)(lua_State *L, size_t steps);
 void openmoo2_lua_set_step_function(openmoo2_lua_StepFunction function);
 
-// Bytes compared by '==' and '<' of long strings and by table keys (one function for the process; NULL = none).
-// Called without a lua_State; it must not raise an error.
+// The same where no error may be raised, in bytes (16 are one instruction): compared texts, copied values, steps of
+// searches, errors. One function for the process; NULL = none. Called without a lua_State; it must not raise an error.
 typedef void (*openmoo2_lua_CompareFunction)(size_t bytes);
 void openmoo2_lua_set_compare_function(openmoo2_lua_CompareFunction function);
 
