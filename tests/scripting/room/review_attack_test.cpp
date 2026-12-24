@@ -14,15 +14,34 @@
 #include <vector>
 
 #include "../../../src/scripting/src/room.hpp"
+#include "hidden_work.hpp"
 #include "openmoo2/scripting/lua_engine.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace openmoo2::scripting;
+using openmoo2::scripting::test::HiddenWork;
 
 namespace {
 
 EngineResult load(const std::string& script, const Limits& limits = {}) {
     return make_lua_engine()->load(script, limits);
+}
+
+// Compares the price of every piece with the least it has to be.
+void check_prices(std::span<const HiddenWork> list) {
+    constexpr std::uint64_t kRounds = 400;
+    Limits limits;
+    limits.instructions = 200'000'000;  // the limit is not what is looked at here
+    for (const HiddenWork& work : list) {
+        const EngineResult without = load(test::with_rounds(work, 0), limits);
+        const EngineResult with = load(test::with_rounds(work, kRounds), limits);
+        INFO(work.name << ": " << with.message << without.message);
+        REQUIRE(without.fault == Fault::none);
+        REQUIRE(with.fault == Fault::none);
+        // The count goes on in steps of a thousand.
+        const double price = static_cast<double>(with.instructions - without.instructions + 1000) / kRounds;
+        CHECK(price >= work.least);
+    }
 }
 
 }  // namespace
@@ -44,6 +63,27 @@ TEST_CASE("script room review: __len gives another answer the second time", "[sc
             CHECK(result.fault != Fault::error);
         }
     }
+}
+
+// #658: errors, and looking for names for their messages.
+TEST_CASE("script room review: errors have their price", "[scripting][room][review]") {
+    check_prices(test::kHiddenInErrors);
+}
+
+TEST_CASE("script room review: a script cannot change the names in error messages", "[scripting][room][review]") {
+    const EngineResult result = load(R"lua(
+        local rep = string.rep
+        string.rep, _G.string = nil, nil
+        _G.mine = rep
+        rep())lua");
+    CHECK_THAT(result.message, ContainsSubstring("bad argument #1 to 'rep'"));
+    const EngineResult inside = load(R"lua(
+        local rep, call = string.rep, pcall
+        string.rep = nil
+        _G.mine = rep
+        local _, why = call(rep)
+        error(why, 0))lua");
+    CHECK_THAT(inside.message, ContainsSubstring("bad argument #1 to 'string.rep'"));
 }
 
 // #708: the compiler of Lua used addresses as keys, and tables with addresses as keys were looked through.

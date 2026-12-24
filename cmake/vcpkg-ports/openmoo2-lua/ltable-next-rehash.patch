@@ -4,11 +4,11 @@
  int luaH_next (lua_State *L, Table *t, StkId key) {
    unsigned int asize = t->asize;
    unsigned int i = findindex(L, t, s2v(key), asize);  /* find original key */
-+  const unsigned int start = i;  /* OpenMOO2: empty places that are skipped are charged */
++  const unsigned int start = i;  /* OpenMOO2: the entry and the empty places before it are charged */
    for (; i < asize; i++) {  /* try first array part */
      lu_byte tag = *getArrTag(t, i);
      if (!tagisempty(tag)) {  /* a non-empty entry? */
-+      openmoo2_lua_match_steps(L, i - start);
++      openmoo2_lua_match_steps(L, (size_t)i - start + 1);
        setivalue(s2v(key), cast_int(i) + 1);
        farr2val(t, i, tag, s2v(key + 1));
        return 1;
@@ -16,7 +16,7 @@
    for (i -= asize; i < sizenode(t); i++) {  /* hash part */
      if (!isempty(gval(gnode(t, i)))) {  /* a non-empty entry? */
        Node *n = gnode(t, i);
-+      openmoo2_lua_match_steps(L, (size_t)i + asize - start);
++      openmoo2_lua_match_steps(L, (size_t)i + asize - start + 1);
        getnodekey(L, s2v(key), n);
        setobj2s(L, key + 1, gval(n));
        return 1;
