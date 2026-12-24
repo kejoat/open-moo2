@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// What a leader on offer brings along (#704, docs/design/ui-screens.md "Leaders screen"), Remake only: the words in the
-// game's font and their places below the skills of a panel or on the card.
+// What a leader on offer brings along (#704, #1009, docs/design/ui-screens.md "Leaders screen"), Remake only: the sign
+// on the portrait, the words in the game's font and their places in the hire box and on the card.
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -27,8 +27,14 @@ struct GiftWords {
     std::string label{};  // "Brings"
     std::vector<GiftWord> words{};
 };
-// One entry per technology or government, by the names of the player's data; none without them.
+// One entry per technology or government, by the names of the player's data, the new ones first; none without them.
 [[nodiscard]] GiftWords gift_words(const LeadersTexts& texts, const sim::LeaderGifts& gifts, Language language);
+
+// The sign on the portrait: "+ Tech" for one thing that is new to the empire, "+ 2 Tech" for two; empty for none.
+[[nodiscard]] std::string gift_sign(const GiftWords& gifts);
+// The names in one sentence for the tooltip of the portrait (UTF-8); empty for none. `german_data`: the names are in
+// the letters of the German data.
+[[nodiscard]] std::string gift_tooltip(const GiftWords& gifts, bool german_data);
 
 struct GiftPiece {
     std::int32_t x = 0;

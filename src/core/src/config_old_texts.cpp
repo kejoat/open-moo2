@@ -129,6 +129,7 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# The rules of your last new Classic game, offered again before the next one: ids of the list above. No line =\n"
     "# the recommended ones, an empty value = none of them.",
     "# Values: ids with commas between them.",
+    "# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
 });
 
 }  // namespace

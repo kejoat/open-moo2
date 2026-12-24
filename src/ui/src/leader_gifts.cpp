@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The Remake names what a leader on offer brings along (#704, docs/design/ui-screens.md "Leaders screen"): the words
-// and their places below the skills of a panel and on the card.
+// The Remake names what a leader on offer brings along (#704, docs/design/ui-screens.md "Leaders screen"): the sign
+// on the portrait, the words and their places in the hire box and on the card.
 #include "openmoo2/ui/leader_gifts.hpp"
 
 #include <algorithm>
+#include <format>
 #include <utility>
 
 #include "leaders_parts.hpp"
@@ -32,6 +33,7 @@ GiftWords gift_words(const LeadersTexts& texts, const sim::LeaderGifts& gifts, L
             out.words.push_back({.text = std::move(name)});
         }
     }
+    std::ranges::stable_partition(out.words, [](const GiftWord& word) { return !word.known; });
     if (!out.words.empty()) {
         out.label = render::utf8_to_font_text(language == Language::german ? "Bringt" : "Brings");
         for (GiftWord& word : out.words) {
@@ -39,6 +41,19 @@ GiftWords gift_words(const LeadersTexts& texts, const sim::LeaderGifts& gifts, L
         }
     }
     return out;
+}
+
+std::string gift_sign(const GiftWords& gifts) {
+    const auto fresh = std::ranges::count(gifts.words, false, &GiftWord::known);
+    return fresh == 0 ? std::string{} : fresh == 1 ? std::string{"+ Tech"} : std::format("+ {} Tech", fresh);
+}
+
+std::string gift_tooltip(const GiftWords& gifts, bool german_data) {
+    std::string out;
+    for (const GiftWord& word : gifts.words) {
+        out += (out.empty() ? gifts.label + " " : ", ") + word.text;
+    }
+    return render::font_text_to_utf8(out, german_data);
 }
 
 GiftPlaces place_gifts(const render::FontSet& fonts, const GiftWords& gifts, std::int32_t width, std::int32_t room,

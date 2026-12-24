@@ -51,7 +51,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
-| K22 | **Technology a leader brings**, before the hire, on the leaders screen, in its hire box and on the card (#704, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
+| K22 | **Technology a leader brings**, before the hire: a sign on the portrait, the names in the tooltip, in the hire box and on the card (#704, #1009, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
 | K22 | **One key fills the free ship designs** (key F on the design screen) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
 | K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
 | K23 | **Colonists under way in the turn summary**, with the turn they arrive (#702, below) | medium: the summary named them only on arrival | S | on | **built** (`summary_settlers`) |
@@ -201,8 +201,9 @@ or finds a leader on offer later, sees price and skills on the leaders screen, b
 
 | Place | With the setting |
 |---|---|
-| leaders screen, panel of a leader **on offer** | a line below the skills: "Brings" and the names, at every window size |
-| hire box of that screen | the same line below the skills; the question stays the original's |
+| leaders screen, portrait of a leader **on offer** | "+ Tech" in the lower left corner for one technology that is new to the empire, "+ 2 Tech" for two; no sign when it knows all of them |
+| tooltip of that portrait (setting `tooltips`) | "Brings" and the names, the new ones first |
+| hire box of that screen | a line below the skills: "Brings" and the names, the new ones first; the question stays the original's |
 | card (very wide window) | the same line between the price and the skills |
 | box after a turn | as in the original, but true: see the next two points |
 
@@ -210,10 +211,11 @@ or finds a leader on offer later, sees price and skills on the leaders screen, b
 - **What the empire can never get** is left out, such as the technology of the invaders in a game without them.
 - The list comes from the rule of the hire itself (`sim::leader_gifts`; a test hires and compares), so it is right after every
   step of the visit too: a technology the first of two leaders has just brought is known for the second.
-- **Why on:** nothing secret is told, the original says the same in its own box. It is one line for few leaders, and only while
+- **Why only a sign:** the owner's choice of 2026-12-24 (S109): the list stays quiet and close to the original. Until then the names stood
+  in the panel. The sign is a word with a black rim, so it does not live by its colour; with "Larger boxes" its letters are larger.
+- **Why on:** nothing secret is told, the original says the same in its own box. It is a sign for few leaders, and only while
   they wait for an answer. Off = every picture as before (test). Classic never has it.
-- **Room.** At 640x480 a panel has room for four skills and one line. With five skills, or with two lines, the skill lines stand
-  up to 3 pixels closer in this one panel, and the names take a smaller font (`ui::place_gifts`).
+- **Room.** In the hire box the names take a smaller font, and the skill lines move closer, where nothing fits otherwise (`ui::place_gifts`).
 
 ## The map at the window's edge (#437)
 
