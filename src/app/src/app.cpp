@@ -2788,9 +2788,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
         OPENMOO2_LOG_WARN("app", "a report box about the failed auto-save is queued: {}", auto_save_error);
         session.pending_reports.push_back(
-            session.language == Language::german
-                ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
-                : std::format("The auto-save failed: {}", auto_save_error));
+            render::utf8_to_font_text(  // the error names a folder, which may have umlauts
+                session.language == Language::german
+                    ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
+                    : std::format("The auto-save failed: {}", auto_save_error)));
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {

@@ -3,6 +3,8 @@
 // Ending a turn in the program (issue #174): the TURN button runs the turn loop on the loaded save. Synthetic data.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
+#include <string>
 #include <thread>
 
 #include "../save/synthetic_save.hpp"
@@ -116,6 +118,24 @@ TEST_CASE("app: loading a game drops the reports the last one had still to show"
     REQUIRE(app::open_galaxy_map(g.options, g.session));
     CHECK(g.session.pending_reports.empty());
     CHECK_FALSE(g.session.pending_landing.has_value());
+}
+
+// The boxes of the game have the codes of its fonts, not UTF-8.
+TEST_CASE("app: the box about a failed auto-save has the letters of the game's fonts", "[app][turn][saves]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-letters");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    const fs::path file = g.path.parent_path() / fs::path(u8"J\u00f6rg");
+    std::ofstream(file) << "a file, no folder";
+    g.session.auto_save_dir = file / "saves";
+    const std::string err = app::end_turn(g.session);
+    INFO(err);
+    REQUIRE(err.empty());
+    REQUIRE_FALSE(g.session.pending_reports.empty());
+    const std::string& told = g.session.pending_reports.back();
+    INFO(told);
+    CHECK(told.find("J\xF6rg") != std::string::npos);
+    CHECK(told.find("J\xC3\xB6rg") == std::string::npos);
 }
 
 TEST_CASE("app: end_turn without rule tables fails with a clear message", "[app][turn]") {
