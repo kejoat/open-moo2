@@ -221,7 +221,8 @@ One call fires all shots of one weapon slot (`combat_beam_fire`):
   shooter's range byte is recomputed and the states restored. A dead mover ends the loop; a cloaked-4 mover is ignored.
 - **Defence range of a ship** (0x37173): 24 if it has a kind-0 slot without modifier bits 2 or 4 that still has shots
   (else -1); lowered, over every present enemy, to (turns the enemy needs to reach this ship's cell - the enemy's
-  current speed), at least 1.
+  current speed), at least 1. The byte is compared without its sign: the -1 of a ship without such a slot is 255, which is above 0. Such a ship never
+  fires (its chance is negative), but it uses up a random number for every step at which it could.
 - **Energy store discharge** (0x3b077, oracle-verified): the stored energy E (field +0x45) is released as one hit:
   damage = (E x (ordnance percent - 100 + the beam damage percent of a shot with weapon 3 at the current range band) +
   50) / 100; against a target with special 8 the hit does nothing with 69 % (rnd(100) > 30); halved on the planet
@@ -809,7 +810,7 @@ never counts a vortex victim down there; both are Remake options, [`tactical-ai.
 - Faults that players reported (repairs, hidden and frozen ships, fighters, the field against missiles, super-fast mode) with
   measurements: [`original-bugs.md`](original-bugs.md) 2.6.
 - A defensive-fire chance divides by 9 - (range byte + 2) / 3, which is zero for range bytes 25..27 (a divide fault;
-  unreachable, the range byte is at most 24).
+  unreachable, the range byte is at most 24, or 255 for none).
 
 ## 14. Open points
 

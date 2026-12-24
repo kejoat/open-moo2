@@ -49,12 +49,14 @@ side 8 (the Antares battle). One round (default branch, the ship initiative opti
 1. For every record (the planet slot only when a colony is in the battle): speed (+0x3b) = `combat_current_speed`, beam
    attack (+0x34) = `combat_attack_bonus`, beam defence (+0x36) and missile defence (+0x38) = `combat_defence_bonus`.
 2. Every stack in flight (weapon > 0): flight distance +0x13 = speed byte +0x16 x 20 if it is 0, state +0x19 = 1.
-3. Fleet target word 0x193540 = -1; **side turn** (`combat_turn_update` 0x42f7f) of `first`, phase 0; winner check.
+3. Fleet target word 0x193540 = -1; **side turn** (`combat_turn_update` 0x42f7f) of `first`, phase 0.
 4. Lasting damage (`combat_lasting_damage_step` 0x4a5ce) of `second`.
-5. If nobody has won: fleet target -1, side turn of `second`, phase 0; winner check.
+5. If the winner check says nobody: fleet target -1, side turn of `second`, phase 0.
 6. Lasting damage of `first`.
-7. If nobody has won: side turn of `first`, phase 1 (only ships with special 34 act), then `combat_vortex_step` of `first`.
-8. If nobody has won: side turn of `second`, phase 1, then the vortex step of `second`.
+7. If the winner check says nobody: side turn of `first`, phase 1 (only ships with special 34 act), then `combat_vortex_step` of `first`.
+8. If the winner check says nobody: side turn of `second`, phase 1, then the vortex step of `second`.
+   (Every "if" asks the check anew, so a side that the lasting damage of step 4 or 6 finishes has lost at once. The checks the original also makes
+   right after steps 3 and 5 are not used.)
 9. Result = winner check; round counter word 0x191890 + 1; end of round (`tactical_round_end` 0x4a575): shield
    recharge, repairs (`tactical_repair_all` 0x4cfe7), every 10th round the planet slot's slots of weapon kind 4 (fighters) get
    ammunition 1 again.
@@ -175,7 +177,7 @@ best shield type).
   of 68 words; x 0..80, y 0..67) holds -1 for free cells, the slot number of the ship on a cell (big ships cover 2 x 2
   or 3 x 3 cells, the planet 3..8 cells square by planet size) and 2000 for a cell the current ship may move to: within
   the move points in x and y, free for the ship's size, and the move cost (`combat_chase_time` 0x3f95f) within the
-  points left. The teleporter specials (33, 22) allow far cells within range 20 once per battle.
+  points left. The teleporter specials (33, 22) allow far cells within range 20 once a turn (section 15).
 - **Move cost** (`combat_chase_time`, own name kept; it is the move cost): 0 for the own cell, else the smallest k
   (1..80) with k x k + 1 > dx^2 + dy^2 (the rounded-up straight distance), plus the turn to the new facing: facing steps
   between the ship's facing and the direction of the move (`combat_facing16`, at most 8) x 2, x 1 with special 18, x 0
@@ -338,7 +340,7 @@ player trait bytes, so that the rare paths run).
   targets, what it held is let go, it leaves the battle (departed) unless the new owner has the trait byte +0x8b8, and the
   turn order list moves one entry down.
 - **Self-destruct** (`tactical_ai_self_destruct` 0x28168), for a player ship with a drive at the end of its turn: a
-  score from enemy ships at range 1 / 2 (+20 / +10 each), own ships there (-20 / -10), enemy missiles (+1 per unit) and
+  score from enemy ships at range 1 / 2 (+40 / +20 each), own ships there (-20 / -10), enemy missiles (+1 per unit) and
   fighters (+5) within range band 2 and own ones (-1, -5); enemy marines that can reach it (half of each ship's: at range
   1..2 when the ship is immobile or the enemy has the transporter, at 3..6 with the transporter) count when they
   outnumber its own marines, the side with the better boarding strength (difference of 10, 20, 30, 40, 50) multiplying its
