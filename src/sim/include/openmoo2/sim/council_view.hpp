@@ -6,6 +6,7 @@
 // choice the human can make. Built from a snapshot of the council state taken after the AI votes (TurnHooks::
 // council_vote); texts are the player's own (leader names from the player records).
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -13,6 +14,8 @@
 #include "openmoo2/sim/council.hpp"
 
 namespace openmoo2::sim {
+
+inline constexpr std::size_t kCouncilSeats = 6;  // of the chamber, beside the two candidates
 
 // One voter on the council screen.
 struct CouncilVoterView {
@@ -31,15 +34,17 @@ struct CouncilView {
     std::array<int, 2> candidate_votes{};  // the candidates' own weights
     std::array<std::string, 2> candidate_leader{};
     std::array<std::string, 2> candidate_race_name{};
-    std::vector<CouncilVoterView> voters{};  // in the original's order: most votes first, the human among them when
-                                             // he is no candidate
-    std::array<int, 2> tally{};              // the votes counted so far (the AI empires and the candidates)
-    int total = 0;                           // all votes of the meeting
-    int needed = 0;                          // votes a candidate needs: (total * 2 + 2) / 3
-    int human = 0;                           // the empire of the human
-    int human_votes = 0;                     // his weight
-    int human_race = 0;                      // his race number
-    std::string human_leader{};              // his leader's name
+    // In the original's order: most votes first, the human among them when he is no candidate. More voters than the
+    // chamber has seats (only in a game for more than 8 empires) take them in turns: then the human, who votes after
+    // all others, comes last and sits there in the last round.
+    std::vector<CouncilVoterView> voters{};
+    std::array<int, 2> tally{};  // the votes counted so far (the AI empires and the candidates)
+    int total = 0;               // all votes of the meeting
+    int needed = 0;              // votes a candidate needs: (total * 2 + 2) / 3
+    int human = 0;               // the empire of the human
+    int human_votes = 0;         // his weight
+    int human_race = 0;          // his race number
+    std::string human_leader{};  // his leader's name
     std::string human_race_name{};
     std::int64_t stardate_x10 = 0;  // stardate x 10 of the meeting (the year in the ruling's message)
     bool human_is_candidate = false;

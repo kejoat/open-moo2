@@ -224,3 +224,36 @@ TEST_CASE("council: absorbing an empire and a star hand-over move colonies and s
         CHECK(ts.planets.u16(0, 0) == 0);
     }
 }
+
+TEST_CASE("council view: with more voters than seats the human comes last, everybody else stays in order",
+          "[sim][council][view][empires]") {
+    const CouncilRules rules = classic_rules();
+    for (const int empires : {8, 9, 13}) {
+        CouncilState s;
+        s.players = empires > 8 ? RecordTable(wide::kPlayer, kMostEmpires) : RecordTable(wide::kOldPlayer, 8);
+        s.num_players = empires;
+        s.current = 4;
+        s.stardate = 35030;
+        s.rng.set_seed(1);
+        for (int p = 0; p < empires; ++p) {
+            s.players.w16(p, 0xA6, 200 - 10 * p);  // empire 0 is the largest
+            s.players.w8(p, 0x28, p == 4 ? 100 : 0);
+        }
+        Council c(s, rules);
+        c.setup();
+        std::vector<int> order;
+        for (const CouncilVoterView& v : council_view(s, rules).voters) {
+            order.push_back(v.empire);
+        }
+        std::vector<int> wanted;
+        for (int p = 2; p < empires; ++p) {
+            if (p != 4 || empires == 8) {
+                wanted.push_back(p);
+            }
+        }
+        if (empires > 8) {
+            wanted.push_back(4);
+        }
+        CHECK(order == wanted);
+    }
+}
