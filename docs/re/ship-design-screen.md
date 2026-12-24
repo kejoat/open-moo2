@@ -27,7 +27,7 @@ buttons CLEAR, CANCEL and BUILD. Here the player edits a design or makes the des
   fifth design name opens the screen):** with the DESIGN mode armed a click on every other entry of the right list (the upper group of fixed items with the colony ship and the other special ships, the gap rows, the last item for spying) does nothing. The sixth design record of the player (save offset
   +0x515) is the start colony ship design that the game itself uses when it creates colony ships (it is not the spy item, which has no design
   record); the original never shows it in this screen and its pixels were never compared. The DESIGN button reacts only in saves whose byte 0x106 is 0 (the Tactical Combat setting *on*, the four
-  test saves); with the byte 1 the click did nothing in the first tests (*hypothesis* for the cause).
+  test saves); with the byte 1 the program makes no field for the button (*verified* 2026-12-17, [`build-screen.md`](build-screen.md) "REFIT and DESIGN").
 - **What the screen shows when it opens:** the slot's hull, picture, name and weapon and special lists, but with the **best known
   drive, computer, armour, fuel cell and shield** of the viewer (the design template, [`ship-design.md`](ship-design.md) section 5:
   `initial_template`). A slot whose design is older than the viewer's technology therefore shows the new parts, a cost that already
@@ -244,5 +244,6 @@ marks of the lists) are compared; `stored=` compares the 99 bytes of the stored 
 
 - The original's **help boxes** (a click with the right button) are part of its general help system (#258).
 - Slots of other empires and a design of a hull class above 5 (classes 6..8 are monsters) are not shown.
-- A save in which **every** technology is known hangs the original when the weapon box opens (seen once with a patched save; the list
-  has room for 40 weapons).
+- A patched save in which **every** technology and field was marked as known hung the original when the weapon box opened. The cause is the mark on research field 0x4A, which follows itself: with it the
+  miniaturization of a technology of that field never ends ([`original-bugs.md`](original-bugs.md) L4). A game does not get there; all eight technologies of the field alone do no harm. The box itself offers the
+  weapons 1 to 39 only.

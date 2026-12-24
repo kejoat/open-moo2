@@ -13,10 +13,10 @@ or is **static** (read in Ghidra, hypothesis). Code is described in own words; r
 
 | # | Site (VA, both builds) | Own name of the routine | Community fix (changelog 1.40, catalogue id) | Status |
 |---|---|---|---|---|
-| 1 | 0x44d44 | `combat_turn_update` | tech #209 reverts only for player 0 (B3) | static |
+| 1 | 0x44d44 | `combat_turn_update` | tech #209 reverts only for player 0 (B3) | 1.31 side **verified** (oracle), 1.40 side static |
 | 2 | 0x756ec | `fleet_screen_icon_list` | crash guard, probably the ship-leader crash (A2) | static |
 | 3 | 0x7809b | `fleet_box_selected_ids` | cloned colony/outpost ships (B2) | **verified** (synthetic state) |
-| 4 | 0xb2f2d | `colony_build_screen_input` | repeat-build cancel after purchase (B1) | static |
+| 4 | 0xb2f2d | `colony_build_screen_input` | repeat-build cancel after purchase (B1) | 1.31 side **verified**, 1.40 side static |
 | 5 | 0xe98f6 | `system_special_reset` | artifact planet loses its bonus (B5) | **verified** |
 | 6 | 0xffda5 | `ships_set_destination` | cloned colony/outpost ships (B2) | **verified** (synthetic state) |
 | 7 | 0x5dc67 | `galaxy_map_hide_undetected` | tech #255 / Cloaking / Phasing visible on the map (B3) | **verified** |
@@ -44,10 +44,10 @@ default (exe-diff section 4.3).
   this update with player 0 only (see 0x48bf5), so only player 0's ships get these updates (verified in the routine
   oracle, 2026-12-18, [`tactical-ai.md`](tactical-ai.md) section 19).
 - **1.40b23:** the owner test is removed (6 bytes NOP): every ship is updated on every call.
-- **Player view:** with ship initiative on, tech #209 of non-player-0 ships never wears off in 1.31 (static).
-  Possible side effect without initiative, if the routine runs once per side and turn: the counters of all ships
-  advance on each side's turn (hypothesis, not tested).
-- **Mapping:** changelog "tech #209 bug" (B3). Hypothesis (combat not tested).
+- **Player view:** with ship initiative on, tech #209 of non-player-0 ships never wears off in 1.31 (*verified*, oracle 2026-12-18). Without it every ship's counter goes down once per turn of its **own** side
+  (*verified* oracle 2026-12-24: ten own turns, [`combat.md`](combat.md) H22), because the routine runs once per side and asks for the owner; without that test (1.40b23) it would count on both sides' turns
+  and last five (follows from the code, not run).
+- **Mapping:** changelog "tech #209 bug" (B3).
 
 ### 2. Fleet screen icon list (0x756ec)
 
@@ -77,8 +77,8 @@ default (exe-diff section 4.3).
 - **1.31:** in the colony build screen, removing or moving queue entries is refused for slot 0 when the item was bought
   this turn (colony record +0x12c non-zero).
 - **1.40b23:** the same refusal also for slot 1 when slot 1 holds the "repeat" marker (-10) (cave 0x169020).
-- **Player view:** 1.31 lets you buy a repeating item and then cancel the repeat, keeping the money as stored production.
-  **Mapping:** "Repeat Build bug" (B1). Static (UI path not run).
+- **Player view:** 1.31 lets you buy a repeating item and then cancel the repeat: item and marker go, the bought production stays and counts for the next item (*verified* DOSBox 2026-12-24, 1.31:
+  50 points bought for 200 BC, another item in the queue has 50 + the turn's production after the turn). **Mapping:** "Repeat Build bug" (B1).
 
 ### 5. Claimed system specials (0xe98f6)
 
@@ -189,7 +189,7 @@ English 0, `docs/re/setup.md`). Against the exact English 1.31 EXE the code diff
   step for both sides; 1.40b23 calls the tech #113 step first and then the tech #223 step at both places
   (cave 0x1694b9).
 - **Player view:** with ship initiative on, a ship caught by a tech #113 is destroyed instead of only held.
-  **Mapping:** "tech #113 with INI bug" (B4). Static; the 1.31 loop is verified in the routine oracle
+  **Mapping:** "tech #113 with INI bug" (B4). The 1.40 side is static; the 1.31 loop is verified in the routine oracle
   ([`tactical-ai.md`](tactical-ai.md) section 19). (exe-diff 4.3 grouped these two calls with the redraw fixes.)
 
 ### 15. Race selection extras (0x5bede, 0x5cc51)

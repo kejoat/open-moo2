@@ -377,7 +377,7 @@ player trait bytes, so that the rare paths run).
 `openmoo2 --tactical FILE` accepts a whole battle state ([`../tools/tactical-state.md`](../tools/tactical-state.md); also a
 test case of `original/tools/tactical_cases.py`): the screen shows it (sides, view and layer offsets, planet, ships with
 the empire colour of player byte +0x26 and the design picture of record word +0xc4) and the AUTO button (the remake
-takes x 273..329, y 364..385 as its area, the bottom edge is a guess; the recorder's click point is (300, 373)) hands both sides to the computer player of the C++ port, which plays one
+takes x 273..329, y 364..385 as its area, the original's field is x 273..328, y 364..383, key A, *verified* 2026-12-24; the recorder's click point is (300, 373)) hands both sides to the computer player of the C++ port, which plays one
 round every 10 screen ticks; the ships jump to their new cells (no flight, fire or explosion animation yet), the current
 ship has the ring. The button of a human side's battle switches AUTO on and off (section 15); a test case waits for it. At the end the state can be written (`--tactical-dump PATH`) and a test case is compared with the
 original's end (logged). Result (headless, `--input-script` clicking AUTO): the captured battle and its 6 variants played
