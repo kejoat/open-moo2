@@ -1,6 +1,36 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q85",
+			"when": "later",
+			"issue": 532,
+			"title": "Tutorial: does it look right like this?",
+			"asked": "2026-12-25",
+			"about": "Your 32 steps (S110) are built with their final texts in English and German: from the screens of a new game to both endings, 8 turns, about 15 minutes (estimated, nobody has played it by hand yet). New is your wish: when the star map appears first, the map comes close to the home star, the star blinks three times, and the map goes back to exactly the same view (3.1 seconds; a click ends it at once). The pictures show the running program. An independent tester plays it now. The question is about the look; the choice is how the map moves to the home star.",
+			"points": [
+				{ "title": "Two small things we would do with your yes", "rows": [{"label": "Step 21", "text": "The same movement shows the target of the fleet, because it is new and far away."}, {"label": "First start of the program", "text": "The offer at the first start leads to this tutorial. The old first tour is taken out; it would only double it."}] }
+			],
+			"pictures": [
+				{ "title": "The look at the home star, moment by moment", "note": "Read from left to right, line by line.", "images": [
+					{ "file": "q85-1.webp", "label": "a, built: the star comes to the middle", "alt": "Nine moments: the map comes close, the home star blinks in the middle, the map goes back", "width": 1272, "height": 957 },
+					{ "file": "q85-2.webp", "label": "b: the star stays at its place", "alt": "The same with the star staying near the edge of the map", "width": 1272, "height": 957 }
+				] },
+				{ "title": "Some of the steps", "note": "Four steps on each picture, the running program.", "images": [
+					{ "file": "q85-3.webp", "label": "the beginning", "alt": "Steps at the beginning of the tutorial", "width": 1292, "height": 972 },
+					{ "file": "q85-4.webp", "label": "the second colony", "alt": "Steps about the second colony", "width": 1292, "height": 972 },
+					{ "file": "q85-5.webp", "label": "the battle", "alt": "Steps in the battle", "width": 1292, "height": 972 },
+					{ "file": "q85-6.webp", "label": "the end", "alt": "The last steps", "width": 1292, "height": 972 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Good; the star comes to the middle", "means": "This is built. The star moves to the middle, blinks there almost alone and goes back to its place, so the eye follows it." },
+				{ "key": "b", "name": "Good, but the star stays at its place", "means": "The map grows around the star. It then stands at the edge, and the picture shows mostly empty space." },
+				{ "key": "c", "name": "Change something", "means": "Write the number of the step and what should be different." }
+			],
+			"recommend": "a",
+			"why": "One sees at once where the own planet is, and also where it lies on the map afterwards."
+		}
 	],
 	"solved": [
 		{ "id": "S120", "issue": 1015, "date": "2026-12-24", "title": "Battle panel: built after your own layout, every tile can be set", "decision": "The panel is built as drawn: tiles with tabs in the original's blue, your ship at the left, the target at the right, and a tab for your own ship's systems. The words over the numbers are light blue-grey. In the options every tile can be its own tile, a tab or hidden, and its order can be changed.", "effect": "As it comes, the panel takes the first of your arrangements that fits. Whoever likes to try things out can put it together differently." },

@@ -30,3 +30,9 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q85-1.webp | The look at the home star, moment by moment: a, built: the star comes to the middle, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q85-2.webp | The look at the home star, moment by moment: b: the star stays at its place, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q85-3.webp | Some of the steps: the beginning, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q85-4.webp | Some of the steps: the second colony, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q85-5.webp | Some of the steps: the battle, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q85-6.webp | Some of the steps: the end, for question Q85 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
