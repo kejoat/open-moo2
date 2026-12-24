@@ -233,6 +233,9 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     out.game.last_slot = stored.game.last_slot;
     out.tutorial_step = stored.tutorial_step;
     out.tutorial_offered = stored.tutorial_offered;
+    out.last_rules_classic = stored.last_rules_classic;
+    out.build_lists = stored.build_lists;
+    out.save_dir = stored.save_dir;
     return out;
 }
 
@@ -273,6 +276,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
     screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });
     if (display) {
         screen->set_refresh([display](ComfortSettings&, std::vector<ui::SettingRow>& rows) { display->refresh(rows); });
+    }
+    if (host.remember) {
+        screen->set_cancel(host.remember());
     }
     screen->set_action_handler([&session, &host, self = screen.get()](std::string_view what) {
         return open_window(session, host, *self, what);
@@ -321,9 +327,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
                 OPENMOO2_LOG_WARN("app", "{}", valid.error());
                 return ui::Transition::stay();
             }
-            if (session.remember_rules) {
-                session.remember_rules(false, *valid);
-            }
+            session.last_rules_remake = *valid;  // the file waits for Accept on the page
             if (kept) {
                 kept(*valid);
             }

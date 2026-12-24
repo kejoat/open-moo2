@@ -18,6 +18,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/page_buttons.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/settings_rows.hpp"
 
@@ -41,8 +42,8 @@ public:
     [[nodiscard]] std::size_t visible() const noexcept { return visible_; }  // lines shown at once
     [[nodiscard]] render::Rect line(std::size_t visible_line) const noexcept;
     [[nodiscard]] render::Rect volume(std::size_t visible_line) const noexcept;  // the segments of a volume row
-    [[nodiscard]] render::Rect button(std::size_t index) const noexcept;         // 0 defaults, 1 accept
-    [[nodiscard]] render::Rect only_button() const noexcept;                     // of a page without defaults
+    [[nodiscard]] render::Rect button(PageButton button) const noexcept { return page_button_rect(panel_, button); }
+    [[nodiscard]] render::Rect only_button() const noexcept;  // of a page without defaults
     [[nodiscard]] render::Rect scroll() const noexcept;
     [[nodiscard]] std::int32_t rule_down() const noexcept;  // the line below the list, from the panel's top
 
@@ -51,7 +52,7 @@ private:
     std::size_t visible_ = kMostLines;
 };
 
-// Called with the values after every change (final = false) and when the screen closes (final = true).
+// Called with the values after every change (final = false) and when the player accepts them (final = true).
 using SettingsHandler = std::function<void(const ComfortSettings& values, bool final)>;
 
 // What a dialog shows: its title and rows, in the order of the list.
@@ -113,6 +114,10 @@ public:
     // The explanation shown for `row`: the program's note, else the row's own.
     [[nodiscard]] Bilingual explanation(std::size_t row) const;
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
+    // Brings back everything as it was when the page opened, in the program and in its files (#902). Called when the
+    // player cancels and something was changed; the handler hears nothing more. Without it (tests) the handler gets the
+    // old values once more.
+    void set_cancel(std::function<void()> undo) { undo_ = std::move(undo); }
     // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
     void change(const std::function<void(ComfortSettings& values)>& how) {
         how(values_);
@@ -120,7 +125,9 @@ public:
     }
 
 private:
-    Transition close();
+    Transition accept();
+    Transition cancel();
+    Transition press(PageButton button);
     void changed();
     // The values after "Defaults": the original's for everything on this page that is no work of the player's.
     [[nodiscard]] ComfortSettings defaults() const;
@@ -140,6 +147,9 @@ private:
 
     std::shared_ptr<const MetalArt> art_;
     ComfortSettings values_;
+    ComfortSettings opened_;  // for Cancel
+    bool touched_ = false;    // something was changed since
+    std::function<void()> undo_{};
     SettingsHandler handler_;
     SettingsList list_;
     std::vector<SettingsLine> lines_;

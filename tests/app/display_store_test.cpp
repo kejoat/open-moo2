@@ -230,7 +230,7 @@ TEST_CASE("what the player chooses in the settings counts at the next start, wha
             app::DisplayKeeper keeper(window, start);
             app::DisplayRows rows(window.display(), false, [&](app::DisplayChoice choice) {
                 keeper.chosen(choice);
-                CHECK(app::keep_display_choice(file, window.display(), choice).empty());
+                CHECK(app::change_program_settings(file, app::display_change(window.display(), choice)).empty());
             });
             choose(window, rows.rows());
         }
@@ -285,13 +285,14 @@ TEST_CASE("what the player chooses in the settings counts at the next start, wha
     test::MadeUpDevice device;
     platform::DisplayControl control(device, platform::plan_start(device.all, {}), {}, {640, 480});
     control.choose_monitor(2);
-    CHECK(app::keep_display_choice(file, control, app::DisplayChoice::monitor).empty());
+    CHECK(app::change_program_settings(file, app::display_change(control, app::DisplayChoice::monitor)).empty());
     CHECK(read(file).starts_with("monitor = Right\n"));
     std::ofstream(file, std::ios::binary) << "monitor = auto\n";
-    CHECK(app::keep_display_choice(file, control, app::DisplayChoice::monitor).empty());
+    CHECK(app::change_program_settings(file, app::display_change(control, app::DisplayChoice::monitor)).empty());
     CHECK(read(file) == "monitor = auto\n");
     // Without a file there is nothing to keep.
-    CHECK(app::keep_display_choice({}, control, app::DisplayChoice::monitor).empty());
-    CHECK(app::keep_display_choice(root / "none.ini", control, app::DisplayChoice::monitor).empty());
+    CHECK(app::change_program_settings({}, app::display_change(control, app::DisplayChoice::monitor)).empty());
+    CHECK(app::change_program_settings(root / "none.ini", app::display_change(control, app::DisplayChoice::monitor))
+              .empty());
     CHECK_FALSE(fs::exists(root / "none.ini"));
 }

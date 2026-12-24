@@ -6,11 +6,13 @@
 // changes in the configuration file (#601).
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/core/config_file.hpp"
 #include "openmoo2/platform/display_plan.hpp"
 
 namespace openmoo2::platform {
@@ -46,9 +48,10 @@ struct DisplayStart {
 // What the player chose in the settings (not with a key or the mouse).
 enum class DisplayChoice : std::uint8_t { shown_as, monitor, size };
 // Such a choice has to count at the next start too. Where the configuration file leaves it open (auto), window.ini does
-// that; a line that says something else gets the new value. Returns the error text, empty on success.
-[[nodiscard]] std::string keep_display_choice(const std::filesystem::path& config_file,
-                                              const platform::DisplayControl& display, DisplayChoice choice);
+// that; a line that says something else gets the new value. This is the change of the file, with the window as it is
+// now.
+[[nodiscard]] std::function<void(ProgramSettings&)> display_change(const platform::DisplayControl& display,
+                                                                   DisplayChoice choice);
 
 // The resolution the picture is drawn at: the player's in the Remake; Classic keeps the original's picture.
 [[nodiscard]] render::Size picture_resolution(const Options& options, const platform::Window& window);
@@ -65,6 +68,9 @@ public:
     void look();  // once per frame
     // From now on this is as the player wants it, whatever the start was told.
     void chosen(DisplayChoice choice);
+    // What it was told so far; `earlier`: such a state from before (Cancel in the settings, #902).
+    [[nodiscard]] const DisplayStart& told() const noexcept { return start_; }
+    void forget_since(DisplayStart earlier) { start_ = std::move(earlier); }
 
 private:
     void save();

@@ -14,15 +14,15 @@ namespace {
 
 // The frame of the settings dialog, so both pages look alike.
 // Places in the panel and text colours.
-constexpr MetalPanel kPanel{{127, 22}, {106, 58}};
-constexpr std::array<std::int32_t, 2> kCellLeft{184, 264};
-constexpr std::int32_t kCellWidth = 80;
-constexpr std::int32_t kScrollLeft = 344;
+constexpr MetalPanel kPanel = kPagePanel;
+constexpr std::array<std::int32_t, 2> kCellLeft{212, 304};
+constexpr std::int32_t kCellWidth = 88;
+constexpr std::int32_t kScrollLeft = kPageScrollLeft;
 constexpr std::int32_t kTextDown = 4;
 constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kKeyPageLines) * kMetalRowPitch + 4;
 constexpr std::int32_t kNoteDown = kRuleDown + 6;
 constexpr std::int32_t kNoteLeft = 32;
-constexpr std::int32_t kNoteWidth = 318;
+constexpr std::int32_t kNoteWidth = kPageTextWidth;
 constexpr std::int32_t kNotePitch = 13;
 constexpr std::size_t kNoteLines = 3;
 
@@ -58,15 +58,16 @@ KeyPageScreen::KeyPageScreen(std::shared_ptr<const MetalArt> art, const KeyBindi
                              Handler handler)
     : art_(std::move(art)),
       bindings_(bindings),
+      opened_(bindings),
       language_(language),
       handler_(std::move(handler)),
       scroller_({kPanel.at.x + kScrollLeft, kPanel.list().y + 2, kScrollBarWidth,
                  kRuleDown - 2 - (kPanel.list().y - kPanel.at.y)},
                 kKeyPageLines),
-      buttons_({kPanel.button(118, 140), kPanel.button(267, 140)}) {
+      buttons_(page_button_rects(kPanel)) {
     scroller_.set_total(kKeyActions.size());
     OPENMOO2_LOG_DEBUG("ui", "key page: opened");
-    buttons_.enable(0, !(bindings_ == KeyBindings{}));
+    buttons_.enable(static_cast<std::size_t>(PageButton::standard), !(bindings_ == KeyBindings{}));
 }
 
 std::string_view KeyPageScreen::name() const noexcept {
@@ -122,7 +123,7 @@ std::string KeyPageScreen::note() const {
 
 // Tells the handler the new bindings.
 void KeyPageScreen::changed() {
-    buttons_.enable(0, !(bindings_ == KeyBindings{}));
+    buttons_.enable(static_cast<std::size_t>(PageButton::standard), !(bindings_ == KeyBindings{}));
     if (handler_) {
         handler_(bindings_);
     }
@@ -176,7 +177,12 @@ Transition KeyPageScreen::key(const InputEvent& e) {
     };
     switch (e.key) {
         case Key::escape:
-            return Transition::pop();
+            return cancel();
+        case Key::character:
+            if (const auto button = page_button_of_key(e, language_)) {
+                return press(*button);
+            }
+            break;
         case Key::up:
             move(-1, 0);
             break;
@@ -210,6 +216,36 @@ Transition KeyPageScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
+// The keys as they were when the page opened.
+Transition KeyPageScreen::cancel() {
+    OPENMOO2_LOG_DEBUG("ui", "key page: cancelled");
+    waiting_.reset();
+    if (!(bindings_ == opened_)) {
+        bindings_ = opened_;
+        changed();
+    }
+    return Transition::pop();
+}
+
+// What a button does; a letter does the same while no cell waits for a key.
+Transition KeyPageScreen::press(PageButton button) {
+    switch (button) {
+        case PageButton::accept:
+            return Transition::pop();
+        case PageButton::standard:
+            OPENMOO2_LOG_DEBUG("ui", "key page: all bindings reset");
+            waiting_.reset();
+            if (!(bindings_ == KeyBindings{})) {
+                bindings_ = {};
+                changed();
+            }
+            return Transition::stay();
+        case PageButton::cancel:
+            return cancel();
+    }
+    return Transition::stay();
+}
+
 // Buttons, scroll bar, hover, then clicks: cell, right click reset, beside the panel.
 Transition KeyPageScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
@@ -217,14 +253,7 @@ Transition KeyPageScreen::handle(const InputEvent& e) {
     }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
-        if (*clicked == 1) {
-            return Transition::pop();
-        }
-        OPENMOO2_LOG_DEBUG("ui", "key page: all bindings reset");
-        bindings_ = {};
-        waiting_.reset();
-        changed();
-        return Transition::stay();
+        return press(kPageButtons[*clicked]);
     }
     if (button_held || buttons_.active() || scroller_.handle(e)) {
         return Transition::stay();
@@ -245,14 +274,13 @@ Transition KeyPageScreen::handle(const InputEvent& e) {
             reset_action(*row);
             return Transition::stay();
         }
-        OPENMOO2_LOG_DEBUG("ui", "key page: closed by right click");
-        return Transition::pop();
+        return cancel();
     }
     if (e.button != MouseButton::left) {
         return Transition::stay();
     }
     if (!kPanel.rect().contains(e.pos)) {
-        return Transition::pop();
+        return bindings_ == opened_ ? cancel() : Transition::stay();  // as every page: changes need a button
     }
     waiting_ = cell_at(e.pos);
     if (waiting_) {
@@ -265,7 +293,7 @@ ClickSound KeyPageScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
-    return cell_at(at) || !kPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
+    return cell_at(at) || (bindings_ == opened_ && !kPanel.rect().contains(at)) ? ClickSound::field : ClickSound::none;
 }
 
 void KeyPageScreen::draw(Surface& surface) {
@@ -303,11 +331,7 @@ void KeyPageScreen::draw(Surface& surface) {
                      {kPanel.at.x + kNoteLeft, kPanel.at.y + kNoteDown + static_cast<std::int32_t>(k) * kNotePitch},
                      lines[k]);
     }
-    const std::array<std::string_view, 2> buttons{de ? "Alle zurück" : "Reset all", de ? "Zurück" : "Back"};
-    for (std::size_t i = 0; i < buttons.size(); ++i) {
-        draw_socket(painter, art, buttons_.rect(i));
-        draw_button(painter, art.button, buttons_.rect(i), buttons[i], buttons_.held() == i, buttons_.enabled(i));
-    }
+    draw_page_buttons(painter, art, buttons_, language_);
 }
 
 }  // namespace openmoo2::ui

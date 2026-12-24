@@ -13,19 +13,20 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr int kVolumeStep = 10;
-constexpr std::int32_t kValueRight = 336;  // right edge of values and volume bars, from the panel's left
-constexpr std::int32_t kScrollLeft = 344;
+constexpr std::int32_t kValueRight =
+    kPageScrollLeft - 8;  // right edge of values and volume bars, from the panel's left
+constexpr std::int32_t kScrollLeft = kPageScrollLeft;
 constexpr std::int32_t kTextDown = 4;  // from a line's top to its text
 constexpr std::int32_t kFullRuleDown =
     kMetalFirstRow + static_cast<std::int32_t>(SettingsLayout::kMostLines) * kMetalRowPitch + 5;
 constexpr std::int32_t kHelpBelowRule = 6;
 constexpr std::int32_t kHelpLeft = 32;
-constexpr std::int32_t kHelpWidth = 318;
+constexpr std::int32_t kHelpWidth = kPageTextWidth;
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::size_t kHelpLines = 3;
-constexpr MetalPanel kFullPanel{{127, 22}, {106, 58}};
-constexpr std::int32_t kMostPieces = 3;  // pieces of the side pipes a short page can do without
-constexpr std::int32_t kButtonWidth = 120;
+constexpr MetalPanel kFullPanel = kPagePanel;
+constexpr std::int32_t kMostPieces = 3;     // pieces of the side pipes a short page can do without
+constexpr std::int32_t kButtonWidth = 120;  // of the only button of a dialog that leads on
 
 // The texts of the dialog in the original's colours: orange labels, grey headings, green explanations.
 constexpr TextLook kLabel{.font = 2,
@@ -89,10 +90,6 @@ render::Rect SettingsLayout::volume(std::size_t visible_line) const noexcept {
     return {panel_.at.x + kValueRight - kVolumeBarSize.w, line(visible_line).y + 3, kVolumeBarSize.w, kVolumeBarSize.h};
 }
 
-render::Rect SettingsLayout::button(std::size_t index) const noexcept {
-    return panel_.button(index == 0 ? 118 : 267, kButtonWidth);
-}
-
 render::Rect SettingsLayout::only_button() const noexcept {
     return panel_.button(panel_.rect().w / 2, kButtonWidth);
 }
@@ -109,12 +106,13 @@ SettingsScreen::SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSetti
                                SettingsList list)
     : art_(std::move(art)),
       values_(std::move(initial)),
+      opened_(values_),
       handler_(std::move(handler)),
       list_(std::move(list)),
       lines_(settings_lines(list_.rows)),
       layout_(lines_.size()),
       scroller_(layout_.scroll(), layout_.visible()),
-      buttons_(list_.menu ? std::vector{layout_.only_button()} : std::vector{layout_.button(0), layout_.button(1)}) {
+      buttons_(list_.menu ? std::vector{layout_.only_button()} : page_button_rects(layout_.panel())) {
     scroller_.set_total(lines_.size());
     OPENMOO2_LOG_DEBUG("ui", "settings: '{}' opened with {} rows", list_.title.en, list_.rows.size());
     tell_defaults();
@@ -153,12 +151,13 @@ bool SettingsScreen::at_defaults() const {
 // The button "Defaults" is dimmed when there is nothing to restore.
 void SettingsScreen::tell_defaults() {
     if (!list_.menu) {
-        buttons_.enable(0, !at_defaults());
+        buttons_.enable(static_cast<std::size_t>(PageButton::standard), !at_defaults());
     }
 }
 
 // Tells the app of a changed value.
 void SettingsScreen::changed() {
+    touched_ = true;
     tell_defaults();
     if (handler_) {
         OPENMOO2_LOG_DEBUG("ui", "settings: values changed");
@@ -190,9 +189,39 @@ Bilingual SettingsScreen::explanation(std::size_t row) const {
     return list_.rows[row].help;
 }
 
-// Closes and tells the app for the last time.
-Transition SettingsScreen::close() {
-    OPENMOO2_LOG_DEBUG("ui", "settings: closed");
+// Closes and takes back what was changed.
+Transition SettingsScreen::cancel() {
+    OPENMOO2_LOG_DEBUG("ui", "settings: cancelled, something changed: {}", touched_);
+    if (touched_) {
+        values_ = opened_;
+        if (undo_) {
+            undo_();
+        } else if (handler_) {
+            handler_(values_, false);
+        }
+    }
+    return Transition::pop();
+}
+
+// What a button does; a letter does the same.
+Transition SettingsScreen::press(PageButton button) {
+    switch (button) {
+        case PageButton::accept:
+            return accept();
+        case PageButton::standard:
+            if (buttons_.enabled(static_cast<std::size_t>(button))) {
+                restore_defaults();
+            }
+            break;
+        case PageButton::cancel:
+            return cancel();
+    }
+    return Transition::stay();
+}
+
+// Closes, keeps the changes and tells the app for the last time.
+Transition SettingsScreen::accept() {
+    OPENMOO2_LOG_DEBUG("ui", "settings: accepted");
     if (handler_) {
         handler_(values_, true);
     }
@@ -268,11 +297,14 @@ Transition SettingsScreen::key_help() const {
     constexpr Bilingual kTitle{"Keys", "Tasten"};
     constexpr Bilingual kText{
         "Up and Down choose a line, Left and Right change its value, Space switches it or opens its window. Page Up, "
-        "Page Down, Home, End and the wheel scroll. A right click on a line shows its explanation in a box. Esc and "
-        "Enter go back; every change counts at once.",
+        "Page Down, Home, End and the wheel scroll. A right click on a line shows its explanation in a box. Every "
+        "change "
+        "can be seen at once. Enter or A keeps the changes, Esc, F10 or C takes them all back, D sets this page to its "
+        "default values.",
         "Hoch und Runter wählen eine Zeile, Links und Rechts ändern ihren Wert, die Leertaste schaltet um oder öffnet "
         "das Fenster. Bild auf, Bild ab, Pos1, Ende und das Mausrad blättern. Ein Rechtsklick auf eine Zeile zeigt "
-        "ihre Erklärung. Esc und Enter gehen zurück; jede Änderung gilt sofort."};
+        "ihre Erklärung. Jede Änderung ist sofort zu sehen. Enter oder U übernimmt die Änderungen, Esc, F10 oder A "
+        "macht alle rückgängig, S setzt diese Seite auf den Standard."};
     return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{kTitle.in(values_.language)},
                                                             std::string{kText.in(values_.language)}));
 }
@@ -287,11 +319,16 @@ Transition SettingsScreen::key(const InputEvent& e) {
     const auto page = static_cast<std::int32_t>(layout_.visible()) - 1;
     switch (e.key) {
         case Key::enter:
-            return list_.menu && focus_ ? act(*focus_) : close();
+            return list_.menu && focus_ ? act(*focus_) : accept();
         case Key::escape:
-            return close();
+            return cancel();
+        case Key::character:
+            if (const auto button = page_button_of_key(e, values_.language); button && !list_.menu) {
+                return press(*button);
+            }
+            break;
         case Key::function:
-            return e.number == 10 ? close() : e.number == 1 ? key_help() : Transition::stay();
+            return e.number == 10 ? cancel() : e.number == 1 ? key_help() : Transition::stay();
         case Key::up:
             move_focus(-1);
             break;
@@ -353,11 +390,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
     }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
-        if (*clicked + 1 == buttons_.count()) {  // the last one: Accept, or Return of a menu
-            return close();
-        }
-        restore_defaults();
-        return Transition::stay();
+        return list_.menu ? cancel() : press(kPageButtons[*clicked]);  // the only one of a menu is Return
     }
     if (button_held || buttons_.active()) {
         return Transition::stay();
@@ -381,7 +414,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
     }
     if (e.button == MouseButton::right) {
         if (!row) {
-            return close();
+            return cancel();
         }
         if (art_ && art_->help) {
             const SettingRow& r = list_.rows[*row];
@@ -396,7 +429,9 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (!layout_.panel().rect().contains(e.pos)) {
-        return close();  // a click beside the dialog leaves it, as in the original's menu
+        // A click beside the dialog leaves it, as in the original's menu. With something changed it does nothing: it
+        // is too easily done to throw the changes away, or to keep them.
+        return touched_ ? Transition::stay() : cancel();
     }
     if (row) {
         focus_ = row;
@@ -445,7 +480,7 @@ ClickSound SettingsScreen::click_sound(render::Point at) const {
     if (row && list_.rows[*row].kind != SettingKind::action && locked(list_.rows[*row])) {
         return ClickSound::none;
     }
-    return scrolls || row || !layout_.panel().rect().contains(at) ? ClickSound::field : ClickSound::none;
+    return scrolls || row || (!touched_ && !layout_.panel().rect().contains(at)) ? ClickSound::field : ClickSound::none;
 }
 
 // The dialog: rows, scroll bar, the marked row's help and the two buttons.
@@ -518,13 +553,13 @@ void SettingsScreen::draw(Surface& surface) {
         }
     }
 
-    constexpr std::array<Bilingual, 2> kButtons{{{"Defaults", "Standard"}, {"Accept", "Annehmen"}}};
-    constexpr Bilingual kBack{"Return", "Zurück"};
-    for (std::size_t i = 0; i < buttons_.count(); ++i) {
-        const Bilingual& word = list_.menu ? kBack : kButtons[i];
-        draw_socket(painter, art, buttons_.rect(i));
-        draw_button(painter, art.button, buttons_.rect(i), word.in(lang), buttons_.held() == i, buttons_.enabled(i));
+    if (!list_.menu) {
+        draw_page_buttons(painter, art, buttons_, lang);
+        return;
     }
+    constexpr Bilingual kBack{"Return", "Zurück"};
+    draw_socket(painter, art, buttons_.rect(0));
+    draw_button(painter, art.button, buttons_.rect(0), kBack.in(lang), buttons_.held() == 0, true);
 }
 
 }  // namespace openmoo2::ui

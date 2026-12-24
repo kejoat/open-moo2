@@ -132,6 +132,7 @@ openmoo2_add_module(ui
         src/campaign_list_screen.cpp
         src/message_log_screen.cpp
         src/run_status_screen.cpp
+        src/page_buttons.cpp
         src/settings_pages.cpp
         src/settings_rows.cpp
         src/settings_screen.cpp

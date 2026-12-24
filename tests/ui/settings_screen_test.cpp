@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <functional>
 #include <map>
 #include <set>
 #include <string_view>
@@ -222,9 +223,9 @@ TEST_CASE("settings pages: Defaults sets back the shown page only (#540)", "[ui]
     changed.language = Language::german;
     const auto after = [&](ui::SettingsPage page) {
         Fixture f(changed, nullptr, one_page(page));
-        f.click(middle(f.at().button(0)));
+        f.click(middle(f.at().button(ui::PageButton::standard)));
         CHECK(f.changes == 1);
-        f.click(middle(f.at().button(0)));  // nothing left to restore
+        f.click(middle(f.at().button(ui::PageButton::standard)));  // nothing left to restore
         CHECK(f.changes == 1);
         return f.last;
     };
@@ -277,11 +278,11 @@ TEST_CASE("settings pages: a row that cannot be changed now says why (#540)", "[
     ComfortSettings v;
     v.game.ship_initiative = true;
     Fixture g(v, nullptr, one_page(ui::SettingsPage::gameplay));
-    CHECK(g.screen.click_sound(middle(g.at().button(0))) == ui::ClickSound::button);
+    CHECK(g.screen.click_sound(middle(g.at().button(ui::PageButton::standard))) == ui::ClickSound::button);
     g.screen.set_lock([](const ui::SettingRow& row) -> std::optional<ui::Bilingual> {
         return row.key == "ship_initiative" ? std::optional{ui::Bilingual{"no", "nein"}} : std::nullopt;
     });
-    CHECK(g.screen.click_sound(middle(g.at().button(0))) == ui::ClickSound::none);
+    CHECK(g.screen.click_sound(middle(g.at().button(ui::PageButton::standard))) == ui::ClickSound::none);
 }
 
 TEST_CASE("settings pages: the dialog that only leads on has one button and opens with Enter (#540)",
@@ -381,11 +382,13 @@ TEST_CASE("settings: everything lies inside the dialog and nothing overlaps", "[
         CHECK(within(at.scroll(), list));
         CHECK(within(at.volume(3), at.line(3)));
         CHECK(render::intersect(at.line(0), at.scroll()).empty());
-        for (const render::Rect button : {at.button(0), at.button(1), at.only_button()}) {
+        for (const render::Rect button : {at.button(ui::PageButton::accept), at.button(ui::PageButton::standard),
+                                          at.button(ui::PageButton::cancel), at.only_button()}) {
             CHECK(within(button, panel));
             CHECK(render::intersect(button, list).empty());
         }
-        CHECK(render::intersect(at.button(0), at.button(1)).empty());
+        CHECK(render::intersect(at.button(ui::PageButton::accept), at.button(ui::PageButton::standard)).empty());
+        CHECK(render::intersect(at.button(ui::PageButton::standard), at.button(ui::PageButton::cancel)).empty());
     }
 }
 
@@ -456,7 +459,7 @@ TEST_CASE("settings: every switch of the comforts and of the further overlays ha
     CHECK(f.last.comforts.autosave_slots == fresh.comforts.autosave_slots + 1);
     CHECK(f.screen.values() == f.last);
     // Defaults brings all of them back.
-    f.click(middle(f.at().button(0)));
+    f.click(middle(f.at().button(ui::PageButton::standard)));
     CHECK(f.last == fresh);
 }
 
@@ -484,7 +487,7 @@ TEST_CASE("settings: the original's own switches have rows, Defaults keeps folde
     v.game.last_slot = 4;
     v.game.enemy_moves = true;
     Fixture f(v);
-    f.click(middle(f.at().button(0)));
+    f.click(middle(f.at().button(ui::PageButton::standard)));
     CHECK(f.last.save_dir == "somewhere");
     CHECK(f.last.game.last_slot == 4);
     ComfortSettings fresh;
@@ -525,10 +528,10 @@ TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {
     CHECK(s.first() + s.visible() == ui::settings_lines(f.screen.rows()).size());  // the last line is in view
     f.screen.handle(key(ui::Key::home));
     CHECK(s.first() == 0);
-    CHECK(f.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
+    CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::pop);  // keeps
     CHECK(f.finals == 1);
     CHECK(f.last.widescreen == Widescreen::off);
-    CHECK(Fixture{}.screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+    CHECK(Fixture{}.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
     ui::InputEvent f10 = key(ui::Key::function);
     f10.number = 10;
     CHECK(Fixture{}.screen.handle(f10).kind == Kind::pop);
@@ -562,7 +565,7 @@ TEST_CASE("settings: Defaults restores the original's values and is dimmed when 
     s.language = Language::german;
     s.last_rules_remake = std::vector<std::string>{"fix.a.b"};
     Fixture f(s);
-    const render::Point defaults = middle(f.at().button(0));
+    const render::Point defaults = middle(f.at().button(ui::PageButton::standard));
     CHECK(f.screen.click_sound(defaults) == ui::ClickSound::button);
     f.screen.handle(mouse(kDown, defaults));
     CHECK(f.changes == 0);  // a button acts on the release
@@ -577,18 +580,120 @@ TEST_CASE("settings: Defaults restores the original's values and is dimmed when 
     CHECK(f.screen.click_sound(defaults) == ui::ClickSound::none);
 }
 
-TEST_CASE("settings: Accept, a click beside the dialog and the right button leave it", "[ui][settings]") {
+TEST_CASE("settings: Accept keeps, every other way out takes the changes back (#902)", "[ui][settings]") {
+    const auto right = [](Fixture& g, render::Point p) {
+        return g.screen.handle(mouse(kDown, p, ui::MouseButton::right)).kind;
+    };
+    const auto character = [](char c) {
+        ui::InputEvent e = key(ui::Key::character);
+        e.character = c;
+        return e;
+    };
+    ui::InputEvent f10 = key(ui::Key::function);
+    f10.number = 10;
+    ComfortSettings opened;
+    opened.music_volume = 30;
+    // One way out after two changes: whether the page closed, and what the program was told last.
+    struct Left {
+        bool closed = false;
+        bool accepted = false;
+        ComfortSettings values{};
+    };
+    using Way = std::function<Kind(Fixture&)>;
+    const auto leave = [&](Language language, const Way& way) {
+        ComfortSettings start = opened;
+        start.language = language;
+        Fixture f(start, nullptr, one_page(ui::SettingsPage::sound));
+        f.screen.handle(key(ui::Key::down));
+        f.screen.handle(key(ui::Key::right));
+        f.screen.handle(key(ui::Key::down));
+        f.screen.handle(key(ui::Key::left));
+        CHECK(f.changes == 2);
+        const Kind kind = way(f);
+        f.last.language = Language::english;
+        return Left{kind == Kind::pop, f.finals == 1, f.last};
+    };
+    ComfortSettings changed = opened;
+    changed.music_volume = 40;
+    changed.effects_volume = 90;
+    const auto button = [](ui::PageButton b) -> Way {
+        return [b](Fixture& f) { return f.click(middle(f.at().button(b))); };
+    };
+    const auto pressed = [](ui::InputEvent e) -> Way { return [e](Fixture& f) { return f.screen.handle(e).kind; }; };
+    using Ways = std::vector<std::pair<Language, Way>>;
+    for (const auto& [language, way] : Ways{{Language::english, button(ui::PageButton::accept)},
+                                            {Language::english, pressed(key(ui::Key::enter))},
+                                            {Language::english, pressed(character('a'))},
+                                            {Language::german, pressed(character('u'))}}) {
+        const Left left = leave(language, way);
+        CHECK(left.closed);
+        CHECK(left.accepted);
+        CHECK(left.values == changed);
+    }
+    const Way beside = [&](Fixture& f) { return right(f, {5, 5}); };
+    const Way heading = [&](Fixture& f) { return right(f, middle(f.at().line(0))); };
+    // Default changes the page only until it is cancelled.
+    const Way after_default = [&](Fixture& f) {
+        f.click(middle(f.at().button(ui::PageButton::standard)));
+        CHECK(f.last.music_volume == 100);
+        return f.screen.handle(key(ui::Key::escape)).kind;
+    };
+    for (const auto& [language, way] : Ways{{Language::english, button(ui::PageButton::cancel)},
+                                            {Language::english, pressed(key(ui::Key::escape))},
+                                            {Language::english, pressed(f10)},
+                                            {Language::english, pressed(character('c'))},
+                                            {Language::german, pressed(character('a'))},
+                                            {Language::english, beside},
+                                            {Language::english, heading},
+                                            {Language::english, after_default}}) {
+        const Left left = leave(language, way);
+        CHECK(left.closed);
+        CHECK_FALSE(left.accepted);
+        CHECK(left.values == opened);
+    }
+    // The left button beside the page closes it only as long as nothing is changed.
+    const Left stays = leave(Language::english, [](Fixture& f) {
+        CHECK(f.screen.click_sound({5, 5}) == ui::ClickSound::none);
+        return f.click({5, 5});
+    });
+    CHECK_FALSE(stays.closed);
+    CHECK(stays.values == changed);
     Fixture f;
-    CHECK(f.click(middle(f.at().button(1))) == Kind::pop);
-    CHECK(f.finals == 1);
-    CHECK(Fixture{}.click({5, 5}) == Kind::pop);
+    CHECK(f.screen.click_sound({5, 5}) == ui::ClickSound::field);
+    CHECK(f.click({5, 5}) == Kind::pop);
+    CHECK(f.changes + f.finals == 0);
     CHECK(Fixture{}.click({f.at().panel().at.x + 30, f.at().panel().at.y + 15}) == Kind::stay);  // the title
+    // Letters: D (S in German) sets the page back, a letter of no button does nothing.
+    ComfortSettings quiet;
+    quiet.music_volume = 0;
+    Fixture d(quiet, nullptr, one_page(ui::SettingsPage::sound));
+    CHECK(d.screen.handle(character('x')).kind == Kind::stay);
+    CHECK(d.changes == 0);
+    CHECK(d.screen.handle(character('d')).kind == Kind::stay);
+    CHECK(d.last.music_volume == 100);
+}
+
+TEST_CASE("settings: what Cancel does is the program's, once, and only after a change (#902)", "[ui][settings]") {
+    Fixture f;
+    int undone = 0;
+    f.screen.set_cancel([&] { ++undone; });
+    CHECK(f.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
+    CHECK(undone == 0);
+    Fixture g;
+    g.screen.set_cancel([&] { ++undone; });
+    // A change from a window the page opened counts too (the rules, the keys).
+    g.screen.change([](ComfortSettings& v) { v.last_rules_remake = std::vector<std::string>{}; });
+    CHECK(g.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
+    CHECK(undone == 1);
+    CHECK(g.finals == 0);
+    CHECK(g.changes == 1);
+    CHECK_FALSE(g.screen.values().last_rules_remake);
+}
+
+TEST_CASE("settings: the help of the rows and of the keys", "[ui][settings]") {
     const auto right = [](Fixture& g, render::Point p) {
         return g.screen.handle(mouse(kDown, p, ui::MouseButton::right));
     };
-    Fixture a;
-    CHECK(right(a, {5, 5}).kind == Kind::pop);
-    CHECK(a.finals == 1);
     // On a row it asks for the help box instead.
     auto art = std::make_shared<ui::MetalArt>();
     art->help = std::make_shared<ui::HelpBoxArt>();

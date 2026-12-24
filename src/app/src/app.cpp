@@ -59,6 +59,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/app/settings_keeper.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/texts_notice.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -4669,20 +4670,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             }
         }
     };
-    // The settings screen (F10, Modern): live effects on the sink and the stack, the file is written when it closes.
-    bool settings_unsaved = false;
-    const ui::SettingsHandler on_settings = [&](const ComfortSettings& values, bool final) {
-        settings_unsaved = !final;
-        // --language is never written back, unless the player picks a language on the screen itself (#194).
-        const bool picked = values.language != session.language;
-        const Language file_language = picked ? values.language : stored.language;
-        const bool file_chosen = picked || stored.language_chosen;
-        stored = settings_of_page(values, stored);
-        stored.language = file_language;
-        stored.language_chosen = file_chosen;
-        session.language_chosen = session.language_chosen || picked;
-        session.language = values.language;
-        comfort = effective_comfort_settings(stored, classic_mode);
+    // The pages of the settings (F10, Modern): what a change does at once.
+    const auto act_on_settings = [&] {
         session.video_fit = video_fit(cli_options, comfort);
         window.set_monitor_look(comfort.monitor.values());
         volume_sink.set_volume(comfort.effects_volume);
@@ -4695,14 +4684,23 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.comforts = comfort.comforts;
         session.options = stored.game;
         ui::set_access_look(comfort.access, session.language);
-        if (final && !settings_file.empty()) {
-            if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
-                report_error(err);
-            } else {
-                OPENMOO2_LOG_INFO("app", "comfort settings written to '{}'", log::path_str(settings_file));
-            }
-        }
     };
+    // The file waits until the player accepts, Cancel takes everything back (#902).
+    SettingsKeeper kept_settings({.file = settings_file,
+                                  .stored = stored,
+                                  .comfort = comfort,
+                                  .session = session,
+                                  .options = options,
+                                  .in_force = [&] { return effective_comfort_settings(stored, classic_mode); },
+                                  .act = act_on_settings,
+                                  .act_on_program = [&] { window.set_vsync(options.vsync && !options.headless); },
+                                  .window = [&]() -> SettingsKeeper::Undo {
+                                      return [&, told = keeper.told(), before = window.display().memory()] {
+                                          keeper.forget_since(told);
+                                          window.display().restore(before);
+                                      };
+                                  },
+                                  .report = [](const std::string& error) { report_error(error); }});
     // The settings row "Other copy of the game" (#292): the question, the save, the import screen over the game.
     const ui::SettingsScreen::ActionHandler settings_action = [&](std::string_view action) -> ui::Transition {
         if (action == "replay") {
@@ -4715,31 +4713,25 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     // Monitor, resolution and full screen chosen there count at the next start too, also where openmoo2.ini names them.
     const bool start_is_set = options.fullscreen_given && !options.fullscreen_from_config;
-    const auto keep_program_setting = [&](const std::function<void(ProgramSettings&)>& change) {
-        if (const std::string err = change_program_settings(settings_file, change); !err.empty()) {
-            report_error(err);
-        }
-    };
     const DisplayRows::Chosen display_chosen = [&](DisplayChoice choice) {
         keeper.chosen(choice);
-        if (const std::string err = keep_display_choice(settings_file, window.display(), choice); !err.empty()) {
-            report_error(err);
-        }
+        kept_settings.take_window(display_change(window.display(), choice));
     };
     // The pages (#540) are asked for by name, from the menus and the keys; the host has to outlive them.
     const SettingsHost settings_host{
         .display = &window.display(),
         .monitor_state = [&window] { return window.monitor_state(); },
         .values = [&stored] { return stored; },
-        .changed = on_settings,
+        .changed = [&kept_settings](const ComfortSettings& values,
+                                    bool accepted) { kept_settings.take(values, accepted); },
+        .remember = [&kept_settings] { return kept_settings.remember(); },
         .start_is_set = start_is_set,
         .display_chosen = display_chosen,
         .vsync = {.get = [&options] { return options.vsync; },
                   .set =
                       [&](bool on) {
                           options.vsync = on;
-                          window.set_vsync(on && !options.headless);
-                          keep_program_setting([on](ProgramSettings& p) { p.vsync = on; });
+                          kept_settings.take_program([on](ProgramSettings& p) { p.vsync = on; });
                       },
                   .named = options.vsync_given},
         // The system's pointer is what `auto` means in the Remake; so the file says nothing about Classic.
@@ -4747,7 +4739,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                              .set =
                                  [&](bool original) {
                                      options.pointer = original ? PointerStyle::original : PointerStyle::system;
-                                     keep_program_setting([original](ProgramSettings& p) {
+                                     kept_settings.take_program([original](ProgramSettings& p) {
                                          p.pointer = original ? PointerChoice::original : PointerChoice::automatic;
                                      });
                                  },
@@ -5117,9 +5109,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     }
     window.on_session_end({});  // nothing is left to save
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
-    if (settings_unsaved) {
-        store_settings();  // the window was closed with a page of the settings open
-    }
+    kept_settings.finish();
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
     if (!options.snap.empty() && !snapshot(options.snap)) {

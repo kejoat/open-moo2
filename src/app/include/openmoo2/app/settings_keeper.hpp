@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// What a page of the settings changes, until the player accepts or cancels (#902, docs/design/settings.md): every
+// change acts at once, the configuration file waits for Accept, and Cancel brings back what was there when the page
+// opened. A program that ends with a page open keeps the changes (#787).
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/display_store.hpp"
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/core/config_file.hpp"
+
+namespace openmoo2::app {
+
+class SettingsKeeper {
+public:
+    using ProgramChange = std::function<void(ProgramSettings&)>;
+    using Undo = std::function<void()>;
+    // What it works on; all of it outlives the keeper. Unset functions = tests.
+    struct Program {
+        std::filesystem::path file{};  // empty = this run has none
+        ComfortSettings& stored;       // as the file has them, or will have
+        ComfortSettings& comfort;      // as they count now (command line, mode)
+        Session& session;
+        Options& options;
+        std::function<ComfortSettings()> in_force{};  // `comfort` from `stored`
+        std::function<void()> act{};                  // everything outside the session follows `comfort`
+        std::function<void()> act_on_program{};       // the same for what stands in `options` (vsync)
+        std::function<Undo()> window{};               // remembers the window; the result puts it back
+        std::function<void(const std::string&)> report{};
+    };
+    explicit SettingsKeeper(Program program) : p_(std::move(program)) {}
+
+    // The handler of a page: its values, `accepted` when it closes with Accept.
+    void take(const ComfortSettings& values, bool accepted);
+    // A setting of the program that has been changed already; its line in the file waits.
+    void take_program(ProgramChange change);
+    // The same for the window's settings.
+    void take_window(ProgramChange change);
+    // Remembers everything as it is now, when a page opens. The result is what Cancel does.
+    [[nodiscard]] Undo remember();
+    // The program ends: what an open page has changed is kept.
+    void finish();
+
+private:
+    void write();
+    [[nodiscard]] std::string file_text() const;
+
+    Program p_;
+    bool waiting_ = false;  // something is changed that the file does not have yet
+    bool window_changed_ = false;
+    std::vector<ProgramChange> lines_{};
+};
+
+}  // namespace openmoo2::app

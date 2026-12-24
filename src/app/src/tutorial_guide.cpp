@@ -157,7 +157,7 @@ const TutorialFacts& TutorialGuide::facts() {
 void TutorialGuide::tick() {
     layer_.tick();
     // The settings screen hands back the values it was opened with when it closes: wait for that.
-    if (stack_.finished() || stack_.empty() || stack_.top()->name() == "settings") {
+    if (stack_.finished() || stack_.empty() || stack_.has("settings")) {  // also below its rules or keys
         return;
     }
     if (const bool on = settings_.comforts.tutorial; on != on_) {

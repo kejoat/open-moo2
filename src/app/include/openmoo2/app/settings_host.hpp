@@ -31,6 +31,9 @@ struct SettingsHost {
     std::function<platform::MonitorState()> monitor_state{};
     std::function<ComfortSettings()> values{};  // as they are in the file
     ui::SettingsHandler changed{};
+    // Remembers everything as a page opens; what it returns brings it back (SettingsKeeper::remember). Unset = Cancel
+    // hands the old values to `changed`.
+    std::function<std::function<void()>()> remember{};
     bool start_is_set = false;  // the command line decides over every start
     DisplayRows::Chosen display_chosen{};
     // Settings of the program that are no ComfortSettings, and whether the command line has said something else.
@@ -48,7 +51,8 @@ struct SettingsHost {
 [[nodiscard]] std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,
                                                            const DisplayRows* display);
 // The settings after a change on a page. Its copy may be older than what the program itself has written down since the
-// page was opened, in values no page has a row for: those of `stored` stay.
+// page was opened, in values no page has a row for: those of `stored` stay. Cancel goes the same way with the values of
+// the moment the page was opened (SettingsKeeper).
 [[nodiscard]] ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSettings& stored);
 // Why a row cannot be changed now; empty = it can.
 [[nodiscard]] std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row);

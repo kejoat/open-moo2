@@ -48,6 +48,8 @@ constexpr render::Rect kDarkVolume{62, 194, 155, 12};  // the dark segments in t
 constexpr render::Point kCutFrom{74, 173};
 constexpr render::Point kCutBefore{180, 231};
 static_assert(kCutBefore.y - kCutFrom.y == kMetalPieceHeight);
+// The columns that repeat with the least visible seam, for a dialog wider by whole pieces.
+constexpr std::int32_t kPieceFrom = 99;
 
 // Texts of the original's dialogs (6-bit values seen in the running game, 2026-12-18).
 constexpr formats::Vga6 kOrange{63, 34, 0};
@@ -735,8 +737,11 @@ void draw_metal_panel(NativePainter& painter, const MetalArt& art, const MetalPa
     }
     // The stretched frame, then the switch column and the title.
     // A less high one leaves out the rows above the cut, which are pieces of the side pipes too.
-    const render::Point before{kCutBefore.x, kCutBefore.y + std::min(panel.extra.h, 0)};
-    painter.image(stretched(art.frame, panel.extra, before, {kCutFrom.x, std::min(kCutFrom.y, before.y)}), panel.at);
+    const bool pieces = panel.extra.w > 0 && panel.extra.w % kMetalPieceWidth == 0;
+    const render::Point before{pieces ? kPieceFrom + kMetalPieceWidth : kCutBefore.x,
+                               kCutBefore.y + std::min(panel.extra.h, 0)};
+    const render::Point from{pieces ? kPieceFrom : kCutFrom.x, std::min(kCutFrom.y, before.y)};
+    painter.image(stretched(art.frame, panel.extra, before, from), panel.at);
     const render::Rect list = panel.list();
     if (column_height > 0) {
         painter.image(art.column[0], {list.x, list.y});

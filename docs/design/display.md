@@ -28,7 +28,7 @@ with bars.
 
 What 1 and 2 ask for is not remembered unless the player changes it in the game.
 
-**What the player chooses in the settings counts at the next start, whatever the file says** (#601, `keep_display_choice`): it is remembered in
+**What the player chooses in the settings counts at the next start, whatever the file says** (#601, `display_change`): it is remembered in
 `window.ini`, and a line of `openmoo2.ini` that names a value gets the new one (`resolution` and `window_size`: `auto` for "Automatic"). A line
 with `auto` stays `auto`. F11, Alt+Enter and dragging the window are no such choice: they change only what is remembered, so a line with a value
 goes on deciding. The command line still wins over all; the settings say so at "Shown as".
