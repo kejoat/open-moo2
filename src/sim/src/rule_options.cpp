@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 115> kRegistry{{
+constexpr std::array<RuleOptionDef, 116> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -93,6 +93,11 @@ constexpr std::array<RuleOptionDef, 115> kRegistry{{
      "1.31: Ein Schiff in einem künstlichen Schwarzen Loch kann den Kampf noch verlassen, wenn es den Befehl vorher "
      "bekam und der Angreifer keine geladene gewöhnliche Strahlenwaffe mehr hat. Fix: Ein Schiff, das sich zu Beginn "
      "seines Zuges nicht bewegen kann, bleibt. Ändert solche Kämpfe."},
+    {"fix.combat.broken_cloak", F, false, true, "A broken cloak hides no ship", "Defekte Tarnung verbirgt kein Schiff",
+     "1.31: a ship stays hidden when its hiding device is destroyed, and it hides again after a shot. Fix: it "
+     "is seen at once and stays so until the device is repaired. Changes battles.",
+     "1.31: Ein Schiff bleibt verborgen, wenn sein Tarngerät zerstört ist, und verbirgt sich auch nach einem "
+     "Schuss wieder. Fix: Es ist sofort zu sehen, bis das Gerät repariert ist. Ändert Kämpfe."},
     {"fix.combat.broken_weapon_fires", F, false, true, "Broken weapons do not fire", "Zerstörte Waffen feuern nicht",
      "1.31: weapons that are destroyed after they were loaded for the turn still fire in that turn. Fix: only weapons "
      "that still work fire. Changes battles.",

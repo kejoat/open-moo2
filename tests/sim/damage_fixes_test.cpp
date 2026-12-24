@@ -247,6 +247,37 @@ TEST_CASE("damage repairs: a repaired weapon, device and shield work again in a 
     });
 }
 
+TEST_CASE("damage repairs: a ship is seen once its hiding device breaks (#752)", "[tactical]") {
+    both("fix.combat.broken_cloak", [](const std::string& id, bool repaired) {
+        for (const auto& [device, state] : {std::pair{6, 1}, std::pair{23, 4}}) {
+            CAPTURE(device);
+            Arena a(id);
+            RecordTable& S = a.ships();
+            a.device(kFoe, device);
+            S.w8(kFoe, sf::cloak_state, state);
+            S.w8(kFoe, sf::cloak_state + 1, 10);
+            a.hit_until(kFoe, [&] { return a.combat().has_special(kFoe, device) == 0; });
+            CHECK(S.u8(kFoe, sf::cloak_state) == (repaired ? 0 : state));
+            // The next turn does not hide it either.
+            Access::turn_begins(a.battle(), kFoe);
+            CHECK((S.u8(kFoe, sf::cloak_state) == 0) == repaired);
+        }
+    });
+}
+
+TEST_CASE("damage repairs: a repaired hiding device hides the ship again (#752, #749)", "[tactical]") {
+    Arena a("fix.combat.broken_cloak");
+    CombatRules rules = classic_rules<CombatRules>();
+    rules.fixes =
+        damage_fixes_from(std::vector<std::string>{"fix.combat.broken_cloak", "fix.combat.repaired_parts_work"});
+    Combat c(a.state().combat, rules);
+    a.device(kFoe, 6);
+    a.ships().w8(kFoe, sf::damaged_specials, 1 << 6);
+    c.parts_repaired(kFoe, c.weapon_points(kFoe));
+    CHECK(c.has_special(kFoe, 6) != 0);
+    CHECK(a.ships().u8(kFoe, sf::cloak_state) == 2);  // as after a shot
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);
