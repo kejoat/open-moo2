@@ -534,7 +534,7 @@ void Espionage::ai_spies(int p) {
     }
     // The others are weighted by what there is to steal, against the target's defence and spies.
     I rest = total - home;
-    std::vector<I> weights(8, 0);
+    std::vector<I> weights(static_cast<std::size_t>(n()), 0);
     for (int c = n() - 1; c >= 0; --c) {
         if (c == p || u8(p, kContact, c) == 0 || u8(p, kNoContactCd, c) != 0) {
             continue;
@@ -576,7 +576,7 @@ void Espionage::ai_spies(int p) {
         weights[static_cast<std::size_t>(c)] = tot;
     }
     while (rest > 0) {
-        const I t = weighted_pick(std::vector<I>(weights.begin(), weights.begin() + n()));
+        const I t = weighted_pick(weights);
         if (t == -1) {
             if (home + rest < kMaxSpies) {
                 set_spies(p, p, home + rest);
