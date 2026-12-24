@@ -87,6 +87,17 @@ inline constexpr auto kHiddenInErrors = std::to_array<HiddenWork>({
         for i = 1, 32768 do _G[i] = true end
         for i = 1, ROUNDS do pcall(rep) end)lua",
      150},
+    {"an error out of a pattern with 200 levels", R"lua(
+        local it = string.gmatch('a', ('.-'):rep(201)) for i = 1, ROUNDS do pcall(it) end)lua",
+     1200},
+    {"an error inside of 20 calls of C and Lua", R"lua(
+        local function deep(n)
+            if n > 0 then return (string.gsub('x', '.', function() return deep(n - 1) end)) end
+            for i = 1, ROUNDS do pcall(error) end
+            return 'x'
+        end
+        deep(20))lua",
+     1000},
     {"an error inside of 5000 calls", R"lua(
         local function deep(n)
             if n > 0 then return deep(n - 1) + 0 end
@@ -145,8 +156,8 @@ inline constexpr auto kHiddenInValues = std::to_array<HiddenWork>({
     {"a short class at every place", R"lua(
         local s = string.rep('g', 100) for i = 1, ROUNDS do s:find('%f[%d%u%p%c%s%x]') end)lua",
      300},
-    {"rest of fractions", "local a, b = 1.7976931348623157e308, 5e-324 for i = 1, ROUNDS do local x = a % b end", 9},
-    {"math.fmod", "local a, b = 1.7976931348623157e308, 5e-324 for i = 1, ROUNDS do math.fmod(a, b) end", 10},
+    {"rest of fractions", "local a, b = 1.7976931348623157e308, 5e-324 for i = 1, ROUNDS do local x = a % b end", 17},
+    {"math.fmod", "local a, b = 1.7976931348623157e308, 5e-324 for i = 1, ROUNDS do math.fmod(a, b) end", 18},
     {"powers", "local a, b = 1.0000000001, 2.0^62 for i = 1, ROUNDS do local x = a ^ b end", 5},
     {"a small table", "for i = 1, ROUNDS do local t = {} end", 4},
     {"results handed up", R"lua(
