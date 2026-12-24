@@ -47,6 +47,8 @@ public:
     EngineResult protect(const Block& block);
 
     [[nodiscard]] std::size_t memory_used() const noexcept { return used_; }
+    // Full collections of garbage so far, for the tests: each takes some milliseconds when the memory is full.
+    [[nodiscard]] std::size_t full_collections() const noexcept;
 
     // For the functions of the library and the engine, which only have the lua_State.
     [[nodiscard]] static Room& of(lua_State* lua) noexcept;
@@ -67,6 +69,7 @@ private:
     static void match_steps(lua_State* lua, std::size_t steps);
     static void compare_bytes(std::size_t bytes);
     [[noreturn]] void raise_abort(lua_State* lua);
+    void end(Fault fault) noexcept;
     void add_silently(std::uint64_t amount) noexcept;
     void add_bytes_silently(std::uint64_t bytes) noexcept;
 
@@ -80,6 +83,7 @@ private:
     int abort_message_ref_ = LUA_NOREF;  // made beforehand, so that raising it needs no memory
     bool hurried_ = false;               // the limit was reached inside one instruction
     bool failed_ = false;
+    bool traced_ = false;  // message_handler() has noted the place of the first error
     struct Tracing;
     bool tracing_ = false;  // the program itself looks where the script was: not the script's work
     std::string traceback_;
