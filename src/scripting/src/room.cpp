@@ -176,7 +176,8 @@ void Room::charge(lua_State* lua, std::uint64_t amount) {
 // freeze the game.
 void Room::match_steps(lua_State* lua, std::size_t steps) {
     void* user = nullptr;
-    if (lua_getallocf(lua, &user) == allocate) {  // other states (tests) are left alone
+    // Other states (tests) are left alone, and so is the search for names in message_handler().
+    if (lua_getallocf(lua, &user) == allocate && !of(lua).tracing_) {
         of(lua).charge(lua, steps);
     }
 }
@@ -188,11 +189,24 @@ void Room::compare_bytes(std::size_t bytes) {
     }
 }
 
+// While it lives, steps are not charged: the program itself looks where the script was, at most 22 calls and the names
+// of the library. An error of Lua ends it too: functions given to <close> run after that, and they are charged.
+struct Room::Tracing {
+    explicit Tracing(Room& room) : flag(room.tracing_) { flag = true; }
+    Tracing(const Tracing&) = delete;
+    Tracing& operator=(const Tracing&) = delete;
+    ~Tracing() { flag = false; }
+    bool& flag;
+};
+
 // Notes where the script was; the error itself stays as it is.
 int Room::message_handler(lua_State* lua) {
     Room& room = of(lua);
     room.refusal_pending_ = false;  // an error travels: a refusal that is still open is final
-    luaL_traceback(lua, lua, nullptr, 1);
+    {
+        const Tracing tracing(room);
+        luaL_traceback(lua, lua, nullptr, 1);
+    }
     std::size_t length = 0;
     const char* text = lua_tolstring(lua, -1, &length);
     try {
