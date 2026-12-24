@@ -43,6 +43,8 @@ inline std::uint32_t transport_planet_bits(int planet, int planet_slots) {
 
 // Whether colonist `k` of colony `c` may start to work as `job`, another one than its own (docs/re/colony-jobs.md): the
 // kinds 8 and 9, 42 colonists in a row, a farmer for every field at most.
-[[nodiscard]] CommandResult check_new_job(const EmpireLayout& lay, const RecordTable& colonies, int c, int k, int job);
+// `at` = the colony whose fields and rows count (-1: the colonist's own), `coming` = others on their way into that row.
+[[nodiscard]] CommandResult check_new_job(const EmpireLayout& lay, const RecordTable& colonies, int c, int k, int job,
+                                          int at = -1, int coming = 0);
 
 }  // namespace openmoo2::sim::cmd

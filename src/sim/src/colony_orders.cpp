@@ -136,7 +136,8 @@ CommandResult treat_conquered(EconomyState& st, const TurnRules& rules, PlayerId
 }
 
 // May colonist k take the job: fixed kinds, food on the planet and the room in the row.
-CommandResult cmd::check_new_job(const EmpireLayout& lay, const RecordTable& colonies, int c, int k, int job) {
+CommandResult cmd::check_new_job(const EmpireLayout& lay, const RecordTable& colonies, int c, int k, int job, int at,
+                                 int coming) {
     const std::uint32_t pop = colonies.u32(c, cPopList + 4 * k);
     const int state = pop_state(lay, pop);
     if (state == 3 && job != 0) {
@@ -146,19 +147,21 @@ CommandResult cmd::check_new_job(const EmpireLayout& lay, const RecordTable& col
         return refuse(CommandRefusal::pop_locked,
                       std::format("colony {}: colonist {} (kind 8) cannot change its job", c, k));
     }
-    int there = 0;
-    for (int i = 0; i < colonies.u8(c, cPops); ++i) {
-        const std::uint32_t other = colonies.u32(c, cPopList + 4 * i);
+    const int place = at < 0 ? c : at;
+    int there = coming;
+    for (int i = 0; i < colonies.u8(place, cPops); ++i) {
+        const std::uint32_t other = colonies.u32(place, cPopList + 4 * i);
         there += (other & kPopEmployed) != 0 && pop_job(other) == job ? 1 : 0;
     }
-    const int farms = colonies.u8(c, cHasFood);
+    const int farms = colonies.u8(place, cHasFood);
     if (job == 0 && farms == 0) {
         return refuse(CommandRefusal::no_food_here,
-                      std::format("colony {}: the planet grows no food, nobody can farm", c));
+                      std::format("colony {}: the planet grows no food, nobody can farm", place));
     }
     if (there > kMostInRow || (job == 0 && there >= farms)) {
-        return refuse(CommandRefusal::job_full,
-                      std::format("colony {}: no place for more colonists in job {} ({} work there)", c, job, there));
+        return refuse(
+            CommandRefusal::job_full,
+            std::format("colony {}: no place for more colonists in job {} ({} work there)", place, job, there));
     }
     return {};
 }

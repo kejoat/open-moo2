@@ -73,6 +73,9 @@ struct TurnSmallRules {
     // fix.colony.base_needs_place: a settlement base needs a planet that is free for it, a base without one is
     // reported, and one given up gives back one (#768, #769, #770).
     bool fix_base_needs_place = false;
+    // fix.colony.settler_job_check: colonists sent as farmers need fields where they go, not where they
+    // leave (#771).
+    bool fix_settler_job_check = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);
