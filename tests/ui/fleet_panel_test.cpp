@@ -410,6 +410,27 @@ TEST_CASE("fleet panel: after an order it stays at its place and shows the next 
     CHECK(!first_stays.has_value());  // every ship was marked
 }
 
+TEST_CASE("fleet panel: the title names the invaders, and a monster by its ship (#997)", "[ui][fleet-panel]") {
+    ui::FleetPanelArt art;
+    auto table = std::make_shared<formats::StringTable>();
+    table->strings.assign(103, "");
+    table->strings[102] = "%s ships";
+    art.h_strings = table;
+    art.invaders = "Others";
+    sim::FleetPanelView v = view_with(1);
+    v.race_name = "Race";
+    CHECK(ui::fleet_panel_title(art, v) == "Race ships");
+    v.race_name.clear();
+    v.head_name = "Beast";
+    for (const sim::EmpireLayout& layout : {sim::kLayout8, sim::kLayout13}) {
+        v.layout = layout;
+        v.owner = static_cast<std::uint8_t>(layout.code(sim::SpecialOwner::invaders));
+        CHECK(ui::fleet_panel_title(art, v) == "Others ships");
+        v.owner = static_cast<std::uint8_t>(layout.code(sim::SpecialOwner::monster_3));
+        CHECK(ui::fleet_panel_title(art, v) == "BEAST");
+    }
+}
+
 TEST_CASE("fleet panel: another empire's warship is named by its hull only", "[ui][fleet-panel]") {
     sim::FleetPanelView v = view_with(2);
     v.ships[0].name = "One";

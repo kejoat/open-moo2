@@ -85,7 +85,8 @@ struct FleetPanelArt {
     // [large][PanelButton][frame]
     std::array<std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 6>, 2> buttons{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // SHIPS.LBX entry -> picture
-    std::optional<formats::PalettePart> ship_palette{};                    // the fleet owner's colour block (192..239)
+    std::optional<formats::PalettePart> ship_palette{};                    // the fleet owner's colours, from 192 on
+    std::string invaders{};  // the invaders' name for the title of their fleet; no player record holds it
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const formats::StringTable> h_strings{};
 };
