@@ -1,0 +1,77 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Lines for players of one state, grouped by theme (#635): texts from src/data/plans.json, states from our issues. */
+import table from '../data/plans.json';
+import { DATA, ISSUES, day } from '../data/status';
+import { REPO, langOf } from '../data/site';
+import { faults, lately, planState, type Plan, type PlanState, type PlanView } from '../lib/issue-rules';
+
+interface Props {
+	state: Exclude<PlanState, 'dropped'>;
+}
+const { state } = Astro.props;
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const lines = (table.plans as Plan[])
+	.map((p) => ({ ...p, view: planState(p, ISSUES) }))
+	.filter((p): p is Plan & { view: PlanView } => p.view?.state === state && (state !== 'done' || lately(p.view.closed, DATA.fetched)))
+	.sort((a, b) => b.view.closed.localeCompare(a.view.closed));
+const themes = table.themes.map((t) => ({ name: t[lang], lines: lines.filter((p) => p.theme === t.id) })).filter((t) => t.lines.length);
+const bugs = faults(DATA.issues, DATA.fetched);
+/** Small remark behind a line: the day, "after version 1.0", or the parts finished. */
+const remark = (v: PlanView): string => {
+	if (state === 'done') return day(v.closed, lang);
+	if (v.later) return de ? 'erst nach Version 1.0' : 'after version 1.0';
+	if (v.done && v.total > 2) return de ? `${v.done} von ${v.total} Schritten fertig` : `${v.done} of ${v.total} steps finished`;
+	return '';
+};
+---
+
+<div class="plans not-content">
+	{
+		state === 'done' && (
+			<p class="plans-bugs">
+				<strong>{bugs.lately}</strong>{' '}
+				{de
+					? `Fehler in den letzten 14 Tagen behoben, ${bugs.all} seit Beginn. Noch offen: ${bugs.open} bekannte.`
+					: `faults repaired in the last 14 days, ${bugs.all} since the start. Known and still open: ${bugs.open}.`}
+			</p>
+		)
+	}
+	{!themes.length && <p>{de ? 'Zurzeit nichts.' : 'Nothing at the moment.'}</p>}
+	{
+		themes.map((t) => (
+			<section>
+				<h3>{t.name}</h3>
+				<ul>
+					{t.lines.map((p) => (
+						<li>
+							<span>
+								{p[lang]} {remark(p.view) && <small>{remark(p.view)}</small>}
+							</span>
+							<a href={`${REPO}/issues/${p.issues[0]}`} aria-label={de ? `Mehr dazu auf GitHub, Nummer ${p.issues[0]}` : `More on GitHub, number ${p.issues[0]}`}>
+								#{p.issues[0]}
+							</a>
+						</li>
+					))}
+				</ul>
+			</section>
+		))
+	}
+</div>
+
+<style>
+	.plans { line-height: 1.5; margin: 1rem 0 2rem; }
+	.plans section { display: grid; grid-template-columns: 11rem 1fr; gap: 0 1.2rem; border-top: 1px solid var(--mo-line); padding: 0.7rem 0; }
+	.plans h3 { font-size: 0.95rem; font-weight: 600; color: var(--mo-text); margin: 0; }
+	.plans ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+	.plans li { display: flex; justify-content: space-between; gap: 1rem; }
+	.plans small { color: var(--mo-muted); white-space: nowrap; margin-left: 0.3rem; }
+	.plans a { color: var(--mo-a1); font-size: 0.85rem; flex: none; }
+	.plans-bugs { margin: 0 0 1rem; }
+	.plans-bugs strong { color: var(--mo-ok); font-size: 1.3rem; }
+	@media (max-width: 40rem) {
+		.plans section { grid-template-columns: 1fr; gap: 0.35rem; }
+	}
+</style>

@@ -1,15 +1,22 @@
 ---
 title: Stand des Remakes
-description: Was OpenMOO2 werden soll, seine zwei Spielmodi und wie weit jeder Meilenstein bis Version 1.0 ist.
+description: Was OpenMOO2 werden soll, wie weit jeder Meilenstein bis Version 1.0 ist, was in Arbeit, geplant und zuletzt fertig geworden ist.
 sidebar:
   order: 1
 ---
 
 import Milestones from '../../../../components/Milestones.astro';
+import Plans from '../../../../components/Plans.astro';
+import Updated from '../../../../components/Updated.astro';
 
 OpenMOO2 ist ein neues, von Grund auf geschriebenes Programm, das Master of Orion II mit den Daten deiner eigenen Kopie
 spielt. Mit dem Entwicklungsstand lässt sich eine ganze Partie spielen, aber das Programm ist noch nicht fertig, und eine
 Version zum Herunterladen gibt es noch nicht.
+
+Diese Seite aktualisiert sich selbst aus der
+[Aufgabenliste des Projekts auf GitHub](https://github.com/kejoat/open-moo2/issues) (Englisch).
+
+<Updated />
 
 ## Zwei Modi
 
@@ -25,12 +32,38 @@ veröffentlichten Regeltabellen; Classic nutzt die Werte der offiziellen 1.31.
 
 ## Meilensteine bis 1.0
 
-Stand 2026-12-23, aus der
+Die großen Schritte, aus der
 [Roadmap](https://github.com/kejoat/open-moo2/blob/main/docs/roadmap/README.md) des Projekts (Englisch):
 
 <Milestones />
 
+## In Arbeit
+
+Daran wird gerade gearbeitet, oder ein Teil davon ist schon fertig.
+
+<Plans state="works" />
+
+## Geplant
+
+Das kommt später. Die Reihenfolge sagt nichts darüber, wann.
+
+<Plans state="planned" />
+
+## Wartet auf eine Entscheidung
+
+Hier ist noch offen, wie etwas aussehen oder funktionieren soll. Die Fragen stehen auf der Seite
+[Entscheidungen](/open-moo2/de/about/decisions/).
+
+<Plans state="waiting" />
+
+## Zuletzt fertig geworden
+
+Fertig geworden in den letzten 14 Tagen. Das steckt im Entwicklungsstand, nicht in einer Version zum Herunterladen.
+
+<Plans state="done" />
+
+## Das Original
+
 Die Analyse des Originals läuft nebenher: Seine Dateiformate (Datenarchive, Bilder, Schriften, Texte, Klänge, Videos,
 Spielstände) sind entschlüsselt, und die meisten seiner Regeln sind aufgeschrieben, von Wirtschaft und Forschung bis zu
-Kampf, Diplomatie und den Computergegnern. Offene Arbeit steht als
-[Issues auf GitHub](https://github.com/kejoat/open-moo2/issues).
+Kampf, Diplomatie und den Computergegnern.

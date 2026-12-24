@@ -1,6 +1,8 @@
 # Project website (issue #64, docs/design/website-plan.md): builds website/ with Astro Starlight and deploys it to
 # GitHub Pages (https://kejoat.github.io/open-moo2/). Runs only when the website, its pictures or this file change; pull requests
-# only build, pushes to main build and deploy. Deploying needs Pages switched on once in the repository settings
+# only build, pushes to main build and deploy. It also runs twice a day and when a batch has landed (local/ops/land.py starts
+# it by workflow_dispatch), because the status pages show the state of our issues (#635); never on an event of an issue, which
+# strangers could start. Deploying needs Pages switched on once in the repository settings
 # (source: GitHub Actions). Hosted runner: the job needs no game data and never gets any. Local equivalent:
 # website/README.md.
 name: Website
@@ -21,6 +23,8 @@ on:
       - "docs/screenshots/decisions/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "23 5,17 * * *"
 
 permissions:
   contents: read
@@ -34,6 +38,11 @@ jobs:
   build:
     name: build website
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      fresh: ${{ steps.issues.outputs.fresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # website-only pushes start no CI run (ci.yml paths-ignore), so the game-data guard runs here too
@@ -47,9 +56,32 @@ jobs:
       - name: Install (exact versions from package-lock.json)
         working-directory: website
         run: npm ci
-      - name: Check (types, every page in both languages)
+      # Only GitHub's own program gets the token; our script reads its answer from a file and keeps no titles or texts.
+      # Without an answer the committed copy is used and the pages say so.
+      - name: Read the state of our issues (#635)
+        id: issues
+        if: github.event_name != 'pull_request'
+        working-directory: website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANSWER: ${{ runner.temp }}/issues.json
+        run: |
+          for attempt in 1 2 3; do
+            gh api --paginate --slurp "repos/kejoat/open-moo2/issues?state=all&per_page=100&creator=kejoat" > "$ANSWER" && break
+            echo "attempt $attempt failed"; rm -f "$ANSWER"; sleep 20
+          done
+          code=0; node scripts/fetch-issues.mjs --from "$ANSWER" || code=$?
+          case $code in
+            0) echo "fresh=true" >> "$GITHUB_OUTPUT" ;;
+            3) echo "fresh=false" >> "$GITHUB_OUTPUT"; echo "::warning::GitHub's issues could not be read, the committed copy is used" ;;
+            *) exit $code ;;
+          esac
+      - name: Check (types, every page in both languages, tables of the status pages)
         working-directory: website
         run: npm run check
+      - name: Name the wishes without a text for players (#635)
+        working-directory: website
+        run: node scripts/check-plans.mjs --ci
       - name: Check the questions and decisions (#428)
         run: python3 -I website/scripts/check_decisions.py
       - name: Build (fails on broken internal links)
@@ -62,7 +94,8 @@ jobs:
 
   deploy:
     name: deploy to GitHub Pages
-    if: github.event_name != 'pull_request'
+    # a run by the clock without new data publishes nothing: the site keeps its newer state
+    if: github.event_name != 'pull_request' && !(github.event_name == 'schedule' && needs.build.outputs.fresh != 'true')
     needs: build
     runs-on: ubuntu-latest
     permissions:
