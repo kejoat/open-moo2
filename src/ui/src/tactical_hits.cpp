@@ -475,7 +475,8 @@ void TacticalPlayer::record_blast(const sim::TacticalEvent& event, const sim::Ta
             if (event.sphere == 3) {
                 pending_.push_back({.effect = Sound::blast_47});
                 pending_.push_back({.effect = Sound::blast_8});
-                if (event.roll == 1) {
+                // The cry of a leader; the original asks for none on board.
+                if (event.roll == 1 && (!state.true_signs || S.i16(event.ship, sf::leader) >= 0)) {
                     pending_.push_back({.effect = Sound::volume_sample});
                 }
             } else if (event.sphere == 4) {
