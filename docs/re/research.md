@@ -72,7 +72,8 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
   already collected carry over to the next target (verified for the AI re-selection; the human dialog also only sets the two target bytes, section 4.1).
 - The "turns left" estimate (`turns_until`, verified (oracle)): 0 when the target field is done; -1 when `research_total` is 0
   and `acc <= cost`; otherwise the turns while `acc <= cost` (adding `research_total`) plus the turns until the **sum of the
-  chances** of the following turns reaches 100. An expected time, not a guarantee.
+  chances** of the following turns reaches 100. An expected time, not a guarantee. The turn that passes the cost is counted twice: 0 of 900
+  points with 2700 per turn shows 100 % and 2 turns, but the field is done in the next turn (*verified* live 2026-12-24, #651).
 
 **3.2 Giving a field (`complete_field`, verified (oracle) and (run)).**
 - A **repeatable field** only raises its counter (+0x1D1 + f, u8). The target stays, so the player researches it again for 10000

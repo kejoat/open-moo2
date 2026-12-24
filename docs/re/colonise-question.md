@@ -31,8 +31,9 @@ not ask although a base or a ship waits; it asks after the next turn (*verified*
 bit clear, as in a save written before the reports (the automatic save), it asks right after loading (*verified* 2026-12-19, same
 way); the remake does the same from the command line and from the load screen.
 
-When nothing asks any more, the ships of the empire lose their "completed in this turn" mark (+0x80) and the empire's sums are
-computed again (*static*, 0xfe793; the saves agree).
+When nothing asks any more, the ships of the empire lose their "completed in this turn" mark (+0x80). Only when a ship had that mark are the
+empire's sums computed again (0xfe793; *verified* 2026-12-24, routine oracle: otherwise the used command points still hold the ship that
+founded, [`original-bugs.md`](original-bugs.md) R118).
 
 An outpost ship may take a gas giant: the planet choice answers the click with the outpost at once, then the colony ship at the
 same star asks (*verified* 2026-12-19 at a star explored before, saves equal byte for byte; asteroids only *static*).

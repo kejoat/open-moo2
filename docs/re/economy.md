@@ -165,6 +165,9 @@ Rounding effect for players: a colony's output is rounded once (half up), not pe
 
 ### Job memory
 
+*Seen by the player* (live 2026-12-24, #651): after a building is sold on the colony screen, food, production and research of the people stay at the
+old value until another colony is calculated.
+
 *Verified* (oracle, #192, 2026-12-18). `base` is not computed for every pop: per job the original remembers the values per race of the
 **last colony it calculated** (colony pointer and empire at 0x17B568 / 0x17B56C food, 0x17B56D / 0x17B571 industry, 0x17B572 / 0x17B576
 research; values 0x1A2358, 0x1A2362, 0x1A236C, 0x63 = not yet known) and forgets them only when another colony or empire comes. A colony that
