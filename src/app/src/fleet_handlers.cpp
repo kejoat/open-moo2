@@ -90,6 +90,9 @@ Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
 
 // Hull names and ship hits for the fleet panel.
 void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        view.light_as_original();
+    }
     if (auto tech = session.assets->tech_names()) {
         constexpr std::size_t kHullNames = 542, kHullClasses = 6;
         for (std::size_t k = kHullNames; k < std::min(kHullNames + kHullClasses, (*tech)->size()); ++k) {
