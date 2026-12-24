@@ -136,6 +136,11 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Values: true or false. Default: true. Example: battle_target_weapons = false",
     "# Values: true or false. Default: true. Example: battle_target_crew = false",
     "# Small boxes and help texts at double size where the picture has room for them.",
+    // Until 2026-12-25 (#1055).
+    "# Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more rows where\n"
+    "# that is possible, fill = always the original's 480 rows, larger and a little softer, off = 640x480 with\n"
+    "# bars.",
+    "# Values: off, crisp or fill. Default: crisp. Example: widescreen = fill",
     // Until 2026-12-24 (#1027).
     "# The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =\n"
     "# the recommended ones, an empty value = none of them.",

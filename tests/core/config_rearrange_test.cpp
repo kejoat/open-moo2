@@ -107,7 +107,13 @@ TEST_CASE("setting places: every key has one, every place a key, headings are un
 }
 
 TEST_CASE("older files: one nobody touched becomes the file of today", "[core][config][older]") {
-    CHECK(put_in_order(old_file("2026-12-24.txt")) == format_config({}));
+    // Its presets stand in it, so they count: widescreen = crisp is not the default any more (#1055).
+    const std::string today = format_config(silent_file_config());
+    CHECK(put_in_order(old_file("2026-12-24.txt")) == today);
+    CHECK(has(today, "\nwidescreen = crisp\n"));
+    CHECK(has(format_config({}), "\nwidescreen = fill\n"));
+    // An older file without the line gets it with the value it had.
+    CHECK(put_in_order(replaced(old_file("2026-12-24.txt"), "\nwidescreen = crisp\n", "\n")) == today);
     // The first version had `fullscreen`, which stays with a word about it.
     const std::string first = put_in_order(old_file("2026-12-23.txt"));
     const std::string line =
@@ -120,7 +126,7 @@ TEST_CASE("older files: one nobody touched becomes the file of today", "[core][c
     for (const std::string_view key : {"video_letterbox", "turn_warning", "tooltips"}) {
         plain = replaced(plain, std::format("\n{} = false", key), std::format("\n{} = true", key));
     }
-    CHECK(plain == format_config({}));
+    CHECK(plain == today);
     // settings.ini of the time before openmoo2.ini.
     const std::string oldest = put_in_order(old_file("settings-2026-12-22.txt"));
     CHECK(std::ranges::count(oldest, '#') == std::ranges::count(format_config({}), '#'));  // no comment is left over
@@ -159,7 +165,7 @@ TEST_CASE("older files: the player's comments and unknown lines stay with their 
 
 TEST_CASE("older files: line ends, a byte order mark and files made by hand", "[core][config][older]") {
     const std::string windows = text_of(lines_of(old_file("2026-12-24.txt")), "\r\n");
-    CHECK(put_in_order(windows) == text_of(lines_of(format_config({})), "\r\n"));
+    CHECK(put_in_order(windows) == text_of(lines_of(format_config(silent_file_config())), "\r\n"));
     CHECK(put_in_order("\xEF\xBB\xBF" + windows).starts_with("\xEF\xBB\xBF# OpenMOO2"));
     // Mixed ends: the bytes of the player's lines stay.
     const std::string mixed = put_in_order("[window]\nvsync = off\r\n# mine\r\n");

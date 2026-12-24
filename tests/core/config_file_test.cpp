@@ -99,7 +99,7 @@ TEST_CASE("configuration file: bad lines are named with line, key and allowed va
     CHECK(has(p.warnings[1], "line 3: vsync = 'maybe'"));
     CHECK(has(p.warnings[4], "a whole number 1 to 20"));
     CHECK(has(p.warnings[5], "line 10: unknown setting 'foo'"));
-    CHECK(p.config == PlayerConfig{});
+    CHECK(p.config == silent_file_config());
 }
 
 TEST_CASE("configuration file: an update touches only the lines whose value changes", "[core][config]") {
@@ -137,7 +137,7 @@ TEST_CASE("configuration file: the tiles of a battle's panel", "[core][config]")
         const ComfortParse p = parse_comfort_settings("battle_panel_own = " + std::string{bad} + "\n");
         INFO(bad);
         CHECK(p.warnings.size() == 1);
-        CHECK(p.settings == ComfortSettings{});
+        CHECK(p.settings == silent_file_config().comfort);
     }
     CHECK(parse_comfort_settings("battle_panel_target = initiative\n").warnings.size() == 1);  // not of that side
     // One tile beside the ship always stays, and a picture is never a tab.
