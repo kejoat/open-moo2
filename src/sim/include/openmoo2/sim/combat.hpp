@@ -303,6 +303,9 @@ struct BeamAim {
 };
 
 // The combat rules working on one battle's state.
+// The speed of ship i now, from the state alone (0: it cannot move).
+[[nodiscard]] int combat_speed(const CombatState& state, int i);
+
 class Combat {
 public:
     Combat(CombatState& state, const CombatRules& rules);

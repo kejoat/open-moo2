@@ -772,7 +772,10 @@ void draw_panel_ship(Surface& surface, const TacticalPanelArt& art, const Tactic
     if (const auto picture = portrait ? portrait(ship.ship) : nullptr; picture && art.portraits) {
         const sim::PlanetGarrison garrison = ship.ship == 0 ? sim::planet_garrison(state) : sim::PlanetGarrison{};
         draw_battle_portrait(surface, *art.portraits, *picture, state.combat.ships, ship.ship,
-                             ship.ship == 0 ? &garrison : nullptr, {x, kPortraitY});
+                             ship.ship == 0 ? &garrison : nullptr, {x, kPortraitY},
+                             state.true_signs && ship.ship > 0
+                                 ? std::optional{sim::combat_speed(state.combat, ship.ship)}
+                                 : std::nullopt);
     }
     // With `signs`: whose it is, in the lower right corner of its window.
     const int side = ship.ship == 0 ? state.combat.defender_player : state.combat.ships.u8(ship.ship, sf::owner);

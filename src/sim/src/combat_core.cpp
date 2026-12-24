@@ -117,12 +117,12 @@ bool Combat::on_side(int j, int owner) const {
 
 // ---- current speed (0x4528f) ---------------------------------------------------------------------------------------
 // Combat speed: drive damage, bonuses and slowing beams (0 without a drive or in a black hole).
-int Combat::speed_now(int i) const {
-    const EmpireLayout& lay = layout_of(s_.players);
-    const RecordTable& S = s_.ships;
-    if (S.u8(i, sf::drive) != 0 && !in_black_hole(i)) {
+int combat_speed(const CombatState& state, int i) {
+    const EmpireLayout& lay = layout_of(state.players);
+    const RecordTable& S = state.ships;
+    if (S.u8(i, sf::drive) != 0 && S.u8(i, sf::black_hole_by) == 0xFF) {
         int base = S.u8(i, sf::base_speed);
-        if (has_special(i, sp::speed_plus5) == 1) {
+        if (bit(S, i, sf::specials, sp::speed_plus5) && !bit(S, i, sf::damaged_specials, sp::speed_plus5)) {
             base += 5;
         }
         std::int64_t v = 0;
@@ -139,15 +139,16 @@ int Combat::speed_now(int i) const {
         if (s16(v) < 0) {
             v = 0;
         }
-        if (!lay.special(owner) && s_.players.u8(owner, pf::fast_ships) != 0) {
+        if (!lay.special(owner) && state.players.u8(owner, pf::fast_ships) != 0) {
             v += 4;
         }
         v = s16(v);
         // Each slowing beam on the ship takes a share; hull class + 1 of them hold it.
         if (v >= 1) {
             int beams = 0;
-            for (int j = 0; j < s_.count; ++j) {
-                if (S.u8(j, sf::tractor_target) == i && functional(j) != 0) {
+            for (int j = 0; j < state.count; ++j) {
+                if (S.u8(j, sf::tractor_target) == i && S.u8(j, sf::removed) == 0 && S.u8(j, sf::departed) == 0 &&
+                    S.u8(j, sf::stasis_by) == 0xFF) {
                     for (int k = 0; k < 8; ++k) {
                         if (S.i16(j, sf::weapon(k, sf::w_id)) == kWeaponSlowing) {
                             beams += S.u8(j, sf::weapon(k, sf::w_count));
@@ -168,6 +169,10 @@ int Combat::speed_now(int i) const {
         return s16(v);
     }
     return 0;
+}
+
+int Combat::speed_now(int i) const {
+    return combat_speed(s_, i);
 }
 
 // Speed now; a ship that cannot move stops retreating.

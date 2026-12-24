@@ -96,6 +96,8 @@ struct TacticalState {
     int bomb_flag = 0;
     // BattleFight::refuge, for opt.combat.auto_may_retreat (no word of the original, in no file).
     std::array<bool, 2> refuge{};
+    // fix.combat.battle_signs for the screen: what it draws from this state (no word of the original, in no file).
+    bool true_signs = false;
 };
 
 // A named number of the state.

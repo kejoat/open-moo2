@@ -29,9 +29,10 @@ struct BattlePortraitArt {
 [[nodiscard]] Expected<std::shared_ptr<const BattlePortraitArt>, std::string> load_battle_portrait_art(Assets& assets);
 
 // Draws record `index` of `ships` with the corner of its 98 x 98 picture at `at`. `picture`: the ship as it flies, or
-// the planet, which has a `garrison` (null for a ship).
+// the planet, which has a `garrison` (null for a ship). `speed`: the one the word for a ship that cannot move goes by
+// (nothing: the stored one, as in the original).
 void draw_battle_portrait(Surface& surface, const BattlePortraitArt& art, const render::Sprite& picture,
                           const sim::RecordTable& ships, int index, const sim::PlanetGarrison* garrison,
-                          render::Point at);
+                          render::Point at, std::optional<int> speed = {});
 
 }  // namespace openmoo2::ui

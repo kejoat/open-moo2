@@ -76,6 +76,9 @@ struct TacticalOptions {
     bool jump_reach = false;
     // fix.combat.jump_breaks_beam: holding beams let go after a jump out of their reach, as after a flight.
     bool jump_breaks_beam = false;
+    // fix.combat.battle_signs: label, weapon colour, missile pictures and the leader's cry fit what happens (picture
+    // and sound only).
+    bool true_signs = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 
