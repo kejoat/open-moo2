@@ -476,12 +476,22 @@ TEST_CASE("ruler name: typing, backspace, the width limit and accept", "[ui][new
     CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::quit);
     REQUIRE(accepted.size() == 1);
     CHECK(accepted[0].size() == 13);
-    // the empty name is accepted too
+    // An empty field, or one of blanks only, means the proposed name (#953); blanks at the ends of a name go.
     for (int i = 0; i < 20; ++i) {
         screen.handle(key(ui::Key::backspace));
     }
     screen.handle(key(ui::Key::enter));
-    CHECK(accepted.back().empty());
+    CHECK(accepted.back() == "Ab");
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::enter));
+    CHECK(accepted.back() == "Ab");
+    screen.handle(key(ui::Key::character, 'a', true));
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::character, 'b', true));
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::enter));
+    CHECK(accepted.back() == "A B");
 }
 
 TEST_CASE("home star prompt: an empty name and Escape close it without renaming (issue #181)", "[ui][newgame]") {
