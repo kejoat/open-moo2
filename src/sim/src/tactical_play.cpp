@@ -377,9 +377,17 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                             }
                             // 2: fewer frames at the faster flight, which turn the target of weapon 0x22 less (Q9)
                             const int frames = s_.super_fast == 1 && !options_.screen_independent_rules ? 2 : 1;
+                            const int before = S.u8(i, slot_off(k, sf::w_shots));
                             c_.special_weapon(i, dx, dy, t, k, flag, fx ? frames : 0);
                             if (S.i16(i, slot_off(k, sf::w_id)) == kWeaponFreeze) {
                                 more = 0;
+                            } else if (S.u8(i, slot_off(k, sf::w_shots)) == before) {
+                                // The weapon did nothing and kept its shots: the original tries again for ever (L11).
+                                OPENMOO2_LOG_WARN("sim",
+                                                  "ship {} slot {}: weapon {} cannot hit {} {}, its {} shots are lost: "
+                                                  "the original would not end here",
+                                                  i, k, wid, flag != 0 ? "stack" : "ship", t, before);
+                                S.w8(i, slot_off(k, sf::w_shots), 0);
                             }
                         }
                         acted = 1;

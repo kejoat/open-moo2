@@ -10,6 +10,7 @@
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "tactical_cases.inc"
+#include "tactical_test_access.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -129,4 +130,42 @@ TEST_CASE("tactical end: a damaged drive is raised until the ship moves", "[sim]
     (void)e.end();
     CHECK(e.setup.fault.empty());
     CHECK(e.tables.ships.u8(1, kDriveDamage) == 100 - 22 * 100 / 40);  // (22 - 20) x 10 / 20 = the first speed > 0
+}
+
+// The launcher of a missile changed sides while the missile flies: the missile still belongs to the first owner, but
+// the computer takes it for an enemy's. The anti-missile weapon refuses stacks of its own side and keeps its shots; the
+// original asks it again for ever (docs/re/original-bugs.md L11).
+TEST_CASE("tactical: an anti-missile weapon at a missile of its own side does not hang the program",
+          "[sim][tactical]") {
+    for (const int stack_owner_is_firer : {0, 1}) {
+        CAPTURE(stack_owner_is_firer);
+        Ended e;
+        TacticalState& s = e.setup.state;
+        RecordTable& S = s.combat.ships;
+        RecordTable& K = s.combat.stacks;
+        for (int k = 0; k < 8; ++k) {
+            S.w16(2, sf::weapon(k, sf::w_id), 0);
+        }
+        S.w16(2, sf::weapon(0, sf::w_id), kWeaponMissileKiller);
+        S.w8(2, sf::weapon(0, sf::w_count), 2);
+        S.w8(2, sf::weapon(0, sf::w_shots), 2);
+        S.w8(2, sf::weapon(0, sf::w_arc), 0xF);
+        S.w8(2, sf::weapon(0, sf::w_state), 1);
+        S.w16(2, sf::weapon(0, sf::w_mods), 0);
+        S.w16(2, sf::weapon(0, sf::w_ammo), 9);
+        const int x = S.u8(2, sf::grid_x) * 20 + 25;
+        const int y = S.u8(2, sf::grid_y) * 20 + 5;
+        K.w16(0, mf::weapon, 14);
+        K.w16(0, mf::ship, 1);
+        K.w16(0, mf::owner, stack_owner_is_firer != 0 ? S.u8(2, sf::owner) : S.u8(1, sf::owner));
+        K.w16(0, mf::target, 2);
+        K.w8(0, mf::target_is_stack, 0);
+        K.w16(0, mf::x, x);
+        K.w16(0, mf::y, y);
+        K.w16(0, mf::count, 200);
+        TacticalBattle b(s, classic().combat, classic().tactical, {});
+        TacticalTestAccess::fire_at_stack(b, 2, 0);
+        CHECK(S.u8(2, sf::weapon(0, sf::w_shots)) == 0);
+        CHECK((K.i16(0, mf::count) == 200) == (stack_owner_is_firer != 0));
+    }
 }

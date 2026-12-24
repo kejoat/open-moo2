@@ -36,6 +36,11 @@ public:
         const auto at = [&tb](int k, int field) { return tb.ships().u8(k, field) * 20; };
         return tb.fire_ship(i, at(i, sf::grid_x), at(i, sf::grid_y), t, at(t, sf::grid_x), at(t, sf::grid_y), 0);
     }
+    // ship i fires its slots at missile or fighter stack m
+    static int fire_at_stack(TacticalBattle& tb, int i, int m) {
+        return tb.fire_ship(i, tb.ships().u8(i, sf::grid_x) * 20, tb.ships().u8(i, sf::grid_y) * 20, m,
+                            tb.stacks().i16(m, mf::x), tb.stacks().i16(m, mf::y), 1);
+    }
 };
 
 }  // namespace openmoo2::sim
