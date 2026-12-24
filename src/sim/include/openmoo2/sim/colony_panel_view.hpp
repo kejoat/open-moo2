@@ -42,7 +42,7 @@ struct QueueHead {
     bool bought = false;            // colony +0x12C
     bool refit = false;             // a ship being refitted (mode 4)
     std::uint8_t ship_picture = 0;  // ship items: design picture byte (+0x5C)
-    std::uint8_t ship_colour = 0;   // ship items: colour byte (+0x5D), a picture number with more than 8 empires
+    std::uint8_t ship_colour = 0;   // ship items: the picture number of its builder's colour (8 = no empire)
 };
 
 // The data of the colony panel.
