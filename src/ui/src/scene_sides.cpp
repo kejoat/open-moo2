@@ -194,6 +194,9 @@ bool show(const Hall& h, const Spot& p, Place& out) {
 // The council's hall: the next bay with its doorway. The panel above it stays plain stone (taken from the vault), so
 // that no further round mirror hangs there.
 Place council_way(double x, double y) {
+    if (x >= 0) {
+        return {x, y};
+    }
     constexpr Hall kHall{308.6, 320.5, 183.5, .285, 1.079, -.2153, 1.1301, -.405};
     constexpr double kBay = .435, kPillar = .07;  // the last pillar is a little wider than the painting shows
     const Spot spot = look(kHall, x, y);
@@ -207,10 +210,22 @@ Place council_way(double x, double y) {
     const double mirror = std::hypot((t.x - 83) / 55, (t.y - 142) / 62),
                  mount = std::hypot((t.x - 14) / 40, (t.y - 138) / 44);
     const double plain = std::max(1 - ease((mirror - .88) / .22), 1 - ease((mount - .75) / .3));
-    if (x < 0 && plain > 0 && t.y < 215 && t.x < 140) {
+    if (plain > 0 && t.y < 215 && t.x < 140) {
         t.share = plain;
         t.x2 = 163 + t.x * .76;
         t.y2 = 18 + (t.y - 85) * .9;
+    }
+    // Beside the painting pillar and wall go on first: a narrow mirror image, pushed along the lines of the wall.
+    const double own = 1 - ease((-x - 5) / 14);
+    if (own > 0) {
+        const double slope = along(y, {{60, .7}, {192, .225}, {300, 0}, {418, -.27}});
+        if (t.share < .5) {
+            t.x2 = t.x;
+            t.y2 = t.y;
+        }
+        t.x = -x - 1;
+        t.y = std::clamp(y - 2 * x * slope, 0., kRows - 1.);
+        t.share = 1 - own;
     }
     return t;
 }
@@ -249,6 +264,25 @@ Place audience_way(double x, double y) {
     } else if (inside(kCovered, t.x, t.y)) {
         t.x = 101 + (t.x - 130) * .06;
         t.y = 262 + (t.y - 210) * .1;
+    }
+    // Between hanging, pillar and rail the bare wall beside the painting keeps its colour and gives it up slowly.
+    if (x < 0 && t.shade >= 1) {
+        const double wall = along(y, {{60, 0},
+                                      {68, 1},
+                                      {78, 1},
+                                      {114, 0},
+                                      {222, 0},
+                                      {232, 1},
+                                      {276, 1},
+                                      {288, 0},
+                                      {384, 0},
+                                      {396, 1},
+                                      {442, 1},
+                                      {450, 0},
+                                      {480, 0}});
+        t.share = std::clamp(wall, 0., 1.) * (1 - ease(-x / 36));
+        t.x2 = to_and_fro(x, 0, 12);
+        t.y2 = y;
     }
     return t;
 }
@@ -652,8 +686,8 @@ Place room_way(const Wall& wall, const Opening& o, double x, double y) {
     p.x = to_and_fro(-x * (free < 10 ? .22 : .6) + (free < 10 ? 4 : 10) * drift, 0, free);
     if (o.rock && p.y > 292) {
         p.share = ease((-x - 2) / 16) * ease((p.y - 292) / 14);
-        p.x2 = to_and_fro(-x * .7 + 6 * noise(x * .04, y * .05, 77), 2, 38);
-        p.y2 = std::clamp(352 + (p.y - 292) * .42, 352., 394.);
+        p.x2 = to_and_fro(-x * .7 + 6 * noise(x * .04, y * .05, 77), 2, 24);
+        p.y2 = std::clamp(360 + (p.y - 292) * .34, 360., 394.);
     }
     p.shade = (1 - .7 * (1 - ease(std::min(y - upper, lower - y) / 22)) * std::min(1., -x / 12)) * (1 - .45 * ease(t));
     return p;
