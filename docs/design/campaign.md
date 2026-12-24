@@ -53,6 +53,9 @@ looked up again.
    folder or dropping them on the window.
 2. **Start.** Difficulty (easy, normal, hard, each in one sentence); then, if the author leaves it open, race, ruler
    name and banner with the original's screens. A campaign that fixes the race shows who the player is.
+   *Decided 2026-12-24 (S105), not built:* a campaign sets which races can be played, its way may depend on the race, and
+   it starts through the usual windows of a new game, each option fixed, a small choice or free (#994). A story told from
+   several sides is one entry in the list and then a page with its peoples ([`campaign-next.md`](campaign-next.md), steps 1b and 13).
 3. **Sequence.** Picture, scene or video, always with text. A click or key shows the next step, Escape leaves the whole
    sequence (a hint says so for two seconds at the first one). Nothing is lost by skipping: the journal keeps every text
    and can show every sequence again.
@@ -95,7 +98,7 @@ Campaign ── package (id, version, authors, licence, languages)
   links. This also keeps the checks of the editor simple and complete.
 - **The same map twice.** Two stations may name the same map (`map_of`: the id of the other station), each with its own
   goals, texts, links and limits for what comes along. So a story can return to a place, for example after a lost battle
-  and a map in between, and the chart still has no loop. The first story (#289) needs this for its last act.
+  and a map in between, and the chart still has no loop.
 - **Variables:** flags (yes / no) and counters (whole numbers with limits). They live through the whole run; maps,
   choices and sequences read and change them.
 - **The run** is a small record: station, way so far, variables, results and statistics per map, the bag (section 6),
@@ -383,7 +386,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 
 | Limit | Value |
 |---|---|
-| Package | 512 MiB, 2000 files, compression ratio at most 100 for files over 64 KiB |
+| Package | 512 MiB, 2000 files, compression ratio at most 100 for files over 64 KiB. Proposed now that films are put off: 64 MiB, 500 files ([`campaign-next.md`](campaign-next.md) section 6) |
 | Paths | fixed folders and endings, lower case, no `..`, no absolute paths, no links, no names that differ only in case |
 | `campaign.json`, each text file, each galaxy | 1 MiB |
 | Stations, variables, links per station | 200, 256, 16 |
@@ -401,7 +404,9 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 - Parsers (JSON, texts, galaxy, package, container of the video) are fuzzed with and without valid structure, as the
   save and the zip reader. The whole evaluation is fuzzed too: random valid campaigns on a synthetic game for 50 turns
   must never crash or leave the allowed ranges.
-- **Files of the original** in a package are refused (hash list of known files, LBX and save signatures), as for mods.
+- **Files of the original** in a package: planned was to refuse them (hash list of known files, LBX and save signatures).
+  For mods this was given up (S103); for campaigns it is open (Q79; [`campaign-next.md`](campaign-next.md) section 6.5). Archives and
+  saves of the original do not get in either way: only the format's own kinds of files are allowed.
 - Errors are sentences with file, station and value. A campaign with an error cannot be started; one with a warning can.
 
 ## 14. What has to be built, by layer
@@ -417,16 +422,17 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | `cli` | `openmoo2-tool campaign check|pack|info|video-help` with `--json`; `check` is the same code as in the editor |
 | `editor`, `editor_ui` (new) | [`campaign-editor.md`](campaign-editor.md) |
 
-**What the simulation lacks today**, in the order it matters: (1) a mission state and its evaluation at the end of a
-turn; (2) ending a map without the original's end check; (3) opponents chosen by the author (`draw_players` always draws
-them); (4) gifts and reinforcements from outside; (5) counters for battles and losses, marks for ship groups; (6) locks
-for treaties and orders that a computer player keeps; (7) lists of forbidden technologies and buildings; (8) a galaxy
-that does not come from the generator; a map with the human alone (the generator makes 2 to 8 empires).
+**What the simulation lacked when this was written:** built since then are the state of a map and its evaluation, the end of a map
+without the original's end check, opponents chosen by the author, gifts and reinforcements, marks for ship groups, locks for treaties
+and held ships (sections 18, 19). Still missing: counters for battles, losses and other events; orders to move and attack; lists of
+forbidden technologies and buildings; a galaxy that does not come from the generator; a map with the human alone (the generator makes
+2 to 8 empires).
 
 ## 15. Plan of work
 
 Each step gives something that can be played or shown. S = up to a day, M = a few days, L = a week or more of agent
-work.
+work. **The steps that are left are cut smaller and ordered anew in [`campaign-next.md`](campaign-next.md)** (2026-12-24; a proposal, but for what its section 9 names as decided), with
+what a long story needs from the format; the numbers below stay as names.
 
 | # | Step | What can be played afterwards | Size | Needs |
 |---|---|---|---|---|
@@ -443,7 +449,7 @@ work.
 | 11 | **Editor, third part**: sequence page with preview, languages side by side, own pictures and sound | finished looking campaigns | M | 4, 9 |
 | 12 | **Score card, medals, replay, best list**, picture of the card | the end of the run as a reward | M | 3, 6 |
 | 13 | **Editor, fourth part**: map page with empires and places on the generated galaxy, freeze, from a saved game | goals at stars picked on the map | L | 5, 9 |
-| 14 | **The first campaign** (#289) built with the editor; what is missing on the way is added | the story | L | 2 to 12, its script |
+| 14 | **The first campaign** (#289), with all thirteen peoples at once (decided 2026-12-24, Q62); what is missing on the way is added | the story | L | 2 to 12, its script |
 | 15 | **Hand-made galaxies** drawn star by star | free maps | L | 13 |
 | 16 | **Video** (WebM) | own films | M | 4, the owner's decision |
 

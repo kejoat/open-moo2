@@ -1,8 +1,10 @@
 # 0014: Single-player campaigns: data evaluated by the simulation, one shared package format, an editor inside the game
 
 - Date: 2026-12-19
-- Status: proposed (issues #287, #288; the story is #289); step 1 is built (#620, design section 18)
-- Design: [`../design/campaign.md`](../design/campaign.md),
+- Status: proposed (issues #287, #288; the story is #289); steps 1, 5 and most of 6 are built (#620, #621, design sections 18, 19);
+  the start through the windows of a new game and ways by race (S105, #994), the first campaign with all thirteen peoples at once (Q62) and loading
+  from a link with what the system has (Q63) are decided (2026-12-24), not built
+- Design: [`../design/campaign.md`](../design/campaign.md), the next steps [`../design/campaign-next.md`](../design/campaign-next.md),
   [`../design/campaign-editor.md`](../design/campaign-editor.md), [format
   files](../design/campaign-format/campaign.schema.json)
 
@@ -47,7 +49,8 @@ When this was written nothing of it existed; the mod layer (ADR 0009, #158) is e
 4. **The entered map decides what comes along**, with upper and lower limits; the player may choose among it.
 5. **Format:** `campaign.json` (versioned, strict, with a published schema), texts per language, media; packed as
    `.omcampaign`, a zip that follows the package rules of #158. Things of the game are named by number only; saves of
-   the game and files of the original are refused.
+   the game and files of the original are refused (pictures and sounds of the original in campaigns of others: open,
+   Q79, see the next steps, section 6.5).
 6. **Saves:** the Remake save gets critical sections for the run and the mission and a copy of the campaign's data, so a
    run never breaks when a campaign changes.
 7. **Editor inside the game**, simple and extended view of the same data, goals as sentences with fields, checks in
@@ -94,7 +97,7 @@ uploads (S58), how players find those of others is Q30. The low priority stays.
    already has: its scenes and clips, played from the player's own data, with the author's texts. No new library.
 4. **Scope of 1.0:** everything, or a part? ADR 0013 has the scenario editor after 1.0. *Recommendation: steps 1 to 14
    of the plan in 1.0 (playing, editor on generated galaxies, first campaign); galaxies drawn star by star and own video
-   after it.*
+   after it.* The first campaign comes with all thirteen peoples at once; 1.0 is in no hurry and has no beta tests (decided 2026-12-24, Q62).
 5. **A defeat without a branch:** try again from the start of the map without any cost, shown on the score card?
    *Recommendation: yes; authors can make a defeat part of the story.*
 6. **Rule options:** fixed by the author for the whole campaign, the player chooses the difficulty only?
