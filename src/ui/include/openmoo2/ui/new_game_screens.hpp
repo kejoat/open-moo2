@@ -250,7 +250,6 @@ struct NewGameOptionsArt {
 struct NewGameOptionsState {
     sim::NewGameSettings settings{};
     std::optional<std::size_t> pressed_button{};  // 0 cancel, 1 accept while the left button is held on it
-    std::string note{};                           // Remake: why there are no more empires (UTF-8), between the buttons
 };
 
 // Here and below: `sides` draws the frame of pipes, larger on a larger canvas; without it the original's picture.
