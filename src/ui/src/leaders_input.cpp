@@ -185,6 +185,9 @@ std::int32_t LeadersScreen::star_at(render::Point at) const {
 
 // Shows this star's system on the colony page.
 void LeadersScreen::show_system(std::int16_t star) {
+    if (star != state_.star) {
+        state_.system_hover = {};  // its numbers belong to the other star
+    }
     state_.star = star;
     if (state_.page == 1 && host_.star_shown) {
         host_.star_shown(star);
@@ -608,15 +611,17 @@ void LeadersScreen::track_pointer(render::Point at) {
             state_.last_leader = view_.rows[page()][s].record;
         }
     }
-    // The planets, fleet icons and gates of the system display (the pointer on them shows brackets and boxes).
-    state_.system_hover =
-        PopupHover{.bracket_frame = state_.system_hover.bracket_frame, .icon_frame = state_.system_hover.icon_frame};
+    // The planets, fleet icons and gates of the system display (the pointer on them shows brackets and boxes). What was
+    // scanned last stays when the pointer leaves it, until something else of the display is scanned.
     if (state_.page == 1) {
         if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
             found != art_->systems.end()) {
-            state_.system_hover =
-                popup_hover_at(*found->second, kLeadersSystemOrigin,
-                               {at.x - layout_.system(), at.y - layout_.system_down()}, state_.system_hover);
+            const PopupHover on = popup_hover_at(*found->second, kLeadersSystemOrigin,
+                                                 {at.x - layout_.system(), at.y - layout_.system_down()},
+                                                 state_.system_hover, original_ ? kLeadersBeltShift : render::Point{});
+            if (on.planet || on.ship || on.gate) {
+                state_.system_hover = on;
+            }
         }
     } else if (const auto* ships = shown_ships()) {
         state_.hover_ship = -1;

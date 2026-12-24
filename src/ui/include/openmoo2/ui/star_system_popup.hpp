@@ -197,9 +197,12 @@ void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& p
 
 // Which planet, fleet icon or gate icon the pointer is on in a box drawn at `origin` (the original keeps the last
 // matching planet field; fleet and gate fields win over planets, a belt comes last). Keeps the animation phases of
-// `previous`.
+// `previous`. `belt_shift`: how far the place where a belt answers lies beside its picture (kLeadersBeltShift).
 [[nodiscard]] PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
-                                        const PopupHover& previous);
+                                        const PopupHover& previous, render::Point belt_shift = {});
+// The original's leaders screen looks for belts round (477, 151), the middle of the star box at its place there, not
+// round the sun it draws at (467, 107).
+inline constexpr render::Point kLeadersBeltShift{10, 44};
 
 // One pass of the original later: the pulse of the brackets of a hovered planet and the frames of a hovered fleet icon.
 void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) noexcept;

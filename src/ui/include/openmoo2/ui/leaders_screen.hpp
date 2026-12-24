@@ -272,6 +272,8 @@ public:
         art_->running->system = frame;
         state_.fleet_flash = frame;
     }
+    // Classic: an asteroid belt answers where the original looks for it, beside its picture (kLeadersBeltShift).
+    void set_original(bool on) noexcept { original_ = on; }
     // Shows the system of a star of the viewer (as a click on its marker does; for the pixel tests).
     void show_star(std::int16_t star) noexcept {
         state_.star = star;
@@ -280,6 +282,7 @@ public:
 
 private:
     PassClock passes_{};
+    bool original_ = false;
     void canvas_changed() override;
     [[nodiscard]] std::size_t page() const noexcept { return state_.page == 0 ? 0 : 1; }
     [[nodiscard]] const sim::LeaderRow* row_of(std::int32_t record) const noexcept;
