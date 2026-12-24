@@ -136,6 +136,8 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             CHECK_FALSE(g->session.turn);
             // Leaving the program keeps the battle, in the slot of the auto-save.
             auto quits = to_battle(save::SidecarMode::modern);
+            REQUIRE(quits->session.sidecar);
+            quits->session.sidecar->options.clear();  // as with the preset "None"
             CHECK(app::leave_program(quits->options, quits->session).kind == ui::Transition::Kind::quit);
             for (const char* name : {"SAVE3.omsave", "SAVE10.omsave"}) {
                 auto back = open(folder / name, data, save::SidecarMode::modern, rules, folder);
@@ -144,7 +146,8 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 // Loaded first thing, before any map, with every switch off: the right button works all the same
                 // (#1030).
                 CHECK_FALSE(back->session.right_button);
-                CHECK_FALSE(app::rule_option_on(back->session, "fix.ui.right_button_after_load"));
+                CHECK(app::rule_option_on(back->session, "fix.ui.right_button_after_load") ==
+                      std::string_view{name}.starts_with("SAVE3."));
                 CHECK(dynamic_cast<const ui::TacticalScreen&>(*back->stack.top()).run()->right_button);
                 auto saved = save::read_remake_save_file(folder / name);
                 REQUIRE(saved);

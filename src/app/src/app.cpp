@@ -960,6 +960,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             OPENMOO2_LOG_INFO("app", "{}: original save imported into the Remake format with the 1.31 rules",
                               options.load);
         }
+        // What the Remake always did goes on in it too; a game of the Remake has been read that way already (#1030).
+        if (save_read->sidecar->mode != save::SidecarMode::modern) {
+            save_read->sidecar->options =
+                sim::read_saved_options(sim::rule_option_registry(), save_read->sidecar->options);
+        }
         save_read->sidecar->mode = save::SidecarMode::modern;
     }
     OPENMOO2_LOG_DEBUG("app", "{}: {} save read, imported={}, sidecar={}, mode={}",

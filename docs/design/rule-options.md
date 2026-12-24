@@ -180,8 +180,10 @@ original's way. Those have `remake_always` in the registry, 14 today: `fix.colon
 - one of the 14 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
   newest id it has tells which switches its program knew (the table of the remembered choice), and one of those that is missing
   was left out on purpose;
-- the options in a recording (#300) and an own choice in the settings file follow the same rule. The preset "None" of a new game
-  switches all of them off, as chosen;
+- the options in a recording (#300) and an own choice in the settings file follow the same rule;
+- an original save taken over into the Remake (#203) has them on, and the Rules window that opens then shows them so;
+- the preset "None" of a new game or in that window switches all of them off, as chosen. `"preset": "none"` of a campaign leaves
+  them on: its author means the rules of the original, and nobody is asked before it starts;
 - Classic is not concerned: there the original's way was always right.
 
 Not of this kind: `fix.economy.job_memory` (without it the Remake always remembered the values within a turn, as the original;
