@@ -56,6 +56,7 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.fix_generator_quirks = on("fix.galaxy.generator_quirks");
     o.fix_advanced_start_lists = on("fix.newgame.advanced_start_lists");
     o.fix_lone_wormhole = on("fix.galaxy.lone_wormhole");
+    o.fix_nebula_mark = on("fix.galaxy.nebula_mark");
     return o;
 }
 
@@ -490,7 +491,8 @@ public:
         block_lanes(R.lane_block_radius);
         // Which stars lie in a nebula.
         for (int s = star_total_ - 1; s >= 0; --s) {
-            sset(s, S_IN_NEBULA, in_nebula(x(s), y(s)) ? 1 : 0);
+            const bool inside = cfg_.options.fix_nebula_mark ? looks_inside(x(s), y(s)) : in_nebula(x(s), y(s));
+            sset(s, S_IN_NEBULA, inside ? 1 : 0);
         }
         settle_colony_stars();
         // Home star owner marks.
@@ -1255,6 +1257,43 @@ private:
         }
         return false;
     }
+
+    // fix.galaxy.nebula_mark: does a star at this place look as if it lay in a nebula? The star's picture hides the
+    // point itself, the player sees what is around it: at least half of the cells within 7 cells (21 units) must be
+    // cloud (above 5) in the picture of a nebula. Measured against the pictures of all kinds:
+    // docs/design/rule-options.md. Unlike in_nebula(), the cells are read from where the picture really starts.
+    bool looks_inside(int xv, int yv) const {
+        constexpr int kRadius = 7;
+        constexpr std::size_t kPictureStart = 0x14;
+        int cells = 0;
+        int coloured = 0;
+        for (int dv = -kRadius; dv <= kRadius; ++dv) {
+            for (int du = -kRadius; du <= kRadius; ++du) {
+                if (du * du + dv * dv > kRadius * kRadius) {
+                    continue;
+                }
+                ++cells;
+                const bool cloud = std::ranges::any_of(nebulae_, [&](const Nebula& n) {
+                    const auto& pic = in_.nebula_masks.at(n.kind);
+                    if (pic.size() < 4) {
+                        return false;
+                    }
+                    const int u = floor_div(xv - n.x, 3) + du;
+                    const int v = floor_div(yv - n.y, 3) + dv;
+                    const int w = pic[0] | (pic[1] << 8);
+                    const int h = pic[2] | (pic[3] << 8);
+                    if (u < 0 || v < 0 || u >= w || v >= h) {
+                        return false;
+                    }
+                    const std::size_t k = kPictureStart + uz(v * w + u);
+                    return k < pic.size() && pic[k] > 5;
+                });
+                coloured += cloud ? 1 : 0;
+            }
+        }
+        return coloured * 2 >= cells;
+    }
+    static int floor_div(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
     // A black hole that touches a nebula becomes an ordinary star with one body.
     void fix_black_holes() {

@@ -332,7 +332,7 @@ Reports from fan patch lists, each checked in the original 1.31. "Played" = the 
 | Italian: crash when texts are loaded | the program accepts only its own version of the string table (`setup.md`); no fixed text load found is too long | open | - |
 | system window freezes, leaders without ships, scrolling many ships, council ruling refused, random crash with sounds | not seen in the tries of `local/ops/tasks/654/result.md` | open | - |
 | wormhole to the guarded star | a wormhole without a partner gets partner 0 = that star, one way (0x8D896) | verified (a save of the original; 1 of 55 galaxies) | `fix.galaxy.lone_wormhole` (built, #880) |
-| star beside a nebula counts as inside, or the reverse | the picture is read 4 bytes too early (0xEB9C8), so the test looks 12 units left of the star | verified (45 galaxies of the original: 14 marked stars on dark pixels, 16 unmarked on bright ones) | `fix.galaxy.nebula_mark` |
+| star beside a nebula counts as inside, or the reverse | the picture is read 4 bytes too early (0xEB9C8), so the test looks 12 units left of the star | verified (45 galaxies of the original: 14 marked stars on dark pixels, 16 unmarked on bright ones) | `fix.galaxy.nebula_mark` (built, #881) |
 | no planet near the home world | the promise is made before the guarded star changes places and before the steps of later homes | verified (one new game: only the guarded star is near); none at all: model only | `fix.galaxy.neighbour_promise` |
 | home worlds moved on very full maps | with 250 bodies the table is packed (0x8BC39) and the home colony keeps its old planet number | static; refuted for 1.31, no map gets there (at most 173 in 814 model galaxies) | - |
 

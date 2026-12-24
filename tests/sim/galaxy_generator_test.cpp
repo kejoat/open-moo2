@@ -646,6 +646,50 @@ TEST_CASE("galaxy fixes: no wormhole without a partner (#880)", "[galaxy][fixes]
     CHECK(before > 0);
 }
 
+TEST_CASE("galaxy fixes: a star lies in a nebula where the cloud is (#881)", "[galaxy][fixes]") {
+    const auto rules = classic_rules();
+    auto in = synthetic_inputs();
+    // Pictures of 40 x 40 cells that begin at byte 20: the right half is cloud.
+    for (auto& m : in.nebula_masks) {
+        m.assign(20 + 40 * 40, 0);
+        m[0] = m[2] = 40;
+        for (std::size_t k = 0; k < 40 * 40; ++k) {
+            m[20 + k] = k % 40 >= 20 ? 40 : 3;
+        }
+    }
+    CHECK(sim::galaxy_options_from({"fix.galaxy.nebula_mark"}).fix_nebula_mark);
+    int in_cloud = 0, beside = 0, wrong_before = 0;
+    for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+        auto s = settings(seed, 3, 4);
+        const auto off = sim::generate_galaxy(rules, in, s);
+        s.options.fix_nebula_mark = true;
+        CHECK(s.options.any());
+        const auto on = sim::generate_galaxy(rules, in, s);
+        REQUIRE(off.has_value());
+        REQUIRE(on.has_value());
+        CHECK(same_but(*off, *on, [](sim::GeneratedStar& star) { star.in_nebula = 0; }));
+        for (std::size_t i = 0; i < on->stars.size(); ++i) {
+            const auto& star = on->stars[i];
+            // Clear places only: at least 8 cells away from the edges of the cloud (60 to 120 units, 0 to 120 units).
+            bool middle = false, away = true;
+            for (const auto& n : on->nebulae) {
+                const int dx = star.x - n.x, dy = star.y - n.y;
+                middle = middle || (dx >= 84 && dx <= 96 && dy >= 24 && dy <= 96);
+                away = away && (dx < 36 || dx > 144 || dy < -24 || dy > 144);
+            }
+            if (middle || away) {
+                CHECK(star.in_nebula == (middle ? 1 : 0));
+                in_cloud += middle ? 1 : 0;
+                beside += away ? 1 : 0;
+            }
+            wrong_before += off->stars[i].in_nebula != star.in_nebula ? 1 : 0;
+        }
+    }
+    CHECK(in_cloud > 0);
+    CHECK(beside > 0);
+    CHECK(wrong_before > 0);
+}
+
 TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map", "[galaxy][options]") {
     const auto rules = classic_rules();
     const auto in = synthetic_inputs();

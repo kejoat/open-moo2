@@ -40,7 +40,7 @@ constexpr int kShHull = 0x10, kShKind = 0x11, kShShield = 0x12, kShDrive = 0x13,
               kShLeader = 0x74, kShDamagedSpecials = 0x76, kShArmourDamage = 0x7B, kShStructureDamage = 0x7D;
 // colony, star and player fields
 constexpr int kCoOwner = 0, kCoPlanet = 2, kCoPopulation = 0xA, kCoBuildings = 0x136;
-constexpr int kStX = 0xF, kStY = 0x11, kStNet = 0x3F;
+constexpr int kStX = 0xF, kStY = 0x11, kStNet = 0x3F, kStNebula = 0x6F;
 constexpr int kPlTech = 0x117;
 // combat record fields the set-up writes besides combat.hpp's
 constexpr int kCampaignShip = 0x1E, kFacing = 0x23, kPicture = 0xC4, kSlotWorking = 0xB8, kWeaponHp = 0xCE,
@@ -124,6 +124,11 @@ private:
     void load_home_ship(int row);
     void load_home();
     void take_tables();
+    // The battle's star lies in a nebula: by the pictures as 1.31 asks (its star marks say the same), or by the mark.
+    [[nodiscard]] bool star_in_nebula() const {
+        return env_.nebula_by_star_mark ? t_.stars.u8(f_.star, kStNebula) != 0
+                                        : env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY));
+    }
     [[nodiscard]] int hull_order(int a, int b) const;
     void ordnance_values();
     [[nodiscard]] int apply_net();
@@ -1056,7 +1061,7 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     cs_.defender_player = t_.colonies.i8(rec[1], kCoOwner);
     // The original keeps the nebula word and the fighters' weapons of the last tactical battle here; this is the same
     // when that battle was fought at this star.
-    cs_.nebula = env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
+    cs_.nebula = star_in_nebula() ? 1 : 0;
     for (const int side : {cs_.attacker_player, cs_.defender_player}) {
         if (side >= 0 && !layout_of(t_.players).from_guardian(side)) {
             const int place = layout_of(t_.players).side_place(side);
@@ -1163,7 +1168,7 @@ void Setup::run() {
     }
     OPENMOO2_LOG_DEBUG("sim", "battle set-up: star {}, colony {}, attacker {}, defender {}", f_.star, cs_.colony_slot,
                        cs_.attacker_player, cs_.defender_player);
-    cs_.nebula = !home && env_.in_nebula(t_.stars.i16(f_.star, kStX), t_.stars.i16(f_.star, kStY)) ? 1 : 0;
+    cs_.nebula = !home && star_in_nebula() ? 1 : 0;
     const auto by_hull = [this](int a, int b) { return hull_order(a, b); };
     std::vector<int>& fa = out_.attackers;
     fa = f_.fa;

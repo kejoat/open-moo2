@@ -284,6 +284,15 @@ TEST_CASE("a battle at a colony names the planet and the orbital base from the g
     CHECK(record_name(bare, 0).empty());
 }
 
+TEST_CASE("a battle lies in a nebula by the pictures, with the repair by the mark of its star (#881)",
+          "[sim][tactical]") {
+    TacticalCampaignEnv hooks;
+    hooks.in_nebula = [](int, int) { return true; };  // the pictures say yes, the star has no mark
+    CHECK(colony_battle(hooks).state.combat.nebula == 1);
+    hooks.nebula_by_star_mark = true;
+    CHECK(colony_battle(hooks).state.combat.nebula == 0);
+}
+
 TEST_CASE("screen texts outside the lists are empty", "[sim][tactical]") {
     const std::vector<std::string> planets{"a"};
     const std::vector<std::string> bases{"x", "y", "z"};

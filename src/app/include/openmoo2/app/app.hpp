@@ -461,9 +461,11 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session);
 
 // The nebula pictures the movement step needs (the cells of STARBG.LBX entry 9 + 4 * kind of every nebula of the
-// state's galaxy; not in a save), read from the player's data. Errors name the entry.
+// state's galaxy; not in a save), read from the player's data. Errors name the entry. 1.31 reads the cells 4 bytes too
+// early, so ships are slowed down 4 cells beside the cloud; `true_place` (fix.galaxy.nebula_mark) reads them where the
+// picture starts.
 [[nodiscard]] Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(
-    content::DataFiles& files, const sim::GameState& galaxy);
+    content::DataFiles& files, const sim::GameState& galaxy, bool true_place = false);
 
 // The sidecar the program writes next to a save of this session: program version, the game's mode, the rule set of
 // `session.rules` and (kept from the loaded sidecar) the overlays and options. save_sha256 is set when writing.
