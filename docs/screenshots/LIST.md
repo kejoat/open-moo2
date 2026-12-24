@@ -82,3 +82,8 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q74-1.webp | The window of a new game: a: question mark and "? Players", for question Q74 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q74-2.webp | The window of a new game: b: question mark and the limits, for question Q74 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q74-3.webp | The window of a new game: c: no number in the picture, for question Q74 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q75-1.webp | The closest view, all in one picture: before, a / b, c, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q75-2.webp | One zoom in six moments: as it was, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q75-3.webp | One zoom in six moments: a: light, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q75-4.webp | One zoom in six moments: b: middle, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q75-5.webp | One zoom in six moments: c: strong, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

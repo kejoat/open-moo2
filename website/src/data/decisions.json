@@ -2,6 +2,32 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q75",
+			"when": "later",
+			"issue": 905,
+			"title": "Seamless zoom: how strongly do the stars grow when you come closer?",
+			"asked": "2026-12-24",
+			"about": "You wanted everything on the map to grow with the zoom, not only the space between. It does now: stars, black holes, nebulae, fleets, monsters and lines. What you saw was right: a nebula stood still for a moment and then jumped; that is repaired, too. In every choice the nebulae grow with the distances, names and numbers stay sharp, and the whole galaxy looks as before. Best tried in the game (from the next version on): F10, Controls, 'map zooms without steps', then the wheel.",
+			"pictures": [
+				{ "title": "The closest view, all in one picture", "note": "Above: as it was, and light. Below: middle and strong.", "images": [
+					{ "file": "q75-1.webp", "label": "before, a / b, c", "alt": "The same stars and nebula in the closest view with four strengths of growth", "width": 968, "height": 768 }
+				] },
+				{ "title": "One zoom in six moments", "note": "From the whole galaxy to the closest view, the pointer on the red star in the nebula.", "images": [
+					{ "file": "q75-2.webp", "label": "as it was", "alt": "Six moments of a zoom, the stars keep their size", "width": 1452, "height": 768 },
+					{ "file": "q75-3.webp", "label": "a: light", "alt": "Six moments, stars grow a little", "width": 1452, "height": 768 },
+					{ "file": "q75-4.webp", "label": "b: middle", "alt": "Six moments, stars grow clearly", "width": 1452, "height": 768 },
+					{ "file": "q75-5.webp", "label": "c: strong", "alt": "Six moments, stars become large", "width": 1452, "height": 768 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Light", "means": "The stars grow all the way, but one has to look for it (1.3 times the original's largest pictures)." },
+				{ "key": "b", "name": "Middle", "means": "Clearly coming closer, and the distances still grow faster than the stars, so nothing covers its neighbour (1.8 times). This is built." },
+				{ "key": "c", "name": "Strong", "means": "The stars are the main thing (2.5 times). In a small galaxy, neighbours, ships and names come close to touching." }
+			],
+			"recommend": "b",
+			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
+		},
+		{
 			"id": "Q74",
 			"when": "later",
 			"issue": 705,
