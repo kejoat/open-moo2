@@ -185,7 +185,7 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     Limits limits = limits_;
     limits.instructions = std::min(limits.instructions, limits_.instructions_per_turn - used);
     limits.print_lines = std::min(limits.print_lines, limits_.print_lines_per_turn - printed_);
-    if (limits.instructions == 0) {
+    if (limits_.instructions_per_turn - used < kLeastInstructions) {
         stop(Fault::instructions, event,
              std::format("more than {} instructions in one turn", limits_.instructions_per_turn), "");
         return;
