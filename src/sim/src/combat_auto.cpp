@@ -320,28 +320,28 @@ int Combat::colony_hit_points() {
 
 // The extra star's defence from the rule tables: ships by hull class and the fortress.
 void Combat::q_load_home(const std::array<int, 9>& ships) {
-    constexpr int kSide = 8;
+    const int side = layout_of(s_.players).code(SpecialOwner::invaders);
     constexpr int kFortress = 8;  // hull class of the fortress record
-    const int arm = s16(rule_at(r_.armour_bonus.data(), r_.armour_bonus.size(), hooks.best_armour(kSide)));
+    const int arm = s16(rule_at(r_.armour_bonus.data(), r_.armour_bonus.size(), hooks.best_armour(side)));
     const auto load = [&](int hull) {
         RecordTable& Q = s_.q;
         const auto& h = r_.hull[static_cast<std::size_t>(hull)];
         const bool fortress = hull == kFortress;
         const int slot = s16(s_.count);
-        Q.w8(slot, qf::owner, kSide);
+        Q.w8(slot, qf::owner, side);
         Q.w8(slot, qf::hull_class, hull);
         Q.w16(slot, qf::ship, -1);
         Q.w16(slot, qf::aux, -1);
         Q.w8(slot, qf::state, 0);
         Q.w16(slot, qf::leader, fortress ? 0 : -1);  // the fortress keeps the cleared word
-        Q.w16(slot, qf::shield, fortress ? 7 : hooks.best_shield(kSide));
-        Q.w16(slot, qf::missile_weapon, hooks.best_missile(kSide));
-        Q.w16(slot, qf::beam_weapon, hooks.best_beam(kSide));
-        Q.w16(slot, qf::bomb_weapon, fortress ? 0 : hooks.best_bomb(kSide));
-        Q.w16(slot, qf::special_weapon, fortress ? 0 : hooks.hull_special(kSide, hull));
+        Q.w16(slot, qf::shield, fortress ? 7 : hooks.best_shield(side));
+        Q.w16(slot, qf::missile_weapon, hooks.best_missile(side));
+        Q.w16(slot, qf::beam_weapon, hooks.best_beam(side));
+        Q.w16(slot, qf::bomb_weapon, fortress ? 0 : hooks.best_bomb(side));
+        Q.w16(slot, qf::special_weapon, fortress ? 0 : hooks.hull_special(side, hull));
         Q.w16(slot, qf::missile_defence, 0);
         Q.w16(slot, qf::beam_defence, s16(h[4] + (fortress ? 45 : 95)));
-        Q.w16(slot, qf::beam_attack, s16(hooks.best_beam_attack(kSide) + 45));
+        Q.w16(slot, qf::beam_attack, s16(hooks.best_beam_attack(side) + 45));
         Q.w16(slot, qf::beam_bonus, 105);
         Q.w16(slot, qf::missile_bonus, 0);
         Q.w16(slot, qf::hit_points, s16(tdiv(static_cast<std::int64_t>(arm + 100) * h[5], 100)));

@@ -417,8 +417,9 @@ void Setup::load_ship(int ship, int i) {
 void Setup::load_colony(int colony, bool with_base) {
     RecordTable& S = R();
     if (colony < 0) {
-        S.w8(0, sf::owner, 8);
-        S.w8(0, sf::original_owner, 8);
+        const int nobody = layout_of(t_.players).code(SpecialOwner::invaders);
+        S.w8(0, sf::owner, nobody);
+        S.w8(0, sf::original_owner, nobody);
         // No colony: the planet slot is out of the battle.
         S.w16(0, kCampaignShip, -1);
         S.w8(0, sf::removed, 5);
@@ -744,8 +745,8 @@ void Setup::load_home_ship(int row) {
     const auto r = static_cast<std::size_t>(row);
     const bool fortress = row == 5;
     const auto& values = c_.setup->home_ship[r];
-    S.w8(i, sf::owner, 8);
-    S.w8(i, sf::original_owner, 8);
+    S.w8(i, sf::owner, cs_.defender_player);  // the invaders
+    S.w8(i, sf::original_owner, cs_.defender_player);
     S.w16(i, kCampaignShip, -1);
     S.w8(i, sf::hull_class, fortress ? 4 : row);
     S.w16(i, kPicture, row);
@@ -806,8 +807,8 @@ void Setup::load_home() {
     S.w16(0, kCampaignShip, -1);
     S.w16(0, sf::leader, -1);
     S.w8(0, sf::hull_class, 5);
-    S.w8(0, sf::owner, 8);
-    S.w8(0, sf::original_owner, 8);
+    S.w8(0, sf::owner, cs_.defender_player);
+    S.w8(0, sf::original_owner, cs_.defender_player);
     S.w8(0, sf::computer, 5);
     S.w8(0, sf::armour_type, 6);
     internal_space(0);
