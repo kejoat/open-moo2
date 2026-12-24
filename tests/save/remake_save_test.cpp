@@ -185,6 +185,31 @@ TEST_CASE("remake save: what the Remake always did stays on in a game that does 
     CHECK(remake_settings_sidecar(*back).options == always);
 }
 
+TEST_CASE("remake save: a game begun with the old switch lets a foreign outpost be settled again (#1062)",
+          "[save][remake][rules]") {
+    const auto registry = sim::rule_option_registry();
+    const auto after_loading = [](const std::vector<std::string>& in_the_file) {
+        RemakeSave game = imported();
+        game.meta.options = in_the_file;
+        const auto back = parse_remake_save(serialized(game), "before.omsave");
+        REQUIRE(back.has_value());
+        return remake_settings_sidecar(*back).options;
+    };
+    const auto on = [](const std::vector<std::string>& options, std::string_view id) {
+        return std::ranges::find(options, id) != options.end();
+    };
+    // As batch 138 wrote a game with the recommended rules: the ids alone, nothing about what is off.
+    const auto usual = after_loading(preset_options(registry, sim::RuleMode::remake, sim::RulePreset::recommended));
+    CHECK(on(usual, "fix.colony.base_needs_place"));
+    CHECK_FALSE(on(usual, "fix.colony.foreign_outpost_safe"));
+    // A game begun with nothing in which the player had ticked the old switch keeps the rule.
+    const auto by_hand = after_loading({"fix.colony.base_needs_place"});
+    CHECK(on(by_hand, "fix.colony.foreign_outpost_safe"));
+    // Saved and loaded once more, both stay as they are.
+    CHECK(on(after_loading(sim::saved_options(registry, by_hand)), "fix.colony.foreign_outpost_safe"));
+    CHECK_FALSE(on(after_loading(sim::saved_options(registry, usual)), "fix.colony.foreign_outpost_safe"));
+}
+
 TEST_CASE("remake save: the invaders' tables travel in the GAME section and the settings sidecar (#223)",
           "[save][remake]") {
     const SaveFile s = original_save();

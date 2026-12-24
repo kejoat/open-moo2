@@ -248,3 +248,42 @@ TEST_CASE("remembered rules: a running game keeps what the Remake always did (#1
         CHECK(holds(recommended, id));
     }
 }
+
+TEST_CASE("remembered rules: a part of a switch that is off now stays only for who ticked it himself (#1062)",
+          "[sim][rules]") {
+    constexpr std::string_view kPart = "fix.colony.foreign_outpost_safe";
+    const auto registry = rule_option_registry();
+    // Games begun before, with a preset or a preset with a few taken away: the part goes off, all else stays.
+    Ids batch137 = kList135;
+    batch137.insert(batch137.end(), kSince135.begin(), kSince135.end());
+    REQUIRE(holds(batch137, "fix.colony.base_needs_place"));
+    const Ids today = preset_options(registry, RuleMode::remake, RulePreset::recommended);
+    REQUIRE(holds(today, "fix.colony.base_needs_place"));
+    for (const Ids& game :
+         {batch137, today, without(today, {"fix.ui.score_icons", "fix.fleets.settlers_together"}),
+          without(preset_options(registry, RuleMode::classic, RulePreset::all), {std::string{kPart}})}) {
+        CAPTURE(game.size());
+        const Ids now = read_saved_options(registry, game);
+        CHECK_FALSE(holds(now, kPart));
+        CHECK(holds(now, "fix.colony.base_needs_place"));
+    }
+    // Begun with "None" and ticked by hand: that player wanted it.
+    const Ids ticked{"fix.colony.base_needs_place", "fix.ui.lone_repeat", "opt.galaxy.wide"};
+    CHECK(holds(read_saved_options(registry, ticked), kPart));
+    CHECK(holds(read_remembered(registry, RuleMode::remake, ticked).enabled, kPart));
+    // The old switch alone brings it back, no other one.
+    CHECK_FALSE(holds(read_saved_options(registry, {"fix.ui.lone_repeat"}), kPart));
+    CHECK_FALSE(holds(read_saved_options(registry, {}), kPart));
+    // From now on a save and an own choice say it, on and off, whatever else they hold.
+    for (const Ids& chosen :
+         {Ids{"fix.colony.base_needs_place"}, Ids{"fix.colony.base_needs_place", std::string{kPart}}, today}) {
+        CAPTURE(chosen.size(), holds(chosen, kPart));
+        CHECK(holds(read_saved_options(registry, saved_options(registry, chosen)), kPart) == holds(chosen, kPart));
+        for (const RuleMode mode : {RuleMode::classic, RuleMode::remake}) {
+            const Ids kept = remembered_form(registry, mode, chosen);
+            CHECK(holds(read_remembered(registry, mode, kept).enabled, kPart) == holds(chosen, kPart));
+        }
+    }
+    CHECK(holds(saved_options(registry, {"fix.colony.base_needs_place"}), "-fix.colony.foreign_outpost_safe"));
+    CHECK_FALSE(holds(saved_options(registry, today), "-fix.colony.foreign_outpost_safe"));  // nothing to say
+}

@@ -71,9 +71,11 @@ struct TurnSmallRules {
     // that finds no place does not hold up the others (#767).
     bool fix_settlers_together = false;
     // fix.colony.base_needs_place: a settlement base needs a planet that is free for it, a base without one is
-    // reported, one given up gives back one (#768, #769, #770), and no colony is founded on another empire's outpost
-    // (#897).
+    // reported, one given up gives back one (#768, #769, #770).
     bool fix_base_needs_place = false;
+    // fix.colony.foreign_outpost_safe: neither a base nor a colony ship settles on another empire's outpost (#897,
+    // #1062).
+    bool fix_foreign_outpost_safe = false;
     // fix.colony.settler_job_check: colonists sent as farmers need fields where they go, not where they
     // leave (#771).
     bool fix_settler_job_check = false;

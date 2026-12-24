@@ -206,8 +206,9 @@ voice_volume = 100
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.colony_worth_flags: AI rates colonies with its own traits
-#  * fix.colony.base_needs_place: Settling only on a free planet
+#  * fix.colony.base_needs_place: Settlement base only with a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
+#  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost
 #  - fix.colony.garrison_limit: Trained troops stay in a full colony
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
 #  * fix.colony.settler_job_check: Farmers sent by the fields of their new home

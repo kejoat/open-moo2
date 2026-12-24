@@ -75,6 +75,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     const std::vector<std::string> implemented_fixes{"fix.ai.colony_worth_flags",
                                                      "fix.colony.base_needs_place",
                                                      "fix.colony.bought_item_locked",
+                                                     "fix.colony.foreign_outpost_safe",
                                                      "fix.colony.garrison_limit",
                                                      "fix.colony.repeat_cancel_after_purchase",
                                                      "fix.colony.settler_job_check",
@@ -158,6 +159,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Held back: with this fix the computer players ended with fewer colonies (#773). In no "Recommended", but
     // selectable.
     std::erase(remake_recommended, "fix.colony.garrison_limit");
+    // So is this one: it changes the game, the owner wants it off (#1062). Classic "Recommended" does not have it
+    // either.
+    std::erase(remake_recommended, "fix.colony.foreign_outpost_safe");
+    CHECK(held_back("fix.colony.foreign_outpost_safe"));
+    CHECK_FALSE(find_rule_option(reg, "fix.colony.foreign_outpost_safe")->recommended);
     CHECK(held_back("fix.colony.garrison_limit"));
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");

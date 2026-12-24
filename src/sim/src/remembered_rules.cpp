@@ -63,6 +63,15 @@ constexpr std::array<OldStep, 16> kOldSteps{{
 }};
 constexpr std::string_view kOldHeldBack = "fix.colony.garrison_limit";  // never in the Remake's "Recommended"
 
+// A part of a switch that became a switch of its own and is off now. Whoever had ticked the old one himself keeps the
+// part.
+struct SplitOff {
+    std::string_view id{};
+    std::string_view from{};
+};
+constexpr std::array<SplitOff, 1> kSplitOff{
+    {{"fix.colony.foreign_outpost_safe", "fix.colony.base_needs_place"}}};  // #1062
+
 // Calls `use` for every id of a line of the table.
 template <class Use>
 void each_id(std::string_view line, Use use) {
@@ -152,6 +161,32 @@ bool in_table(std::string_view id) {
     return found;
 }
 
+// Did the player begin with nothing and tick the switches of this list himself? Every preset but "None" has the quiet
+// repairs of the table, and one that lost a few of them still has most; a list without half of them began empty.
+bool ticked_by_hand(const std::vector<std::string>& on) {
+    std::size_t quiet = 0;
+    std::size_t taken = 0;
+    for (const OldStep& step : kOldSteps) {
+        each_id(step.classic, [&](std::string_view id) {
+            ++quiet;
+            taken += has(on, id) ? 1U : 0U;
+        });
+    }
+    return 2 * taken < quiet;
+}
+
+// The split-off parts that a list with these switches would get back, because it does not say that they are off.
+std::vector<std::string> unsaid_parts(std::span<const RuleOptionDef> registry, const std::vector<std::string>& on) {
+    std::vector<std::string> out;
+    for (const SplitOff& part : kSplitOff) {
+        if (find_rule_option(registry, part.id) != nullptr && has(on, part.from) && !has(on, part.id) &&
+            ticked_by_hand(on)) {
+            out.emplace_back(part.id);
+        }
+    }
+    return out;
+}
+
 // The entries of a list: what it switches on, and what it knows and leaves out.
 struct Entries {
     std::vector<std::string> on{};
@@ -184,6 +219,18 @@ bool add_always(std::span<const RuleOptionDef> registry, Entries& list) {
     return list.on.size() != before;
 }
 
+// The same for the parts of a switch that the player had ticked himself.
+bool add_split_off(std::span<const RuleOptionDef> registry, Entries& list) {
+    bool added = false;
+    for (std::string& id : unsaid_parts(registry, list.on)) {
+        if (!has(list.known, id)) {
+            list.on.push_back(std::move(id));
+            added = true;
+        }
+    }
+    return added;
+}
+
 }  // namespace
 
 std::vector<std::string> remembered_form(std::span<const RuleOptionDef> registry, RuleMode mode,
@@ -197,6 +244,9 @@ std::vector<std::string> remembered_form(std::span<const RuleOptionDef> registry
         if (!has(enabled, id)) {
             out.push_back(kLeftOut + id);
         }
+    }
+    for (const std::string& id : unsaid_parts(registry, enabled)) {
+        out.push_back(kLeftOut + id);
     }
     std::ranges::sort(out);
     return out;
@@ -213,6 +263,7 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
     // An own choice. A list that knows none of the old ids does not tell when it was written: none of them is new then.
     Entries list = entries_of(remembered);
     const bool undated = list.known.empty();
+    (void)add_split_off(registry, list);  // first: it looks at what the player ticked
     if (mode == RuleMode::remake) {
         (void)add_always(registry, list);
     }
@@ -235,6 +286,9 @@ std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
             out.push_back(kLeftOut + std::string{d.id});
         }
     }
+    for (const std::string& id : unsaid_parts(registry, enabled)) {
+        out.push_back(kLeftOut + id);
+    }
     return out;
 }
 
@@ -242,9 +296,10 @@ std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> regis
                                             const std::vector<std::string>& saved) {
     Entries list = entries_of(saved);
     const std::size_t named = list.on.size();
-    if (add_always(registry, list)) {
+    const bool parts = add_split_off(registry, list);  // before the others: it looks at what the player ticked
+    if (add_always(registry, list) || parts) {
         std::ranges::sort(list.on);
-        OPENMOO2_LOG_INFO("sim", "rules of the save: {} switches it does not know are on, as the Remake always did",
+        OPENMOO2_LOG_INFO("sim", "rules of the save: {} switches it does not know are on, as the game had it",
                           list.on.size() - named);
     }
     return std::move(list.on);

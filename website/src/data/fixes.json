@@ -1218,25 +1218,25 @@
 			"state": "switch",
 			"group": "colonies",
 			"title": {
-				"en": "Settling only on a free planet",
-				"de": "Siedeln nur auf freien Planeten"
+				"en": "Settlement base only with a free planet",
+				"de": "Siedlungsbasis nur mit freiem Planeten"
 			},
 			"sees": {
-				"en": "You build a base to settle another planet of the same star, and when it is finished it is scrapped for half the price. Or two bases are finished, you found one colony, and the other base is gone without a word. Or you give up one base and lose all of them. And a base or a colony ship lands on a planet with an outpost of another empire: the outpost is yours, without a fight or a word.",
-				"de": "Du baust eine Basis, um einen anderen Planeten desselben Sterns zu besiedeln, und wenn sie fertig ist, wird sie für den halben Preis verschrottet. Oder zwei Basen sind fertig, du gründest eine Kolonie, und die andere Basis ist ohne ein Wort weg. Oder du gibst eine Basis auf und verlierst alle. Und eine Basis oder ein Kolonieschiff landet auf einem Planeten mit einem Außenposten eines anderen Reichs: Er gehört dir, ohne Kampf und ohne ein Wort."
+				"en": "You build a base to settle another planet of the same star, and when it is finished it is scrapped for half the price. Or two bases are finished, you found one colony, and the other base is gone without a word. Or you give up one base and lose all of them.",
+				"de": "Du baust eine Basis, um einen anderen Planeten desselben Sterns zu besiedeln, und wenn sie fertig ist, wird sie für den halben Preis verschrottet. Oder zwei Basen sind fertig, du gründest eine Kolonie, und die andere Basis ist ohne ein Wort weg. Oder du gibst eine Basis auf und verlierst alle."
 			},
 			"when": {
-				"en": "At a star where only an outpost of another empire is left, or where several of your colonies build such bases for fewer free planets. Outposts of others stand beside you mostly in games of several people, because the computer players build none.",
-				"de": "An einem Stern, an dem nur noch ein Außenposten eines anderen Reichs übrig ist, oder wo mehrere deiner Kolonien solche Basen für weniger freie Planeten bauen. Fremde Außenposten hat man vor allem in Spielen mit mehreren Mitspielern neben sich, denn die Computergegner bauen keine."
+				"en": "At a star where only an outpost of another empire is left, or where several of your colonies build such bases for fewer free planets.",
+				"de": "An einem Stern, an dem nur noch ein Außenposten eines anderen Reichs übrig ist, oder wo mehrere deiner Kolonien solche Basen für weniger freie Planeten bauen."
 			},
 			"right": {
-				"en": "The base can be ordered as often as there are planets for it, what is scrapped is told, and one YES gives up one base: the question names the price of one. An outpost of another empire has to be conquered, not settled.",
-				"de": "Die Basis lässt sich so oft bestellen, wie es Planeten dafür gibt, Verschrottetes wird gemeldet, und ein JA gibt eine Basis auf: Die Frage nennt den Preis von einer. Einen Außenposten eines anderen Reichs muss man erobern, nicht besiedeln."
+				"en": "The base can be ordered as often as there are planets for it, what is scrapped is told, and one YES gives up one base: the question names the price of one.",
+				"de": "Die Basis lässt sich so oft bestellen, wie es Planeten dafür gibt, Verschrottetes wird gemeldet, und ein JA gibt eine Basis auf: Die Frage nennt den Preis von einer."
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Counts only free planets and your own outposts, less the bases your other colonies there have ordered; tells you about scrapped bases; every finished base asks for itself. The choice of the planet refuses an outpost of another empire.",
-				"de": "Zählt nur freie Planeten und eigene Außenposten, abzüglich der Basen, die deine anderen Kolonien dort bestellt haben; meldet verschrottete Basen; jede fertige Basis fragt für sich. Die Auswahl des Planeten lehnt einen fremden Außenposten ab."
+				"en": "Counts only free planets and your own outposts, less the bases your other colonies there have ordered; tells you about scrapped bases; every finished base asks for itself.",
+				"de": "Zählt nur freie Planeten und eigene Außenposten, abzüglich der Basen, die deine anderen Kolonien dort bestellt haben; meldet verschrottete Basen; jede fertige Basis fragt für sich."
 			},
 			"play": "only_then",
 			"default": {
@@ -1290,6 +1290,87 @@
 					"note": {
 						"en": "Covers landing on another empire's outpost as well; seen in the running original with the owner of an outpost set by hand.",
 						"de": "Gilt auch für das Landen auf einem fremden Außenposten; im laufenden Original gesehen, mit von Hand gesetztem Besitzer des Außenpostens."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1062,
+					"note": {
+						"en": "Landing on another empire's outpost is a switch of its own now, fix.colony.foreign_outpost_safe, and off. The name of this one is again what it was before.",
+						"de": "Das Landen auf einem fremden Außenposten ist jetzt ein eigener Schalter, fix.colony.foreign_outpost_safe, und aus. Dieser hier heißt wieder wie zuvor."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.colony.foreign_outpost_safe",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "No settling on a foreign outpost",
+				"de": "Kein Siedeln auf fremden Außenposten"
+			},
+			"sees": {
+				"en": "A base or a colony ship lands on a planet with an outpost of another empire: the outpost becomes a colony of the one who landed, without a fight or a word.",
+				"de": "Eine Basis oder ein Kolonieschiff landet auf einem Planeten mit einem Außenposten eines anderen Reichs: Er wird eine Kolonie dessen, der gelandet ist, ohne Kampf und ohne ein Wort."
+			},
+			"when": {
+				"en": "At a star where you may settle and another empire has an outpost. That happens mostly in games of several people, because the computer players build no outposts.",
+				"de": "An einem Stern, an dem du siedeln darfst und ein anderes Reich einen Außenposten hat. Das geschieht vor allem in Spielen mit mehreren Mitspielern, denn die Computergegner bauen keine Außenposten."
+			},
+			"right": {
+				"en": "An outpost of another empire should have to be conquered, not settled. But it is a rule the original has, and a player may count on it.",
+				"de": "Einen Außenposten eines anderen Reichs sollte man erobern müssen, nicht besiedeln. Aber es ist eine Regel, die das Original hat, und ein Spieler darf mit ihr rechnen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The choice of the planet refuses an outpost of another empire. Off in both modes, because it changes the game; it can be switched on before a new game.",
+				"de": "Die Auswahl des Planeten lehnt einen fremden Außenposten ab. In beiden Modi aus, weil es das Spiel ändert; vor einem neuen Spiel lässt es sich einschalten."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R133",
+				"note": {
+					"en": "The owner of the outpost was set by hand in a recorded game; a game of several people was not played.",
+					"de": "Der Besitzer des Außenpostens wurde in einem aufgezeichneten Spiel von Hand gesetzt; ein Spiel mit mehreren Mitspielern wurde nicht gespielt."
+				}
+			},
+			"issue": 897,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 897
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 897,
+					"note": {
+						"en": "As a part of fix.colony.base_needs_place.",
+						"de": "Als Teil von fix.colony.base_needs_place."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "default",
+					"issue": 1062,
+					"note": {
+						"en": "A switch of its own and off in both modes: the owner decided so, because it changes the game. Games already running lose the rule, unless the player had ticked the old switch himself.",
+						"de": "Ein eigener Schalter und in beiden Modi aus: Der Besitzer hat es so entschieden, weil es das Spiel ändert. Laufende Spiele verlieren die Regel, außer der Spieler hatte den alten Schalter selbst angehakt."
 					}
 				}
 			]

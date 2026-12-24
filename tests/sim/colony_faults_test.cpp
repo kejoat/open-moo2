@@ -18,6 +18,7 @@
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -282,9 +283,12 @@ TEST_CASE("faults: finished bases without a planet, and one given up (#769, #770
     }
 }
 
-TEST_CASE("faults: a base or colony ship on another empire's outpost (#897)", "[sim][faults]") {
+TEST_CASE("faults: a base or colony ship on another empire's outpost (#897, #1062)", "[sim][faults]") {
     const auto none = rules_with({});
-    const auto fixed = rules_with({"fix.colony.base_needs_place"});
+    const auto fixed = rules_with({"fix.colony.foreign_outpost_safe"});
+    // The Remake as it comes: the switch the refusal was a part of is on, this one is not.
+    const auto remake = rules_with(preset_options(rule_option_registry(), RuleMode::remake, RulePreset::recommended));
+    REQUIRE(remake->small.fix_base_needs_place);
     for (const bool ship : {false, true}) {
         for (const PlayerId owner : {kOther, kPlayer}) {
             CAPTURE(ship, owner);
@@ -306,6 +310,9 @@ TEST_CASE("faults: a base or colony ship on another empire's outpost (#897)", "[
             CHECK(land(classic, *none).ok());
             CHECK(classic.colonies.i8(1, 0) == kPlayer);
             CHECK(classic.colonies.u8(1, 6) == 0);
+            TurnState usual = s;
+            CHECK(land(usual, *remake).ok());
+            CHECK(usual.colonies.i8(1, 0) == kPlayer);
             const CommandResult r = land(s, *fixed);
             CHECK((r.refusal == CommandRefusal::bad_planet) == (owner == kOther));
             CHECK(s.colonies.i8(1, 0) == (owner == kOther ? kOther : kPlayer));

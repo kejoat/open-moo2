@@ -37,6 +37,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_bought_item_locked = on("fix.colony.bought_item_locked");
     rules.small.fix_settlers_together = on("fix.fleets.settlers_together");
     rules.small.fix_base_needs_place = on("fix.colony.base_needs_place");
+    rules.small.fix_foreign_outpost_safe = on("fix.colony.foreign_outpost_safe");
     rules.small.fix_settler_job_check = on("fix.colony.settler_job_check");
     rules.economy.fix_garrison_limit = on("fix.colony.garrison_limit");
     rules.small.fix_points_after_landing = on("fix.ui.points_after_landing");

@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 114> kRegistry{{
+constexpr std::array<RuleOptionDef, 115> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -28,17 +28,16 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "1.31: Die KI bewertet eine Kolonie mit den Nahrungs-, Wasser- und Schwerkraft-Merkmalen der Kolonisten "
      "statt den eigenen und wählt Abwehranlagen mit Kosten und Gefahrenmarke einer anderen Kolonie. Fix: eigene "
      "Merkmale, richtige Kolonie. Ändert das KI-Spiel."},
-    {"fix.colony.base_needs_place", F, true, true, "Settling only on a free planet", "Siedeln nur auf freien Planeten",
+    {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
+     "Siedlungsbasis nur mit freiem Planeten",
      "1.31: the base that settles a planet of the same star is offered although only another empire's outpost is left "
      "there, and is scrapped when it is finished. When the star is full, other finished bases vanish without a word, "
      "and giving up one gives up all. Fix: it needs a free planet or an own outpost, a message tells what is scrapped, "
-     "one YES gives up one base, and neither a base nor a colony ship may land on another empire's outpost and take it "
-     "over.",
+     "and one YES gives up one base.",
      "1.31: Die Basis, die einen Planeten desselben Sterns besiedelt, wird angeboten, obwohl dort nur noch ein fremder "
      "Außenposten ist, und nach dem Bau verschrottet. Ist der Stern voll, verschwinden andere fertige Basen ohne ein "
      "Wort, und wer eine aufgibt, verliert alle. Fix: Sie braucht einen freien Planeten oder eigenen Außenposten, eine "
-     "Meldung nennt das Verschrottete, ein JA gibt eine Basis auf, und weder Basis noch Kolonieschiff dürfen auf einem "
-     "fremden Außenposten landen und ihn übernehmen."},
+     "Meldung nennt das Verschrottete, und ein JA gibt eine Basis auf."},
     {"fix.colony.bought_item_locked", F, true, true, "Nothing goes before a bought item",
      "Nichts kommt vor einen gekauften Auftrag",
      "1.31: a line of the build queue picked up before the purchase stays picked, so the next item goes before the "
@@ -46,6 +45,14 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "1.31: Eine vor dem Kauf aufgenommene Zeile der Bauliste bleibt aufgenommen, der nächste Auftrag kommt daher vor "
      "den gekauften und bekommt die bezahlte Produktion. Fix: Der gekaufte Auftrag bleibt vorn.",
      true},
+    {"fix.colony.foreign_outpost_safe", F, false, true, "No settling on a foreign outpost",
+     "Kein Siedeln auf fremden Außenposten",
+     "1.31: a settlement base or a colony ship may be put on a planet with another empire's outpost; the outpost "
+     "becomes your colony, without a fight or a word. Fix: the choice of the planet refuses it, an outpost has to be "
+     "conquered. In no recommended set, because it changes the game.",
+     "1.31: Eine Siedlungsbasis oder ein Kolonieschiff darf auf einen Planeten mit einem fremden Außenposten gesetzt "
+     "werden; der Außenposten wird deine Kolonie, ohne Kampf und ohne ein Wort. Fix: Die Auswahl des Planeten lehnt "
+     "das ab, einen Außenposten muss man erobern. In keiner empfohlenen Auswahl, weil es das Spiel ändert."},
     {"fix.colony.garrison_limit", F, false, true, "Trained troops stay in a full colony",
      "Ausgebildete Truppen bleiben in vollen Kolonien",
      "1.31: a colony with many people trains a ground unit every five turns and disbands it in the next turn, because "
@@ -773,8 +780,9 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 1> kHeldBack{
-    "fix.colony.garrison_limit",  // the computer players ended with fewer colonies in our test games (#773)
+constexpr std::array<std::string_view, 2> kHeldBack{
+    "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
+    "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
 };
 
 // The ids a preset switches on, sorted.
