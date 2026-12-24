@@ -26,6 +26,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.design.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
     rules.design.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
     rules.research.fix_ai_quirks = on("fix.research.ai_quirks");
+    rules.research.keep_surplus = on("opt.research.keep_surplus");
     rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
     apply_rule_fixes(rules.combat, enabled);
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");

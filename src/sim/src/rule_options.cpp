@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 114> kRegistry{{
+constexpr std::array<RuleOptionDef, 115> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -753,6 +753,12 @@ constexpr std::array<RuleOptionDef, 114> kRegistry{{
      "technologies that cost up to 250 research points. No effect on the other start levels.",
      "1.31: Ein durchschnittlicher Start kennt sechs Forschungsfelder. Option: Beim durchschnittlichen Start kennt "
      "jedes Reich auch die Technologien bis 250 Forschungspunkte. Keine Wirkung auf die anderen Startstufen."},
+    {"opt.research.keep_surplus", O, false, true, "Surplus research is kept", "Überschüssige Forschung bleibt",
+     "1.31: a breakthrough uses up all collected research points, also those beyond the cost of the field. Option: "
+     "these "
+     "count for the next field, for every empire. Still at most one breakthrough a turn.",
+     "1.31: Ein Durchbruch verbraucht alle gesammelten Forschungspunkte, auch die über die Kosten des Feldes hinaus. "
+     "Option: Diese zählen für das nächste Feld, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
     {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
      "1.31: with ship initiative on, a cloaking technology wears off (and cloaks come back) only for player 0. "

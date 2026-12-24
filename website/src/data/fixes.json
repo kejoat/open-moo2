@@ -87,7 +87,8 @@
 	"no_repair": [
 		"opt.combat.auto_may_retreat",
 		"opt.galaxy.*",
-		"opt.newgame.post_warp_start"
+		"opt.newgame.post_warp_start",
+		"opt.research.keep_surplus"
 	],
 	"fixes": [
 		{

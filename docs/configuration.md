@@ -316,6 +316,7 @@ voice_volume = 100
 #    opt.galaxy.triple_stars: Three times the stars
 #    opt.galaxy.wide: Wide galaxy
 #    opt.newgame.post_warp_start: Post-warp start
+#    opt.research.keep_surplus: Surplus research is kept
 #    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
 #  * opt.ui.refit_price_shown: Refit price in the choice
 #    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map

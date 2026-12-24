@@ -73,7 +73,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
 - `chance(acc', cost)` in percent: 0 when `acc' <= cost` (or cost <= 0), else `(acc' - cost) * 100 / cost` (32-bit multiply, C
   division truncating), **capped at 100, raised to at least 1**. A field is therefore **never completed in the turn the points
   merely reach the cost**; completion is random once the points exceed the cost, with the percent of excess as the chance.
-- **Surplus is lost**: completion sets `acc` to 0 (verified (run): 1000 collected on a cost-80 field -> 0).
+- **Surplus is lost** (the Remake's rule option `opt.research.keep_surplus` keeps it): completion sets `acc` to 0 (verified (run): 1000 collected on a cost-80 field -> 0).
 - A new target **does not reset** `acc`: the code never writes +0x1EB when a target is chosen (all accesses scanned), so points
   already collected carry over to the next target (verified for the AI re-selection; the human dialog also only sets the two target bytes, section 4.1).
 - The "turns left" estimate (`turns_until`, verified (oracle)): 0 when the target field is done; -1 when `research_total` is 0
