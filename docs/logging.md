@@ -10,7 +10,7 @@ the program's own folder.
 
 | File | When | Contents | Size |
 |---|---|---|---|
-| `openmoo2.log` | always | every start (version, system, mode, edition of the game data, configuration file, rules that differ from their preset), every end with its code and duration, problems in the configuration file, data files that are missing, the player's own pictures (how many can be used, and why one cannot; each line once), errors | 1 MB x 3 files |
+| `openmoo2.log` | always | every start (version with the number of the build, system, mode, edition of the game data, configuration file, rules that differ from their preset), every end with its code and duration, problems in the configuration file, data files that are missing, the player's own pictures (how many can be used, and why one cannot; each line once), errors | 1 MB x 3 files |
 | `openmoo2-detail.log` | on request | every step with its values | 10 MB x 5 files |
 | `crash/crash-<time>.txt`, `.dmp` | after a crash | where it happened, the last steps, the state of the program | one per crash |
 

@@ -119,11 +119,6 @@ private:
     bool ok_ = true;
 };
 
-std::string current_version() {
-    const Version v = version();
-    return std::format("{}.{}.{}", v.major, v.minor, v.patch);
-}
-
 // Only a Remake game can be recorded.
 bool can_record(const Session& session) {
     return session.game_mode == save::SidecarMode::modern && session.save && session.rules;
@@ -306,7 +301,7 @@ void ReplayRecorder::start(const Session& session) {
     }
     const save::SaveLayout layout = save::SaveLayout::of(*session.save);
     ReplayRecord r;
-    r.version = current_version();
+    r.version = full_version();
     r.rules_hash = session.rules->rules_hash;
     if (session.assets) {
         r.language = static_cast<std::uint32_t>(session.assets->language());

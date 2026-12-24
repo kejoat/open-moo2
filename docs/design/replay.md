@@ -17,7 +17,9 @@ With the switch off, and always in Classic, no recording begins. One that a save
 
 The recording starts with a new game or with the first load of a save that has none. A recording of another program
 version, of other rules or of data in another language is refused with a sentence; when a turn gives another game than it did, the bar says at
-which stardate and with which value of the random state.
+which stardate and with which value of the random state. A recording also holds the number of the build (#943, [`../building.md`](../building.md)
+"The number of the build"). Another build of the same version is not refused, because it mostly plays the same: only when a turn differs, the
+bar names both builds.
 
 ## How it works
 
