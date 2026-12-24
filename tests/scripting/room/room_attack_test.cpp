@@ -47,6 +47,9 @@ void check_attacks(std::span<const Attack> attacks) {
         if (script == "NESTED") {
             script = "local x = " + std::string(200, '(') + "1" + std::string(200, ')');
         }
+        if (script == "LONGNUMBER") {
+            script = "local x = 0." + std::string(600, '3');
+        }
         const auto begin = std::chrono::steady_clock::now();
         const EngineResult result = engine->load(script, Limits{});
         const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - begin;
