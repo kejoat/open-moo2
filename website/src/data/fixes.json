@@ -2537,6 +2537,85 @@
 			]
 		},
 		{
+			"id": "fix.combat.fast_ships_without_drive",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Fast ships fight without a drive",
+				"de": "Schnelle Schiffe kämpfen ohne Antrieb"
+			},
+			"sees": {
+				"en": "A ship without a drive stands still in battle, beside the planet, and turns on the spot. A colony can lose its orbital base although nobody shot at it.",
+				"de": "Ein Schiff ohne Antrieb steht im Kampf still neben dem Planeten und dreht sich auf der Stelle. Eine Kolonie kann ihre Orbitalbasis verlieren, obwohl niemand auf sie geschossen hat."
+			},
+			"when": {
+				"en": "Early in a game, with a race whose ships are faster than others: they reach other stars before the first drive is known.",
+				"de": "Früh in einer Partie, mit einer Rasse, deren Schiffe schneller sind als andere: Sie erreichen andere Sterne, bevor der erste Antrieb bekannt ist."
+			},
+			"right": {
+				"en": "The bonus of the race also counts in battle, as it does on the map and in the window of the ship. A ship is not an orbital base.",
+				"de": "Der Bonus der Rasse zählt auch im Kampf, wie auf der Karte und im Fenster des Schiffs. Ein Schiff ist keine Orbitalbasis."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Such a ship starts among the other ships, moves slowly (combat speed 4) and can retreat; the computer treats it the same way. Without the bonus a ship without a drive also starts among the ships, but stands still. The orbital base of a colony is lost only when it is destroyed or taken, and the armour bar shows the ship's own armour. Monsters that guard a star are not touched.",
+				"de": "Ein solches Schiff startet bei den anderen Schiffen, bewegt sich langsam (Kampfgeschwindigkeit 4) und kann sich zurückziehen; der Computer behandelt es genauso. Ohne den Bonus startet ein Schiff ohne Antrieb auch bei den Schiffen, steht aber still. Die Orbitalbasis einer Kolonie geht nur verloren, wenn sie zerstört oder erobert wird, und der Balken der Panzerung zeigt die des Schiffs. Monster, die einen Stern bewachen, sind nicht betroffen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q21",
+				"note": {
+					"en": "The missing speed was seen in the running game. The place beside the planet and the lost orbital base come from its own routines; the window of the ship was only read.",
+					"de": "Die fehlende Geschwindigkeit war im laufenden Spiel zu sehen. Der Platz neben dem Planeten und die verlorene Orbitalbasis stammen aus seinen eigenen Routinen; das Fenster des Schiffs wurde nur gelesen."
+				}
+			},
+			"issue": 886,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 650
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 886
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 914,
+					"note": {
+						"en": "With it: the colony keeps its orbital base.",
+						"de": "Dazu gehört: Die Kolonie behält ihre Orbitalbasis."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 915,
+					"note": {
+						"en": "With it: the armour bar of such a ship is right.",
+						"de": "Dazu gehört: Der Balken der Panzerung eines solchen Schiffs stimmt."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.combat.immobile_ship_end",
 			"state": "switch",
 			"group": "combat",
@@ -2549,8 +2628,8 @@
 				"de": "Das Spiel hängt, wenn ein Kampf vorbei ist."
 			},
 			"when": {
-				"en": "When one of the ships cannot move: it was built with tactical combat off and the option was switched later, or, very rarely, enemy beams still hold it at the last round.",
-				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktischen Kampf gebaut und die Option später umgestellt, oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
+				"en": "When one of the ships cannot move: it was built with tactical combat off and the option was switched later, it has no drive (possible early in a game with a race of fast ships), or, very rarely, enemy beams still hold it at the last round.",
+				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktischen Kampf gebaut und die Option später umgestellt, es hat keinen Antrieb (früh in einer Partie mit einer Rasse schneller Schiffe möglich), oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
 			},
 			"right": {
 				"en": "The battle ends, and the ship keeps its drive as it is.",
@@ -2590,6 +2669,15 @@
 					"event": "built",
 					"issue": 187,
 					"commit": "76d47000"
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 886,
+					"note": {
+						"en": "It also covers ships without a drive; the hang was seen in the running game.",
+						"de": "Er wirkt auch bei Schiffen ohne Antrieb; der Stillstand war im laufenden Spiel zu sehen."
+					}
 				}
 			]
 		},
@@ -2674,8 +2762,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Lets them hit the next attacker that is still alive. In a battle by hand it also lets the computer player go on when more than 209 groups of missiles are in flight; without the switch OpenMOO2 then ends the battle and calculates it anew, because nobody knows what the original does there.",
-				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt. In einem selbst geführten Kampf kann der Computergegner damit auch weiterspielen, wenn mehr als 209 Gruppen von Raketen unterwegs sind; ohne den Schalter beendet OpenMOO2 den Kampf dann und berechnet ihn neu, weil niemand weiß, was das Original dort tut."
+				"en": "Lets them hit the next attacker that is still alive. In a battle by hand the computer player also no longer takes the number of a group of missiles for that of a ship.",
+				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt. In einem selbst geführten Kampf hält der Computergegner außerdem die Nummer einer Raketengruppe nicht mehr für die eines Schiffs."
 			},
 			"play": "only_then",
 			"default": {
@@ -2732,6 +2820,15 @@
 					"note": {
 						"en": "Covers very large battles by hand as well: they were thrown away with everything done in them.",
 						"de": "Gilt auch für sehr große, selbst geführte Kämpfe: Sie wurden samt allem, was darin geschehen war, verworfen."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 871,
+					"note": {
+						"en": "Battles with more than 210 groups of missiles in flight now go on without the switch, too; before, OpenMOO2 ended them and calculated them anew.",
+						"de": "Kämpfe mit mehr als 210 fliegenden Raketengruppen gehen nun auch ohne den Schalter weiter; vorher beendete OpenMOO2 sie und berechnete sie neu."
 					}
 				}
 			]
@@ -2934,17 +3031,17 @@
 				"de": "Das Spiel würde hängen."
 			},
 			"when": {
-				"en": "Feared when a missile or fighter has no hit points.",
-				"de": "Befürchtet, wenn eine Rakete oder ein Jäger keine Trefferpunkte hat."
+				"en": "When a monster has taken over the ship that the fighters came from.",
+				"de": "Wenn ein Monster das Schiff übernommen hat, von dem die Jäger kamen."
 			},
 			"right": {
-				"en": "Nothing to repair in a game.",
-				"de": "In einer Partie gibt es nichts zu beheben."
+				"en": "Every missile and every fighter has at least one hit point.",
+				"de": "Jede Rakete und jeder Jäger hat mindestens einen Trefferpunkt."
 			},
 			"basis": "program",
 			"reason": {
-				"en": "Each has at least one, with every armour and every kind.",
-				"de": "Jede hat mindestens einen, mit jeder Panzerung und jeder Art."
+				"en": "No switch: only fighters of a ship that a monster took over have none, and OpenMOO2 repairs that in every mode.",
+				"de": "Kein Schalter: Nur Jäger eines Schiffs, das ein Monster übernommen hat, haben keine, und das behebt OpenMOO2 in jedem Modus."
 			},
 			"play": "no",
 			"evidence": {
@@ -2976,6 +3073,15 @@
 					"note": {
 						"en": "It never did anything. A switch without an effect is not offered.",
 						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 871,
+					"note": {
+						"en": "It does happen after all, see the entry about fighters of a ship that a monster takes over; repaired there without a switch.",
+						"de": "Es kommt doch vor, siehe den Eintrag über Jäger eines Schiffs, das ein Monster übernimmt; dort ohne Schalter behoben."
 					}
 				}
 			]
@@ -3565,6 +3671,198 @@
 					"date": "2026-12-17",
 					"event": "found",
 					"issue": 187
+				}
+			]
+		},
+		{
+			"id": "none.combat.carrier_taken",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Fighters of a ship that a monster takes over",
+				"de": "Jäger eines Schiffs, das ein Monster übernimmt"
+			},
+			"sees": {
+				"en": "The game stops with an error or hangs.",
+				"de": "Das Spiel bricht mit einem Fehler ab oder hängt."
+			},
+			"when": {
+				"en": "When a monster takes over a ship without marines while its fighters are still in flight.",
+				"de": "Wenn ein Monster ein Schiff ohne Marinesoldaten übernimmt, während dessen Jäger noch fliegen."
+			},
+			"right": {
+				"en": "The battle goes on, and the fighters stay as strong as they were built.",
+				"de": "Der Kampf geht weiter, und die Jäger bleiben so stark, wie sie gebaut wurden."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Repaired in both modes, without a switch, because nobody wants a crash back: the fighters keep the armour of the empire that launched them.",
+				"de": "In beiden Modi behoben, ohne Schalter, denn einen Absturz will niemand zurück: Die Jäger behalten die Panzerung des Reichs, das sie gestartet hat."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L7"
+			},
+			"issue": 871,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 650
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 871,
+					"note": {
+						"en": "Until this day OpenMOO2 broke off such a battle and calculated it anew.",
+						"de": "Bis dahin brach OpenMOO2 einen solchen Kampf ab und berechnete ihn neu."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.combat.own_side_missile",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Missiles of a captured ship",
+				"de": "Raketen eines gekaperten Schiffs"
+			},
+			"sees": {
+				"en": "The battle stands still for ever; no button works any more.",
+				"de": "Der Kampf steht für immer still; kein Knopf wirkt mehr."
+			},
+			"when": {
+				"en": "When a ship is captured while its missiles are still in flight, and a ship of its old side aims an anti-missile weapon at them.",
+				"de": "Wenn ein Schiff gekapert wird, während seine Raketen noch fliegen, und ein Schiff seiner alten Seite mit einer Raketenabwehrwaffe auf sie zielt."
+			},
+			"right": {
+				"en": "The turn goes on.",
+				"de": "Der Zug geht weiter."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Repaired in both modes, without a switch, because nobody wants a hang back: the weapon loses its shots for this turn.",
+				"de": "In beiden Modi behoben, ohne Schalter, denn einen Stillstand will niemand zurück: Die Waffe verliert ihre Schüsse für diesen Zug."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L11"
+			},
+			"issue": 742,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 650
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 742
+				}
+			]
+		},
+		{
+			"id": "none.combat.edge_retreat",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Retreat of a small ship at the edge",
+				"de": "Rückzug eines kleinen Schiffs am Rand"
+			},
+			"sees": {
+				"en": "The game freezes.",
+				"de": "Das Spiel friert ein."
+			},
+			"when": {
+				"en": "When a small ship of the attacker stands at the very edge of the battlefield and retreats.",
+				"de": "Wenn ein kleines Schiff des Angreifers ganz am Rand des Schlachtfelds steht und sich zurückzieht."
+			},
+			"right": {
+				"en": "The ship leaves, and the battle goes on.",
+				"de": "Das Schiff verlässt den Kampf, und der Kampf geht weiter."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 never had this fault, in no mode: its drawing cannot leave the screen.",
+				"de": "OpenMOO2 hatte diesen Fehler nie, in keinem Modus: Beim Zeichnen kann es den Bildschirm nicht verlassen."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L12"
+			},
+			"issue": 650,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 650
+				}
+			]
+		},
+		{
+			"id": "none.combat.held_flight",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "A ship flies while a holding beam is on",
+				"de": "Ein Schiff fliegt, während ein Haltestrahl wirkt"
+			},
+			"sees": {
+				"en": "The game freezes or crashes.",
+				"de": "Das Spiel friert ein oder stürzt ab."
+			},
+			"when": {
+				"en": "When a ship of the computer, or one on AUTO, holds another one or is held, and flies out of the visible part of the battlefield at the top.",
+				"de": "Wenn ein Schiff des Computergegners oder eines auf AUTO ein anderes hält oder gehalten wird und oben aus dem sichtbaren Teil des Schlachtfelds fliegt."
+			},
+			"right": {
+				"en": "The flight is shown, and the battle goes on.",
+				"de": "Der Flug wird gezeigt, und der Kampf geht weiter."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 never had this fault, in no mode: its drawing cannot leave the screen.",
+				"de": "OpenMOO2 hatte diesen Fehler nie, in keinem Modus: Beim Zeichnen kann es den Bildschirm nicht verlassen."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L13"
+			},
+			"issue": 650,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 650
 				}
 			]
 		},
