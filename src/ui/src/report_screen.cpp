@@ -21,11 +21,16 @@ constexpr std::string_view kRacesArchive = "RACES.LBX";
 constexpr std::size_t kEStringPersonality = 616;  // + personality 0..6
 constexpr std::size_t kEStringObjective = 623;    // + objective 0..5
 constexpr std::size_t kMsgHeader = 6;             // BILLTEXT messages
-constexpr std::size_t kMsgNoSpies = 28;
+constexpr std::size_t kMsgNoSpies = 28, kMsgSpies = 0x4A, kMsgOneSpy = 0x4B;
+constexpr unsigned char kNumberCode = 0x82;  // stands for the number in kMsgSpies
 constexpr std::size_t kMsgNoAllies = 29;
 constexpr std::size_t kMsgNoWars = 30;
 constexpr std::size_t kMsgAlliances = 31;
 constexpr std::size_t kMsgWars = 32;
+
+constexpr std::size_t kSpyIcon = 46;                       // + race 0..12, of RACES.LBX
+constexpr render::Point kSpyIconsAt{24, 216};              // the first icon; the row is as wide as the plate
+constexpr std::int32_t kSpiesCentre = 106, kSpiesY = 222;  // of the words, which stand over the icons
 
 constexpr std::int32_t kPortraitX = 70;
 constexpr std::int32_t kPortraitY = 28;
@@ -169,6 +174,28 @@ void draw_panel_fill(Surface& surface, const TechnologyPlaces& places) {
     box(left, right, 61, 104);                           // the name of the technology
     box(left, right, 115, 254);                          // its picture (black over it while one is shown)
     box(left, right, 265, 413 + places.down);            // its description
+}
+
+// The line about the empire's spies at the viewer: an icon for each, side by side until the row is full and closer
+// together then, and the words over them. With icons the words are smaller.
+void draw_spies(Surface& surface, const ReportArt& art, std::int32_t spies) {
+    if (art.spy_icon) {
+        const std::int32_t width = art.spy_icon->size.w;
+        const std::int32_t step = spies > 1 ? std::clamp((kPlateWidth - width) / (spies - 1), 0, width) : 0;
+        for (std::int32_t i = 0; i < spies; ++i) {
+            surface.draw(*art.spy_icon, {kSpyIconsAt.x + i * step, kSpyIconsAt.y});
+        }
+    }
+    if (!art.fonts) {
+        return;
+    }
+    // The words stay one line: they are squeezed (0x10ABDE).
+    const render::FontSet& fonts = *art.fonts;
+    const render::TextStyle style = style_of(spies > 0 ? 2 : 3);
+    const render::TextStyle squeezed = render::squeezed_style(fonts, style, art.spies, kPlateWidth);
+    render::draw_squeezed_text(surface.pixels(), fonts, style,
+                               {kSpiesCentre - render::text_width(fonts, squeezed, art.spies) / 2, kSpiesY}, art.spies,
+                               kPlateWidth);
 }
 
 // The two-line frame in the race's colour round the portrait.
@@ -352,6 +379,9 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     // Background, race portrait, arrows and the two pictures of every tab.
     keep(set(art->background, kReportArchive, 0));
     keep(set(art->portrait, kRacesArchive, 32 + std::min<std::size_t>(view.race, 13)));
+    if (view.active_spies > 0) {
+        keep(set(art->spy_icon, kRacesArchive, kSpyIcon + std::min<std::size_t>(view.race, 12)));
+    }
     keep(set(art->arrow_up, kReportArchive, 2));
     keep(set(art->arrow_down, kReportArchive, 3));
     art->return_pressed = pressed_picture(assets, kReportArchive, 1);
@@ -378,7 +408,11 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
         return *m;
     };
     art->header = message(kMsgHeader);
-    art->spies = message(kMsgNoSpies);
+    const std::size_t some_spies = view.active_spies == 1 ? kMsgOneSpy : kMsgSpies;
+    for (const char c : message(view.active_spies == 0 ? kMsgNoSpies : some_spies)) {
+        art->spies +=
+            static_cast<unsigned char>(c) == kNumberCode ? std::to_string(view.active_spies) : std::string(1, c);
+    }
     auto estrings = assets.e_strings();
     if (!estrings) {
         return fail(estrings.error());
@@ -720,6 +754,7 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     draw(state.wide_background ? state.wide_background : art.background, {0, 0});
     draw(art.portrait, {kPortraitX, kPortraitY});
     draw_frame(surface, kPortraitX, kPortraitY, view.colour);
+    draw_spies(surface, art, view.active_spies);
     if (!art.fonts) {
         return;
     }
@@ -731,10 +766,6 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     centred(4, 416 + state.places.extra / 2, 31, art.header);
     centred(3, 106, 142, view.leader);
     print_block(surface, fonts, 4, 106, 188, kPlateWidth, 42, art.title);
-    // The spies line stays one line: it is squeezed (0x10ABDE).
-    const render::TextStyle spies = render::squeezed_style(fonts, style_of(3), art.spies, kPlateWidth);
-    render::draw_squeezed_text(surface.pixels(), fonts, style_of(3),
-                               {106 - render::text_width(fonts, spies, art.spies) / 2, 222}, art.spies, kPlateWidth);
     if (art.relations.empty()) {
         print_block(surface, fonts, 4, 107, 376 + state.places.down / 2, kPlateWidth, 170 + state.places.down,
                     art.allies);

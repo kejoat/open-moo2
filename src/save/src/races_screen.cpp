@@ -21,6 +21,7 @@
 namespace openmoo2::save {
 namespace {
 
+constexpr std::uint8_t kSpyCount = 0x3F;       // of a byte at kPlayerSpiesOffset; the other two bits are the mode
 constexpr std::size_t kStarKindOffset = 0x16;  // star kind (spectral class)
 constexpr std::uint8_t kStarKindBrown = 5;
 constexpr std::uint8_t kStarKindBlackHole = 6;
@@ -85,7 +86,7 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
         row.research_rp = s16_at(me, kPlayerResearchRpOffset, o);
         row.tribute_paid = s16_at(me, kPlayerTributeOffset, o);
         row.tribute_taken = s16_at(other, kPlayerTributeOffset, viewer);
-        row.spies = sim::empire_u8(me.raw, kPlayerSpiesOffset, o) & 0x3F;
+        row.spies = sim::empire_u8(me.raw, kPlayerSpiesOffset, o) & kSpyCount;
         row.spy_mode = sim::empire_u8(me.raw, kPlayerSpiesOffset, o) >> 6;
         row.ignored = sim::empire_mask_has(me.raw, kPlayerIgnoreMaskOffset, o);
         view.rows.push_back(std::move(row));
@@ -222,6 +223,10 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
             view.tabs[static_cast<std::size_t>(tab)] = sim::report_tab(turn->players, static_cast<int>(empire), tab);
         }
         if (turn->current_player >= 0 && static_cast<std::size_t>(turn->current_player) < count) {
+            const auto viewer = static_cast<std::size_t>(turn->current_player);
+            if (viewer != empire) {  // its spies at the viewer; an empire's own entry holds those at home
+                view.active_spies = sim::empire_u8(p.raw, kPlayerSpiesOffset, viewer) & kSpyCount;
+            }
             for (int app = 0; app < 204; ++app) {
                 view.viewer_knows[static_cast<std::size_t>(app)] =
                     turn->players.u8(turn->current_player, sim::kReportAppState + app) == 3;
@@ -241,7 +246,8 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
             view.wars.push_back(save.players[j].race);
         }
     }
-    OPENMOO2_LOG_TRACE("save", "report of empire {}: {} allies, {} wars", empire, view.allies.size(), view.wars.size());
+    OPENMOO2_LOG_TRACE("save", "report of empire {}: {} spies at the viewer, {} allies, {} wars", empire,
+                       view.active_spies, view.allies.size(), view.wars.size());
     return view;
 }
 

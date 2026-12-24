@@ -64,6 +64,7 @@ struct ReportArt {
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};                    // RACERPRT.LBX 0
     std::shared_ptr<const render::Sprite> portrait{};                      // RACES.LBX 32 + race
+    std::shared_ptr<const render::Sprite> spy_icon{};                      // 46 + race; null without spies
     std::shared_ptr<const render::Sprite> arrow_up{};                      // RACERPRT.LBX 2
     std::shared_ptr<const render::Sprite> arrow_down{};                    // 3
     std::array<std::shared_ptr<const render::Sprite>, 2> arrow_buttons{};  // over them while the list has a page there
@@ -74,7 +75,7 @@ struct ReportArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::string header{};                  // the screen's title
     std::string title{};                   // "<personality> <objective>" (the human has the objective only)
-    std::string spies{};                   // the active spies line
+    std::string spies{};                   // the active spies line, with their number
     std::string allies{};                  // "<label>\r<races>\r\r<label>\r<races>" block at the bottom left
     std::vector<std::string> relations{};  // its lines, when it has so many names that it is a list to scroll
     std::array<std::shared_ptr<const render::Sprite>, 2> relation_arrows{};  // for it: RACERPRT.LBX 4 and 5

@@ -9,6 +9,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -261,6 +262,35 @@ TEST_CASE("race report view: title bytes, allies and wars come from the empire's
     REQUIRE(v->wars.size() == 1);
     CHECK(v->wars[0] == "e");
     CHECK(save::to_report_view(*file, 9, "crafted")->leader.empty());  // an empire outside the game: an empty view
+}
+
+TEST_CASE("race report view: the spies are the empire's at the one who looks, never his own at it (#903)",
+          "[save][report]") {
+    save::Bytes b = crafted_save();
+    const auto put_spies = [&b](std::size_t owner, std::size_t at, int count, int mode) {
+        b[player_at(owner) + save::kPlayerSpiesOffset + at] = static_cast<std::uint8_t>(count | mode << 6);
+    };
+    put_spies(3, 0, 8, 1);  // the empire's at the first person, on sabotage: the mode is not part of the number
+    put_spies(3, 1, 63, 2);
+    put_spies(3, 3, 11, 0);  // at home
+    put_spies(0, 3, 5, 0);   // the first person's at the empire
+    put_spies(1, 3, 7, 0);
+    put_spies(0, 4, 9, 0);  // empire 4 has none at him, he has nine there
+    put_spies(0, 0, 21, 0);
+    auto file = save::parse_save(b, "crafted");
+    REQUIRE(file);
+    const auto spies = [&file](std::size_t empire) {
+        const auto view = save::to_report_view(*file, empire, "crafted");
+        REQUIRE(view);
+        return static_cast<int>(view->active_spies);
+    };
+    CHECK(spies(3) == 8);
+    CHECK(spies(4) == 0);
+    CHECK(spies(0) == 0);  // of his own empire: those at home are no spies at him
+    // Two people at one computer: the second one reads about the spies at himself.
+    save::set_current_player(*file, 1);
+    CHECK(spies(3) == 63);
+    CHECK(spies(0) == 0);
 }
 
 TEST_CASE("races screen: the picker's star crosses by star kind and holder", "[save][races]") {
