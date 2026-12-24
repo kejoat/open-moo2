@@ -3,13 +3,19 @@
 // The configuration file on the disk (#318): its place, the first start, saving, and what wins over it.
 #include "openmoo2/app/settings_store.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -68,6 +74,7 @@ TEST_CASE("configuration store: saving keeps the player's comments, unknown line
     const std::string text = read(file);
     CHECK(text.starts_with("# my own words\nmode = classic\n"));
     std::size_t at = 0;
+    // In the old order, with the missing keys in between.
     for (const std::string_view line : {"\nmusic_volume = 70\n", "\nfuture_key = 5\n", "\nlog_detailed = on\n"}) {
         INFO(line);
         const std::size_t next = text.find(line, at);  // in the old order, with the missing keys in between
@@ -160,7 +167,7 @@ TEST_CASE("configuration store: the first start without an older file writes all
     const auto root = test::unique_root("config-first");
     const app::ConfigLocation at = app::locate_config(app::Options{}, {.user_dir = root / "user"});
     CHECK(app::create_config(at).done.size() == 1);
-    CHECK(read(at.file) == format_config({}));
+    CHECK(read(at.file) == format_config({}, app::rule_names()));
     // No place at all: nothing happens.
     const app::ConfigLocation none = app::locate_config(app::Options{}, {});
     CHECK(none.file.empty());
@@ -213,4 +220,174 @@ TEST_CASE("configuration store: a Remake option does not go with a Classic file"
     CHECK(app::option_conflict(o).empty());
     app::apply_program_settings(o, {.mode = GameMode::classic}, false);
     CHECK_FALSE(app::option_conflict(o).empty());
+}
+
+TEST_CASE("configuration store: a file of an older version is put in order once, with a copy beside it",
+          "[app][config][older]") {
+    const auto root = test::unique_root("config-order");
+    const fs::path file = root / "openmoo2.ini";
+    const std::string old = "[window]\n# mine\nvsync = false\r\nfuture = 1\n[sound]\nmusic_volume = 5\n";
+    write(file, old);
+    const app::ConfigCreation first = app::rearrange_file(file);
+    CHECK(first.problems.empty());
+    REQUIRE(first.done.size() == 1);
+    CHECK(first.done[0].find("openmoo2-old.ini") != std::string::npos);
+    CHECK(read(root / "openmoo2-old.ini") == old);
+    const std::string now = read(file);
+    CHECK(now.find("# mine\nvsync = false\r\nfuture = 1\n") != std::string::npos);
+    CHECK(now.find("fix.ui.panel_place: ") != std::string::npos);  // the list of the rules
+    CHECK(app::load_config(file).config == parse_config(old).config);
+
+    // Every later start leaves it alone.
+    CHECK(app::rearrange_file(file).done.empty());
+    CHECK(read(file) == now);
+    CHECK_FALSE(fs::exists(root / "openmoo2-old-2.ini"));
+    // Another old file does not write over the first copy; the same one needs no second copy.
+    write(file, "[window]\nvsync = true\n");
+    CHECK(app::rearrange_file(file).done.size() == 1);
+    CHECK(read(root / "openmoo2-old.ini") == old);
+    CHECK(read(root / "openmoo2-old-2.ini") == "[window]\nvsync = true\n");
+    write(file, old);
+    CHECK(app::rearrange_file(file).done.size() == 1);
+    CHECK_FALSE(fs::exists(root / "openmoo2-old-3.ini"));
+
+    CHECK(app::rearrange_file({}).done.empty());
+    CHECK(app::rearrange_file(root / "none.ini").problems.empty());
+    CHECK_FALSE(fs::exists(root / "none.ini"));
+}
+
+TEST_CASE("configuration store: an older file that cannot be put in order stays as it is and counts",
+          "[app][config][older]") {
+    const auto root = test::unique_root("config-order-refused");
+    const std::string old = "[window]\nvsync = false\n";
+    // Write-protected, and a text that is none.
+    const fs::path shut = root / "shut" / "openmoo2.ini";
+    write(shut, old);
+    fs::permissions(shut, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write,
+                    fs::perm_options::remove);
+    const app::ConfigCreation refused = app::rearrange_file(shut);
+    CHECK(refused.done.empty());
+    REQUIRE(refused.problems.size() == 1);
+    CHECK(refused.problems[0].find("write-protected") != std::string::npos);
+    CHECK(read(shut) == old);
+    CHECK(std::distance(fs::directory_iterator(shut.parent_path()), fs::directory_iterator{}) == 1);
+    CHECK_FALSE(app::load_config(shut).config.program.vsync);
+    fs::permissions(shut, fs::perms::owner_write, fs::perm_options::add);
+
+    const fs::path odd = root / "odd" / "openmoo2.ini";
+    write(odd, old + std::string(3, '\0'));
+    CHECK(app::rearrange_file(odd).problems.size() == 1);
+    CHECK(read(odd) == old + std::string(3, '\0'));
+    CHECK_FALSE(fs::exists(root / "odd" / "openmoo2-old.ini"));
+
+    // No room for the copy: here a folder has the name of the file the copy is written through.
+    const fs::path full = root / "full" / "openmoo2.ini";
+    write(full, old);
+    fs::create_directories(root / "full" / "openmoo2-old.ini.tmp" / "x");
+    const app::ConfigCreation failed = app::rearrange_file(full);
+    CHECK(failed.done.empty());
+    CHECK(failed.problems.size() == 1);
+    CHECK(read(full) == old);
+    CHECK_FALSE(fs::exists(root / "full" / "openmoo2-old.ini"));
+}
+
+TEST_CASE("configuration store: the first start takes the player's comments of an older file along",
+          "[app][config][older]") {
+    const auto root = test::unique_root("config-older-comments");
+    const std::string old = "# mine\r\nmusic_volume = 30\r\nfuture = 1\r\n";
+    write(root / "user" / "settings.ini", old);
+    const app::ConfigLocation at = app::locate_config(app::Options{}, {.user_dir = root / "user"});
+    CHECK(app::create_config(at).done.size() == 1);
+    CHECK(read(at.file).find("# mine\r\nmusic_volume = 30\r\nfuture = 1\r\n") != std::string::npos);
+    CHECK(read(root / "user" / "settings.ini") == old);
+    CHECK(app::rearrange_file(at.file).done.empty());
+}
+
+TEST_CASE("configuration store: every setting of the menus has a line in the file", "[app][config]") {
+    // What a page can set comes back from the file, and the file shows it.
+    const std::string fresh = format_config({});
+    const auto in_file = [&fresh](const ComfortSettings& changed) {
+        const std::string text = format_config({.comfort = changed});
+        CHECK(text != fresh);
+        CHECK(parse_config(text).config.comfort == changed);
+    };
+    // The settings (F10).
+    for (const ui::SettingRow& row : ui::settings_rows()) {
+        if (row.kind == ui::SettingKind::action) {
+            continue;
+        }
+        INFO("settings row: " << row.label.en);
+        const int now = row.get(ComfortSettings{});
+        std::vector<int> values{0, 1};
+        if (row.kind == ui::SettingKind::choice) {
+            values.clear();
+            std::ranges::transform(row.choices, std::back_inserter(values), &ui::SettingChoice::value);
+        } else if (row.kind == ui::SettingKind::volume) {
+            values = {0, 50, 100};
+        }
+        int tried = 0;
+        for (const int value : values) {
+            if (value != now) {
+                ComfortSettings changed;
+                row.set(changed, value);
+                changed.language_chosen = changed.language != Language::english;  // the program notes the choice
+                in_file(changed);
+                ++tried;
+            }
+        }
+        CHECK(tried > 0);
+    }
+    // The page of the original in the GAME menu, and the switches in a battle.
+    for (const GameOptionField& field : kGameOptionFields) {
+        INFO(field.key);
+        ComfortSettings changed;
+        changed.game.*field.field = !(changed.game.*field.field);
+        in_file(changed);
+    }
+    for (const BattleSwitchField& field : kBattleSwitchFields) {
+        INFO(field.key);
+        ComfortSettings changed;
+        changed.game.battle.*field.field = !(changed.game.battle.*field.field);
+        in_file(changed);
+    }
+    // The page of the own keys.
+    for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
+        INFO(kKeyActions[i].id);
+        ComfortSettings changed;
+        changed.keys.keys[i] = {KeyChord{}, KeyChord{}};
+        in_file(changed);
+    }
+    // The Rules window, both modes: every rule that can be chosen, and the file explains each of them.
+    const std::string explained = format_config({}, app::rule_names());
+    for (const sim::RuleOptionDef& rule : sim::rule_option_registry()) {
+        INFO(rule.id);
+        ComfortSettings changed;
+        changed.last_rules_remake = std::vector<std::string>{std::string{rule.id}};
+        in_file(changed);
+        changed = {};
+        changed.last_rules_classic = std::vector<std::string>{std::string{rule.id}};
+        in_file(changed);
+        CHECK((explained.find(std::format(" {}: {}\n", rule.id, rule.name_en)) != std::string::npos) ==
+              rule.implemented);
+    }
+    // The boxes: the build lists and the tutorial's question.
+    ComfortSettings changed;
+    changed.build_lists = {{.name = "One", .items = {1, 2}}};
+    in_file(changed);
+    changed = {};
+    changed.tutorial_offered = true;
+    changed.tutorial_step = 3;
+    in_file(changed);
+}
+
+TEST_CASE("configuration file: the example in the documentation is the file the program writes", "[app][config]") {
+    std::string page = read(fs::path(OPENMOO2_SOURCE_DIR) / "docs" / "configuration.md");
+    std::erase(page, '\r');
+    const std::string open = "```ini\n";
+    const std::size_t from = page.find(open);
+    REQUIRE(from != std::string::npos);
+    const std::size_t to = page.find("```", from + open.size());
+    REQUIRE(to != std::string::npos);
+    // Out of date? Put the output of `openmoo2 --print-config` between the marks.
+    CHECK(page.substr(from + open.size(), to - from - open.size()) == format_config({}, app::rule_names()));
 }

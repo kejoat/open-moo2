@@ -3,6 +3,10 @@
 Every setting that lasts stands in one text file, written at the first start with a comment for each setting. Change it
 with any text editor while the program is closed, or change the settings in the game (F10 in the Remake).
 
+The sections follow the pages of the options: `[graphics]`, `[sound]`, `[gameplay]`, `[controls]`, `[interface]`,
+`[accessibility]`; then what is on no page: `[program]` (which game starts, folders), `[log]` and `[remembered]`. Small headings
+(`# --- Window ---`) divide a section. A setting counts in any section, so nothing breaks when you move a line.
+
 ## Where it is
 
 1. The file named with `--settings FILE`.
@@ -30,8 +34,14 @@ What the command line says is never written into the file.
 
 ## Good to know
 
-- **An older `settings.ini`** (user's folder, or the folder of places 2 and 3) is taken over when `openmoo2.ini` is written
-  for the first time. It stays where it is, unchanged, and is not read while `openmoo2.ini` is there.
+- **A file of an older version** (sections `[window]`, `[map]`, `[comforts]` and others, #601) is put into today's sections once, at the
+  first start. Every value, your comments, lines the program does not know and your build lists stay: a comment goes with the
+  setting below it, an unknown line with the setting above it, sections of your own stand at the end. Only the program's own
+  explanations are exchanged. The old file stays beside the new one as `openmoo2-old.ini` (then `openmoo2-old-2.ini` ...); you can delete it.
+  When it cannot be done safely (write-protected, no plain text, a line would get lost), the file stays as it is, all its settings count,
+  and the small log says why. An older program reads the new file too.
+- **An older `settings.ini`** (user's folder, or the folder of places 2 and 3) is taken over, with your comments, when `openmoo2.ini` is
+  written for the first time. It stays where it is, unchanged, and is not read while `openmoo2.ini` is there.
 - **Saving in the game** changes only the lines whose values change. Your comments, the order and lines the program does
   not know stay. Missing settings are added to their section with their comment.
 - **A wrong value or name** gives a warning in the small log with file, line, name and the allowed values; that setting has
@@ -41,11 +51,16 @@ What the command line says is never written into the file.
 - **Classic** keeps the original's look: comforts, map information and accessibility are off there, whatever the file says
   ([`design/settings.md`](design/settings.md)).
 - An update or an uninstallation of the program never changes or deletes the file.
-- **Monitor, full screen, size and place of the window** are remembered by the program in its own small file `window.ini` in the
-  user's folder ([`design/display.md`](design/display.md)). `start_as` and `window_size` here win over it.
+- **Monitor, full screen, resolution, size and place of the window** are remembered by the program in its own small file `window.ini` in the
+  user's folder ([`design/display.md`](design/display.md)). `start_as`, `monitor`, `resolution` and `window_size` here win over it unless they
+  say `auto`. What you choose in the settings (F10) counts at the next start in any case: a line that names a value gets the new one.
+- **Rules and bug fixes** are chosen in the Rules window before a new game and are kept in its save. The lines `last_rules_...` only fill in that
+  window for the next new game; the comment above them lists every id.
 - **`fullscreen = false`** in a file of an older version is the old default and is passed over; `fullscreen = true` still counts.
   The setting is now `start_as`.
-- The hall of fame stays in the user's folder (place 5), so another copy of the program shows the same one.
+- **Not in this file**, because it is no setting: the place of the window and whether it is maximized (`window.ini`), the hall of fame
+  (`HOF.M2`) and the result of the check of your game data (`edition-check.cache`), all in the user's folder (place 5), so another copy of the
+  program shows the same; notes on the map, the message log and the rules of a game, which are in its save.
 - Command line only: switches for tests and for a single run (`openmoo2 --help`).
 
 ## The complete file
@@ -57,38 +72,14 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 # A line is `name = value`; lines with # are comments. What the command line (openmoo2 --help) or an
 # environment variable says wins over this file; what is missing here has its default.
 # Wrong lines are named in the log and ignored. The program keeps your comments when it saves.
+# The sections follow the pages of the options; what is on no page comes after them.
 
-[program]
-# The program itself: which game it starts and where its files are.
+[graphics]
+# The window, the picture and the films.
 
-# Which game starts: remake = with fixes and comforts, classic = as the original. --modern and --classic win.
-# Values: remake or classic. Default: remake. Example: mode = classic
-mode = remake
-
-# Language of the program's own windows; auto = as the game data. --language wins.
-# Values: auto, en or de. Default: auto. Example: language = de
-language = auto
-
-# The folder with the imported game data; empty = the program's own folder. --data and OPENMOO2_DATA_DIR win.
-# Values: a folder, or empty. Default: empty. Example: data_dir = D:\Games\OpenMOO2
-data_dir =
-
-# The folder of the saved games, never that of the original game; empty = the program's own folder. --save-dir
-# wins.
-# Values: a folder, or empty. Default: empty. Example: save_dir = D:\Games\OpenMOO2
-save_dir =
-
-# No videos at the start.
-# Values: true or false. Default: false. Example: skip_intro = true
-skip_intro = false
-
-[window]
-# The window and the picture.
-
-# Size of the window in pixels; auto = as you left it, the first time as large as the screen allows. --window
-# wins.
-# Values: auto or WIDTHxHEIGHT. Default: auto. Example: window_size = 1280x960
-window_size = auto
+# --- Window ---
+# auto = as you left the window; the program remembers that in its own small file window.ini. Another value
+# here counts at every start; if you then choose something else in the settings (F10), it is written here.
 
 # How the game starts: auto = as you left it, on the same monitor; the first time in full screen, or in a
 # window if window_size is set. F11 or Alt+Enter switches at any time. --fullscreen, --windowed and --window
@@ -96,35 +87,96 @@ window_size = auto
 # Values: auto, fullscreen or window. Default: auto. Example: start_as = window
 start_as = auto
 
+# The monitor that shows the game; main = the system's main monitor. A name is that of the settings (F10), its
+# beginning is enough. #2 behind it, or alone, takes the second one from the left. One that is not there
+# counts as auto.
+# Values: auto, main, a name, or # and a number. Default: auto. Example: monitor = main
+monitor = auto
+
+# Resolution of the picture in full screen. A smaller one than the monitor's own is enlarged, the desktop
+# stays as it is. One that does not fit the monitor, or is below 640x480, counts as the monitor's own.
+# Values: auto or WIDTHxHEIGHT. Default: auto. Example: resolution = 1920x1080
+# Only in the Remake.
+resolution = auto
+
+# Size of the window in pixels; auto = as you left it, the first time as large as the screen allows. --window
+# wins.
+# Values: auto or WIDTHxHEIGHT. Default: auto. Example: window_size = 1280x960
+window_size = auto
+
+# Use the width of the window (wider map, stars around the other screens): crisp = whole pixel sizes where
+# they nearly fill it, fill = always fill it, off = 640x480 with bars.
+# Values: off, crisp or fill. Default: crisp. Example: widescreen = fill
+# Only in the Remake.
+widescreen = crisp
+
 # Wait for the screen, so the picture does not tear. --vsync and --no-vsync win.
 # Values: true or false. Default: true. Example: vsync = false
 vsync = true
 
-# The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the
-# Remake. --pointer wins.
-# Values: auto, original or system. Default: auto. Example: pointer = original
-pointer = auto
+# --- Movement ---
 
-# Use the width of the window (wider map, stars around the other screens): crisp = whole pixel sizes where
-# they nearly fill it, fill = always fill it, off = 640x480 with bars. Only in the Remake.
-# Values: off, crisp or fill. Default: crisp. Example: widescreen = fill
-widescreen = crisp
-
-# Videos as large as the window allows, with their own proportions; false = the size of the original. Only in
-# the Remake; --video-letterbox switches it on for one run.
-# Values: true or false. Default: true. Example: video_letterbox = false
-video_letterbox = true
-
-# Speed of the fades between screens in percent of the original's; 0 = no fades. Only in the Remake.
+# Speed of the fades between screens in percent of the original's; 0 = no fades.
 # Values: 0 for no fades, or a whole number 25 to 400. Default: 100. Example: fade_speed = 200
+# Only in the Remake.
 fade_speed = 100
 
-# Speed of blinking and animations in percent of the original's. Only in the Remake.
+# Speed of blinking and animations in percent of the original's.
 # Values: a whole number 25 to 400. Default: 100. Example: animation_speed = 150
+# Only in the Remake.
 animation_speed = 100
+
+# Animated scenes: landing, audience, council, news.
+# Values: true or false. Default: true. Example: game_animations = false
+game_animations = true
+
+# The box of a star system and the fleet box grow when they open.
+# Values: true or false. Default: false. Example: game_expanding_help = true
+game_expanding_help = false
+
+# --- Films ---
+
+# Videos as large as the window allows, with their own proportions; false = the size of the original.
+# --video-letterbox switches it on for one run.
+# Values: true or false. Default: true. Example: video_letterbox = false
+# Only in the Remake.
+video_letterbox = true
+
+# No videos at the start.
+# Values: true or false. Default: false. Example: skip_intro = true
+skip_intro = false
+
+# --- Old monitor ---
+# The look of an old monitor, in both modes. Only the finished picture changes; needs a graphics card.
+
+# The look: a ready one, or own = the five values below. --monitor-look wins.
+# Values: off, light, strong or own. Default: off. Example: monitor_look = light
+monitor_look = off
+
+# Dark gaps between the rows of the picture, in percent.
+# Values: a whole number 0 to 100. Default: 30. Example: monitor_scanlines = 50
+monitor_scanlines = 30
+
+# Colour stripes of the screen, in percent.
+# Values: a whole number 0 to 100. Default: 0. Example: monitor_stripes = 50
+monitor_stripes = 0
+
+# Bright parts glow into their surroundings, in percent.
+# Values: a whole number 0 to 100. Default: 20. Example: monitor_glow = 50
+monitor_glow = 20
+
+# Darker corners and edges, in percent.
+# Values: a whole number 0 to 100. Default: 20. Example: monitor_corners = 50
+monitor_corners = 20
+
+# The picture bulges like a tube, in percent.
+# Values: a whole number 0 to 100. Default: 0. Example: monitor_curve = 50
+monitor_curve = 0
 
 [sound]
 # Volumes in percent, 0 = silent.
+
+# --- Volume ---
 
 # Music.
 # Values: a whole number 0 to 100. Default: 100. Example: music_volume = 40
@@ -138,309 +190,297 @@ effects_volume = 100
 # Values: a whole number 0 to 100. Default: 100. Example: voice_volume = 80
 voice_volume = 100
 
-[log]
-# What the program writes down for bug reports (docs/logging.md). The small log with starts, exits and errors
-# is always kept, in the folder logs beside this file.
+[gameplay]
+# Rules, battles, saving, the end of the turn and helpers.
 
-# Also write the detailed log, logs/openmoo2-detail.log: every step with its values. Switch it on before you
-# repeat a bug. --log-file FILE does the same.
-# Values: true or false. Default: false. Example: log_detailed = true
-log_detailed = false
+# --- Rules ---
+# The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was
+# started with, in its save; the lines here only fill in the window for the next new game.
+# The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the
+# Remake every fix. and each opt. with a * is recommended, in Classic each fix. with a *.
+# Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings
+# shows which.
+# The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
+#    fix.ai.colony_worth_flags: AI rates colonies with its own traits
+#  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
+#    fix.combat.damage_quirks: Combat damage slips
+#    fix.combat.explosion_draws: Explosions without random draws
+#  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
+#  * fix.combat.out_of_range_reads: Ground battery shots are not lost
+#    fix.combat.screen_independent_rules: Combat rules independent of the screen
+#  * fix.design.miniaturization_loop: Miniaturization chain loop
+#    fix.design.tech_of_player_zero: AI ship design uses the right technologies
+#    fix.economy.job_memory: Colony output without remembered job values
+#  * fix.fleets.chain_bounds: Fleet icon chain bounds
+#  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
+#    fix.galaxy.generator_quirks: Galaxy generator slips
+#    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
+#    fix.galaxy.nebula_kind_repeat: Every nebula looks different
+#    fix.invaders.tables_in_save: Invaders' tables in the save
+#    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
+#  * fix.popup.colony_numbers: Numbers explained on the colony screen
+#  * fix.popup.colony_ship_count: Colony ship count in the fleet tooltip
+#  * fix.popup.freighter_box: Text and keys of the freighter box
+#  * fix.research.ai_pick_nothing_finishable: AI research pick with nothing finishable
+#    fix.research.ai_quirks: AI research choice
+#  * fix.research.chain_self_loop: Research chain self loop
+#  * fix.specials.claimed_system_keeps_planets: Claiming a special keeps planet specials
+#    fix.turn.economy_step_first: Empire economy before colonies
+#  * fix.ui.battle_report_names: Monster names in the battle report
+#  * fix.ui.list_put_back: Colonists put back in the colonies list
+#  * fix.ui.modem_info_button_disabled: Modem info button disabled
+#  * fix.ui.no_false_vesa_message: No false graphics-mode message
+#  * fix.ui.no_last_race_button_multiplayer: No last-race button in multiplayer
+#  * fix.ui.no_transport_text: Message without a marked transport
+#  * fix.ui.panel_after_order: Fleet panel after an order
+#  * fix.ui.panel_place: Fleet panel place
+#  * fix.ui.queue_moves: Moving a repeated item in the build queue
+#  * fix.ui.race_selection_custom_button: Custom race button and picture
+#  * fix.ui.redraw_bounds_checks: Redraw bounds checks
+#  * fix.ui.score_icons: Icon rows of the score screen
+#  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
+#    opt.galaxy.closer_homes: Closer home systems
+#    opt.galaxy.double_stars: Twice the stars
+#    opt.galaxy.farther_homes: Home systems farther apart
+#    opt.galaxy.fewer_planets: Fewer planets
+#    opt.galaxy.fewer_specials: Fewer special finds
+#    opt.galaxy.five_planet_homes: Five planets at home
+#    opt.galaxy.friendlier_climates: Friendlier climates
+#    opt.galaxy.half_more_stars: One and a half times the stars
+#    opt.galaxy.harsher_climates: Harsher climates
+#    opt.galaxy.larger_planets: Larger planets
+#    opt.galaxy.more_planets: More planets
+#    opt.galaxy.more_space_monsters: More space monsters
+#    opt.galaxy.more_specials: More special finds
+#    opt.galaxy.no_black_holes: No black holes
+#    opt.galaxy.no_nebulae: No nebulae
+#    opt.galaxy.no_orion: No Orion system
+#    opt.galaxy.no_space_monsters: No space monsters
+#    opt.galaxy.no_splinter_worlds: No splinter worlds
+#    opt.galaxy.no_wormholes: No wormholes
+#    opt.galaxy.poorer_minerals: Poorer minerals
+#    opt.galaxy.rich_neighbour_planet: Stronger neighbour planet
+#    opt.galaxy.richer_home_systems: Richer home systems
+#    opt.galaxy.richer_minerals: Richer minerals
+#    opt.galaxy.smaller_planets: Smaller planets
+#    opt.galaxy.star_cluster: Dense star cluster
+#    opt.galaxy.triple_stars: Three times the stars
+#    opt.galaxy.wide: Wide galaxy
+#    opt.newgame.post_warp_start: Post-warp start
+#    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
+#    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map
 
-# How much the detailed log holds: info = the steps you would recognise, debug = every order and result with
-# its values, trace = every function (large). --log and OPENMOO2_LOG win.
-# Values: trace, debug, info, warn, error or off. Default: debug. Example: log_level = trace
-log_level = debug
+# The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =
+# the recommended ones, an empty value = none of them.
+# Values: ids with commas between them.
+#last_rules_remake =
 
-# Other levels for single parts of the program (sim = rules and turns, app, ui, audio, content, platform ...),
-# over log_level.
-# Values: empty, or part=level with commas between them. Default: empty. Example: log_modules = sim=trace,
-# ui=info
-log_modules =
+# The rules of your last new Classic game, offered again before the next one: ids of the list above. No line =
+# the recommended ones, an empty value = none of them.
+# Values: ids with commas between them.
+#last_rules_classic =
 
-# Size of one file of the detailed log in MB; then a new one begins.
-# Values: a whole number 1 to 100. Default: 10. Example: log_size = 20
-log_size = 10
+# --- Battles ---
 
-# How many files of the detailed log are kept; the oldest is deleted.
-# Values: a whole number 1 to 20. Default: 5. Example: log_files = 3
-log_files = 5
+# Tactical battles: the ships of both sides act in falling initiative. This one changes battles.
+# Values: true or false. Default: false. Example: ship_initiative = true
+ship_initiative = false
 
-# The same for the small log: size of one file in MB.
-# Values: a whole number 1 to 100. Default: 1. Example: log_small_size = 2
-log_small_size = 1
+# Fast animations in tactical battles, as the last battle left them.
+# Values: true or false. Default: false. Example: battle_fast = true
+battle_fast = false
 
-# The same for the small log: number of files.
-# Values: a whole number 1 to 20. Default: 3. Example: log_small_files = 5
-log_small_files = 3
+# Ships stop before a missile hits them. This also counts in battles fought with AUTO.
+# Values: true or false. Default: true. Example: battle_missile_warning = false
+battle_missile_warning = true
 
-[saving]
-# Automatic saves of the Remake, on top of those of the original.
+# A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.
+# Values: true or false. Default: false. Example: battle_forecast = true
+# Only in the Remake.
+battle_forecast = false
+
+# The pointer does not find a cloaked enemy ship, so nothing tells its name.
+# Values: true or false. Default: true. Example: battle_hide_cloaked = false
+# Only in the Remake.
+battle_hide_cloaked = true
+
+# --- Saving ---
+
+# Save the game to slot 10 before the end of every 4th turn.
+# Values: true or false. Default: true. Example: game_auto_save = false
+game_auto_save = true
 
 # Save before the end of every turn, to an own file (AUTOSAVE) in the folder of the saved games.
 # Values: true or false. Default: false. Example: auto_save_every_turn = true
+# Only in the Remake.
 auto_save_every_turn = false
 
 # How many of these files are kept.
 # Values: a whole number 1 to 10. Default: 1. Example: autosave_slots = 5
+# Only in the Remake.
 autosave_slots = 1
-
-[map]
-# Information on the galaxy map, the lists and the boxes. Only in the Remake; no rule or result changes.
-
-# Galaxy map: how far your colonies can see.
-# Values: true or false. Default: false. Example: overlay_scan_range = true
-overlay_scan_range = false
-
-# Galaxy map: number of your colonies at every star.
-# Values: true or false. Default: false. Example: overlay_colony_badges = true
-overlay_colony_badges = false
-
-# Galaxy map: number of ships beside your fleets.
-# Values: true or false. Default: false. Example: overlay_fleet_ships = true
-overlay_fleet_ships = false
-
-# Galaxy map: turns until your next fleet arrives at a star.
-# Values: true or false. Default: false. Example: overlay_arrivals = true
-overlay_arrivals = false
-
-# Colonies list: population, maximum and growth under every name.
-# Values: true or false. Default: false. Example: overlay_list_growth = true
-overlay_list_growth = false
-
-# Galaxy map: a question mark at every star you have not explored.
-# Values: true or false. Default: false. Example: overlay_unexplored = true
-overlay_unexplored = false
-
-# Galaxy map: own stars where a colony shrinks, is full or grows.
-# Values: true or false. Default: false. Example: overlay_colony_state = true
-overlay_colony_state = false
-
-# Galaxy map: how many turns the colonies of a star still build.
-# Values: true or false. Default: false. Example: overlay_production = true
-overlay_production = false
-
-# Galaxy map: how many turns a fleet will need that has its order but has not left yet.
-# Values: true or false. Default: false. Example: overlay_order_turns = true
-overlay_order_turns = false
-
-# Galaxy map: how far your ships can go from your colonies and those of your allies.
-# Values: true or false. Default: false. Example: overlay_ship_range = true
-overlay_ship_range = false
-
-# Fleets screen: speed, range and command points of the shown fleet or of the selected ships.
-# Values: true or false. Default: false. Example: overlay_fleet_figures = true
-overlay_fleet_figures = false
-
-# Research box: about how many turns every project takes.
-# Values: true or false. Default: false. Example: overlay_research_turns = true
-overlay_research_turns = false
-
-# Colonies list: food, industry and research of every colony as numbers.
-# Values: true or false. Default: false. Example: overlay_list_net = true
-overlay_list_net = false
-
-# Planets list: how far the nearest own colony is, in parsecs.
-# Values: true or false. Default: false. Example: overlay_distances = true
-overlay_distances = false
-
-[comforts]
-# Keys, windows and helpers. Only in the Remake; no rule or result changes.
-
-# A key for every main screen; F1 shows the list of keys.
-# Values: true or false. Default: true. Example: keys_screens = false
-keys_screens = true
-
-# Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders.
-# Values: true or false. Default: true. Example: keys_idle = false
-keys_idle = true
 
 # F5 saves the game at once, F9 loads that save.
 # Values: true or false. Default: true. Example: quick_save = false
+# Only in the Remake.
 quick_save = true
 
 # Esc opens the game menu and F5 saves during a battle; the save goes on exactly there.
 # Values: true or false. Default: true. Example: save_in_battle = false
+# Only in the Remake.
 save_in_battle = true
 
-# The mouse wheel scrolls every list.
-# Values: true or false. Default: true. Example: wheel_lists = false
-wheel_lists = true
-
-# Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination.
-# Values: true or false. Default: true. Example: keys_fleets = false
-keys_fleets = true
-
-# Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.
-# Values: true or false. Default: true. Example: build_lists = false
-build_lists = true
-
-# J on the galaxy map: type a name of a star, colony, fleet or leader and go there.
-# Values: true or false. Default: true. Example: find_by_name = false
-find_by_name = true
-
-# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.
-# Values: true or false. Default: true. Example: encyclopedia = false
-encyclopedia = true
-
-# Your own sign and text at a star: B in the star's box; B on the map lists them.
-# Values: true or false. Default: true. Example: map_notes = false
-map_notes = true
-
-# Fleet panel and fleets screen: E sends the marked warships from star to unexplored star.
-# Values: true or false. Default: true. Example: scouts = false
-scouts = true
-
-# A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.
-# Values: true or false. Default: false. Example: battle_forecast = true
-battle_forecast = false
-
-# U on the map, a colony or the colonies list takes back the last order of the turn.
-# Values: true or false. Default: true. Example: undo_orders = false
-undo_orders = true
-
-# Records the game in its save; V on the map plays it again, only to watch.
-# Values: true or false. Default: true. Example: replays = false
-replays = true
+# --- End of the turn ---
 
 # Ask before a turn ends while a colony builds nothing or no research is chosen.
 # Values: true or false. Default: true. Example: turn_warning = false
+# Only in the Remake.
 turn_warning = true
 
-# Explain a picture without a text when the pointer rests on it.
-# Values: true or false. Default: true. Example: tooltips = false
-tooltips = true
-
-# A short guided game, one step at a time; switching it on starts at the first step.
-# Values: true or false. Default: false. Example: tutorial = true
-tutorial = false
-
-# The zoomed galaxy map scrolls while the pointer touches the edge of the window.
-# Values: true or false. Default: false. Example: edge_scroll = true
-edge_scroll = false
-
-# Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.
-# Values: true or false. Default: true. Example: battle_numbers = false
-battle_numbers = true
-
-# Wide window: the special systems of your ship stand beside its weapons.
-# Values: true or false. Default: true. Example: battle_specials = false
-battle_specials = true
-
-# Wide window: attack, defense, evasion and marines of your ship.
-# Values: true or false. Default: true. Example: battle_crew = false
-battle_crew = true
-
-# Wide window: your ships that still have their turn; a click chooses one.
-# Values: true or false. Default: true. Example: battle_ships_to_move = false
-battle_ships_to_move = true
-
-# Wide window: shields, armor, structure and distance of the ship under the pointer.
-# Values: true or false. Default: true. Example: battle_target_systems = false
-battle_target_systems = true
-
-# Wide window: the weapons of the ship under the pointer.
-# Values: true or false. Default: true. Example: battle_target_weapons = false
-battle_target_weapons = true
-
-# Wide window: attack, defense, evasion and marines of the ship under the pointer.
-# Values: true or false. Default: true. Example: battle_target_crew = false
-battle_target_crew = true
-
-# The pointer does not find a cloaked enemy ship, so nothing tells its name.
-# Values: true or false. Default: true. Example: battle_hide_cloaked = false
-battle_hide_cloaked = true
-
-# Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.
-# Values: true or false. Default: true. Example: leaders_map_names = false
-leaders_map_names = true
-
-# Leaders screen, very wide window: one leader in full, with what every skill does. Also its key K.
-# Values: true or false. Default: true. Example: leaders_card = false
-leaders_card = true
-
-# M opens the messages of the last turns, newest first; a click goes to the place.
-# Values: true or false. Default: true. Example: message_log = false
-message_log = true
+# Stop at every turn; false = turns in which nothing happens follow each other.
+# Values: true or false. Default: true. Example: game_turn_wait = false
+game_turn_wait = true
 
 # Shift + T ends turns one after the other until something wants you; any key or click stops it.
 # Values: true or false. Default: true. Example: run_turns = false
+# Only in the Remake.
 run_turns = true
+
+# The most turns one run of turns (Shift + T) takes.
+# Values: a whole number 1 to 100. Default: 20. Example: run_limit = 50
+# Only in the Remake.
+run_limit = 20
+
+# Show the moves of others; without effect, as in the original.
+# Values: true or false. Default: false. Example: game_enemy_moves = true
+game_enemy_moves = false
+
+# --- A run of turns stops at ---
 
 # Running turns stops when one of your ships has arrived at a star.
 # Values: true or false. Default: true. Example: stop_arrivals = false
+# Only in the Remake.
 stop_arrivals = true
 
 # Running turns stops when a fleet of another empire is new at a star with your colony.
 # Values: true or false. Default: true. Example: stop_fleets = false
+# Only in the Remake.
 stop_fleets = true
 
 # Running turns stops after a battle, a lost colony or lost ships.
 # Values: true or false. Default: true. Example: stop_battles = false
+# Only in the Remake.
 stop_battles = true
 
 # Running turns stops when another empire speaks to you or a treaty changes.
 # Values: true or false. Default: true. Example: stop_diplomacy = false
+# Only in the Remake.
 stop_diplomacy = true
 
 # Running turns stops when a leader reaches a new level, is dismissed or joins you.
 # Values: true or false. Default: true. Example: stop_leaders = false
+# Only in the Remake.
 stop_leaders = true
 
 # Running turns stops when your spies or those of others report something.
 # Values: true or false. Default: true. Example: stop_spies = false
+# Only in the Remake.
 stop_spies = true
 
 # Running turns stops at a random event, a monster or a wave of invaders.
 # Values: true or false. Default: true. Example: stop_events = false
+# Only in the Remake.
 stop_events = true
 
 # Running turns stops when the turn summary would open by itself.
 # Values: true or false. Default: true. Example: stop_summary = false
+# Only in the Remake.
 stop_summary = true
 
-# How many messages the message log (M) keeps.
-# Values: a whole number 50 to 2000. Default: 500. Example: log_keep = 1000
-log_keep = 500
+# --- Helpers ---
 
-# The most turns one run of turns (Shift + T) takes.
-# Values: a whole number 1 to 100. Default: 20. Example: run_limit = 50
-run_limit = 20
+# A short guided game, one step at a time; switching it on starts at the first step.
+# Values: true or false. Default: false. Example: tutorial = true
+# Only in the Remake.
+tutorial = false
 
-[accessibility]
-# Easier to see. Only in the Remake.
+# Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.
+# Values: true or false. Default: true. Example: build_lists = false
+# Only in the Remake.
+build_lists = true
 
-# Help for colour blindness. red_green sets access_signs and access_line_colours, blue_yellow and none (no
-# colours at all) set access_signs, whatever those lines say; with normal and own they count.
-# Values: normal, red_green, blue_yellow, none or own. Default: normal. Example: access_colour_sight =
-# red_green
-access_colour_sight = normal
+# One line per list, at most 30: the new colonies that get it by themselves | what to build, in order | its
+# name.
+# Values: none, every, rich or poor | building numbers, trade, housing | a name.
+#build_list = every | 1 2 housing | My list
 
-# A shape for every empire and a letter for every star class; dashed lines for what is not yours.
-# Values: true or false. Default: false. Example: access_signs = true
-access_signs = false
+# Fleet panel and fleets screen: E sends the marked warships from star to unexplored star.
+# Values: true or false. Default: true. Example: scouts = false
+# Only in the Remake.
+scouts = true
 
-# Lines and marks in blue and orange instead of green and red.
-# Values: true or false. Default: false. Example: access_line_colours = true
-access_line_colours = false
+# U on the map, a colony or the colonies list takes back the last order of the turn.
+# Values: true or false. Default: true. Example: undo_orders = false
+# Only in the Remake.
+undo_orders = true
 
-# Small boxes and help texts at double size where the picture has room for them.
-# Values: true or false. Default: false. Example: access_large_boxes = true
-access_large_boxes = false
+# Trade goods and housing leave a build list that gets something else to build.
+# Values: true or false. Default: false. Example: game_drop_endless_items = true
+game_drop_endless_items = false
 
-# A message such as "Game saved" stays until you press a key or click.
-# Values: true or false. Default: false. Example: access_messages_stay = true
-access_messages_stay = false
+# --- Recording ---
 
-# Highlights and warnings no longer blink or pulse; they stay lit.
-# Values: true or false. Default: false. Example: access_calm = true
-access_calm = false
+# Records the game in its save; V on the map plays it again, only to watch.
+# Values: true or false. Default: true. Example: replays = false
+# Only in the Remake.
+replays = true
 
-# Screens change at once, without fading out and in.
-# Values: true or false. Default: false. Example: access_no_fades = true
-access_no_fades = false
+[controls]
+# Mouse and keys.
 
-[keys]
+# --- Keys ---
+
+# A key for every main screen; F1 shows the list of keys.
+# Values: true or false. Default: true. Example: keys_screens = false
+# Only in the Remake.
+keys_screens = true
+
+# Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders.
+# Values: true or false. Default: true. Example: keys_idle = false
+# Only in the Remake.
+keys_idle = true
+
+# Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination.
+# Values: true or false. Default: true. Example: keys_fleets = false
+# Only in the Remake.
+keys_fleets = true
+
+# --- Mouse ---
+
+# The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the
+# Remake. --pointer wins.
+# Values: auto, original or system. Default: auto. Example: pointer = original
+pointer = auto
+
+# The mouse wheel scrolls every list.
+# Values: true or false. Default: true. Example: wheel_lists = false
+# Only in the Remake.
+wheel_lists = true
+
+# The zoomed galaxy map scrolls while the pointer touches the edge of the window.
+# Values: true or false. Default: false. Example: edge_scroll = true
+# Only in the Remake.
+edge_scroll = false
+
+# A fleet box opens with all its ships chosen.
+# Values: true or false. Default: true. Example: game_auto_select_ships = false
+game_auto_select_ships = true
+
+# A click on a star with an own colony opens the colony at once.
+# Values: true or false. Default: false. Example: game_auto_select_colony = true
+game_auto_select_colony = false
+
+# --- Own keys ---
 # Your own keys, only in the Remake: one or two keys with a comma between them, or none. A key is a letter, a
 # digit, one of + - , . /, F1 to F9, Tab or Space, also with Shift+ before it. The lines show the program's
 # own keys; remove the # to change one.
@@ -538,114 +578,156 @@ access_no_fades = false
 # Encyclopedia
 #key_encyclopedia = H, none
 
-[original]
-# The switches of the original's own settings page (GAME menu), in both modes.
+[interface]
+# Language, help, and what the map, the lists, the messages and the battles show. No rule changes.
 
-# The reports after the end of a turn.
-# Values: true or false. Default: true. Example: game_turn_summary = false
-game_turn_summary = true
+# --- Language ---
 
-# Stop at every turn; false = turns in which nothing happens follow each other.
-# Values: true or false. Default: true. Example: game_turn_wait = false
-game_turn_wait = true
+# Language of the program's own windows; auto = as the game data. --language wins.
+# Values: auto, en or de. Default: auto. Example: language = de
+language = auto
 
-# Show the moves of others; without effect, as in the original.
-# Values: true or false. Default: false. Example: game_enemy_moves = true
-game_enemy_moves = false
+# --- Help and search ---
 
-# The box of a star system and the fleet box grow when they open.
-# Values: true or false. Default: false. Example: game_expanding_help = true
-game_expanding_help = false
+# Explain a picture without a text when the pointer rests on it.
+# Values: true or false. Default: true. Example: tooltips = false
+# Only in the Remake.
+tooltips = true
 
-# A fleet box opens with all its ships chosen.
-# Values: true or false. Default: true. Example: game_auto_select_ships = false
-game_auto_select_ships = true
+# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.
+# Values: true or false. Default: true. Example: encyclopedia = false
+# Only in the Remake.
+encyclopedia = true
 
-# Animated scenes: landing, audience, council, news.
-# Values: true or false. Default: true. Example: game_animations = false
-game_animations = true
+# J on the galaxy map: type a name of a star, colony, fleet or leader and go there.
+# Values: true or false. Default: true. Example: find_by_name = false
+# Only in the Remake.
+find_by_name = true
 
-# A click on a star with an own colony opens the colony at once.
-# Values: true or false. Default: false. Example: game_auto_select_colony = true
-game_auto_select_colony = false
+# Your own sign and text at a star: B in the star's box; B on the map lists them.
+# Values: true or false. Default: true. Example: map_notes = false
+# Only in the Remake.
+map_notes = true
+
+# --- Galaxy map ---
+
+# Galaxy map: how far your colonies can see.
+# Values: true or false. Default: false. Example: overlay_scan_range = true
+# Only in the Remake.
+overlay_scan_range = false
+
+# Galaxy map: how far your ships can go from your colonies and those of your allies.
+# Values: true or false. Default: false. Example: overlay_ship_range = true
+# Only in the Remake.
+overlay_ship_range = false
+
+# Galaxy map: a question mark at every star you have not explored.
+# Values: true or false. Default: false. Example: overlay_unexplored = true
+# Only in the Remake.
+overlay_unexplored = false
+
+# Galaxy map: number of your colonies at every star.
+# Values: true or false. Default: false. Example: overlay_colony_badges = true
+# Only in the Remake.
+overlay_colony_badges = false
+
+# Galaxy map: own stars where a colony shrinks, is full or grows.
+# Values: true or false. Default: false. Example: overlay_colony_state = true
+# Only in the Remake.
+overlay_colony_state = false
+
+# Galaxy map: how many turns the colonies of a star still build.
+# Values: true or false. Default: false. Example: overlay_production = true
+# Only in the Remake.
+overlay_production = false
+
+# Galaxy map: number of ships beside your fleets.
+# Values: true or false. Default: false. Example: overlay_fleet_ships = true
+# Only in the Remake.
+overlay_fleet_ships = false
+
+# Galaxy map: turns until your next fleet arrives at a star.
+# Values: true or false. Default: false. Example: overlay_arrivals = true
+# Only in the Remake.
+overlay_arrivals = false
+
+# Galaxy map: how many turns a fleet will need that has its order but has not left yet.
+# Values: true or false. Default: false. Example: overlay_order_turns = true
+# Only in the Remake.
+overlay_order_turns = false
 
 # Lines from stars that send their new ships elsewhere.
 # Values: true or false. Default: true. Example: game_relocation_lines = false
 game_relocation_lines = true
 
-# Random events as news; false = only a text box.
-# Values: true or false. Default: true. Example: game_event_news = false
-game_event_news = true
+# --- Lists and boxes ---
 
-# Trade goods and housing leave a build list that gets something else to build.
-# Values: true or false. Default: false. Example: game_drop_endless_items = true
-game_drop_endless_items = false
+# Colonies list: population, maximum and growth under every name.
+# Values: true or false. Default: false. Example: overlay_list_growth = true
+# Only in the Remake.
+overlay_list_growth = false
 
-# Save the game to slot 10 before the end of every 4th turn.
-# Values: true or false. Default: true. Example: game_auto_save = false
-game_auto_save = true
+# Colonies list: food, industry and research of every colony as numbers.
+# Values: true or false. Default: false. Example: overlay_list_net = true
+# Only in the Remake.
+overlay_list_net = false
+
+# Planets list: how far the nearest own colony is, in parsecs.
+# Values: true or false. Default: false. Example: overlay_distances = true
+# Only in the Remake.
+overlay_distances = false
+
+# Fleets screen: speed, range and command points of the shown fleet or of the selected ships.
+# Values: true or false. Default: false. Example: overlay_fleet_figures = true
+# Only in the Remake.
+overlay_fleet_figures = false
+
+# Research box: about how many turns every project takes.
+# Values: true or false. Default: false. Example: overlay_research_turns = true
+# Only in the Remake.
+overlay_research_turns = false
+
+# --- Messages ---
+
+# M opens the messages of the last turns, newest first; a click goes to the place.
+# Values: true or false. Default: true. Example: message_log = false
+# Only in the Remake.
+message_log = true
+
+# How many messages the message log (M) keeps.
+# Values: a whole number 50 to 2000. Default: 500. Example: log_keep = 1000
+# Only in the Remake.
+log_keep = 500
+
+# The reports after the end of a turn.
+# Values: true or false. Default: true. Example: game_turn_summary = false
+game_turn_summary = true
 
 # The turn summary opens for serious messages only.
 # Values: true or false. Default: false. Example: game_serious_reports = true
 game_serious_reports = false
 
-# Tactical battles: the ships of both sides act in falling initiative. This one changes battles.
-# Values: true or false. Default: false. Example: ship_initiative = true
-ship_initiative = false
+# Random events as news; false = only a text box.
+# Values: true or false. Default: true. Example: game_event_news = false
+game_event_news = true
 
-[monitor]
-# The look of an old monitor, in both modes. Only the finished picture changes; needs a graphics card.
+# --- Leaders ---
 
-# The look: a ready one, or own = the five values below. --monitor-look wins.
-# Values: off, light, strong or own. Default: off. Example: monitor_look = light
-monitor_look = off
+# Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.
+# Values: true or false. Default: true. Example: leaders_map_names = false
+# Only in the Remake.
+leaders_map_names = true
 
-# Dark gaps between the rows of the picture, in percent.
-# Values: a whole number 0 to 100. Default: 30. Example: monitor_scanlines = 50
-monitor_scanlines = 30
+# Leaders screen, very wide window: one leader in full, with what every skill does. Also its key K.
+# Values: true or false. Default: true. Example: leaders_card = false
+# Only in the Remake.
+leaders_card = true
 
-# Colour stripes of the screen, in percent.
-# Values: a whole number 0 to 100. Default: 0. Example: monitor_stripes = 50
-monitor_stripes = 0
-
-# Bright parts glow into their surroundings, in percent.
-# Values: a whole number 0 to 100. Default: 20. Example: monitor_glow = 50
-monitor_glow = 20
-
-# Darker corners and edges, in percent.
-# Values: a whole number 0 to 100. Default: 20. Example: monitor_corners = 50
-monitor_corners = 20
-
-# The picture bulges like a tube, in percent.
-# Values: a whole number 0 to 100. Default: 0. Example: monitor_curve = 50
-monitor_curve = 0
-
-[build_lists]
-# Your build lists. Easier to change in the game (Q on a colony).
-
-# One line per list, at most 30: the new colonies that get it by themselves | what to build, in order | its
-# name.
-# Values: none, every, rich or poor | building numbers, trade, housing | a name.
-#build_list = every | 1 2 housing | My list
-
-[remembered]
-# Written by the program: what it remembers from the last time.
-
-# The save slot used last; 0 = none.
-# Values: a whole number 0 to 10. Default: 0. Example: game_last_slot = 3
-game_last_slot = 0
-
-# Fast animations in tactical battles, as the last battle left them.
-# Values: true or false. Default: false. Example: battle_fast = true
-battle_fast = false
+# --- Battle ---
 
 # Show where a ship can move.
 # Values: true or false. Default: false. Example: battle_moves = true
 battle_moves = false
-
-# Ships stop before a missile hits them. This also counts in battles fought with AUTO.
-# Values: true or false. Default: true. Example: battle_missile_warning = false
-battle_missile_warning = true
 
 # Show the shield sides of the ships.
 # Values: true or false. Default: false. Example: battle_shields = true
@@ -655,21 +737,151 @@ battle_shields = false
 # Values: true or false. Default: false. Example: battle_grid = true
 battle_grid = false
 
-# The rule options of your last new Classic game, offered again in the Rules window. No line = nothing
-# remembered, an empty value = none chosen.
-# Values: rule option ids with commas between them.
-#last_rules_classic =
+# Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.
+# Values: true or false. Default: true. Example: battle_numbers = false
+# Only in the Remake.
+battle_numbers = true
 
-# The rule options of your last new Remake game, offered again in the Rules window. No line = nothing
-# remembered, an empty value = none chosen.
-# Values: rule option ids with commas between them.
-#last_rules_remake =
+# Wide window: the special systems of your ship stand beside its weapons.
+# Values: true or false. Default: true. Example: battle_specials = false
+# Only in the Remake.
+battle_specials = true
+
+# Wide window: attack, defense, evasion and marines of your ship.
+# Values: true or false. Default: true. Example: battle_crew = false
+# Only in the Remake.
+battle_crew = true
+
+# Wide window: your ships that still have their turn; a click chooses one.
+# Values: true or false. Default: true. Example: battle_ships_to_move = false
+# Only in the Remake.
+battle_ships_to_move = true
+
+# Wide window: shields, armor, structure and distance of the ship under the pointer.
+# Values: true or false. Default: true. Example: battle_target_systems = false
+# Only in the Remake.
+battle_target_systems = true
+
+# Wide window: the weapons of the ship under the pointer.
+# Values: true or false. Default: true. Example: battle_target_weapons = false
+# Only in the Remake.
+battle_target_weapons = true
+
+# Wide window: attack, defense, evasion and marines of the ship under the pointer.
+# Values: true or false. Default: true. Example: battle_target_crew = false
+# Only in the Remake.
+battle_target_crew = true
+
+[accessibility]
+# Easier to see.
+
+# --- Colours ---
+
+# Help for colour blindness. red_green sets access_signs and access_line_colours, blue_yellow and none (no
+# colours at all) set access_signs, whatever those lines say; with normal and own they count.
+# Values: normal, red_green, blue_yellow, none or own. Default: normal. Example: access_colour_sight =
+# red_green
+# Only in the Remake.
+access_colour_sight = normal
+
+# A shape for every empire and a letter for every star class; dashed lines for what is not yours.
+# Values: true or false. Default: false. Example: access_signs = true
+# Only in the Remake.
+access_signs = false
+
+# Lines and marks in blue and orange instead of green and red.
+# Values: true or false. Default: false. Example: access_line_colours = true
+# Only in the Remake.
+access_line_colours = false
+
+# --- Reading and rest ---
+
+# Small boxes and help texts at double size where the picture has room for them.
+# Values: true or false. Default: false. Example: access_large_boxes = true
+# Only in the Remake.
+access_large_boxes = false
+
+# A message such as "Game saved" stays until you press a key or click.
+# Values: true or false. Default: false. Example: access_messages_stay = true
+# Only in the Remake.
+access_messages_stay = false
+
+# Highlights and warnings no longer blink or pulse; they stay lit.
+# Values: true or false. Default: false. Example: access_calm = true
+# Only in the Remake.
+access_calm = false
+
+# Screens change at once, without fading out and in.
+# Values: true or false. Default: false. Example: access_no_fades = true
+# Only in the Remake.
+access_no_fades = false
+
+[program]
+# The program itself: which game it starts and where its files are.
+
+# Which game starts: remake = with fixes and comforts, classic = as the original. --modern and --classic win.
+# Values: remake or classic. Default: remake. Example: mode = classic
+mode = remake
+
+# The folder with the imported game data; empty = the program's own folder. --data and OPENMOO2_DATA_DIR win.
+# Values: a folder, or empty. Default: empty. Example: data_dir = D:\Games\OpenMOO2
+data_dir =
+
+# The folder of the saved games, never that of the original game; empty = the program's own folder. --save-dir
+# wins.
+# Values: a folder, or empty. Default: empty. Example: save_dir = D:\Games\OpenMOO2
+save_dir =
+
+[log]
+# What the program writes down for bug reports (docs/logging.md). The small log with starts, exits and errors
+# is always kept, in the folder logs beside this file.
+
+# Also write the detailed log, logs/openmoo2-detail.log: every step with its values. Switch it on before you
+# repeat a bug. --log-file FILE does the same.
+# Values: true or false. Default: false. Example: log_detailed = true
+log_detailed = false
+
+# How much the detailed log holds: info = the steps you would recognise, debug = every order and result with
+# its values, trace = every function (large). --log and OPENMOO2_LOG win.
+# Values: trace, debug, info, warn, error or off. Default: debug. Example: log_level = trace
+log_level = debug
+
+# Other levels for single parts of the program (sim = rules and turns, app, ui, audio, content, platform ...),
+# over log_level.
+# Values: empty, or part=level with commas between them. Default: empty. Example: log_modules = sim=trace,
+# ui=info
+log_modules =
+
+# Size of one file of the detailed log in MB; then a new one begins.
+# Values: a whole number 1 to 100. Default: 10. Example: log_size = 20
+log_size = 10
+
+# How many files of the detailed log are kept; the oldest is deleted.
+# Values: a whole number 1 to 20. Default: 5. Example: log_files = 3
+log_files = 5
+
+# The same for the small log: size of one file in MB.
+# Values: a whole number 1 to 100. Default: 1. Example: log_small_size = 2
+log_small_size = 1
+
+# The same for the small log: number of files.
+# Values: a whole number 1 to 20. Default: 3. Example: log_small_files = 5
+log_small_files = 3
+
+[remembered]
+# Written by the program: what it remembers from the last time.
+
+# The save slot used last; 0 = none.
+# Values: a whole number 0 to 10. Default: 0. Example: game_last_slot = 3
+game_last_slot = 0
 
 # Whether the tutorial was offered at the first start.
 # Values: true or false. Default: false. Example: tutorial_offered = true
+# Only in the Remake.
 tutorial_offered = false
 
 # The step the tutorial stands at.
 # Values: a whole number 0 to 9. Default: 0. Example: tutorial_step = 2
+# Only in the Remake.
 tutorial_step = 0
 ```

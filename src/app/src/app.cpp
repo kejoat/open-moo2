@@ -4054,6 +4054,7 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session& session, const ComfortSettings& values,
                                                                         ui::SettingsHandler handler,
                                                                         platform::Window& window, bool start_is_set,
+                                                                        DisplayRows::Chosen display_chosen,
                                                                         ui::SettingsScreen::ActionHandler action = {}) {
     if (!session.assets) {
         return Unexpected<std::string>{"the settings screen needs the game's pictures: no data folder is open"};
@@ -4065,7 +4066,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_screen(Session&
     ComfortSettings shown = values;
     shown.language = session.language;  // --language over the file
     // The window's own settings (#536) are a block that joins the page; it lives as long as the screen.
-    auto page = std::make_shared<PageWithDisplay>(window.display(), start_is_set, ui::settings_rows());
+    auto page = std::make_shared<PageWithDisplay>(window.display(), start_is_set, ui::settings_rows(),
+                                                  std::move(display_chosen));
     auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), shown, std::move(handler), page->rows());
     screen->set_refresh([page] { page->refresh(); });
     screen->set_note([&window, page](const ui::SettingRow& row) {
@@ -4511,6 +4513,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                              .resizable = true,
                              .fullscreen = display_start.fullscreen,
                              .memory = display_start.memory,
+                             .on_monitor = display_start.monitor,
+                             .resolution = display_start.resolution,
                              .vsync = options.vsync && !options.headless,
                              .hidden = shots,
                              .monitor = comfort.monitor.values()});
@@ -4671,13 +4675,21 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         return ask_reimport(session, options, window, [&restart_after_import] { restart_after_import = true; });
     };
+    // Monitor, resolution and full screen chosen there count at the next start too, also where openmoo2.ini names them.
+    const bool start_is_set = options.fullscreen_given && !options.fullscreen_from_config;
+    const DisplayRows::Chosen display_chosen = [&](DisplayChoice choice) {
+        keeper.chosen(choice);
+        if (const std::string err = keep_display_choice(settings_file, window.display(), choice); !err.empty()) {
+            report_error(err);
+        }
+    };
     const auto open_settings = [&]() {
         if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
             stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
         auto screen =
-            open_settings_screen(session, stored, on_settings, window, options.fullscreen_given, settings_action);
+            open_settings_screen(session, stored, on_settings, window, start_is_set, display_chosen, settings_action);
         if (!screen) {
             OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
             return false;
@@ -4701,8 +4713,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     if (!classic_mode) {
         menu_host.remake_settings = [&]() -> ui::Transition {
-            auto screen =
-                open_settings_screen(session, stored, on_settings, window, options.fullscreen_given, settings_action);
+            auto screen = open_settings_screen(session, stored, on_settings, window, start_is_set, display_chosen,
+                                               settings_action);
             if (!screen) {
                 OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
                 return ui::Transition::stay();

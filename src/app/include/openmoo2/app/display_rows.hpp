@@ -3,14 +3,16 @@
 #pragma once
 // The settings of the window (#536, docs/design/display.md): full screen or window, the monitor, the resolution or
 // window size. A block of its own with its rows, texts, notes and logic, so that any page of the settings can show it.
-// The rows act at once on platform::DisplayControl; what they set is remembered with the window (display_store.hpp),
-// not in the configuration file.
+// The rows act at once on platform::DisplayControl; what they set is remembered with the window, and in the
+// configuration file where that names a value (display_store.hpp, keep_display_choice).
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "openmoo2/app/display_store.hpp"
 #include "openmoo2/platform/display_control.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 
@@ -19,8 +21,10 @@ namespace openmoo2::app {
 // The three rows of the window, and nothing else.
 class DisplayRows {
 public:
-    // `start_is_set`: the command line or the configuration file decides over every start; the page then says so.
-    explicit DisplayRows(platform::DisplayControl& display, bool start_is_set = false);
+    using Chosen = std::function<void(DisplayChoice)>;
+    // `start_is_set`: the command line decides over every start; the page then says so. `chosen` is told of every
+    // choice after it has acted.
+    explicit DisplayRows(platform::DisplayControl& display, bool start_is_set = false, Chosen chosen = {});
     DisplayRows(const DisplayRows&) = delete;
     DisplayRows& operator=(const DisplayRows&) = delete;
     DisplayRows(DisplayRows&&) = delete;
@@ -40,6 +44,7 @@ private:
 
     platform::DisplayControl& display_;
     bool start_is_set_;
+    Chosen chosen_;
     std::vector<ui::SettingRow> rows_;
     std::vector<render::Size> sizes_;  // the choices after "automatic"
     std::vector<std::string> texts_;   // what the labels point to
@@ -50,7 +55,8 @@ private:
 // A page of the settings: `others` with the block at the head of the group "Display".
 class PageWithDisplay {
 public:
-    PageWithDisplay(platform::DisplayControl& display, bool start_is_set, std::span<const ui::SettingRow> others);
+    PageWithDisplay(platform::DisplayControl& display, bool start_is_set, std::span<const ui::SettingRow> others,
+                    DisplayRows::Chosen chosen = {});
     [[nodiscard]] std::span<const ui::SettingRow> rows() const noexcept { return rows_; }
     [[nodiscard]] const DisplayRows& block() const noexcept { return block_; }
     void refresh();

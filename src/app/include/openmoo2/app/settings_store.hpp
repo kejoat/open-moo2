@@ -5,6 +5,7 @@
 // its take-over of an older settings.ini, reading and saving. Its text is core/config_file.hpp.
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,6 +60,18 @@ struct ConfigCreation {
     std::vector<std::string> problems{};
 };
 [[nodiscard]] ConfigCreation create_config(const ConfigLocation& at);
+
+// A file of a version before #601: puts it into today's order (core rearrange_config), with the old file as a copy
+// beside it (openmoo2-old.ini, openmoo2-old-2.ini, ...). Whatever fails, the file stays as it is and a sentence says
+// why. Does nothing with a file that is in order.
+[[nodiscard]] ConfigCreation rearrange_file(const std::filesystem::path& file);
+
+// The rule options for the comment in the file.
+[[nodiscard]] RuleNames rule_names();
+
+// Changes settings of the program in `file`, as save_settings. An empty path or a missing file: nothing happens.
+[[nodiscard]] std::string change_program_settings(const std::filesystem::path& file,
+                                                  const std::function<void(ProgramSettings&)>& change);
 
 // Puts the comfort settings into `file` (creating it when missing). Comments, order, unknown lines and what the player
 // set in the other sections stay. Goes through a temporary file, so a crash never leaves half a file. Returns the error

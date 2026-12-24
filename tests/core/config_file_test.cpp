@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The text of openmoo2.ini (#318): the table of keys, reading, writing, updating, and the example in the documentation.
+// The text of openmoo2.ini (#318): the table of keys, reading, writing and updating.
 #include "openmoo2/core/config_file.hpp"
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <filesystem>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <set>
 
 using namespace openmoo2;
@@ -35,6 +32,9 @@ PlayerConfig changed_config() {
                  .data_dir = "D:\\Games\\my {data} # = x",
                  .window_width = 800,
                  .window_height = 600,
+                 .monitor = "My # monitor = 2",
+                 .resolution_width = 1920,
+                 .resolution_height = 1080,
                  .start_as = StartAs::fullscreen,
                  .vsync = false,
                  .pointer = PointerChoice::system,
@@ -79,7 +79,7 @@ TEST_CASE("configuration file: every key stands once with meaning, values, defau
         CHECK(count(text, std::format("\n{} =", k.key)) + count(text, std::format("\n#{} =", k.key)) == 1);
         const ConfigParse example = parse_config(std::format("{} = {}\n", k.key, k.example));
         CHECK(example.warnings.empty());
-        if (k.section != "keys" && !k.key.starts_with("last_rules")) {
+        if (k.heading != "Own keys" && !k.key.starts_with("last_rules")) {
             CHECK_FALSE(example.config == PlayerConfig{});  // the example shows a change
         }
     }
@@ -92,7 +92,7 @@ TEST_CASE("configuration file: every key stands once with meaning, values, defau
 
 TEST_CASE("configuration file: bad lines are named with line, key and allowed values", "[core][config]") {
     const ConfigParse p = parse_config(
-        "[window]\nwindow_size = big\nvsync = maybe\n[log]\nlog_level = loud\nlog_modules = info\nlog_files = 0\n"
+        "[graphics]\nwindow_size = big\nvsync = maybe\n[log]\nlog_level = loud\nlog_modules = info\nlog_files = 0\n"
         "mode = remake\n[nonsense]\nfoo = 1\n");
     REQUIRE(p.warnings.size() == 6);
     CHECK(p.warnings[0] == "line 2: window_size = 'big' is not valid (auto or WIDTHxHEIGHT); the default is kept");
@@ -118,7 +118,8 @@ TEST_CASE("configuration file: an update touches only the lines whose value chan
     CHECK(has(out, "\r\nvoice_volume = 100\r\n"));               // missing keys came in
     CHECK(out.find("voice_volume = 100") < out.find("[mods]"));  // in their section
     CHECK(count(out, "[sound]") == 1);
-    CHECK(count(out, "[window]") == 1);
+    CHECK(count(out, "[graphics]") == 1);
+    CHECK(count(out, "# --- Volume ---") == 0);  // the player's file has keys of it without the heading
     CHECK(parse_config(out).config == c);
     CHECK(update_config(out, c) == out);  // stable from then on
 }
@@ -158,18 +159,4 @@ TEST_CASE("configuration file: the list of changes for the log holds no text of 
     CHECK(std::ranges::find(changed, "mode = classic") != changed.end());
     CHECK(std::ranges::find(changed, "build_list: 2 lines") != changed.end());
     CHECK(std::ranges::none_of(changed, [](const std::string& s) { return has(s, "One"); }));
-}
-
-TEST_CASE("configuration file: the example in the documentation is the file the program writes", "[core][config]") {
-    std::ifstream in(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "docs" / "configuration.md", std::ios::binary);
-    REQUIRE(in.good());
-    std::string page((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    std::erase(page, '\r');
-    const std::string open = "```ini\n";
-    const std::size_t from = page.find(open);
-    REQUIRE(from != std::string::npos);
-    const std::size_t to = page.find("```", from + open.size());
-    REQUIRE(to != std::string::npos);
-    // Out of date? Put the output of `openmoo2 --print-config` between the marks.
-    CHECK(page.substr(from + open.size(), to - from - open.size()) == format_config({}));
 }

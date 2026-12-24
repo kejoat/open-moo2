@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The start of the program: command line, configuration file (#318), logs and crash reports (#317), then run().
+#include <algorithm>
 #include <chrono>
 #include <exception>
 #include <filesystem>
 #include <format>
 #include <iostream>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
@@ -215,7 +217,7 @@ int main_entry(std::span<const std::string_view> args) {
         return 0;
     }
     if (o.print_config) {
-        std::cout << format_config({});
+        std::cout << format_config({}, rule_names());
         return 0;
     }
 
@@ -226,7 +228,10 @@ int main_entry(std::span<const std::string_view> args) {
 
     // The configuration file comes before the log, which it sets up; what it has to say is logged below.
     const ConfigLocation at = locate_config(o, config_places());
-    const ConfigCreation creation = create_config(at);
+    ConfigCreation creation = create_config(at);
+    ConfigCreation ordered = rearrange_file(at.file);  // a file of an older version
+    std::ranges::move(ordered.done, std::back_inserter(creation.done));
+    std::ranges::move(ordered.problems, std::back_inserter(creation.problems));
     PlayerConfig config = load_config(at.file).config;  // its warnings come from run(), which reads it again
     apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());
     o.settings_file = content::to_utf8(at.file);

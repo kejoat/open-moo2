@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The comments that older versions of the program wrote into openmoo2.ini and settings.ini and this one does not write
+// any more, line by line as they stood there. Putting an older file in order (config_rearrange.cpp, #601) takes them
+// away and keeps every other comment as the player's. Who changes a comment of a key adds the old text here; a
+// forgotten one does no harm: it then stays in the file as if the player had written it.
+#include <array>
+
+#include "config_table.hpp"
+
+namespace openmoo2::config_detail {
+namespace {
+
+constexpr auto kOldComments = std::to_array<std::string_view>({
+    "# The window and the picture.",
+    "# Size of the window in pixels; auto = as large as the screen allows. --window wins.",
+    "# Start in full screen (F11 switches in the game). --fullscreen and --windowed win.",
+    "# Values: true or false. Default: false. Example: fullscreen = true",
+    "# Use the width of the window (wider map, stars around the other screens): crisp = whole pixel "
+    "sizes where\n"
+    "# they nearly fill it, fill = always fill it, off = 640x480 with bars. Only in the Remake.",
+    "# Videos as large as the window allows. Only in the Remake; --video-letterbox does the same.",
+    "# Values: true or false. Default: false. Example: video_letterbox = true",
+    "# Speed of the fades between screens in percent of the original's; 0 = no fades. Only in the Remake.",
+    "# Speed of blinking and animations in percent of the original's. Only in the Remake.",
+    "# Automatic saves of the Remake, on top of those of the original.",
+    "# Information on the galaxy map, the lists and the boxes. Only in the Remake; no rule or result "
+    "changes.",
+    "# Keys, windows and helpers. Only in the Remake; no rule or result changes.",
+    "# Easier to see. Only in the Remake.",
+    "# Your own keys, only in the Remake: one or two keys with a comma between them, or none. A key is a "
+    "letter, a\n"
+    "# digit, one of + - , . /, F1 to F9, Tab or Space, also with Shift+ before it. The lines show the "
+    "program's\n"
+    "# own keys; remove the # to change one.",
+    "# The switches of the original's own settings page (GAME menu), in both modes.",
+    "# The look of an old monitor, in both modes. Only the finished picture changes; needs a graphics "
+    "card.",
+    "# Your build lists. Easier to change in the game (Q on a colony).",
+    "# The rule options of your last new Classic game, offered again in the Rules window. No line = "
+    "nothing\n"
+    "# remembered, an empty value = none chosen.",
+    "# Values: rule option ids with commas between them.",
+    "# The rule options of your last new Remake game, offered again in the Rules window. No line = "
+    "nothing\n"
+    "# remembered, an empty value = none chosen.",
+    "# Videos as large as the window allows, with their own proportions; false = the size of the "
+    "original. Only in\n"
+    "# the Remake; --video-letterbox switches it on for one run.",
+    "# Values: true or false. Default: false. Example: turn_warning = true",
+    "# Values: true or false. Default: false. Example: tooltips = true",
+    "# Modern only: comforts (they never change a result).",
+    "# The tutorial: whether it was offered at the first start, and the step it stands at (0 to 9).",
+    "# How many files auto_save_every_turn keeps, 1 to 10.",
+    "# How many messages the log keeps, 50 to 2000.",
+    "# How many turns one run of turns may take at most, 1 to 100.",
+    "# Your build lists: the new colonies that get it by themselves (none, every, rich, poor) | building "
+    "numbers in",
+    "# order, trade, housing | the name. Easier to change in the game (Q on a colony).",
+    "# Modern only: accessibility (#297).",
+    "# Modern only: own keys (#299), one line per changed action: key_<action> = <key>, <key> or none.",
+    "# The look of an old monitor: off, light, strong or own. Only the finished picture changes. It "
+    "needs a graphics",
+    "# card. The five values below (0 to 100) are those of `own`.",
+    "# The rule options of your last new game, offered again in the next Rules window (comma separated "
+    "ids; empty = none).",
+    "# Written by the game when you accept the Rules window; deleting a line forgets the choice.",
+    "# The folder of the save games; empty = the saves folder beside the imported data. Never the "
+    "original game's folder.",
+    "# The switches of the settings page in the GAME menu, in its order, and the save slot used last (0 "
+    "= none).",
+    "# Tactical battles: the ships of both sides act in falling initiative. false = one side after the "
+    "other.",
+    "# The switches of the options panel in a tactical battle, as the last battle left them.",
+    "# OpenMOO2 comfort settings (never part of a save, never a rule). Edit here or in the game (F10, "
+    "Modern).",
+    "# Unknown or invalid lines are reported in the log and ignored.",
+    "# Language of the game's own windows (Rules window, settings): en, de, or auto = as the game data.",
+    "# Volumes in percent, 0 (silent) to 100. Videos play with the effects volume until music and voices "
+    "play.",
+    "# Speeds in percent of the original's (100 = as the original). Modern only: Classic keeps 100.",
+    "# fade_speed: 0 = no fades between screens, else 25 to 400. animation_speed: 25 to 400.",
+    "# No start-up videos (as the original's /skipintro).",
+    "# Modern only: write an auto-save slot before every turn end (the original's every-4th-turn slot "
+    "stays).",
+    "# Modern only: scale videos up to the largest size that fits the window.",
+    "# Modern only: use the width of the window (a wider galaxy map, stars around the other screens). "
+    "crisp = only",
+    "# whole pixel sizes where that nearly fills the window, fill = always fill the window, off = "
+    "640x480 with bars.",
+    "# Modern only: information layers on the original screens (they never change a result).",
+    "# Galaxy map: scanner range of own colonies, colony counts, ship counts of own fleets, arrival "
+    "turns.",
+    "# Colonies list: population / maximum and growth under every colony name.",
+    "# Language of the game's own windows (Rules window, settings): en or de.",
+    "# Tactical battles: the ships of both sides act in falling initiative (a game setting of the "
+    "original; both",
+    "# modes). false = one side after the other. Used from the next battle on.",
+});
+
+}  // namespace
+
+std::span<const std::string_view> old_comments() noexcept {
+    return kOldComments;
+}
+
+}  // namespace openmoo2::config_detail

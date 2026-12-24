@@ -20,12 +20,25 @@ with bars.
 ## Who decides at a start
 
 1. The command line: `--fullscreen`, `--windowed`, `--window WxH` (alone: a window).
-2. `openmoo2.ini`: `start_as = fullscreen` or `window`, `window_size = WxH`.
-3. `window.ini`, what the program remembers. It lies beside the hall of fame (portable mode: `userdata`, else the user's
+2. `openmoo2.ini`, section `[graphics]`: `start_as = fullscreen` or `window`, `monitor`, `resolution = WxH`, `window_size = WxH`. `auto` leaves
+   the matter to 3.
+3. `window.ini`, what the program remembers: all of that and the place of the window, which is nowhere else. It lies beside the hall of fame (portable mode: `userdata`, else the user's
    folder), apart from the configuration file, so nothing in there looks like the player's own wish. Deleting it is harmless.
 4. Full screen; a window when `window_size` is set.
 
-What 1 and 2 ask for is not remembered unless the player changes it in the game. Headless and scripted runs and runs with
+What 1 and 2 ask for is not remembered unless the player changes it in the game.
+
+**What the player chooses in the settings counts at the next start, whatever the file says** (#601, `keep_display_choice`): it is remembered in
+`window.ini`, and a line of `openmoo2.ini` that names a value gets the new one (`resolution` and `window_size`: `auto` for "Automatic"). A line
+with `auto` stays `auto`. F11, Alt+Enter and dragging the window are no such choice: they change only what is remembered, so a line with a value
+goes on deciding. The command line still wins over all; the settings say so at "Shown as".
+
+**`monitor`** is `main`, a name, or a number: `NAME` (the case does not count, the beginning is enough, so the name shown in the settings works),
+`NAME #2` the second of that name from the left, `#2` the second of all from the left. The system's own numbers change, so they are not used. The
+program writes the shortest of these that finds the monitor again. Not there: as `auto`; the line stays for the day it is back.
+**`resolution`** that is larger than the monitor or below 640x480 counts as the monitor's own; a `window_size` that does not fit is made smaller.
+
+Headless and scripted runs and runs with
 `--frames` start in a window and remember nothing. A run with an invisible video driver remembers only beside a configuration file named for it
 ([`../configuration.md`](../configuration.md) "Test runs").
 
@@ -74,7 +87,7 @@ the monitor's own sizes, each once whatever its refresh rates, from 640x480 up t
 | which monitor, place, size, lists, keys: pure functions | `platform/display_plan.*` |
 | what a key, the settings, a drag or a lost monitor does | `platform/display_control.*`, through the interface `DisplayDevice` |
 | SDL behind that interface | `SdlDisplay` in `platform/src/window.cpp` |
-| `window.ini`, who decides at a start | `app/display_store.*` |
+| `window.ini`, who decides at a start, a choice in the settings that changes `openmoo2.ini` | `app/display_store.*` |
 | the settings: rows, texts, notes and logic in one block | `app::DisplayRows` (`app/display_rows.*`), for any page; `PageWithDisplay` puts it into today's list, `SettingsScreen::set_refresh` keeps it current |
 
 Tests use made-up monitors (`tests/platform/made_up_monitors.hpp`) and SDL's dummy driver; no test opens a real window for
