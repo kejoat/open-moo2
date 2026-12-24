@@ -47,35 +47,6 @@
 			"why": "Closer than twice the nebulae turn into squares; without the fade the names jump; and only a nebula that grows keeps the stars inside that are slowed down by it."
 		},
 		{
-			"id": "Q56",
-			"when": "now",
-			"issue": 632,
-			"title": "13 empires, score page: how are up to twelve beaten empires shown?",
-			"asked": "2026-12-24",
-			"about": "The score at the end shows the picture of every empire that was beaten. The row has room for eight; with 13 empires there can be twelve. The plan was two rows of six, but the page has no room for two whole rows.",
-			"pictures": [
-				{ "title": "The original beside our page, up to seven beaten empires", "note": "Left a real screenshot of the original with two beaten empires, right our program with seven, the most that are possible in the original: same places, same size. This stays as it is.", "images": [
-					{ "file": "q56-3.webp", "label": "Original with 2 at the left, ours with 7 at the right", "alt": "The original beside our page, up to seven beaten empires. Original with 2 at the left, ours with 7 at the right", "width": 3016, "height": 1160 }
-				] },
-				{ "title": "Seven beaten empires as in the original, and twelve with choice a", "note": "Four times enlarged. With twelve, each picture covers a third of the one before; the last is whole.", "images": [
-					{ "file": "q56-4.webp", "label": "7 as in the original at the left, choice a with 12 at the right", "alt": "Seven beaten empires as in the original, and twelve with choice a. 7 as in the original at the left, choice a with 12 at the right", "width": 3016, "height": 1160 }
-				] },
-				{ "title": "The original beside choice b", "note": "Four times enlarged. Two rows of six leave a low strip of each picture, without names.", "images": [
-					{ "file": "q56-5.webp", "label": "Original with 2 at the left, choice b with 12 at the right", "alt": "The original beside choice b. Original with 2 at the left, choice b with 12 at the right", "width": 3016, "height": 1160 }
-				] },
-				{ "title": "The same score with twelve beaten empires, 640 x 480", "note": "a is built already; b is a trial picture.", "images": [
-					{ "file": "q56-1.webp", "label": "a: one row", "alt": "Score page with one row of twelve overlapping pictures", "width": 640, "height": 480 },
-					{ "file": "q56-2.webp", "label": "b: two rows", "alt": "Score page with two rows of six low strips", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "One row, overlapping like cards", "means": "Every face and name can still be recognised. In a wide window the pictures stand side by side." },
-				{ "key": "b", "name": "Two rows of six", "means": "Only a low strip of each picture fits, without names." }
-			],
-			"recommend": "a",
-			"why": "Faces and names matter more than the free space between them."
-		},
-		{
 			"id": "Q51",
 			"when": "now",
 			"issue": 538,
@@ -166,6 +137,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S92", "issue": 632, "date": "2026-12-24", "title": "13 empires, score page: one row, side by side where there is room, else like cards", "decision": "Up to twelve beaten empires stand in one row. On a wide window the page is longer and the pictures stand side by side; only where the room does not suffice, as on a 4:3 screen, they overlap like cards.", "effect": "Built that way already: from Full HD on nothing overlaps." },
 		{ "id": "S91", "issue": 540, "date": "2026-12-24", "title": "Settings pages: as high as needed, with Accept, Default and Cancel", "decision": "Each page is only as high as its lines need. At the bottom stand three buttons: Accept, Default and Cancel (German: Abbrechen). Cancel leaves the page and keeps nothing that was changed on it. The pages become a little wider if the buttons need it, which also gives the descriptions more room.", "effect": "One can try settings without fear: Cancel brings everything back." },
 		{ "id": "S90", "issue": 701, "date": "2026-12-24", "title": "Three new figures: right as built, the chance of a breakthrough moves to the left", "decision": "The tax rate and the sentence about the settlers stay as they are built. In the research box the chance of a breakthrough stands left-aligned at the left edge of the dark area; the research points stay right-aligned at the right edge, as in the original.", "effect": "Chance and points can be told apart at once." },
 		{ "id": "S89", "issue": 632, "date": "2026-12-24", "title": "13 empires, new game: a stone number of its own for 9 to 13 players", "decision": "9 to 13 players get a stone number of their own, put together while the program runs from the pictures of the player's copy.", "effect": "Picture and text say the same." },

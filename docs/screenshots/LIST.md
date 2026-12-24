@@ -50,11 +50,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q50-18.webp | Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-19.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q50-20.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q50 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q56-1.webp | The same score with twelve beaten empires, 640 x 480: a: one row, for question Q56 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q56-2.webp | The same score with twelve beaten empires, 640 x 480: b: two rows, for question Q56 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q56-3.webp | The original beside our page, up to seven beaten empires, for question Q56 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
-| decisions/q56-4.webp | Seven beaten empires as in the original, and twelve with choice a, for question Q56 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
-| decisions/q56-5.webp | The original beside choice b, for question Q56 | screenshot of the original (English 1.31) beside OpenMOO2 or a test picture, 2026-12-24 |
 | decisions/q57-1.webp | 1. How close can one zoom in?: as close as today, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q57-2.webp | 1. How close can one zoom in?: a little closer, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q57-3.webp | 1. How close can one zoom in?: twice as close (built), for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
