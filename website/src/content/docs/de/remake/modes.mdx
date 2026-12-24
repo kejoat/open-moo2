@@ -33,13 +33,13 @@ Das Programm startet als Remake. Für Classic:
 Es öffnet sich nach den Optionen eines neuen Spiels. Die Regeln stehen mit dem Beginn der Partie fest und werden mit ihr
 gespeichert. Später lassen sie sich nicht ändern.
 
-<Screenshot shot="rules-window" alt="Fenster der Regeln mit den Vorgaben None, Recommended und Custom und einer Liste von Korrekturen" caption="Das Fenster der Regeln im Remake (hier auf Englisch). Zeige auf eine Zeile, um zu lesen, was sie ändert. Das Bild ist älter: Inzwischen gibt es mehr Zeilen." />
+<Screenshot shot="rules-window" alt="Fenster der Regeln mit den Vorgaben None, Recommended und Custom und einer Liste von Korrekturen" caption="Das Fenster der Regeln im Remake (hier auf Englisch). Zeige auf eine Zeile, um zu lesen, was sie ändert." />
 
 | Auswahl | Classic | Remake |
 | --- | --- | --- |
 | Keine | das Original mit allen Fehlern | ebenso |
-| Empfohlen (am Anfang) | Korrekturen, die den Spielverlauf nicht ändern | alle Korrekturen und die vorgeschlagenen Änderungen |
-| Alle | jede Korrektur | gibt es nicht: "Empfohlen" enthält schon alle |
+| Empfohlen (am Anfang) | Korrekturen, die den Spielverlauf nicht ändern | alle Korrekturen bis auf eine und die vorgeschlagenen Änderungen |
+| Alle | jede Korrektur | gibt es nicht: Die eine Korrektur, die bei "Empfohlen" fehlt, lässt sich einzeln einschalten |
 | Eigene | was du selbst auswählst | was du selbst auswählst |
 
 Jede Zeile sagt zuerst, was 1.31 tut, und dann, was die Korrektur ändert. Deine letzte Auswahl wird beim nächsten neuen
@@ -57,7 +57,11 @@ Beispiele aus der Liste, in eigenen Worten:
 | Beansprucht ein Schiff den besonderen Fund eines Systems, verlieren dessen Planeten ihre Funde | sie behalten sie | ja |
 | Bricht man die Wiederholung eines eben gekauften Auftrags ab, bleibt kostenlose Produktion | keine Produktion daraus | ja |
 | Kämpfe verlaufen anders, wenn die Kampfeffekte aus sind | dieselben Regeln in beiden Fällen | nein, ändert Kämpfe |
+| Ein Kolonieschiff und ein Außenpostenschiff am selben Stern blockieren sich | jedes landet, wo es kann | ja |
+| Das Forschungsfenster zeigt für ein wiederholbares Projekt 10000 Punkte zu viel | es zeigt die richtigen Kosten | ja |
+| Die Forschung eines Zuges ohne Projekt ist verloren, auch die des ersten Zuges | sie zählt für das Projekt, das du als nächstes wählst | nein, jeder Anfang wird etwas schneller |
 | Ein Heimatsystem kann weniger als zwei Planeten haben | mindestens zwei | nein, ändert Galaxien |
+| Sterne neben einem Nebel können als innerhalb zählen, andere mitten darin nicht | es zählt, was du auf der Karte siehst | nein, ändert Galaxien |
 | Das Geld eines Zuges wird erst berechnet, wenn die Kolonien gewachsen sind und gebaut haben | vorher: Du bekommst die Einnahmen, die du in deinem Zug gesehen hast | nein, ändert jeden Zug |
 | Computergegner schätzen Kolonien, Forschung und Schiffsteile in manchen Fällen falsch ein | sie nehmen die richtigen Werte | nein, ändert ihr Spiel |
 
@@ -67,4 +71,4 @@ Beispiele aus der Liste, in eigenen Worten:
 - Alle anderen: **Remake** mit "Empfohlen".
 - Altes Bild, alte Regeln, weniger Abstürze: **Classic** mit "Empfohlen".
 
-<PageNotes checked="die Fehler im Original 1.31 (2026-12-15 bis 2026-12-23), Modi und Fenster in OpenMOO2 (2026-12-23)." words="Fehlerkorrektur, Bugfix, Fehler, Patch, Original, modern, 1.31, Vorgabe, Regeln, Optionen, Modus, Startparameter, Unterschied" />
+<PageNotes checked="die Fehler im Original 1.31 (2026-12-15 bis 2026-12-23), Modi und Fenster in OpenMOO2 (2026-12-24)." words="Fehlerkorrektur, Bugfix, Fehler, Patch, Original, modern, 1.31, Vorgabe, Regeln, Optionen, Modus, Startparameter, Unterschied" />
