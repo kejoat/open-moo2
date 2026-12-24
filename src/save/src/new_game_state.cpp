@@ -145,6 +145,9 @@ class Builder {
 public:
     Builder(const NewGameStateInput& in, std::string_view name) : in_(in), name_(name) {}
 
+    // The generator behind the last draw of the set-up.
+    [[nodiscard]] std::uint32_t generator() const { return rng_.seed(); }
+
     Expected<SaveFile, SaveError> run() {
         // The table sizes of the galaxy (the original's, or more slots for a larger Remake galaxy, #163).
         const sim::GalaxyDimensions& d = in_.galaxy.dimensions;
@@ -880,7 +883,9 @@ private:
         f.w8(0x10C, 2);
         f.w8(0x10E, 1);
         f.w8(0x110, 0x82);
-        f.w32(0x257, rng_.seed());
+        // The last step of the original's set-up puts the generator back on the galaxy seed (#946): every game starts
+        // its first turn there, whatever the set-up drew.
+        f.w32(0x257, in_.seed);
         f.w16(0x25B, static_cast<std::uint32_t>(es_.num_colonies));
         // Tables.
         f.bytes(kColonyOffset, es_.colonies.bytes());
@@ -992,8 +997,14 @@ private:
 
 }  // namespace
 
-Expected<SaveFile, SaveError> build_new_game_save(const NewGameStateInput& in, std::string_view name) {
-    return Builder(in, name).run();
+Expected<SaveFile, SaveError> build_new_game_save(const NewGameStateInput& in, std::string_view name,
+                                                  std::uint32_t* setup_end) {
+    Builder builder(in, name);
+    auto built = builder.run();
+    if (setup_end != nullptr) {
+        *setup_end = builder.generator();
+    }
+    return built;
 }
 
 }  // namespace openmoo2::save
