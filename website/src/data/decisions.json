@@ -14,23 +14,10 @@
 			],
 			"recommend": "a",
 			"why": "It is the official source, checked by a fixed checksum, and already in use in your other project. Alternatives such as Luau or an own small language would be more work and are not known to modders of this game."
-		},
-		{
-			"id": "Q46",
-			"when": "later",
-			"issue": 584,
-			"title": "Older copy of the game plus the official patch: make it 1.31 at the import?",
-			"asked": "2026-12-24",
-			"about": "Some players own an older version of the game (1.1 or 1.30). They can give our import the official 1.31 patch as a second source. Today only the texts of the patch are used then, and the rest stays old. The import could use the whole patch, so that the player gets version 1.31 without installing anything in the original game. The player's own files are never changed, only our imported copy.",
-			"options": [
-				{ "key": "a", "name": "Use the whole patch", "means": "An older copy plus the patch becomes 1.31. The player sees a note that says so." },
-				{ "key": "b", "name": "Texts only, as today", "means": "The player has to install the patch in the original game first, and import then." }
-			],
-			"recommend": "a",
-			"why": "It is what a player expects who gives both, and our game is checked against 1.31 only. A first try by hand worked."
 		}
 	],
 	"solved": [
+		{ "id": "S83", "issue": 584, "date": "2026-12-24", "title": "Import: an older copy together with the official patch becomes version 1.31", "decision": "The import uses the whole official patch, so that an older copy, for example from an unpatched CD, becomes version 1.31. The project does not host the patch and has no link to it, because its files belong to the publisher.", "effect": "Players put in their CD, add the patch file and get the version the game is made for. Their own files are never changed. Tested older versions can still be imported without the patch, with a note." },
 		{ "id": "S82", "issue": 434, "date": "2026-12-24", "title": "13 empires: as many as fit, also in the smallest galaxy", "decision": "The smallest galaxy with 1.5 times the stars allows all 13 empires, about 2.3 stars for each.", "effect": "Whoever wants a very crowded game can have it; fewer empires can always be chosen. With the original's number of stars the smallest galaxy stays at 8." },
 		{ "id": "S81", "issue": 532, "date": "2026-12-24", "title": "The tutorial becomes a small campaign with its own script", "decision": "The tutorial is built as a small campaign. Its script keeps the enemy ship where it is, so that it cannot fly away or flee; a second weak ship may be added. The player's own ship beats both easily in one turn. The main menu gets a button Campaign above New Game.", "effect": "The guided battle always happens. The base for campaigns and scripts is built now, so the tutorial comes later; its editor and the big story stay behind." },
 		{ "id": "S80", "issue": 532, "date": "2026-12-24", "title": "Tutorial: SKIP STEP does the step for the player", "decision": "Who skips a step of the tutorial sees the guide do it, and goes on with the next one.", "effect": "Skipping never leads to a dead end: every later step finds what it needs." },
