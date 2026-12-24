@@ -3790,6 +3790,10 @@ Expected<sim::BuildScreenView, std::string> read_build_view(const Session& sessi
         return Unexpected<std::string>{view.error().message};
     }
     view->whole_moves = rule_option_on(session, "fix.ui.queue_moves");
+    if (rule_option_on(session, "opt.ui.refit_price_shown")) {
+        view->refit_price_words = render::utf8_to_font_text(
+            session.language == Language::german ? "Umrüsten kostet {} Produktion" : "The refit costs {} production");
+    }
     return std::move(*view);
 }
 

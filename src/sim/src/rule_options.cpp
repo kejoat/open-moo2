@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 77> kRegistry{{
+constexpr std::array<RuleOptionDef, 78> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -477,6 +477,11 @@ constexpr std::array<RuleOptionDef, 77> kRegistry{{
      "Option: for every player.",
      "1.31: Mit Schiffsinitiative lässt eine Tarntechnologie nur für Spieler 0 nach (und nur dessen Tarnung kehrt "
      "zurück). Option: für jeden Spieler."},
+    {"opt.ui.refit_price_shown", O, true, true, "Refit price in the choice", "Preis des Umrüstens in der Auswahl",
+     "1.31: the two windows of a refit show the price of a new ship; what the refit itself costs stands only in the "
+     "build list afterwards. Changed: the choice of the design names the price of the refit.",
+     "1.31: Die zwei Fenster des Umrüstens zeigen den Preis eines neuen Schiffs; was das Umrüsten selbst kostet, steht "
+     "erst danach in der Bauliste. Geändert: Die Auswahl des Entwurfs nennt den Preis des Umrüstens."},
     {"opt.view.cloaked_ships_stay_hidden", O, false, true, "Cloaked ships stay hidden on the map",
      "Getarnte Schiffe bleiben auf der Karte verborgen",
      "1.31: cloaked, stealthy or phased ships can show on the galaxy map. Option: they stay hidden.",

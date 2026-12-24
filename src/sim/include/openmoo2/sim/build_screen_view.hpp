@@ -119,6 +119,9 @@ struct BuildScreenView {
     std::vector<QueueShip> new_ships{};
     bool numbered_ships = false;                  // Tactical Combat off: a new ship's name carries a number ...
     std::array<std::uint16_t, 6> ship_numbers{};  // ... the next one by hull class
+    // `opt.ui.refit_price_shown`: the words above a pointed design in the second REFIT popup, with {} for the price in
+    // production; empty = not shown, as in the original (filled by the program, it knows the language).
+    std::string refit_price_words{};
     std::vector<RefitShip> refit_ships{};
     std::array<RefitDesign, 5> refit_designs{};
     std::uint8_t viewer_colour = 0;  // a picture number too
