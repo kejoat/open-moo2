@@ -526,6 +526,29 @@ private:
             out_.wide_tail.assign(s.payload.begin(), s.payload.end());
             return std::nullopt;
         }
+        if (tag == "CAMP") {
+            if (auto e = once(s, seen_camp_)) {
+                return e;
+            }
+            return campaign_lines(s, "the campaign's run", out_.campaign_run);
+        }
+        if (tag == "MISN") {
+            if (auto e = once(s, seen_misn_)) {
+                return e;
+            }
+            return campaign_lines(s, "the campaign's map", out_.campaign_map);
+        }
+        if (tag == "CDEF") {
+            if (auto e = once(s, seen_cdef_)) {
+                return e;
+            }
+            if (s.payload.size() > kRemakeMaxCampaign) {
+                return err(RemakeErrorCode::too_large, s.at,
+                           std::format("a campaign of {} bytes, at most {}", s.payload.size(), kRemakeMaxCampaign));
+            }
+            out_.campaign_files.assign(s.payload.begin(), s.payload.end());
+            return std::nullopt;
+        }
         if (tag == "TURN") {
             if (auto e = once(s, seen_turn_)) {
                 return e;
@@ -972,6 +995,31 @@ private:
         return std::nullopt;
     }
 
+    // The run or the map of a campaign (#620): printable ASCII lines; what a line means is the reader's
+    // (campaign/run.hpp).
+    std::optional<RemakeError> campaign_lines(const Section& s, std::string_view what, std::vector<std::string>& out) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("{} of {} bytes, at most {}", what, s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_wait_line(line)) {
+                return err(RemakeErrorCode::bad_value, s.at, std::format("{}: a line is not printable ASCII", what));
+            }
+            out.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
     // The turn that waits (#439): printable ASCII lines; what a line means is the reader's (app/turn_record.hpp).
     std::optional<RemakeError> waiting_turn(const Section& s) {
         if (s.payload.size() > kRemakeMaxTextSection) {
@@ -1003,7 +1051,7 @@ private:
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
-         seen_wind_ = false, seen_emps_ = false;
+         seen_wind_ = false, seen_emps_ = false, seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
 };
 
 // ---- writing ----
@@ -1170,6 +1218,11 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const std::string& line : save.turn) {
         e = e ? e : check(is_wait_line(line), name, "a line of the waiting turn is not printable ASCII");
     }
+    for (const auto* lines : {&save.campaign_run, &save.campaign_map}) {
+        for (const std::string& line : *lines) {
+            e = e ? e : check(is_wait_line(line), name, "a line of the campaign is not printable ASCII");
+        }
+    }
     if (e) {
         return Unexpected{*e};
     }
@@ -1293,6 +1346,29 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     }
     if (!save.wide_tail.empty()) {
         w.section(out, "EMPS", save.wide_tail);
+    }
+    for (const auto& [tag, lines] : {std::pair{"CAMP", &save.campaign_run}, std::pair{"MISN", &save.campaign_map}}) {
+        std::string text;
+        for (const std::string& line : *lines) {
+            text += line;
+            text += '\n';
+        }
+        if (text.size() > kRemakeMaxTextSection) {
+            return Unexpected{
+                make_error(RemakeErrorCode::too_large, name, 0,
+                           std::format("section {} of {} bytes, at most {}", tag, text.size(), kRemakeMaxTextSection))};
+        }
+        if (!text.empty()) {
+            w.section(out, tag, text);
+        }
+    }
+    if (save.campaign_files.size() > kRemakeMaxCampaign) {
+        return Unexpected{make_error(
+            RemakeErrorCode::too_large, name, 0,
+            std::format("a campaign of {} bytes, at most {}", save.campaign_files.size(), kRemakeMaxCampaign))};
+    }
+    if (!save.campaign_files.empty()) {
+        w.section(out, "CDEF", save.campaign_files);
     }
     if (!save.turn.empty()) {
         std::string turn;
@@ -1433,6 +1509,9 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.scouts = settings->scouts;
         out.windows = settings->windows;
         out.turn = settings->turn;
+        out.campaign_run = settings->campaign_run;
+        out.campaign_map = settings->campaign_map;
+        out.campaign_files = settings->campaign_files;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
     }
@@ -1599,6 +1678,11 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
                                      "does not fit the original's save: it was saved in the middle of a turn, during a "
                                      "battle; load it in OpenMOO2, finish the turn and save again")};
     }
+    if (!save.campaign_run.empty() || !save.campaign_map.empty() || !save.campaign_files.empty()) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
+                                     "does not fit the original's save: it is a game of a campaign, whose goals the "
+                                     "original does not know")};
+    }
     if (const RemakeTable* players = save.table("player"); players != nullptr && players->layout == kWideRecordLayout) {
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
                                      std::format("does not fit the original's save: {}", kTooManyEmpires))};
@@ -1625,6 +1709,9 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.scouts = save.scouts;
     sc.windows = save.windows;
     sc.turn = save.turn;
+    sc.campaign_run = save.campaign_run;
+    sc.campaign_map = save.campaign_map;
+    sc.campaign_files = save.campaign_files;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
     return sc;

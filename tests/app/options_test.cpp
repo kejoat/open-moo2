@@ -287,3 +287,19 @@ TEST_CASE("options: a test run never takes the player's data folder (#556)", "[a
     o.data_dir = "named";
     CHECK(app::data_folder(o) == std::filesystem::path("named"));
 }
+
+TEST_CASE("options: campaigns belong to the Remake (#620)", "[app][options][campaign]") {
+    const auto ok = parse({"--campaign", "folder", "--campaign-level", "hard", "--campaign-dir", "all"});
+    CHECK(ok.error.empty());
+    CHECK(ok.options.campaign == "folder");
+    CHECK(ok.options.campaign_level == "hard");
+    CHECK(ok.options.campaign_dir == "all");
+    CHECK(parse({"--campaigns"}).options.campaigns);
+    CHECK_FALSE(parse({"--campaign"}).error.empty());
+    CHECK_FALSE(parse({"--campaign-level", "brave"}).error.empty());
+    CHECK_FALSE(parse({"--campaign", "folder", "--load", "SAVE1.GAM"}).error.empty());
+    CHECK_FALSE(parse({"--campaigns", "--campaign", "folder"}).error.empty());
+    CHECK_FALSE(parse({"--campaigns", "--load", "SAVE1.GAM"}).error.empty());
+    CHECK(parse({"--classic", "--campaigns"}).error.find("Classic") != std::string::npos);
+    CHECK(parse({"--campaign", "folder", "--classic"}).error.find("Classic") != std::string::npos);
+}

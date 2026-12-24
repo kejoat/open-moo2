@@ -15,6 +15,7 @@
 #include <system_error>
 #include <utility>
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -131,6 +132,7 @@ struct RunningGame {
           idle_shown(s.idle_colony_shown),
           turn(s.turn),
           seats(s.seats),
+          campaign(s.campaign),
           landing(s.pending_landing),
           reports(s.pending_reports),
           news(s.pending_news),
@@ -174,6 +176,7 @@ struct RunningGame {
         s.idle_colony_shown = idle_shown;
         s.turn = std::move(turn);
         s.seats = std::move(seats);
+        s.campaign = std::move(campaign);
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
         s.pending_news = std::move(news);
@@ -218,6 +221,7 @@ struct RunningGame {
     decltype(Session::idle_colony_shown) idle_shown;
     decltype(Session::turn) turn;
     decltype(Session::seats) seats;
+    decltype(Session::campaign) campaign;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;
     decltype(Session::pending_news) news;
@@ -605,6 +609,9 @@ std::string save_to_slot(Session& session, int number, std::string_view name) {
     if (!session.save) {
         return "no game is running";
     }
+    if (campaign_forbids_saving(session)) {
+        return campaign_saving_text(session);
+    }
     if (number < 1 || number > kSaveSlots) {
         return std::format("save slot {} does not exist, the slots are 1 to {}", number, kSaveSlots);
     }
@@ -631,6 +638,9 @@ fs::path auto_save_folder(const Session& session) {
 std::string write_auto_save(const Session& session) {
     if (!session.save) {
         return "no game is running";
+    }
+    if (campaign_forbids_saving(session)) {
+        return campaign_saving_text(session);
     }
     save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = "(Auto Save)";       // as the original names it
@@ -783,6 +793,9 @@ fs::path quick_save_path(const Options& options, const Session& session) {
 std::string write_quick_save(const Session& session, const fs::path& path) {
     if (!session.save) {
         return "no game is running";
+    }
+    if (campaign_forbids_saving(session)) {
+        return campaign_saving_text(session);
     }
     if (std::string problem = prepare_folder(path.parent_path()); !problem.empty()) {
         return problem;

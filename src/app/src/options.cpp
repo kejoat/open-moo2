@@ -191,6 +191,25 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (result.error.empty() && o.save_dir.empty()) {
                 result.error = "--save-dir needs a folder name";
             }
+        } else if (a == "--campaign") {
+            o.campaign = std::string{value()};
+            if (result.error.empty() && o.campaign.empty()) {
+                result.error = "--campaign needs the folder of a campaign";
+            }
+        } else if (a == "--campaign-level") {
+            const std::string_view v = value();
+            if (v == "easy" || v == "normal" || v == "hard") {
+                o.campaign_level = std::string{v};
+            } else if (result.error.empty()) {
+                result.error = std::format("--campaign-level needs 'easy', 'normal' or 'hard', got '{}'", v);
+            }
+        } else if (a == "--campaign-dir") {
+            o.campaign_dir = std::string{value()};
+            if (result.error.empty() && o.campaign_dir.empty()) {
+                result.error = "--campaign-dir needs a folder name";
+            }
+        } else if (a == "--campaigns") {
+            o.campaigns = true;
         } else if (a == "--colonies") {
             o.colonies = true;
         } else if (a == "--research") {
@@ -310,6 +329,15 @@ std::string option_conflict(const Options& o) {
     if (o.settings_screen && o.presentation == Presentation::classic) {
         return "--settings-screen is a Modern feature; Classic keeps the original's defaults";
     }
+    if ((!o.campaign.empty() || o.campaigns) && o.presentation == Presentation::classic) {
+        return "--campaign and --campaigns are Modern features; Classic is the original game, which has no campaigns";
+    }
+    if (!o.campaign.empty() && (o.campaigns || !o.load.empty() || !o.tactical.empty())) {
+        return "--campaign starts a game by itself: it does not go with --campaigns, --load or --tactical";
+    }
+    if (o.campaigns && !o.load.empty()) {
+        return "--campaigns opens over the main menu: it does not go with --load";
+    }
     if (o.turns > 0 && o.load.empty()) {
         return "--turns needs --load";
     }
@@ -384,6 +412,13 @@ std::string_view usage_text() noexcept {
            "  --auto-save-dir DIR  another folder for the auto-save: SAVE10.GAM (+ sidecar; Remake: SAVE10.omsave) is\n"
            "                   written before every turn end whose stardate x 10 is a multiple of 4, as the original\n"
            "                   does (default: the save folder, while the auto-save switch of the GAME menu is on)\n"
+           "  --campaign PATH  Modern: start the campaign in this folder (campaign.json and text/, "
+           "docs/design/campaign.md)\n"
+           "  --campaign-level L  with --campaign: easy, normal (the default) or hard\n"
+           "  --campaigns      Modern: open the list of the campaigns over the main menu\n"
+           "  --campaign-dir DIR  the folder the list looks into, a folder per campaign (default: 'campaigns' beside "
+           "the\n"
+           "                   folder of the save games)\n"
            "  --colonies       open the colonies list of the current player over the map (needs --load; in the game:\n"
            "                   the COLONIES button)\n"
            "  --research       open the research box over the map (needs --load; in the game: click the research\n"

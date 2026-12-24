@@ -5,6 +5,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -115,7 +116,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
         if (!yes) {
             return ui::Transition::stay();
         }
-        if (session.in_game) {
+        if (session.in_game && !campaign_forbids_saving(session)) {
             if (const std::string err = write_auto_save(session); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "the game could not be saved before another copy is chosen: {}", err);
                 auto again = std::make_unique<ui::ConfirmBoxScreen>(

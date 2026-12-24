@@ -30,7 +30,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
   know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
 - **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
-  writer uses: `META GAME RAND TABL... BLOB... EMPS TURN jrnl ... SUMS`.
+  writer uses: `META GAME RAND TABL... BLOB... EMPS CAMP MISN CDEF TURN jrnl ... SUMS`.
 - **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
@@ -60,6 +60,9 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `wind` | text, ancillary | the windows after the turn that still wait for the player (#554, [`battle-save.md`](battle-save.md) "A window after the turn"): `empire N`, then `invaders <room 0/1> <line>`, `news <kind> <opening>\|<story>`, `report <text>`, `summary`. Printable ASCII; other bytes of a text, `%` and the bar inside it are `%XX`. Written only while something waits; not in a save in the original's format |
 | `note` | text, ancillary | the notes on the map (#304, [`find-and-notes.md`](find-and-notes.md)): per empire a line `@<empire>`, then one line per note, `<star> <sign> [<text>]`; UTF-8 without control characters. Written only when there is a note; not in the sidecar of an exported game |
 | `rply` | binary, ancillary | what the game keeps to be watched again (#300, [`replay.md`](replay.md)). Written only while recording; not in the sidecar of an exported game |
+| `CAMP` | text, critical | a game of a campaign (#620, [`campaign.md`](campaign.md) section 10): the run, a line each: `campaign <id> <version> <SHA-256>`, `seed <n>`, `level easy\|normal\|hard`, `station <id> <attempt>`, `variable <n>` per variable of the campaign (as the map was entered), `result <station> <result> <turns> <attempts> <points> <medal> <level>` per finished map. Printable ASCII. Written only in such a game, always together with the next two |
+| `MISN` | text, critical | the map of the campaign, in the order of the file: `goal open\|reached\|failed <shown 0/1> <turns held>`, `failure <turns held>`, `event <times> <last turn>`, `variable <n>` (as it is now), `result <name>` once the map has ended |
+| `CDEF` | binary, critical | the author's files the run was started with (at most 5 MiB): number of files (u32), then per file the name and the text, each with its length (u32) in front; `campaign.json` and `text/<language>.json` only |
 | `TURN` | text, critical | the turn that waits in a battle or at a question (#439, [`battle-save.md`](battle-save.md)): the answers and the moves of the battles since the turn began; `GAME` and the tables are the game before the turn. Printable ASCII, written only while a turn waits |
 | `EMPS` | binary, critical | only in a game for 13 empires (#573, [`more-empires.md`](more-empires.md) section 2.5): what the end of the original's file has no place for (below) |
 | `SUMS` | binary, critical | SHA-256 of everything before |
@@ -201,7 +204,7 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 `to_original_save` builds a `SaveFile` from a Remake save when it **fits the original's limits**: every one of the
 seven tables at layout 1 with the 1.31 record size and slot count, counts within the original's fields (u16), both
 blobs present with the header at 0x25D bytes and the tail long enough for the event table, the generator
-`lcg-1.31`, no game for more than 8 empires, and no turn that waits in a battle (`TURN`). Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
+`lcg-1.31`, no game for more than 8 empires, no turn that waits in a battle (`TURN`) and no game of a campaign (`CAMP`). Otherwise the error names the first thing that does not fit ("table ship has 600 slots, the original holds
 500"). The file is then the 1.31 bytes: tables at their offsets, the counts before the planet, star, player and ship
 tables, the colony count and the named values written into the header, the event table into the tail. A Remake save
 imported from an original save and exported unchanged gives the original file **byte for byte** (tested with

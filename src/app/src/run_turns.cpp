@@ -6,6 +6,7 @@
 #include <memory>
 #include <utility>
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -179,7 +180,7 @@ ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.comforts.run_turns || !session.save) {
         return ui::Transition::stay();
     }
-    if (session.game_end) {
+    if (session.game_end || campaign_map_ended(session)) {
         return refuse("The game is over.", "Das Spiel ist zu Ende.");
     }
     if (human_empires(session) > 1) {

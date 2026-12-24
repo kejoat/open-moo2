@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A game of a campaign in the program (docs/design/campaign.md, issue #620; Remake only): the list of the campaigns,
+// the start of a station, the boxes for briefing, goals and result, the evaluation at the end of a turn and the way
+// into a save and back. A session without a campaign (Session::campaign is null) never comes here, and Classic refuses
+// to start or load one.
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/run.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+struct Session;
+struct GameEnd;
+
+// The campaign of the running game. It changes only at the end of a turn, as a whole (a new object).
+struct CampaignGame {
+    std::shared_ptr<const campaign::Package> package{};
+    campaign::Run run{};
+    sim::Mission mission{};     // the rules of the map, from the package and the level
+    sim::MissionState state{};  // where the goals and events of the map stand
+    [[nodiscard]] const campaign::Station& station() const { return *package->campaign.station(run.station); }
+    [[nodiscard]] bool map_ended() const noexcept { return !state.result.empty(); }
+};
+
+// ---- starting ----
+
+// The folders the list looks into: --campaign-dir, else `campaigns` in the player's folder; a run by a machine has
+// none without the option.
+[[nodiscard]] std::filesystem::path campaign_folder(const Options& options);
+// The list of the campaigns. Error: Classic, or no game data.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options,
+                                                                                    Session& session);
+// Starts a campaign at its first station; the transition restarts the screens with it.
+[[nodiscard]] Expected<ui::Transition, std::string> start_campaign(const Options& options, Session& session,
+                                                                   std::shared_ptr<const campaign::Package> package,
+                                                                   campaign::Level level);
+// --campaign PATH: reads the folder and starts it; the error names every mistake in the files.
+[[nodiscard]] Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session);
+
+// Lets the campaigns of this session go from station to station (Session::enter_station); `options` and `session` must
+// outlive it.
+void install_campaigns(const Options& options, Session& session);
+
+// For start_new_game: looks at the finished new game (galaxy as the author saw it, places inside it), applies what
+// happens at the start and gives the campaign of the session.
+[[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
+    const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
+    std::vector<sim::MissionNews>& news);
+
+// ---- playing ----
+
+// The end of a turn, on the state after it and before anything of it is stored: `end` is what the game's own end check
+// found and is taken back, for the campaign decides. Null without a campaign or after the end of the map.
+struct CampaignTurn {
+    std::shared_ptr<const CampaignGame> after{};
+    sim::MissionStep step{};
+};
+[[nodiscard]] std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end);
+// Takes over the result once the turn is stored: the news go into the boxes after the turn.
+void store_campaign_turn(Session& session, CampaignTurn turn);
+
+// True when the map of the running campaign has a result: the player reads it, then the story goes on.
+[[nodiscard]] bool campaign_map_ended(const Session& session) noexcept;
+// Puts the result of the map on the galaxy map, before anything else can be done there.
+void arm_campaign_end(Session& session, ui::Screen& map);
+// The goals and the briefing again (key O on the map); a stay without a campaign.
+[[nodiscard]] ui::Transition open_campaign_goals(Session& session);
+
+// ---- saving ----
+
+// The campaign leaves no trace: no save, no auto-save (`"saving": "never"`).
+[[nodiscard]] bool campaign_forbids_saving(const Session& session) noexcept;
+// That as a sentence for the player.
+[[nodiscard]] std::string campaign_saving_text(const Session& session);
+// The sections of the running campaign for a save.
+void write_campaign(const Session& session, save::Sidecar& sidecar);
+// The campaign of a loaded save; null for a game without one, an error when its parts do not fit together.
+[[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(
+    const save::Sidecar& sidecar);
+
+}  // namespace openmoo2::app

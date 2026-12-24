@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A game of a campaign in the Remake save (#620, sections `CAMP`, `MISN`, `CDEF`): written and read back; without a
+// campaign no byte of a save changes; the original's format refuses it.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <string_view>
+
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/sidecar.hpp"
+#include "synthetic_save.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::save;
+
+namespace {
+
+// A Remake save, with the lines and files of a campaign or without.
+RemakeSave game(bool campaign) {
+    auto parsed = parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = kFormatVersion;
+    for (Colony& c : parsed->colonies) {
+        c.owner = kColonyFreeOwner;
+        c.raw[0] = kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.description = "Synthetic, test";
+    Sidecar settings;
+    settings.mode = SidecarMode::modern;
+    settings.remake_version = "0.4.2";
+    settings.rules_hash = std::string(64, 'a');
+    if (campaign) {
+        settings.campaign_run = {"campaign test.small 1.0.0 ab", "seed 7", "level hard", "station first 2"};
+        settings.campaign_map = {"goal open 1 3", "variable -4"};
+        settings.campaign_files = {1, 0, 0, 0, 255};
+    }
+    auto r = from_original_save(*parsed, settings, kOriginNewGame, "", "s.gam");
+    REQUIRE(r.has_value());
+    return *r;
+}
+
+bool has_tag(const Bytes& bytes, std::string_view tag) {
+    return std::ranges::search(bytes, tag, [](std::uint8_t a, char b) {
+               return a == static_cast<std::uint8_t>(b);
+           }).begin() != bytes.end();
+}
+
+}  // namespace
+
+TEST_CASE("remake save: a game of a campaign is kept", "[save][campaign]") {
+    const RemakeSave save = game(true);
+    const auto bytes = serialize_remake_save(save, "c.omsave");
+    INFO((bytes ? std::string{} : bytes.error().message));
+    REQUIRE(bytes.has_value());
+    const auto read = parse_remake_save(*bytes, "c.omsave");
+    REQUIRE(read.has_value());
+    CHECK(read->campaign_run == save.campaign_run);
+    CHECK(read->campaign_map == save.campaign_map);
+    CHECK(read->campaign_files == save.campaign_files);
+    const Sidecar settings = remake_settings_sidecar(*read);
+    CHECK(settings.campaign_run == save.campaign_run);
+    CHECK(settings.campaign_map == save.campaign_map);
+    CHECK(settings.campaign_files == save.campaign_files);
+    // The original could play on without the goals: the export says why it cannot.
+    const auto original = to_original_save(*read, "c.omsave");
+    REQUIRE_FALSE(original.has_value());
+    CHECK(original.error().message.find("campaign") != std::string::npos);
+
+    RemakeSave bad = save;
+    bad.campaign_map = {std::string("a\x01", 2)};
+    CHECK_FALSE(serialize_remake_save(bad, "c.omsave").has_value());
+    bad = save;
+    bad.campaign_files.assign(kRemakeMaxCampaign + 1, 0);
+    CHECK_FALSE(serialize_remake_save(bad, "c.omsave").has_value());
+}
+
+TEST_CASE("remake save: without a campaign nothing of it is in the file", "[save][campaign]") {
+    const auto bytes = serialize_remake_save(game(false), "n.omsave");
+    REQUIRE(bytes.has_value());
+    for (const std::string_view tag : {"CAMP", "MISN", "CDEF"}) {
+        CHECK_FALSE(has_tag(*bytes, tag));
+    }
+    const auto read = parse_remake_save(*bytes, "n.omsave");
+    REQUIRE(read.has_value());
+    CHECK(read->campaign_run.empty());
+    CHECK(to_original_save(*read, "n.omsave").has_value());
+}

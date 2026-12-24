@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -302,6 +303,11 @@ CollectedTurn collect_turn_events(Session& session) {
     }
     if (session.game_end) {
         sink.add(EventKind::event, EventPlace::none, 0, tr(session, "The game is over.", "Das Spiel ist zu Ende."),
+                 StopCause::game_end);
+    }
+    if (campaign_map_ended(session)) {
+        sink.add(EventKind::event, EventPlace::none, 0,
+                 tr(session, "The map of the campaign has ended.", "Die Karte der Kampagne ist zu Ende."),
                  StopCause::game_end);
     }
     auto state = save::to_turn_state(*session.save, session.save_name);

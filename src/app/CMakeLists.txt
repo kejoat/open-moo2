@@ -37,6 +37,8 @@ openmoo2_add_module(app
         src/map_boxes.cpp
         src/original_map_keys.cpp
         src/turn_box.cpp
+        src/campaign_game.cpp
+        src/campaign_boxes.cpp
         src/new_game.cpp
         src/planet_facts.cpp
         src/open_windows.cpp
@@ -68,7 +70,7 @@ openmoo2_add_module(app
         src/tutorial_guide.cpp
         src/undo.cpp
         src/wide_stage.cpp
-    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::render
+    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::campaign openmoo2::render
          openmoo2::ui openmoo2::platform openmoo2::audio)
 
 add_executable(openmoo2 main.cpp own_console.cpp)

@@ -37,6 +37,7 @@ inline constexpr std::uint32_t kRemakeMaxRecordSize = 64U * 1024;
 inline constexpr std::uint32_t kRemakeMaxSlots = 1'000'000;
 inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
 inline constexpr std::size_t kRemakeMaxLine = 4096;
+inline constexpr std::uint32_t kRemakeMaxCampaign = 5U * 1024 * 1024;  // the author's files of a campaign
 
 // Origins (META `origin`).
 inline constexpr std::string_view kOriginNewGame = "new-game";
@@ -147,8 +148,13 @@ struct RemakeSave {
     std::vector<std::string> scouts{};       // `xplr`: the exploring ships (#301), a line per ship
     std::vector<std::string> windows{};      // `wind`: the windows after the turn that still wait (#554)
     std::vector<std::string> turn{};         // `TURN`: the turn that waits in the middle (#439), a line per step of it
-    Bytes wide_tail{};                       // `EMPS`: a game for 13 empires, the rest of SaveFile::wide_tail
-    Bytes replay{};                          // `rply`: what the game keeps to be watched again (#300), opaque here
+    // A game of a campaign (#620, docs/design/campaign.md section 10): the run (`CAMP`) and the map (`MISN`), a line
+    // per step, and the author's files (`CDEF`). All three or none; what they mean is the reader's (campaign/run.hpp).
+    std::vector<std::string> campaign_run{};
+    std::vector<std::string> campaign_map{};
+    Bytes campaign_files{};
+    Bytes wide_tail{};  // `EMPS`: a game for 13 empires, the rest of SaveFile::wide_tail
+    Bytes replay{};     // `rply`: what the game keeps to be watched again (#300), opaque here
     std::vector<RemakeSection> unknown_sections{};
     bool from_newer = false;  // minor version above the reader's: the caller warns
 

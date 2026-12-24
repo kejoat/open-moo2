@@ -82,6 +82,11 @@ struct Sidecar {
     std::vector<std::string> windows{};
     // What the game keeps to be watched again (#300, app/replay_record.hpp); section `rply`, as above.
     std::vector<std::uint8_t> replay{};
+    // A game of a campaign (#620): its run, its map and the author's files; sections `CAMP`, `MISN` and `CDEF`, as
+    // above.
+    std::vector<std::string> campaign_run{};
+    std::vector<std::string> campaign_map{};
+    std::vector<std::uint8_t> campaign_files{};
     // The invaders' tables (`invader-prices`, is_invader_prices); empty = the rule values (also every game without the
     // fix option, whose tables the original does not save).
     std::string invader_prices{};
