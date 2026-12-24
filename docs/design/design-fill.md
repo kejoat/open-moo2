@@ -46,7 +46,28 @@ Storing a design costs nothing, as in the original; what a ship costs to build s
 other empire is replaced by a copy of the player's own, so his ships are made against an enemy as strong as himself. **No random number of
 the game is used:** the routine gets a generator of its own that always starts the same, so the same technology gives the same ships.
 
-@EXAMPLES@
+**Examples** (a made-up empire with every technology up to a tier of research; prices at the full rate; also the empires of real saves were
+tried, 679 with 3395 ships, all legal):
+
+| Game | Ship | Weapons | Special systems | Space | Cost |
+|---|---|---|---|---|---|
+| early (tier 2) | scout, class 0 | 1 beam | more range | 22 of 25 | 24 |
+| | class 0 | 2 beams, 1 bomb | | 24 of 25 | 25 |
+| | class 1 | 1 heavy and 3 plain beams, 2 bombs | | 58 of 60 | 76 |
+| | class 2 | 3 missiles, 1 heavy and 4 plain beams, 5 bombs | | 118 of 120 | 250 |
+| | class 3 | missile defence, 6 missiles, 3 heavy and 7 plain beams, 10 bombs | | 250 of 250 | 585 |
+| middle (tier 8) | scout, class 0 | 1 beam, 1 bomb | more space, more range | 23 of 25 | 42 |
+| | class 1 | missile defence, 1 heavy and 2 plain beams, 2 bombs | 1 | 56 of 60 | 134 |
+| | class 2 | 2 missiles, 2 heavy and 3 plain beams, 5 bombs | 2 | 118 of 120 | 398 |
+| | class 3 | missile defence, 4 missiles, 3 heavy and 8 plain beams, 9 bombs | 3 | 250 of 250 | 915 |
+| | class 4 | 3 missile defences, 12 missiles, 5 heavy and 11 plain beams, 17 bombs | 3 | 500 of 500 | 2068 |
+| late (tier 15) | scout, class 0 | 6 beams | 3 | 30 of 31 | 45 |
+| | class 2 | 3 missile defences, 9 heavy and 11 plain beams, 7 bombs | 2 | 150 of 150 | 404 |
+| | class 3 | 3 missile defences, 2 torpedoes, 14 heavy and 24 plain beams, 14 bombs | 3 | 309 of 312 | 927 |
+| | class 4 | 3 special weapons, 3 missile defences, 4 torpedoes, 23 heavy and 36 plain beams, 26 bombs | 4 | 623 of 625 | 2078 |
+| | class 5 | 7 special weapons, 7 missile defences, 12 torpedoes, 48 heavy and 86 plain beams, 65 bombs | 4 | 1500 of 1500 | 5691 |
+
+The missiles carry only two shots each: that is how the routine builds its plain ship. Whoever wants more changes the ship and presses BUILD.
 
 ## How it works
 
@@ -63,6 +84,6 @@ byte, and taking an order back also gives the slot back.
 
 ## Tests
 
-`tests/sim/design_fill_test.cpp` (made-up empires of twelve levels of technology), `tests/app/design_fill_test.cpp` (all 32 mixes of own
+`tests/sim/design_fill_test.cpp` (made-up empires of all 18 levels of technology), `tests/app/design_fill_test.cpp` (all 32 mixes of own
 and free slots byte by byte, taking back, several players, imported games, setting off, Classic; with `MOO2_SAVE_DIR` every empire of the
 real saves), `tests/ui/comfort_keys_test.cpp`, `key_map_test.cpp`, `ship_design_screen_test.cpp`.

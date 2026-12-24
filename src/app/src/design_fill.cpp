@@ -147,16 +147,15 @@ bool Comforts::fill_designs() {
         screen->slots_changed();
         message("design slots filled",
                 r.filled == 1 ? "1 free slot filled" : std::format("{} free slots filled", r.filled),
-                r.filled == 1 ? "1 freier Platz gefüllt" : std::format("{} freie Plätze gefüllt", r.filled));
+                r.filled == 1 ? "1 freier Entwurf gefüllt" : std::format("{} freie Entwürfe gefüllt", r.filled));
     } else if (r.free > 0) {
-        message("free designs up to date", "The ships in the free slots are up to date",
-                "Die Schiffe auf den freien Plätzen sind auf dem neuesten Stand");
+        message("free designs up to date", "The free slots are up to date", "Die freien Entwürfe sind aktuell");
     } else if (r.kept_open) {
-        message("free slot is being changed", "Only this slot is free, and you are changing its design",
-                "Nur dieser Platz ist frei, und du änderst gerade seinen Entwurf");
+        message("free slot is being changed", "Only this slot is free, and you are changing it",
+                "Nur dieser Entwurf ist frei, und du änderst ihn gerade");
     } else {
         message("no free design slot", "No free slot: all designs count as yours",
-                "Kein Platz frei: Alle Entwürfe zählen als deine");
+                "Kein Entwurf frei: Alle zählen als deine");
     }
     return true;
 }

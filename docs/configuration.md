@@ -460,6 +460,11 @@ keys_idle = true
 # Only in the Remake.
 keys_fleets = true
 
+# Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are.
+# Values: true or false. Default: true. Example: design_fill = false
+# Only in the Remake.
+design_fill = true
+
 # --- Mouse ---
 
 # The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the
@@ -578,6 +583,9 @@ game_auto_select_colony = false
 
 # Build lists
 #key_build_lists = Q, none
+
+# Fill free designs
+#key_design_fill = F, none
 
 # Take back an order
 #key_undo = U, none
