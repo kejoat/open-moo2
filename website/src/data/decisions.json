@@ -30,20 +30,6 @@
 			"why": "It is only an offer: whoever wants more of the map gets it, and for everybody else nothing changes."
 		},
 		{
-			"id": "Q77",
-			"when": "later",
-			"issue": 996,
-			"title": "Refit ordered and then CANCEL: should the ship be lost?",
-			"asked": "2026-12-24",
-			"about": "You order a refit of a warship on the build screen, change your mind and leave the screen with CANCEL. In the original the ship is gone then, although nothing was built and nothing refitted; our program does the same in both modes. Classic stays as the original in any case. The question is only about the Remake.",
-			"options": [
-				{ "key": "a", "name": "The Remake keeps the ship", "means": "CANCEL really takes everything back. A repair with a switch of its own, on in the Remake; in Classic it can be switched on in the bug-fix menu." },
-				{ "key": "b", "name": "As in the original", "means": "The ship is lost. We would only add a warning before it happens." }
-			],
-			"recommend": "a",
-			"why": "Nobody expects to lose a ship by CANCEL; it looks like a slip of the original, and it fits your wish to repair such faults in the Remake."
-		},
-		{
 			"id": "Q76",
 			"when": "later",
 			"issue": 891,
@@ -154,6 +140,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S112", "issue": 996, "date": "2026-12-24", "title": "Refit and then CANCEL: the Remake keeps the ship", "decision": "In the Remake a ship is not lost when its refit is taken back with CANCEL. It is a gameplay option of its own, on in the Remake; Classic keeps the original and can switch it on in the bug-fix menu.", "effect": "CANCEL really takes everything back. Whoever wants the original's way switches the option off." },
 		{ "id": "S111", "issue": 287, "date": "2026-12-24", "title": "Campaigns of other people: the same rule as for mods", "decision": "The program judges neither the pictures and sounds of mods nor those of campaigns. The project hosts nothing of others, and its own campaigns contain nothing of the original.", "effect": "One simple rule for both. The safety checks of the files stay." },
 		{ "id": "S110", "issue": 532, "date": "2026-12-24", "title": "Tutorial: the 32 steps stay, and a camera move shows the home planet", "decision": "The list of the 32 steps is accepted. When the star map appears for the first time, the map moves in to the home star, the star blinks two or three times, and the map moves out again.", "effect": "The final texts in both languages are written now, then independent testers play the tutorial. The player sees at once where the own planet is on the screen." },
 		{ "id": "S109", "issue": 704, "date": "2026-12-24", "title": "Leaders screen: a small sign shows that a leader brings a technology", "decision": "Only a small sign on the portrait shows that a leader on offer brings something new. The names of the technologies follow in the box where one hires.", "effect": "The list stays quiet, close to the original. The line with the names that is built today goes." },
