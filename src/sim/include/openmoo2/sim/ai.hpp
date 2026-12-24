@@ -318,7 +318,7 @@ public:
     struct DeficitHooks {
         std::function<void(int)> release_leader{};  // 0x933F2: the leader goes back to the pool
         std::function<int(int)> app_kind{};         // the kind byte of a technology (tech_flags +9)
-        // (player, {kind, a, b, c}): kind 0 a building sold (planet byte, building, BC), 6 a ship scrapped (star, BC,
+        // (player, {kind, a, b, c}): kind 0 a building sold (planet, building, BC), 6 a ship scrapped (star, BC,
         // ship), 0x16 a leader dismissed (leader)
         std::function<void(int, const std::array<int, 4>&)> message{};
         // 0x145EA (colony, building): the building with all that hangs on it (pops above the new limit leave, the
