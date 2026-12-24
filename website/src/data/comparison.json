@@ -2078,7 +2078,7 @@
 					"issue": 777,
 					"done": "menu",
 					"fixes": [
-						"none.colony.spy_without_room"
+						"fix.colony.spy_without_room"
 					]
 				},
 				{
