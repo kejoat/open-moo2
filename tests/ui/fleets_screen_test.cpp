@@ -259,6 +259,48 @@ TEST_CASE("fleets screen: scrapping asks, and NO leaves everything", "[ui][fleet
     CHECK(sim::to_text(orders[0]) == "scrap 1 5");
 }
 
+TEST_CASE("fleets screen: the message after scrapping names the technologies that were learned", "[ui][fleets]") {
+    // The name list holds 83 names of fields before those of the applications (#841: it named one 83 places too early).
+    auto art = std::make_shared<ui::FleetsArt>(*screen_art());
+    auto names = std::make_shared<std::vector<std::string>>();
+    for (int k = 0; k < 300; ++k) {
+        names->push_back("entry " + std::to_string(k));
+    }
+    art->texts.tech = names;
+    ui::FleetsHooks hooks;
+    hooks.order = [](const sim::Command&) {
+        sim::CommandResult r;
+        r.technologies.push_back({.ship = 5, .app = 121});
+        r.technologies.push_back({.ship = 5, .app = 7});
+        return r;
+    };
+    hooks.scrap_facts = [](const std::vector<std::uint16_t>&) {
+        sim::ScrapFacts f;
+        f.at_own_colony = true;
+        f.value = 10;
+        return f;
+    };
+    std::function<ui::Transition(bool)> answer;
+    hooks.ask = [&](const std::string&, std::function<ui::Transition(bool)> a) {
+        answer = std::move(a);
+        return ui::Transition::stay();
+    };
+    std::vector<ui::ScrapReport> shown;
+    hooks.reports = [&](std::vector<ui::ScrapReport> reports) {
+        shown = std::move(reports);
+        return ui::Transition::stay();
+    };
+    ui::FleetsScreen screen(order_view(), art, hooks);
+    screen.handle(press_at(ui::fleets_cell_at(0)));
+    screen.handle(press_at(ui::kFleetsScrapAt));
+    REQUIRE(answer);
+    answer(true);
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].text.find("entry 204\n") != std::string::npos);
+    CHECK(shown[0].text.find("entry 90\n") != std::string::npos);
+    CHECK(shown[0].text.find("entry 121\n") == std::string::npos);
+}
+
 TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]") {
     ui::FleetsHooks hooks;
     std::vector<std::string> orders;
