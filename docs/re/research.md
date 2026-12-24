@@ -191,7 +191,8 @@ model takes them as `AiTables`.
 - The selectors +0x205 / +0x206 are the ship class mix and the special-system theme of a computer empire, +0x28 its objective
   ([`rule-tables.md`](rule-tables.md) 2.1g, 2.1j); the bytes +0x8A0..+0x8BB are the race picks ([`formats/save.md`](formats/save.md)). The stardate is a
   32-bit number (the load routine and the turn counter use it so, too).
-- Mid-range chances are verified by the oracle only (the RNG state at the research step cannot be pinned in a run); the outcomes
+- Mid-range chances are verified by the oracle and by the recorded games that our program replays from save to save
+  ([`turn-reports.md`](turn-reports.md) "Draws of the windows", 3 finished fields); the outcomes
   of chance 0 and 100 and all state changes were verified in real runs (turn harness, 5 empires, one turn and a second turn for the
   AI choice).
 - Chains through field 0x4A or field 0 would loop forever in the original (the model raises an error instead); no real chain does.

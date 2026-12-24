@@ -227,7 +227,7 @@ fleet list refresh of a colony ship order (0xA1C0D: weapon slot 0 = 0xFFFF and +
 part of every move order. *Verified (oracle) 2026-12-18* with the routine running for real: 400 cases, 0 mismatches. The
 first checks replaced it by a stand-in, which hid the write from the reference cases (#230).
 
-**Player view** (hypothesis from the code): a computer empire sends colony ships first to the best free planets nobody
+**Player view** (the rules above in short, *verified (oracle)* with them): a computer empire sends colony ships first to the best free planets nobody
 else can reach; contested planets only get a colony ship when an escort strong enough to beat everything that can
 arrive comes along, so planets a rival's colony ship is already heading to are often left to it. Colony ships without a
 target wait at staging stars.
@@ -491,11 +491,8 @@ choice itself is oracle-checked (the ship item weights and the empire needs), th
 steps before it. Not chased further here: an exact draw-for-draw comparison needs the original's recorded draw sequence of
 this save (`turn_seq_export.py`), which does not exist for this run.
 
-**Open points of the first round:** (1) the first-turn research and design difference above (#141, explained in 9.2); (2) the
-original run needs a handler for the remaining dialogs (it stopped at turn 20 of the save, done in 9.1); (3) a galaxy started
-in the original with the same seed has not been compared (the new-game screen of the original is not scripted); (4) idle
-warships stay in orbit for 100 turns in the remake without a war: the original's AI is expected to do the same (answered
-in 9.1).
+**Open points of the first round, all answered:** the first-turn research and design difference (9.2), the remaining dialogs and the idle warships (9.1), a galaxy
+started in the original with the same seed (equal in every record, [`new-game-state.md`](new-game-state.md)).
 
 ### 9.1 The original over 92 to 125 turns (2026-12-17, #192 part 2)
 

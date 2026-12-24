@@ -21,10 +21,10 @@ separately, see "Remake").
   (`open_colony_index`, -1 = no colony yet).
 - **From the galaxy map (verified in the running game):** click a star: the *star system popup* opens (orbits of the
   star, one icon per planet); click the icon of one of your own colonised planets: `colony_screen_open(colony)` runs.
-  (Static: if a flag byte at 0x191be3 (meaning not known) is set and the star is not a black hole, the first
-  click opens the colony screen of the last selected colony at once; the popup is the default.) A key handler of the
-  main screen (static) calls the same function. `colony_screen_open` refuses with a message popup when the colony is not the current player's or
-  when colony byte +6 is non-zero (static; meaning of +6 not known); otherwise it sets the current screen to 1, the
+  With switch 6 of the GAME menu (byte 0x191be3) a click on a star that is no black hole opens the colony the player looked at last there at
+  once ([`game-menu.md`](game-menu.md) "The switches", *verified* 2026-12-19); the popup is the default. The map's keys F5 and F6 (next and previous star with an own
+  colony, [`galaxy-map.md`](galaxy-map.md)) go the same way (*read*). `colony_screen_open` refuses with a message popup when the colony is not the current player's or
+  when colony byte +6 is non-zero, that is for an **outpost** (message H 0xD9 with the planet's name); otherwise it sets the current screen to 1, the
   return screen to 0 (galaxy map), `screen_args` = planet byte +2 (star), `screen_args + 2` = planet byte +3 (orbit).
 - **From the colony list (screen 0x14), verified:** a click on a row (colony list row) stores that colony's star and
   orbit, sets the current screen to 1 and remembers 0x14 as the return screen. **RETURN** then goes back to the list;

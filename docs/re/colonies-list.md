@@ -18,12 +18,11 @@ texts here: texts are given as string-table numbers and formats are described by
   captures: the original's mouse field of the main screen was not examined) *verified* (opening and RETURN).
   On entry the screen remembers the screen it came from (the map, 0) and RETURN goes back there. A click on a row's
   name opens the colony screen of that colony (return screen = the list), RETURN there goes back to the list
-  (*static*, `colony-screen.md` "From the colony list").
+  (*verified*, `colony-screen.md` "From the colony list").
 - The sort order and the scroll position are screen variables, not save fields. The screen changes the game by BUY and by
   the colonists it moves ("Moving colonists").
-- The screen's own variables survive the screen being left: the first visible row (`first`) is only reset when the
-  list has fewer than 10 colonies (*static*; the remake starts every opening at the end of the list, which is what a
-  fresh game shows).
+- The screen's own variables survive the screen being left: the first visible row (`first`) stays, but goes to 0 when the tenth row would be
+  empty ("Scroll position" below, *verified* 2026-12-19).
 
 ## Which colonies, in which order
 

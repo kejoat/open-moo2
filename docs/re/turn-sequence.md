@@ -825,8 +825,9 @@ emptied colony and applies the biological weapon penalty (0x4B11E) through `Colo
 **Verified** in the running original (2026-12-18, two saves, mouse clicks; the same steps in the program, headless): the generator
 before the target dialog, before the first popup, after 11 bomb hits and after the whole bombing is the same; the popup before the
 bombing, after it and with troops, and the treaty question differ in 0 pixels, the target dialog only in the animation phase of its
-planets. After the turn the original is one draw ahead: its news screen was open, and the opening line of the news takes one `rnd(4)` ([`turn-reports.md`](turn-reports.md), "Draws of the windows"). Read from the code
-only: biological hits, mind control, DESTROY, the treaty rules other than a non-aggression pact with trade.
+planets. After the turn the original is one draw ahead: its news screen was open, and the opening line of the news takes one `rnd(4)` ([`turn-reports.md`](turn-reports.md), "Draws of the windows"). Biological hits,
+mind control and DESTROY were compared later with the original's code ([`combat.md`](combat.md) 7h, 251 cases with drawn answers); the treaty rules
+other than a non-aggression pact with trade are only read.
 
 **The monster that asks for money** (2026-12-19, #262; 0xCC735, effect 0xE9CD3; program: `ui/monster_demand_screen.hpp`, hook
 `monster_demand`). When side 12 attacks a colony of a human, the dialog comes before the battle and before the attack notice. The other
