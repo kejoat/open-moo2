@@ -9,8 +9,10 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "../new_game_input.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -101,6 +103,35 @@ TEST_CASE("new game state: the turn loop runs on it and the result writes and re
     const auto bytes2 = save::serialize_original_save(*again, "again");
     REQUIRE(bytes2.has_value());
     CHECK(*bytes == *bytes2);
+}
+
+TEST_CASE("new game state: the name typed for a custom race is the race's name, also an empty one (#801)",
+          "[newgame][save]") {
+    const std::vector<sim::HumanSetup> humans{{.race = 2, .banner = 1}, {.race = 4, .banner = 3}, {.race = 5}};
+    sim::NewGameSettings settings;
+    settings.players = 5;
+    settings.galaxy_size = 1;
+    settings.tech_level = 1;
+    auto in = make_input(settings, 0x2468ACE0, plain_picks(), humans);
+    const auto names = [&in] {
+        const auto built = save::build_new_game_save(in, "test");
+        REQUIRE(built.has_value());
+        const auto bytes = save::serialize_original_save(*built, "test");
+        REQUIRE(bytes.has_value());
+        const auto again = save::parse_save(*bytes, "again");
+        REQUIRE(again.has_value());
+        std::vector<std::string> out;
+        for (std::size_t p = 0; p < 3; ++p) {
+            CHECK(again->players[p].raw[0x25] == in.start.players[p].race);
+            CHECK(again->players[p].raw[0x24] == 0);
+            out.push_back(again->players[p].race);
+        }
+        return out;
+    };
+    CHECK(names() == std::vector<std::string>{"Race2", "Race4", "Race5"});
+    const std::string longest = "abcdefghijklmn";
+    in.custom_race_names = {longest + "op", std::nullopt, std::string{}};  // the record has room for 14 characters
+    CHECK(names() == std::vector<std::string>{longest, "Race4", ""});
 }
 
 TEST_CASE("new game state: the same inputs give the same state; the options decide the fleets", "[newgame][save]") {

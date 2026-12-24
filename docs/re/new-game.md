@@ -241,6 +241,14 @@ count is below 15 and the advance sum **including the new character** is at most
 nine of them plus five narrow letters fit; 14 narrow letters fit, a 15th does not). Backspace deletes. **Keys when the field is not being
 edited:** `C` clears (like the clear button), `A` accepts (with the same checks); others were not tried.
 
+**What the name is for** (*verified* 2026-12-24, English 1.31, headless, six new games): on accept the name goes into the empire's record (+0x15, 15 bytes with the
+end mark) and into `LASTRACE.RAC` at 0x20, exactly as it stands in the field: left as shown it is the picture's race, an **empty** name stays empty,
+two blanks stay two blanks, a blank at the end stays. **At most 14 characters** are taken, also when the width has room for more. Taken were small and capital
+letters, a digit, blank and `- . ' !`. The name then stands in the race statistics (all capitals), over the history graph and in the planet list of the
+colony screen; report, audience, council, fleet panel and hall of fame print the name of the record too (their own documents). *Not examined:* those
+five with a typed name, and a game of several humans. The bytes behind the end mark keep the rest of the longer name; the remake writes zeros there.
+The remake hands the name on per human (`NewGameChoices::custom_name`, `NewGameStateInput::custom_race_names`, #801); it writes no `LASTRACE.RAC`.
+
 The remake: `sim::CustomRace::click_*` return the refusal, `ui::CustomRaceScreen` shows the box (`ui::draw_warning_box`) and edits the name.
 
 ## Race picks chosen again (technology #62, issue #261, verified 2026-12-19)

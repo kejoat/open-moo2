@@ -524,6 +524,7 @@ struct NewGameChoices {
     std::uint8_t banner = 0;
     // The 31 pick bytes of a custom race (the custom race screen's result); empty for a premade race.
     std::optional<std::array<std::int8_t, sim::kPickBytes>> custom_picks{};
+    std::string custom_name{};  // the name typed for a custom race, may be empty; counts only with custom_picks
 };
 
 // A new game: generates the galaxy of `settings` for the human's choices with the C++ generator and returns its galaxy
