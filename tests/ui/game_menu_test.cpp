@@ -386,6 +386,11 @@ namespace {
 // number 255 - i of the first holds.
 std::pair<formats::Vga6Palette, formats::Vga6Palette> map_and_foreign_palette() {
     formats::Vga6Palette map{};
+    // Full of colours as the game's palettes: the original's colour search looks at runs of red values.
+    for (std::size_t i = 1; i < 255; ++i) {
+        map[i] = {static_cast<std::uint8_t>(i % 64), static_cast<std::uint8_t>(i * 5 % 64),
+                  static_cast<std::uint8_t>(i * 9 % 64)};
+    }
     map[1] = {18, 18, 20};    // the panel's ground
     map[0x7E] = {63, 32, 0};  // the body of a row's text
     map[0x5B] = {50, 24, 0};
