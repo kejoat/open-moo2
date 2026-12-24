@@ -135,6 +135,30 @@ TEST_CASE("tactical end: a damaged drive is raised until the ship moves", "[sim]
 // The launcher of a missile changed sides while the missile flies: the missile still belongs to the first owner, but
 // the computer takes it for an enemy's. The anti-missile weapon refuses stacks of its own side and keeps its shots; the
 // original asks it again for ever (docs/re/original-bugs.md L11).
+// The original gives the weapons their points back, but writes the few that were left into the campaign ship.
+TEST_CASE("tactical end: the complete repair brings lost weapons back (#750)", "[sim][tactical]") {
+    constexpr int kWeapons = 0x1C;  // per slot 8 bytes: +2 the number of the design, +3 those that work
+    for (const bool fixed : {false, true}) {
+        for (const bool repairs : {false, true}) {
+            CAPTURE(fixed, repairs);
+            Ended e;
+            CombatRules rules = classic().combat;
+            rules.fixes.repaired_parts_work = fixed;
+            e.campaign.combat = &rules;
+            RecordTable& S = e.setup.state.combat.ships;
+            S.w8(1, sf::damaged_specials, 0);
+            S.w8(1, sf::specials, repairs ? 1 << 3 : 0);  // a repair unit on board
+            S.w8(1, sf::weapon(0, sf::w_count), 4);
+            RecordTable& campaign_ships = e.setup.state.combat.ship_tab;  // the battle's copy; its end writes it back
+            campaign_ships.w8(1, kWeapons + 2, 10);
+            campaign_ships.w8(1, kWeapons + 3, 10);
+            (void)e.end();
+            CHECK(e.tables.ships.u8(1, kWeapons + 3) == (fixed && repairs ? 10 : 4));
+            CHECK(e.tables.ships.u8(1, kWeapons + 2) == 10);
+        }
+    }
+}
+
 TEST_CASE("tactical: an anti-missile weapon at a missile of its own side does not hang the program",
           "[sim][tactical]") {
     for (const int stack_owner_is_firer : {0, 1}) {

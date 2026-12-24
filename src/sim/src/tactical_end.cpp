@@ -267,6 +267,12 @@ int End::run(int result) {
             }
             S.w16(i, sf::structure_damage, 0);
             if (S.i16(i, kCampaignShip) != -1) {
+                if (c_.combat->fixes.repaired_parts_work) {  // 1.31 forgets the lost weapons
+                    for (int k = 0; k < 8; ++k) {
+                        S.w8(i, sf::weapon(k, sf::w_count),
+                             t_.ships.u8(S.i16(i, kCampaignShip), kShWeapons + 8 * k + 2));  // as designed
+                    }
+                }
                 S.w16(i, sf::armour, s16(armour_hits(S.i16(i, kCampaignShip))));
             }
         }
