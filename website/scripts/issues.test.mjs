@@ -106,3 +106,19 @@ test('faults of the tables are found', () => {
 	const rows = { groups: [{ rows: [{ n: 1, state: 'open', issue: 7 }] }], ideas: [{ n: 2, state: 'menu' }] };
 	assert.match(problems(table([]), rows).join('\n'), /row 1: has issue #7[^]*idea 2: the state 'menu'/);
 });
+
+test('every text of the comparison page needs a German one', () => {
+	const of = (row, idea, title = { title: 'x', de: 'y' }) => problems({ themes: [], plans: [], left_out: [] }, { groups: [{ ...title, rows: [row] }], ideas: [idea] });
+	const row = { n: 1, state: 'open', see: 'a', when: 'b', want: 'c', de: { see: 'd', when: 'e', want: 'f' } };
+	const idea = { n: 2, state: 'have', what: 'a', gain: 'b', de: { what: 'c', gain: 'd' } };
+	assert.deepEqual(of(row, idea), []);
+	assert.deepEqual(of({ ...row, note: 'g', de: { ...row.de, note: 'h' } }, idea), []);
+	const bad = (...a) => of(...a).join('\n');
+	assert.match(bad({ ...row, de: undefined }, idea), /'de.see'[^]*'de.when'[^]*'de.want' is missing/);
+	assert.match(bad({ ...row, note: 'g' }, idea), /row 1: the German text 'de.note' is missing/);
+	assert.match(bad({ ...row, de: { ...row.de, note: 'h' } }, idea), /'de.note' has no English text/);
+	assert.match(bad(row, { ...idea, reason: 'x' }), /idea 2: the German text 'de.reason' is missing/);
+	assert.match(bad(row, { ...idea, de: { what: 'a', gain: ' ' } }), /'de.what' is the English one[^]*'de.gain' is missing/);
+	assert.match(bad(row, { ...idea, de: { ...idea.de, titel: 'x' } }), /'de.titel' is not a text/);
+	assert.match(bad(row, idea, { title: 'x' }), /group 'x'/);
+});
