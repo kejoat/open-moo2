@@ -130,7 +130,9 @@ the still missing files is no error: it adds a note, no text file is replaced (#
 older) prints one message after the import: the English texts are not the final ones and the official 1.31 patch
 (EN/DE) fixes that. A German game on data with German texts plays no English ones and shows nothing (the message
 stays pending). It is shown once per data folder (marker `classic-texts-warning.shown`), in German when
-`OPENMOO2_LANGUAGE` or the locale is German, otherwise English; dry runs do not show it. The result fields
+`OPENMOO2_LANGUAGE` or the locale is German, otherwise English; dry runs do not show it. The player sees it from the
+import screen after an import in English, else when Classic starts in English, never twice (#633); the tool only reports
+it and does not mark it as shown. The result fields
 `classic_texts_warning` (`yes`/`no`: the condition holds) and `classic_warning` (UTF-8 like all output of the tool; the message, empty if already shown or
 not needed) carry it for `--json`.
 

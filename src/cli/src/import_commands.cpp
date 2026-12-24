@@ -297,11 +297,11 @@ CommandResult run_command(const CommandContext& ctx) {
                 f.emplace_back("german_texts", r.german_texts);
                 f.emplace_back("german_texts_source", r.german_texts_source);
                 f.emplace_back("classic_texts_warning", r.classic_texts_warning ? "yes" : "no");
-                // The one-time message: shown by the first real import that leaves 1.30 English texts (dry runs
-                // only report the state), then remembered in the data folder.
+                // The message about 1.30 English texts after a real import (dry runs only report the state). Not marked
+                // as shown: the game says it once itself when it starts in English (#633).
                 std::string warning;
                 if (!r.dry_run) {
-                    warning = c::take_classic_texts_warning(r.data_dir, c::ui_language_from_environment())
+                    warning = c::peek_classic_texts_warning(r.data_dir, c::ui_language_from_environment())
                                   .value_or(std::string{});
                 }
                 f.emplace_back("classic_warning", warning);
@@ -410,8 +410,8 @@ void register_import_commands(Tool& tool) {
                      "that is 1.31 already the patch only supplies its texts. The\n"
                      "result says which English text level the data has and where each text set came from\n"
                      "(english_texts, english_texts_source, german_texts, classic_texts_warning). While the\n"
-                     "English texts are not 1.31, the first import prints a one-time Classic mode notice\n"
-                     "(classic_warning).\n",
+                     "English texts are not 1.31 and the game has not said so yet, an import prints the Classic mode\n"
+                     "notice (classic_warning).\n",
          .run = run_command});
     tool.add({.area = "import",
               .action = "verify",
