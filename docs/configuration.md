@@ -723,6 +723,11 @@ game_event_news = true
 
 # --- Leaders ---
 
+# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.
+# Values: true or false. Default: true. Example: leaders_gifts = false
+# Only in the Remake.
+leaders_gifts = true
+
 # Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.
 # Values: true or false. Default: true. Example: leaders_map_names = false
 # Only in the Remake.
