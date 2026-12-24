@@ -16,6 +16,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_system_exact_damage = on("fix.combat.system_exact_damage");
     rules.fix_raid_last_system = on("fix.combat.raid_last_system");
     rules.fix_capture_crew = on("fix.combat.capture_crew");
+    rules.fix_broken_weapon_fires = on("fix.combat.broken_weapon_fires");
 }  // combat rules
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
