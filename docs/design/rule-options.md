@@ -371,7 +371,8 @@ number of random draws by itself; after a repaired result a battle goes on diffe
 | `fix.combat.jump_breaks_beam` | after a jump, beams of and at the ship let go above range band 4, as after a flight | - |
 | `fix.combat.battle_signs` | display and sound only: the word for a ship that cannot move goes by the speed now (`combat_speed`); a weapon that is switched off has the colour of "off" without ammunition, too; missiles and fighters are drawn towards their target when the stored facing is off by more than one step; the cry only with a leader on the ship. One switch, because nobody would want one sign without the others | - |
 | `fix.combat.black_hole_retreat` | the speed is worked out before a retreat is carried out, which takes back the order of a ship that cannot move | the same |
-| `fix.combat.captured_retreat` | a ship that is taken while it turns to its edge stays | - |
+| `fix.combat.captured_retreat` | a ship that is taken while it turns to its edge stays; one that is only shot to a standstill leaves (#988) | - |
+| `fix.combat.fled_ship_saved` | the speed routine leaves the mark "got away" of a ship that has left alone, at the start of a round and while the end of the battle raises its drive (#1033) | the same |
 | `fix.combat.system_exact_damage` | a special breaks at 0 points, not below | - |
 | `fix.combat.raid_last_system` | the only part left has the weight 1 instead of 0 | - |
 | `fix.combat.capture_crew` | both crews' boarding column counts in a capture, as in a raid; the box after the fight shows it | its estimate counts the crews already in 1.31 |

@@ -53,6 +53,7 @@ struct CombatRules {
     bool fix_raid_last_system = false;               // fix.combat.raid_last_system
     bool fix_capture_crew = false;                   // fix.combat.capture_crew
     bool fix_broken_weapon_fires = false;            // fix.combat.broken_weapon_fires
+    bool fix_fled_ship_saved = false;                // fix.combat.fled_ship_saved
     bool fix_troop_numbers = false;                  // fix.ui.troop_numbers: the governor in the troops' boxes
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 

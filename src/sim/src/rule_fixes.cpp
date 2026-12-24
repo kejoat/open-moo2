@@ -17,6 +17,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_raid_last_system = on("fix.combat.raid_last_system");
     rules.fix_capture_crew = on("fix.combat.capture_crew");
     rules.fix_broken_weapon_fires = on("fix.combat.broken_weapon_fires");
+    rules.fix_fled_ship_saved = on("fix.combat.fled_ship_saved");
     rules.fix_troop_numbers = on("fix.ui.troop_numbers");
     rules.fixes = damage_fixes_from(enabled);
 }  // combat rules
