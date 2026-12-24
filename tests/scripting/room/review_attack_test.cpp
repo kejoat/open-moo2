@@ -102,24 +102,41 @@ TEST_CASE("script room review: cheap instructions with much work", "[scripting][
     }
 }
 
-// Fault 5: the compiler of Lua uses addresses as keys. By chance all runs can be the same, therefore "may".
-TEST_CASE("script room review: the count of instructions is always the same", "[scripting][room][review][!mayfail]") {
-    const auto engine = make_lua_engine();
+// #708: the compiler of Lua used addresses as keys, and tables with addresses as keys were looked through.
+TEST_CASE("script room review: the count of instructions is always the same", "[scripting][room][review]") {
     // Functions with nil, 0.0 and a number of other constants near the size at which the table of constants grows.
-    std::string script;
+    std::string constants;
     for (int count = 1; count < 40; ++count) {
-        script += "do local function f(t) t.a = nil t.b = 0.0 ";
+        constants += "do local function f(t) t.a = nil t.b = 0.0 ";
         for (int i = 0; i < count; ++i) {
-            script += "t.k" + std::to_string(i) + " = " + std::to_string(i) + ".5 ";
+            constants += "t.k" + std::to_string(i) + " = " + std::to_string(i) + ".5 ";
         }
-        script += "t.c = nil t.d = 0.0 end end\n";
+        constants += "t.c = nil t.d = 0.0 end end\n";
     }
-    std::vector<std::unique_ptr<char[]>> holes;  // moves the addresses from run to run  NOLINT(*-avoid-c-arrays)
-    const EngineResult first = engine->load(script, Limits{});
-    REQUIRE(first.fault == Fault::none);
-    for (std::size_t i = 0; i < 200; ++i) {
-        holes.push_back(std::make_unique<char[]>(i * 104 + 40));  // NOLINT(*-avoid-c-arrays)
-        CHECK(engine->load(script, Limits{}).instructions == first.instructions);
+    // Functions inside each other: the compiler keeps a table for each in one common table.
+    std::string nested;
+    for (int i = 0; i < 60; ++i) {
+        nested += "local function f" + std::to_string(i) + "() local a" + std::to_string(i) + " = nil ";
+    }
+    for (int i = 0; i < 60; ++i) {
+        nested += "end ";
+    }
+    // A table asked for a key that it can never have.
+    const std::string asked = R"lua(
+        local t = {} for i = 1, 40 do t[i * 63] = i end
+        for i = 1, 300 do local a = t[{}] a = t[function() return i end] a = t[print] a = rawget(t, {}) end)lua";
+    const auto engine = make_lua_engine();
+    for (const std::string& script : {constants, nested, asked}) {
+        const EngineResult first = engine->load(script, Limits{});
+        INFO(first.message);
+        REQUIRE(first.fault == Fault::none);
+        std::vector<std::unique_ptr<char[]>> holes;  // moves the addresses from run to run  NOLINT(*-avoid-c-arrays)
+        std::size_t different = 0;
+        for (std::size_t i = 0; i < 200; ++i) {
+            holes.push_back(std::make_unique<char[]>(i * 104 + 40));  // NOLINT(*-avoid-c-arrays)
+            different += engine->load(script, Limits{}).instructions != first.instructions ? 1U : 0U;
+        }
+        CHECK(different == 0);
     }
 }
 
