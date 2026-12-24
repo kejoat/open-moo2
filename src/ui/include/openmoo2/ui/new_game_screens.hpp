@@ -516,6 +516,7 @@ struct HomePromptArt {
     std::optional<formats::PalettePart> dialog_palette{};  // INBOX.LBX 0: the 32 colours the dialog is drawn with
     std::shared_ptr<const render::Sprite> dialog{};        // INBOX.LBX 0, frame 0
     std::shared_ptr<const render::Sprite> accept{};        // INBOX.LBX 1, frame 0
+    std::shared_ptr<const render::Sprite> accept_held{};   // its frame 1: the lettering is lit while it is held (#954)
     std::shared_ptr<const render::FontSet> fonts{};
     std::string title{};  // the data's own prompt text (H string 257, or 256 for a colony's star)
 };
@@ -537,6 +538,7 @@ public:
                          StarPromptPlace place = kHomePromptPlace);
     [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
     [[nodiscard]] bool takes_text() const noexcept override { return true; }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -551,6 +553,7 @@ private:
     Accept accept_;
     StarPromptPlace place_{};
     RulerNameState state_{};
+    std::shared_ptr<const render::Sprite> held_{};  // ACCEPT pressed, in the screen's colours
     bool pressed_ = false;
     std::int32_t ticks_ = 0;
 };
