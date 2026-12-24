@@ -62,6 +62,8 @@ struct TurnSmallRules {
     // fix.economy.job_memory: the colony calculation does not remember the job values per race of the last colony it
     // calculated (original-bugs Q12); every calculation starts from the current values.
     bool fix_job_memory = false;
+    // fix.colony.bought_item_locked: a build queue order may put nothing before the item bought this turn (#719).
+    bool fix_bought_item_locked = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

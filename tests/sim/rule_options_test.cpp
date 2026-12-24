@@ -26,7 +26,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     const auto reg = rule_option_registry();
     CHECK(check_registry(reg).empty());
     CHECK(reg.size() >= 30);
-    const std::vector<std::string> recommended_fixes{"fix.colony.repeat_cancel_after_purchase",
+    const std::vector<std::string> recommended_fixes{"fix.colony.bought_item_locked",
+                                                     "fix.colony.repeat_cancel_after_purchase",
                                                      "fix.combat.immobile_ship_end",
                                                      "fix.combat.out_of_range_reads",
                                                      "fix.design.miniaturization_loop",
@@ -55,6 +56,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
     const std::vector<std::string> implemented_fixes{"fix.ai.colony_worth_flags",
+                                                     "fix.colony.bought_item_locked",
                                                      "fix.colony.repeat_cancel_after_purchase",
                                                      "fix.combat.damage_quirks",
                                                      "fix.combat.explosion_draws",

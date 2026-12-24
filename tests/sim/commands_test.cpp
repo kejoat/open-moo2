@@ -440,14 +440,27 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         REQUIRE(parsed.has_value());
         CHECK(*parsed == again);
     }
-    SECTION("a bought first item stays first; a refused order changes nothing") {
+    SECTION("fix.colony.bought_item_locked: a bought first item stays first; a refused order changes nothing (#719)") {
         TurnState s = small_state();
         REQUIRE(apply_command(s, rules, buy()).ok());
+        TurnRules fixed = rules;
+        fixed.small.fix_bought_item_locked = true;
         const TurnState before = s;
-        CHECK(apply_command(s, rules, queue({kQueueTradeGoods, kQueueSpy, -1, -1, -1, -1, -1})).refusal ==
+        CHECK(apply_command(s, fixed, queue({kQueueTradeGoods, kQueueSpy, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::bought_item_locked);
+        CHECK(apply_command(s, fixed, queue({-1, -1, -1, -1, -1, -1, -1})).refusal ==
               CommandRefusal::bought_item_locked);
         CHECK(same_tables(s, before));
-        CHECK(apply_command(s, rules, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
+        // Classic "None": the other item stands first and has the production that was bought.
+        TurnState none = s;
+        const int bought = none.colonies.u16(kColony, 0x12C);
+        CHECK(bought > 0);
+        CHECK(apply_command(none, rules, queue({kQueueTradeGoods, kQueueSpy, -1, -1, -1, -1, -1})).ok());
+        CHECK(none.colonies.u16(kColony, 0x115) == static_cast<std::uint16_t>(kQueueTradeGoods));
+        CHECK(none.colonies.u16(kColony, 0x12C) == bought);
+        CHECK(apply_command(s, fixed, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
+        CHECK(build_screen_view(s, fixed, kPlayer, kColony)->bought_locked);
+        CHECK_FALSE(build_screen_view(s, rules, kPlayer, kColony)->bought_locked);
     }
     SECTION("fix.colony.repeat_cancel_after_purchase: the repeat of a bought item cannot be cancelled") {
         TurnState s = small_state();

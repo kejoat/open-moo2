@@ -286,6 +286,35 @@ TEST_CASE("build queue editor: a refit with a full queue answers with its own no
     CHECK(e.command().refits.empty());
 }
 
+// The original stays on the screen after BUY and keeps the picked line, so an item gets before the bought one (#719).
+TEST_CASE("build queue editor: after BUY the picked first line takes an item before it, unless a rule locks it",
+          "[ui][build]") {
+    for (const bool locked : {false, true}) {
+        CAPTURE(locked);
+        ui::BuildQueueEditor e(view_with({5, 7, kE, kE, kE, kE, kE}));
+        CHECK(e.click_slot(0) == ui::BuildNotice::none);
+        e.toggle_autobuild();
+        CHECK_FALSE(e.buy_command().autobuild);  // OK stores the switch, BUY does not
+        sim::BuildScreenView v = view_with({5, 7, kE, kE, kE, kE, kE}, 40);
+        v.bought_locked = locked;
+        e.after_buy(v);
+        CHECK(e.picked() == (locked ? -1 : 0));
+        CHECK(e.autobuild());
+        CHECK(e.click_building(9) == ui::BuildNotice::none);
+        CHECK(e.queue() == (locked ? Queue{5, 7, 9, kE, kE, kE, kE} : Queue{9, 5, 7, kE, kE, kE, kE}));
+        CHECK(e.click_slot(0) == ui::BuildNotice::bought_locked);  // whatever stands first now
+    }
+    // Another picked line and REPEAT BUILD stay in both cases.
+    ui::BuildQueueEditor e(view_with({5, 7, kE, kE, kE, kE, kE}));
+    CHECK(e.click_slot(1) == ui::BuildNotice::none);
+    e.start_repeat();
+    sim::BuildScreenView v = view_with({5, 7, kE, kE, kE, kE, kE}, 40);
+    v.bought_locked = true;
+    e.after_buy(v);
+    CHECK(e.picked() == 1);
+    CHECK(e.repeat_mode());
+}
+
 // The repeat marker belongs to its item: through it the bought item could be taken out or moved (#694).
 TEST_CASE("build queue editor: the repeat marker of the bought first item is locked like the item", "[ui][build]") {
     const Queue queue{kSpy, kRep, 7, 9, kE, kE, kE};

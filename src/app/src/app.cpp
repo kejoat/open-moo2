@@ -3867,6 +3867,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
                                                     std::move(buy), std::move(other), std::move(design));
     *self = screen.get();
     screen->set_drop_endless(session.options.drop_endless_items);
+    screen->set_refresh([&session, colony, from_colonies_list](ui::BuildScreen& shown) {
+        auto next = load_build_screen(session, colony, from_colonies_list);
+        if (!next) {
+            OPENMOO2_LOG_WARN("app", "build screen after BUY: {}", next.error());
+            return;
+        }
+        shown.bought(std::move(next->view), std::move(next->art));
+    });
     screen->set_refit_design([&session](std::uint16_t ship, ui::BuildScreen::DesignChosen chosen) -> ui::Transition {
         auto next = open_refit_design_screen(session, ship, std::move(chosen));
         if (!next) {

@@ -52,6 +52,21 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
     // See the header.
 }
 
+// See the header.
+void BuildQueueEditor::after_buy(const sim::BuildScreenView& view) {
+    const int picked = picked_;
+    const bool repeat = repeat_mode_;
+    const bool autobuild = autobuild_;
+    const bool listed = base_listed_;
+    *this = BuildQueueEditor(view);
+    picked_ = view.bought_locked && bought_slot(picked) ? -1 : picked;
+    repeat_mode_ = repeat;
+    autobuild_ = autobuild;
+    base_listed_ = listed;
+    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: after BUY: bought {}, picked slot {} (before {})", colony_,
+                       bought_, picked_, picked);
+}
+
 bool BuildQueueEditor::building11_listed() const noexcept {
     return whole_moves_ ? count_of(sim::kColonyBaseBuilding) < free_planets_ : base_listed_;
 }
@@ -122,6 +137,7 @@ BuildNotice BuildQueueEditor::add(std::int16_t code) {
     queue_[static_cast<std::size_t>(slot)] = code;
     if (picked_ != -1 && !repeat_mode_) {
         move_before(slot, picked_);
+        repeat_locked_ = repeat_locked_ && picked_ != 0;  // another item stands first now
         picked_ = -1;
     }
     if (repeat_mode_) {
@@ -394,6 +410,12 @@ void BuildQueueEditor::decline_add() {
 // The order OK sends.
 sim::SetBuildQueue BuildQueueEditor::command() const {
     return {.colony = colony_, .items = queue_, .autobuild = autobuild_, .refits = refits_};
+}
+
+sim::SetBuildQueue BuildQueueEditor::buy_command() const {
+    sim::SetBuildQueue order = command();
+    order.autobuild = old_autobuild_;
+    return order;
 }
 
 std::optional<sim::SetBuildQueue> BuildQueueEditor::cancel_command() const {

@@ -1037,6 +1037,62 @@
 			]
 		},
 		{
+			"id": "fix.colony.bought_item_locked",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Nothing goes before a bought item",
+				"de": "Nichts kommt vor einen gekauften Auftrag"
+			},
+			"sees": {
+				"en": "You buy the first item of the build queue and add another one. The new item stands first and gets the production you paid for.",
+				"de": "Du kaufst den ersten Auftrag der Bauliste und fügst einen weiteren hinzu. Der neue steht vorn und bekommt die Produktion, die du bezahlt hast."
+			},
+			"when": {
+				"en": "When the first line was picked up before the purchase with the key B.",
+				"de": "Wenn die erste Zeile vor dem Kauf mit der Taste B aufgenommen war."
+			},
+			"right": {
+				"en": "A bought item can no longer be changed in that turn; the original has this rule and forgets the line that is still picked up.",
+				"de": "Ein gekaufter Auftrag lässt sich in dieser Runde nicht mehr ändern; das Original hat diese Regel und vergisst die Zeile, die noch aufgenommen ist."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Puts the picked up line down after the purchase, so the next item goes to the end.",
+				"de": "Legt die aufgenommene Zeile nach dem Kauf wieder ab, der nächste Auftrag kommt dann ans Ende."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R105"
+			},
+			"issue": 766,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 766
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 766,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.research.ai_pick_nothing_finishable",
 			"state": "switch",
 			"group": "research",
