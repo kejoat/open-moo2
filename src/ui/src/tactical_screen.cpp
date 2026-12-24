@@ -49,9 +49,9 @@ constexpr std::uint8_t kClearColour = 1;  // black in the combat palette
 constexpr std::uint8_t kScanLineColour = 199;
 constexpr std::uint8_t kCellBoxColour = 177;
 constexpr std::string_view kMonsterArchive = "MONSTER.LBX";
-constexpr std::int32_t kMonsterPalettes = 5;     // palette picture of a monster side = side + 5
-constexpr std::int32_t kMonsterSide = 8;         // sides from here on are no empires
-constexpr std::int32_t kOtherEngine = 10;        // ships built by sides from here on move in their own way
+constexpr std::int32_t kMonsterPalettes =
+    5;  // palette picture of a side that is no empire = its number in the original (from 8 on) + 5
+constexpr std::int32_t kOtherEngine = 10;        // in a set-up text: ships of sides from here on move in their own way
 constexpr std::int32_t kGuardianPicture = 0x2C;  // a picture number of a ship that stands for a monster picture
 constexpr std::int32_t kGuardianEntry = 0x19;
 constexpr std::int32_t kPictureW = 640;
@@ -381,8 +381,8 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     };
     // The palette part of each side, from its own colour block (a captured ship keeps its picture, not its colours).
     const auto load_side = [&](std::int32_t owner, std::int32_t colour) {
-        const bool monster = owner >= kMonsterSide;
-        const std::size_t entry = monster ? static_cast<std::size_t>(owner + kMonsterPalettes)
+        const bool monster = owner >= setup.others_from;
+        const std::size_t entry = monster ? static_cast<std::size_t>(owner - setup.others_from + 8 + kMonsterPalettes)
                                           : static_cast<std::size_t>(colour) * kShipsPerColour + kShipPaletteEntry;
         if (auto p = assets.picture(monster ? kMonsterArchive : kShipArchive, entry); p && (*p)->palette) {
             put_part(art->palette, *(*p)->palette, owner != setup.attacker ? kTacticalDefenderShift : 0);
@@ -561,7 +561,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
                 const bool offset = setup.planet_size == 2;
                 surface.draw(*art.planet, {cell_x(s.x) + (offset ? 9 : 0), cell_y(s.y) + (offset ? 7 : 0)});
                 if (const auto side = setup.sides.find(s.owner);
-                    art.planet_pixels && side != setup.sides.end() && s.owner < kMonsterSide) {
+                    art.planet_pixels && side != setup.sides.end() && s.owner < setup.others_from) {
                     draw_battle_sign_beside(surface, *art.planet_pixels,  // the drawn one is packed, its edge unknown
                                             {cell_x(s.x) + (offset ? 9 : 0), cell_y(s.y) + (offset ? 7 : 0)},
                                             static_cast<std::size_t>(side->second));
@@ -697,9 +697,11 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
         s.planet_type = kExtraStarPlanet;  // a planet without a colony; all other battles without one remove slot 0
         s.planet_size = 2;
     }
-    const auto side_colour = [&c](int side) -> std::int32_t {
+    const sim::EmpireLayout& layout = sim::layout_of(c.players);
+    s.others_from = layout.special_base;
+    const auto side_colour = [&c, &layout](int side) -> std::int32_t {
         constexpr int kColour = 0x26;
-        return side < kMonsterSide && side < c.players.count() ? c.players.u8(side, kColour) & 7 : 0;
+        return !layout.special(side) && side < c.players.count() ? c.players.u8(side, kColour) & 7 : 0;
     };
     s.sides = {{c.attacker_player, side_colour(c.attacker_player)},
                {c.defender_player, side_colour(c.defender_player)}};
@@ -714,13 +716,13 @@ TacticalSetup tactical_setup_from_state(const sim::TacticalState& state, std::in
         t.picture = c.ships.i16(i, 0xC4);
         // The pictures are those of the side that built the ship.
         const int builder = c.ships.u8(i, sim::sf::original_owner);
-        if (i > 0 && (builder >= kMonsterSide || t.picture == kGuardianPicture)) {
+        if (i > 0 && (layout.special(builder) || t.picture == kGuardianPicture)) {
             t.colour = kMonsterColour;
             t.picture = t.picture == kGuardianPicture ? kGuardianEntry : t.picture;
         } else {
             t.colour = side_colour(builder);
         }
-        t.monster = i > 0 && builder >= kOtherEngine;
+        t.monster = i > 0 && layout.from_monsters(builder);
         constexpr int kDone = 4;
         t.still = (c.ships.u8(i, sim::sf::flag_48) & kDone) != 0 || c.ships.u8(i, sim::sf::departed) != 0;
         t.removed = c.ships.u8(i, sim::sf::removed) != 0;

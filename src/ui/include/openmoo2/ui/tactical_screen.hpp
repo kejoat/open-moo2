@@ -81,7 +81,7 @@ struct TacticalShip {
     bool removed = false;      // destroyed or retreated: not drawn
     bool still = false;        // its turn is over: engines off (not part of the set-up text)
     bool charged = false;      // it has stored energy that glows round it (not part of the set-up text either)
-    bool monster = false;      // built by one of the sides 10 and up: all four pictures of its movement, 0 to 3
+    bool monster = false;      // built by one of the monsters' sides: all four pictures of its movement, 0 to 3
     // What special devices do to it (none of it is part of the set-up text).
     enum class Cloak : std::uint8_t { none, half, hidden };
     enum class Hold : std::uint8_t { none, field, web, hole, closing_hole };
@@ -94,9 +94,10 @@ struct TacticalShip {
 
 // What the screen draws of a battle: view, ships, planet and pointer box.
 struct TacticalSetup {
-    std::int32_t viewer = 0;    // the human side
-    std::int32_t attacker = 0;  // the attacking side (its ships use colours 32..63, the others 96..127)
-    std::int32_t view_x = 0;    // the view's top-left cell
+    std::int32_t viewer = 0;       // the human side
+    std::int32_t attacker = 0;     // the attacking side (its ships use colours 32..63, the others 96..127)
+    std::int32_t others_from = 8;  // sides from here on are no empires (24 in a game for 13 empires)
+    std::int32_t view_x = 0;       // the view's top-left cell
     std::int32_t view_y = 0;
     // How many pixels the battle's own view starts right of and below this one (a larger canvas): what an animation has
     // placed in that view moves by it.

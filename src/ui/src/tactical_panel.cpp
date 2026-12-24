@@ -38,7 +38,6 @@ constexpr std::size_t kEntryPortrait = 45, kEntryStar = 42, kEntryBarLine = 43, 
                       kEntryBarFull = 88, kEntryBarMonster = 89;
 constexpr std::size_t kEntryBoardBox = 36, kEntryLess = 6, kEntryRaid = 39, kEntryMore = 40, kEntryCapture = 41;
 constexpr std::size_t kMissileTypes = 7, kFighterTypes = 4, kFacings = 16;
-constexpr int kRaiders = 8;  // the side with fighters of its own, one type only
 
 constexpr std::int32_t kNameX = 59, kTitleX = 0x1BD, kTitleY = 0x16A;
 constexpr std::int32_t kListY = 0x17C, kCountRight = 0x7F, kWeaponX = 0x83, kSpecialX = 0x7B;
@@ -296,7 +295,9 @@ std::shared_ptr<const render::Sprite> stack_sprite(const TacticalPanelArt& art, 
     const std::size_t at = static_cast<std::size_t>(stack_type(weapon)) * kFacings +
                            static_cast<std::size_t>(K.u8(stack, mf::facing)) % kFacings;
     // The raiders' fighters are the block after those of the empires (0x4a269).
-    const bool raiders = kind == 4 && K.i16(stack, mf::owner) == kRaiders && at < art.raiders[side].size();
+    const bool raiders_own =
+        sim::layout_of(state.combat.players).is(sim::SpecialOwner::invaders, K.i16(stack, mf::owner));
+    const bool raiders = kind == 4 && raiders_own && at < art.raiders[side].size();
     const auto& set = raiders ? art.raiders[side] : kind == 4 ? art.fighters[side] : art.missiles[side];
     return at < set.size() && !set[at].empty() ? set[at].at((first + ahead) % set[at].size()) : nullptr;
 }
@@ -570,8 +571,7 @@ TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
     p.officer = S.i16(ship, sf::leader) >= 0;
     const int structure = S.i16(ship, sf::structure_max);
     const int damage = S.i16(ship, sf::structure_damage);
-    constexpr int kFirstMonster = 10;
-    if (S.u8(ship, sf::original_owner) >= kFirstMonster) {
+    if (sim::layout_of(state.combat.players).from_monsters(S.u8(ship, sf::original_owner))) {
         p.bars = TacticalPanelShip::Bars::monster;
         const int space = internal_space(S, ship, true);
         const int lost = space - internal_space(S, ship, false);
