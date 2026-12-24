@@ -175,7 +175,7 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
-    // The box has a row for every human and stands in the middle of all rows.
+    // The box has a row for every human (lower ones above ten) and stands in the middle of all rows.
     [[nodiscard]] FrameRows frame_rows() const noexcept override { return {.all = true}; }
     [[nodiscard]] const std::vector<SeatRow>& rows() const noexcept { return rows_; }
     // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
@@ -185,6 +185,7 @@ public:
 private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const;
     [[nodiscard]] std::int32_t top() const noexcept;
+    [[nodiscard]] std::int32_t pitch() const noexcept;
     std::shared_ptr<const NextPlayerArt> art_;
     std::vector<SeatRow> rows_;
     Choose choose_;
