@@ -63,12 +63,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q57-6.webp | 2. How do stars, icons and names change their size?: at once, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q57-7.webp | 3. Do nebulae grow with the map?: they grow (built), for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q57-8.webp | 3. Do nebulae grow with the map?: they keep the original's sizes, for question Q57 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q58-1.webp | 1. The shortest page: Sound: a: as high as its lines need, for question Q58 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q58-2.webp | 1. The shortest page: Sound: b: all pages the same height, for question Q58 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q58-3.webp | 2. A page of middle length, in German: Accessibility: a: as high as its lines need, for question Q58 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q58-4.webp | 2. A page of middle length, in German: Accessibility: b: all pages the same height, for question Q58 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q58-5.webp | 3. Controls: a: as high as its lines need, for question Q58 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q58-6.webp | 3. Controls: b: all pages the same height, for question Q58 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q51-26.webp | Main menu as it is built, four times enlarged, for question Q51 | OpenMOO2 (English and German 1.31 data) and a screenshot of the original, 2026-12-24 |
 | decisions/q51-27.webp | Game menu as it is built, four times enlarged, for question Q51 | OpenMOO2 (English and German 1.31 data) and a screenshot of the original, 2026-12-24 |
 | decisions/q51-28.webp | Both menus in a German game, whole 4:3 screen, for question Q51 | OpenMOO2 (English and German 1.31 data) and a screenshot of the original, 2026-12-24 |

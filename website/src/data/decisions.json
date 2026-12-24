@@ -17,34 +17,6 @@
 			"why": "Whoever switches a weapon off expects it to stay silent, so that one deserves a switch. The others are rules people know, and the list of switches stays clear."
 		},
 		{
-			"id": "Q58",
-			"when": "now",
-			"issue": 540,
-			"title": "New pages of settings: may each page be as high as its lines need?",
-			"asked": "2026-12-24",
-			"about": "All settings are sorted into six pages now: Graphics, Sound, Gameplay, Controls, Interface and Accessibility. Each setting stands on exactly one page, under small headings, with an explanation below. Some pages are long and some are short. A short page can be a small window, or all six can have the same height. If something else about the look bothers you, please write it in the note.",
-			"pictures": [
-				{ "title": "1. The shortest page: Sound", "note": "The same page over the same game. a is built.", "images": [
-					{ "file": "q58-1.webp", "label": "a: as high as its lines need", "alt": "Page Sound with two volumes, small window", "width": 640, "height": 480 },
-					{ "file": "q58-2.webp", "label": "b: all pages the same height", "alt": "Page Sound with two volumes, tall window", "width": 640, "height": 480 }
-				] },
-				{ "title": "2. A page of middle length, in German: Accessibility", "note": "The same page over the same game. a is built.", "images": [
-					{ "file": "q58-3.webp", "label": "a: as high as its lines need", "alt": "Page Barrierefreiheit with seven lines, small window", "width": 640, "height": 480 },
-					{ "file": "q58-4.webp", "label": "b: all pages the same height", "alt": "Page Barrierefreiheit with seven lines, tall window", "width": 640, "height": 480 }
-				] },
-				{ "title": "3. Controls", "note": "The same page over the same game. a is built.", "images": [
-					{ "file": "q58-5.webp", "label": "a: as high as its lines need", "alt": "Page Controls with ten lines, small window", "width": 640, "height": 480 },
-					{ "file": "q58-6.webp", "label": "b: all pages the same height", "alt": "Page Controls with ten lines, tall window", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "As high as its lines need", "means": "Sound is a small window and more of the map stays visible. The two buttons stand at a different height on each page." },
-				{ "key": "b", "name": "All pages the same height", "means": "The buttons are always at the same place, but Sound is a large, nearly empty window." }
-			],
-			"recommend": "a",
-			"why": "A large empty window looks unfinished, and the original's own windows are only as large as their content."
-		},
-		{
 			"id": "Q57",
 			"when": "later",
 			"issue": 600,
@@ -194,6 +166,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S91", "issue": 540, "date": "2026-12-24", "title": "Settings pages: as high as needed, with Accept, Default and Cancel", "decision": "Each page is only as high as its lines need. At the bottom stand three buttons: Accept, Default and Cancel (German: Abbrechen). Cancel leaves the page and keeps nothing that was changed on it. The pages become a little wider if the buttons need it, which also gives the descriptions more room.", "effect": "One can try settings without fear: Cancel brings everything back." },
 		{ "id": "S90", "issue": 701, "date": "2026-12-24", "title": "Three new figures: right as built, the chance of a breakthrough moves to the left", "decision": "The tax rate and the sentence about the settlers stay as they are built. In the research box the chance of a breakthrough stands left-aligned at the left edge of the dark area; the research points stay right-aligned at the right edge, as in the original.", "effect": "Chance and points can be told apart at once." },
 		{ "id": "S89", "issue": 632, "date": "2026-12-24", "title": "13 empires, new game: a stone number of its own for 9 to 13 players", "decision": "9 to 13 players get a stone number of their own, put together while the program runs from the pictures of the player's copy.", "effect": "Picture and text say the same." },
 		{ "id": "S88", "issue": 631, "date": "2026-12-24", "title": "13 empires, history graph: the other curves turn thin and green", "decision": "When one of more than eight curves is chosen, the others turn into the thin green of the page. A second click on the name shows all colours again.", "effect": "The chosen curve is found at once. Games with up to eight empires look as before." },
