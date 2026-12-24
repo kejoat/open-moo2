@@ -194,7 +194,15 @@ void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyVie
         const auto& other = art.fleet_icon_frames[f.picture][step];
         if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
             surface.draw(frame != 0 && frame <= other.size() ? *other[frame - 1U] : icon, *pos);
-            draw_empire_sign(surface, fleet_sign_at(f.spot, *pos, icon), f.picture);
+            // Whole inside the map's window when the icon is in it (#549).
+            render::Point sign = fleet_sign_at(f.spot, *pos, icon);
+            const render::ClipRect area = MapLayout::for_canvas(surface.pixels().size()).area();
+            const render::Point middle{pos->x + icon.size.w / 2, pos->y + icon.size.h / 2};
+            if (middle.x >= area.x1 && middle.x <= area.x2 && middle.y >= area.y1 && middle.y <= area.y2) {
+                sign.x = std::clamp(sign.x, area.x1 + kSignBox / 2, area.x2 - kSignBox / 2);
+                sign.y = std::clamp(sign.y, area.y1 + kSignBox / 2, area.y2 - kSignBox / 2);
+            }
+            draw_empire_sign(surface, sign, f.picture);
         }
     };
     for (std::size_t i = view.fleets.size(); i-- > 0;) {
