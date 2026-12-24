@@ -46,11 +46,13 @@ ViewerModel::ViewerModel(Catalog& catalog) : catalog_(catalog), providers_(built
 }
 
 void ViewerModel::set_audio(audio::AudioDevice* device) {
+    const bool shown = level_ == Level::entry;
     view_.reset();  // a view may hold the old device
-    if (level_ == Level::entry) {
-        level_ = Level::entries;
-    }
     audio_ = device != nullptr ? device : &silent_audio_;
+    if (shown) {  // the open entry again, with the new device
+        level_ = Level::entries;
+        enter_entry(entry_cursor_);
+    }
 }
 
 void ViewerModel::register_provider(EntryViewProvider provider) {
