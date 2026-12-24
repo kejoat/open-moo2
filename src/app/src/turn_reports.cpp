@@ -33,8 +33,8 @@
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 #include "openmoo2/ui/turn_summary_screen.hpp"
-#include "openmoo2/ui/video.hpp"
 #include "openmoo2/ui/units.hpp"
+#include "openmoo2/ui/video.hpp"
 
 namespace openmoo2::app {
 

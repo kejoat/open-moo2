@@ -61,6 +61,20 @@ constexpr std::array<RuleOptionDef, 105> kRegistry{{
      "from it. The order for such a queue is refused.",
      "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
      "Fix: keine Produktion daraus. Der Befehl für eine solche Warteschlange wird abgelehnt."},
+    {"fix.colony.settler_job_check", F, true, true, "Farmers sent by the fields of their new home",
+     "Siedler als Bauern nach den Feldern am Ziel",
+     "1.31: colonists put down on the farmers of another colony are checked against the fields of the colony they "
+     "leave. From a world without fields they are refused, and to one they are accepted. Fix: the fields of their new "
+     "colony count.",
+     "1.31: Kolonisten, die man auf die Bauern einer anderen Kolonie setzt, werden nach den Feldern der Kolonie "
+     "geprüft, die sie verlassen. Von einer Welt ohne Felder werden sie abgelehnt, zu einer solchen angenommen. Fix: "
+     "Die Felder am Ziel zählen."},
+    {"fix.colony.spy_without_room", F, false, true, "Spy without room", "Spion ohne Platz",
+     "1.31: a spy that finds no room (63) brings 101 BC for 100 production, twice as much as trade goods, and the item "
+     "behind the spies is lost from the build queue. Fix: it brings as much as trade goods, and the next item stays.",
+     "1.31: Ein Spion, der keinen Platz mehr findet (63), bringt 101 BC für 100 Produktion, doppelt so viel wie "
+     "Handelsgüter, und der Auftrag hinter den Spionen fällt aus der Bauliste. Fix: Er bringt so viel wie "
+     "Handelsgüter, und der nächste Auftrag bleibt."},
     {"fix.combat.battle_signs", F, true, true, "Signs in battle tell the truth", "Anzeigen im Kampf stimmen",
      "1.31: the word for a ship that cannot move comes and goes a round late; a weapon without ammunition looks the "
      "same switched on and off; missiles point the wrong way after their target jumped, and so do fighters on their "
@@ -99,20 +113,6 @@ constexpr std::array<RuleOptionDef, 105> kRegistry{{
      "verlässt "
      "es ihn trotzdem, mit seinem neuen Besitzer. Fix: Es bleibt, wie ein Schiff, das einen Augenblick früher erobert "
      "wird. Ändert solche Kämpfe."},
-    {"fix.colony.settler_job_check", F, true, true, "Farmers sent by the fields of their new home",
-     "Siedler als Bauern nach den Feldern am Ziel",
-     "1.31: colonists put down on the farmers of another colony are checked against the fields of the colony they "
-     "leave. From a world without fields they are refused, and to one they are accepted. Fix: the fields of their new "
-     "colony count.",
-     "1.31: Kolonisten, die man auf die Bauern einer anderen Kolonie setzt, werden nach den Feldern der Kolonie "
-     "geprüft, die sie verlassen. Von einer Welt ohne Felder werden sie abgelehnt, zu einer solchen angenommen. Fix: "
-     "Die Felder am Ziel zählen."},
-    {"fix.colony.spy_without_room", F, false, true, "Spy without room", "Spion ohne Platz",
-     "1.31: a spy that finds no room (63) brings 101 BC for 100 production, twice as much as trade goods, and the item "
-     "behind the spies is lost from the build queue. Fix: it brings as much as trade goods, and the next item stays.",
-     "1.31: Ein Spion, der keinen Platz mehr findet (63), bringt 101 BC für 100 Produktion, doppelt so viel wie "
-     "Handelsgüter, und der Auftrag hinter den Spionen fällt aus der Bauliste. Fix: Er bringt so viel wie "
-     "Handelsgüter, und der nächste Auftrag bleibt."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
      "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
      "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "
@@ -310,14 +310,6 @@ constexpr std::array<RuleOptionDef, 105> kRegistry{{
      "Changes galaxies.",
      "1.31: Zwei Nebel einer Galaxie können dasselbe Bild haben, die Prüfung dagegen greift nie. Fix: Sie greift. "
      "Ändert Galaxien."},
-    {"fix.invaders.bomb_arc", F, false, true, "Bombs of the invaders in every direction",
-     "Bomben der Invasoren in alle Richtungen",
-     "1.31: the two largest ships that the invaders send can drop their bombs only straight ahead, their smaller ships "
-     "in every direction. Fix: all of them in every direction. It counts for ships built from then on. Changes such "
-     "battles.",
-     "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
-     "kleineren in alle Richtungen. Fix: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. Ändert "
-     "solche Kämpfe."},
     {"fix.galaxy.nebula_mark", F, false, true, "Nebulae where you see them", "Nebel dort, wo man sie sieht",
      "1.31: the game looks for a nebula a little to the left of a star or a ship. Stars beside the cloud count as "
      "inside, others in the middle of it do not. Fix: a star is inside when at least half of the space around it is "
@@ -336,6 +328,14 @@ constexpr std::array<RuleOptionDef, 105> kRegistry{{
      "1.31: Jede Heimatwelt soll in der Nähe einen Stern mit einem Planeten haben, aber spätere Schritte können dort "
      "einen Wächter hinstellen oder den Stern wegrücken. Fix: Mindestens ein solcher Stern ist unbewacht und direkt "
      "erreichbar. Galaxien, in denen das schon so ist, ändern sich nicht. Gilt für neue Spiele."},
+    {"fix.invaders.bomb_arc", F, false, true, "Bombs of the invaders in every direction",
+     "Bomben der Invasoren in alle Richtungen",
+     "1.31: the two largest ships that the invaders send can drop their bombs only straight ahead, their smaller ships "
+     "in every direction. Fix: all of them in every direction. It counts for ships built from then on. Changes such "
+     "battles.",
+     "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
+     "kleineren in alle Richtungen. Fix: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. Ändert "
+     "solche Kämpfe."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders' tables in the save",
      "Tabellen der Invasoren im Spielstand",
      "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "

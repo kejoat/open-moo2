@@ -45,6 +45,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/edge_scroll.hpp"
@@ -151,6 +152,7 @@
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tick_pacer.hpp"
+#include "openmoo2/ui/units.hpp"
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
@@ -2207,14 +2209,15 @@ std::string bases_scrapped_text(const Session& session, std::uint8_t star, std::
     const std::int32_t bases = bc / sim::kColonyBaseRefund;
     const bool german = session.language == Language::german;
     const std::string count = std::to_string(bases);
-    const std::string words =
-        german
-            ? std::format(
-                  "Bei {{}} ist kein Planet mehr frei. {} für {} BC verschrottet.",
-                  bases == 1 ? "Die andere fertige Siedlungsbasis wird" : count + " fertige Siedlungsbasen werden", bc)
-            : std::format(
-                  "No planet is left at {{}}. {} scrapped for {} BC.",
-                  bases == 1 ? "The other finished settlement base is" : count + " finished settlement bases are", bc);
+    const std::string_view unit = ui::money_unit(unit_language(session));
+    const std::string words = german ? std::format("Bei {{}} ist kein Planet mehr frei. {} für {} {} verschrottet.",
+                                                   bases == 1 ? "Die andere fertige Siedlungsbasis wird"
+                                                              : count + " fertige Siedlungsbasen werden",
+                                                   bc, unit)
+                                     : std::format("No planet is left at {{}}. {} scrapped for {} {}.",
+                                                   bases == 1 ? "The other finished settlement base is"
+                                                              : count + " finished settlement bases are",
+                                                   bc, unit);
     // The star's name is in the font's own letters already.
     std::string text = render::utf8_to_font_text(words);
     if (const std::size_t at = text.find("{}"); at != std::string::npos) {
