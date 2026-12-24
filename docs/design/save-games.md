@@ -34,7 +34,8 @@ the data was imported from.
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
 empires ([`more-empires.md`](more-empires.md)): Classic refuses it and says so. A file of a later program is named as such, not as damaged. Every file is written completely under
-a temporary name and then replaces the old one, so a full disk or a crash never costs the old save. Classic writes two files one after the other: when the sidecar fails, the `.GAM` is new already and has no options (#928). `--auto-save-dir` moves slot 10, the quick
+a temporary name and then replaces the old one, so a full disk or a crash never costs the old save; the program waits until the disk has the new file before it takes the old one's place, so a power failure does not either (#992). Classic replaces its
+two files together or not at all ([`save-sidecar.md`](save-sidecar.md) "Writing"). `--auto-save-dir` moves slot 10, the quick
 save and the turn's auto-saves elsewhere (for scripted runs).
 
 ### The backup of another game's save (#556)

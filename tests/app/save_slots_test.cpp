@@ -304,6 +304,33 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     CHECK(s.undo.take_back(s).has_value());
 }
 
+TEST_CASE("saves: the backup of another game gets the companion file that belongs to it (#992)", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-backup-whole", save::SidecarMode::classic, 35000);
+    const fs::path file = g.root / "SAVE10.GAM";
+    fs::create_directories(g.root);
+    save::Sidecar settings;
+    settings.mode = save::SidecarMode::classic;
+    settings.remake_version = "0.1.0";
+    settings.rules_hash = std::string(64, 'a');
+    settings.options = {"fix.popup.colony_ship_count"};
+    REQUIRE(save::write_save_with_sidecar(file, synthetic_game(21, 35040), settings).empty());
+    // The program ended in the middle of the next saving there: the sidecar is new, the right one waits beside it.
+    fs::copy_file(save::sidecar_path(file), g.root / "SAVE10.GAM.openmoo2.old");
+    settings.options.clear();
+    REQUIRE(save::write_save_with_sidecar(g.root / "OTHER.GAM", synthetic_game(22, 35044), settings).empty());
+    fs::copy_file(g.root / "OTHER.GAM.openmoo2", save::sidecar_path(file), fs::copy_options::overwrite_existing);
+
+    REQUIRE(app::write_auto_save(g.session).empty());
+    // The backup as the player gets it back: both names without `.backup`.
+    fs::copy_file(g.root / "SAVE10.GAM.backup", g.root / "SAVE1.GAM");
+    fs::copy_file(g.root / "SAVE10.GAM.openmoo2.backup", g.root / "SAVE1.GAM.openmoo2");
+    const auto back = save::load_save_with_sidecar(g.root / "SAVE1.GAM");
+    REQUIRE(back.has_value());
+    CHECK(back->match == save::SidecarMatch::ok);
+    REQUIRE(back->sidecar.has_value());
+    CHECK(back->sidecar->options.size() == 1);
+}
+
 TEST_CASE("saves: a folder that cannot be created is an error and the turn goes on", "[app][saves][turn]") {
     Game g = running_game("openmoo2-slots-nofolder", save::SidecarMode::modern, 35004);
     std::ofstream(g.root, std::ios::binary) << "a file where the folder should be";

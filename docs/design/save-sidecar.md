@@ -33,15 +33,17 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   the same hash. The vanilla guarantee test (ADR 0006) compares it with the Classic hash.
 - **Matching the save:** `save-sha256` is the hash of the save as written. If the save was changed afterwards (the
   original saved over it, or the player copied an older sidecar) the hashes differ: that is reported as *stale* and the
-  sidecar is not trusted; the game loads the save as Classic and writes a warning into the log (the player is not told yet, #928). Never a crash.
+  sidecar is not trusted; the game loads the save as Classic with a warning in the log. When it held chosen rules, or cannot be read at all, the Remake says that they are missing, over the window that asks for the rules again (#992); Classic has only the line in the log, and its menu shows the fixes as off. Never a crash.
 - **Old and new files (ADR 0007):** the format version is the number on the first line. Older versions are migrated on
   read (none yet). A **newer** version is read as far as known: unknown keys are kept (and written back unchanged),
   the result is flagged `from_newer` so the caller warns; a newer file never fails because of keys it does not know. The program writes
   them back with the version number of that file (#936).
   A broken file (missing first line, bad value, repeated single key, missing required key) is an error with file, line
   and value; callers treat it like a missing sidecar plus a warning, never lose the save.
-- **Writing:** through a temporary file in the same folder that replaces the target (as the save writer); the sidecar
-  is written after the save, so a crash between them leaves a stale sidecar, which the hash detects.
+- **Writing (#992):** save and sidecar are replaced together or not at all. Both new files are written completely under temporary names (`.tmp`) and waited for until the disk has them;
+  the sidecar of before is copied to `<save>.openmoo2.old` (one line with the save's hash when there was none); then the new sidecar takes its place, then the save, then the `.old` file goes. A failure at any step
+  puts back what was there and is an error for the player. Whenever the program ends, one whole game is there: when the sidecar is missing or does not belong to the save and the `.old` file does, the load takes that one. `settle_sidecar` puts it back in its place
+  before anybody saves there, makes the backup of another game's save or moves the automatic saves on; a move (`move_save_with_sidecar`) keeps the same order. When it cannot be put back, the slot is not saved to, so it is never written over.
 - **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings and mods
   are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
 
