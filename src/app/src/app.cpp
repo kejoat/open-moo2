@@ -4821,7 +4821,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         // The player's own keys (#299): from here on the press is the program's own key for that action.
         ui::InputEvent meant = ev;
-        if (!stack.empty()) {
+        const bool letter = ev.key == ui::Key::character || ev.key == ui::Key::space;
+        if (!stack.empty() && !(letter && stack.top()->takes_text())) {  // a letter of a name stays what it is
             const auto bound = ui::apply_key_bindings(stack.top()->name(), ev, comfort.keys);
             if (!bound) {
                 return;  // the key was moved away from its action

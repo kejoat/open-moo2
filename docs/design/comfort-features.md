@@ -50,6 +50,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
+| K22 | **One key fills the free ship designs** (key F on the design screen) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
@@ -79,7 +80,7 @@ one auto-save file is kept. Classic has none of them. The defaults are in `core/
 ## Keys
 
 The list is in `ui/comfort_keys.cpp`; the F1 page is built from it. A key that has a meaning on a screen of the
-original is never taken there: the letters work on the galaxy map only, the function keys on all main screens (the
+original is never taken there: the letters work on the galaxy map and on the screens named below, the function keys on all main screens (the
 map, the lists, the colony screen, the fleet box, the research box, the star box).
 
 | Key | Effect |
@@ -101,6 +102,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | F5, F9 | quick save, quick load; in a battle too, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
+| F (ship design screen) | sensible ships into the free design slots ([`design-fill.md`](design-fill.md)) |
 | F10, F11 or Alt+Enter | settings, full screen ([`display.md`](display.md)) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 | E (fleet box, fleets screen) | the marked warships explore by themselves, or stop ([`scouts.md`](scouts.md)) |

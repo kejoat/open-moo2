@@ -310,6 +310,8 @@ struct SellBuilding {
 struct StoreDesign {
     std::uint8_t slot = 0;
     DesignSpec design{};
+    // Made by the program for a free slot (#700, text form "design-fill"): the slot stays free for the next filling.
+    bool filled = false;
     friend bool operator==(const StoreDesign&, const StoreDesign&) = default;
 };
 
@@ -508,6 +510,7 @@ struct MovePlan {
 //   scrap <player> <ship> [<ship> ...]     relocate <player> <from star or -1 = all> <to star or -1 = none>
 //   engage <player> <star>     unload <player> <colony> <ship> [...]     portal-attack <player> <ship> [...]
 //   race-picks <player> <31 pick values>
+//   design <player> <slot 0..4> <design>     design-fill <player> <slot 0..4> <design> (the program's own, #700)
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);

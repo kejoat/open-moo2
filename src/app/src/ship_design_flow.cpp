@@ -95,7 +95,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
     ui::ShipDesignScreen::Store store;
     // With Tactical Combat off the game designs the ships itself: the screen only shows them.
     if (state->options.tactical_combat_off == 0) {
-        store = [&session, stored = std::move(stored)](const sim::DesignEditor& d) {
+        store = [&session, stored](const sim::DesignEditor& d) {
             OPENMOO2_LOG_DEBUG("app", "ship design: store slot {}", d.slot());
             const sim::CommandResult r = issue_command(
                 session, sim::Command{.player = session.viewer,
@@ -111,7 +111,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
             return ui::Transition::pop();
         };
     }
-    return make_screen(session, *source, std::move(*design), std::move(open), std::move(store));
+    auto screen = make_screen(session, *source, std::move(*design), std::move(open), std::move(store));
+    if (screen) {
+        dynamic_cast<ui::ShipDesignScreen&>(**screen).on_slots_changed(std::move(stored));
+    }
+    return screen;
 }
 
 // The design screen for refitting `ship`; BUILD hands the design back.

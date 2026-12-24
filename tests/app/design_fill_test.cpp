@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The key that fills the free design slots (#700) in a running game: which slots are free, that a design of the player
+// stays byte for byte whatever is pressed, taking it back, hot seat, the setting and Classic. The last case needs real
+// saves (MOO2_SAVE_DIR).
+#include "openmoo2/app/design_fill.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../save/synthetic_save.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+using Stop = app::DesignFillReport::Stop;
+
+namespace {
+
+constexpr int kDesigns = 0x326, kRecord = 99, kHumanMark = 0x28, kTheme = 0x205, kTechState = 0x117;
+
+std::shared_ptr<const content::GameRules> load_rules() {
+    static const auto rules = [] {
+        auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(loaded.has_value());
+        return std::make_shared<const content::GameRules>(std::move(*loaded));
+    }();
+    return rules;
+}
+
+// The 99 bytes of a design slot.
+std::vector<int> slot_bytes(const app::Session& s, int player, int slot) {
+    const auto state = save::to_turn_state(*s.save, "s.gam");
+    REQUIRE(state.has_value());
+    std::vector<int> out;
+    for (int k = 0; k < kRecord; ++k) {
+        out.push_back(state->players.u8(player, kDesigns + kRecord * slot + k));
+    }
+    return out;
+}
+
+// Changes the game behind the session's back, as a new game or a turn does.
+template <class Change>
+void change(app::Session& s, Change&& what) {
+    auto state = save::to_turn_state(*s.save, "s.gam");
+    REQUIRE(state.has_value());
+    what(*state);
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    REQUIRE_FALSE(save::apply_turn_state(*next, *state, "s.gam").has_value());
+    s.save = std::move(next);
+}
+
+// A new game of the Remake with designs of the program in every slot of two humans, Tactical Combat on.
+void new_game(app::Session& s) {
+    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    REQUIRE(parsed->player_count >= 2);
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.rules = load_rules();
+    s.comforts = ComfortFeatures{};
+    s.origin = std::string{save::kOriginNewGame};
+    change(s, [](sim::TurnState& ts) {
+        ts.options.tactical_combat_off = 0;
+        for (int p = 0; p < 2; ++p) {
+            ts.players.w8(p, 0x24, 0);
+            ts.players.w8(p, kHumanMark, 100);
+            ts.players.w8(p, kTheme, 100);
+            ts.players.w8(p, kTheme + 1, 100);
+            for (const int tech : {static_cast<int>(load_rules()->design.weapon[3][0]),
+                                   static_cast<int>(load_rules()->design.computer[1][0])}) {
+                ts.players.w8(p, kTechState + tech, 3);
+            }
+            for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
+                for (int b = 0; b < kRecord; ++b) {
+                    ts.players.w8(p, kDesigns + kRecord * k + b, 0);
+                }
+                ts.players.w8(p, kDesigns + kRecord * k, 'A' + k);
+            }
+        }
+    });
+}
+
+// BUILD of the design screen: an unarmed hull, a design that could be mistaken for an empty one.
+void build(app::Session& s, int slot, int hull = 1, std::uint16_t player = 0) {
+    sim::DesignSpec spec;
+    spec.name = "Qown " + std::to_string(slot);
+    spec.hull = static_cast<std::uint8_t>(hull);
+    spec.picture = static_cast<std::uint8_t>(8 * hull);
+    const auto r = app::issue_command(
+        s, {.player = player, .order = sim::StoreDesign{.slot = static_cast<std::uint8_t>(slot), .design = spec}});
+    INFO(r.message);
+    REQUIRE(r.ok());
+}
+
+std::vector<std::uint8_t> bytes_of(const app::Session& s) {
+    auto b = save::serialize_save(*s.save, "s.gam");
+    REQUIRE(b.has_value());
+    return {b->begin(), b->end()};
+}
+
+}  // namespace
+
+TEST_CASE("fill designs: a slot the player stored a design in is never touched, however many are free",
+          "[app][design_fill]") {
+    // Every mix of own and free slots, from none to all five.
+    for (unsigned mix = 0; mix < 32; ++mix) {
+        INFO("own slots, one bit each: " << mix);
+        app::Session s;
+        new_game(s);
+        for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
+            if ((mix >> k & 1U) != 0) {
+                build(s, k, k % 4);
+            }
+        }
+        std::vector<std::vector<int>> before;
+        for (int k = 0; k < 6; ++k) {
+            before.push_back(slot_bytes(s, 0, k));
+        }
+        const std::vector<int> other = slot_bytes(s, 1, 2);
+        const auto r = app::fill_free_designs(s);
+        CHECK(r.stop == Stop::none);
+        CHECK(r.filled == r.free);
+        for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
+            const bool own = (mix >> k & 1U) != 0;
+            INFO("slot " << k);
+            CHECK(app::free_design_slots(s)[static_cast<std::size_t>(k)] == !own);
+            CHECK((slot_bytes(s, 0, k) == before[static_cast<std::size_t>(k)]) == own);
+        }
+        CHECK(slot_bytes(s, 0, 5) == before[5]);  // the working slot of the refits
+        CHECK(slot_bytes(s, 1, 2) == other);
+        // Pressed again nothing happens at all.
+        const auto save = s.save;
+        CHECK(app::fill_free_designs(s).filled == 0);
+        CHECK(s.save == save);
+    }
+}
+
+TEST_CASE("fill designs: what the key made is renewed with new technology, until the player stores it",
+          "[app][design_fill]") {
+    app::Session s;
+    new_game(s);
+    REQUIRE(app::fill_free_designs(s).filled == 5);
+    build(s, 2);
+    const auto own = slot_bytes(s, 0, 2);
+    change(s, [](sim::TurnState& ts) { ts.players.w8(0, kTechState + load_rules()->design.computer[2][0], 3); });
+    const auto r = app::fill_free_designs(s);
+    CHECK(r.free == 4);
+    CHECK(r.filled == 4);
+    CHECK(slot_bytes(s, 0, 2) == own);
+    // The slot whose design is being changed on the screen is left out.
+    change(s, [](sim::TurnState& ts) { ts.players.w8(0, kTechState + load_rules()->design.computer[3][0], 3); });
+    const auto open = slot_bytes(s, 0, 3);
+    const auto with_open = app::fill_free_designs(s, 3);
+    CHECK(with_open.kept_open);
+    CHECK(with_open.filled == 3);
+    CHECK(slot_bytes(s, 0, 3) == open);
+}
+
+TEST_CASE("fill designs: one key press is one step to take back, and draws no number", "[app][design_fill][undo]") {
+    app::Session s;
+    new_game(s);
+    build(s, 1);
+    s.undo.reset();
+    s.undo.observe(s);
+    const auto before = bytes_of(s);
+    const auto journal = s.journal;
+    const std::uint32_t seed = s.save->header.rng_seed;
+    REQUIRE(app::fill_free_designs(s).filled == 4);
+    s.undo.observe(s);
+    CHECK(s.save->header.rng_seed == seed);
+    CHECK(s.journal.size() == journal.size() + 4);
+    CHECK(s.undo.size() == 1);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::design);
+    CHECK(bytes_of(s) == before);
+    CHECK(s.journal == journal);
+}
+
+TEST_CASE("fill designs: several players at one computer, only the one whose turn it is", "[app][design_fill]") {
+    app::Session s;
+    new_game(s);
+    build(s, 0, 1, 0);
+    build(s, 4, 1, 1);
+    const auto first = slot_bytes(s, 0, 3);
+    s.viewer = 1;
+    CHECK(app::free_design_slots(s) == sim::DesignSlots{true, true, true, true, false});
+    REQUIRE(app::fill_free_designs(s).filled == 4);
+    CHECK(slot_bytes(s, 0, 3) == first);
+    s.viewer = 0;
+    CHECK(app::free_design_slots(s) == sim::DesignSlots{false, true, true, true, true});
+}
+
+TEST_CASE("fill designs: in a game from an original save every design counts as the player's", "[app][design_fill]") {
+    app::Session s;
+    new_game(s);
+    s.origin = std::string{save::kOriginOriginal131};
+    const auto before = bytes_of(s);
+    CHECK(app::fill_free_designs(s).free == 0);
+    CHECK(bytes_of(s) == before);
+    // An empty slot is free there too, and so it stays once it is filled.
+    change(s, [](sim::TurnState& ts) { ts.players.w8(0, kDesigns + 3 * kRecord, 0); });
+    REQUIRE(app::fill_free_designs(s).filled == 1);
+    CHECK(app::free_design_slots(s) == sim::DesignSlots{false, false, false, true, false});
+}
+
+TEST_CASE("fill designs: nothing happens without the setting, in Classic or when the game designs the ships",
+          "[app][design_fill]") {
+    const auto untouched = [](app::Session& s, Stop why) {
+        const auto before = bytes_of(s);
+        const auto journal = s.journal;
+        CHECK(app::fill_free_designs(s).stop == why);
+        CHECK(bytes_of(s) == before);
+        CHECK(s.journal == journal);
+    };
+    app::Session s;
+    new_game(s);
+    s.comforts.design_fill = false;
+    untouched(s, Stop::off);
+    s.comforts = effective_comfort_settings(ComfortSettings{}, true).comforts;  // Classic
+    untouched(s, Stop::off);
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::classic;
+    untouched(s, Stop::off);
+    s.game_mode = save::SidecarMode::modern;
+    change(s, [](sim::TurnState& ts) { ts.options.tactical_combat_off = 1; });
+    untouched(s, Stop::game_designs);
+}
+
+TEST_CASE("fill designs: real games of every age get legal ships (needs MOO2_SAVE_DIR)", "[app][design_fill][data]") {
+    const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_SAVE_DIR is not set");
+    }
+    int empires = 0;
+    int ships = 0;
+    for (const auto& entry : fs::directory_iterator(content::from_utf8(dir))) {
+        auto parsed = save::read_save_file(entry.path());
+        if (!parsed) {
+            continue;
+        }
+        const auto state = save::to_turn_state(*parsed, "s.gam");
+        REQUIRE(state.has_value());
+        sim::DesignState d;
+        d.players = state->players;
+        d.ships = state->ships;
+        d.num_players = state->num_players;
+        d.tactical_off = 0;
+        for (int p = 0; p < state->num_players; ++p) {
+            if (state->players.u8(p, 0x24) != 0) {
+                continue;
+            }
+            INFO(entry.path().filename().string() << ", empire " << p);
+            const auto& rules = *load_rules();
+            // Into blank slots, so that every slot must get a ship.
+            for (int k = 0; k < sim::kDesignScreenSlots * kRecord; ++k) {
+                d.players.w8(p, kDesigns + k, 0);
+            }
+            const auto fills = sim::plan_design_fill(rules.design, rules.combat, d, p, {true, true, true, true, true});
+            CHECK(fills.size() == 5);
+            for (const sim::DesignFill& f : fills) {
+                const auto why = sim::check_design(rules.design, d, p, f.slot, f.design);
+                INFO(sim::design_to_text(f.design) << ": " << why.value_or("legal"));
+                CHECK_FALSE(why.has_value());
+                ++ships;
+            }
+            ++empires;
+        }
+    }
+    WARN("empires " << empires << ", ships " << ships);
+    CHECK(empires > 0);
+}

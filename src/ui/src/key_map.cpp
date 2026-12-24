@@ -11,9 +11,9 @@ namespace openmoo2::ui {
 namespace {
 
 // The screens the scopes name; in_key_scope is asked about each to find overlaps.
-constexpr std::array<std::string_view, 13> kSomeScreens{
-    "star-system-popup", "galaxy-map",   "fleet-panel", "fleets",  "colonies-list", "colony",  "build",
-    "main-menu",         "planets-list", "info",        "leaders", "races",         "help-box"};
+constexpr std::array<std::string_view, 14> kSomeScreens{
+    "star-system-popup", "galaxy-map",   "fleet-panel", "fleets",  "colonies-list", "colony",   "build",
+    "main-menu",         "planets-list", "info",        "leaders", "races",         "help-box", "ship-design"};
 
 // Whether two scopes share a screen.
 bool overlap(KeyScope a, KeyScope b) noexcept {
@@ -88,6 +88,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return is_order_screen(screen);
         case KeyScope::book:
             return is_book_screen(screen);
+        case KeyScope::design:
+            return screen == "ship-design";
     }
     return false;
 }
@@ -181,13 +183,15 @@ std::string shown_key(const KeyChord& chord, Language language) {
 }
 
 // A help line's keys with the player's own bindings put in.
-std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language) {
+std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language,
+                            std::string_view action_id) {
     constexpr std::array<std::string_view, 6> kSeparators{"  or  ", "  oder  ", " / ", " and ", " und ", ", "};
     const auto replaced = [&](std::string_view token) -> std::string {
         for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
             const KeyAction& action = kKeyActions[i];
             for (std::size_t slot = 0; slot < 2; ++slot) {
-                if (action.keys[slot].none() || shown_key(action.keys[slot], language) != token) {
+                if (action.keys[slot].none() || (!action_id.empty() && action.id != action_id) ||
+                    shown_key(action.keys[slot], language) != token) {
                     continue;
                 }
                 std::string out = bindings.keys[i][slot].none() ? "" : shown_key(bindings.keys[i][slot], language);

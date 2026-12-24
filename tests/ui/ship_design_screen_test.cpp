@@ -99,6 +99,42 @@ TEST_CASE("ship design screen: the number keys show another slot only while the 
     CHECK(s.design().slot() == 3);
 }
 
+TEST_CASE("ship design screen: a slot filled by the program is shown, a design being changed is not (#700)",
+          "[ui][ship_design][design_fill]") {
+    int slots = 0;  // openings of a slot after the first
+    ui::ShipDesignScreen s(editor(2), std::make_shared<ui::ShipDesignArt>(),
+                           [&](int k) -> std::optional<sim::DesignEditor> {
+                               ++slots;
+                               auto e = editor(k);
+                               e.set_hull(3);
+                               return e;
+                           });
+    int told = 0;
+    s.on_slots_changed([&] { ++told; });
+    CHECK(s.shows_slot());
+    CHECK_FALSE(s.edited());
+    s.slots_changed();
+    CHECK(s.design().slot() == 2);
+    CHECK(s.design().spec().hull == 3);
+    CHECK(slots == 1);
+    CHECK(told == 1);
+    click(s, 170, 92);  // the third size: now the player is at work
+    CHECK(s.edited());
+    s.slots_changed();
+    CHECK(s.design().spec().hull == 2);
+    CHECK(slots == 1);
+    CHECK(told == 2);
+    // A name being typed and an open box keep the key.
+    click(s, 60, 25);
+    REQUIRE(s.typing());
+    CHECK_FALSE(s.shows_slot());
+    s.handle(key(ui::Key::escape));
+    CHECK(s.shows_slot());
+    click(s, 300, 175);  // the first weapon
+    REQUIRE(s.weapon_box() != nullptr);
+    CHECK_FALSE(s.shows_slot());
+}
+
 TEST_CASE("ship design screen: sizes, picture arrows and count buttons change the design", "[ui][ship_design]") {
     auto s = make();
     click(s, 100, 88);
