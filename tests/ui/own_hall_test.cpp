@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <memory>
 #include <set>
 #include <utility>
@@ -323,4 +324,42 @@ TEST_CASE("own pictures: a much wider window has the mirror image at the sides, 
     CHECK(std::abs(inside[0] - outside[0]) < 12);
     CHECK(pixel(*scene.picture, 5, 400) == std::array<int, 3>{0, 0, 0});
     CHECK(pixel(*scene.picture, 3595, 400) == std::array<int, 3>{0, 0, 0});
+}
+
+TEST_CASE("own pictures: nothing of the old hall is left in a candidate", "[ui][own]") {
+    // The old hall: dark with a bright column; the figure (colour 180) is mixed with it as in the original.
+    formats::Palette grey;
+    for (std::size_t i = 0; i < 256; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        grey.colors[i] = {v, v, v};
+    }
+    render::Framebuffer8 old_hall({640, 480}, 20);
+    old_hall.fill_rect({180, 0, 30, 480}, 140);
+    render::Sprite figure;
+    figure.size = {206, 255};
+    figure.coding = render::Sprite::Coding::raw;
+    const render::Point at{115, 225};
+    for (std::int32_t y = 0; y < figure.size.h; ++y) {
+        const double shine = 0.36 + (0.64 * std::clamp((y + at.y - 347) / 98.0, 0.0, 1.0));
+        for (std::int32_t x = 0; x < figure.size.w; ++x) {
+            const int behind = old_hall.at({x + at.x, y + at.y});
+            figure.bytes.push_back(static_cast<std::uint8_t>(((1 - shine) * 180) + (shine * behind) + 0.5));
+        }
+    }
+    const render::Size size{1280, 480};
+    formats::RgbImage wall{1280, 480, std::vector<std::uint8_t>(std::size_t{1280} * 480 * 3, 100)};
+    ui::HallPainter painter(std::make_shared<const formats::RgbImage>(std::move(wall)), {}, ui::place_hall(size, size),
+                            {size, 320, 0, 1}, old_hall, grey);
+    const render::Rgba32Image& shown = painter.paint({{}, {{&figure, at, 0}}});
+    for (const std::int32_t row : {230, 300, 346, 380, 410, 440, 460, 475}) {
+        INFO("row " << row);
+        const int before_column = pixel(shown, 320 + 150, row)[0];
+        const int in_column = pixel(shown, 320 + 195, row)[0];
+        CHECK(std::abs(before_column - in_column) <= 5);
+        CHECK(before_column >= 100);  // between the wall (100) and the figure (180), never darker than both
+        CHECK(before_column <= 182);
+    }
+    CHECK(pixel(shown, 320 + 150, 300)[0] > 165);                 // its own colour, a little of the wall
+    CHECK(std::abs(pixel(shown, 320 + 150, 470)[0] - 100) <= 1);  // nothing of it at the feet
+    CHECK(pixel(shown, 320 + 20, 300)[0] == 100);                 // beside it the wall
 }

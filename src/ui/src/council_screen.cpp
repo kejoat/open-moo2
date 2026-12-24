@@ -34,6 +34,8 @@ constexpr std::size_t kMenuLaidOutRows = 3;
 // highlighted row as it was.
 constexpr std::int32_t kZoneTop = 417, kZoneLeft = 217, kZoneRight = 401;
 constexpr std::int32_t kTextZoneMargin = 4;  // rows above a text its Remake zone starts
+// In a hall of the player's own the candidates stand this much further to their side, so that its middle is seen.
+constexpr std::int32_t kCandidatesApart = 45;
 // The messages of JIMTEXT.LBX and the E string of the race names.
 constexpr std::size_t kFirstText = 0x0B, kLastText = 0x1C;
 constexpr std::size_t kJimNoVotes = 0x0B, kJimOneVote = 0x0C, kJimVotes = 0x0D, kJimTotal = 0x0E;
@@ -645,7 +647,7 @@ HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, 
         if (!state.still && step < art.figure.size() && art.figure[step]) {
             const auto& frames = step < art.figure_frames.size() ? art.figure_frames[step] : kNoFrames;
             const std::size_t frame = step < state.figure_frame.size() ? state.figure_frame[step] : 0;
-            show.figures.push_back({picked(art.figure[step], frames, frame).get(), {0, 0}});
+            show.figures.push_back({picked(art.figure[step], frames, frame).get(), {0, 0}, 0});
         }
         return show;
     }
@@ -653,7 +655,8 @@ HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, 
         if (art.banner[side]) {
             show.figures.push_back(
                 {picked(art.banner[side], art.banner_frames[side], state.banner_frame[side]).get(),
-                 {kCouncilBannerAt[0] + (static_cast<std::int32_t>(side) * 205), kCouncilBannerAt[1]}});
+                 {kCouncilBannerAt[0] + (static_cast<std::int32_t>(side) * 205), kCouncilBannerAt[1]},
+                 side == 0 ? -kCandidatesApart : kCandidatesApart});
         }
     }
     return show;

@@ -71,7 +71,8 @@ struct HallShow {
     };
     struct Figure {
         const render::Sprite* picture = nullptr;
-        render::Point at{};  // on the 640x480 screen
+        render::Point at{};      // its place on the original's screen, over the old hall
+        std::int32_t moved = 0;  // columns it stands further right here
         friend bool operator==(const Figure&, const Figure&) = default;
     };
     std::vector<Head> heads{};
@@ -103,7 +104,7 @@ private:
     };
     void paint_backdrop(const formats::RgbImage& picture, const HallPlace& place);
     [[nodiscard]] Layer make_head(const render::Sprite& head, const render::PictureWindow& window) const;
-    [[nodiscard]] Layer make_figure(const render::Sprite& figure, render::Point at) const;
+    [[nodiscard]] Layer make_figure(const HallShow::Figure& figure) const;
     void put(const render::Sprite* sprite, std::int32_t place, const std::function<Layer()>& make);
 
     std::vector<render::PictureWindow> seats_;  // on the area
