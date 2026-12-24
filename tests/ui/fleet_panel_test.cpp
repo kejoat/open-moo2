@@ -5,7 +5,10 @@
 // original: fleet_panel_data_test.cpp.
 #include "openmoo2/ui/fleet_panel.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <vector>
 
 #include "held_walk.hpp"
 
@@ -218,6 +221,45 @@ TEST_CASE("fleet panel: the status line", "[ui][fleet-panel]") {
     CHECK(status(1, sim::MovePlan{.ok = false, .refused = true}).text == "flux");
     // Nothing marked: no trip is planned, the line names the place.
     CHECK(status(1, sim::MovePlan{.ok = true, .eta = 2}, false).text == "at Bb");
+}
+
+// The German text about an arrival ran over the ALL button and the frame.
+TEST_CASE("fleet panel: a long status line stays in its field in the Remake", "[ui][fleet-panel]") {
+    render::FontSet fonts;
+    for (render::FontFace& face : fonts.faces) {
+        face.height = 5;
+        face.hspace = 1;
+        for (std::size_t code = 33; code < 127; ++code) {
+            face.advance[code] = 3;
+            face.glyphs[code].push_back({.x = 0, .y = 0, .slot = 1});
+        }
+        face.advance[32] = 2;
+    }
+    const std::int32_t room = ui::panel_status_room(false);
+    const auto widest = [&](const ui::PanelStatusFit& fit) {
+        std::int32_t w = 0;
+        for (const std::string& line : fit.lines) {
+            w = std::max(w, render::text_width(fonts, {.font = fit.font, .hspace = fit.spacing}, line));
+        }
+        return w;
+    };
+    const std::string fits = "3 turns to Aa", late = "Expected arrival at that star: 12 turns";
+    for (const bool whole : {false, true}) {
+        const auto fit = ui::fit_panel_status(fonts, fits, room, whole);
+        CHECK(fit.lines == std::vector<std::string>{fits});
+        CHECK(widest(fit) < room);
+    }
+    // Classic: one line, however wide.
+    const auto original = ui::fit_panel_status(fonts, late, room, false);
+    CHECK(original.lines == std::vector<std::string>{late});
+    CHECK(widest(original) > room);
+    const auto remake = ui::fit_panel_status(fonts, late, room, true);
+    REQUIRE(remake.lines.size() == 2);
+    CHECK(remake.lines[0] + " " + remake.lines[1] == late);
+    CHECK(widest(remake) < room);
+    const auto endless = ui::fit_panel_status(fonts, std::string(90, 'M'), room, true);
+    CHECK(endless.lines.front().ends_with("..."));
+    CHECK(widest(endless) < room);
 }
 
 TEST_CASE("fleet panel: a fleet in transit names its destination when explored (own and foreign alike)",

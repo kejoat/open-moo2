@@ -99,7 +99,8 @@ Precedence as listed. A black hole star under the pointer plans nothing.
 class). An ordered fleet shows its trip ("turns to the star") as one in transit does, one that leaves through the portal H 0x68.
 
 **Fit** (*verified*): font 3 with spacing 2, then 1, then font 2, then font 1 (2 pixels lower), until the text is narrower than 112 pixels (132 in
-the large box).
+the large box). Nothing smaller follows (*static*), so the German texts about an arrival (H 107 / 108) run over the ALL button and the
+frame; Classic keeps that. The Remake writes such a text in two lines of font 1 (`fit_panel_status`, #929).
 
 ## Trip line (*verified*, phase aside)
 

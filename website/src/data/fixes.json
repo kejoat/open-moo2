@@ -2289,6 +2289,53 @@
 			]
 		},
 		{
+			"id": "none.fleets.long_status",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "Long text over the frame of a fleet's box",
+				"de": "Langer Text über dem Rahmen des Flottenfensters"
+			},
+			"sees": {
+				"en": "The text with the turns until a fleet arrives runs over the ALL button and the frame.",
+				"de": "Der Text mit den Spielzügen bis zur Ankunft einer Flotte läuft über den Knopf ALL und den Rahmen."
+			},
+			"when": {
+				"en": "With German game data, when ships are chosen and the pointer is on a star that is not explored.",
+				"de": "Mit deutschen Spieldaten, wenn Schiffe gewählt sind und der Zeiger auf einem unerforschten Stern steht."
+			},
+			"right": {
+				"en": "The text stands inside its field.",
+				"de": "Der Text steht in seinem Feld."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Needs no switch: the Remake always writes a text that is too long in two lines. Classic shows it as the original does.",
+				"de": "Braucht keinen Schalter: Das Remake schreibt einen zu langen Text immer in zwei Zeilen. Classic zeigt ihn wie das Original."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/fleet-panel.md"
+			},
+			"issue": 929,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 929,
+					"note": {
+						"en": "The Remake writes such a text in two lines since this day.",
+						"de": "Das Remake schreibt einen solchen Text seit diesem Tag in zwei Zeilen."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.combat.damage_quirks",
 			"state": "switch",
 			"group": "combat",
