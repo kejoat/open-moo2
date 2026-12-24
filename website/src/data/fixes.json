@@ -5060,6 +5060,72 @@
 			]
 		},
 		{
+			"id": "fix.ui.scrap_message",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Message after scrapping a captured ship",
+				"de": "Meldung nach dem Verschrotten eines erbeuteten Schiffs"
+			},
+			"sees": {
+				"en": "A message tells of technologies learned from a captured ship, but names none, or one of them twice.",
+				"de": "Eine Meldung berichtet von Technologien aus einem erbeuteten Schiff, nennt aber keine oder eine davon zweimal."
+			},
+			"when": {
+				"en": "When a captured ship is scrapped at an own colony and its place for a computer is empty, or it has the same weapon in two places.",
+				"de": "Wenn ein erbeutetes Schiff bei einer eigenen Kolonie verschrottet wird und keinen Computer hat oder dieselbe Waffe an zwei Stellen."
+			},
+			"right": {
+				"en": "The message names what was learned.",
+				"de": "Die Meldung nennt, was gelernt wurde."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Leaves out empty places and repetitions. What is learned stays the same.",
+				"de": "Lässt leere Plätze und Wiederholungen weg. Was gelernt wird, bleibt gleich."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V190"
+			},
+			"issue": 863,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 842
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 863
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 842
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 863
+				}
+			]
+		},
+		{
 			"id": "fix.ui.troop_numbers",
 			"state": "switch",
 			"group": "screens",

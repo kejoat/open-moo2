@@ -301,6 +301,66 @@ TEST_CASE("fleets screen: the message after scrapping names the technologies tha
     CHECK(shown[0].text.find("entry 121\n") == std::string::npos);
 }
 
+TEST_CASE("fleets screen: only the original reports an empty part of a scrapped ship or one name twice (#842, #863)",
+          "[ui][fleets]") {
+    auto art = std::make_shared<ui::FleetsArt>(*screen_art());
+    auto names = std::make_shared<std::vector<std::string>>();
+    for (int k = 0; k < 300; ++k) {
+        names->push_back("entry " + std::to_string(k));
+    }
+    art->texts.tech = names;
+    // What the message box shows after scrapping, for the technologies drawn; empty = no box.
+    const auto reports = [&](std::vector<int> drawn, bool fixed) {
+        ui::FleetsHooks hooks;
+        hooks.fix_scrap_message = fixed;
+        hooks.order = [&](const sim::Command&) {
+            sim::CommandResult r;
+            for (const int app : drawn) {
+                r.technologies.push_back({.ship = 5, .app = app});
+            }
+            return r;
+        };
+        hooks.scrap_facts = [](const std::vector<std::uint16_t>&) {
+            sim::ScrapFacts f;
+            f.at_own_colony = true;
+            return f;
+        };
+        std::function<ui::Transition(bool)> answer;
+        hooks.ask = [&](const std::string&, std::function<ui::Transition(bool)> a) {
+            answer = std::move(a);
+            return ui::Transition::stay();
+        };
+        std::vector<std::string> texts;
+        hooks.reports = [&](std::vector<ui::ScrapReport> list) {
+            for (const ui::ScrapReport& report : list) {
+                texts.push_back(report.text);
+            }
+            return ui::Transition::stay();
+        };
+        ui::FleetsScreen screen(order_view(), art, hooks);
+        screen.handle(press_at(ui::fleets_cell_at(0)));
+        screen.handle(press_at(ui::kFleetsScrapAt));
+        REQUIRE(answer);
+        answer(true);
+        return texts;
+    };
+    const auto times = [](const std::string& text, const std::string& word) {
+        int n = 0;
+        for (std::size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+            ++n;
+        }
+        return n;
+    };
+    CHECK(reports({0}, true).empty());
+    REQUIRE(reports({0}, false).size() == 1);
+    CHECK(times(reports({0}, false)[0], "entry") == 0);
+    REQUIRE(reports({9, 0, 9}, true).size() == 1);
+    CHECK(times(reports({9, 0, 9}, true)[0], "entry 92") == 1);
+    REQUIRE(reports({9, 0, 9}, false).size() == 1);
+    CHECK(times(reports({9, 0, 9}, false)[0], "entry 92") == 2);
+    CHECK(times(reports({9, 0, 9}, false)[0], "entry") == 2);
+}
+
 TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]") {
     ui::FleetsHooks hooks;
     std::vector<std::string> orders;

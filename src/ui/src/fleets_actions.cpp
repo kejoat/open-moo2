@@ -831,7 +831,13 @@ Transition FleetsScreen::do_scrap(const std::vector<std::uint16_t>& ships) {
     const auto& fleet = view_.ships[static_cast<std::size_t>(state_.icon)];
     std::vector<ScrapReport> reports;
     std::uint16_t last = 0;
-    for (const auto& learned : result.technologies) {
+    const auto& drawn = result.technologies;
+    for (auto it = drawn.begin(); it != drawn.end(); ++it) {
+        const sim::CommandResult::Learned& learned = *it;
+        // An empty part of the ship and a second mention are only told by the original.
+        if (hooks_.fix_scrap_message && (learned.app == 0 || std::find(drawn.begin(), it, learned) != it)) {
+            continue;
+        }
         if (reports.empty() || learned.ship != last) {
             last = learned.ship;
             const sim::FleetsShip* ship = ship_of(fleet, learned.ship);
@@ -839,10 +845,12 @@ Transition FleetsScreen::do_scrap(const std::vector<std::uint16_t>& ships) {
             reports.push_back({.title = name, .text = t.format(kHLearned, {std::string_view{name}})});
         }
         // Each in a line of its own, indented, behind the font's bullet.
-        reports.back().text += std::format(
-            " \x1A"
-            "0^ {}\n",
-            t.tech_name(kFirstAppName + static_cast<std::size_t>(learned.app)));
+        if (learned.app != 0) {
+            reports.back().text += std::format(
+                " \x1A"
+                "0^ {}\n",
+                t.tech_name(kFirstAppName + static_cast<std::size_t>(learned.app)));
+        }
     }
     return reports.empty() || !hooks_.reports ? Transition::stay() : hooks_.reports(std::move(reports));
 }

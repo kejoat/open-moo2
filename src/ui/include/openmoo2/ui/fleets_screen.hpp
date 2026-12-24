@@ -187,6 +187,7 @@ struct FleetsHooks {
     std::function<Transition()> leaders{};
     std::function<Transition(std::uint16_t ship)> ship_window{};  // a right click on an own ship
     std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
+    bool fix_scrap_message = true;  // fix.ui.scrap_message: no message without a technology, each named once
 };
 
 // The fleets screen: scan fleets and stars, mark ships, move, relocate and scrap.
