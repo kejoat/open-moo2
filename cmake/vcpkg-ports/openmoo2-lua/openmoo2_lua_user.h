@@ -22,9 +22,11 @@ int openmoo2_lua_nonfinite2str(char *buff, size_t size, double n);
 // Hex floats: without this macro Lua uses its own exact formatter instead of sprintf.
 #undef lua_number2strx
 
-// Work reported by the patches lstrlib-match-steps and lvm-compare-bytes, see openmoo2_lua.h.
+// Work reported by the patches, see openmoo2_lua.h: the first may raise an error, the others never do.
 void openmoo2_lua_match_steps(lua_State *L, size_t steps);
 void openmoo2_lua_compare_bytes(size_t bytes);
+// The same in instructions.
+#define openmoo2_lua_work(steps) openmoo2_lua_compare_bytes((size_t)(steps) * 16)
 
 // Order of strings and classes of characters: bytes and ASCII, whatever language the system or a library has set
 // (setlocale by a dialog library would otherwise change '<', "%a" and upper()).

@@ -22,9 +22,6 @@ namespace openmoo2::scripting {
 inline constexpr int kHookInterval = 1000;
 // Bytes that cost one instruction when C code copies, compares or reads them.
 inline constexpr std::uint64_t kBytesPerInstruction = 16;
-// Texts and other blocks from this size on are charged when they are made or compared; below it is at most 64
-// instructions' worth.
-inline constexpr std::size_t kChargedStringBytes = 1024;
 // Instructions that compiling one byte of a script costs.
 inline constexpr std::uint64_t kCompileCost = 4;
 // Lines a script may print into the log per event, and their longest length.
@@ -71,6 +68,7 @@ private:
     static void compare_bytes(std::size_t bytes);
     [[noreturn]] void raise_abort(lua_State* lua);
     void add_silently(std::uint64_t amount) noexcept;
+    void add_bytes_silently(std::uint64_t bytes) noexcept;
 
     Limits limits_;
     PrintSink print_;
@@ -78,6 +76,7 @@ private:
     lua_State* lua_ = nullptr;
 
     std::uint64_t executed_ = 0;
+    std::uint64_t spare_bytes_ = 0;  // charged bytes that do not make a whole instruction yet
     Fault abort_ = Fault::none;
     int abort_message_ref_ = LUA_NOREF;  // made beforehand, so that raising it needs no memory
     bool hurried_ = false;               // the limit was reached inside one instruction
