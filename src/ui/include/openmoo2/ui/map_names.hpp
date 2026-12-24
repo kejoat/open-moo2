@@ -7,6 +7,7 @@
 // a little farther away, with a thin line to the star, or in the place of a name that need not be there.
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -38,21 +39,24 @@ struct MapNamePlace {
                                                         const render::Rect& inside);
 
 // A small sign at a star (class letter, empire shape, #516): the places it may take, the usual one first. `own`: the
-// star it belongs to, whose own name and middle it may touch. `stays`: it is never left out.
+// star it belongs to, whose own name and middle it may touch. `stays`: it is never left out. `seen`: that star is
+// inside the map's window, so a place that reaches out of the window may be moved inward (#549).
 struct MapSignWish {
     std::size_t own = 0;
     std::vector<render::Rect> places{};
     bool stays = false;
+    bool seen = true;
 };
 
-// For every wish the index of the place it takes, -1 = left out. `names` and `middles` have one entry per star (an
-// empty rectangle: none); a sign never covers another star's name or middle, nor a sign placed before it. A free place
-// that is also clear of `rather_not` comes first. A wish that stays and finds no free place keeps clear of the names
-// only, if it can, and else takes its usual place.
-[[nodiscard]] std::vector<std::int32_t> place_map_signs(std::span<const MapSignWish> wishes,
-                                                        std::span<const render::Rect> names,
-                                                        std::span<const render::Rect> middles,
-                                                        std::span<const render::Rect> rather_not);
+// For every wish the place it takes, none = left out. It is always whole `inside` (the map's window). `names` and
+// `middles` have one entry per star (an empty rectangle: none); a sign never covers another star's name or middle, nor
+// a sign placed before it. A free place that is also clear of `rather_not` comes first. A wish that stays and finds no
+// free place keeps clear of the names only, if it can, and else takes its usual place.
+[[nodiscard]] std::vector<std::optional<render::Rect>> place_map_signs(std::span<const MapSignWish> wishes,
+                                                                       std::span<const render::Rect> names,
+                                                                       std::span<const render::Rect> middles,
+                                                                       std::span<const render::Rect> rather_not,
+                                                                       const render::Rect& inside);
 
 [[nodiscard]] constexpr bool overlaps(const render::Rect& a, const render::Rect& b) noexcept {
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

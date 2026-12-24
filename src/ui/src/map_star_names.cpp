@@ -257,9 +257,14 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
         std::vector<std::uint8_t> colours{};  // empty: the class letter
     };
     std::vector<Take> takes;
+    const render::ClipRect area = MapLayout::for_canvas(screen).area();
+    const auto in_window = [&](std::size_t star) {
+        const render::Point c = viewport.to_screen(view.stars[star].x, view.stars[star].y);
+        return c.x >= area.x1 && c.x < area.x2 && c.y >= area.y1 && c.y < area.y2;
+    };
     const auto wish = [&](std::size_t star, std::vector<render::Rect> rects, bool stays,
                           std::vector<std::uint8_t> colours) {
-        wishes.push_back({.own = star, .places = std::move(rects), .stays = stays});
+        wishes.push_back({.own = star, .places = std::move(rects), .stays = stays, .seen = in_window(star)});
         takes.push_back({star, std::move(colours)});
     };
     const auto half_of = [&](std::size_t i) {
@@ -291,13 +296,12 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
             }
         }
     }
-    const render::ClipRect area = MapLayout::for_canvas(screen).area();
     const std::int32_t height = art.fonts->faces[0].height;
     for (std::size_t i = 0; i < stars; ++i) {
         const sim::StarSight& s = view.stars[i];
         const std::string_view letter = class_letter(s.spectral);
         const render::Point c = viewport.to_screen(s.x, s.y);
-        if (letter.empty() || c.x <= area.x1 - 1 || c.x >= area.x2 || c.y <= area.y1 - 1 || c.y >= area.y2) {
+        if (letter.empty() || !in_window(i)) {
             continue;
         }
         render::TextStyle style;
@@ -311,12 +315,13 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
               at(c.x + half, c.y - height / 2)},
              false, {});
     }
-    const auto chosen = place_map_signs(wishes, names, middles, rather_not);
+    const render::Rect window{area.x1, area.y1, area.x2 - area.x1 + 1, area.y2 - area.y1 + 1};
+    const auto chosen = place_map_signs(wishes, names, middles, rather_not, window);
     for (std::size_t k = 0; k < wishes.size(); ++k) {
-        if (chosen[k] < 0) {
+        if (!chosen[k]) {
             continue;
         }
-        const render::Rect& r = wishes[k].places[static_cast<std::size_t>(chosen[k])];
+        const render::Rect& r = *chosen[k];
         StarSigns& star = out[takes[k].star];
         if (takes[k].colours.empty()) {
             star.letter = render::Point{r.x + 1, r.y + 1};

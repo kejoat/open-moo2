@@ -160,27 +160,56 @@ TEST_CASE("map names: never over each other, a star or the edge on crowded maps"
     }
 }
 
+// The place a single wish takes, as the index of its places; -1 = none.
+int taken_place(const std::vector<ui::MapSignWish>& wishes, const std::vector<render::Rect>& names,
+                const std::vector<render::Rect>& middles, const std::vector<render::Rect>& rather_not) {
+    const auto chosen = ui::place_map_signs(wishes, names, middles, rather_not, {0, 0, 200, 200});
+    for (std::size_t p = 0; chosen.at(0) && p < wishes[0].places.size(); ++p) {
+        if (wishes[0].places[p] == *chosen.at(0)) {
+            return static_cast<int>(p);
+        }
+    }
+    return -1;
+}
+
 TEST_CASE("map signs: a sign takes its usual place, another side of a crowded star, or none", "[ui][access]") {
     const std::vector<render::Rect> places{{10, 20, 9, 9}, {30, 20, 9, 9}, {20, 5, 9, 9}};
     const std::vector<ui::MapSignWish> letter{{.own = 0, .places = places}};
     const std::vector<render::Rect> own_only{{0, 0, 50, 50}, {}};
     // The own star's name and middle do not count, the other star's do.
-    CHECK(ui::place_map_signs(letter, own_only, own_only, {}).at(0) == 0);
+    CHECK(taken_place(letter, own_only, own_only, {}) == 0);
     const std::vector<render::Rect> other{{}, {0, 22, 15, 10}};
-    CHECK(ui::place_map_signs(letter, other, {}, {}).at(0) == 1);
-    CHECK(ui::place_map_signs(letter, {}, other, {}).at(0) == 1);
-    CHECK(ui::place_map_signs(letter, {}, {}, std::vector<render::Rect>{{0, 22, 15, 10}}).at(0) == 1);
+    CHECK(taken_place(letter, other, {}, {}) == 1);
+    CHECK(taken_place(letter, {}, other, {}) == 1);
+    CHECK(taken_place(letter, {}, {}, {{0, 22, 15, 10}}) == 1);
     // No free side: the letter is left out, a sign that stays takes its usual place.
     const std::vector<render::Rect> everywhere{{}, {0, 0, 50, 50}};
-    CHECK(ui::place_map_signs(letter, everywhere, {}, {}).at(0) == -1);
+    CHECK(taken_place(letter, everywhere, {}, {}) == -1);
     const std::vector<ui::MapSignWish> owner{{.own = 0, .places = places, .stays = true}};
-    CHECK(ui::place_map_signs(owner, everywhere, {}, {}).at(0) == 0);
+    CHECK(taken_place(owner, everywhere, {}, {}) == 0);
     // A sign that stays rather covers a star's middle than a name.
-    CHECK(ui::place_map_signs(owner, other, std::vector<render::Rect>{{}, {0, 0, 50, 50}}, {}).at(0) == 1);
+    CHECK(taken_place(owner, other, {{}, {0, 0, 50, 50}}, {}) == 1);
 }
 
-TEST_CASE("map signs: never over another star's name, a star or a sign on crowded maps", "[ui][access]") {
+TEST_CASE("map signs: a sign stands whole inside the map's window", "[ui][access]") {
+    const render::Rect window{22, 22, 100, 100};
+    // The usual place reaches out of the left edge: another side is taken.
+    const std::vector<ui::MapSignWish> owner{{.own = 0, .places = {{18, 50, 9, 9}, {60, 50, 9, 9}}, .stays = true}};
+    CHECK(ui::place_map_signs(owner, {}, {}, {}, window).at(0) == render::Rect{60, 50, 9, 9});
+    // No side is inside: the usual place moves inward, at every edge.
+    const std::vector<ui::MapSignWish> edges{{.own = 0, .places = {{18, 18, 9, 9}}, .stays = true},
+                                             {.own = 1, .places = {{120, 120, 9, 9}}, .stays = true}};
+    const auto moved = ui::place_map_signs(edges, {}, {}, {}, window);
+    CHECK(moved.at(0) == render::Rect{22, 22, 9, 9});
+    CHECK(moved.at(1) == render::Rect{113, 113, 9, 9});
+    // The star itself is outside the window: its sign does not come in.
+    const std::vector<ui::MapSignWish> away{{.own = 0, .places = {{5, 50, 9, 9}}, .stays = true, .seen = false}};
+    CHECK_FALSE(ui::place_map_signs(away, {}, {}, {}, window).at(0));
+}
+
+TEST_CASE("map signs: never over another star's name, a star, a sign or the edge on crowded maps", "[ui][access]") {
     for (const std::int32_t width : {505, 825, 1145}) {  // the map's window at 640, 960 and 1280 columns
+        const render::Rect window{22, 22, width, 400};
         for (std::uint32_t seed = 1; seed <= 12; ++seed) {
             CAPTURE(width, seed);
             Numbers next(seed);
@@ -188,7 +217,13 @@ TEST_CASE("map signs: never over another star's name, a star or a sign on crowde
             std::vector<ui::MapSignWish> wishes;
             constexpr std::int32_t kStars = 216;
             for (std::int32_t i = 0; i < kStars; ++i) {
-                const render::Point at{21 + next.below(width), 21 + next.below(400)};
+                // Every eighth star lies right at one of the four edges.
+                render::Point at{window.x + next.below(width), window.y + next.below(400)};
+                if (i % 8 == 0) {
+                    const std::int32_t edge = i / 8 % 4;
+                    at.x = edge == 0 ? window.x : (edge == 1 ? window.x + width - 1 : at.x);
+                    at.y = edge == 2 ? window.y : (edge == 3 ? window.y + 399 : at.y);
+                }
                 const std::int32_t w = 20 + next.below(30);
                 names.push_back({at.x - w / 2, at.y + 7, w, 8});
                 middles.push_back({at.x - 4, at.y - 4, 9, 9});
@@ -199,18 +234,26 @@ TEST_CASE("map signs: never over another star's name, a star or a sign on crowde
                 }
                 wishes.push_back(std::move(wish));
             }
-            const auto chosen = ui::place_map_signs(wishes, names, middles, {});
+            const auto chosen = ui::place_map_signs(wishes, names, middles, {}, window);
             REQUIRE(chosen.size() == wishes.size());
             std::vector<render::Rect> placed;
             int bad = 0;
+            int out = 0;
             int shown = 0;
             for (std::size_t i = 0; i < wishes.size(); ++i) {
-                REQUIRE((chosen[i] >= 0 || !wishes[i].stays));
-                if (chosen[i] < 0 || wishes[i].stays) {
+                REQUIRE((chosen[i].has_value() || !wishes[i].stays));
+                if (!chosen[i]) {
+                    continue;
+                }
+                const render::Rect r = *chosen[i];
+                out += r.x < window.x || r.y < window.y || r.x + r.w > window.x + window.w ||
+                               r.y + r.h > window.y + window.h
+                           ? 1
+                           : 0;
+                if (wishes[i].stays) {
                     continue;
                 }
                 ++shown;
-                const render::Rect& r = wishes[i].places.at(static_cast<std::size_t>(chosen[i]));
                 for (std::size_t k = 0; k < wishes.size(); ++k) {
                     bad += k != i && ui::overlaps(r, names[k]) ? 1 : 0;
                     bad += k != i && ui::overlaps(r, middles[k]) ? 1 : 0;
@@ -221,6 +264,7 @@ TEST_CASE("map signs: never over another star's name, a star or a sign on crowde
                 placed.push_back(r);
             }
             CHECK(bad == 0);
+            CHECK(out == 0);
             CHECK(shown > kStars / 4);  // most letters still find a side
         }
     }

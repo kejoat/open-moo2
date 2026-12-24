@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdlib>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -284,6 +285,78 @@ std::vector<render::Rect> near(std::span<const render::Rect> all, const render::
     return out;
 }
 
+bool clear_of(const render::Rect& r, std::span<const render::Rect> from) {
+    return std::ranges::none_of(from, [&](const render::Rect& t) { return overlaps(r, t); });
+}
+
+bool is_inside(const render::Rect& r, const render::Rect& inside) {
+    return r.x >= inside.x && r.y >= inside.y && r.x + r.w <= inside.x + inside.w && r.y + r.h <= inside.y + inside.h;
+}
+
+// `r` moved inward until it is whole inside.
+render::Rect moved_inside(render::Rect r, const render::Rect& inside) {
+    r.x = std::max(std::min(r.x, inside.x + inside.w - r.w), inside.x);
+    r.y = std::max(std::min(r.y, inside.y + inside.h - r.h), inside.y);
+    return r;
+}
+
+// Where a sign may stand (#549): its places that are whole inside, then, for a star that is inside itself, the others
+// moved inward, those off the own name first.
+std::vector<render::Rect> places_inside(const MapSignWish& wish, std::span<const render::Rect> names,
+                                        const render::Rect& inside) {
+    std::vector<render::Rect> out, moved;
+    for (const render::Rect& r : wish.places) {
+        if (is_inside(r, inside)) {
+            out.push_back(r);
+        } else if (wish.seen) {
+            moved.push_back(moved_inside(r, inside));
+        }
+    }
+    if (wish.own < names.size() && names[wish.own].w > 0) {
+        std::ranges::stable_partition(moved, [&](const render::Rect& r) { return !overlaps(r, names[wish.own]); });
+    }
+    out.insert(out.end(), moved.begin(), moved.end());
+    return out;
+}
+
+// The pixels of `r` that lie on one of `from`.
+std::int32_t covered(const render::Rect& r, std::span<const render::Rect> from) {
+    std::int32_t pixels = 0;
+    for (const render::Rect& t : from) {
+        if (overlaps(r, t)) {
+            pixels += (std::min(r.x + r.w, t.x + t.w) - std::max(r.x, t.x)) *
+                      (std::min(r.y + r.h, t.y + t.h) - std::max(r.y, t.y));
+        }
+    }
+    return pixels;
+}
+
+// A sign that stays and finds no free place: its usual one if that is inside, else the place inside that covers the
+// fewest pixels of names, its own too, of signs and of stars.
+render::Rect crowded_place(const MapSignWish& wish, std::span<const render::Rect> candidates,
+                           std::span<const render::Rect> names, std::span<const render::Rect> middles,
+                           std::span<const render::Rect> signs, const render::Rect& inside) {
+    if (is_inside(wish.places.front(), inside)) {
+        return wish.places.front();
+    }
+    return *std::ranges::min_element(candidates, {}, [&](const render::Rect& r) {
+        return covered(r, names) + covered(r, middles) + covered(r, signs);
+    });
+}
+
+// The order in which signs get their places: those that stay first, among them those whose usual place is inside, so
+// that a sign that must give way takes nobody's usual place.
+std::vector<std::size_t> signs_order(std::span<const MapSignWish> wishes, const render::Rect& inside) {
+    const auto rank = [&](std::size_t w) {
+        const MapSignWish& wish = wishes[w];
+        return !wish.stays ? 2 : (!wish.places.empty() && is_inside(wish.places.front(), inside) ? 0 : 1);
+    };
+    std::vector<std::size_t> order(wishes.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::stable_sort(order, {}, rank);
+    return order;
+}
+
 // The smallest rectangle around all places of a wish.
 render::Rect around_of(const std::vector<render::Rect>& places) {
     std::int32_t x1 = places.front().x, y1 = places.front().y;
@@ -299,40 +372,43 @@ render::Rect around_of(const std::vector<render::Rect>& places) {
 
 }  // namespace
 
-std::vector<std::int32_t> place_map_signs(std::span<const MapSignWish> wishes, std::span<const render::Rect> names,
-                                          std::span<const render::Rect> middles,
-                                          std::span<const render::Rect> rather_not) {
-    std::vector<std::int32_t> out(wishes.size(), -1);
+std::vector<std::optional<render::Rect>> place_map_signs(std::span<const MapSignWish> wishes,
+                                                         std::span<const render::Rect> names,
+                                                         std::span<const render::Rect> middles,
+                                                         std::span<const render::Rect> rather_not,
+                                                         const render::Rect& inside) {
+    std::vector<std::optional<render::Rect>> out(wishes.size());
+    std::vector<std::vector<render::Rect>> candidates(wishes.size());
     std::vector<render::Rect> placed;
-    for (std::size_t w = 0; w < wishes.size(); ++w) {
+    for (const std::size_t w : signs_order(wishes, inside)) {
         const MapSignWish& wish = wishes[w];
         if (wish.places.empty()) {
             continue;
         }
-        const render::Rect around = around_of(wish.places);
+        candidates[w] = places_inside(wish, names, inside);
+        if (candidates[w].empty()) {
+            continue;
+        }
+        const render::Rect around = around_of(candidates[w]);
         const auto name = near(names, around, wish.own);
         const auto middle = near(middles, around, wish.own);
         const auto soft = near(rather_not, around, rather_not.size());
         const auto signs = near(placed, around, placed.size());
-        const auto free = [](const render::Rect& r, const std::vector<render::Rect>& from) {
-            return std::ranges::none_of(from, [&](const render::Rect& t) { return overlaps(r, t); });
-        };
         // From the strictest wish to the least: 3 = clear of everything, 1 = of names and signs only.
-        for (int strict = 3; strict >= (wish.stays ? 1 : 2) && out[w] < 0; --strict) {
-            for (std::size_t p = 0; p < wish.places.size(); ++p) {
-                const render::Rect& r = wish.places[p];
-                if (free(r, name) && free(r, signs) && (strict < 2 || free(r, middle)) &&
-                    (strict < 3 || free(r, soft))) {
-                    out[w] = static_cast<std::int32_t>(p);
+        for (int strict = 3; strict >= (wish.stays ? 1 : 2) && !out[w]; --strict) {
+            for (const render::Rect& r : candidates[w]) {
+                if (clear_of(r, name) && clear_of(r, signs) && (strict < 2 || clear_of(r, middle)) &&
+                    (strict < 3 || clear_of(r, soft))) {
+                    out[w] = r;
                     break;
                 }
             }
         }
-        if (out[w] < 0 && wish.stays) {
-            out[w] = 0;
+        if (!out[w] && wish.stays) {
+            out[w] = crowded_place(wish, candidates[w], names, middles, placed, inside);
         }
-        if (out[w] >= 0) {
-            placed.push_back(wish.places[static_cast<std::size_t>(out[w])]);
+        if (out[w]) {
+            placed.push_back(*out[w]);
         }
     }
     return out;
