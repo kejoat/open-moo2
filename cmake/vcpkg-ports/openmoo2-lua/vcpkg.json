@@ -1,0 +1,17 @@
+{
+  "name": "openmoo2-lua",
+  "version": "5.5.1",
+  "description": "Lua 5.5 compiled as C++ with deterministic settings for the closed room of OpenMOO2's scripts (docs/design/scripting.md)",
+  "homepage": "https://www.lua.org",
+  "license": "MIT",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}

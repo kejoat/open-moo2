@@ -11,3 +11,4 @@
 packaging/linux/* text eol=lf
 # Bytes for the fuzz tests, the same on every system.
 *.seed -text
+*.patch text eol=lf
