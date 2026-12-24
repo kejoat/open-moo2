@@ -39,16 +39,20 @@ player's data, named by number.
   a voter or candidate is added when its message appears; the human's menu comes after all of them; his vote is added
   when his message appears.
 
-## 1. Pictures (COUNCIL.LBX, verified with section 5)
 In the Remake a player can put a painting of his own behind the meeting, with a seat for every voter: [`../design/own-pictures.md`](../design/own-pictures.md).
 
-## 1. Pictures (COUNCIL.LBX, static)
+## 1. Pictures (COUNCIL.LBX, verified with section 5)
 
 Entry 0 = palette (24 x 24), entry 1 = the chamber (640 x 480, 10 frames). Per race r (0 .. 12) and seat k (0 .. 5):
 the speaking head `r * 6 + 2 + k` (77 x 94, 10 frames), the idle head `r * 6 + 0x50 + k` (77 x 94). Per candidate
 side s: the banner `0x9E + 2 r + s` (206 x 255, 10 frames) at x 115 + 205 s, y 225. Entries 184 .. 196 are 640 x 480
 pictures (one per race; the winner's ceremony, 0x169C9, ported: section 5). The seats (x, y): (44, 96), (520, 100), (143, 148),
 (444, 149), (215, 169), (377, 168); the voters take them in the vote order (most votes first), at most six.
+
+**The candidates and the ceremony's figures hold a part of the chamber** (*static*, measured on the pictures of all 13 races, 2026-12-24): their pixels are
+opaque, but the artist mixed them with the chamber behind them. The slope between the chamber's edges and the same edges inside a figure gives its share:
+about 0.35 in the upper rows of the candidates (0.4 for the ceremony's figures), from row 347 of the screen growing evenly to 1 at about row 445, where only the
+floor is left. So such a picture fits only before this chamber; the Remake takes the share out for another hall ([`../design/own-pictures.md`](../design/own-pictures.md)).
 
 ## 2. The meeting (verified: whole meetings compared picture by picture, section 5)
 

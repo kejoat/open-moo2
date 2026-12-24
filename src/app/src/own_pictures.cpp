@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <format>
 #include <fstream>
 #include <string>
@@ -72,13 +73,39 @@ void refused(const fs::path& path, const std::string& why) {
     OPENMOO2_LOG_WARN("app", "own picture not used: {}: {}", log::path_str(path), log::untrusted(why, 300));
 }
 
+// Reads a picture; null and a line in the log when it cannot be used.
+std::shared_ptr<const formats::RgbImage> open_picture(const fs::path& path) {
+    const auto start = std::chrono::steady_clock::now();
+    const auto bytes = read_file(path, kMostPictureBytes, kMostPictureBytes);
+    if (!bytes) {
+        refused(path, bytes.error());
+        return nullptr;
+    }
+    // The file may have changed since its size was looked at.
+    const auto size = formats::png_size(*bytes);
+    if (!size || std::int64_t{size->width} * size->height > kMostPicturePixels) {
+        refused(path, size ? "is too large now" : size.error());
+        return nullptr;
+    }
+    auto picture = formats::decode_png(*bytes);
+    if (!picture) {
+        refused(path, picture.error());
+        return nullptr;
+    }
+    OPENMOO2_LOG_DEBUG(
+        "app", "own picture {} read in {} ms", log::path_str(path),
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+    return std::make_shared<const formats::RgbImage>(std::move(*picture));
+}
+
 }  // namespace
 
 fs::path council_pictures_folder(const fs::path& save_dir) {
     if (save_dir.empty()) {
         return {};
     }
-    fs::path saves = fs::absolute(save_dir).lexically_normal();
+    std::error_code ec;
+    fs::path saves = fs::absolute(save_dir, ec).lexically_normal();
     if (!saves.has_filename()) {  // written with a slash at its end
         saves = saves.parent_path();
     }
@@ -133,27 +160,12 @@ std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
         if (i >= files.size()) {
             return nullptr;
         }
-        const auto start = std::chrono::steady_clock::now();
-        const auto bytes = read_file(files[i], kMostPictureBytes, kMostPictureBytes);
-        if (!bytes) {
-            refused(files[i], bytes.error());
+        try {
+            return open_picture(files[i]);
+        } catch (const std::exception& e) {  // no memory for it
+            refused(files[i], e.what());
             return nullptr;
         }
-        // The file may have changed since its size was looked at.
-        const auto size = formats::png_size(*bytes);
-        if (!size || std::int64_t{size->width} * size->height > kMostPicturePixels) {
-            refused(files[i], size ? "is too large now" : size.error());
-            return nullptr;
-        }
-        auto picture = formats::decode_png(*bytes);
-        if (!picture) {
-            refused(files[i], picture.error());
-            return nullptr;
-        }
-        OPENMOO2_LOG_DEBUG(
-            "app", "own picture {} read in {} ms", log::path_str(files[i]),
-            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
-        return std::make_shared<const formats::RgbImage>(std::move(*picture));
     };
     return out;
 }
