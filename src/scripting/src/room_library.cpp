@@ -116,7 +116,7 @@ int room_print(lua_State* lua) {
         Room::of(lua).charge_bytes(lua, length);
         if (line.size() <= kMaxPrintBytes) {  // the rest would be cut anyway
             line += i > 1 ? "\t" : "";
-            line.append(text, std::min(length, kMaxPrintBytes + 1));
+            line.append(text, std::min(length, kMaxPrintBytes + 4));  // the last character stays whole
         }
         lua_pop(lua, 1);
     }
