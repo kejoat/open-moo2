@@ -189,6 +189,8 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
+    // Whether the first page has the buttons of the settings.
+    [[nodiscard]] bool has_pages() const noexcept { return art_->remake != nullptr; }
     // Remake: opened by F10 away from the map (GameMenuState::only_pages).
     void set_only_pages(bool on) noexcept { state_.only_pages = on; }
     // Remake: the pictures again, for another language of the windows (it can change on one of the pages).

@@ -4717,7 +4717,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                              .named = options.pointer.has_value() && !options.pointer_from_config},
         .other = settings_action};
     install_settings_pages(session, settings_host, menu_host, classic_mode);
-    // F10: the way to the pages over whatever is open.
+    // F10: the menu with the buttons of the pages, over whatever is open (menus.hpp); on such a menu the key closes it.
     const auto open_settings = [&]() {
         // Not over a page that is open further down (its rules, its keys): that one still holds the older values.
         if (classic_mode || stack.fading() || stack.empty() || stack.has("settings") ||
@@ -4725,7 +4725,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return false;
         }
         const auto page = ui::settings_page_named(options.settings_page);
-        ui::Transition next = page ? session.settings_page(*page) : menu_host.remake_settings();
+        if (!page && is_menu_of_settings(*stack.top())) {
+            return false;
+        }
+        ui::Transition next = page ? session.settings_page(*page) : open_menu_of_settings(session, *stack.top());
+        if (next.kind != ui::Transition::Kind::push) {
+            next = menu_host.remake_settings();  // pictures we do not know: a plain list of the pages
+        }
         options.settings_page.clear();  // --settings-page: only at the start
         if (next.kind != ui::Transition::Kind::push) {
             return false;
@@ -4771,7 +4777,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return;  // the offer of the tutorial waits for its answer
         }
         if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 10 &&
-            open_menu()) {
+            open_settings()) {
             return;
         }
         // The player's own keys (#299): from here on the press is the program's own key for that action.

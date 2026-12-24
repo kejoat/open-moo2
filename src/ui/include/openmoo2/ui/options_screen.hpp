@@ -47,6 +47,7 @@ public:
     OptionsScreen(std::shared_ptr<const OptionsScreenArt> art, Open open, Explain explain = {});
     [[nodiscard]] std::string_view name() const noexcept override { return "options"; }
     Transition handle(const InputEvent& event) override;
+    [[nodiscard]] bool gives_place() const noexcept override { return true; }  // to a page of settings
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
