@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q47",
+			"when": "later",
+			"issue": 434,
+			"title": "13 empires: how full may the smallest galaxy get?",
+			"asked": "2026-12-24",
+			"about": "The smallest galaxy with 1.5 times the stars has 30 stars. 13 empires find a place there with the fair distance between the home worlds that you decided (S59), but each has only about 2.3 stars. For comparison: the original allows 8 empires in the smallest galaxy with 20 stars, which is 2.5 stars for each. This is only about the most the window offers; whoever starts a game can always choose fewer. The smallest galaxy with the original's number of stars stays at 8, as decided.",
+			"options": [
+				{ "key": "a", "name": "As many as fit: 13", "means": "Very crowded games are possible for those who want them." },
+				{ "key": "b", "name": "At most 12", "means": "Every empire has at least 2.5 stars, as in the fullest galaxy of the original." }
+			],
+			"recommend": "a",
+			"why": "It is a choice, not a default, and hardly fuller than what the original allows. The distance between the homes stays fair."
+		},
+		{
 			"id": "Q46",
 			"when": "later",
 			"issue": 584,
