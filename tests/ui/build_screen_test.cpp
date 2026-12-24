@@ -534,3 +534,42 @@ TEST_CASE("build screen: after a design was changed the click follows the new li
     choose(2, 3);
     CHECK(screen.editor().in_queue(-52));
 }
+
+// The order without the marker of the item bought this turn is refused with the bug fix on, so OK keeps it (#693).
+TEST_CASE("build screen: OK keeps the repeat marker of a bought item only where a rule locks it", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue = {sim::kQueueSpy,   sim::kQueueRepeat, sim::kQueueHousing, 5,
+               sim::kQueueEmpty, sim::kQueueEmpty,  sim::kQueueEmpty};
+    v.bought = 40;
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+    for (const bool locked : {false, true}) {
+        CAPTURE(locked);
+        v.repeat_locked = locked;
+        std::optional<sim::SetBuildQueue> sent;
+        const auto commit = [&](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+            sent = c;
+            return std::nullopt;
+        };
+        // Deleted without a question: the housing goes in both cases.
+        ui::BuildScreen screen(v, art, commit);
+        screen.set_drop_endless(true);
+        (void)press(screen, 592, 457);
+        REQUIRE(sent);
+        CHECK(sent->items[0] == sim::kQueueSpy);
+        CHECK(sent->items[1] == (locked ? sim::kQueueRepeat : std::int16_t{5}));
+        CHECK(sent->items[2] == (locked ? std::int16_t{5} : sim::kQueueEmpty));
+        // With the question: for the housing, without the lock for the marker first (Classic "None" as before).
+        ui::BuildScreen asks(v, art, commit);
+        CHECK(asks.editor().first_marker_before_item() == (locked ? 2 : 1));
+        const ui::Transition question = press(asks, 592, 457);
+        REQUIRE(question.kind == ui::Transition::Kind::push);
+        if (locked) {
+            sent.reset();
+            (void)question.next->handle(click(250, 310));  // YES
+            REQUIRE(sent);
+            CHECK(sent->items[1] == sim::kQueueRepeat);
+            CHECK(sent->items[2] == 5);
+        }
+    }
+}

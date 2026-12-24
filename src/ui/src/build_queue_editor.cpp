@@ -39,6 +39,7 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       colony_(view.colony),
       bought_(view.bought),
       whole_moves_(view.whole_moves),
+      repeat_locked_(view.repeat_locked),
       free_ship_records_(view.free_ship_records),
       committed_ships_(0) {
     for (const std::int16_t q : view.queue) {
@@ -310,7 +311,7 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
 // See the header.
 int BuildQueueEditor::first_marker_before_item() const noexcept {
     for (int i = 0; i < sim::kQueueSlots; ++i) {
-        if (!marker_code(queue_[static_cast<std::size_t>(i)])) {
+        if (!marker_code(queue_[static_cast<std::size_t>(i)]) || (repeat_locked_ && i == 1)) {
             continue;
         }
         for (int k = i + 1; k < sim::kQueueSlots; ++k) {
@@ -326,7 +327,7 @@ int BuildQueueEditor::first_marker_before_item() const noexcept {
 // behind the first one is left for the next question.
 void BuildQueueEditor::delete_markers_before_items() {
     for (int i = 0; i < sim::kQueueSlots; ++i) {
-        if (marker_code(queue_[static_cast<std::size_t>(i)])) {
+        if (marker_code(queue_[static_cast<std::size_t>(i)]) && !(repeat_locked_ && i == 1)) {
             bool behind = false;
             for (int k = i + 1; k < sim::kQueueSlots; ++k) {
                 behind = behind || queue_[static_cast<std::size_t>(k)] != sim::kQueueEmpty;

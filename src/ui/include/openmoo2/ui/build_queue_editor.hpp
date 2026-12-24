@@ -71,7 +71,8 @@ public:
     [[nodiscard]] int removal_at(int slot) const noexcept;
 
     // Items that never finish because another item stands behind them: trade goods, housing and repeat markers
-    // before a real item (the original asks whether to delete them on OK). The first such slot, or -1.
+    // before a real item (the original asks whether to delete them on OK). The first such slot, or -1. The marker of
+    // the bought item does not count while a rule locks it: the order without it would be refused (#693).
     [[nodiscard]] int first_marker_before_item() const noexcept;
     // Deletes every such marker item.
     void delete_markers_before_items();
@@ -103,6 +104,7 @@ private:
     std::uint16_t colony_ = 0;
     std::uint16_t bought_ = 0;
     bool whole_moves_ = true;
+    bool repeat_locked_ = false;  // the marker in slot 1 belongs to the bought item and stays
     int free_ship_records_ = 0;
     int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens
     std::vector<std::int16_t> committed_codes_{};

@@ -464,6 +464,9 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
               CommandRefusal::bought_item_locked);
         CHECK(same_tables(s, before));
         CHECK(apply_command(s, fixed, queue({kQueueSpy, kQueueRepeat, kQueueTradeGoods, -1, -1, -1, -1})).ok());
+        // The build screen knows it, only with the fix on (#693).
+        CHECK(build_screen_view(s, fixed, kPlayer, kColony)->repeat_locked);
+        CHECK_FALSE(build_screen_view(s, rules, kPlayer, kColony)->repeat_locked);
         // Without a purchase the repeat can be cancelled with the fix on too.
         TurnState fresh = small_state();
         REQUIRE(apply_command(fresh, fixed, queue({kQueueSpy, kQueueRepeat, -1, -1, -1, -1, -1})).ok());
