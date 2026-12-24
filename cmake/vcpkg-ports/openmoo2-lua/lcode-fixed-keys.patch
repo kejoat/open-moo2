@@ -1,0 +1,140 @@
+--- a/src/lcode.c
++++ b/src/lcode.c
+@@ -618,7 +618,7 @@
+   TValue o, kv;
+   setfltvalue(&o, r);  /* value as a TValue */
+   if (r == 0) {  /* handle zero as a special case */
+-    setpvalue(&kv, fs);  /* use FuncState as index */
++    setpvalue(&kv, cast_voidp(cast_sizet(16)));  /* OpenMOO2: was the address of 'fs', the place in the table depends on it */
+     return k2proto(fs, &kv, &o);  /* cannot collide */
+   }
+   else {
+@@ -665,8 +665,8 @@
+ static int nilK (FuncState *fs) {
+   lua_State *L = fs->ls->L;
+   TValue k;
+-  /* cannot use nil as key; instead use table itself */
+-  sethvalue(L, &k, fs->kcache);
++  /* cannot use nil as key; OpenMOO2: a fixed value instead of the table itself, as in 'luaK_numberK' */
++  setpvalue(&k, cast_voidp(cast_sizet(32)));
+   return k2proto(fs, &k, &G(L)->nilvalue);
+ }
+ 
+--- a/src/ldo.c
++++ b/src/ldo.c
+@@ -1163,11 +1163,14 @@
+ ** temporarily in the stack, as luaH_set may call an emergency GC.
+ ** Then, add it in the table with itself as its key.
+ */
+-void luaD_anchorobj (lua_State *L, Table *anchor, GCObject *obj) {
++/* OpenMOO2: 'key' is a number; upstream uses 'obj' itself, whose place in the table depends on its address */
++void luaD_anchorobj (lua_State *L, Table *anchor, lua_Integer key,
++                     GCObject *obj) {
++  TValue k;
++  setivalue(&k, key);
+   setgcovalue(L, s2v(L->top.p++), obj);  /* temporary anchor in the stack */
+-  luaH_set(L, anchor, s2v(L->top.p - 1), s2v(L->top.p - 1));
+-  /* Because this is a new key, luaH_set will call the GC barrier, so
+-     we don't need to call the barrier again here */
++  luaH_set(L, anchor, &k, s2v(L->top.p - 1));
++  luaC_barrierback(L, obj2gco(anchor), s2v(L->top.p - 1));
+   L->top.p--;
+ }
+ 
+--- a/src/ldo.h
++++ b/src/ldo.h
+@@ -89,7 +89,8 @@
+ LUAI_FUNC int luaD_growstack (lua_State *L, int n, int raiseerror);
+ LUAI_FUNC void luaD_shrinkstack (lua_State *L);
+ LUAI_FUNC int luaD_checkminstack (lua_State *L);
+-LUAI_FUNC void luaD_anchorobj (lua_State *L, Table *anchor, GCObject *obj);
++LUAI_FUNC void luaD_anchorobj (lua_State *L, Table *anchor, lua_Integer key,
++                                             GCObject *obj);
+ 
+ LUAI_FUNC l_noret luaD_throw (lua_State *L, TStatus errcode);
+ LUAI_FUNC l_noret luaD_throwbaselevel (lua_State *L, TStatus errcode);
+--- a/src/lparser.c
++++ b/src/lparser.c
+@@ -796,6 +796,17 @@
+ }
+ 
+ 
++/*
++** OpenMOO2: number of functions around 'fs' plus one: the key of its cache
++** in the scanner table (see 'luaD_anchorobj').
++*/
++static int funclevel (const FuncState *fs) {
++  int level = 0;
++  for (; fs != NULL; fs = fs->prev) level++;
++  return level;
++}
++
++
+ static void open_func (LexState *ls, FuncState *fs, BlockCnt *bl) {
+   lua_State *L = ls->L;
+   Proto *f = fs->f;
+@@ -821,7 +832,7 @@
+   luaC_objbarrier(L, f, f->source);
+   f->maxstacksize = 2;  /* registers 0/1 are always valid */
+   fs->kcache = luaH_new(L);  /* create table for function */
+-  luaD_anchorobj(L, ls->h, obj2gco(fs->kcache));  /* anchor it */
++  luaD_anchorobj(L, ls->h, funclevel(fs), obj2gco(fs->kcache));  /* anchor it */
+   enterblock(fs, bl, 0);
+ }
+ 
+@@ -844,7 +855,7 @@
+   luaM_shrinkvector(L, f->locvars, f->sizelocvars, fs->ndebugvars, LocVar);
+   luaM_shrinkvector(L, f->upvalues, f->sizeupvalues, fs->nups, Upvaldesc);
+   /* remove kcache table from scanner table ("weigh" its anchor) */
+-  sethvalue(L, &temp, fs->kcache);  /* key to be set to nil */
++  setivalue(&temp, funclevel(fs));  /* key to be set to nil */
+   luaH_set(L, ls->h, &temp, &G(L)->nilvalue);
+   ls->fs = fs->prev;
+   luaC_checkGC(L);
+@@ -2175,7 +2186,7 @@
+   LClosure *cl;
+   lexstate.h = anchor;  /* table for scanner */
+   cl = luaF_newLclosure(L, 1);  /* create main closure */
+-  luaD_anchorobj(L, anchor, obj2gco(cl));  /* anchor it in scanner table */
++  luaD_anchorobj(L, anchor, 0, obj2gco(cl));  /* anchor it in scanner table */
+   funcstate.f = cl->p = luaF_newproto(L);
+   luaC_objbarrier(L, cl, cl->p);
+   funcstate.f->source = luaS_new(L, name);  /* create and anchor TString */
+--- a/src/lstring.c
++++ b/src/lstring.c
+@@ -271,7 +271,7 @@
+ ** check hits.
+ */
+ TString *luaS_new (lua_State *L, const char *str) {
+-  unsigned int i = point2uint(str) % STRCACHE_N;  /* hash */
++  unsigned int i = 0;  /* OpenMOO2: was chosen by the address of 'str', which made hits differ from run to run */
+   int j;
+   TString **p = G(L)->strcache[i];
+   for (j = 0; j < STRCACHE_M; j++) {
+--- a/src/ltable.c
++++ b/src/ltable.c
+@@ -289,8 +289,12 @@
+ ** See explanation about 'deadok' in function 'equalkey'.
+ */
+ static const TValue *getgeneric (Table *t, const TValue *key, int deadok) {
+-  Node *n = mainpositionTV(t, key);
++  Node *n;
+   size_t walked = 0;  /* OpenMOO2: long chains of keys with the same place are charged */
++  /* OpenMOO2: these are never keys (lvm-keys-and-chains); the place where they would be depends on their address */
++  if ((iscollectable(key) && !ttisstring(key)) || ttislcf(key))
++    return &absentkey;
++  n = mainpositionTV(t, key);
+   for (;;) {  /* check whether 'key' is somewhere in the chain */
+     if (equalkey(key, n, deadok))
+       return gval(n);  /* that's it */
+--- a/src/lundump.c
++++ b/src/lundump.c
+@@ -409,7 +409,7 @@
+   S.h = anchor;
+   S.nstr = 0;
+   cl = luaF_newLclosure(L, loadByte(&S));
+-  luaD_anchorobj(L, anchor, obj2gco(cl));
++  luaD_anchorobj(L, anchor, 0, obj2gco(cl));
+   cl->p = luaF_newproto(L);
+   luaC_objbarrier(L, cl, cl->p);
+   loadFunction(&S, cl->p);
