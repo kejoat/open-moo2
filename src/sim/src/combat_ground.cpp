@@ -46,12 +46,9 @@ bool Combat::human_slot(int owner) const {
 
 // Whether the boarding message waits for the player (a human side not on auto).
 bool Combat::boarding_box_waits(int owner_a, int owner_t) const {
-    const auto global = [this](std::uint32_t addr) {
-        const auto it = s_.extra.find(addr);
-        return it == s_.extra.end() ? 0 : it->second.second;
-    };
-    const int auto_t = owner_t == s_.attacker_player ? global(0x18AB10) : global(0x18AB12);
-    return (auto_t == 0 && human_slot(owner_t)) || (global(0x191900) == 0 && human_slot(owner_a));
+    const auto [attacker, defender, current] = hooks.auto_words();
+    const int auto_t = owner_t == s_.attacker_player ? attacker : defender;
+    return (auto_t == 0 && human_slot(owner_t)) || (current == 0 && human_slot(owner_a));
 }
 
 // All hits of a raid.

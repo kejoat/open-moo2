@@ -881,7 +881,7 @@ TEST_CASE("tactical screen: a retreat and a raid of the computer tell their pict
         },
         40);
     const auto raid = std::ranges::find_if(raids, [](const auto& e) {
-        return (e.kind == Kind::raid && e.raid.wait) || (e.kind == Kind::boarding && e.boarding.wait);
+        return (e.kind == Kind::raid && !e.raid.wait) || (e.kind == Kind::boarding && !e.boarding.wait);
     });
     REQUIRE(raid != raids.end());
     REQUIRE(raids.end() - raid > 2);
