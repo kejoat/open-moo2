@@ -175,6 +175,9 @@ struct CouncilPlan {
 inline constexpr CouncilPlan kCouncilNobody{.vote = 2, .answer = 1};
 
 inline constexpr std::size_t kSpyReportBytes = 19;
+// A sabotage names the planet at +6. Its part above a byte goes here, but only in a game with more planet slots than
+// the original, which leaves the byte 0.
+inline constexpr std::size_t kSpyPlanetHigh = 8;
 inline constexpr std::size_t kSpyReportSlots = 50;
 inline constexpr std::size_t kWideSpyReportSlots = 82;  // of a game for 13 empires, in proportion
 // The most spy reports of one turn in a game with this player table.
@@ -282,7 +285,8 @@ struct TurnState {
     // turn; see `update_reports_done`); step 18 clears it.
     EmpireMask reports_done = 0;
     // Save 0x31C10: what the spies of all empires did in this turn (step 21 appends a record for both sides of a deed,
-    // step 18 empties the list); see `next_spy_deed`. The bytes behind +7 hold nothing.
+    // step 18 empties the list); see `next_spy_deed`. The bytes behind +7 hold
+    // nothing but the one of `kSpyPlanetHigh`.
     std::vector<std::array<std::uint8_t, kSpyReportBytes>> spy_reports{};
     // Save 0x31FD1..0x31FD9: one bit per star, set when the star has no colonise question left in this turn (step 18
     // clears them). The save has room for 72 stars; the bits of higher stars live in memory only.

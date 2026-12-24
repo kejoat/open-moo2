@@ -73,10 +73,10 @@ struct SpyDeed {
     std::uint8_t record = 0;
     bool own = false;
     bool sabotage = false;
-    std::uint8_t other = 0;   // own: the victim; else the empire that is told to have done it (it may be framed)
-    std::int8_t framed = -1;  // own only: the empire that is blamed
-    std::uint16_t tech = 0;   // theft
-    std::uint8_t planet = 0;  // sabotage
+    std::uint8_t other = 0;    // own: the victim; else the empire that is told to have done it (it may be framed)
+    std::int8_t framed = -1;   // own only: the empire that is blamed
+    std::uint16_t tech = 0;    // theft
+    std::uint16_t planet = 0;  // sabotage
     std::uint8_t building = 0;
     friend bool operator==(const SpyDeed&, const SpyDeed&) = default;
 };

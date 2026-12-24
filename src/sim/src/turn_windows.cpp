@@ -175,7 +175,9 @@ std::optional<SpyDeed> next_spy_deed(const TurnState& ts, PlayerId player) {
         out.other = out.own ? r[5] : r[4];
         out.framed = static_cast<std::int8_t>(out.own ? r[4] : 0xFF);
         if (out.sabotage) {
-            out.planet = r[6];
+            // The part above a byte: only a game with more planet slots than the original writes it (with_espionage).
+            const int high = ts.planets.count() > kPlanetSlotCount ? r[kSpyPlanetHigh] : 0;
+            out.planet = static_cast<std::uint16_t>(r[6] | (high << 8));
             out.building = r[7];
         } else {
             out.tech = static_cast<std::uint16_t>(r[6] | (r[7] << 8));
