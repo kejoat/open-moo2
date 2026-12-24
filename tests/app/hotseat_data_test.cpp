@@ -207,6 +207,7 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         if (!saved.empty()) {
             const auto want = save::read_save_file(content::from_utf8(saved));
             REQUIRE(want.has_value());
+            REQUIRE(session.save);  // the steps have opened a game
             const auto ours = save::serialize_save(*session.save);
             const auto theirs = save::serialize_save(*want);
             REQUIRE(ours.has_value());
