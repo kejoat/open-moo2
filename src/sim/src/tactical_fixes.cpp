@@ -35,4 +35,11 @@ int TacticalBattle::planet_cells() const {
     return std::max(center_offsets(0).first / 10, 1);
 }
 
+// fix.combat.jump_reach: whether ship i may jump to the cell; without the option always (the callers' rules decide).
+bool TacticalBattle::jump_reaches(int i, int x, int y) const {
+    constexpr int kJumpCells = 20;  // by the game's own help
+    return !options_.jump_reach || (std::abs(ships().u8(i, sf::grid_x) - x) <= kJumpCells &&
+                                    std::abs(ships().u8(i, sf::grid_y) - y) <= kJumpCells);
+}
+
 }  // namespace openmoo2::sim

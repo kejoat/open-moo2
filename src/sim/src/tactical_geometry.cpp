@@ -43,6 +43,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.initiative_vortex_counts = on("opt.combat.special_destroys_with_initiative");
     o.sphere_reach = on("fix.combat.sphere_reach");
     o.planet_range = on("fix.combat.planet_range");
+    o.jump_reach = on("fix.combat.jump_reach");
     return o;
 }
 

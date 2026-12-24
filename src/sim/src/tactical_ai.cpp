@@ -1283,7 +1283,8 @@ void TacticalBattle::legal_moves(int ship, int points, int flag) {
                     set_grid(x, y, kGridEmpty);
                 }
                 if (c_.has_special(ship, 0x21) != 0 && grid(x, y) == kGridEmpty && flag48(ship, 0) == 0 &&
-                    special_turned_on(ship, 0x21) && s16(range_to_xy(ship, x * 20, y * 20)) <= 0x14) {
+                    special_turned_on(ship, 0x21) && s16(range_to_xy(ship, x * 20, y * 20)) <= 0x14 &&
+                    jump_reaches(ship, x, y)) {
                     set_grid(x, y, kGridLegal);
                 }
             }
