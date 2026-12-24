@@ -118,31 +118,6 @@
 			"why": "You see that there is more, and reach everything without leaving the battle."
 		},
 		{
-			"id": "Q61",
-			"when": "later",
-			"issue": 704,
-			"title": "Leaders screen: how does it show that a leader on offer brings a technology?",
-			"asked": "2026-12-24",
-			"about": "One of your ten ideas; built and on at first in the Remake, never in Classic. The original names the technologies only once, in the box after a turn. All pictures show the same moment in our program.",
-			"pictures": [
-				{ "title": "The list of leaders on offer", "note": "Same game, same moment, German data.", "images": [
-					{ "file": "q61-1.webp", "label": "a: names below the skills", "alt": "Leaders screen with a line below the skills that names the technologies", "width": 640, "height": 480 },
-					{ "file": "q61-2.webp", "label": "b: a sign on the portrait", "alt": "Leaders screen with a small sign on the portrait", "width": 640, "height": 480 },
-					{ "file": "q61-3.webp", "label": "c: the list as in the original", "alt": "Leaders screen without a mark in the list", "width": 640, "height": 480 }
-				] },
-				{ "title": "The box where you hire, the same in all three", "note": "English data.", "images": [
-					{ "file": "q61-4.webp", "label": "hire box", "alt": "Hire box that names the technologies below the skills", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "A line below the skills", "means": "\"Brings ...\" with every name; what you know already is dimmed. You compare all leaders at a glance. This is built." },
-				{ "key": "b", "name": "Only a small sign on the portrait", "means": "\"+ Tech\" for what is new; the names follow in the box where you hire. Quieter, but it lies on the face and needs one more click." },
-				{ "key": "c", "name": "Only in the box where you hire", "means": "The list stays as in the original; you have to open every offer to find out." }
-			],
-			"recommend": "a",
-			"why": "The room is free, only few leaders have the line, and it goes away when the leader is hired."
-		},
-		{
 			"id": "Q60",
 			"when": "later",
 			"issue": 166,
@@ -216,6 +191,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S109", "issue": 704, "date": "2026-12-24", "title": "Leaders screen: a small sign shows that a leader brings a technology", "decision": "Only a small sign on the portrait shows that a leader on offer brings something new. The names of the technologies follow in the box where one hires.", "effect": "The list stays quiet, close to the original. The line with the names that is built today goes." },
 		{ "id": "S108", "issue": 287, "date": "2026-12-24", "title": "First campaign: all 13 peoples at once", "decision": "The first campaign appears complete, with all 13 peoples. Version 1.0 is the version that is good enough for the public in the eyes of the owner; it does not have to come early, and there are no beta tests before it.", "effect": "Everybody can play the whole story with every people from the start. Until then everything is tested inside the project." },
 		{ "id": "S107", "issue": 464, "date": "2026-12-24", "title": "Campaign from a link: loading with what the system has", "decision": "The program loads a campaign from a link with the parts that Windows and Linux already have, not with a library of its own.", "effect": "Nothing foreign comes into the program, and security holes are closed by the updates of the system." },
 		{ "id": "S106", "issue": 905, "date": "2026-12-24", "title": "Seamless zoom: the stars grow strongly, and a trial with depth follows", "decision": "The stars grow strongly with the zoom. As a trial that can be played, stars grow the most, nebulae less and the small stars of the background only a little, so that zooming gives a feeling of depth. The closest view may go a bit further than today.", "effect": "Coming closer feels like flying into the map. Which kind stays is asked again when both can be tried in the game." },
