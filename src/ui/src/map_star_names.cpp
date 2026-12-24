@@ -259,6 +259,16 @@ bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept {
            view.stars[star].name_tone != sim::NameTone::hidden;
 }
 
+render::Rect map_name_box(render::Size screen, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                          const MapViewport& viewport, std::size_t star) {
+    const sim::StarSight& s = view.stars[star];
+    if (art.fonts && has_map_name(view, star)) {
+        return name_place(screen, art, s, viewport).box;
+    }
+    const render::Point c = viewport.to_screen(s.x, s.y);
+    return {c.x + 1, c.y + star_sprite_width(viewport.sprite_step(), s.size) / 2 - s.size, 0, 0};
+}
+
 std::size_t name_font(std::uint16_t scale) noexcept {
     // Between the original's four scales (10, 15, 20, 30: larger and wide galaxies): the font of the nearest.
     return scale <= 10 ? 3 : (scale >= 25 ? 1 : 2);

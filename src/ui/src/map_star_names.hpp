@@ -27,6 +27,9 @@ inline constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116,
 
 [[nodiscard]] std::size_t name_font(std::uint16_t scale) noexcept;
 [[nodiscard]] bool has_map_name(const sim::GalaxyView& view, std::size_t star) noexcept;
+// Where a star's name stands; for a star without one an empty box where it would begin.
+[[nodiscard]] render::Rect map_name_box(render::Size screen, const GalaxyMapArt& art, const sim::GalaxyView& view,
+                                        const MapViewport& viewport, std::size_t star);
 
 // The signs beside the colours at one star (#297): where the class letter and the empire shapes go, chosen so that
 // they cover no other star's name (#516).

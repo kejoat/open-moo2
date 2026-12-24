@@ -122,6 +122,76 @@ TEST_CASE("more overlays: the marks of a star stay beside it and nothing is draw
     CHECK(question.y > far.y);
 }
 
+// #890: under the name of a star at the lower edge of the window there is no room for the figures.
+TEST_CASE("more overlays: the figures at a star are whole up to every edge of the map", "[ui][overlay]") {
+    ui::GalaxyMapArt art;
+    art.fonts = std::make_shared<render::FontSet>(block_font());
+    // How many pixels the figures at one star change, and whether one of them is on the star or its name.
+    struct Drawn {
+        int pixels = 0;
+        bool covers = false;
+    };
+    const auto drawn = [&](render::Size canvas, std::uint16_t scale, render::Point at, bool explored) {
+        const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(scale, 1);
+        const render::Point place = viewport.to_galaxy(at);
+        sim::GalaxyView view;
+        view.stars.push_back({.x = static_cast<std::uint16_t>(place.x),
+                              .y = static_cast<std::uint16_t>(place.y),
+                              .size = 0,
+                              .spectral = sim::StarClass::yellow});
+        view.stars[0].name = "ABCD";
+        view.stars[0].name_tone = explored ? sim::NameTone::owner : sim::NameTone::hidden;
+        ui::MapOverlays overlays;
+        overlays.settings = {.unexplored = true, .colony_state = true, .production = true};
+        overlays.data.colonies = {{.colonies = static_cast<std::uint8_t>(explored ? 1 : 0),
+                                   .idle = 1,
+                                   .turns = 12,
+                                   .growth = sim::GrowthMark::shrinking}};
+        ui::Surface s;
+        s.set_size(canvas);
+        prepare(s);
+        s.pixels().fill_rect({0, 0, canvas.w, canvas.h}, 200);
+        s.set_clip(ui::MapLayout::for_canvas(canvas).area());
+        ui::draw_star_marks(s, art, view, viewport, overlays);
+        const render::Point c = viewport.to_screen(view.stars[0].x, view.stars[0].y);
+        const std::int32_t under = c.y + ui::star_sprite_width(viewport.sprite_step(), 0) / 2;
+        Drawn out;
+        for (std::int32_t y = 0; y < canvas.h; ++y) {
+            for (std::int32_t x = 0; x < canvas.w; ++x) {
+                if (s.pixels().at({x, y}) != 200) {
+                    ++out.pixels;
+                    const bool name = explored && x >= c.x - 4 && x <= c.x + 4 && y >= under && y < under + 5;
+                    out.covers = out.covers || name || (std::abs(x - c.x) <= 3 && std::abs(y - c.y) <= 3);
+                }
+            }
+        }
+        return out;
+    };
+    for (const render::Size canvas : {render::Size{640, 480}, render::Size{854, 480}, render::Size{1280, 720}}) {
+        const render::ClipRect area = ui::MapLayout::for_canvas(canvas).area();
+        const render::Point middle{(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
+        for (const int scale : {10, 15, 20, 30}) {
+            for (const bool explored : {true, false}) {
+                const auto of = static_cast<std::uint16_t>(scale);
+                const Drawn free = drawn(canvas, of, middle, explored);
+                REQUIRE(free.pixels > 0);
+                for (std::int32_t in = 6; in <= 40; in += 2) {
+                    for (const render::Point at :
+                         {render::Point{middle.x, area.y2 - in}, render::Point{middle.x, area.y1 + in},
+                          render::Point{area.x1 + in, middle.y}, render::Point{area.x2 - in, middle.y},
+                          render::Point{area.x2 - in, area.y2 - in}, render::Point{area.x1 + in, area.y2 - in}}) {
+                        const Drawn edge = drawn(canvas, of, at, explored);
+                        INFO("canvas " << canvas.w << "x" << canvas.h << " scale " << scale << " at " << at.x << ","
+                                       << at.y << " explored " << explored);
+                        CHECK(edge.pixels == free.pixels);
+                        CHECK_FALSE(edge.covers);
+                    }
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("more overlays: net output in the corner of each job column", "[ui][overlay]") {
     const render::FontSet fonts = block_font();
     sim::ColoniesListView view;

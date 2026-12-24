@@ -116,6 +116,7 @@ openmoo2_add_module(ui
         src/science_screen.cpp
         src/landing_screen.cpp
         src/native_look.cpp
+        src/map_figures.cpp
         src/map_star_names.cpp
         src/map_values.cpp
         src/hotseat_screens.cpp
