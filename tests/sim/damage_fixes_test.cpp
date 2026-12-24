@@ -318,6 +318,32 @@ TEST_CASE("damage repairs: a frozen ship is out of the battle (#754)", "[tactica
     });
 }
 
+TEST_CASE("damage repairs: one of two holding weapons still holds one ship (#755)", "[tactical]") {
+    both("fix.combat.frozen_ship_out", [](const std::string& id, bool repaired) {
+        for (const int weapon : {kFreeze, kTrap}) {
+            CAPTURE(weapon);
+            const int field = weapon == kFreeze ? sf::stasis_by : sf::black_hole_by;
+            Arena a(id);
+            a.weapon(kMe, 0, weapon, 1);
+            a.weapon(kMe, 1, weapon, 1);
+            for (const int victim : {kFoe, kOther}) {
+                a.ships().w8(victim, field, kMe);
+                a.ships().w8(victim, sf::vortex_turns, weapon == kTrap ? 3 : 0);
+            }
+            const auto units = [&] {
+                return a.ships().u8(kMe, sf::weapon(0, sf::w_count)) + a.ships().u8(kMe, sf::weapon(1, sf::w_count));
+            };
+            const auto held = [&] {
+                return (a.ships().u8(kFoe, field) == kMe ? 1 : 0) + (a.ships().u8(kOther, field) == kMe ? 1 : 0);
+            };
+            a.hit_until(kMe, [&] { return units() == 1; });
+            CHECK(held() == (repaired ? 1 : 0));
+            a.hit_until(kMe, [&] { return units() == 0; });
+            CHECK(held() == 0);
+        }
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);

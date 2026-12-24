@@ -405,7 +405,7 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
         }
         const int wid = S.i16(i, sf::weapon(slot, sf::w_id));
         if (wid == kWeaponFreeze && now != old) {
-            int left = now;
+            int left = holders_left(i, slot);
             for (int j = 1; j < s_.count; ++j) {
                 if (S.u8(j, sf::stasis_by) == i) {
                     if (left == 0) {
@@ -417,7 +417,7 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
             }
         }
         if (wid == kWeaponVortex && now != old) {
-            int left = now;
+            int left = holders_left(i, slot);
             for (int j = 1; j < s_.count; ++j) {
                 if (S.u8(j, sf::black_hole_by) == i) {
                     if (left == 0) {
