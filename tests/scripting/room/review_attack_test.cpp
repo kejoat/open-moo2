@@ -152,6 +152,34 @@ TEST_CASE("script room review: the count of instructions is always the same", "[
     }
 }
 
+// #948: next() with an equal text of a key that was removed found it only when both had the same address.
+TEST_CASE("script room review: next finds a removed key always", "[scripting][room][review]") {
+    const std::string script = R"lua(
+        for round = 1, 12 do
+            local t = {}
+            for i = 1, 8 do t['key' .. i .. '_' .. round] = i end
+            t['key5_' .. round] = nil
+            for i = 1, 6000 do local x = {} end  -- garbage is collected in between
+            assert(pcall(next, t, 'key' .. 5 .. '_' .. round))
+        end
+        local t, seen = {}, 0  -- a loop may empty its own table
+        for i = 1, 500 do t['key' .. i] = i end
+        for k in pairs(t) do t[k] = nil seen = seen + 1 for i = 1, 100 do local x = {} end end
+        assert(seen == 500 and next(t) == nil))lua";
+    const auto engine = make_lua_engine();
+    const EngineResult first = engine->load(script, Limits{});
+    INFO(first.message);
+    REQUIRE(first.fault == Fault::none);
+    std::vector<std::unique_ptr<char[]>> holes;  // moves the addresses  NOLINT(*-avoid-c-arrays)
+    std::size_t different = 0;
+    for (std::size_t i = 0; i < 40; ++i) {
+        holes.push_back(std::make_unique<char[]>(i * 104 + 40));  // NOLINT(*-avoid-c-arrays)
+        const EngineResult again = engine->load(script, Limits{});
+        different += again.fault != first.fault || again.instructions != first.instructions ? 1U : 0U;
+    }
+    CHECK(different == 0);
+}
+
 // #709: with no memory left for the text of an error, two wrong values were joined to the message. The room hides the
 // message in this case, so the function of Lua is asked directly.
 namespace {
