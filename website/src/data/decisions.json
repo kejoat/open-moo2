@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q79",
+			"when": "later",
+			"issue": 287,
+			"title": "Campaigns of other people: the same rule as for mods?",
+			"asked": "2026-12-24",
+			"about": "For mods you decided (Q66): the program does not judge where their pictures and sounds come from; we only host nothing of others. The older plan for campaigns still says that the program compares their pictures and sounds with the player's own copy and refuses files of the original.",
+			"options": [
+				{ "key": "a", "name": "Yes, one rule for both", "means": "The program judges neither mods nor campaigns. The checks for safety stay (size, format, paths), our own campaigns contain nothing of the original, and we host nothing of others." },
+				{ "key": "b", "name": "Campaigns stay stricter", "means": "Exact copies of the original's pictures and sounds are refused in campaigns, but not in mods." }
+			],
+			"recommend": "a",
+			"why": "One rule is easier to understand and to build, and the reasons are the same."
+		},
+		{
 			"id": "Q78",
 			"when": "now",
 			"issue": 532,
