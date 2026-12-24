@@ -272,7 +272,10 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
         [&options, &session, settings, humans, race, custom](const std::string& ruler) -> ui::Transition {
-            const std::size_t banner_count = sim::banner_count(settings.players);
+            // A random number (#705): the eight banners every game has, or the window would tell of more than eight
+            // empires.
+            const std::size_t banner_count =
+                settings.random_players ? sim::kBannerCount : sim::banner_count(settings.players);
             auto banners = ui::load_banner_art(*session.assets, race, custom.has_value(), banner_count);
             if (!banners) {
                 OPENMOO2_LOG_WARN("app", "{}", banners.error());
@@ -383,12 +386,14 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
             sim::NewGameSettings settings = accepted;
             if (empires) {
                 settings.players = empires->players();
-                OPENMOO2_LOG_INFO("app", "new game: {} empires, {} wanted, the galaxy has room for {}",
-                                  settings.players, empires->wanted, empires->most);
+                settings.random_players = empires->random;
+                OPENMOO2_LOG_INFO("app", "new game: {} empires, {} wanted, random {}, the galaxy has room for {}",
+                                  settings.players, empires->wanted, empires->random, empires->most);
             }
             // --empires counts from here on, so that the windows behind this one show as many.
             if (options.empires > 0 && mode != sim::RuleMode::classic) {
                 settings.players = static_cast<std::uint8_t>(options.empires);
+                settings.random_players = false;
             }
             if (humans) {
                 humans->settings = settings;
@@ -425,7 +430,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     sim::NewGameSettings settings = chosen;
     if (options.empires > 0) {
         settings.players = static_cast<std::uint8_t>(options.empires);
+        settings.random_players = false;
     }
+    const std::uint32_t seed = options.seed.value_or(clock_seed());
+    // A random number of empires (Remake, #705): drawn here and told nowhere. From here on the game is like any other.
+    const bool secret = settings.random_players && session.game_mode != save::SidecarMode::classic;
+    if (secret) {
+        const auto least = static_cast<std::uint8_t>(std::max<std::size_t>(sim::kMinPlayers, humans.size()));
+        settings.players = sim::draw_players(seed, least, settings.players);
+    }
+    settings.random_players = false;
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
     if (session.game_mode == save::SidecarMode::classic && settings.players > sim::kMaxPlayersChoice) {
         OPENMOO2_LOG_WARN("app", "new game: refused, Classic plays no game with {} empires", settings.players);
@@ -458,7 +472,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (const std::string error = check_report_data(session); !error.empty()) {
         return Unexpected<std::string>{std::format("new game: {}", error)};
     }
-    const std::uint32_t seed = options.seed.value_or(clock_seed());
     // The computer players' races come from the start-up stream like the original's (docs/re/new-game-sim.md); a
     // custom race replaces the pick bytes of the human's race slot.
     std::vector<sim::PickBlock> picks = data->picks;
@@ -485,6 +498,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
         OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), settings.players,
                           settings.galaxy_size);
+        if (secret) {
+            return Unexpected<std::string>{refuse_new_game(
+                session, "No galaxy with room for the empires was found. Please choose a larger galaxy or more stars.",
+                "Es wurde keine Galaxie gefunden, in der die Reiche Platz haben. Bitte wähle eine größere Galaxie oder "
+                "mehr Sterne.")};
+        }
         return Unexpected<std::string>{refuse_new_game(
             session,
             std::format("No galaxy with room for {} empires was found. Please choose a larger galaxy, more stars or "

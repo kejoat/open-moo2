@@ -24,6 +24,10 @@ inline constexpr std::size_t kNumberPictures = 7;  // 2 to 8 players
 [[nodiscard]] render::Sprite make_player_number(
     std::span<const std::shared_ptr<const render::Sprite>, kNumberPictures> pictures, int players,
     const formats::Vga6Palette& palette);
+// A question mark of the same stone for a random number (#705): the arch of the two and a dot.
+[[nodiscard]] render::Sprite make_random_number(
+    std::span<const std::shared_ptr<const render::Sprite>, kNumberPictures> pictures,
+    const formats::Vga6Palette& palette);
 
 // ---- the window of the banners ------------------------------------------------------------------------------------
 

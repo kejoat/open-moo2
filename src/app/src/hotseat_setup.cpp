@@ -50,7 +50,13 @@ ui::Transition ask_begin(const Options& options, Session& session, const std::sh
     const int computers = humans->settings.players - count;
     OPENMOO2_LOG_TRACE("app", "hot seat: begin with {} humans, {} computers", count, computers);
     std::string text = h_text(session, kHOnlyOneHuman);
-    if (count > 1) {
+    if (count > 1 && humans->settings.random_players) {  // #705: the question must not tell how many there are
+        text = render::utf8_to_font_text(
+            session.language == Language::german
+                ? std::format("Das Spiel mit {} Personen und einer zufälligen Anzahl von Computerspielern beginnen?",
+                              count)
+                : std::format("Start the game with {} people and a random number of computer players?", count));
+    } else if (count > 1) {
         const std::string many = h_text(session, kHPlayersMany);
         const std::string rest = computers == 1 ? h_text(session, kHComputerOne) : many;
         text = format_game_text(h_text(session, kHStart),
@@ -158,7 +164,11 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
     if (humans->chosen.empty()) {
         return back_to_multiplayer_setup(options, session);
     }
-    if (humans->chosen.size() >= humans->settings.players) {
+    // With a random number (#705) `players` is the most; there are eight banners to choose from.
+    const std::size_t seats = humans->settings.random_players
+                                  ? std::min<std::size_t>(humans->settings.players, sim::kBannerCount)
+                                  : humans->settings.players;
+    if (humans->chosen.size() >= seats) {
         return open_map_or_seats(options, session, *humans);
     }
     auto art = ui::load_hotseat_setup_art(*session.assets);
@@ -179,7 +189,8 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
                            default:
                                return back_to_multiplayer_setup(options, session);
                        }
-                   }))
+                   },
+                   humans->settings.random_players))
         .fading(true, true);
 }
 

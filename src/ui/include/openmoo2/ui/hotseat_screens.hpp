@@ -150,7 +150,9 @@ struct HotseatSetupArt {
 class HotseatSetupScreen final : public Screen {
 public:
     using Action = std::function<Transition(HotseatButton)>;
-    HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players, Action action);
+    // `random` (#705): a "?" stands for the computer players instead of their numbers.
+    HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players, Action action,
+                       bool random = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "hotseat-setup"; }
     Transition handle(const InputEvent& event) override;
     void draw(Surface& surface) override;
@@ -162,6 +164,7 @@ private:
     std::shared_ptr<const HotseatSetupArt> art_;
     int humans_;
     int players_;
+    bool random_;
     Action action_;
     std::optional<std::size_t> pressed_{};
     FrameSides sides_;

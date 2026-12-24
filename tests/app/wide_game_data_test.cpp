@@ -457,7 +457,7 @@ TEST_CASE("wide game: 13 empires play from the windows of a new game, Classic en
             g->click({168, 300});
         }
         CHECK(most == way.shown);
-        while (options->state().settings.players != most) {
+        while (options->state().settings.random_players || options->state().settings.players != most) {
             g->click({168, 300});
         }
         CHECK(options->state().note.empty() == !way.notice);
@@ -478,6 +478,32 @@ TEST_CASE("wide game: 13 empires play from the windows of a new game, Classic en
         CHECK(int{g->session.save->player_count} == most);
         CHECK(living(*g->session.save) == most);
         CHECK(save::is_wide(*g->session.save) == (most > 8));
+    }
+    // The random number (#705) on the same way: the banners are the eight of every game, the save has the drawn number.
+    for (const std::uint32_t seed : {705U, 706U, 707U}) {
+        INFO("random, seed " << seed);
+        auto g = at_menu(data, rules, folder, kModern);
+        g->options.seed = seed;
+        auto window = app::open_new_game_options(g->options, g->session);
+        REQUIRE(window);
+        const auto* options = dynamic_cast<const ui::NewGameOptionsScreen*>(window->get());
+        REQUIRE(options != nullptr);
+        g->stack.push(std::move(*window));
+        for (int n = 0; n < 12 && !options->state().settings.random_players; ++n) {
+            g->click({168, 300});
+        }
+        REQUIRE(options->state().settings.random_players);
+        const render::Point banner = ui::banner_at_place(0, sim::kBannerCount);
+        for (const render::Point at :
+             {render::Point{480, 403}, {530, 451}, {410, 351}, {322, 238}, {banner.x + 20, banner.y + 20}}) {
+            g->click(at);
+            for (int n = 0; n < 60; ++n) {
+                g->stack.tick();
+            }
+        }
+        INFO("at the end: " << g->shown());
+        REQUIRE(g->session.save);
+        CHECK(int{g->session.save->player_count} == int{sim::draw_players(seed, 2, 13)});
     }
     fs::remove_all(folder);
 }
@@ -607,6 +633,44 @@ TEST_CASE("wide game: 13 empires play only in the Remake, and only where they ha
             CHECK_FALSE(g->session.save);
         }
     }
+    fs::remove_all(folder);
+}
+
+// The game with a random number is, byte for byte, the game of the same seed with that number chosen by hand: the draw
+// takes nothing from the game's random numbers. And no text on the way tells the number.
+TEST_CASE("new game: a random number of empires is a game like any other (#705)", "[app][wide-game][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-random");
+    fs::create_directories(folder);
+    const auto play = [&](std::uint32_t seed, bool random, std::uint8_t players, save::SidecarMode mode) {
+        auto g = at_menu(data, rules, folder, mode);
+        g->options.seed = seed;
+        sim::NewGameSettings s;
+        s.players = players;
+        s.random_players = random;
+        const auto map = app::start_new_game(g->options, g->session, s, app::NewGameChoices{0, "RULER", 0, {}});
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        return *g->session.save;
+    };
+    std::set<int> numbers;
+    for (std::uint32_t seed = 705; seed < 717; ++seed) {
+        CAPTURE(seed);
+        const save::SaveFile drawn = play(seed, true, 13, kModern);
+        const auto players = static_cast<std::uint8_t>(drawn.player_count);
+        CHECK(players == sim::draw_players(seed, 2, 13));
+        CHECK((app::replay_image(drawn) == app::replay_image(play(seed, false, players, kModern))));
+        numbers.insert(players);
+    }
+    CHECK(numbers.size() > 4);
+    // Classic knows no random number: the setting is ignored there.
+    CHECK(play(705, true, 5, save::SidecarMode::classic).player_count == 5);
     fs::remove_all(folder);
 }
 

@@ -202,6 +202,37 @@ Pixels empty_landscape(const Pixels& eight) {
     return out;
 }
 
+// The question mark: the two without its foot, cut where the stroke leans back, and below the cut a dot of its stone.
+Pixels stone_question(const Pixels& two) {
+    constexpr std::int32_t kCut = 38, kDotTop = 44, kDotSize = 9, kDotFrom = 20;
+    Pixels out(kSquare);
+    std::int32_t first = kSide;
+    std::int32_t last = -1;
+    for (std::int32_t y = 0; y <= kCut; ++y) {
+        for (std::int32_t x = 0; x < kSide; ++x) {
+            out.put({x, y}, two.at({x, y}));
+            if (y == kCut && two.at({x, y})) {
+                first = std::min(first, x);
+                last = std::max(last, x);
+            }
+        }
+    }
+    const std::int32_t left = (first + last + 1 - kDotSize) / 2;
+    for (std::int32_t y = 0; y < kDotSize; ++y) {
+        std::int32_t edge = kSide - 1;  // the stroke leans: each row from its own right edge
+        while (edge > kDotSize && !two.at({edge, kDotFrom + y})) {
+            --edge;
+        }
+        for (std::int32_t x = 0; x < kDotSize; ++x) {
+            const bool corner = (x == 0 || x == kDotSize - 1) && (y == 0 || y == kDotSize - 1);
+            if (!corner) {
+                out.put({left + x, kDotTop + y}, two.at({edge - kDotSize + 1 + x, kDotFrom + y}));
+            }
+        }
+    }
+    return out;
+}
+
 // First and last column of a digit.
 std::pair<std::int32_t, std::int32_t> columns_of(const Pixels& digit) {
     std::int32_t first = kSide;
@@ -217,7 +248,48 @@ std::pair<std::int32_t, std::int32_t> columns_of(const Pixels& digit) {
     return {first, last};
 }
 
+// Digits side by side in the middle of the landscape of the eight, each with its shaded side at the left.
+Pixels in_landscape(std::span<const Pixels> digits, const render::Sprite& eight, const formats::Vga6Palette& palette) {
+    constexpr std::int32_t kShade = 2, kGap = 2;
+    std::int32_t width = kGap * static_cast<std::int32_t>(digits.size() - 1);
+    for (const Pixels& digit : digits) {
+        const auto [first, last] = columns_of(digit);
+        width += last - first + 1 + kShade;
+    }
+    const std::array<std::uint8_t, 2> shade{render::closest_colour(palette, 8, 8, 9),
+                                            render::closest_colour(palette, 5, 5, 6)};
+    Pixels out = empty_landscape(Pixels(eight));
+    std::int32_t left = (kSide - width) / 2 + kShade;
+    for (const Pixels& digit : digits) {
+        const auto [first, last] = columns_of(digit);
+        for (std::int32_t y = 0; y < kSide; ++y) {
+            for (std::int32_t x = first; x <= last; ++x) {
+                if (const auto value = digit.at({x, y})) {
+                    out.put({left + x - first, y}, value);
+                    continue;
+                }
+            }
+            for (std::int32_t x = first - kShade; x <= last; ++x) {  // beside the stone, also in its holes
+                for (std::int32_t d = 1; d <= kShade && !digit.at({x, y}); ++d) {
+                    if (digit.at({x + d, y})) {
+                        out.put({left + x - first, y}, shade.at(static_cast<std::size_t>(d - 1)));
+                        break;
+                    }
+                }
+            }
+        }
+        left += last - first + 1 + kShade + kGap;
+    }
+    return out;
+}
+
 }  // namespace
+
+render::Sprite make_random_number(std::span<const std::shared_ptr<const render::Sprite>, kNumberPictures> pictures,
+                                  const formats::Vga6Palette& palette) {
+    const std::array<Pixels, 1> mark{stone_question(stone_of(Pixels(*pictures[0]), palette))};
+    return in_landscape(mark, *pictures[kNumberPictures - 1], palette).sprite();
+}
 
 render::Sprite make_player_number(std::span<const std::shared_ptr<const render::Sprite>, kNumberPictures> pictures,
                                   int players, const formats::Vga6Palette& palette) {
@@ -241,39 +313,8 @@ render::Sprite make_player_number(std::span<const std::shared_ptr<const render::
         digits.push_back(stone(players / 10));
     }
     digits.push_back(stone(players % 10));
-    // Side by side in the middle, each with its shaded side at the left.
-    constexpr std::int32_t kShade = 2, kGap = 2;
-    std::int32_t width = kGap * static_cast<std::int32_t>(digits.size() - 1);
-    for (const Pixels& digit : digits) {
-        const auto [first, last] = columns_of(digit);
-        width += last - first + 1 + kShade;
-    }
-    const std::array<std::uint8_t, 2> shade{render::closest_colour(palette, 8, 8, 9),
-                                            render::closest_colour(palette, 5, 5, 6)};
-    Pixels out = empty_landscape(Pixels(*pictures[kNumberPictures - 1]));
-    std::int32_t left = (kSide - width) / 2 + kShade;
-    for (const Pixels& digit : digits) {
-        const auto [first, last] = columns_of(digit);
-        for (std::int32_t y = 0; y < kSide; ++y) {
-            for (std::int32_t x = first; x <= last; ++x) {
-                if (const auto value = digit.at({x, y})) {
-                    out.put({left + x - first, y}, value);
-                    continue;
-                }
-            }
-            for (std::int32_t x = first - kShade; x <= last; ++x) {  // beside the stone, also in its holes
-                for (std::int32_t d = 1; d <= kShade && !digit.at({x, y}); ++d) {
-                    if (digit.at({x + d, y})) {
-                        out.put({left + x - first, y}, shade.at(static_cast<std::size_t>(d - 1)));
-                        break;
-                    }
-                }
-            }
-        }
-        left += last - first + 1 + kShade + kGap;
-    }
     OPENMOO2_LOG_TRACE("ui", "picture for {} players put together", players);
-    return out.sprite();
+    return in_landscape(digits, *pictures[kNumberPictures - 1], palette).sprite();
 }
 
 // ---- the window of the banners ------------------------------------------------------------------------------------

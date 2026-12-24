@@ -5,6 +5,7 @@
 #include "openmoo2/sim/new_game.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <set>
 
@@ -156,6 +157,7 @@ TEST_CASE("new game: the number of empires follows the room of the galaxy (#647)
     CHECK_FALSE(room.full());
     room.step(-100);
     CHECK(room.players() == 2);
+    CHECK_FALSE(room.random);
     // The click goes round at the end that fits.
     sim::NewGameSettings s;
     std::vector<int> seen;
@@ -165,4 +167,56 @@ TEST_CASE("new game: the number of empires follows the room of the galaxy (#647)
     }
     CHECK(seen == std::vector<int>{6, 7, 8, 9, 10, 11, 12, 13, 2, 3});
     CHECK(sim::option_value_count(OptionKind::players, 13) == 12);
+}
+
+TEST_CASE("new game: a random number of empires stands between the last number and the first (#705)",
+          "[sim][newgame]") {
+    sim::EmpireRoom room;
+    CHECK_FALSE(room.random);  // not the default
+    CHECK_FALSE(sim::NewGameSettings{}.random_players);
+    room.fit(1, sim::GalaxyOptions{});
+    room.wanted = 12;
+    room.cycle();
+    CHECK(room.players() == 13);
+    room.cycle();
+    CHECK(room.random);
+    CHECK(room.players() == 13);  // as many as it can be
+    CHECK_FALSE(room.full());
+    room.fit(0, sim::GalaxyOptions{});
+    CHECK(room.players() == 8);
+    CHECK_FALSE(room.lowered());
+    room.step(-1);
+    CHECK(room.random);
+    room.cycle();
+    CHECK_FALSE(room.random);
+    CHECK(room.players() == 2);
+    room.step(-1);
+    CHECK(room.random);
+    room.step(1);
+    CHECK_FALSE(room.random);
+    CHECK(room.players() == 2);
+}
+
+TEST_CASE("new game: every number of empires that has room is drawn about as often (#705)", "[sim][newgame]") {
+    for (const auto& [least, most] : {std::pair{2, 13}, {2, 8}, {5, 8}}) {
+        CAPTURE(least, most);
+        const int numbers = most - least + 1;
+        constexpr int kEach = 1000;
+        std::array<int, 14> seen{};
+        for (int k = 0; k < kEach * numbers; ++k) {  // seeds that follow each other, as a clock gives them
+            const auto seed = 0x70500000U + static_cast<std::uint32_t>(k);
+            const int players =
+                sim::draw_players(seed, static_cast<std::uint8_t>(least), static_cast<std::uint8_t>(most));
+            REQUIRE(players >= least);
+            REQUIRE(players <= most);
+            ++seen.at(static_cast<std::size_t>(players));
+        }
+        for (int n = least; n <= most; ++n) {
+            CAPTURE(n);
+            CHECK(seen.at(static_cast<std::size_t>(n)) > kEach * 8 / 10);
+            CHECK(seen.at(static_cast<std::size_t>(n)) < kEach * 12 / 10);
+        }
+    }
+    CHECK(sim::draw_players(1, 8, 8) == 8);
+    CHECK(sim::draw_players(77, 2, 13) == sim::draw_players(77, 2, 13));
 }

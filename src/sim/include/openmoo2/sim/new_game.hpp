@@ -32,6 +32,9 @@ inline constexpr std::uint8_t kMostPlayers = static_cast<std::uint8_t>(kMostEmpi
 [[nodiscard]] constexpr std::uint8_t banner_count(std::uint8_t players) noexcept {
     return players > kMaxPlayersChoice ? kMostPlayers : kBannerCount;
 }
+// A random number of empires (#705) between `least` and `most`, both possible, each as likely. It comes from the seed
+// of the game, but from a stream of its own: the game is the one of this seed with that number chosen by hand.
+[[nodiscard]] std::uint8_t draw_players(std::uint32_t seed, std::uint8_t least, std::uint8_t most) noexcept;
 
 // The five choices of the options screen that cycle on a left click, plus the three switches.
 enum class OptionKind : std::uint8_t { difficulty, galaxy_size, galaxy_age, players, tech_level };
@@ -63,6 +66,8 @@ struct NewGameSettings {
     // whose author knows its stars is the same on every level; the game itself is played on `difficulty`.
     std::optional<std::uint8_t> drawn_for{};
     [[nodiscard]] std::uint8_t drawn_difficulty() const noexcept { return drawn_for.value_or(difficulty); }
+    // Remake (#705): the number is drawn when the game starts and told nowhere; until then `players` is the most.
+    bool random_players = false;
 
     bool operator==(const NewGameSettings&) const = default;
 };
@@ -79,16 +84,20 @@ void cycle_option(NewGameSettings& settings, OptionKind kind, std::uint8_t most_
 struct EmpireRoom {
     std::uint8_t wanted = 5;                // 2..kMostPlayers
     std::uint8_t most = kMaxPlayersChoice;  // of the galaxy, most_empires()
+    bool random = false;                    // the number is drawn when the game starts (#705)
 
-    [[nodiscard]] std::uint8_t players() const noexcept { return wanted < most ? wanted : most; }
+    // The number of empires; a random one can be as many as this.
+    [[nodiscard]] std::uint8_t players() const noexcept { return !random && wanted < most ? wanted : most; }
     // Fewer than asked for, because the galaxy has no more room.
-    [[nodiscard]] bool lowered() const noexcept { return wanted > most; }
+    [[nodiscard]] bool lowered() const noexcept { return !random && wanted > most; }
     // The last number this galaxy allows, though the game knows larger ones.
-    [[nodiscard]] bool full() const noexcept { return most < kMostPlayers && wanted >= most; }
+    [[nodiscard]] bool full() const noexcept { return !random && most < kMostPlayers && wanted >= most; }
     // Another galaxy: its size and the generator's settings.
     void fit(std::uint8_t galaxy_size, const GalaxyOptions& options) noexcept;
-    // `by` empires more or fewer than now, never past the ends.
+    // `by` empires more or fewer than now, never past the ends; one step below the fewest is the random number.
     void step(int by) noexcept;
+    // A click: one more, after the last the random number, then the fewest.
+    void cycle() noexcept;
     bool operator==(const EmpireRoom&) const = default;
 };
 

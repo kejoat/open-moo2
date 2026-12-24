@@ -234,6 +234,7 @@ struct NewGameOptionsArt {
     std::array<std::shared_ptr<const render::Sprite>, 22> pictures{};
     // 9 to 13 players, made from the pictures of the others (ui/more_empires_art.hpp)
     std::array<std::shared_ptr<const render::Sprite>, sim::kMostPlayers - sim::kMaxPlayersChoice> more_players{};
+    std::shared_ptr<const render::Sprite> random_players{};             // a question mark of the same stone (#705)
     std::array<std::optional<formats::PalettePart>, 3> age_palettes{};  // the ages' pictures carry colours 128..255
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 3> switches{};  // NEWGAME.LBX 23..25, off / on
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 2>

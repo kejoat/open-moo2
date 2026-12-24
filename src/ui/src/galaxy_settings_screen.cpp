@@ -124,10 +124,10 @@ void GalaxySettingsScreen::fit_empires() {
 void GalaxySettingsScreen::step_empires(int by) {
     if (by != 0) {
         room_->step(by);
-        OPENMOO2_LOG_DEBUG("ui", "galaxy settings: {} empires", room_->players());
+        OPENMOO2_LOG_DEBUG("ui", "galaxy settings: {} empires, random {}", room_->players(), room_->random);
     }
-    buttons_.enable(3, room_->players() > sim::kMinPlayers);
-    buttons_.enable(4, room_->players() < room_->most);
+    buttons_.enable(3, !room_->random);
+    buttons_.enable(4, room_->random || room_->players() < room_->most);
 }
 
 // Back to the original's values.
@@ -293,7 +293,7 @@ void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
         }
     }
     painter.text(rules_option_look(art.palette, true, false), {galaxy_arrow_rect(1).x - kNumberWidth / 2, y},
-                 std::format("{}", room_->players()), TextPlace::centre);
+                 empire_number(*room_), TextPlace::centre);
     const render::Rect last = galaxy_arrow_rect(1);
     painter.text(rules_option_look(art.palette, false, false), {last.x + last.w + 12, y},
                  empire_room_words(*room_, language_));

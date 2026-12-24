@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 
 using namespace openmoo2;
@@ -175,6 +176,29 @@ TEST_CASE("galaxy settings screen: the number of empires and its end (#647)", "[
     CHECK(row.y >= ui::galaxy_row_rect(sim::galaxy_settings().size() - 1).y + row.h);
     CHECK(row.y + row.h < 343);
     CHECK(ui::galaxy_arrow_rect(0).x + ui::galaxy_arrow_rect(0).w < ui::galaxy_arrow_rect(1).x);
+}
+
+TEST_CASE("galaxy settings screen: a random number of empires below the fewest (#705)", "[ui][rules]") {
+    Fixture f;
+    sim::EmpireRoom kept;
+    sim::EmpireRoom wish;
+    wish.wanted = 3;
+    f.screen.offer_empires(wish, 1, [&](const sim::EmpireRoom& room) { kept = room; });
+    const auto press = [&](std::size_t arrow) {
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow)));
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow), ui::InputEvent::Type::mouse_up));
+    };
+    press(0);
+    CHECK(ui::empire_number(*f.screen.empires()) == "2");
+    press(0);
+    CHECK(ui::empire_number(*f.screen.empires()) == "?");
+    press(0);  // no arrow at this end
+    CHECK(f.screen.empires()->random);
+    press(1);
+    CHECK(ui::empire_number(*f.screen.empires()) == "2");
+    press(0);
+    f.press(2);
+    CHECK(kept.random);
 }
 
 TEST_CASE("rules screen: every change of the galaxy moves the number of empires (#647)", "[ui][rules]") {
