@@ -362,7 +362,8 @@ TEST_CASE("app: Remake mode refuses an original-format save of another size with
     CHECK((loaded || loaded.error().find("community 1.50") == std::string::npos));
 }
 
-TEST_CASE("app: a damaged game is refused with a sentence and the running game stays (#689, #714)", "[app][sidecar]") {
+TEST_CASE("app: a damaged game is refused with a sentence and the running game stays (#689, #714, #991)",
+          "[app][sidecar]") {
     const Fixture f = make_fixture("openmoo2-app-broken-link");
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         app::Session session = session_with_rules(mode);
@@ -383,6 +384,21 @@ TEST_CASE("app: a damaged game is refused with a sentence and the running game s
         const auto german = app::open_galaxy_map(load, session);
         REQUIRE_FALSE(german);
         CHECK(german.error().find("Planet 2 verweist auf Stern 250") != std::string::npos);
+        CHECK(session.save == running);
+        // A number that counts more than its list holds: the record, the number and the limit.
+        damaged = f.save;
+        damaged.header.colony_slot_high_water = 4;
+        damaged.colonies[3].owner = 0;
+        damaged.colonies[3].planet = 0;
+        damaged.colonies[3].population = 99;
+        REQUIRE(app::write_game_save(session, damaged, load.load).empty());
+        const auto crowded = app::open_galaxy_map(load, session);
+        REQUIRE_FALSE(crowded);
+        CHECK(crowded.error().find("Kolonie 3 hat 99 Kolonisten, möglich sind höchstens 42") != std::string::npos);
+        session.language = Language::english;
+        const auto too_many = app::open_galaxy_map(load, session);
+        REQUIRE_FALSE(too_many);
+        CHECK(too_many.error().find("colony 3 has 99 colonists, the most possible is 42") != std::string::npos);
         CHECK(session.save == running);
     }
 }

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Finds a number in a save that leads out of the table it stands for (links.hpp). Measured on 30,155 saves of the
-// original and of this program: records in use never have one; the free ones and the exceptions named below do.
+// Finds a number in a save that leads out of the table it stands for or counts more than its list holds (links.hpp).
+// Measured on 30,155 saves (links between records) and 6,953 (all others) of the original and of this program: records
+// in use never have one; the free ones and the exceptions named below do.
 #include "openmoo2/save/links.hpp"
 
 #include <algorithm>
+#include <span>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -14,11 +18,164 @@ namespace {
 constexpr std::uint16_t kNone = 0xFFFF;
 constexpr int kLastModeWithStar = 2;  // ships: 0 at the star, 1 on the way (500 + star), 2 ordered (1000 + star)
 constexpr int kModeStep = 500;
+constexpr int kColonists = 42, kTravellers = 25;  // places for colonists: in a colony, on their way for an empire
+constexpr int kBuildings = 49, kLeaders = 67;
+constexpr int kFirstShipCode = -100;  // a build list names ship slot n as -100 - n
+constexpr std::size_t kOriginalPlanets = 360;
+// Offsets in the records (docs/re/formats/save.md).
+constexpr std::size_t kColonyPeople = 0x0C, kColonyBuildList = 0x115, kBuildListEntries = 7;
+constexpr std::size_t kStarWormhole = 0x29, kStarLeaders = 0x42, kStarRallies = 0x54;
+constexpr std::size_t kLeaderSize = 0x3B, kLeaderIsColonial = 0x23, kLeaderPost = 0x35, kLeaderStatus = 0x39,
+                      kLeaderEmpire = 0x3A;
+constexpr std::size_t kPlayerHome = 0x29, kPlayerTravellers = 0x40, kPlayerAiStar = 0x59E, kPlayerOffer = 0x5A1;
+constexpr std::size_t kShipLeader = 0x74;
+
+// Little-endian numbers of a record; bytes outside it read as 0.
+template <class Raw>
+int s16_at(const Raw& raw, std::size_t at) {
+    return at + 1 < raw.size() ? static_cast<std::int16_t>(raw[at] | (raw[at + 1] << 8)) : 0;
+}
+template <class Raw>
+std::uint32_t u32_at(const Raw& raw, std::size_t at) {
+    return static_cast<std::uint16_t>(s16_at(raw, at)) |
+           (static_cast<std::uint32_t>(static_cast<std::uint16_t>(s16_at(raw, at + 2))) << 16U);
+}
 
 std::optional<BrokenLink> found(const BrokenLink& link) {
-    OPENMOO2_LOG_DEBUG("save", "broken link: record {} of kind {} names {} of kind {}, there are {}", link.record,
-                       static_cast<int>(link.kind), link.number, static_cast<int>(link.names), link.count);
+    OPENMOO2_LOG_DEBUG("save", "impossible number: record {} of kind {} {} {} of kind {}, there are {}", link.record,
+                       static_cast<int>(link.kind), link.holds ? "holds" : "names", link.number,
+                       static_cast<int>(link.names), link.count);
     return link;
+}
+
+// Whether `number` names one of `count` records or, as -1 or 255 (a byte), none.
+bool names_one(int number, std::size_t count) {
+    return number == -1 || (number >= 0 && static_cast<std::size_t>(number) < count);
+}
+int byte_link(std::uint8_t value) {
+    return value == 0xFF ? -1 : value;
+}
+
+// The people of a colony: how many, and of which kind each is.
+std::optional<BrokenLink> broken_people(const Colony& record, std::size_t c, const sim::EmpireLayout& layout) {
+    using enum RecordKind;
+    if (record.population > kColonists) {
+        return found({.kind = colony,
+                      .record = c,
+                      .names = colonist,
+                      .number = record.population,
+                      .count = kColonists,
+                      .holds = true});
+    }
+    for (std::size_t k = 0; k < record.population; ++k) {
+        const int kind = sim::EmpireLayout::kind_of(u32_at(record.raw, kColonyPeople + 4 * k));
+        if (kind >= layout.people_kinds()) {
+            return found({.kind = colony,
+                          .record = c,
+                          .names = people_kind,
+                          .number = kind,
+                          .count = static_cast<std::size_t>(layout.people_kinds())});
+        }
+    }
+    return std::nullopt;
+}
+
+// The build list of a colony: buildings from 0 on, ship slots from -100 down, between them the original's own codes.
+std::optional<BrokenLink> broken_build_list(const Colony& record, std::size_t c, std::size_t ships) {
+    using enum RecordKind;
+    for (std::size_t k = 0; k < kBuildListEntries; ++k) {
+        const int code = s16_at(record.raw, kColonyBuildList + 2 * k);
+        if (code >= kBuildings) {
+            return found({.kind = colony, .record = c, .names = building, .number = code, .count = kBuildings});
+        }
+        if (code <= kFirstShipCode && !names_one(kFirstShipCode - code, ships)) {
+            return found({.kind = colony, .record = c, .names = ship, .number = kFirstShipCode - code, .count = ships});
+        }
+    }
+    return std::nullopt;
+}
+
+// What a star names beside its planets: the other end of its wormhole, and for each empire the leader who governs here
+// and the star its new ships fly to.
+std::optional<BrokenLink> broken_star(const SaveFile& save, std::size_t s, std::size_t stars) {
+    using enum RecordKind;
+    const Star& record = save.stars[s];
+    const int partner = byte_link(record.raw[kStarWormhole]);
+    if (!names_one(partner, stars)) {
+        return found({.kind = star, .record = s, .names = star, .number = partner, .count = stars});
+    }
+    for (std::size_t e = 0; e < save.player_count; ++e) {
+        const int governor = byte_link(sim::empire_u8(record.raw, kStarLeaders, e));
+        if (!names_one(governor, kLeaders)) {
+            return found({.kind = star, .record = s, .names = leader, .number = governor, .count = kLeaders});
+        }
+        const int rally = static_cast<std::int16_t>(sim::empire_u16(record.raw, kStarRallies, e));
+        if (!names_one(rally, stars)) {
+            return found({.kind = star, .record = s, .names = star, .number = rally, .count = stars});
+        }
+    }
+    return std::nullopt;
+}
+
+// The leaders in an empire's service or offered to one: the empire, and the ship or the star of their post.
+std::optional<BrokenLink> broken_leader(const SaveFile& save, std::size_t stars) {
+    using enum RecordKind;
+    for (std::size_t l = 0; (l + 1) * kLeaderSize <= save.star_gap.size() && l < kLeaders; ++l) {
+        const std::span record = std::span{save.star_gap}.subspan(l * kLeaderSize, kLeaderSize);
+        // 0 at the post, 1 on the way there, 4 offered; the others are free, gone or dead, their numbers are rests.
+        if (const int status = record[kLeaderStatus]; status != 0 && status != 1 && status != 4) {
+            continue;
+        }
+        if (record[kLeaderEmpire] >= save.player_count) {
+            return found({.kind = leader,
+                          .record = l,
+                          .names = empire,
+                          .number = record[kLeaderEmpire],
+                          .count = save.player_count});
+        }
+        const bool colonial = record[kLeaderIsColonial] != 0;
+        const std::size_t posts = colonial ? stars : save.ships.size();
+        if (const int post = s16_at(record, kLeaderPost); !names_one(post, posts)) {
+            return found(
+                {.kind = leader, .record = l, .names = colonial ? star : ship, .number = post, .count = posts});
+        }
+    }
+    return std::nullopt;
+}
+
+// What an empire names: its home planet, the star its computer player gathers at, the leader offered to it; and its
+// list of colonists under way with their planets.
+std::optional<BrokenLink> broken_empire(const SaveFile& save, std::size_t e, std::size_t stars, std::size_t planets) {
+    using enum RecordKind;
+    const auto& raw = save.players[e].raw;
+    if (const int home = s16_at(raw, kPlayerHome); !names_one(home, planets)) {
+        return found({.kind = empire, .record = e, .names = planet, .number = home, .count = planets});
+    }
+    if (const int target = byte_link(raw[kPlayerAiStar]); !names_one(target, stars)) {
+        return found({.kind = empire, .record = e, .names = star, .number = target, .count = stars});
+    }
+    if (const int offer = byte_link(raw[kPlayerOffer]); !names_one(offer, kLeaders)) {
+        return found({.kind = empire, .record = e, .names = leader, .number = offer, .count = kLeaders});
+    }
+    const int under_way = s16_at(raw, kPlayerTravellers);
+    if (under_way < 0 || under_way > kTravellers) {
+        return found({.kind = empire,
+                      .record = e,
+                      .names = traveller,
+                      .number = under_way,
+                      .count = kTravellers,
+                      .holds = true});
+    }
+    for (int k = 0; k < under_way; ++k) {
+        // The planet's number: a byte, in a larger galaxy with three more bits (sim/src/pop_words.hpp).
+        const std::uint32_t word = u32_at(raw, kPlayerTravellers + 2 + 4 * static_cast<std::size_t>(k));
+        const std::uint32_t high = save.planets.size() > kOriginalPlanets ? (word >> 26U) & 7U : 0U;
+        const auto to = static_cast<int>(((word >> 8U) & 0xFFU) | (high << 8U));
+        if (!names_one(to, planets)) {
+            return found({.kind = empire, .record = e, .names = planet, .number = to, .count = planets});
+        }
+    }
+    return std::nullopt;
 }
 
 }  // namespace
@@ -28,11 +185,15 @@ std::optional<BrokenLink> broken_link(const SaveFile& save) {
     const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
     const std::size_t planets = std::min<std::size_t>(save.planet_count, save.planets.size());
     const std::size_t colonies = std::min<std::size_t>(save.header.colony_slot_high_water, save.colonies.size());
+    const sim::EmpireLayout& layout = sim::layout_for_slots(save.players.size());
     for (std::size_t s = 0; s < stars; ++s) {
         for (const std::uint16_t p : save.stars[s].orbit) {
             if (p != kNone && p >= planets) {
                 return found({.kind = star, .record = s, .names = planet, .number = p, .count = planets});
             }
+        }
+        if (auto broken = broken_star(save, s, stars)) {
+            return broken;
         }
     }
     for (std::size_t p = 0; p < planets; ++p) {
@@ -58,9 +219,33 @@ std::optional<BrokenLink> broken_link(const SaveFile& save) {
         if (record.planet >= planets) {
             return found({.kind = colony, .record = c, .names = planet, .number = record.planet, .count = planets});
         }
+        if (auto broken = broken_people(record, c, layout)) {
+            return broken;
+        }
+        if (auto broken = broken_build_list(record, c, save.ships.size())) {
+            return broken;
+        }
+    }
+    if (auto broken = broken_leader(save, stars)) {
+        return broken;
+    }
+    for (std::size_t e = 0; e < save.player_count && e < save.players.size(); ++e) {
+        if (auto broken = broken_empire(save, e, stars, planets)) {
+            return broken;
+        }
     }
     for (std::size_t k = 0; k < save.ships.size() && k < save.ship_count; ++k) {
         const Ship& record = save.ships[k];
+        if (record.used()) {
+            // An empire that is not in the game may still stand there; a code that is no side at all may not.
+            if (layout.side_index(record.owner) < 0) {
+                return found(
+                    {.kind = ship, .record = k, .names = empire, .number = record.owner, .count = save.player_count});
+            }
+            if (const int officer = s16_at(record.raw, kShipLeader); !names_one(officer, kLeaders)) {
+                return found({.kind = ship, .record = k, .names = leader, .number = officer, .count = kLeaders});
+            }
+        }
         if (record.mode > kLastModeWithStar) {
             continue;  // free, in a build list or lost: the number is a rest
         }

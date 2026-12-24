@@ -455,12 +455,27 @@ std::string newer_save_text(const Session& session, const fs::path& file) {
 
 std::string broken_link_text(const Session& session, const fs::path& file, const save::BrokenLink& link) {
     const bool de = session.language == Language::german;
-    constexpr std::array<std::string_view, 5> kEnglish{"star", "planet", "colony", "ship", "empire"};
-    constexpr std::array<std::string_view, 5> kGerman{"Stern", "Planet", "Kolonie", "Schiff", "Reich"};
+    // By RecordKind; the last ones also as "N of them".
+    constexpr std::array<std::string_view, 10> kEnglish{
+        "star",   "planet",    "colony",         "ship",     "empire",
+        "leader", "colonists", "kind of people", "building", "colonists on their way"};
+    constexpr std::array<std::string_view, 10> kGerman{
+        "Stern",    "Planet",     "Kolonie",         "Schiff",  "Reich",
+        "Anführer", "Kolonisten", "Bevölkerungsart", "Gebäude", "Kolonisten unterwegs"};
     const auto word = [&](save::RecordKind kind) {
         return (de ? kGerman : kEnglish).at(static_cast<std::size_t>(kind));
     };
     const std::string name = content::to_utf8(file.filename());
+    if (link.holds) {
+        return de ? std::format(
+                        "{} ist beschädigt und lässt sich nicht laden: {} {} hat {} {}, möglich sind höchstens {}. "
+                        "Nimm einen anderen Spielstand.",
+                        name, word(link.kind), link.record, link.number, word(link.names), link.count)
+                  : std::format(
+                        "{} is damaged and cannot be loaded: {} {} has {} {}, the most possible is {}. Use another "
+                        "save.",
+                        name, word(link.kind), link.record, link.number, word(link.names), link.count);
+    }
     return de ? std::format(
                     "{} ist beschädigt und lässt sich nicht laden: {} {} verweist auf {} {}, und das gibt es in diesem "
                     "Spiel nicht. Nimm einen anderen Spielstand.",
