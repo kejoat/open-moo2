@@ -10,8 +10,10 @@ Code: `src/ui/pointer.*`, `ui::Screen::pointer_cursor`, app main loop. Format of
 - **The game never uses the DOS mouse driver's own cursor.** It reads the mouse position from the driver and draws one
   of the 20 images itself. The images come from the palette entry the current screen loaded (`palette_load` keeps a
   pointer to entry + 0x400), so every screen's pointer uses that screen's palette indices (*verified* with the pictures of the main menu and the map, below).
-- **Position and hot spot (verified):** the image's top-left pixel sits on the mouse position; there is no hot-spot
-  offset for any of the 20 images. The galaxy map with the mouse at (98, 374): all 576 pixels of the 24 x 24 box equal
+- **Position and hot spot (verified):** the image's top-left pixel sits on the mouse position, **at an odd column on the even one to the left of
+  it** (177 -> 176; rows are not rounded; *verified* 2026-12-24 with 14 places on two screens, #1018); there is no hot-spot
+  offset for any of the 20 images. Only the picture is rounded: the position in memory stays odd, and a click counts there (PLANETS, columns 91 to
+  154: a click at 91 opens the list, one at 90 does not). The galaxy map with the mouse at (98, 374): all 576 pixels of the 24 x 24 box equal
   "image 0 through palette 0 where the image index is not 0, the frame behind it elsewhere".
 - **Transparency (verified):** image index 0 is transparent; every other index is written as the palette colour.
 - **Clipping (verified):** only the part inside the 640 x 480 screen is drawn (width = min(24, 640 - x), height =
@@ -96,5 +98,6 @@ The other numbers: table "What the numbers mean".
   mouse + the screen's offset in the canvas, once the mouse has been seen, and hides the system pointer meanwhile.
 - `--snap-pointer` adds the pointer to `--snap` / `--snap-at` pictures at the last (scripted) mouse position, so a
   headless run can be compared with a capture of the original (docs/tools/input-script.md, #107).
+- `ui::original_pointer_place` gives the even column; Classic draws the pointer there, the Remake where the mouse is (#1018).
 - **Classic** shows the original's pointer, **Modern** the system pointer; `--pointer original|system` overrides
   either (in Modern the original pointer also moves over the bars). Pictures always come from the player's data.
