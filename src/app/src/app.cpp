@@ -975,6 +975,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The recording belongs to the file as it was read, before anything below touches the copy in memory.
     const auto as_read = std::make_shared<const save::SaveFile>(*save);
+    if (options.at_one_computer) {
+        const auto played = static_cast<int>(save::game_mode(*save));
+        save::to_one_computer(*save);
+        OPENMOO2_LOG_INFO("app", "{}: game of kind {} goes on with all its people at one computer",
+                          log::path_str(load_path), played);
+    }
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
@@ -3366,6 +3372,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
     run->scan = battle_scan(session);
     run->comforts = &session.comforts;
+    run->box_lights_weapons = !rule_option_on(session, "fix.ui.refused_boarding_list");
     run->language = session.language;
     run->wait_for_auto = want_rounds > 0;  // a recorded AUTO battle starts with the AUTO button
     auto panel = ui::load_tactical_panel_art(*session.assets);

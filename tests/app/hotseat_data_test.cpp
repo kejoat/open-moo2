@@ -363,7 +363,8 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
     if (dir.empty() || save.empty()) {
         SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
     }
-    // Slot 1: a game of two; slot 2: the same as a game for one; slot 3 is empty.
+    // Slot 1: a game of two; slot 2: the same as a game for one; slot 3 is empty; slots 4 and 5: played over a network
+    // and over a line (#605).
     const fs::path folder = test::unique_root("set-up-load", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
     fs::create_directories(folder);
     auto game = save::read_save_file(content::from_utf8(save));
@@ -371,6 +372,10 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
     REQUIRE(save::write_original_save_file(folder / "SAVE1.GAM", *game).has_value());
     save::set_game_mode(*game, save::GameMode::single);
     REQUIRE(save::write_original_save_file(folder / "SAVE2.GAM", *game).has_value());
+    save::set_game_mode(*game, save::GameMode::network);
+    REQUIRE(save::write_original_save_file(folder / "SAVE4.GAM", *game).has_value());
+    save::set_game_mode(*game, save::GameMode::modem);
+    REQUIRE(save::write_original_save_file(folder / "SAVE5.GAM", *game).has_value());
     auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(rules.has_value());
     const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
@@ -408,6 +413,23 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
         CHECK(after(1) == (classic ? "next-player" : "rules"));  // the Remake asks for the rules of such a game first
         CHECK(after(2) == (classic ? "warning-box" : "notice-box"));
         CHECK(after(3) == "warning-box");
+        for (const int slot : {4, 5}) {
+            CHECK(after(slot) == (classic ? "next-player" : "rules"));
+            CHECK(save::game_mode(*session.save) == save::GameMode::hotseat);
+        }
+        // The main menu's own list refuses them in both modes.
+        auto menu = app::open_main_menu(options, session);
+        auto own_list = app::open_load_list(options, session);
+        REQUIRE(menu.has_value());
+        REQUIRE(own_list.has_value());
+        ui::ScreenStack main_menu;
+        main_menu.push(std::move(*menu));
+        main_menu.push(std::move(*own_list));
+        run_step(main_menu, std::format("click:250,{}", 85 + 31 * 3));
+        if (main_menu.top()->name() == "load-list") {
+            run_step(main_menu, "click:255,398");
+        }
+        CHECK(main_menu.top()->name() == (classic ? "warning-box" : "notice-box"));
         if (classic) {
             // The bug-fix menu's two entries change what the list and its notice show, and nothing else (#604).
             const auto picture = [&](bool refused) {

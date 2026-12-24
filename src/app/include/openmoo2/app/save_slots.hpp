@@ -29,7 +29,7 @@ enum class SlotState : std::uint8_t {
     empty,    // no file
     ready,    // loads
     damaged,  // a file that is no readable save; `problem` says why
-    network,  // a game of a multiplayer mode the program cannot continue
+    network,  // a game played over a network or a line: only the list for several people opens it
 };
 
 // A file's time in the player's time zone.
@@ -147,10 +147,12 @@ void shift_auto_saves(const Session& session, const std::filesystem::path& dir, 
 // Writes the running game to `path` (the format of its mode). Returns the error text, empty on success.
 [[nodiscard]] std::string write_quick_save(const Session& session, const std::filesystem::path& path);
 // Loads `path` as the session's game and returns its galaxy map: nothing of the running game goes on (journal,
-// notices, council, end of game). When that fails the running game is unchanged and the error names the file.
+// notices, council, end of game). `at_one_computer`: from the list for several people, so a network game goes on with
+// everybody at this computer. When that fails the running game is unchanged and the error names the file.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options,
                                                                                    Session& session,
-                                                                                   const std::filesystem::path& path);
+                                                                                   const std::filesystem::path& path,
+                                                                                   bool at_one_computer = false);
 
 // A loaded game: its map and, for an imported save, the rule window over it.
 struct LoadedGame {
@@ -163,6 +165,7 @@ struct LoadedGame {
 // load_into_session for the menus: with the rule choice of an imported save and as a transition that closes every
 // screen of the running game.
 [[nodiscard]] Expected<LoadedGame, std::string> load_game(const Options& options, Session& session,
-                                                          const std::filesystem::path& file);
+                                                          const std::filesystem::path& file,
+                                                          bool at_one_computer = false);
 
 }  // namespace openmoo2::app

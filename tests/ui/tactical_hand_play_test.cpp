@@ -162,6 +162,51 @@ TEST_CASE("tactical screen: a refused boarding opens the warning box, a refused 
     CHECK(board.next->name() == "warning-box");
 }
 
+// Verified in the running original: the same ship refused twice, the list bright or dark by a few pixels.
+TEST_CASE("tactical screen: under a refused boarding the list is lit for what the box's pointer stands on (#615)",
+          "[ui][tactical]") {
+    constexpr int kHot = 12;  // the hot point of the battle's pointers; that of a box is its corner
+    for (const bool original : {true, false}) {
+        CAPTURE(original);
+        auto run = human_run();
+        run->panel = std::make_shared<ui::TacticalPanelArt>();
+        run->box_lights_weapons = original;
+        auto art = std::make_shared<ui::TacticalArt>();
+        art->warning = std::make_shared<ui::WarningBoxArt>();
+        auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
+        ui::TacticalScreen screen(std::move(setup), std::move(art), std::move(run));
+        ticks_to_wait(screen);
+        REQUIRE(screen.waiting());
+        key(screen, 'b');
+        REQUIRE(screen.run()->state.boarding == 1);
+        int on_ship = 0;
+        int beside = 0;
+        for (std::int32_t y = kHot; y < 340; y += 4) {
+            for (std::int32_t x = kHot; x < 620; x += 4) {
+                const auto box = click(screen, {x, y});
+                if (!box.next || box.next->name() != "warning-box") {
+                    CHECK_FALSE(screen.box_target().has_value());
+                    continue;
+                }
+                CHECK(screen.box_target().has_value() == original);
+                if (screen.box_target()) {
+                    const ui::TacticalPick under = ui::tactical_pick(screen.run()->state, {x - kHot, y - kHot});
+                    const auto cell = static_cast<std::size_t>(under.x) * sim::kTacticalGridH;
+                    const bool ship = under.what == ui::TacticalPick::What::ship &&
+                                      screen.run()->state.grid[cell + static_cast<std::size_t>(under.y)] == under.index;
+                    CHECK(screen.box_target()->ship == (ship ? under.index : -1));
+                    CHECK(screen.box_target()->list_only);
+                    ++(ship ? on_ship : beside);
+                }
+                screen.tick();  // the box is closed
+                CHECK_FALSE(screen.box_target().has_value());
+            }
+        }
+        CHECK((on_ship > 0) == original);
+        CHECK((beside > 0) == original);
+    }
+}
+
 TEST_CASE("tactical screen: a base's portrait keeps its facing until the screen is made again (#252)",
           "[ui][tactical]") {
     constexpr int kFacing = 0x23;

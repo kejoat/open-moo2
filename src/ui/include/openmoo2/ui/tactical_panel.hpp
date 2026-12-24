@@ -176,6 +176,7 @@ struct TacticalPanel {
 struct TacticalTarget {
     int ship = -1;
     int stack = -1;
+    bool list_only = false;  // the ship lights the weapon lines that bear on it, but the target window stays empty
 };
 // The ship window of one record; `combat` is needed for the planet's bar.
 [[nodiscard]] TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
