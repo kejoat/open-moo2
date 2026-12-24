@@ -23,7 +23,6 @@
 
 namespace openmoo2::sim {
 
-inline constexpr int kBattleSides = 15;  // sides 0..7 empires, 8 the extra opponent, 9..14 monsters
 inline constexpr SpecialOwner kPayingMonster = SpecialOwner::monster_3;  // asks for money at a human's colony (#262)
 inline constexpr int kMonsterDemand = 500;                               // BC
 inline constexpr int kBattlePresenceBytes = 11;                          // per star and empire
@@ -34,8 +33,8 @@ struct BattlePresence {
     // [star][empire * 11 + k]: k 0..4 = ships of kind k in orbit, 5 = a transport (kind 2) in orbit, 6 = ships in
     // orbit, 7 = colonies, 8..9 (u16) = transports arriving next turn, 10 = transports on the way.
     std::vector<std::array<std::uint8_t, 8 * kBattlePresenceBytes>> player{};
-    std::vector<std::uint8_t> nonplayer{};  // [star] bit k: ships of side 8 + k in orbit
-    std::vector<std::uint16_t> needs{};     // [star] bit s: side s has to attack there
+    std::vector<std::uint8_t> nonplayer{};  // [star] bit EmpireLayout::special_index: ships of this side in orbit
+    std::vector<std::uint32_t> needs{};     // [star] bit EmpireLayout::side_index: this side has to attack there
     [[nodiscard]] std::uint8_t& at(int star, int empire, int k) {
         return player.at(static_cast<std::size_t>(star))
             .at(static_cast<std::size_t>(empire * kBattlePresenceBytes + k));
@@ -135,10 +134,10 @@ private:
     // Rows of the presence tables: the stars, the extra star and spare ones.
     [[nodiscard]] int presence_rows() const;
     // What the computer player compares when it picks a target.
-    struct Strengths {
-        std::array<std::uint32_t, kBattleSides> enemy{};  // the sides' strengths against the player
-        std::array<std::uint32_t, kBattleSides> own{};    // the player's strength against each side
-        std::array<std::uint32_t, 4> bombs{};             // the player's bombs against planetary shield 0..3
+    struct Strengths {                                  // places: EmpireLayout::side_index
+        std::array<std::uint32_t, kMostSides> enemy{};  // the sides' strengths against the player
+        std::array<std::uint32_t, kMostSides> own{};    // the player's strength against each side
+        std::array<std::uint32_t, 4> bombs{};           // the player's bombs against planetary shield 0..3
     };
     [[nodiscard]] Strengths strength_info(int star, int player);
     // (value, colony)
