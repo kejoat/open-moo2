@@ -160,7 +160,7 @@ All off at first. The first start offers them too. The first line sets the first
 | Shown as | full screen or window; also F11 or Alt + Enter | full screen |
 | Monitor | each connected monitor | the main one |
 | Resolution | automatic (the monitor's own) or a smaller one; in a window its size | automatic |
-| Widescreen | Crisp (whole pixels, wider and higher screens), Fill (larger, a little softer), Off (4:3) | Crisp |
+| Widescreen | Crisp (whole pixels, wider and higher screens), Fill (larger, a little softer), Off (4:3) | Fill; Crisp if you have played an older version |
 | Wait for the screen | on or off; on, the picture does not tear | on |
 | Screen fades, animations | slower or faster than the original, fades also off | as the original |
 | Enlarge the films | on (as large as the window allows) or off (size of the original) | on |
@@ -172,12 +172,12 @@ All off at first. The first start offers them too. The first line sets the first
 Skipping the intro and the old monitor also work in Classic. It has no such pages: write them into `openmoo2.ini`. The
 volumes stand in its game menu.
 
-With "Crisp" the Remake fills the window in width and height without stretching pixels: on a taller monitor (such as
-16:10) lists show more rows and the map more sky, and painted scenes such as the council or the news are enlarged with
-their own proportions.
+"Fill" makes the picture of the original as high as the window. With "Crisp" the Remake fills the window in width and
+height without stretching pixels: on a taller monitor (such as 16:10) lists show more rows and the map more sky, and
+painted scenes such as the council or the news are enlarged with their own proportions.
 
 **The file keeps your changes.** A wrong line only gives a warning in the log, and deleting a line brings back its
-default.
+default. Only the picture is different: without the line `widescreen` it is "Crisp", as in older versions.
 
 The game starts as you left it: same monitor, full screen or window with its size and place. If `openmoo2.ini` names a
 monitor or a size, that counts instead, until you choose something else in the settings. A smaller resolution is

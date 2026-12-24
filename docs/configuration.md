@@ -111,10 +111,10 @@ window_size = auto
 
 # Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more rows where
 # that is possible, fill = always the original's 480 rows, larger and a little softer, off = 640x480 with
-# bars.
-# Values: off, crisp or fill. Default: crisp. Example: widescreen = fill
+# bars. A file without this line means crisp.
+# Values: off, crisp or fill. Default: fill. Example: widescreen = crisp
 # Only in the Remake.
-widescreen = crisp
+widescreen = fill
 
 # Wait for the screen, so the picture does not tear. --vsync and --no-vsync win.
 # Values: true or false. Default: true. Example: vsync = false

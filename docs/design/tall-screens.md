@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-24: **steps 1 to 9 are built** ("What step 1 built" and so on): every screen fills the height of the player's window. The main menu and the painted scenes do it in their own way ("The main menu and the scenes beside the other screens"). Open: step 10, a scale chosen by the player. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-24: **steps 1 to 9 are built** ("What step 1 built" and so on): every screen fills the height of the player's window. The main menu and the painted scenes do it in their own way ("The main menu and the scenes beside the other screens"). Open: step 10, a scale chosen by the player. It applies to the setting `crisp`; new players start with `fill` (#1055). The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -65,7 +65,7 @@ Rows of the original's 480. "Left", "middle", "right" are the zones at 960 colum
 
 | Screen | Cuts (before <- repeated rows) | What becomes taller |
 |---|---|---|
-| Galaxy map (built) | left border 403 <- 402; rail 299 <- 287-298; right border 394 <- 393 (the pipes widen downwards: longer pieces showed a joint every 40 or 25 rows); panel 44 <- 43 and 420 <- 420, half each | the map window; the five boxes of the panel stand in the middle, the dark space above and below them grows |
+| Galaxy map (built) | left border 403 <- 402; rail 299 <- 287-298; right border 394 <- 393 (the pipes widen downwards: longer pieces showed a joint every 40 or 25 rows); panel 420 <- 420 | the map window; the five boxes of the panel stay at the top below the stardate, the dark space below them grows (#1055) |
 | Colonies list (built) | 311 <- 280-310 (a row of 31); rest 437 <- 435-436, in the small map other stars of its own field | one more line per 31 rows; rest in the lower boxes, small map centred |
 | Planets list (built) | 421 <- 366-420 (a row of 55); rest over all rows, 10 rows below each border <- the 2 above; map stripes 133 <- 118-120, going on from above; their frame 105 <- 90-104; bar 440 <- 425-439; rails 290 <- 260-289 | one more planet per 55 rows, else rows up to 7 higher; the small map |
 | Fleets (built) | cells 292 <- 232-291 (a row of 60); rest: plate laid at 372; data panel with rail and divider 440 <- 380-439 | one more row of ships per 60 rows; the data panel |

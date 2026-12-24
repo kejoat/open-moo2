@@ -162,7 +162,7 @@ passend zu deiner Art der [Farbenblindheit](/open-moo2/de/remake/colour-blindnes
 | Darstellung | Vollbild oder Fenster; auch F11 oder Alt + Enter | Vollbild |
 | Monitor | jeder angeschlossene Monitor | der Hauptmonitor |
 | Auflösung | automatisch (die des Monitors) oder eine kleinere; im Fenster dessen Größe | automatisch |
-| Breitbild | Scharf (ganze Pixel, breitere und höhere Bildschirme), Füllend (größer, etwas weicher), Aus (4:3) | Scharf |
+| Breitbild | Scharf (ganze Pixel, breitere und höhere Bildschirme), Füllend (größer, etwas weicher), Aus (4:3) | Füllend; Scharf, wenn du schon eine ältere Version gespielt hast |
 | Auf den Bildschirm warten | an oder aus; an, damit das Bild nicht zerreißt | an |
 | Überblendungen, Animationen | langsamer oder schneller als im Original, Überblendungen auch aus | wie im Original |
 | Filme vergrößern | an (so groß, wie das Fenster es zulässt) oder aus (Größe wie im Original) | an |
@@ -174,12 +174,13 @@ passend zu deiner Art der [Farbenblindheit](/open-moo2/de/remake/colour-blindnes
 Das Überspringen des Intros und der alte Monitor wirken auch in Classic. Dort gibt es diese Seiten nicht: Schreib sie in
 `openmoo2.ini`. Die Lautstärken stehen in seinem Spielmenü.
 
-Mit "Scharf" füllt das Remake das Fenster in Breite und Höhe, ohne Pixel zu verzerren: Auf einem höheren Monitor (etwa
-16:10) zeigen Listen mehr Zeilen und die Karte mehr Himmel, und gemalte Szenen wie der Rat oder die Nachrichten werden
-mit ihren eigenen Proportionen vergrößert.
+"Füllend" macht das Bild des Originals so hoch wie das Fenster. Mit "Scharf" füllt das Remake das Fenster in Breite und
+Höhe, ohne Pixel zu verzerren: Auf einem höheren Monitor (etwa 16:10) zeigen Listen mehr Zeilen und die Karte mehr
+Himmel, und gemalte Szenen wie der Rat oder die Nachrichten werden mit ihren eigenen Proportionen vergrößert.
 
 **Die Datei behält deine Änderungen.** Eine falsche Zeile gibt nur eine Warnung im Protokoll, und eine gelöschte Zeile
-bringt ihre Voreinstellung zurück.
+bringt ihre Voreinstellung zurück. Nur beim Bild ist es anders: Ohne die Zeile `widescreen` ist es "Scharf", wie in
+älteren Versionen.
 
 Das Spiel startet, wie du es verlassen hast: derselbe Monitor, Vollbild oder Fenster mit Größe und Platz. Nennt
 `openmoo2.ini` einen Monitor oder eine Größe, gilt das, bis du in den Einstellungen etwas anderes wählst. Eine kleinere

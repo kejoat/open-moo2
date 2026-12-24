@@ -68,13 +68,18 @@ struct PlayerConfig {
     friend bool operator==(const PlayerConfig&, const PlayerConfig&) = default;
 };
 
+// What counts for the settings a player's file does not name: the defaults, but for one that was changed for new
+// players only the value of before (#1055: widescreen = crisp).
+[[nodiscard]] PlayerConfig silent_file_config();
+
 struct ConfigParse {
     PlayerConfig config{};
     std::vector<std::string> warnings{};  // one sentence per problem line: line number, key, value, allowed values
 };
 
 // `key = value` lines; `#` or `;` starts a comment line, `[name]` a section. Key names are unique, so a key counts in
-// any section, and the older settings.ini (no sections) reads the same. A bad line leaves its key at the default.
+// any section, and the older settings.ini (no sections) reads the same. A bad line leaves its key at
+// silent_file_config().
 [[nodiscard]] ConfigParse parse_config(std::string_view text);
 
 // The text of a configuration file from its bytes: UTF-16 with a byte order mark ("Unicode" of some editors) becomes

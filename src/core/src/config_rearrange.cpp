@@ -257,7 +257,7 @@ Lines written_anew(const Kept& kept, RuleNames rules) {
         out.emplace_back();
         append(out, kept.top);
     }
-    const PlayerConfig standard;
+    const PlayerConfig standard = silent_file_config();  // a missing line keeps what it meant
     for (const Section& section : sections()) {
         out.emplace_back();
         out.push_back(std::format("[{}]", section.name));

@@ -46,7 +46,8 @@ The setting value `fill` always uses rule 3 (480 rows: larger at 1080p, softer e
 
 ## The setting
 
-`widescreen = off | crisp | fill` in the comfort settings ([`settings.md`](settings.md)), default `crisp`; `off` is
+`widescreen = off | crisp | fill` in the comfort settings ([`settings.md`](settings.md)), default `fill` for new players (#1055, Q86): with no
+settings file yet. A file keeps its value, and one without the line means `crisp`, the default until 2026-12-25 (`silent_file_config`). `off` is
 the 640x480 screen in the middle with black bars, as large as whole pixels allow (as in Classic). Forced to `off` in Classic. It is a view preference: never in a save, never a rule, and it takes effect at once.
 
 With the setting on, the automatic window size is a multiple of 854x480 instead of 640x480.
@@ -652,7 +653,7 @@ list names the wheel and the arrow keys.
 
 ## Open questions for the owner
 
-1. Is `crisp` the right default, or should the program start with `off`?
+1. Answered (Q86, #1055): `fill` is the default for new players.
 2. Answered (S49): no strips and no uneven dots, the screens fill the height at whole pixels ([`tall-screens.md`](tall-screens.md)).
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
 4. The council: wanted in a wide layout? Proposal: no, its scene is a single picture.

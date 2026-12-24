@@ -532,7 +532,7 @@ TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {
     f.screen.handle(key(ui::Key::down));
     CHECK(f.screen.focus() == 0);
     f.screen.handle(key(ui::Key::left));
-    CHECK(f.last.widescreen == Widescreen::off);
+    CHECK(f.last.widescreen == Widescreen::crisp);
     CHECK(f.changes == 1);
     for (std::size_t i = 0; i < ui::settings_rows().size() + 3; ++i) {
         f.screen.handle(key(ui::Key::down));
@@ -544,7 +544,7 @@ TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {
     CHECK(s.first() == 0);
     CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::pop);  // keeps
     CHECK(f.finals == 1);
-    CHECK(f.last.widescreen == Widescreen::off);
+    CHECK(f.last.widescreen == Widescreen::crisp);
     CHECK(Fixture{}.screen.handle(key(ui::Key::escape)).kind == Kind::pop);
     ui::InputEvent f10 = key(ui::Key::function);
     f10.number = 10;
@@ -754,13 +754,14 @@ TEST_CASE("settings: a list with few rows needs no scroll bar", "[ui][settings]"
 TEST_CASE("settings: the widescreen row has three choices (#164)", "[ui][settings]") {
     const ui::SettingRow& row = row_of("widescreen");
     ComfortSettings v;
-    CHECK(v.widescreen == Widescreen::crisp);
-    CHECK(ui::step_setting(v, row, +1));
     CHECK(v.widescreen == Widescreen::fill);
     CHECK(ui::setting_choice_label(v, row).en == "Fill");
+    CHECK(ui::step_setting(v, row, -1));
+    CHECK(v.widescreen == Widescreen::crisp);
+    CHECK(ui::setting_choice_label(v, row).en == "Crisp");
     Fixture f;
     const render::Point at = middle(f.at().line(f.line_of("widescreen")));
-    for (const Widescreen expected : {Widescreen::fill, Widescreen::off, Widescreen::crisp}) {  // a click: the next one
+    for (const Widescreen expected : {Widescreen::off, Widescreen::crisp, Widescreen::fill}) {  // a click: the next one
         f.click(at);
         CHECK(f.screen.values().widescreen == expected);
     }
