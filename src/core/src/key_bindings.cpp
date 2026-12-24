@@ -93,7 +93,8 @@ bool parse_key_line(std::string_view name, std::string_view value, KeyBindings& 
     std::string_view rest = trimmed(value);
     for (std::size_t slot = 0; slot < keys.size() && !rest.empty(); ++slot) {
         // ", " or "," separates; a comma as a key of its own is written first or after the separator.
-        const std::size_t comma = rest.find(',', 1);
+        const std::size_t key_at = lower(rest).starts_with("shift+") ? 6 : 0;
+        const std::size_t comma = rest.find(',', key_at + 1);
         const std::string_view one = trimmed(rest.substr(0, comma));
         const auto chord = parse_key_chord(one);
         if (!chord) {

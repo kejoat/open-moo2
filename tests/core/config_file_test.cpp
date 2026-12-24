@@ -160,3 +160,23 @@ TEST_CASE("configuration file: the list of changes for the log holds no text of 
     CHECK(std::ranges::find(changed, "build_list: 2 lines") != changed.end());
     CHECK(std::ranges::none_of(changed, [](const std::string& s) { return has(s, "One"); }));
 }
+
+TEST_CASE("configuration file: every key the key page can bind reads back", "[core][config]") {
+    std::string codes = "+-,./";
+    for (char c = 'a'; c <= 'z'; ++c) {
+        codes += c;
+    }
+    for (const char code : codes) {
+        for (const bool shift : {false, true}) {
+            for (const std::size_t slot : {std::size_t{0}, std::size_t{1}}) {
+                PlayerConfig c;
+                c.comfort.keys.keys[1] = {KeyChord{}, KeyChord{}};
+                c.comfort.keys.keys[1].at(slot) = key_of(code, shift);
+                const ConfigParse back = parse_config(format_config(c));
+                INFO("key " << key_chord_name(key_of(code, shift)) << " in place " << slot);
+                CHECK(back.warnings.empty());
+                CHECK(back.config.comfort.keys == c.comfort.keys);
+            }
+        }
+    }
+}
