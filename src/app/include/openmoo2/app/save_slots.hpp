@@ -62,6 +62,10 @@ struct SaveSlot {
 // The sentence for a file of a newer OpenMOO2, in the player's language (UTF-8).
 [[nodiscard]] std::string newer_save_text(const Session& session, const std::filesystem::path& file);
 
+// The sentence for an original save of `size` bytes, which no other save has (#993), as above.
+[[nodiscard]] std::string other_size_text(const Session& session, const std::filesystem::path& file,
+                                          std::uint64_t size);
+
 // The sentence for a damaged file whose records name others that do not exist (#689), as above.
 [[nodiscard]] std::string broken_link_text(const Session& session, const std::filesystem::path& file,
                                            const save::BrokenLink& link);
