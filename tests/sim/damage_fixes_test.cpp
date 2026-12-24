@@ -400,6 +400,27 @@ TEST_CASE("damage repairs: a fighter beam keeps to the maximum of its weapon (#7
     CHECK(most[0] == most[1] + 1);
 }
 
+TEST_CASE("damage repairs: bays keep every fighter that comes home (#762)", "[tactical]") {
+    both("fix.combat.fighters_reload", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        RecordTable& S = a.ships();
+        a.weapon(kMe, 0, kFighters, 3);
+        S.w16(kMe, sf::weapon(0, sf::w_ammo), 0);
+        a.stack(kFighters, kMe, kMe, 11);
+        a.combat().fighters_home(0);
+        a.stacks().w16(0, mf::weapon, 0);
+        CHECK(S.u8(kMe, sf::weapon(0, sf::w_count)) == (repaired ? 3 : 2));
+        // The next start: eleven instead of eight.
+        Access::turn_begins(a.battle(), kMe);
+        Access::fire_ship(a.battle(), kMe, kFoe);
+        int out = 0;
+        for (int m = 0; m < kTacticalStacks; ++m) {
+            out += a.stacks().i16(m, mf::weapon) == kFighters ? a.stacks().i16(m, mf::count) : 0;
+        }
+        CHECK(out == (repaired ? 11 : 8));
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);

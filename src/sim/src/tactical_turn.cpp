@@ -358,6 +358,7 @@ void TacticalBattle::end_of_round() {
         for (int k = 0; k < 8; ++k) {
             if (w_kind(ships().i16(0, slot_off(k, sf::w_id))) == 4) {
                 ships().w16(0, slot_off(k, sf::w_ammo), 1);
+                c_.bays_full(0, k);
             }
         }
     }
