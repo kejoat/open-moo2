@@ -42,6 +42,9 @@ struct SeatView {
 struct SeatMemory {
     sim::PerEmpire<SeatView> views{};
     std::optional<std::uint16_t> at_computer{};  // the human whose view is in the session now
+    // Another human answers in a talk: he sits at the computer (AnswersInTalk), however many screens say so.
+    std::optional<std::uint16_t> answering{};
+    int answer_screens = 0;
     // While the turn runs: whom its open window speaks to, -1 = nobody alone (what everybody may see, a call to the
     // computer, the main menu); none = no such window, `at_computer` counts.
     std::optional<int> window_for{};
@@ -50,6 +53,19 @@ struct SeatMemory {
     // (#569).
     std::vector<std::uint16_t> before_turn{};
     std::vector<std::uint16_t> fallen{};
+};
+
+// The human who answers in a talk sits at the computer while this lives (#596): from the change of sides until the talk
+// goes back or is broken off. Classic shows nothing that asks for it.
+class AnswersInTalk {
+public:
+    AnswersInTalk(Session& session, std::size_t empire);
+    ~AnswersInTalk();
+    AnswersInTalk(const AnswersInTalk&) = delete;
+    AnswersInTalk& operator=(const AnswersInTalk&) = delete;
+
+private:
+    std::shared_ptr<SeatMemory> seats_;
 };
 
 // The session's game is one of several humans at one computer.

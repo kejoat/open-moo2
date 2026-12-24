@@ -2788,7 +2788,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         }
     }
     session.replay.turned(session, std::move(recorded), *before);
-    session.pending_effects.push_back({.effect = audio::Effect::new_turn});
+    // The original plays only the button's click here (recorded, docs/re/game-audio.md); the sound is the Remake's own.
+    if (session.game_mode == save::SidecarMode::modern) {
+        session.pending_effects.push_back({.effect = audio::Effect::new_turn});
+    }
     if (end.over) {
         OPENMOO2_LOG_WARN("app", "the game is over after this turn ({}; final score of empire {})", end.reason,
                           end.score_empire);
@@ -2812,6 +2815,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
 }
 
 // The leaders screen; star: the star whose leader assignment it shows first.
+save::WaitingHeroes waiting_heroes(const Session& session) {
+    return session.game_mode == save::SidecarMode::classic ? save::WaitingHeroes::listed : save::WaitingHeroes::hidden;
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session,
                                                                        std::optional<std::int16_t> star) {
     OPENMOO2_LOG_SCOPE("app::open_leaders_screen", "viewer={}", session.viewer);
@@ -2822,8 +2829,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     if (star && (*star < 0 || static_cast<std::size_t>(*star) >= session.save->stars.size())) {
         star.reset();  // nothing shown yet
     }
-    auto view =
-        save::to_leaders_view_after(*session.save, session.viewer, *rules, {}, session.save_name, star.value_or(-1));
+    auto view = save::to_leaders_view_after(*session.save, session.viewer, *rules, {}, session.save_name,
+                                            star.value_or(-1), waiting_heroes(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -2835,6 +2842,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     screen->set_original(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     if (star) {
         screen->open_at_star(*star);
+    }
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        screen->keep_page(session.leaders_page);
     }
     // One visit is one order (docs/design/commands.md "Leaders"): every step is shown on a copy of the game, RETURN
     // sends them all.
@@ -2868,7 +2878,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     host.preview = [&session, rules, opened, shown_star = star.value_or(-1)](
                        const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
         const log::Mark mark{"[preview, nothing is changed] "};
-        auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name, shown_star);
+        auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name, shown_star,
+                                                waiting_heroes(session));
         if (!next) {
             OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
             return std::nullopt;
@@ -3491,6 +3502,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art));
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        screen->keep_choices(session.planets_choices);
+    }
     screen->set_overlays(&session.overlays, own_colony_distances(session));
     // SEND: a row click orders the nearest colony or outpost ship to the planet (move order + colonise order).
     screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {

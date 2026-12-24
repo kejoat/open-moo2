@@ -231,9 +231,11 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
         case 1:
             status = row.place;
             break;
-        default:
+        case 4:
             status = format_h(art.texts, kHForHire, 30 - row.timer);
             status_colours = kRed;
+            break;
+        default:  // 5: the hero who waits at a star; the original lists him for the first empire and says nothing
             break;
     }
     if (!status.empty()) {

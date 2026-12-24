@@ -550,6 +550,7 @@ ui::Transition leaders(Visit& v) {
     const auto planet = static_cast<std::size_t>(colony_word(game, v.colony, kColonyPlanet));
     v.layout.reset();  // the way back enters the colony screen again
     v.stale = true;
+    *v.session.leaders_page = 1;  // the way from a colony always leads to the colony page, which then stays
     return open_or_stay(
         open_leaders_screen(v.session, planet < game.planets.size()
                                            ? std::optional{static_cast<std::int16_t>(game.planets[planet].star)}
