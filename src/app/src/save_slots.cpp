@@ -355,8 +355,10 @@ std::string prepare_folder(const fs::path& dir) {
     return problem;
 }
 
-// Writes `copy` to `dir`/SAVEn in the format of the game's mode.
-std::string write_slot(const Session& session, const fs::path& dir, int number, save::SaveFile copy) {
+// Writes `copy` to `dir`/SAVEn in the format of the game's mode. `only_when_kept`: not over another game that could not
+// be kept as its backup.
+std::string write_slot(const Session& session, const fs::path& dir, int number, save::SaveFile copy,
+                       bool only_when_kept = false) {
     if (dir.empty()) {
         return "there is no save folder (give one with --save-dir)";
     }
@@ -368,7 +370,9 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
         copy.header.raw[save::kBattleSwitchOffset + i] = session.options.battle.*kBattleSwitchFields[i].field ? 1 : 0;
     }
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
-    keep_other_game(session, file);
+    if (!keep_other_game(session, file) && only_when_kept) {
+        return std::format("{} holds another game that cannot be kept", content::to_utf8(file.filename()));
+    }
     if (std::string err = write_game_save(session, copy, file); !err.empty()) {
         OPENMOO2_LOG_ERROR("app", "slot {} not written to {}: {}", number, log::path_str(file), err);
         return short_message(std::move(err), file);
@@ -711,6 +715,18 @@ fs::path auto_save_folder(const Session& session) {
     return session.options.auto_save ? session.save_dir : fs::path{};
 }
 
+std::string write_new_game_save(const Session& session, std::uint32_t setup_end) {
+    if (!session.save) {
+        return "no game is running";
+    }
+    save::SaveFile copy = *session.save;
+    copy.header.description.clear();
+    copy.header.rng_seed = setup_end;
+    // Nobody has played this game yet: it is not worth another one.
+    return write_slot(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir, kAutoSaveSlot,
+                      std::move(copy), true);
+}
+
 std::string write_auto_save(const Session& session) {
     if (!session.save) {
         return "no game is running";
@@ -797,10 +813,16 @@ void remember_own_file(const Session& session, const fs::path& file, save::SaveC
     session.own_files->files.insert_or_assign(file, OwnFile{std::move(content), std::move(game)});
 }
 
-void keep_other_game(const Session& session, const fs::path& file) {
+// The automatic save that the original writes as soon as a new game is made (#990): no name, the first date.
+static bool is_first_save(const save::SaveFile& save) {
+    constexpr std::uint16_t kFirstStardate = 35000;
+    return save.header.description.empty() && save.header.stardate_x10 == kFirstStardate;
+}
+
+bool keep_other_game(const Session& session, const fs::path& file) {
     std::error_code ec;
     if (!session.save || !fs::is_regular_file(file, ec)) {
-        return;
+        return true;
     }
     const GameIdentity running = game_identity(*session.save);
     // Byte for byte what the session wrote or loaded: nothing to take apart (#580). Anything else, and any doubt,
@@ -809,17 +831,22 @@ void keep_other_game(const Session& session, const fs::path& file) {
     if (known != session.own_files->files.end() && known->second.game == running &&
         still_holds(file, known->second.content)) {
         OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
-        return;
+        return true;
     }
     ++session.own_files->full_checks;
     OPENMOO2_LOG_DEBUG("app", "{} is read to see whose game it holds", log::path_str(file));
-    const bool own = [&] {
+    const auto old = [&] {
         const log::Quiet quiet;  // a look at the old file is no loading
-        const auto old = save::load_save_with_sidecar(file);
-        return old && game_identity(old->save) == running;
+        return save::load_save_with_sidecar(file);
     }();
-    if (own) {
-        return;
+    if (old && game_identity(old->save) == running) {
+        return true;
+    }
+    // Two new games one after the other: the first one has not been played, the game in the backup has.
+    if (fs::path backup = file; old && is_first_save(old->save) && fs::is_regular_file(backup += kBackupSuffix, ec)) {
+        OPENMOO2_LOG_INFO("app", "{} holds a new game that was not played: {} stays as it is", log::path_str(file),
+                          log::path_str(backup));
+        return true;
     }
     // The save first; a sidecar kept earlier must not stay beside a save it does not belong to. The right one may still
     // wait beside its place (#992).
@@ -832,12 +859,12 @@ void keep_other_game(const Session& session, const fs::path& file) {
             continue;
         }
         if (const std::string err = copy_whole(from, backup); !err.empty()) {
-            OPENMOO2_LOG_WARN("app", "{} holds another game and is replaced without a backup: {}", log::path_str(from),
-                              err);
-            return;
+            OPENMOO2_LOG_WARN("app", "{} holds another game and has no backup: {}", log::path_str(from), err);
+            return false;
         }
         OPENMOO2_LOG_INFO("app", "{} holds another game: kept as {}", log::path_str(from), log::path_str(backup));
     }
+    return true;
 }
 
 void keep_unknown_file(const Session& session, const fs::path& file) {
