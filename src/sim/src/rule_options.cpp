@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 106> kRegistry{{
+constexpr std::array<RuleOptionDef, 107> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -546,6 +546,12 @@ constexpr std::array<RuleOptionDef, 106> kRegistry{{
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
      "1.31: Ein Reich mit weniger als 16 Einwohnern zeigt im Rest der Reihe einen aus einer fremden Kolonie, und "
      "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen."},
+    {"fix.ui.scrap_message", F, true, true, "Message after scrapping a captured ship",
+     "Meldung nach dem Verschrotten eines erbeuteten Schiffs",
+     "1.31: scrapping a captured ship can report a new technology without naming one, or name the same one twice. "
+     "Fix: each is named once, and without a new one there is no message.",
+     "1.31: Das Verschrotten eines erbeuteten Schiffs kann eine neue Technologie melden, ohne eine zu nennen, oder"
+     " dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
      "it, and the governor who helps the troops is not named; the garrison box leaves his points out. Fix: every "

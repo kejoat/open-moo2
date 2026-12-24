@@ -187,7 +187,8 @@ void gain_technology(TurnState& ts, const TurnRules& rules, int player, int app)
 
 // 0x72B33: what the empire learns from a scrapped ship another empire built: one of the technologies in it that the
 // empire does not know, and each further one with a chance that falls from 25 % by 5 % per technology taken.
-// Technology 0 ("nothing" in the component tables) counts as unknown, so it takes part in the draw and gives nothing.
+// Technology 0 ("nothing" in the component tables) counts as unknown, so it takes part in the draw and gives nothing; a
+// technology in two parts of the ship can be drawn twice. The list keeps both: the original's message shows them.
 std::vector<int> plunder_ship(TurnState& ts, const TurnRules& rules, int ship, int player) {
     const DesignRules& d = rules.design;
     const RecordTable& sh = ts.ships;
@@ -237,11 +238,12 @@ std::vector<int> plunder_ship(TurnState& ts, const TurnRules& rules, int ship, i
             taken.push_back(found[k]);
         }
     }
-    std::erase(taken, 0);
     OPENMOO2_LOG_DEBUG("sim", "empire {} learns from ship {}: technologies [{}] of {} unknown", player, ship,
                        joined(taken), found.size());
     for (const int app : taken) {
-        gain_technology(ts, rules, player, app);
+        if (app != 0) {
+            gain_technology(ts, rules, player, app);
+        }
     }
     return taken;
 }

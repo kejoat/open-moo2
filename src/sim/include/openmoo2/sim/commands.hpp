@@ -404,7 +404,8 @@ struct CommandResult {
     std::int32_t offer_tech = 0;
     std::int32_t offer_star = 0;
     std::int32_t offer_tribute = 0;
-    // Scrapping: the applications learned, with the foreign-built ship each came from.
+    // Scrapping: the applications drawn, with the foreign-built ship each came from. 0 = an empty part of the ship:
+    // nothing was learned; the same one can come twice (docs/re/original-bugs.md V190).
     struct Learned {
         std::uint16_t ship = 0;
         int app = 0;
