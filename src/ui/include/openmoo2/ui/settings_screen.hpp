@@ -131,7 +131,7 @@ public:
     }
 
 private:
-    Transition accept();
+    Transition close();  // Accept
     Transition cancel();
     Transition press(PageButton button);
     void changed();
