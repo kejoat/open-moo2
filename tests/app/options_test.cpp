@@ -239,6 +239,17 @@ TEST_CASE("options: the old monitor look and its test pictures (#307)", "[app][m
     CHECK_FALSE(parse({"--window-shot", "1", "a.png"}).error.empty());
 }
 
+TEST_CASE("options: a new game with 9 to 13 empires is a test feature of the Remake (#585)", "[app][options]") {
+    CHECK(parse({"--headless", "--empires", "13"}).options.empires == 13);
+    CHECK(parse({"--headless", "--empires", "9"}).error.empty());
+    CHECK(parse({"--headless"}).options.empires == 0);
+    for (const std::string_view bad : {"8", "14", "-1", "many"}) {
+        CHECK(parse({"--headless", "--empires", bad}).error.starts_with("--empires needs a whole number 9..13"));
+    }
+    CHECK_FALSE(parse({"--empires", "13"}).error.empty());
+    CHECK(parse({"--headless", "--classic", "--empires", "13"}).error.find("Classic") != std::string::npos);
+}
+
 TEST_CASE("options: both directions of what the configuration file also sets (#318)", "[app][options][config]") {
     const app::ParseResult none = parse({});
     CHECK_FALSE((none.options.mode_given || none.options.fullscreen_given || none.options.vsync_given));

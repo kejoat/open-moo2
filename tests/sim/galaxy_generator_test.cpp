@@ -212,7 +212,7 @@ TEST_CASE("galaxy generator: settings and inputs are validated", "[galaxy]") {
     const auto rules = classic_rules();
     auto in = synthetic_inputs();
     CHECK_FALSE(sim::generate_galaxy(rules, in, settings(1, 4, 2)).has_value());
-    CHECK_FALSE(sim::generate_galaxy(rules, in, settings(1, 0, 9)).has_value());
+    CHECK_FALSE(sim::generate_galaxy(rules, in, settings(1, 0, 14)).has_value());
     auto s = settings(1, 0, 2);
     s.races.resize(3);
     const auto r = sim::generate_galaxy(rules, in, s);

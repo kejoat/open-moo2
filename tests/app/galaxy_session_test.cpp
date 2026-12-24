@@ -7,7 +7,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "../formats/text_builder.hpp"
 #include "../save/synthetic_save.hpp"
@@ -171,4 +173,27 @@ TEST_CASE("session: data of no known edition opens with a warning, not a refusal
                  line.find("cannot tell the edition") != std::string::npos;
     }
     CHECK(warned);
+}
+
+TEST_CASE("session: Classic starts no game with more than 8 empires and says why (#585)", "[app][newgame][wide]") {
+    const app::NewGameChoices human{0, "Ruler", 0, std::nullopt};
+    for (const auto& [language, words] : {std::pair<Language, std::string>{Language::english, "Classic has 8 empires"},
+                                          {Language::german, "Classic hat h"}}) {
+        app::Session session;
+        session.language = language;
+        session.game_mode = save::SidecarMode::classic;
+        sim::NewGameSettings settings;
+        settings.players = 9;
+        const auto refused = app::start_new_game({}, session, settings, human);
+        REQUIRE_FALSE(refused);
+        CHECK(refused.error().starts_with(words));
+        CHECK(session.data_notice.starts_with(words));  // the window over the screen
+        // 8 empires get past this check: only the data is missing here.
+        settings.players = 8;
+        session.data_notice.clear();
+        const auto eight = app::start_new_game({}, session, settings, human);
+        REQUIRE_FALSE(eight);
+        CHECK(eight.error().find("the data folder") != std::string::npos);
+        CHECK(session.data_notice.empty());
+    }
 }
