@@ -120,6 +120,29 @@ TEST_CASE("game audio: music follows the screens, popups keep it", "[audio]") {
     CHECK(game.current_track() == 2);
 }
 
+TEST_CASE("game audio: the box after a small film has the map's music back (#872)", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.follow_screen("notice-box");  // before anything asked for music: nothing
+    CHECK(rec.log.empty());
+    game.follow_screen("galaxy-map");
+    game.follow_screen("event-clip");
+    game.follow_screen("event-clip");
+    CHECK(rec.log == std::vector<std::string>{"music 2 loop", "stop"});
+    game.follow_screen("notice-box");  // the reward
+    CHECK(rec.log.size() == 3);
+    CHECK(rec.log.back() == "music 2 loop");
+    game.follow_screen("notice-box");
+    game.follow_screen("galaxy-map");  // the same track goes on
+    CHECK(rec.log.size() == 3);
+    game.follow_screen("event-clip");  // a film before a screen with music of its own
+    game.follow_screen("council");
+    CHECK(rec.log.back() == "music 119 loop");
+    game.follow_screen("notice-box");  // a box over it keeps that music
+    CHECK(rec.log.back() == "music 119 loop");
+    CHECK(rec.log.size() == 5);
+}
+
 TEST_CASE("game audio: a one-shot track is followed by background music", "[audio]") {
     Recorder rec;
     audio::GameAudio game(rec, pick_second);
