@@ -504,6 +504,7 @@ private:
     const TacticalRules& t_;
     EffectPictures pictures_;
     TacticalOptions options_;
+    bool full_strength_ = false;  // a bombardment in which weapon 0x28 keeps its strength
     Combat c_;
     // Where the round is: the four side turns of a round (first / second side, phase 0 / 1) and the step inside.
     enum class Stage : std::uint8_t { round_start, part_start, ships };

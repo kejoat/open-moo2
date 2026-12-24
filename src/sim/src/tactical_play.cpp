@@ -1589,6 +1589,9 @@ int TacticalBattle::strike_colony(int bombs, int biological) {
 // Ten rounds in which every ship fires everything at the planet slot (ships reloaded before each round).
 void TacticalBattle::bombard_planet() {
     RecordTable& S = ships();
+    // The original bombards with the effects off: stacks hit at once, weapons fire in every direction. The switch for
+    // battles would let them fly the steps of a launch only, too short for a large planet (#987).
+    full_strength_ = std::exchange(options_.screen_independent_rules, false);
     OPENMOO2_LOG_TRACE("sim", "bombardment of the planet slot: {} records", count());
     for (int volley = 0; volley < 10 && !stopped(); ++volley) {
         for (int i = 0; i < count(); ++i) {
@@ -1609,6 +1612,7 @@ void TacticalBattle::bombard_planet() {
             }
         }
     }
+    options_.screen_independent_rules = std::exchange(full_strength_, false);
 }
 
 // The bombs of one slot on the planet slot: a random damage per shot between the weapon's limits.
@@ -2235,6 +2239,10 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
         K.w16(m, mf::count, c_.fighters_aboard(a, k));  // all, or those that came home
         c_.bays_full(a, k);
         K.w8(m, mf::shots, w == 0x1C ? 1 : w == 0x1D ? 2 : w == 0x1E ? 1 : w == 0x1F ? 4 : K.u8(m, mf::shots));
+    }
+    // 1.31 sets this only in the launch that is shown, so the weapon does no damage in a bombardment (D33).
+    if (full_strength_ && w == 0x28) {
+        K.w16(m, mf::flight, 10000);
     }
     const bool anim =
         options_.screen_independent_rules || (s_.effects == 1 && (s_.fast_forward == 0 || (w != 0x13 && w != 0x28)));

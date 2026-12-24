@@ -186,7 +186,7 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         }
         hull_names.push_back(n);
     }
-    int equal = 0, run = 0, battles = 0, bombardments = 0;
+    int equal = 0, run = 0, battles = 0, bombardments = 0, with_switch = 0;
     for (const auto& path : cases) {
         const std::string name = path.stem().string();
         BattleCase bc = read_case(path);
@@ -284,6 +284,17 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         };
         if (!bc.bombard_real) {
             hooks.tactical_bombardment = drawn;
+        } else if (!bc.combat_real) {
+            // On in the Remake; a bombardment stays the original's (#987) but for weapon 40, which does nothing
+            // in 1.31.
+            bool special_torpedo = false;
+            for (int s = 0; s < ts.ships.count(); ++s) {
+                for (int k = 0; k < 8; ++k) {
+                    special_torpedo = special_torpedo || ts.ships.u16(s, 0x1C + 8 * k) == 40;
+                }
+            }
+            ts.tactical_options.screen_independent_rules = !special_torpedo;
+            with_switch += special_torpedo ? 0 : 1;
         }
         const TurnReport rep = run_turn(ts, *rules, hooks);
         ++run;
@@ -342,5 +353,5 @@ TEST_CASE("battles: step 25 equals the original's battle search on the oracle ca
         CHECK(same);
     }
     std::cout << "battle cases: " << equal << " of " << run << " equal, " << battles << " battles, " << bombardments
-              << " tactical bombardments\n";
+              << " tactical bombardments (" << with_switch << " cases with the Remake's switch)\n";
 }
