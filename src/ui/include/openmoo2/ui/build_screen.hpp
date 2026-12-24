@@ -226,6 +226,7 @@ public:
     void queue_changed(sim::BuildScreenView view);
 
     [[nodiscard]] const BuildQueueEditor& editor() const noexcept { return editor_; }
+    [[nodiscard]] const sim::BuildScreenView& view() const noexcept { return view_; }
     [[nodiscard]] const BuildScreenState& state() const noexcept { return state_; }
     [[nodiscard]] bool design_mode() const noexcept { return state_.design_mode; }
 
@@ -262,6 +263,9 @@ private:
     Transition cancel();
 
     sim::BuildScreenView view_;
+    void give_back_refits();
+    void keep_refits(sim::BuildScreenView& view);
+    std::vector<sim::RefitShip> refitted_{};  // the ships whose refit waits for OK, as the popup listed them
     std::shared_ptr<const sim::BuildScreenView> popup_view_{};  // the view the REFIT popups read (a copy)
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;

@@ -434,6 +434,26 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
             CHECK(lost.ships.u16(4, 0x65) == 0xFFFF);
             CHECK(lost.ships.u8(4, 0x00) == 'R');
             CHECK(lost.players.u8(kPlayer, 0x515) == 'R');
+            // fix.colony.refit_taken_back (#996): nothing at all happens to the ship, its officer or the designs.
+            TurnRules kept = rules;
+            kept.small.fix_refit_taken_back = true;
+            TurnState back = s;
+            back.ships.w8(4, 0x71, 3);  // an experienced crew
+            TurnState plain = back;
+            REQUIRE(apply_command(back, kept, c).ok());
+            Command without = c;
+            std::get<SetBuildQueue>(without.order).refits.clear();
+            REQUIRE(apply_command(plain, kept, without).ok());
+            CHECK(same_tables(back, plain));
+            CHECK(back.ships.u8(4, 0x64) == 0);
+            CHECK(back.ships.u8(4, 0x5C) == 3);
+            CHECK(back.ships.u8(4, 0x71) == 3);
+            // A refit that stays in the queue is ordered as ever.
+            REQUIRE(apply_command(back, kept, refit_queue(4, 0)).ok());
+            CHECK(back.ships.u8(4, 0x64) == 4);
+            // Ordered before and taken out now: the ship is lost, with the rule as without it.
+            REQUIRE(apply_command(back, kept, without).ok());
+            CHECK(back.ships.u8(4, 0x64) == 5);
         }
         {
             // The same ship twice in one order would count as two free records.

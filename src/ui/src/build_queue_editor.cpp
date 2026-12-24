@@ -40,6 +40,7 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       bought_(view.bought),
       whole_moves_(view.whole_moves),
       lone_repeat_(view.lone_repeat),
+      refit_kept_(view.refit_kept),
       repeat_locked_(view.repeat_locked),
       free_ship_records_(view.free_ship_records),
       committed_ships_(0) {
@@ -59,7 +60,22 @@ void BuildQueueEditor::after_buy(const sim::BuildScreenView& view) {
     const bool repeat = repeat_mode_;
     const bool autobuild = autobuild_;
     const bool listed = base_listed_;
+    // The refits BUY kept back stand in the queue where they stood; the other items are those the game has now.
+    std::vector<sim::RefitOrder> waiting = refits_;
+    std::erase_if(waiting, [&](const sim::RefitOrder& r) {
+        return !refit_kept_ || std::ranges::find(view.queue, code_of(r)) != view.queue.end();
+    });
+    const Queue before = queue_;
     *this = BuildQueueEditor(view);
+    if (!waiting.empty()) {
+        refits_ = std::move(waiting);
+        std::size_t next = 0;
+        bool behind = false;  // the repeat marker of a refit waits with it
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            behind = refit_waits(before[i]) || (behind && before[i] == sim::kQueueRepeat);
+            queue_[i] = behind ? before[i] : next < view.queue.size() ? view.queue[next++] : sim::kQueueEmpty;
+        }
+    }
     picked_ = view.bought_locked && bought_slot(picked) ? -1 : picked;
     repeat_mode_ = repeat;
     autobuild_ = autobuild;
@@ -178,6 +194,7 @@ BuildNotice BuildQueueEditor::click_building(std::int16_t code) {
     } else if (whole_moves_ && picked_ > slot) {
         picked_ -= taken;  // the picked item moved up
     }
+    forget_refits();
     return BuildNotice::none;
 }
 
@@ -321,6 +338,7 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
     if (from != slot) {
         defragment();
     }
+    forget_refits();
     picked_ = -1;
     OPENMOO2_LOG_DEBUG(
         "ui", "build queue of colony {}: slot {} clicked with slot {} picked: queue {} {} {} {} {} {} {}", colony_,
@@ -391,6 +409,16 @@ int BuildQueueEditor::removal_at(int slot) const noexcept {
     return marker(slot) ? slot - 1 : slot;
 }
 
+bool BuildQueueEditor::refit_waits(std::int16_t code) const noexcept {
+    return std::ranges::any_of(refits_, [&](const sim::RefitOrder& r) { return code_of(r) == code; });
+}
+
+void BuildQueueEditor::forget_refits() {
+    if (refit_kept_) {
+        std::erase_if(refits_, [&](const sim::RefitOrder& r) { return !in_queue(code_of(r)); });
+    }
+}
+
 bool BuildQueueEditor::refits_in_queue() const noexcept {
     return std::ranges::any_of(refits_, [&](const sim::RefitOrder& r) { return in_queue(code_of(r)); });
 }
@@ -417,11 +445,24 @@ sim::SetBuildQueue BuildQueueEditor::command() const {
 sim::SetBuildQueue BuildQueueEditor::buy_command() const {
     sim::SetBuildQueue order = command();
     order.autobuild = old_autobuild_;
+    if (refit_kept_) {
+        // The first item is the one that is bought, so its refit has to be ordered now.
+        order.items.fill(sim::kQueueEmpty);
+        std::size_t n = 0;
+        bool behind = false;  // the repeat marker of a refit waits with it
+        for (std::size_t i = 0; i < queue_.size(); ++i) {
+            behind = i > 0 && (refit_waits(queue_[i]) || (behind && queue_[i] == sim::kQueueRepeat));
+            if (!behind) {
+                order.items[n++] = queue_[i];
+            }
+        }
+        std::erase_if(order.refits, [&](const sim::RefitOrder& r) { return code_of(r) != queue_.front(); });
+    }
     return order;
 }
 
 std::optional<sim::SetBuildQueue> BuildQueueEditor::cancel_command() const {
-    if (refits_.empty()) {
+    if (refits_.empty() || refit_kept_) {
         return std::nullopt;
     }
     return sim::SetBuildQueue{.colony = colony_, .items = old_queue_, .autobuild = old_autobuild_, .refits = refits_};

@@ -269,6 +269,8 @@ is free at once (mode 5, star 0xFFFF), after NO nothing changes. CANCEL asks E 0
 YES leaves and **the ships are lost** as well. The order names these ships (`RefitOrder` without a queue item: the ship is refitted and
 freed), so the records are equal. A design made on the design screen goes with the refit
 order (`RefitOrder::design`, #246).
+In the Remake (`fix.colony.refit_taken_back`, #996) the ship stays as it was until OK, and neither question is asked for a refit of this visit
+([`../design/rule-options.md`](../design/rule-options.md)).
 
 ## Landscape (roads, plants; #196)
 
