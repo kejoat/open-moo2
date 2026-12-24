@@ -158,7 +158,7 @@ a human sits down later, nothing tells him of a battle, neither one of his own n
   turn. When the attackers are gone the battle ends and the turn goes on without a report; when the defenders are gone the attacker gets the question
   about the colony (bombard, invade, nothing).
 
-## Talks of two humans (*verified*: a peace, a trade treaty, a gift of money, a refused demand)
+## Talks of two humans (*verified*: a peace, a trade treaty, a gift of money, a refused demand; the effects of all entries *verified (oracle)* 2026-12-25)
 
 The audience is the one with a computer player ([`diplomacy-audience.md`](diplomacy-audience.md)); the ambassador's picture is that of the other
 human's race, and a line at the top names him by his number and ruler (font 4, centred on x 320, y 10, in his colour). After a proposal **the scene
@@ -167,7 +167,9 @@ when he owns something to ask for, "a better offer" (a technology, a system, mon
 at once. The other entries work the same way: demands and exchanges are answered by the other human; gifts, a declaration of war, a broken treaty and a
 surrender are only shown to him, a click ends it. The question or notice is a fixed text (`JIMTEXT2.LBX` 13 .. 31, 42 .. 46, 66; the header 67), the
 answer the speaker then sees is the one a computer player would give (the same diplomacy messages with their random wordings). A gift between humans
-leaves the memory of gifts alone. His own messages from computer players wait for his turn.
+leaves the memory of gifts alone. After the end of a treaty that sentence is 0x99 (pact, alliance), 0x9C (trade), 0x9E (research) or 0xAB (tribute), after a declaration of war always 0xA0, whatever character byte his record holds. No answer of a
+person starts a war by itself: what a computer empire does at the end of a treaty ([`diplomacy-actions.md`](diplomacy-actions.md)) is left out. *Verified (oracle)* 2026-12-25 on changed states of recorded games: proposals, ended treaties, wars, demands,
+gifts, exchanges and surrenders, accepted and refused; our program gives the same tables in every case. His own messages from computer players wait for his turn.
 
 Proposals cost patience as with a computer player: each lowers the counter of that kind by 20 (trade and research +0x69F, peace +0x6BF, pacts and
 alliances +0x68F; the peace, the trade and a demand *verified* by the saves).
