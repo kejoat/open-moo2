@@ -1259,7 +1259,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
                 }
             }
             if (c_.is_dead(i) == 0 && S.u8(i, sf::cloak_state) != 4 && n % 3 == 0) {
-                overwatch(i, cx, cy, ex, ey);
+                overwatch_flight(i, cx, cy, ex, ey);
             }
         }
     }

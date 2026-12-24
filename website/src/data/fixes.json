@@ -2583,6 +2583,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.defence_range_at_moment",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Defensive fire at the real distance",
+				"de": "Abwehrfeuer auf die wahre Entfernung"
+			},
+			"sees": {
+				"en": "Defensive fire at a ship in flight does little or nothing, even from very near.",
+				"de": "Abwehrfeuer auf ein fliegendes Schiff bewirkt wenig oder nichts, auch aus nächster Nähe."
+			},
+			"when": {
+				"en": "When the ship comes from far away.",
+				"de": "Wenn das Schiff von weit her kommt."
+			},
+			"right": {
+				"en": "A shot goes to the place where the ship is.",
+				"de": "Ein Schuss geht dorthin, wo das Schiff ist."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Range, arc and the shield that is hit go by the place of the ship at that moment.",
+				"de": "Reichweite, Feuerwinkel und der getroffene Schild richten sich nach dem Ort des Schiffs in diesem Augenblick."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D53"
+			},
+			"issue": 765,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 765
+				}
+			]
+		},
+		{
 			"id": "fix.combat.explosion_draws",
 			"state": "switch",
 			"group": "combat",

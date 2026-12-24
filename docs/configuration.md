@@ -220,6 +220,7 @@ voice_volume = 100
 #    fix.combat.captured_carrier_fighters: Fighters of a taken ship stay loyal
 #    fix.combat.captured_retreat: A captured ship does not retreat
 #    fix.combat.damage_quirks: Combat damage slips
+#    fix.combat.defence_range_at_moment: Defensive fire at the real distance
 #    fix.combat.explosion_draws: Explosions without random draws
 #    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
 #    fix.combat.fighter_aim_point: Fighters strike alike from every side
