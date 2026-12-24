@@ -31,7 +31,8 @@
 #                         differs from run to run
 #   lgc-removed-texts     a text that is removed as a key lives until its table is built anew: next() finds it always, not
 #                         only when an equal text happens to have the same address
-#   lstate-ending         when a script is over, nothing of it runs any more and its memory is not collected again
+#   lstate-ending         when a script is over, nothing of it runs any more and its memory is not collected again; closing
+#                         a variable is counted
 # A known fault of 5.5.1 (www.lua.org/bugs.html, number 9), repaired in our own words:
 #   lapi-message-memory   no memory for the text of an error is a memory error, not a message made of wrong values
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)

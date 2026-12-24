@@ -71,7 +71,8 @@ private:
     static int run_block(lua_State* lua);
     static void match_steps(lua_State* lua, std::size_t steps);
     static void compare_bytes(std::size_t bytes);
-    [[noreturn]] void raise_abort(lua_State* lua);
+    [[noreturn]] void leave(lua_State* lua);
+    void note_place(lua_State* lua, int level);
     void end(Fault fault) noexcept;
     void refuse(void* ptr, std::size_t old_size, std::size_t new_size) noexcept;
     void add_silently(std::uint64_t amount) noexcept;
@@ -84,10 +85,8 @@ private:
     std::uint64_t executed_ = 0;
     std::uint64_t spare_bytes_ = 0;  // charged bytes that do not make a whole instruction yet
     Fault abort_ = Fault::none;
-    int abort_message_ref_ = LUA_NOREF;  // made beforehand, so that raising it needs no memory
-    bool hurried_ = false;               // the limit was reached inside one instruction
     bool failed_ = false;
-    bool traced_ = false;  // message_handler() has noted the place of the first error
+    bool traced_ = false;  // note_place() has noted the place of the first error or of the end
     struct Tracing;
     bool tracing_ = false;  // the program itself looks where the script was: not the script's work
     std::string traceback_;

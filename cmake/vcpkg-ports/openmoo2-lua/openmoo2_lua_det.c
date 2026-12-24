@@ -10,6 +10,7 @@
 
 #include "lua.h"
 #include "ldebug.h"
+#include "ldo.h"
 #include "lgc.h"
 #include "lstate.h"
 #include "lstring.h"
@@ -63,6 +64,10 @@ void openmoo2_lua_end(lua_State *L) {
   G(L)->gcstp |= GCSTPUSR; /* no steps of the collector either */
 }
 
+void openmoo2_lua_leave(lua_State *L) {
+  luaD_throw(L, LUA_ERRMEM);
+}
+
 size_t openmoo2_lua_full_collections(lua_State *L) {
   return G(L)->fullgcs;
 }
@@ -85,13 +90,6 @@ void openmoo2_lua_set_compare_function(openmoo2_lua_CompareFunction function) {
 
 void openmoo2_lua_compare_bytes(size_t bytes) {
   if (compare_function != NULL) compare_function(bytes);
-}
-
-void openmoo2_lua_allow_hooks(lua_State *L) {
-  /* Lua turns hooks off while a hook runs and turns them back on only when the hook returns. A hook that raises an
-     error never returns, so the error's message handler (xpcall) and a dead coroutine would run without hooks, out
-     of the instruction budget's reach. */
-  L->allowhook = 1;
 }
 
 // Class of a character by ASCII alone; `kind` is the letter of Lua's pattern class ("%a", "%d", ...).

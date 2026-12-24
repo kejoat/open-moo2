@@ -223,7 +223,7 @@ of `end_map` starts the next script afterwards.
   is the job of the command. A command that trusts its caller is a hole.
 - **The rest of the package:** pictures, texts, the archive. Their readers have their own limits (campaign.md, 13).
 - **What the tests cannot see:** the server's run with sanitizers (clang, Linux) watches our own code around Lua; Lua
-  itself is built without them there. The fuzzer (`tests/scripting/review`) watches both, but only when somebody starts it,
+  itself is built without them there, but in debug builds with its own checks of the calls into it. The fuzzer (`tests/scripting/review`) watches both, but only when somebody starts it,
   and random scripts prove nothing about the ones that it did not write.
 - **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source, by the
   attacks of two reviews and by a program that tried every function and operator with hard values (about 140,000 scripts,
