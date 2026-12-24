@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q69",
+			"when": "later",
+			"issue": 288,
+			"title": "Campaign editor: what is built first?",
+			"asked": "2026-12-24",
+			"about": "The look and the parts of the editor are decided (S30). Open is only the order. The drafts show a large console with a chart; it needs a new size of drawing, many new parts and a font. The design also has a guide in five simple pages for beginners: name, who plays, galaxy, what is to be done, words. That guide can be built from parts the program has today, and it makes a whole small campaign: one map from the box at the start to the end. Both will exist in the end; the console opens a campaign that was made with the guide.",
+			"pictures": [
+				{ "title": "What each choice gives first", "note": "Drawn sketches with plain shapes. The real windows are made from the player's own copy of the game; for the console the look you chose from the drafts stays.", "images": [
+					{ "file": "q69-1.webp", "label": "A: page 4 of 5 of the guide", "alt": "Sketch: a window with a star map, two goals written as sentences with fields, six cards for goals and the buttons back, undo, play it, next", "width": 960, "height": 720 },
+					{ "file": "q69-2.webp", "label": "B: the console, only as a scheme", "alt": "Sketch: a chart of stations joined by lines, a panel at the right, and buttons for map, scene, choice and ending", "width": 960, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "The guide first, then the console", "means": "Somebody without any knowledge can make and play a map early, planned within ten minutes. You see whether the words and the order are understood before the large pages are built with them. For a while only campaigns with one map can be made." },
+				{ "key": "b", "name": "The console from the start", "means": "The large chart and the guide appear together. It takes clearly longer until anything can be used, and faults in the idea are found later, when changing is more work." }
+			],
+			"recommend": "a",
+			"why": "It gives something to use much sooner, nothing of it is thrown away, and it is the best test of whether the editor is really easy."
+		},
+		{
 			"id": "Q68",
 			"when": "later",
 			"issue": 288,
