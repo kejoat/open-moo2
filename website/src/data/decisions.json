@@ -31,13 +31,14 @@
 			"asked": "2026-12-24",
 			"about": "This is the layout that you described (Q76), drawn for seven widths of the window; it takes the place of the three proposals that stood here. Your ship stands at the far left, the target at the far right, everything between them are tiles with the original's blue headings; where there is little room, several share one tile as tabs. The panel takes the first of your arrangements that fits. Both sides grow in turn, first yours, then the target's, so a wider window never takes anything away. At 640 columns the panel is the original's. Everything but that one is drawn; nothing is built. Three things your lists leave open stand below, each with a proposal. Remake only; Classic keeps the original's panel.",
 			"points": [
-				{ "title": "Your own ship's systems", "rows": [{"label": "What is missing", "text": "The original always shows drive, shield, computer, structure, armour and the speed that is left. Your lists have no place for them on your own side."}, {"label": "Proposal", "text": "One more tab, SYSTEMS, on your side (second picture). The tab you opened last stays open."}] },
+				{ "title": "Your own ship's systems", "rows": [{"label": "What is missing", "text": "The original always shows drive, shield, computer, structure, armour and the speed that is left. Your lists have no place for them on your own side."}, {"label": "Proposal", "text": "One more tab, SYSTEMS, on your side (second picture). The tab you opened last stays open. Because one needs the speed left in every turn, it also stands small at the picture of your ship, so it is seen with every tab (not drawn yet)."}] },
 				{ "title": "The letters on the blue", "rows": [{"label": "What is open", "text": "\"Each, Volley, Hits\" now stand on the blue plate, too."}, {"label": "Proposal", "text": "White letters (third picture, above). Below it a light blue-grey, which is harder to read."}] },
 				{ "title": "How it is set up in the options", "rows": [{"label": "What is open", "text": "You want it to be configurable, but did not know how that could look."}, {"label": "Proposal", "text": "The first of the three sketches: one line for each side with \"Automatic\" or one of your arrangements, and a switch for INITIATIVE. The third sketch, where every tile can be moved, can follow later if somebody misses it."}] }
 			],
 			"pictures": [
 				{ "title": "Your layout, from 640 to 1720 columns", "note": "From above: 640 (the original), 854, 960, 1148, 1280 and 1720 columns.", "images": [
-					{ "file": "q81-21.webp", "label": "The first arrangement that fits, at six widths", "alt": "The panel at six widths with tiles and tabs", "width": 1730, "height": 840 }
+					{ "file": "q81-21.webp", "label": "The first arrangement that fits, at six widths", "alt": "The panel at six widths with tiles and tabs", "width": 1730, "height": 840 },
+					{ "file": "q81-25.webp", "label": "The same in German", "alt": "The panel at six widths in German", "width": 1730, "height": 840 }
 				] },
 				{ "title": "With the proposed tab SYSTEMS, and INITIATIVE as a tab", "note": "At 854, 960, 1148, 1280 and 1720 columns; the new tab is open in each.", "images": [
 					{ "file": "q81-22.webp", "label": "Your own systems as a tab", "alt": "The panel at five widths with the tab for systems open", "width": 1730, "height": 700 }

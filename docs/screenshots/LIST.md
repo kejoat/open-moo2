@@ -37,3 +37,4 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q81-22.webp | With the proposed tab SYSTEMS, and INITIATIVE as a tab: Your own systems as a tab, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
 | decisions/q81-23.webp | The headings, enlarged: Above white (proposed), below light blue-grey, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
 | decisions/q81-24.webp | Three sketches for the options: Sketches of the page, for question Q81 | OpenMOO2 (English 1.31 data), test picture made from headless captures, 2026-12-24 |
+| decisions/q81-25.webp | Your layout, from 640 to 1720 columns: the same in German, for question Q81 | OpenMOO2 (1.31 data), test picture made from headless captures, 2026-12-24 |
