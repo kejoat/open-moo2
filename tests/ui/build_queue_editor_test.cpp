@@ -280,6 +280,34 @@ TEST_CASE("build queue editor: the other half of a repeated item, and NO at the 
     CHECK(r.queue() == Queue{kSpy, sim::kQueueRepeat, kE, kE, kE, kE, kE});
 }
 
+// NO with REPEAT BUILD on: the original adds the marker whatever stands before it (seen live 2026-12-24, #878).
+TEST_CASE("build queue editor: NO leaves a lone repeat marker, unless a rule leaves it out", "[ui][build]") {
+    for (const bool original : {true, false}) {
+        CAPTURE(original);
+        for (const Queue& before : {Queue{kE, kE, kE, kE, kE, kE, kE}, Queue{kTG, kE, kE, kE, kE, kE, kE},
+                                    Queue{kSpy, kRep, kE, kE, kE, kE, kE}}) {
+            sim::BuildScreenView v = view_with(before);
+            v.lone_repeat = original;
+            ui::BuildQueueEditor e(v);
+            const auto slot = static_cast<std::size_t>(e.first_empty());
+            e.start_repeat();
+            e.decline_add();
+            CHECK_FALSE(e.repeat_mode());
+            Queue after = before;
+            after[slot] = original ? kRep : kE;
+            CHECK(e.queue() == after);
+        }
+    }
+    // Items behind it can be added, and two clicks take the lone marker out.
+    ui::BuildQueueEditor e(view_with({kRep, kE, kE, kE, kE, kE, kE}));
+    CHECK(e.click_building(5) == ui::BuildNotice::none);
+    CHECK(e.queue() == Queue{kRep, 5, kE, kE, kE, kE, kE});
+    CHECK(e.first_marker_before_item() == 0);
+    (void)e.click_slot(0);
+    (void)e.click_slot(0);
+    CHECK(e.queue() == Queue{5, kE, kE, kE, kE, kE, kE});
+}
+
 TEST_CASE("build queue editor: a refit with a full queue answers with its own notice", "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kTG, kSpy, kHouse, 5, 6, 7, 8}));
     CHECK(e.add_refit({.ship = 1, .design_slot = 0, .officer_to_pool = false}) == ui::BuildNotice::refit_queue_full);

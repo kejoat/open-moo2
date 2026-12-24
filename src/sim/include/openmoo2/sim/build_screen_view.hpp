@@ -128,6 +128,9 @@ struct BuildScreenView {
     // `fix.ui.queue_moves`: the ship list follows the queue, and an item moves with its repeat marker and nothing else
     // changes; false = as the original, which loses the item behind a moved pair.
     bool whole_moves = true;
+    // 1.31: NO at the question about a special colonist still adds the marker of REPEAT BUILD, also as the first line;
+    // `fix.ui.lone_repeat` = false.
+    bool lone_repeat = true;
     // `fix.colony.bought_item_locked`: a purchase puts down the picked first line, so nothing gets before the bought
     // item.
     bool bought_locked = false;

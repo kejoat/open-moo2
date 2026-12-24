@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 86> kRegistry{{
+constexpr std::array<RuleOptionDef, 87> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -319,6 +319,14 @@ constexpr std::array<RuleOptionDef, 86> kRegistry{{
      "number. The choice of your last new Classic game counts.",
      "1.31: In dieser Liste nennt die Meldung zu einem Platz, der sich nicht öffnen lässt, eine um eins kleinere "
      "Nummer. Fix: die eigene Nummer. Es gilt die Wahl deines letzten neuen Classic-Spiels."},
+    {"fix.ui.lone_repeat", F, true, true, "No lone repeat in the build queue",
+     "Keine einzelne Wiederholung in der Bauliste",
+     "1.31: with the button for repeating on and NO to the question whether a special colonist should be built on a "
+     "full planet, the queue still gets the word for the repeat, which then repeats nothing or the wrong item. Fix: NO "
+     "adds nothing.",
+     "1.31: Ist der Knopf zum Wiederholen an und lautet die Antwort auf die Frage nach einem besonderen Kolonisten auf "
+     "einem vollen Planeten NEIN, kommt trotzdem das Wort für die Wiederholung in die Bauliste; es wiederholt dann "
+     "nichts oder den falschen Auftrag. Fix: NEIN fügt nichts hinzu."},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "

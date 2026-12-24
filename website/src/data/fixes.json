@@ -5513,6 +5513,63 @@
 			]
 		},
 		{
+			"id": "fix.ui.lone_repeat",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "No lone repeat in the build queue",
+				"de": "Keine einzelne Wiederholung in der Bauliste"
+			},
+			"sees": {
+				"en": "You answer NO to a question in the build queue, and yet the word for a repeat is added. In the original the game can stand still afterwards.",
+				"de": "Du antwortest in der Bauliste auf eine Frage mit NEIN, und trotzdem kommt das Wort für eine Wiederholung dazu. Im Original kann das Spiel danach stehen bleiben."
+			},
+			"when": {
+				"en": "With the button for repeating switched on, when a special colonist is chosen for a planet that is nearly full.",
+				"de": "Wenn der Knopf zum Wiederholen an ist und ein besonderer Kolonist für einen fast vollen Planeten gewählt wird."
+			},
+			"right": {
+				"en": "NO should add nothing.",
+				"de": "NEIN sollte nichts hinzufügen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Leaves the mark for the repeat out after a NO. The standstill is in neither mode, also without the switch.",
+				"de": "Lässt die Marke für die Wiederholung nach einem NEIN weg. Den Stillstand gibt es in keinem Modus, auch ohne den Schalter nicht."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R10"
+			},
+			"issue": 878,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 878
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 878,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.pending_lost_on_load",
 			"state": "open",
 			"group": "other",

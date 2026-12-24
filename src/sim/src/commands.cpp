@@ -206,7 +206,7 @@ CommandResult check_refit(const TurnState& ts, const EconomyState& st, const Tur
 // Every item of the new queue must be one the build screen could have put there (docs/re/build-queue.md "Rules").
 CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std::vector<std::int16_t>& items,
                           const std::array<std::int16_t, kQueueSlots>& old_queue,
-                          const std::vector<std::int16_t>& refit_codes, bool base_needs_place) {
+                          const std::vector<std::int16_t>& refit_codes, const TurnSmallRules& switches) {
     const auto was_queued = [&](int q) {
         return std::ranges::find(old_queue, q) != old_queue.end() ||
                std::ranges::find(refit_codes, q) != refit_codes.end();
@@ -223,8 +223,11 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
         const auto count = std::ranges::count(items, items[k]);
         if (q == kQueueRepeat) {
             const int before = k == 0 ? kQueueEmpty : items[k - 1];
-            // Behind housing or trade goods it means nothing, but a move can put it there (#235).
-            if (k == 0 || before == kQueueRepeat) {
+            // Behind housing or trade goods it means nothing, but a move can put it there (#235). First or behind
+            // another one the original's screen leaves it after a NO (#878): with the switch only where it stands
+            // already.
+            const bool there = old_queue[k] == kQueueRepeat && (k == 0 || old_queue[k - 1] == kQueueRepeat);
+            if (switches.fix_lone_repeat && !there && (k == 0 || before == kQueueRepeat)) {
                 return refuse(CommandRefusal::misplaced_repeat,
                               std::format("colony {}: a repeat marker in slot {} after item {}", c, k, before));
             }
@@ -263,8 +266,8 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
     }
     // What stands in the queue already may stay, also when its planet was lost since.
     const auto queued = std::ranges::count(old_queue, static_cast<std::int16_t>(kColonyBaseBuilding));
-    const int free =
-        std::max(free_planets_at_star(st, c, base_needs_place), base_needs_place ? static_cast<int>(queued) : 0);
+    const int free = std::max(free_planets_at_star(st, c, switches.fix_base_needs_place),
+                              switches.fix_base_needs_place ? static_cast<int>(queued) : 0);
     if (colony_bases > free) {
         return refuse(CommandRefusal::duplicate_item,
                       std::format("colony {}: building 11 queued {} times for {} free planets at the star", c,
@@ -343,8 +346,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         refits.push_back(r);
         refit_codes.push_back(code);
     }
-    if (CommandResult r = check_items(st, ai, c, items, old_queue, refit_codes, rules.small.fix_base_needs_place);
-        !r.ok()) {
+    if (CommandResult r = check_items(st, ai, c, items, old_queue, refit_codes, rules.small); !r.ok()) {
         return r;
     }
     // The new ships need free records of the empire: the free ones plus the ones this order releases.

@@ -214,10 +214,20 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
     }
     SECTION("markers and specials") {
         TurnState s = small_state();
-        CHECK(apply_command(s, rules, queue({kQueueRepeat, -1, -1, -1, -1, -1, -1})).refusal ==
+        // fix.ui.lone_repeat: a marker without an item is refused, unless it stands there already (an older save,
+        // #878).
+        TurnRules fixed = rules;
+        fixed.small.fix_lone_repeat = true;
+        CHECK(apply_command(s, fixed, queue({kQueueRepeat, -1, -1, -1, -1, -1, -1})).refusal ==
               CommandRefusal::misplaced_repeat);
-        CHECK(apply_command(s, rules, queue({kQueueSpy, kQueueRepeat, kQueueRepeat, -1, -1, -1, -1})).refusal ==
+        CHECK(apply_command(s, fixed, queue({kQueueSpy, kQueueRepeat, kQueueRepeat, -1, -1, -1, -1})).refusal ==
               CommandRefusal::misplaced_repeat);
+        TurnState lone = small_state();
+        CHECK(apply_command(lone, rules, queue({kQueueRepeat, kQueueSpy, -1, -1, -1, -1, -1})).ok());
+        CHECK(queue_of(lone)[0] == kQueueRepeat);
+        CHECK(apply_command(lone, fixed, queue({kQueueRepeat, kQueueSpy, kQueueSpy, -1, -1, -1, -1})).ok());
+        CHECK(build_screen_view(lone, rules, kPlayer, kColony)->lone_repeat);
+        CHECK_FALSE(build_screen_view(lone, fixed, kPlayer, kColony)->lone_repeat);
         TurnState moved = small_state();  // what a move on the original's build screen can leave
         CHECK(apply_command(moved, rules, queue({kQueueSpy, kQueueHousing, kQueueRepeat, -1, -1, -1, -1})).ok());
         CHECK(apply_command(s, rules, queue({kQueueHousing, kQueueHousing, -1, -1, -1, -1, -1})).refusal ==
