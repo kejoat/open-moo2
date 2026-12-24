@@ -243,3 +243,23 @@ TEST_CASE("battle repairs: a jump goes 20 squares at most (#722)", "[tactical]")
         }
     }
 }
+
+TEST_CASE("battle repairs: a holding beam ends with a jump out of its reach (#723)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.jump_breaks_beam")) {
+        CAPTURE(id);
+        for (const bool holder_jumps : {false, true}) {
+            CAPTURE(holder_jumps);
+            Battle t(id);
+            const int holder = holder_jumps ? 1 : 2;
+            t.arm(holder, 0, 0x27, 2);
+            t.special(1, 0x21);
+            t.place(2, 36, 30);
+            t.ships().w8(holder, sf::tractor_target, 3 - holder);
+            Access::move_ship(*t.b, 1, 26, 30);  // still in reach
+            CHECK(t.ships().u8(holder, sf::tractor_target) == 3 - holder);
+            t.ships().w8(1, sf::flag_48, 0);
+            Access::move_ship(*t.b, 1, 14, 30);  // 19 free squares between them
+            CHECK((t.ships().u8(holder, sf::tractor_target) == 0xFF) == !id.empty());
+        }
+    }
+}

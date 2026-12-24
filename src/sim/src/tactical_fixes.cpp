@@ -42,4 +42,20 @@ bool TacticalBattle::jump_reaches(int i, int x, int y) const {
                                     std::abs(ships().u8(i, sf::grid_y) - y) <= kJumpCells);
 }
 
+// fix.combat.jump_breaks_beam: after a jump of ship i its holding beam, and those that hold it, let go out of reach.
+void TacticalBattle::release_far_beams(int i) {
+    constexpr int kBeamReach = 4;  // as after a flight (move_ship)
+    if (!options_.jump_breaks_beam) {
+        return;
+    }
+    RecordTable& S = ships();
+    for (int j = 0; j < count(); ++j) {
+        const int held = S.u8(j, sf::tractor_target);
+        if (held != 0xFF && (j == i || held == i) && S.u8(j, sf::removed) == 0 && range_to_ship(j, held) > kBeamReach) {
+            S.w8(j, sf::tractor_target, 0xFF);
+            OPENMOO2_LOG_DEBUG("sim", "jump: the beam of ship {} lets ship {} go", j, held);
+        }
+    }
+}
+
 }  // namespace openmoo2::sim

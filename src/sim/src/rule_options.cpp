@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 73> kRegistry{{
+constexpr std::array<RuleOptionDef, 74> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -58,6 +58,13 @@ constexpr std::array<RuleOptionDef, 73> kRegistry{{
      "1.31: Am Ende eines Kampfes wird der Antrieb jedes Schiffs repariert, bis es sich bewegen kann; bei einem Schiff "
      "ohne Kampfgeschwindigkeit oder einem, das noch von feindlichen Strahlen gehalten wird, hängt das Spiel. Fix: Die "
      "Strahlen lassen los, und ein solches Schiff behält seinen Antrieb, wie er ist."},
+    {"fix.combat.jump_breaks_beam", F, false, true, "A jump ends a holding beam", "Ein Sprung beendet den Haltestrahl",
+     "1.31: a holding beam lets go when one of the two ships flies out of its reach, but not when it jumps away; the "
+     "held ship then stays slow or cannot move at any distance. Fix: the beam lets go after a jump, too. Changes "
+     "battles.",
+     "1.31: Ein Haltestrahl lässt los, wenn eines der beiden Schiffe aus seiner Reichweite fliegt, aber nicht, wenn es "
+     "wegspringt; das gehaltene Schiff bleibt dann in jeder Entfernung langsam oder unbeweglich. Fix: Der Strahl lässt "
+     "auch nach einem Sprung los. Ändert Kämpfe."},
     {"fix.combat.jump_reach", F, false, true, "Jump reaches 20 squares", "Sprung reicht 20 Felder",
      "1.31: the device that makes a ship jump reaches 20 squares, but as far as the ship can move when that is more, "
      "so fast ships jump farther. Fix: 20 squares for every ship, as the game's help says; a fast ship can still fly "
