@@ -1440,6 +1440,7 @@
   "OPENMOO2_WIDE_GAME_KEEP": "writes the games for 13 empires of the wide-game group into a folder, to play them in the program",
   "OPENMOO2_REPLAY_PERF_TURNS": "how many turns that measurement plays",
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp)",
+  "OPENMOO2_DIGEST_FILE": "output of the hidden comparison of the new games of two programs (tests/content/new_game_digest_test.cpp)",
   "OPENMOO2_TURN_PERF_SAVE": "the game of the hidden measurement of the turn time (tests/save/large_galaxy_test.cpp)",
   "OPENMOO2_FILM_LOOK": "look of an old monitor for the hidden measurement of a film's cost per picture (tests/platform/film_window_test.cpp)",
   "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
