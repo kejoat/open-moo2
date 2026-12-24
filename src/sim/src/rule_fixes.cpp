@@ -36,6 +36,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     // The reported faults of colonies, production and research (#766).
     rules.small.fix_bought_item_locked = on("fix.colony.bought_item_locked");
     rules.small.fix_settlers_together = on("fix.fleets.settlers_together");
+    rules.small.fix_base_needs_place = on("fix.colony.base_needs_place");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

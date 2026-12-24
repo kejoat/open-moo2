@@ -88,8 +88,11 @@ inline int free_ship_records(const EconomyState& st, PlayerId player) {
 }
 
 // Planets of the colony's star that building 11 could settle: kind "planet" without a colony, or with an outpost
-// (the build screen offers building 11 while fewer are queued).
-inline int free_planets_at_star(const EconomyState& st, int c) {
+// (the build screen offers building 11 while fewer are queued). 1.31 counts foreign outposts too and not the bases of
+// other colonies of the star; `needs_place` (fix.colony.base_needs_place) counts what a base can really get.
+inline int free_planets_at_star(const EconomyState& st, int c, bool needs_place) {
+    constexpr int kBaseReady = 0x136 + kColonyBaseBuilding;
+    const int owner = st.colonies.i8(c, cOwner);
     const int star = st.planets.u8(st.colonies.i16(c, cPlanet), 2);
     int n = 0;
     for (int k = 0; k < 5; ++k) {
@@ -98,12 +101,22 @@ inline int free_planets_at_star(const EconomyState& st, int c) {
             continue;
         }
         const int col = st.planets.i16(planet, 0);
+        if (needs_place && col != -1 && st.colonies.i8(col, cOwner) != owner) {
+            continue;
+        }
+        if (needs_place && col != -1 && st.colonies.u8(col, cInactive) == 0) {
+            // An own colony: the bases it has finished or, in another one, ordered need a planet as well.
+            n -= st.colonies.u8(col, kBaseReady) != 0 ? 1 : 0;
+            for (int slot = 0; slot < kQueueSlots && col != c; ++slot) {
+                n -= st.colonies.i16(col, cQueue0 + 2 * slot) == kColonyBaseBuilding ? 1 : 0;
+            }
+        }
         if ((col == -1 || st.colonies.u8(col, cInactive) != 0) &&
             st.planets.u8(planet, kPlanetKind) == kPlanetKindPlanet) {
             ++n;
         }
     }
-    return n;
+    return std::max(n, 0);
 }
 
 }  // namespace cmd
