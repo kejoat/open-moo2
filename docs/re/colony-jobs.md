@@ -44,7 +44,7 @@ Checks in this order; the first that fits ends the order with a box (E string nu
 | too few free freighters | 0x184 *verified* |
 | 25 transports are under way | 0x24D |
 
-Job refusals of a drop: 0x187 (42 workers), 0x20A (kind 8), 0x20C (no food here, *verified*); picking up kind 9: 0x17E
+Job refusals of a drop: 0x187 (42 in the row, or no free field, *verified* 2026-12-24 for a colony without fields), 0x20A (kind 9), 0x20C (kind 8); picking up kind 9: 0x17E
 (*verified*). Then a question when the target is full or cannot feed them (0x209, 0x205, 0x203, 0x206, 0x204); NO gives the box
 0xFE / 0xFD / 0xFC. Boxes for a refusal have the title 0x1D6, the report 0x1D5 with the texts 0x1D1 + 0x84 + 0x83 and
 the turns under way. Within one star the colonists move at once, the report still says "0 turns" (a quirk of the original).
@@ -55,8 +55,8 @@ A transport is one of 25 four-byte records of the empire (count +0x40, records f
 The colony screen sends them through its system panel or its box with the colonies ([`colony-screen.md`](colony-screen.md) "Orders on the screen", #245).
 
 **A quirk (#651):** the job test of colonists put down in another row reads the fields of the colony they *leave*: without fields there they cannot
-become farmers of a world that has some, and the other way round farmers are accepted for a world without fields (*verified* 2026-12-24 for the
-test, routine oracle; *static* for the caller).
+become farmers of a world that has some, and the other way round farmers are accepted for a world without fields (*verified* 2026-12-24, the whole
+routine in the oracle on a save of a recorded game).
 
 In the original the colonists in hand are idle in the game state; the remake keeps them only in the screen (a copy of the game without their work is
 shown) and gives one order when they are put down, so leaving the screen needs no clean-up.
