@@ -34,7 +34,7 @@ beside it.
 | Comfort | What it does | At first | Name in the file |
 | --- | --- | --- | --- |
 | Battle forecast | good, even or poor chances before an attack, see below | off | `battle_forecast` |
-| Cloaked ships stay hidden | in a battle the pointer does not give away a cloaked enemy | on | `battle_hide_cloaked` |
+| Cloaked ships stay hidden | in a battle the pointer does not give away an enemy with the better of the two cloaks | on | `battle_hide_cloaked` |
 | Save every turn | [an own file before the end of every turn](/open-moo2/play/saving/) | off | `auto_save_every_turn` |
 | Quick save and quick load | [F5 and F9](/open-moo2/play/saving/) | on | `quick_save` |
 | Save in a battle | [Escape opens the menu, F5 saves](/open-moo2/play/saving/#in-a-battle) | on | `save_in_battle` |
@@ -84,7 +84,7 @@ by hand can end differently.
 | Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
 | Battle: all ships wait | Shift + W: your ships that have not acted yet let the enemy go first; only with [ship initiative](/open-moo2/rules/space-battle/#ship-initiative) | on | `battle_wait_all` |
 | Mouse pointer | that of the system or of the original | the system's | `pointer` |
-| Mouse wheel scrolls lists | in every list | on | `wheel_lists` |
+| Mouse wheel scrolls lists | in the lists of the original's screens; the windows of the Remake always scroll | on | `wheel_lists` |
 | Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
 | Seamless map zoom | the wheel glides to any size, up to twice as close | off | `seamless_zoom` |
 
@@ -100,7 +100,7 @@ by hand can end differently.
 | Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
 | Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
 | Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers) and hire box: the technologies of a leader on offer, and which you know already | on | `leaders_gifts` |
-| Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target | on | `battle_numbers` and others |
+| Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target. They seldom all have room: switch off what you do not need | on | `battle_numbers` and others |
 
 ### Map and lists
 
@@ -110,15 +110,15 @@ These stand on the same page and are all **off** at first.
 | --- | --- | --- |
 | Map | how far your colonies see | `overlay_scan_range` |
 | Map | number of your colonies at a star | `overlay_colony_badges` |
-| Map | number of ships beside a fleet | `overlay_fleet_ships` |
+| Map | number of ships beside a fleet of two or more | `overlay_fleet_ships` |
 | Map | turns until your next fleet arrives at a star | `overlay_arrivals` |
 | Map | turns a fleet will need that has not left yet | `overlay_order_turns` |
 | Map | how far your ships can go | `overlay_ship_range` |
 | Map | a question mark at unexplored stars | `overlay_unexplored` |
 | Map | stars where a colony shrinks, is full or grows | `overlay_colony_state` |
-| Map | turns the colonies of a star still build | `overlay_production` |
+| Map | turns until the first colony of a star finishes what it builds; a red ! where one builds nothing | `overlay_production` |
 | Colonies list | population, limit and growth | `overlay_list_growth` |
-| Colonies list | food, industry and research as numbers | `overlay_list_net` |
+| Colonies list | food, industry and research as numbers, less what the colony needs itself | `overlay_list_net` |
 | Planets list | distance to your nearest colony | `overlay_distances` |
 | Fleets | speed, range and command points | `overlay_fleet_figures` |
 | Research | expected turns of every project | `overlay_research_turns` |
