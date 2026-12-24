@@ -876,9 +876,9 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
     for (int i = 0; i < 30; ++i) {
         screen.handle(key(ui::Key::character, 'x'));
     }
-    CHECK(screen.state().name.size() == 15);  // 15 characters at most (8 pixels each: 152 allows 19)
+    CHECK(screen.state().name.size() == 14);  // as the original (#801); 8 pixels each: 152 allows 19
     screen.handle(key(ui::Key::backspace));
-    CHECK(screen.state().name.size() == 14);
+    CHECK(screen.state().name.size() == 13);
     screen.handle(click_down({10, 200}));
     CHECK_FALSE(screen.state().editing_name);
     // A accepts (10 picks left here: allowed, also with any name)
