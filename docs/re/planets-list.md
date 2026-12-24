@@ -235,7 +235,7 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
   are made anew when a question or notice of an order was closed; then the button and its key work. With only outpost ships the choice is right by itself.
 - Clicking an available SEND button chooses it (frame 2; the other button gets frame 1 even when it has no ship) and sets
   the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
-  decides which ships the trip times, the nearest-ship line and the row colour state 2 refer to (*verified* 2026-12-24). While the hyperspace-flux event runs both are dark and
+  decides which ships the trip times and the row colour state 2 refer to (*verified* 2026-12-24); the line on the map see "Route line". While the hyperspace-flux event runs both are dark and
   nothing can be chosen.
 - **After every click on a row that has a ship to send** (also when a question is answered with NO) the button check runs
   again as on opening: with a free colony ship the choice is colony ships, else with a free outpost ship outpost ships, and the
@@ -333,7 +333,9 @@ landing"). The remake asks and sends `ColoniseShip` ([`colonise-question.md`](co
 **Undoing an order** (`planets_list_undo_send`, *verified live* 2026-12-19, #235, unless noted). A click on a row's ship icon asks whether to take
 the order back (H 0x14d / 0x14e); YES sends the ship, without a planet to found a colony on, to the star it stands at, else to the nearest star with an
 own colony that is not blockaded ("nearest" = the fewest turns of the trip planner, the lowest star number among equals), else to the capital (*read* for the last two); NO changes
-nothing. A ship out of command (in flight without the technology for it) only gets a message (H 0x149 / 0x14a, *verified* 2026-12-24, #920: the ship flies on). The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
+nothing. **Only an order of this visit can be taken back:** when the list is opened anew, ships with an order are left out of the nearest ships (0x99AFA), so the row's icon finds no
+ship and a message says that the order cannot be undone (H 0x149 / 0x14a; *verified* 2026-12-24, #920: a ship in flight, one still at home with the order in the save, and one ordered,
+list left and opened again; without leaving the list the same click asks). The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
 is then a click on the row. The fields are made only after a send or undo question of the list was closed, for the rows that show an icon at that moment
 (colony icon x 100 - w .. 100, outpost icon x 102 .. 102 + w; *verified* 2026-12-24, #920: 88 to 100 and 102 to 114, 11 high. The outpost ship's icon is drawn at x 18, so its field lies beside
 the name, not on the picture). The remake (`app::undo_send_flow`, `ui::PlanetsListScreen::set_undo_handler`):
@@ -345,13 +347,17 @@ Classic has the original's fields, the Remake takes a click on every icon that i
   trip time of every ship of the viewer with a colonise order for that record's planet; a record with a byte >= 0 and < 128 shows
   a small ship icon: the colony ship's at the bottom of the name cell at `x = 102 - w`, `y = delta[r] + 84 - h` (`w`, `h` = the
   picture's size, `delta[r]` the row offset), the outpost ship's at `x = 18`, the same picture (*verified* 2026-12-24, #920). The picture is `PLNTSUM.LBX` entry 76 for the first empire colour (12 x 10, an opaque 8 x 6 ship
-  symbol in its middle; entries 76 to 83 by empire colour: *hypothesis* for colours above 0). *Verified* pixel for pixel on a save
+  symbol in its middle; entries 76 to 83 by empire colour: *verified* for 0 and one other, 2026-12-24). *Verified* pixel for pixel on a save
   with an ordered colony ship (the row of the ordered planet).
-- **Map markers** (*verified* pixel for pixel 2026-12-19, #235, for one colony ship; outposts and both together *static*). Drawn in this order: route
-  line, frame of the scanned star, letters, and the stars over them all. Every place with a free ship shows the small letter c (colony ship), o (outpost
-  ship) or "oc", font 0, at `(cx + 5, cy - 4)`, "oc" at `(cx + 2, cy - 4)`, `cx, cy` = centre of the ship's star; colour slots 00 3A 3A 43 42 41 3F 3F.
+- **Map markers** (*verified* pixel for pixel 2026-12-19, #235, for one colony ship; outpost ships 2026-12-24, #920). Drawn in this order: route
+  line, frame of the scanned star, letters, and the stars over them all. Every free ship shows the small letter c (colony ship) or o (outpost
+  ship), font 0, at `(cx + 5, cy - 4)`. The code also has "oc" at `(cx + 2, cy - 4)`, but the list of ships has an entry for each ship, never one for both kinds, so with both at one
+  star the letters stand on each other and with a box only the later one shows (*verified* 2026-12-24: an o alone). `cx, cy` = centre of the ship's star; colour slots 00 3A 3A 43 42 41 3F 3F.
   While the pointer scans a row a ship of the chosen kind can reach, a box of colour 1 (text width + 1, font height + 1; one letter: 5 x 7) stands behind
   it and the letter of the chosen kind glows: slot i shows colour slot `i + p`, kept in 1 .. 7, p = -1, 1, 3, 1, -1 ... one step a pass (p read from memory).
+- **Route line, both kinds of ship free, colony ships chosen:** the line is drawn as an outpost ship's, one pixel further right than a colony ship's (0x9BC46 asks for button state 1, "lit",
+  where 2 is "chosen"; *verified* 2026-12-24, #920, three captures). It starts at the ship whose trip time was entered last, of either kind, because the row has one field for
+  both (+0x15; *read*, in the captures it was the colony ship).
 - **Route line.** With a SEND button chosen, from `(cx + 6, cy - 1)` (outpost ships `cx + 7`), so it begins under the letter's box, to the centre of the
   scanned star: the original's patterned line (galaxy-map.md "Movement lines") with the colours E2 E3 E4 E5 E4 E3 E3 E2, one step a pass; only when the
   rough distance (longer way + half of the shorter) is above 10. A pass of the list has no fixed length

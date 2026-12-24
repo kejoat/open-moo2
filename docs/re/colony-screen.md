@@ -145,7 +145,7 @@ The satellite list (10 x u16, one per colony satellite-type building present and
 buildings: entry `s` at **x = 0x127 + (s even ? +1 : -1) * s * 0x32 = 295 + (-1)^s * 50 s, y = 162** (top-left, so
 the first at (295,162) on the colony's centre line, the next one 50 px left, then 100 px right ...), picture
 `COLONY.LBX 9 + anim`, 57 x 70, with `anim` from the building id: 41 -> 0, 8 -> 1, 40 -> 2, 14 -> 3, 3 -> 7 (other
-ids have none; a dark pulsing version replaces the picture while the mouse scans the satellite, static). *Verified:*
+ids have none; a dark pulsing version replaces the picture while the mouse scans the satellite, *verified* 2026-12-24). *Verified:*
 id 40 -> `COLONY.LBX` 11 at (295,162), 239 / 239 colour pixels equal; variant A (ids 3, 8, 40, 41 all present: 40 and 8 are hidden, the list is [3, 41]) -> entry 16 at (295,162) 391 / 391 and entry 9 at (245,162) 820 / 820.
 
 ## Decoration: roads and vegetation (verified #196)
@@ -228,7 +228,8 @@ conquered). Garrison: E 0x0E (count, unit name = entry 457 / 458 of the technolo
 the four house ids E 0x142, the ruin (id 8 in the grid) E 0x1C4. Hit test: the colonist fields (30 px high, the picture whose left edge is
 left of the pointer, up to x 509), the garrison, the satellites' 57 x 70 boxes, then the grid cells from the front: the box x +-20,
 y -30..+10 around the cell's middle or the cell's ground. The thing itself is drawn darkened (its pixels through blend class 2) in every
-other 30 ticks, over the normal picture (a ground pad counts twice, #253). *Verified:* buildings, houses and both garrison kinds; *static:* satellites and colonists.
+other 30 ticks, over the normal picture (a ground pad counts twice, #253). *Verified:* buildings, houses and both garrison kinds; satellites and colonists 2026-12-24 (#920: two
+pictures take turns while the pointer rests on them, one without it).
 
 **Carried colonists** (static frame, the cluster *seen* live): once a colonist is picked up the send button `COLPUPS.LBX` 9 (209 x 32) appears
 at (307,159); at the pointer hang `COLONY2.LBX` 0x34 and, at (x + 5 + 20 k, y - 10), the idle colonists in the order of the population list. Idle
@@ -249,7 +250,7 @@ C division, a negative count draws nothing). **Slots** are drawn left to right, 
 3. **One empty slot, always.**
 4. **Net part** `|n|` (not for industry): if `n > 0` (food shipped in): the shipped-in pictures of kind `k`, then
    `max(0, u - (n + g))` shortage icons (the shipped-in picture with a one pixel outline of colour 0xED in a 30 x 30
-   bitmap, picture at (1,1); *seen* 2026-12-24, #920, in two colonies whose empire has too little food); otherwise `|n|` ordinary icons of kind `k`.
+   bitmap, picture at (1,1); *verified* 2026-12-24, #920: two colonies whose empire has too little food, every pixel equal to the remake's); otherwise `|n|` ordinary icons of kind `k`.
 
 **Squeeze:** `pitch = min(20, max(1, 167 / count))` with 167 = 301 - 128 - 20 / 3 and `count` = all tens and units of the
 four counts (incl. the net and shortage ones) + 1 when `n != 0` (not industry) + 1 when there are extra icons; the empty

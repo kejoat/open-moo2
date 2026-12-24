@@ -474,8 +474,9 @@ cruisers from turn 50, kind-2 transports at the home stars); colony ships found 
 before. Two galaxies (wA, wB) create nothing: there the treaty table of every empire stays all 0 for 100 turns (no
 empire ever met another, scouts are not built), so the empire needs of the planner (`ai_needs`: wanted strength > 0 only
 against empires that are contacted, humans excepted at aggression 0) stay 0 and no warship is queued; with the
-contact-less state this is the planner's rule, not a missing step (verified by reading the needs routine and the empty
-queues; hypothesis that the original behaves the same, no identical galaxy was run there). Idle warships stay in orbit
+contact-less state this is the planner's rule, not a missing step (read in the needs routine and the empty
+queues). The original's own turn code does the same (oracle, 2026-12-24, #920, two of its new games, 70 turns without orders): five empires of the earliest start met nobody and
+built no ship at all; with contact from turn 1 the first warship came in turn 22. Whether contact alone decides is open (see "long-t01" below). Idle warships stay in orbit
 (mission 0): the attack, defence and gathering missions need a war level or a threatened star, so over 100 turns only
 colony ships and early scouts move (`mov` is 0 from about turn 15 on) and one war was declared (wD, turn 20).
 
@@ -521,7 +522,7 @@ build no ship at all (the ship queues stay empty or hold a ship that is never fi
 builds 24 ships (12 start frigates, 6 destroyers, 1 cruiser, 12 transports and others) and has one war pair at turn 100. The
 `long-t01` original does queue and finish warships without contact (the AI wants warships while its strength is below the
 strongest empire it counts, which without contact is the human), so a galaxy that builds nothing depends on the start
-fleets of that game; no original run of such a galaxy exists to compare (the new-game screen is not scripted), hypothesis.
+fleets of that game (*hypothesis*; the original's empires that built nothing, above, had no warships at the start, those that built had three each).
 
 ### 9.2 Differences found and fixed (same session)
 
@@ -602,8 +603,8 @@ cases of the production step keep them off because the routine oracle stubs both
 - the queue closing: one pass over the seven slots squeezes out each empty slot once (two empty slots in a row leave one),
   then leading repeat markers are dropped.
 
-*Static* (read from the code, the branches for 2, 13, 22, 37 unit-tested); the presence byte, upkeep and the ground units
-are *verified* by the lockstep turns that complete buildings.
+*Verified (oracle)* 2026-12-24 (#920): 139 states in which every colony finishes a building in the turn, all 48 kinds, technologies and races varied, step 22 of the original and ours
+equal byte for byte.
 
 **Result (Windows debug build, classic, one remake turn per original save):**
 
