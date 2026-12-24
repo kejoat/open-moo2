@@ -461,6 +461,11 @@ keys_idle = true
 # Only in the Remake.
 keys_fleets = true
 
+# Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative.
+# Values: true or false. Default: true. Example: battle_wait_all = false
+# Only in the Remake.
+battle_wait_all = true
+
 # --- Mouse ---
 
 # The mouse pointer: that of the original game or of the system; auto = original in Classic, system in the
@@ -588,6 +593,9 @@ game_auto_select_colony = false
 
 # Encyclopedia
 #key_encyclopedia = H, none
+
+# Battle: all ships wait
+#key_battle_wait_all = Shift+W, none
 
 [interface]
 # Language, help, and what the map, the lists, the messages and the battles show. No rule changes.

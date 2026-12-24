@@ -50,6 +50,7 @@ struct ComfortFeatures {
     bool battle_target_weapons = true;
     bool battle_target_crew = true;
     bool battle_hide_cloaked = true;  // the pointer does not find a cloaked enemy ship (#470)
+    bool battle_wait_all = true;      // Shift + W: all own ships let the enemy's act first (#699)
     // The leaders screen on a wide window (#469).
     bool leader_names = true;  // names of the own colonies and their leaders on its star map
     bool leader_card = true;   // everything about one leader, where the window is very wide
@@ -99,6 +100,7 @@ struct ComfortFeatures {
                 .battle_target_weapons = false,
                 .battle_target_crew = false,
                 .battle_hide_cloaked = false,
+                .battle_wait_all = false,
                 .leader_names = false,
                 .leader_card = false,
                 .autosave_slots = kAutosaveSlotsMin,
@@ -128,7 +130,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 39> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 40> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -209,6 +211,9 @@ inline constexpr std::array<ComfortFlag, 39> kComfortFlags{{
     {"battle_hide_cloaked", &ComfortFeatures::battle_hide_cloaked, "Cloaked ships stay hidden",
      "Getarnte Schiffe bleiben verborgen", "The pointer does not find a cloaked enemy ship, so nothing tells its name.",
      "Der Zeiger findet ein getarntes feindliches Schiff nicht; nichts verrät seinen Namen."},
+    {"battle_wait_all", &ComfortFeatures::battle_wait_all, "Battle: all ships wait", "Kampf: alle Schiffe warten",
+     "Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative.",
+     "Umschalt + W: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor. Nur mit Schiffsinitiative."},
     {"leaders_map_names", &ComfortFeatures::leader_names, "Names on the leaders' map", "Namen auf der Anführerkarte",
      "Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.",
      "Anführerschirm, breites Fenster: deine Kolonien und ihre Anführer mit Namen auf der Karte. Auch Taste N."},

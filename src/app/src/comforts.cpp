@@ -41,6 +41,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/research_help.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tooltips.hpp"
 
 namespace openmoo2::app {
@@ -388,9 +389,26 @@ void Comforts::run(ui::ComfortAction action) {
         case ui::ComfortAction::encyclopedia:
             open_book();
             return;
+        case ui::ComfortAction::battle_wait_all:
+            all_ships_wait();
+            return;
         default:
             open(action);
             return;
+    }
+}
+
+// All own ships of the battle wait; says so when there is nobody to wait for.
+void Comforts::all_ships_wait() {
+    auto* battle = dynamic_cast<ui::TacticalScreen*>(stack_.top());
+    if (battle == nullptr || battle->let_all_wait() != ui::TacticalScreen::WaitAll::nobody) {
+        return;
+    }
+    if (battle->run()->state.initiative == 0) {
+        message("nobody to wait for", "Waiting only helps with ship initiative",
+                "Warten hilft nur mit Schiffsinitiative");
+    } else {
+        message("nobody to wait for", "Every enemy ship has acted already", "Alle Gegner waren schon dran");
     }
 }
 

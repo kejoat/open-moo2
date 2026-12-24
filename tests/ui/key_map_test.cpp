@@ -142,6 +142,16 @@ TEST_CASE("keys: finding and the notes have their own keys (#298, #304)", "[ui][
     CHECK(ui::apply_key_bindings("find", letter('x'), keys)->character == 'x');  // typed, not an action
 }
 
+TEST_CASE("keys: a letter of the player's own lets all ships of a battle wait (#699)", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("battle_wait_all")] = {key_of('x'), KeyChord{}};
+    const auto moved = ui::apply_key_bindings("tactical", letter('x'), keys);
+    REQUIRE(moved.has_value());
+    CHECK(ui::comfort_action("tactical", *moved, ComfortFeatures{}) == ui::ComfortAction::battle_wait_all);
+    CHECK(ui::apply_key_bindings("tactical", letter('w'), keys)->character == 'w');  // the battle's own letters stay
+    CHECK(ui::apply_key_bindings("ground-combat", letter('x'), keys)->character == 'x');
+}
+
 TEST_CASE("keys: a second key added by the player, swapped keys", "[ui][keys]") {
     KeyBindings keys;
     keys.keys[action("design")] = {key_of('d'), key_of('x')};

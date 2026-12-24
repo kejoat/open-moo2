@@ -328,6 +328,10 @@ public:
 
     // Gives the waiting ship an order; a refusal the original explains opens its message box.
     Transition order(const sim::TacticalOrder& order);
+    // The Remake's key for all ships (#699): the waiting ship and every own ship that has not acted yet gets WAIT once,
+    // as it comes up. `nobody`: no other side has a ship left to act, so waiting changes nothing and no order is given.
+    enum class WaitAll : std::uint8_t { started, nobody, not_now };
+    WaitAll let_all_wait();
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
     [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side, or the one that moves
@@ -350,6 +354,7 @@ private:
     void show_next_frame();
     void note_move(const sim::TacticalMove& move);
     void close_box_sound();  // the boarding box fades its sound out when it closes
+    void pass_on();          // WAIT for the ships of `to_pass_`
     void note_boxes();       // writes down how many boxes still wait, for a save
     void update();
     void finish_if_over();
@@ -396,6 +401,7 @@ private:
     bool fast_ = false;                      // no pauses between the computer's ships (key z)
     bool scan_open_ = false;         // the window of a scanned ship is open: the panel shows nothing under the pointer
     std::size_t first_waiting_ = 0;  // the first line of the window with the ships still to move
+    std::vector<int> to_pass_{};     // ships that get WAIT when they come up in this round (let_all_wait)
     int scrolled_ = 0;               // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;

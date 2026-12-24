@@ -1096,6 +1096,10 @@ void TacticalScreen::advance() {
         player_->enable(!fast_);
         player_->set_tick(setup_.tick);
     }
+    pass_on();
+    if (animating()) {
+        return;
+    }
     if (battle_->waiting()) {
         fast_ = false;
         wait_ = 0;
@@ -1119,6 +1123,7 @@ void TacticalScreen::advance() {
         if (step == sim::TacticalBattle::Step::round_over) {
             result_ = battle_->round_result();
             ++rounds_;
+            to_pass_.clear();
             finish_if_over();
             if (framed && !ended_ && !animating()) {
                 continue;
@@ -1132,6 +1137,7 @@ void TacticalScreen::advance() {
         }
     }
     finish_if_over();
+    pass_on();
     update();
 }
 
@@ -1266,6 +1272,41 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     finish_if_over();
     update();
     return refused(refusal, also_hard);
+}
+
+// WAIT for every own ship that has not acted yet.
+TacticalScreen::WaitAll TacticalScreen::let_all_wait() {
+    if (!waiting() || options_.shown()) {
+        return WaitAll::not_now;
+    }
+    const sim::TacticalState& s = run_->state;
+    const int side = s.combat.ships.u8(s.current, sim::sf::owner);
+    if (!battle_->others_to_act(side)) {
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: nobody to wait for, ship initiative {}", s.initiative);
+        return WaitAll::nobody;
+    }
+    to_pass_ = battle_ships_to_move(s, side);
+    to_pass_.push_back(s.current);
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: {} ships of side {} wait", to_pass_.size(), side);
+    pass_on();
+    return WaitAll::started;
+}
+
+// Each ship once, and only while another side still has a ship to act: then the player has the next one.
+void TacticalScreen::pass_on() {
+    while (!to_pass_.empty() && waiting()) {
+        const sim::TacticalState& s = run_->state;
+        const auto at = std::ranges::find(to_pass_, s.current);
+        if (at == to_pass_.end()) {
+            return;  // a ship of the other person at this computer
+        }
+        if (!battle_->others_to_act(s.combat.ships.u8(s.current, sim::sf::owner))) {
+            to_pass_.clear();
+            return;
+        }
+        to_pass_.erase(at);
+        static_cast<void>(order({sim::TacticalOrder::Kind::wait}));
+    }
 }
 
 // BOARD click on a ship: asks how many marines go, or shows why they cannot.
