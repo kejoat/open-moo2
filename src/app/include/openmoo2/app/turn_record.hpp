@@ -14,6 +14,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/game_options.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/tactical_moves.hpp"
 
@@ -40,6 +41,7 @@ struct TurnRecord {
     GameOptions options{};  // the switches the turn reads
     int council_winner = -1;
     std::optional<sim::InvaderPrices> invader_prices{};
+    std::optional<sim::JobMemory> jobs{};  // the remembered job values (#1028); nothing = those of a load
     std::vector<TurnStep> steps{};
     // The question that is open has already left its line in the message log.
     bool told = false;

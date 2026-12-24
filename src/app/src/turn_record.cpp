@@ -10,6 +10,7 @@
 #include <format>
 #include <string_view>
 
+#include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/core/log.hpp"
@@ -67,6 +68,9 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
     out.push_back(std::format("council-winner {}", r.council_winner));
     if (r.invader_prices) {
         out.push_back("invader-prices " + format_invader_prices(*r.invader_prices));
+    }
+    if (r.jobs) {
+        out.push_back("jobs " + jobs_text(*r.jobs));
     }
     for (const TurnStep& s : r.steps) {
         switch (s.kind) {
@@ -148,6 +152,11 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
             r.invader_prices = parse_invader_prices(std::string{rest});
             if (!r.invader_prices) {
                 return bad("not the invaders' tables");
+            }
+        } else if (word == "jobs") {
+            r.jobs = jobs_from_text(rest);
+            if (!r.jobs) {
+                return bad("not the remembered job values");
             }
         } else if (word == "answer") {
             const auto v = numbers<3>(rest);

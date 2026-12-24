@@ -25,6 +25,14 @@ the game after it), a turn in which the player decided something (battles, bombi
 taken as it was, since a tactical battle cannot be computed from the orders), or a change the program made by itself
 (marks of the screens). Taking an order back (#302) also removes its entry.
 
+**The remembered job values (#1028).** Without `fix.economy.job_memory` an order and a turn also depend on the job values of the
+colony calculated last (#718), and no save holds them. The build screen changes them without a step of the recording, and whoever
+plays it has those of a load after every change of the program and after a jump. So the recorder knows what the player would
+have, and writes an entry with the values before an order or a turn that begins with others; the player keeps them with the game
+of every 25 turns. With the switch on, as in "Recommended", there is no such entry. A program from before 2026-12-25 takes a
+recording with one for damaged and starts a new one. A turn that waits in a save ([`battle-save.md`](battle-save.md)) keeps the
+values it began with in the same way.
+
 The record goes into the Remake's own save, section `rply` ([`remake-save.md`](remake-save.md)); never into a save in
 the original's format. A save has a name and a slot of its own, which the running game does not have: the record in it
 ends with a change entry for them, so it always ends with the game the file holds. When a loaded save and its record do

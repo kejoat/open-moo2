@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "game_inputs.hpp"
+#include "job_memory.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -194,12 +195,22 @@ bool ReplayPlayer::step() {
             }
             break;
         }
+        case ReplayEntry::Kind::jobs: {
+            const auto memory = jobs_from_text(std::string{entry.data.begin(), entry.data.end()});
+            if (!memory) {
+                return fail(entry, shadow_.save->header.rng_seed);
+            }
+            remember_jobs(shadow_, shadow_.save, *memory);
+            break;
+        }
     }
     ++next_;
     if (is_turn(entry)) {
         ++turn_;
         if (turn_ % kKeepEvery == 0 && !kept_.contains(turn_)) {
-            kept_.emplace(turn_, Kept{next_, replay_image(*shadow_.save), shadow_.invader_prices});
+            kept_.emplace(turn_,
+                          Kept{next_, replay_image(*shadow_.save), shadow_.invader_prices,
+                               own_jobs(shadow_) ? std::optional{shadow_.remembered_jobs.memory} : std::nullopt});
         }
     }
     return true;
@@ -225,6 +236,9 @@ bool ReplayPlayer::go_to(std::size_t turn) {
             return false;
         }
         shadow_.invader_prices = from->second.prices;
+        if (from->second.jobs) {
+            remember_jobs(shadow_, shadow_.save, *from->second.jobs);
+        }
         next_ = from->second.entry;
         turn_ = from->first;
         problem_.clear();

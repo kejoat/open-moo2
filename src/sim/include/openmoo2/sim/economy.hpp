@@ -69,12 +69,14 @@ struct JobMemory {
         int colony = -1;
         int empire = 0;
         std::array<std::optional<std::int8_t>, 16> value{};  // by the kind in a people word
+        friend bool operator==(const Set&, const Set&) = default;
     };
     bool on = false;
     std::array<Set, 3> sets{};
     // The rating of all colonies in step 5 uses the memory too, as in the original (#975). The program switches this
     // off in a game of the Remake: there the rating was right without a switch, and a running game goes on so (#1030).
     bool in_rating = true;
+    friend bool operator==(const JobMemory&, const JobMemory&) = default;
 };
 
 // The tables the economy reads and writes, as found in a 1.31 save after the original's load fix-ups.
