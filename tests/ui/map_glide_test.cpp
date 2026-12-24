@@ -166,7 +166,7 @@ TEST_CASE("seamless zoom: a notch takes about a fifth of a second, more notches 
     REQUIRE(one.screen->navigate(wheel({500, 200}, 1)));
     const int ticks = one.settle();
     CHECK(ticks >= 9);
-    CHECK(ticks <= 15);  // 60 a second
+    CHECK(ticks <= 17);  // 60 a second; the last ones move less than a pixel
     CHECK(std::abs(one.scale() - 24.0) < 1e-6);
 
     Map many;

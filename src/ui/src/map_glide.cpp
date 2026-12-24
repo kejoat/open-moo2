@@ -9,10 +9,11 @@
 namespace openmoo2::ui {
 namespace {
 
-// Strength of the spring per tick (60 a second): one notch takes about 13 ticks, 0.2 seconds.
+// Strength of the spring per tick (60 a second): one notch takes about 16 ticks, the last ones too
+// small to see.
 constexpr double kPull = 0.5;
-// Closer to the goal than this (as a logarithm) the view is there: less than a pixel at the window's edge.
-constexpr double kArrived = 0.003;
+// Closer to the goal than this (as a logarithm) the view is there: half a pixel at the window's edge.
+constexpr double kArrived = 0.001;
 constexpr double kSame = 1e-9;  // scales nearer than this part are equal
 
 // Size of the map window in pixels.

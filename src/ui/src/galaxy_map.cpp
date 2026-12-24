@@ -72,8 +72,9 @@ void draw_starfield(Surface& surface, const render::Sprite& layer, render::Point
 }
 
 // The far stars with the seamless zoom (#905): the layer spreads a little from the middle of the map when it comes
-// closer, the nearest one most. The dots stay single pixels.
-void draw_far_stars(Surface& surface, const std::vector<render::SmoothPainter::Dot>& dots, render::Point offset,
+// closer, the nearest one most. The dots stay single pixels. `offset` has parts of a pixel, so that they do not all
+// move in the same moment, and a dot goes to the nearest pixel: next to the whole galaxy that is its place there.
+void draw_far_stars(Surface& surface, const std::vector<render::SmoothPainter::Dot>& dots, FinePoint offset,
                     double spread, const render::ClipRect& area) {
     const double mid_x = (area.x1 + area.x2) / 2.0;
     const double mid_y = (area.y1 + area.y2) / 2.0;
@@ -91,8 +92,9 @@ void draw_far_stars(Surface& surface, const std::vector<render::SmoothPainter::D
         return at;
     };
     for (const render::SmoothPainter::Dot& dot : dots) {
-        const double x = first_from(mid_x + (dot.x + offset.x - mid_x) * spread, area.x1, across);
-        const double y = first_from(mid_y + (dot.y + offset.y - mid_y) * spread, area.y1, down);
+        constexpr double kNearest = 0.5;
+        const double x = first_from(mid_x + (dot.x + offset.x - mid_x) * spread + kNearest, area.x1, across);
+        const double y = first_from(mid_y + (dot.y + offset.y - mid_y) * spread + kNearest, area.y1, down);
         for (double v = y; v < area.y2 + 1; v += down) {
             for (double u = x; u < area.x2 + 1; u += across) {
                 out.put({static_cast<std::int32_t>(u), static_cast<std::int32_t>(v)}, dot.colour);
@@ -124,15 +126,13 @@ Parallax parallax_at(const MapViewport& view) noexcept {
 
 // The same for the seamless zoom (#600): they follow the middle of the view, not its corner, so that a zoom hardly
 // moves the far stars and an axis has no edge where they stop.
-Parallax parallax_at(const FineView& view, const FineView& whole) noexcept {
-    const auto offset = [&](double way, std::int32_t percent, std::int32_t size) {
-        const auto moved = static_cast<std::int32_t>(std::floor(way * 10.0 / whole.scale * percent / 100.0)) % size;
-        return (size - moved) % size;
-    };
-    Parallax out{};
+std::array<FinePoint, kStarfieldLayers> far_offsets(const FineView& view, const FineView& whole) noexcept {
+    std::array<FinePoint, kStarfieldLayers> out{};
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
-        out[k] = {offset(view.x - whole.x, kParallaxPercent[k], kScreenSize.w),
-                  offset(view.y - whole.y, kParallaxPercent[k], kScreenSize.h)};
+        const auto offset = [&](double way, double size) {
+            return -std::fmod(way * 10.0 / whole.scale * kParallaxPercent[k] / 100.0, size);
+        };
+        out[k] = {offset(view.x - whole.x, kScreenSize.w), offset(view.y - whole.y, kScreenSize.h)};
     }
     return out;
 }
@@ -186,7 +186,7 @@ void draw_growing_nebula(Surface& surface, render::SmoothPainter& painter, const
         const double at_whole = small_side * (original ? whole : kNebulaScales[shown]);
         return grown(at_whole, at_closest, growth) / viewport.fine->scale;
     };
-    const FinePoint at = viewport.to_screen_exactly(nebula.x, nebula.y);
+    const FinePoint at = growing_place(viewport, nebula.x, nebula.y);
     painter.picture(surface.pixels(), *surface.clip(), small, &large, detail_share(growth),
                     {at.x - kHalf, at.y - kHalf, side(small.size.w, large.size.w), side(small.size.h, large.size.h)});
 }
@@ -288,7 +288,7 @@ std::optional<IconPlace> fleet_icon_place(const GalaxyMapArt& art, const sim::Ga
     }
     const double growth = map_growth(viewport);
     const auto way = [&](double a, double b) { return grown(a, b * kClosestGrowth, growth); };
-    const FinePoint c = viewport.to_screen_exactly(x, y);
+    const FinePoint c = growing_place(viewport, x, y);
     const render::ExactRect exact{c.x + way(small->x - kHalf, large->x - kHalf),
                                   c.y + way(small->y - kHalf, large->y - kHalf), way(small->w, large->w),
                                   way(small->h, large->h)};
@@ -373,8 +373,8 @@ void draw_wormhole_lines(Surface& surface, render::SmoothPainter* painter, const
         }
         const sim::StarSight& partner = view.stars[s.wormhole_to];
         if (painter != nullptr) {
-            draw_growing_line(surface, *painter, viewport, viewport.to_screen_exactly(s.x, s.y),
-                              viewport.to_screen_exactly(partner.x, partner.y), kWormholePattern);
+            draw_growing_line(surface, *painter, viewport, growing_place(viewport, s.x, s.y),
+                              growing_place(viewport, partner.x, partner.y), kWormholePattern);
             continue;
         }
         render::draw_pattern_line(surface.pixels(), viewport.to_screen(s.x, s.y),
@@ -392,8 +392,8 @@ void draw_relocation_lines(Surface& surface, render::SmoothPainter* painter, con
         }
         const sim::StarSight& target = view.stars[s.relocation_to];
         if (painter != nullptr) {
-            draw_growing_line(surface, *painter, viewport, viewport.to_screen_exactly(s.x, s.y),
-                              viewport.to_screen_exactly(target.x, target.y), kRelocationPattern);
+            draw_growing_line(surface, *painter, viewport, growing_place(viewport, s.x, s.y),
+                              growing_place(viewport, target.x, target.y), kRelocationPattern);
             continue;
         }
         render::movement_line(surface.pixels(), viewport.to_screen(s.x, s.y), viewport.to_screen(target.x, target.y),
@@ -458,7 +458,7 @@ void draw_fleet_lines(Surface& surface, render::SmoothPainter* painter, const Ga
         const render::LinePattern pattern = access_line(surface, own, own ? kOwnLinePattern : kForeignLinePattern);
         if (painter != nullptr) {
             draw_growing_line(surface, *painter, viewport, middle_of(place->exact),
-                              viewport.to_screen_exactly(dest.x, dest.y), pattern);
+                              growing_place(viewport, dest.x, dest.y), pattern);
         } else {
             render::movement_line(surface.pixels(), from, to, pattern, viewport.animation, &*surface.clip());
         }
@@ -486,8 +486,8 @@ void draw_trip_line(Surface& surface, render::SmoothPainter* painter, const Gala
     const render::LinePattern pattern =
         access_line(surface, trip.green, trip.green ? kOwnLinePattern : kForeignLinePattern);
     if (painter != nullptr) {
-        draw_growing_line(surface, *painter, viewport, middle_of(place->exact),
-                          viewport.to_screen_exactly(star.x, star.y), pattern);
+        draw_growing_line(surface, *painter, viewport, middle_of(place->exact), growing_place(viewport, star.x, star.y),
+                          pattern);
         return;
     }
     render::movement_line(surface.pixels(), from, to, pattern, viewport.animation,
@@ -1036,8 +1036,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     surface.set_clip(area);
     for (std::size_t k = 0; k < kStarfieldLayers; ++k) {
         if (art.starfield[k] && painter != nullptr) {
-            draw_far_stars(surface, painter->dots(*art.starfield[k]), parallax[k], grown(1.0, kFarSpread[k], growth),
-                           area);
+            draw_far_stars(surface, painter->dots(*art.starfield[k]), viewport.fine->far[k],
+                           grown(1.0, kFarSpread[k], growth), area);
         } else if (art.starfield[k]) {
             draw_starfield(surface, *art.starfield[k], parallax[k]);
         }
@@ -1113,9 +1113,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
                 const auto size = std::min<std::size_t>(s.size, kStarSpriteSizes - 1);
                 const auto& small = art.stars[cls][std::min(size + whole_step(viewport), kStarSpriteSizes - 1)];
                 if (small) {
-                    painter->picture(
-                        surface.pixels(), area, *small, art.stars[cls][size].get(), detail_share(growth),
-                        square_at(viewport.to_screen_exactly(s.x, s.y), exact_star_side(viewport, s.size)));
+                    painter->picture(surface.pixels(), area, *small, art.stars[cls][size].get(), detail_share(growth),
+                                     square_at(growing_place(viewport, s.x, s.y), exact_star_side(viewport, s.size)));
                 }
             } else {
                 const render::Sprite& sprite = *art.stars[cls][size_step];
@@ -1150,8 +1149,12 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             const auto& large = art.black_holes[0][frame];
             if (frames != 0 && small && large) {
                 const double side = grown(small->size.w, kClosestGrowth * large->size.w, growth);
+                FinePoint middle = growing_place(viewport, s.x, s.y);
+                if (small->size.w % 2 == 0) {  // the original puts the middle of such a picture half a pixel further
+                    middle = {middle.x + kHalf * (1.0 - growth), middle.y + kHalf * (1.0 - growth)};
+                }
                 painter->picture(surface.pixels(), area, *small, large.get(), detail_share(growth),
-                                 square_at(viewport.to_screen_exactly(s.x, s.y), side));
+                                 square_at(middle, side));
             }
         } else if (frames != 0 && art.black_holes[step][frame]) {
             const render::Point c = viewport.to_screen(s.x, s.y);
@@ -1304,8 +1307,9 @@ void GalaxyMapScreen::look_fine(const MapExtent& whole) {
     viewport_.scale = picture_scale(view.scale, whole.whole_scale);
     viewport_.x = unit(corner.x);
     viewport_.y = unit(corner.y);
-    viewport_.fine = FineLook{.scale = view.scale, .corner = corner};
-    parallax_ = parallax_at(view, fine_view({}, whole, map_layout_));
+    viewport_.fine =
+        FineLook{.scale = view.scale, .corner = corner, .whole_corner = view_corner({}, whole, map_layout_)};
+    viewport_.fine->far = far_offsets(view, fine_view({}, whole, map_layout_));
 }
 
 // Takes over what the glide shows now. Letters of another size do not replace the old ones at once, they fade in.
@@ -2019,7 +2023,8 @@ void GalaxyMapScreen::draw_old_pictures(Surface& surface) {
     old.signs = nullptr;
     if (!old.fine) {  // the whole galaxy is reached
         old.fine = FineLook{.scale = static_cast<double>(viewport_.scale),
-                            .corner = {static_cast<double>(viewport_.x), static_cast<double>(viewport_.y)}};
+                            .corner = {static_cast<double>(viewport_.x), static_cast<double>(viewport_.y)},
+                            .whole_corner = render::Point{viewport_.x, viewport_.y}};
     }
     const render::Framebuffer8 now = surface.pixels();
     draw_map(surface, old);

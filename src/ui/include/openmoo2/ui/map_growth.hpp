@@ -21,6 +21,9 @@ inline constexpr double kClosestGrowth = 1.8;
 [[nodiscard]] double map_growth(const MapViewport& viewport) noexcept;
 // The picture step (0 largest .. 3) the whole galaxy shows.
 [[nodiscard]] std::size_t whole_step(const MapViewport& viewport) noexcept;
+// Where a galaxy point is drawn while the seamless zoom looks: exact, but near the whole galaxy on its way to the
+// middle of the pixel the original gives it there. So the last step of a zoom moves nothing.
+[[nodiscard]] FinePoint growing_place(const MapViewport& viewport, std::int32_t gx, std::int32_t gy) noexcept;
 // A value on its way from the whole galaxy to the closest view.
 [[nodiscard]] constexpr double grown(double at_whole, double at_closest, double growth) noexcept {
     return at_whole + (at_closest - at_whole) * growth;

@@ -109,7 +109,7 @@ Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothin
 - **Any scale.** One notch of the wheel is 1.25 times closer or further away, about the pointer. ZOOM + / - and the keys + and - go to the
   next of the scales 5, 7, 10, 15, 20, 30 and the whole galaxy, about the middle: the original's four are among them.
 - **Glide.** The camera holds the goal (it survives a turn end as before), the glide what is shown on the way. It is a critically damped spring on the
-  logarithm of the scale, one step per screen tick: one notch takes about 13 ticks (0.2 s), several add up without a jerk. The galaxy point under the
+  logarithm of the scale, one step per screen tick: one notch takes about 16 ticks (a quarter of a second, the end of it hardly visible), several add up without a jerk. The galaxy point under the
   pointer is worked out once per notch, so it does not drift; on a star it is the star itself, which then stays on its pixel. Wheel steps below one notch (touch pads) act at once, without a glide.
   Dragging and scrolling move by whole pixels, also during the glide. With "Calm pictures" the map is at its goal at once.
 - **Positions** all come from `MapViewport::to_screen`: the exact value, rounded down. Two stars are never more than a pixel off their
@@ -127,7 +127,12 @@ Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothin
   nothing trembles: `tests/ui/map_growth_test.cpp` measures middle and brightness over a series of 240 pictures.
 - **Names and figures** are never scaled: they stay sharp. They have the original's three sizes of letters, which change at the scales 10 and 20 and fade
   during 6 ticks. The signs beside the colours keep their size, they are as small as a shape can be read.
-- **Far stars** spread a little from the middle, the nearest of the three layers most (1.35 times in the closest view); they stay single pixels.
+- **Far stars** spread a little from the middle, the nearest of the three layers most (1.35 times in the closest view); they stay single pixels. Each
+  goes to the nearest pixel by itself: when whole layers moved by a pixel at once, that was seen as a jerk.
+- **The last step to the whole galaxy moves nothing.** The whole galaxy is drawn as without the setting, with the original's pictures on whole pixels. Near it
+  every place slides to the middle of the pixel the original gives it (`growing_place`), so the last picture on the way is the same. Only in the enlarged
+  galaxies of the Remake, whose whole scale is none of the original's, a nebula changes its look a little there. Measured as the difference between two pictures
+  in a row: it runs out evenly, zooming in, out and with a turn on the way.
 - **Limits.** Out: the whole galaxy, drawn exactly as without the setting. In: scale 5, twice as close as the original's closest, in every galaxy. Closer
   the window at 640 columns would hold two or three stars, and the nebula pictures, already doubled, become coarse. Beside the galaxy there may
   be as much empty space as in the whole view: otherwise a wide window would push the galaxy away from the pointer until it fills the window.
