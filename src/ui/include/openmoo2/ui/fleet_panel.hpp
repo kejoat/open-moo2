@@ -97,8 +97,22 @@ struct FleetPanelArt {
 // `fleet_panel_status`; the text is formatted from the player's own table).
 struct PanelStatus {
     std::string text{};
-    bool green = true;  // the trip can be ordered (or it just names the place); red = the planner refuses
+    bool green = true;   // the trip can be ordered (or it just names the place); red = the planner refuses
+    bool whole = false;  // Remake: a text too long for the field stands in two lines; the original lets it run over
 };
+// How the status line is written in its field of `room` columns: the original takes the narrower letter spacing, then
+// the next smaller font, until the text is narrower; its smallest writing may still be too wide. With `whole` such a
+// text is broken into two lines, and only what does not fit even then ends in dots.
+struct PanelStatusFit {
+    std::vector<std::string> lines{};
+    std::size_t font = 0;
+    std::int32_t spacing = 0;
+};
+[[nodiscard]] PanelStatusFit fit_panel_status(const render::FontSet& fonts, const std::string& text, std::int32_t room,
+                                              bool whole);
+[[nodiscard]] constexpr std::int32_t panel_status_room(bool large) noexcept {
+    return large ? 132 : 112;
+}
 // A star's name and whether the viewer explored it, for the status line.
 struct PanelStar {
     std::string name{};
@@ -171,6 +185,7 @@ struct FleetPanelHooks {
     // Remake comforts: the strip beside the box (asked for again whenever it is needed) and a mark on a ship's cell.
     std::function<std::optional<PanelFooter>(const FleetPanel& panel, std::optional<std::size_t> hover_star)> footer{};
     std::function<void(Surface&, render::Point cell, std::uint16_t ship)> cell_mark{};
+    bool whole_status = false;  // Remake: PanelStatus::whole
     // The width of the last panel, shared by the panels of a session (`kPanelFirstWidth` at first); set = the
     // original's place on the right side, none = the fixed place (fix.ui.panel_place).
     std::shared_ptr<std::int32_t> last_width{};

@@ -328,6 +328,40 @@ PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelVi
     return out;
 }
 
+PanelStatusFit fit_panel_status(const render::FontSet& fonts, const std::string& text, std::int32_t room, bool whole) {
+    PanelStatusFit out{.lines = {text}, .font = kTextFont, .spacing = 2};
+    const auto width = [&](const std::string& t) {
+        return render::text_width(fonts, {.font = out.font, .hspace = out.spacing}, t);
+    };
+    while (width(text) >= room && (out.font > 1 || out.spacing > 1)) {
+        out.font -= out.spacing == 1 ? 1U : 0U;
+        out.spacing = out.spacing == 1 ? 2 : 1;
+    }
+    if (!whole || width(text) < room) {
+        return out;
+    }
+    // At the blank that leaves the longer line shortest.
+    std::size_t best = std::string::npos;
+    std::int32_t least = width(text);
+    for (std::size_t at = text.find(' '); at != std::string::npos; at = text.find(' ', at + 1)) {
+        if (const std::int32_t w = std::max(width(text.substr(0, at)), width(text.substr(at + 1))); w < least) {
+            least = w;
+            best = at;
+        }
+    }
+    if (best != std::string::npos) {
+        out.lines = {text.substr(0, best), text.substr(best + 1)};
+    }
+    for (std::string& line : out.lines) {
+        const bool cut = width(line) >= room;
+        while (cut && !line.empty() && width(line + "...") >= room) {
+            line.pop_back();  // the player's own codes: one byte is one letter
+        }
+        line += cut ? "..." : "";
+    }
+    return out;
+}
+
 // The whole box: frame pieces, buttons, scroll bar, title, ships and status line.
 void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::FleetPanelView& view,
                       const FleetPanelLayout& layout, const PanelState& state, const PanelStatus& status,
@@ -404,21 +438,17 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
             draw_damage_bar(surface, ship, {at.x + (large ? 1 : 0) + 2, at.y + 48}, 51);
         }
     }
-    // A long text takes the narrower letter spacing, then the next smaller font, until it is narrower than its field.
-    std::size_t font = kTextFont;
-    std::int32_t spacing = 2;
     if (art.fonts) {
-        const std::int32_t limit = large ? 132 : 112;
-        render::TextStyle probe{.font = font, .hspace = spacing};
-        while (render::text_width(*art.fonts, probe, status.text) >= limit && (font > 1 || spacing > 1)) {
-            font -= spacing == 1 ? 1U : 0U;
-            spacing = spacing == 1 ? 2 : 1;
-            probe = {.font = font, .hspace = spacing};
+        const PanelStatusFit fit = fit_panel_status(*art.fonts, status.text, panel_status_room(large), status.whole);
+        constexpr std::int32_t kPitch = 8;  // of two lines, round the middle of the one
+        std::int32_t y = box.y + kPanelNameHeight + layout.grid_h + 10 + (fit.font == 1 ? 2 : 0) -
+                         (static_cast<std::int32_t>(fit.lines.size()) - 1) * kPitch / 2;
+        for (const std::string& line : fit.lines) {
+            draw_centred(surface, art, line, {box.x + (large ? 138 : 128), y}, status.green ? kGreen : kRed, fit.font,
+                         fit.spacing);
+            y += kPitch;
         }
     }
-    draw_centred(surface, art, status.text,
-                 {box.x + (large ? 138 : 128), box.y + kPanelNameHeight + layout.grid_h + 10 + (font == 1 ? 2 : 0)},
-                 status.green ? kGreen : kRed, font, spacing);
     surface.clear_clip();
 }
 
@@ -852,6 +882,7 @@ void FleetPanel::draw(Surface& surface) {
     if (hover_ship_ && *hover_ship_ < view_.ships.size()) {
         status = {.text = view_.ship_label(*hover_ship_)};
     }
+    status.whole = hooks_.whole_status;
     draw_fleet_panel(surface, *art_, view_, layout_, state_, status, fleet_panel_title(*art_, view_));
     if (hooks_.cell_mark) {
         surface.clear_clip();

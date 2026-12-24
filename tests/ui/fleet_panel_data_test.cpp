@@ -16,8 +16,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "diff_dump.hpp"
@@ -25,6 +27,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/map_values.hpp"
@@ -63,6 +66,60 @@ sim::MovePlan parse_plan(const std::string& text) {
 }
 
 }  // namespace
+
+// Every status line in the five languages of the player's data, with long numbers and a long name of a star, is whole
+// in the Remake's two lines.
+TEST_CASE("fleet panel: the status line has room in every language (needs MOO2_LBX_DIR)", "[ui][native][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto fonts = assets.fonts();
+    REQUIRE(fonts);
+    int read = 0;
+    for (const char* archive : {"HESTRNGS.LBX", "HGSTRNGS.LBX", "HFSTRNGS.LBX", "HSSTRNGS.LBX", "HISTRNGS.LBX"}) {
+        const auto bytes = files.entry(archive, 0);
+        if (!bytes) {
+            continue;  // an edition has only some of them
+        }
+        auto table = formats::parse_string_table(*bytes, archive);
+        REQUIRE(table);
+        ++read;
+        ui::FleetPanelArt art;
+        art.h_strings = std::make_shared<const formats::StringTable>(std::move(*table));
+        sim::FleetPanelView view;
+        const std::vector<ui::PanelStar> stars{{.name = "Wolkenmeer XII", .explored = true},
+                                               {.name = "", .explored = false}};
+        std::vector<sim::MovePlan> plans{{.ok = true, .eta = 0},
+                                         {.ok = true, .eta = 1},
+                                         {.ok = true, .eta = 88},
+                                         {.blocked = true},
+                                         {.no_drive = true},
+                                         {.refused = true},
+                                         {.out_of_range = true, .range_gap = 0},
+                                         {.out_of_range = true, .range_gap = 1},
+                                         {.out_of_range = true, .range_gap = 88}};
+        for (const sim::MovePlan& plan : plans) {
+            for (const std::size_t star : {std::size_t{0}, std::size_t{1}}) {
+                const std::string text = ui::fleet_panel_status(art, view, stars, true, star, plan).text;
+                for (const bool large : {false, true}) {
+                    const auto fit = ui::fit_panel_status(**fonts, text, ui::panel_status_room(large), true);
+                    INFO(archive << ": " << text);
+                    std::string together;
+                    for (const std::string& line : fit.lines) {
+                        CHECK(render::text_width(**fonts, {.font = fit.font, .hspace = fit.spacing}, line) <
+                              ui::panel_status_room(large));
+                        together += (together.empty() ? "" : " ") + line;
+                    }
+                    CHECK(together == text);  // nothing is cut
+                }
+            }
+        }
+    }
+    CHECK(read > 0);
+}
 
 TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs MOO2_LBX_DIR)",
           "[ui][fleet-panel][data]") {
