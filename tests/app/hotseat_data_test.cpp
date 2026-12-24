@@ -427,12 +427,6 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
                 }
                 return rgb;
             };
-            const auto save_picture = [&](const char* name, const std::vector<std::uint8_t>& rgb) {
-                const auto png = formats::encode_png_rgb(640, 480, rgb);
-                std::ofstream(folder / name, std::ios::binary)
-                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-                    .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
-            };
             const auto original_list = picture(false);
             const auto original_notice = picture(true);
             session.last_rules_classic = {"fix.ui.load_list_month", "fix.ui.load_slot_number"};
@@ -440,10 +434,6 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
             const auto fixed_notice = picture(true);
             CHECK(fixed_list != original_list);
             CHECK(fixed_notice != original_notice);
-            save_picture("list.png", original_list);
-            save_picture("notice.png", original_notice);
-            save_picture("list-fixed.png", fixed_list);
-            save_picture("notice-fixed.png", fixed_notice);
         }
     }
 }
