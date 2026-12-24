@@ -275,13 +275,7 @@ void Combat::resolve_missile(int m, int x, int y) {
     // Against a ship: the missile field takes units, then final fire, then the side that is hit.
     if (K.u8(m, mf::target_is_stack) == 0) {
         if (has_special(t, sp::missile_field) != 0) {
-            int i = 0;
-            while (i < K.i16(m, mf::count)) {
-                if (rnd(100) < 50) {
-                    K.w16(m, mf::count, K.i16(m, mf::count) - 1);
-                }
-                ++i;
-            }
+            thin_out_stack(m);
         }
         hooks.final_fire(t, x, y, m);
         (void)hooks.bearing_xy(t, K.i16(m, mf::x), K.i16(m, mf::y));

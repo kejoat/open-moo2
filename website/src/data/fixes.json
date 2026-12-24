@@ -2856,6 +2856,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.missile_field_share",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "The missile field stops half",
+				"de": "Das Raketenfeld hält die Hälfte auf"
+			},
+			"sees": {
+				"en": "The field stops far fewer missiles than the help says.",
+				"de": "Das Feld hält viel weniger Raketen auf, als die Hilfe sagt."
+			},
+			"when": {
+				"en": "With two or more missiles in a salvo. Measured: 49 % of single ones, 37 % of pairs, 34 % of ten.",
+				"de": "Ab zwei Raketen in einer Salve. Gemessen: 49 % der einzelnen, 37 % der Paare, 34 % bei zehn."
+			},
+			"right": {
+				"en": "Help and manual say 50 % for each missile.",
+				"de": "Hilfe und Handbuch nennen 50 % für jede Rakete."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Every missile, torpedo and fighter is destroyed with a chance of 50 %.",
+				"de": "Jede Rakete, jeder Torpedo und jeder Jäger wird mit 50 % Wahrscheinlichkeit zerstört."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D46"
+			},
+			"issue": 758,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 758
+				}
+			]
+		},
+		{
 			"id": "fix.combat.no_weapon_result",
 			"state": "removed",
 			"group": "combat",
