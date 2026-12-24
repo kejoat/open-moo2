@@ -172,7 +172,7 @@ Success: `{"ok": true, "data": {...}}`, all values strings. Failure: `{"ok": fal
 `detect`: `sources` (count) and per source `N` (from 1): `source.N.kind` (`gog`, `steam`, `folder`, `disc-image`, `patch-archive`), `.path`, `.origin`,
 `.data_root`, `.edition` (id or `unknown`), `.edition_label`, `.match`, `.languages` (comma separated),
 `.language_hint`, `.community_patch`, `.community_patch_build`, `.community_patch_folder` (`yes` when `150/ENABLE.CFG` exists), `.community_patch_overlay_lbx`, `.files`, `.known_files`, `.bytes`, `.closest` (best edition with counts),
-`.importable` (`yes`/`no`; `no` also for a copy with damaged files), `.damaged_files`, `.damaged` (see above), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
+`.importable` (`yes`/`no`: can be imported on its own; `no` also for a copy with damaged files and for a patch), `.damaged_files`, `.damaged` (see above), `.edition_english_texts`, `.pre_1_31` (`yes`/`no`), and for older data `.differs_from_1_31` and `.missing_for_1_31` (counts); `.error` instead when an automatically found source cannot be read.
 
 `run`: `source` (folder, or the image with its volume name), `source_kind` (`folder`, `disc-image`, `patch-archive` for an extra source, `gog`, `steam`), the edition fields as above (no prefix; the edition's English text level is `edition_english_texts`), `data_dir`, `dry_run`, `copied` (with
 `--dry-run`: would be copied), `skipped` (already correct), `removed` (files of an earlier import the source no longer

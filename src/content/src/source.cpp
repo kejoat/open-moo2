@@ -581,7 +581,7 @@ fs::path find_data_root(const fs::path& given) {
     if (fs::is_regular_file(given, ec)) {
         throw ImportError("source-not-found",
                           std::format("'{}' is a file; give the game folder (the one with the "
-                                      "*.LBX files) or a disc image (ISO, BIN/CUE, IMG/CCD)",
+                                      "*.LBX files) or a disc image (ISO, BIN/CUE, IMG/CCD, MDS/MDF)",
                                       to_utf8(given)),
                           "source-is-file", {to_utf8(given)});
     }

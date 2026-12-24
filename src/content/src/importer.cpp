@@ -405,7 +405,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             {primary.label, best, std::to_string(s.matching), std::to_string(s.different), std::to_string(s.missing),
              std::to_string(s.extra), std::string(to_string(d.match))});
     }
-    if (d.edition_id.starts_with("patch-")) {
+    if (d.is_patch()) {
         throw ImportError("patch-only-source",
                           std::format("'{}' is {}: a patch holds only some of the files and is no game; give the game "
                                       "(a disc, an install, GOG or Steam) first and the patch as a further --source",

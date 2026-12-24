@@ -572,6 +572,21 @@ TEST_CASE("pictures: the states of the second round", "[app][first-start][pictur
     }
 }
 
+TEST_CASE("import texts: an official patch is recognised but never ready on its own", "[app][import]") {
+    c::SourceCheck patch;  // as check_source() fills it for a patch whose files the table knows
+    patch.source = {c::SourceKind::patch_archive, "patch.zip", "test"};
+    patch.readable = true;
+    patch.detection.match = c::Match::exact;
+    patch.detection.edition_id = "patch-1.31-en";
+    CHECK_FALSE(patch.importable());
+    CHECK_FALSE(patch.damaged());
+    for (const Language language : {Language::english, Language::german}) {
+        CHECK(app::entry_status(patch, language) == (language == Language::german ? "Patch" : "patch"));
+        CHECK(app::describe_entry(patch, language)
+                  .find(language == Language::german ? "Er ist kein Spiel" : "It is not a game") != std::string::npos);
+    }
+}
+
 TEST_CASE("import texts: every language of a copy is named, none by its code", "[app][import]") {
     const std::vector<std::string> codes{"en", "de", "fr", "it", "es"};
     CHECK(app::language_names(codes, Language::english) == "English, German, French, Italian, Spanish");

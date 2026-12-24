@@ -52,10 +52,14 @@ struct SourceCheck {
     // image a second time. Null for a source that was not readable. The scratch folder goes when the last copy goes.
     std::shared_ptr<const PreparedSource> prepared{};
     std::vector<std::string> missing{};  // files of the closest edition the source lacks (names, upper case, sorted)
-    // Ready on its own: a known edition and no damaged file.
-    [[nodiscard]] bool importable() const noexcept { return readable && detection.importable() && detection.intact(); }
+    // Ready on its own: a known edition that is a whole game (not a patch) and no damaged file.
+    [[nodiscard]] bool importable() const noexcept {
+        return readable && detection.importable() && detection.intact() && !detection.is_patch();
+    }
     // A known edition with damaged files: not importable alone, but a second source with good files can repair it.
-    [[nodiscard]] bool damaged() const noexcept { return readable && detection.importable() && !detection.intact(); }
+    [[nodiscard]] bool damaged() const noexcept {
+        return readable && detection.importable() && !detection.intact() && !detection.is_patch();
+    }
 };
 
 // Looks at the source: a disc image is extracted to a scratch folder first (kept in the result until it is dropped),

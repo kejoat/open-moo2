@@ -151,10 +151,21 @@ std::string say(const content::Message& message, Language language) {
     return content::localized_text(message, ui(language));
 }
 
+namespace {
+// A patch is recognised by its files; an archive the table does not know is taken for one too.
+bool is_patch_entry(const content::SourceCheck& check) noexcept {
+    return check.readable && (check.detection.is_patch() || (check.source.kind == content::SourceKind::patch_archive &&
+                                                             check.detection.match == content::Match::unknown));
+}
+}  // namespace
+
 // The colour class of a list entry.
 Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair) noexcept {
     if (!check.readable) {
         return Tone::bad;
+    }
+    if (is_patch_entry(check)) {
+        return Tone::caution;  // of use beside a game, not alone
     }
     if (check.damaged()) {
         return repair.complete ? Tone::caution : Tone::bad;
@@ -176,6 +187,9 @@ std::string entry_status(const content::SourceCheck& check, Language l, const En
         }
         return de(l) ? "beschädigt" : "damaged";
     }
+    if (is_patch_entry(check)) {
+        return de(l) ? "Patch" : "patch";
+    }
     switch (check.detection.match) {
         case content::Match::exact:
             return de(l) ? "bereit" : "ready";
@@ -184,9 +198,6 @@ std::string entry_status(const content::SourceCheck& check, Language l, const En
         case content::Match::incomplete:
             return de(l) ? "unvollständig" : "incomplete";
         case content::Match::unknown:
-            if (check.source.kind == content::SourceKind::patch_archive) {
-                return de(l) ? "Patch" : "patch";
-            }
             return de(l) ? "nicht erkannt" : "not recognised";
     }
     return {};
@@ -252,6 +263,13 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
     const std::string files = std::to_string(d.files.size());
     const std::string size = size_text(d.total_bytes);
     std::string out;
+    if (is_patch_entry(check)) {
+        out = de(l) ? "Ein offizieller Patch. Er ist kein Spiel, liefert aber die genauen Texte der Version "
+                      "1.31. Wähle zusätzlich eine Kopie des Spiels."
+                    : "An official patch. It is not a game, but it supplies the exact texts of version 1.31. "
+                      "Also choose a copy of the game.";
+        return out + "\n" + where;
+    }
     switch (d.match) {
         case content::Match::exact:
             out = de(l) ? std::format(
@@ -290,23 +308,16 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                               d.edition_label, check.missing.size(), file_list(check.missing, 4, l));
             break;
         case content::Match::unknown:
-            if (check.source.kind == content::SourceKind::patch_archive) {
-                out = de(l) ? "Ein offizieller Patch. Er ist kein Spiel, liefert aber die genauen Texte der Version "
-                              "1.31. Wähle zusätzlich eine Kopie des Spiels."
-                            : "An official patch. It is not a game, but it supplies the exact texts of version 1.31. "
-                              "Also choose a copy of the game.";
-            } else {
-                out = de(l) ? std::format(
-                                  "Das ist keine bekannte Ausgabe des Spiels: von {} Dateien passt keine "
-                                  "genug. Das Programm kann sie nicht importieren. Wähle den Ordner des "
-                                  "installierten Spiels, die Disc oder ein Abbild der Disc.",
-                                  files)
-                            : std::format(
-                                  "This is not a known edition of the game: of {} files, none match well "
-                                  "enough. The program cannot import it. Choose the folder of the installed "
-                                  "game, the disc or an image of the disc.",
-                                  files);
-            }
+            out = de(l) ? std::format(
+                              "Das ist keine bekannte Ausgabe des Spiels: von {} Dateien passt keine "
+                              "genug. Das Programm kann sie nicht importieren. Wähle den Ordner des "
+                              "installierten Spiels, die Disc oder ein Abbild der Disc.",
+                              files)
+                        : std::format(
+                              "This is not a known edition of the game: of {} files, none match well "
+                              "enough. The program cannot import it. Choose the folder of the installed "
+                              "game, the disc or an image of the disc.",
+                              files);
             break;
     }
     if (d.pre_131 && d.match != content::Match::unknown) {
