@@ -215,7 +215,8 @@
    "why": "a turn saved, left and loaded in the middle of its battles (#439), and at every window after a turn (#554)",
    "tests": [
     "battle save: a turn left*",
-    "open windows: a window open*"
+    "open windows: a window open*",
+    "open windows: the whole program closed*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
