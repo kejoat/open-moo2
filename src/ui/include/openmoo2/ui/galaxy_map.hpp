@@ -144,10 +144,10 @@ struct GalaxyMapArt {
     std::string flux_text{};   // what the corner says during a hyperspace flux (H string 224), "" without one
 };
 
-// Loads the art for `view`. Errors name the archive, the entry and the problem.
 // The palette the galaxy map is shown in (its base palette with the frame's colours): the menus of a running game are
 // made for it (menu_colours.hpp).
 [[nodiscard]] Expected<formats::Vga6Palette, std::string> galaxy_map_palette(Assets& assets);
+// Loads the art for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(
     Assets& assets, const sim::GalaxyView& view);
 
