@@ -103,6 +103,7 @@ void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
 constexpr std::size_t kNameRows = 3;
 constexpr std::int32_t kNameTop = 64;
 constexpr std::int32_t kNamePitch = 19;
+constexpr std::int32_t kWideNames = 112;  // columns from here on hold the original's font
 struct NamePlaces {
     std::int32_t left = 0;
     std::int32_t step = 0;
@@ -115,7 +116,8 @@ NamePlaces name_places(std::size_t count, const InfoPlaces& places) {
         const std::int32_t sign = access_signs() ? kSignBox + 1 : 0;
         const auto columns = static_cast<std::int32_t>((count + kNameRows - 1) / kNameRows);
         const std::int32_t step = (386 + places.extra()) / columns;
-        return {224 + sign, step, 2, 3, step - 4 - sign};
+        const bool room = step >= kWideNames;
+        return {226 + sign, step, room ? 4U : 2U, room ? 0 : 3, step - 6 - sign};
     }
     return {places.middle() + (count <= 3 ? 351 : (count <= 6 ? 295 : 233)), count <= 6 ? 150 : 122};
 }
@@ -132,21 +134,31 @@ void draw_names(Surface& surface, const InfoArt& art, const sim::InfoView& view,
         const sim::InfoEmpire& e = view.graph_empires[k];
         render::TextStyle text = style(places.font, empire_text(surface, e.colour));
         std::string name = e.race;
-        if (places.width > 0 && render::text_width(*art.fonts, text, name) > places.width) {
-            text.font = 1;  // a long name of a custom race; then it is cut
-            while (render::text_width(*art.fonts, text, name) > places.width) {
-                name.pop_back();
+        std::int32_t down = places.down;
+        const auto too_long = [&] {
+            return places.width > 0 && render::text_width(*art.fonts, text, name) > places.width;
+        };
+        for (const std::size_t font : {std::size_t{2}, std::size_t{1}}) {  // a long name gets smaller letters ...
+            if (too_long()) {
+                text.font = font;
+                down = 3;
             }
         }
-        print(surface, *art.fonts, text, {at.x, at.y + places.down}, name);
-        if (state.lit == static_cast<int>(k)) {  // a frame around the name of the lit curve
+        while (!name.empty() && too_long()) {  // ... and is cut at last
+            name.pop_back();
+        }
+        print(surface, *art.fonts, text, {at.x, at.y + down}, name);
+        // A frame around the name of the lit curve, and a green one where a click lights one.
+        const bool lit = state.lit == static_cast<int>(k);
+        if (lit || state.pointed == static_cast<int>(k)) {
+            const std::int32_t left = at.x - (access_signs() ? 2 : 4);
             const std::int32_t right = at.x + render::text_width(*art.fonts, text, name) + 2;
-            const std::uint8_t frame = text.colours[7];
+            const std::uint8_t frame = lit ? text.colours[7] : kGreenLine;
             const std::int32_t top = at.y - 1;
             const std::int32_t bottom = at.y + kNamePitch - 4;
-            line(surface, {at.x - 4, top}, {right, top}, frame);
-            line(surface, {at.x - 4, bottom}, {right, bottom}, frame);
-            line(surface, {at.x - 4, top}, {at.x - 4, bottom}, frame);
+            line(surface, {left, top}, {right, top}, frame);
+            line(surface, {left, bottom}, {right, bottom}, frame);
+            line(surface, {left, top}, {left, bottom}, frame);
             line(surface, {right, top}, {right, bottom}, frame);
         }
         draw_empire_sign(surface, {at.x - kSignBox / 2 - 1, at.y + 7}, e.colour);
@@ -184,7 +196,12 @@ void draw_curves(Surface& surface, const InfoArt& art, const sim::InfoView& view
             const std::int32_t next_x = kAxisX + (turn + 1) * step * state.places.graph() / kGraphWidth;
             const std::int32_t y = row_of(curves.heights[k][i]);
             const std::int32_t next = row_of(curves.heights[k][i + 1]);
-            line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, k == lit ? colour : kDarkLine);
+            if (k == lit) {  // twice as thick, without a gap in its steep parts
+                line(surface, {x + 1, y}, {next_x + 1, next}, colour);
+                line(surface, {x, y + 1}, {next_x, next + 1}, colour);
+            } else {
+                line(surface, {x + 1, y + 1}, {next_x + 1, next + 1}, kDarkLine);
+            }
             line(surface, {x, y}, {next_x, next}, colour);
         }
         // The sign at the end of the curve; the curves' ends stand apart so that equal values stay readable.

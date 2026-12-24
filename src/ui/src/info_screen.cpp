@@ -556,6 +556,8 @@ void InfoScreen::scroll(bool up) {
 
 // The pointer chooses entries of the lists.
 void InfoScreen::hover(render::Point at) {
+    const bool names = state_.page == InfoPage::history && info::lights_curves(view_);
+    state_.pointed = names ? info::name_at(view_, state_.places, at) : -1;
     if (state_.page == InfoPage::technology) {
         if (const int hit = entry_at(art_->technology, state_.technology, at); hit >= 0) {
             state_.technology.chosen[state_.technology.tab] = hit;

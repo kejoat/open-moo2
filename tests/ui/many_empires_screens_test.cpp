@@ -213,7 +213,15 @@ TEST_CASE("many empires: a click or a key lights one curve of the graph", "[ui][
     ui::InfoScreen eight = information(ui::InfoPage::history, 8);
     eight.handle(press(render::Point{250, 70}));
     eight.handle(key(ui::Key::right));
+    ui::InputEvent move = press(render::Point{250, 70});
+    move.type = Type::mouse_move;
+    eight.handle(move);
     CHECK(eight.state().lit == -1);  // up to eight empires the page is the original's
+    CHECK(eight.state().pointed == -1);
+    ui::InfoScreen nine = information(ui::InfoPage::history, 9);
+    nine.handle(move);
+    CHECK(nine.state().pointed == 0);
+    CHECK(nine.state().lit == -1);
     for (const std::size_t empires : {std::size_t{9}, std::size_t{10}, std::size_t{13}}) {
         for (const std::int32_t width : {640, 854, 1280}) {
             CAPTURE(empires, width);

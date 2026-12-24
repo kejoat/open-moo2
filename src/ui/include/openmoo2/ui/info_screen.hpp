@@ -110,6 +110,7 @@ struct InfoState {
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
     std::size_t race_page = 0;  // of the race statistics
     int lit = -1;               // history: the graph empire whose curve is lit, -1 = all alike (more than 8 only)
+    int pointed = -1;           // the one whose name is under the pointer, where a click lights it
     ReportState technology{};
     std::size_t summary_page = 0;
     // The chosen message of each shown page, -1 = none; the list opens with its first message chosen.
