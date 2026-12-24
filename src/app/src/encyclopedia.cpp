@@ -499,14 +499,21 @@ private:
     // Our rule pages.
     void own_rules() {
         const sim::EconomyRules& e = rules_.economy;
+        // What a breakthrough takes depends on the rules of the game (#706).
+        const bool kept = rule_option_on(session_, "opt.research.keep_surplus");
         rule("Research breakthrough", "Durchbruch in der Forschung",
-             "A field is not finished just because the collected points reach its cost. Every turn after that there is "
-             "a "
-             "chance: the points above the cost as a percentage of the cost. When it succeeds, the points are used up, "
-             "also those above the cost. A new target keeps the points collected so far.",
-             "Ein Gebiet ist nicht schon dann fertig, wenn die Punkte seine Kosten erreichen. In jedem Zug danach gibt "
-             "es eine Chance: die Punkte über den Kosten in Prozent der Kosten. Gelingt es, sind die Punkte "
-             "verbraucht, auch die überzähligen. Bei einem neuen Ziel bleiben die bisher gesammelten erhalten.");
+             std::format("A field is not finished just because the collected points reach its cost. Every turn after "
+                         "that there is a chance: the points above the cost as a percentage of the cost. {} A new "
+                         "target keeps the points collected so far.",
+                         kept ? "When it succeeds, only the cost is used up: the points above it count for the next "
+                                "field, as the rules of this game say."
+                              : "When it succeeds, the points are used up, also those above the cost."),
+             std::format("Ein Gebiet ist nicht schon dann fertig, wenn die Punkte seine Kosten erreichen. In jedem Zug "
+                         "danach gibt es eine Chance: die Punkte über den Kosten in Prozent der Kosten. {} Bei einem "
+                         "neuen Ziel bleiben die bisher gesammelten erhalten.",
+                         kept ? "Gelingt es, sind nur die Kosten verbraucht: Die Punkte darüber zählen für das nächste "
+                                "Gebiet, so wollen es die Regeln dieses Spiels."
+                              : "Gelingt es, sind die Punkte verbraucht, auch die überzähligen."));
         rule("One technology of a field", "Eine Technologie je Gebiet",
              "A finished field normally gives only the technology that was chosen. The others can then no longer be "
              "researched: they come only from trade, spies, conquest, leaders or events. A race whose ability says so "
