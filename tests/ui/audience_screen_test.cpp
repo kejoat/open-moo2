@@ -830,3 +830,51 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     CHECK(changes == 5);  // there, back, and to the question about the system: nothing changes back after it
     CHECK_FALSE(screen.state().system.has_value());
 }
+
+TEST_CASE("audience scene: Escape at the question about a system gives the computer back (#691)",
+          "[ui][audience][hotseat]") {
+    for (const bool escape : {false, true}) {
+        CAPTURE(escape);
+        auto art = std::make_shared<ui::AudienceArt>(*art_with_menus());
+        art->better_menu = {"more", {"system", "technology", "money", "cancel"}};
+        sim::AudienceView talk = talking_view();
+        talk.offers.gift_systems = {4};
+        ui::AudienceScreen screen(talk, art);
+        ui::HumanAnswer answered;
+        std::weak_ptr<void> other_sits;
+        ui::AudienceHandlers h;
+        h.send = [](const sim::Command&, bool) { return sim::CommandResult{.reply = 0x8A}; };
+        h.refresh = [&] { return std::optional<sim::AudienceView>{talk}; };
+        h.ask_human = [&](const sim::Command&, const std::vector<std::uint16_t>&, render::Point,
+                          ui::HumanAnswer answer) {
+            answered = std::move(answer);
+            return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(talk, art)};
+        };
+        h.describe_system = [](std::int32_t) { return ui::AudienceSystem{.accept = "yes", .reject = "no"}; };
+        h.other_answers = [&]() -> std::shared_ptr<void> {
+            auto seat = std::make_shared<int>(1);
+            other_sits = seat;
+            return seat;
+        };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(0)));
+        (void)screen.handle(click_at(60, entry_y(0)));
+        REQUIRE(answered);
+        answered(2, {60, entry_y(1)});
+        screen.handle(click_at(60, entry_y(0)));
+        (void)screen.handle(click_at(60, entry_y(0)));
+        screen.renewed();
+        REQUIRE(screen.state().level == ui::AudienceLevel::system_ask);
+        CHECK_FALSE(other_sits.expired());
+        ui::InputEvent e = click_at(60, 123 + 4);
+        if (escape) {
+            e = {};
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = ui::Key::escape;
+        }
+        (void)screen.handle(e);
+        CHECK(screen.state().level == ui::AudienceLevel::main);
+        CHECK(other_sits.expired());
+    }
+}

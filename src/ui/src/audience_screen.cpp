@@ -1428,6 +1428,7 @@ void AudienceScreen::decline_better() {
     OPENMOO2_LOG_DEBUG("ui", "audience: nothing added to the offer, it is refused");
     sim::Command proposal = *better_;
     better_.reset();
+    other_answers_.reset();  // the one who asked sits at the computer again (#691)
     leave_pick();
     proposal.consent = false;
     send_and_show(proposal, false);
