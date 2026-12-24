@@ -546,7 +546,7 @@ while a galaxy is too small and comes back with a larger one, because the size g
 
 | Window | What |
 |---|---|
-| Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence between the two buttons says so. Right click: a help box of our own in the place of the original's record, which knows eight. Tooltip: number and room |
+| Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence between the two buttons says so. Right click: a help box of our own in the place of the original's record, which says nothing about room. Tooltip: number and room |
 | Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. BACK leaves the number as it was. The rows stand 26 instead of 28 pixels apart |
 | Rules | presets and the single switches (stars, dense cluster) move the number too; the last line of the explanation says when it went down |
 
@@ -556,6 +556,19 @@ while a galaxy is too small and comes back with a larger one, because the size g
 - **Remembered:** the galaxy settings, with the rules (`last_rules_remake`). Size and number of players are not remembered, in no mode, as before.
 - **`--empires N` stays, for tests only** (needs `--headless`): it goes past the windows, also into a galaxy without room.
 - **Campaign files (#620) stay at eight empires:** their reader has its own limit, and nothing in their design asks for more.
+
+**Long games (2026-12-24, hidden test `[.long-game]`):** 13 computer players, 400 turns each, straight through and with saving and loading after every
+25th turn: equal after every turn, no error. The same galaxy with 8 empires for the time. Optimised build with checks, other programs were running
+beside it, one seed per row. The plan allowed 3 times the time of 8 empires.
+
+| Galaxy | Battles | Empires left of 13 / of 8 | Mean turn in ms per hundred turns, 13 empires | With 8 empires |
+|---|---|---|---|---|
+| small, 1.5 times the stars (30) | tactical on | 4 / 3 | 38, 32, 44, 40 | 19, 21, 23, 26 |
+| medium (36) | tactical off | 5 / 2 | 22, 29, 29, 36 | 24, 16, 30, 24 |
+| huge, twice the stars, wide (142) | tactical on | 9 / 7 | 54, 72, 201, 434 | 83, 84, 202, 285 |
+
+The slowest single turn took 2.0 seconds (huge, 13 empires), 1.1 with 8. The games ran with the repairs of #679, #680, #681, #687 and #688, which
+only matter with more than eight empires.
 
 ## 5. Steps
 
