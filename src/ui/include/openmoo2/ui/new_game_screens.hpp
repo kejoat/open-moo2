@@ -93,15 +93,19 @@ struct MainMenuArt {
 // 0.165 s; row j of the text has its top at 422 + 14 j - 2 * step.
 inline constexpr std::int32_t kCreditStartTicks = 107;           // screen ticks (60 a second) until the first step
 inline constexpr std::int32_t kCreditStepsPer60000Ticks = 6069;  // steps per 60,000 ticks: 6.069 a second
-// The roll runs on in a loop: two cycles measured 87.59 s apart (6.069 steps a second = 531.6 steps; the roll is blank
-// from step about 462 on); the remake restarts every 532 steps.
+// The roll runs on in a loop: two cycles measured 87.59 s apart (6.069 steps a second = 531.6 steps; the last row
+// leaves the window with step 521, then the original waits); the remake restarts every 532 steps.
 inline constexpr std::int32_t kCreditCycleSteps = 532;
 inline constexpr std::int32_t kCreditRowPitch = 14;
 inline constexpr std::int32_t kCreditFirstRowTop = 422;
-inline constexpr render::ClipRect kCreditClip{66, 298, 300, 422};
+inline constexpr render::ClipRect kCreditClip{66, 179, 354, 422};  // right under the title (#950)
 // Remake (#530): the first row starts here, hidden by the frame and its device, and the upper rows fade.
 inline constexpr std::int32_t kCreditHiddenTop = 450;
 inline constexpr std::int32_t kCreditFadeRows = 28;
+// Its way is longer by the hidden part and so is its cycle: otherwise the last row would vanish on its way out.
+[[nodiscard]] constexpr std::int32_t credit_cycle_steps(bool behind) noexcept {
+    return kCreditCycleSteps + (behind ? (kCreditHiddenTop - kCreditFirstRowTop) / 2 : 0);
+}
 inline constexpr std::int32_t kCreditLeftX = 66;
 inline constexpr std::int32_t kCreditRightX = 194;
 

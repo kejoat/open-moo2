@@ -763,7 +763,7 @@ std::shared_ptr<const ui::MainMenuArt> credits_art() {
     face.advance.fill(8);
     for (std::int16_t y = 0; y < 10; ++y) {
         for (std::int16_t x = 0; x < 8; ++x) {
-            face.glyphs['A'].push_back({.x = x, .y = y, .slot = 2});
+            face.glyphs['A'].push_back({.x = x, .y = y, .slot = static_cast<std::uint8_t>(x < 3 ? x : 1)});
         }
     }
     art->fonts = fonts;
@@ -794,7 +794,7 @@ TEST_CASE("main menu: the Remake's credits come out from behind the frame and fa
             for (std::int32_t y = top; y < 480; ++y) {
                 frame_stays = frame_stays && shown.pixels().at({x, y}) == 2;
             }
-            none_above = none_above && shown.pixels().at({x, 297}) == 1;
+            none_above = none_above && shown.pixels().at({x, ui::kCreditClip.y1 - 1}) == 1;
         }
         rail_reached = rail_reached || shown.pixels().at({70, 444}) == 220;
         device_reached = device_reached || shown.pixels().at({200, 431}) == 220;
@@ -815,6 +815,47 @@ TEST_CASE("main menu: the Remake's credits come out from behind the frame and fa
     CHECK_FALSE(below);
 }
 
+TEST_CASE("main menu: Classic's credits rise to the title and get darker at both edges (#950)", "[ui][newgame]") {
+    const auto art = credits_art();
+    ui::MainMenuState state;
+    ui::Surface shown;
+    // The row whose top is at `top`, seen at a glyph pixel of slots 0, 1 and 2 in the first of its rows in the window.
+    const auto colours_at = [&](std::int32_t top) {
+        constexpr std::int32_t kRow = 40;  // any row of the roll
+        state.credit_step = (ui::kCreditFirstRowTop + ui::kCreditRowPitch * kRow - top) / 2;
+        ui::draw_main_menu(shown, *art, state);
+        const std::int32_t y = std::max(top, ui::kCreditClip.y1);
+        const auto at = [&](std::int32_t x) { return static_cast<int>(shown.pixels().at({x, y})); };
+        return std::array<int, 3>{at(ui::kCreditLeftX), at(ui::kCreditLeftX + 1), at(ui::kCreditLeftX + 2)};
+    };
+    using Slots = std::array<int, 3>;
+    CHECK(colours_at(420) == Slots{211, 213, 212});
+    CHECK(colours_at(418) == Slots{211, 215, 214});
+    CHECK(colours_at(416) == Slots{211, 215, 214});
+    CHECK(colours_at(414) == Slots{211, 217, 216});
+    CHECK(colours_at(412) == Slots{211, 217, 216});
+    CHECK(colours_at(410) == Slots{211, 219, 218});
+    CHECK(colours_at(408) == Slots{213, 220, 218});
+    CHECK(colours_at(180) == Slots{213, 220, 218});
+    CHECK(colours_at(178) == Slots{212, 217, 215});
+    CHECK(colours_at(176) == Slots{212, 215, 213});
+    CHECK(colours_at(174) == Slots{212, 215, 213});
+    CHECK(colours_at(172) == Slots{212, 213, 211});
+    CHECK(colours_at(170) == Slots{212, 211, 209});
+    // Nothing above the window; the first picture is that of step 1.
+    bool above = false;
+    for (state.credit_step = 0; state.credit_step < ui::kCreditCycleSteps; ++state.credit_step) {
+        ui::draw_main_menu(shown, *art, state);
+        for (std::int32_t x = ui::kCreditClip.x1; x <= ui::kCreditClip.x2; ++x) {
+            above = above || shown.pixels().at({x, ui::kCreditClip.y1 - 1}) != 1;
+        }
+    }
+    CHECK_FALSE(above);
+    state.credit_step = 0;
+    ui::draw_main_menu(shown, *art, state);
+    CHECK(shown.pixels().at({ui::kCreditLeftX + 1, ui::kCreditClip.y2}) == 1);
+}
+
 TEST_CASE("main menu: after the last credits the window stays empty until the roll starts again", "[ui][newgame]") {
     const auto art = credits_art();
     ui::MainMenuState state;
@@ -829,11 +870,12 @@ TEST_CASE("main menu: after the last credits the window stays empty until the ro
     for (const bool behind : {false, true}) {
         CAPTURE(behind);
         state.credits_behind = behind;
-        CHECK_FALSE(empty_at(440));
-        for (std::int32_t step = 480; step < ui::kCreditCycleSteps; ++step) {
+        const std::int32_t cycle = ui::credit_cycle_steps(behind);
+        CHECK_FALSE(empty_at(cycle - 30));  // the last row is under the title
+        for (std::int32_t step = cycle - 11; step <= cycle; ++step) {
             CHECK(empty_at(step));
         }
-        CHECK_FALSE(empty_at(ui::kCreditCycleSteps + 20));
+        CHECK_FALSE(empty_at(cycle + 20));
     }
 }
 
