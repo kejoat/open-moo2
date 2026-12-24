@@ -144,17 +144,24 @@ inline constexpr std::size_t kMaxTextKeyLength = 80;
 // so an event that ends with a fault changes nothing.
 class ApiSession {
 public:
-    explicit ApiSession(const CampaignAccess& access) : access_(access) {}
+    // `messages_left` and `commands_left`: what the events before it have left of the turn's number.
+    explicit ApiSession(const CampaignAccess& access, std::size_t messages_left = kMaxMessages,
+                        std::size_t commands_left = kMaxCommands)
+        : access_(access), messages_left_(messages_left), commands_left_(commands_left) {}
 
-    // One call of the script. A command returns true, or false when the campaign would refuse it now (`refused` says
-    // why). An error is a mistake of the script, as a sentence.
+    // One call of the script. A command returns true, or false when the campaign would refuse it now or the turn has
+    // had too many (`refused` says why). An error is a mistake of the script, as a sentence.
     [[nodiscard]] Expected<Value, std::string> call(Function function, std::span<const Value> args);
     // Why the last command returned false.
     [[nodiscard]] const std::string& refused() const noexcept { return refused_; }
     [[nodiscard]] const std::vector<Command>& commands() const noexcept { return commands_; }
+    // How many of them are messages.
+    [[nodiscard]] std::size_t messages() const noexcept { return messages_; }
 
 private:
     const CampaignAccess& access_;
+    std::size_t messages_left_;
+    std::size_t commands_left_;
     std::vector<Command> commands_;
     std::size_t messages_ = 0;
     std::string refused_;

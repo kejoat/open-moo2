@@ -25,6 +25,11 @@ struct Limits {
     std::uint64_t instructions_per_turn = 10'000'000;    // all events of a turn together
     std::size_t memory = std::size_t{16} * 1024 * 1024;  // per event, bytes
     std::size_t string_length = std::size_t{64} * 1024;  // longest text a script can build, bytes
+    // All events of a turn together. A battle can have a hundred rounds, and every message is a box to click away.
+    std::uint32_t messages_per_turn = 8;
+    std::uint32_t commands_per_turn = 256;
+    std::uint32_t print_lines = 32;  // into the log, per event
+    std::uint32_t print_lines_per_turn = 128;
 };
 inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
@@ -38,6 +43,7 @@ struct EngineResult {
     std::string message{};           // "main.lua:3: ...", empty if there is no fault; the script chooses the words
     std::string traceback{};         // where in the script, for the log
     std::uint64_t instructions = 0;  // used
+    std::uint32_t printed = 0;       // lines of print
     std::uint32_t events = 0;        // load(): one bit per Event the script listens to
 };
 
@@ -71,8 +77,10 @@ struct ScriptStop {
 // What a save has to keep of a script (its lasting values are flags and counters of the campaign).
 struct ScriptState {
     std::optional<ScriptStop> stop{};
-    std::int64_t turn = 0;  // the turn the instructions below were used in
+    std::int64_t turn = 0;  // the turn that the counts below belong to
     std::uint64_t instructions = 0;
+    std::uint32_t messages = 0;
+    std::uint32_t commands = 0;
     bool operator==(const ScriptState&) const = default;
 };
 
@@ -118,6 +126,7 @@ private:
     Limits limits_;
     ScriptState state_;
     std::string detail_;
+    std::uint32_t printed_ = 0;  // lines in this turn; only the log depends on it, so it is not in the save
 };
 
 }  // namespace openmoo2::scripting
