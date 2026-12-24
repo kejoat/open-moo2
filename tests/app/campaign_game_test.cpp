@@ -47,7 +47,7 @@ Game running_game(const std::string& name, save::SidecarMode mode) {
     const fs::path data = test::make_galaxy_data(name + "-data");
     g.root = test::unique_root(name);
     fs::create_directories(g.root / "start");
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(7), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(7), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     for (save::Colony& c : parsed->colonies) {
