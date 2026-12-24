@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q48",
+			"when": "now",
+			"issue": 159,
+			"title": "Scripts: may the build fetch the source code of Lua 5.5.1?",
+			"asked": "2026-12-24",
+			"about": "That scripts are written in Lua 5.5 is decided. To build it, our build has to fetch the source code of Lua once from its makers. What: lua-5.5.1.tar.gz from www.lua.org, the official site. Licence: MIT, which fits ours; the notice goes into our list of foreign licences. Upkeep: Lua is made by the same small team at a university in Brazil since 1993 and is used in very many games. Security: we found no known security hole in 5.5.1 in a search on 2026-12-24; older versions had some, all repaired. The build checks a fixed checksum, so a changed file is refused; it is the same file and the same checksum that your project a4 already uses. The code is fetched on your PC, on the two build machines and in the server checks on GitHub. In the game it runs only in the closed room we build around it: no files, no network, limits on time and memory. Nothing is installed on Windows.",
+			"options": [
+				{ "key": "a", "name": "Yes, fetch it", "means": "The work on scripts and campaigns goes on now. A separate security check of the closed room follows before players can use it." },
+				{ "key": "b", "name": "No, or later", "means": "The agent goes on with plans and tests only. Campaigns can be built from ready blocks, without scripts." }
+			],
+			"recommend": "a",
+			"why": "It is the official source, checked by a fixed checksum, and already in use in your other project. Alternatives such as Luau or an own small language would be more work and are not known to modders of this game."
+		},
+		{
 			"id": "Q46",
 			"when": "later",
 			"issue": 584,
