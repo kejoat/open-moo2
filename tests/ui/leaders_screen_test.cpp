@@ -364,3 +364,21 @@ TEST_CASE("leaders screen: only Classic shows another star without planets for o
         CHECK_FALSE(screen.state().first_pass);
     }
 }
+
+// The star box's system without an own colony is only looked at, also after a look at the other page (#696).
+TEST_CASE("leaders screen: a star without an own colony is not chosen by turning the pages", "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    view.has_colony = {true, false, false, true};
+    view.capital_star = 0;
+    ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+    screen.open_at_star(2);
+    REQUIRE(screen.state().chosen == -1);
+    screen.handle(key('s'));
+    screen.handle(key('c'));
+    CHECK(screen.state().star == 2);
+    CHECK(screen.state().chosen == -1);
+    screen.open_at_star(3);
+    screen.handle(key('s'));
+    screen.handle(key('c'));
+    CHECK(screen.state().chosen == 3);
+}
