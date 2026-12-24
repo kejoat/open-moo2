@@ -39,6 +39,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/galaxy.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
+#include "openmoo2/sim/last_race.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -236,6 +237,10 @@ struct Session {
     // The hall of fame file (the original's HOF.M2, 452 bytes); empty = kept in memory only. The program keeps it
     // in the user's folder (Options::keep_dir).
     std::filesystem::path hall_file{};
+    // The custom race a game was started with last and its file beside the hall of fame (sim::LastRace); an empty path
+    // = kept in memory only. Unset: not read yet.
+    std::filesystem::path last_race_file{};
+    std::optional<sim::LastRace> last_race{};
     // Classic without that file: the table the original fills in, kept until a score is written.
     std::optional<sim::HallOfFame> default_hall{};
     // The cache of the edition check, in the same folder; empty = the temporary folder (headless runs, tests).

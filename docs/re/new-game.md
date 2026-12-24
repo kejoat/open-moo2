@@ -174,6 +174,17 @@ frame; a click on one of the 13 buttons picks the picture and opens the custom r
 taken (verified: the Human picture opens with democracy and the diplomacy-bonus ability, picks left 0, score 100 %). After the
 screen's accept the ruler name and banner screens follow as for a premade race.
 
+**Last race** (#844; verified in the running English 1.31, 2026-12-24, and read at 0x5BC74, 0x5BD97, 0x5C510): once a game was
+started with a custom race the picture choice has a 14th button, `PATCH13.LBX` 1 (frame 1 = under the pointer), at the place of the custom button.
+Under the pointer it shows the race's name centred on x 197 at y 42 (font 4) and its sentence below the custom portrait; a click opens the
+custom race screen with its picks, name and picture. The original keeps the race in a file of 47 bytes (31 picks as amounts, the picture's race, 15 bytes of name), written when the
+banner is chosen (0x5A9BA). In the sentence food of half a unit less reads "0", money "1", half a unit more "+1/2", and the poor
+home is missing (static); `fix.ui.last_race_text`. Several humans get the button too (static);
+`fix.ui.no_last_race_button_multiplayer`. **Escape** goes back a step (custom race screen or picture choice to the race
+selection). After Escape from a sheet opened through a picture the custom button of the race selection carries the last race's
+label (0x5CAF8; seen). The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; its race selection has no Escape for a game
+of one human.
+
 **Layout** (palette 9 plus the colour part of `RACEOPT.LBX` 4, colours 0..159; draw order): `RACEOPT.LBX` 4 (640 x 480, the
 frame) at (0, 0); `PATCH13.LBX` 0 (377 x 46, the name bar; a picture of the 1.3 patch archive) at (131, 0); the 49 option boxes
 (`RACEOPT.LBX` 1 frame 0 = free to take, frame 1 = taken, `RACEOPT.LBX` 5 = not affordable, 14 x 9); the clear button

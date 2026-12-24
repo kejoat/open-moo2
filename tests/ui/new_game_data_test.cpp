@@ -7,7 +7,9 @@
 //   menu    <capture.png> [hover=n] [credits=step] [opening=picture] [ignore=x,y,w,h]...
 //   options <capture.png> [settings=difficulty,size,age,players,tech,tactical,events,antarans] [pressed=n]
 //                         [ignore=x,y,w,h]...
-//   race    <capture.png> [highlight=n] [picture=1] [ignore=x,y,w,h]...   (picture=1: the custom race's picture choice)
+//   race    <capture.png> [highlight=n] [picture=1] [last=NAME,p0,...,p30] [ignore=x,y,w,h]...
+//           picture=1: the custom race's picture choice; last: with the button of the last custom race, its 31 picks
+//           (sim::CustomRace::to_picks) and the original's sentence
 //   galaxy  <capture.png> seed=N,size,age,players,difficulty races=r0,r1,... [ignore=x,y,w,h]...
 //           the galaxy map at the start of a new game: our generator + new_game_galaxy_view + draw_galaxy_map;
 //           optional banner=N (empire colour, default 0) and hole=N (black hole animation frame, default 0)
@@ -153,7 +155,19 @@ TEST_CASE("new game screens: the layers equal DOSBox captures of the original (n
             }
             ui::draw_new_game_options(surface, **art, state);
         } else if (kind == "race") {
-            auto art = ui::load_race_select_art(assets, game_rules->race);
+            sim::LastRace last;
+            if (const std::string text = value("last"); !text.empty()) {
+                const std::size_t comma = text.find(',');
+                last.name = text.substr(0, comma);
+                const auto picks = numbers(text.substr(comma + 1));
+                REQUIRE(picks.size() == last.picks.size());
+                for (std::size_t k = 0; k < picks.size(); ++k) {
+                    last.picks[k] = static_cast<std::int8_t>(picks[k]);
+                }
+            }
+            auto art = value("last").empty()
+                           ? ui::load_race_select_art(assets, game_rules->race)
+                           : ui::load_race_select_art(assets, game_rules->race, last, sim::Halves::original);
             REQUIRE(art);
             ui::RaceSelectState state;
             if (!value("highlight").empty()) {

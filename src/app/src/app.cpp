@@ -4396,6 +4396,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.hall_file = keep / "HOF.M2";
         session.edition_cache = keep / "edition-check.cache";
     }
+        session.last_race_file = keep / "last-race.txt";
     session.main_menu = [&options, &session]() -> ui::Transition {
         auto menu = open_main_menu(options, session);
         if (!menu) {

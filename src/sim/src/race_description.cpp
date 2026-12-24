@@ -21,18 +21,30 @@ std::string format_pick_amount(std::int32_t amount, bool tenths) {
 
 // Bonuses by group, then the single picks, then the government.
 std::string describe_race(const std::array<std::int8_t, kPickBytes>& picks, const RaceRules& rules,
-                          const RaceTexts& texts) {
+                          const RaceTexts& texts, Halves halves) {
+    constexpr std::size_t kFood = 1, kMoney = 4;
+    constexpr std::int32_t kHalf = 5;  // tenths
+    // The amount of one group; only food and money come in halves.
+    const auto amount_text = [&](std::size_t group, std::int32_t amount) -> std::string {
+        if (halves == Halves::decimal || (group != kFood && group != kMoney) || std::abs(amount) != kHalf) {
+            return format_pick_amount(amount, rules.stat_amount[group][0] != 0);
+        }
+        if (amount > 0) {
+            return "+1/2";
+        }
+        return halves == Halves::fixed ? "-1/2" : group == kFood ? "0" : "1";
+    };
     const auto label = [&](std::size_t k) { return k < texts.labels.size() ? texts.labels[k] : std::string{}; };
     std::vector<std::string> items;
     for (std::size_t g = 0; g < kStatGroups; ++g) {
         const int v = picks[1 + g];
         if (v >= 1 && v <= 3) {
             const auto& amount = rules.stat_amount[g];
-            items.push_back(label(1 + g) + format_pick_amount(amount[static_cast<std::size_t>(v)], amount[0] != 0));
+            items.push_back(label(1 + g) + amount_text(g, amount[static_cast<std::size_t>(v)]));
         }
     }
     for (std::size_t k = 10; k < kPickBytes; ++k) {
-        if (picks[k] == 0) {
+        if (picks[k] == 0 || (picks[k] < 0 && halves == Halves::original)) {
             continue;
         }
         items.push_back(label(k == 15 && picks[k] < 0 ? 31 : k));
