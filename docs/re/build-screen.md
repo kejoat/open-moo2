@@ -136,8 +136,8 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
   building 11 is clicked, there from the queue *before* the item is added. After the item for the last free planet the entry still
   stands; the next click on it makes the list anew, building 11 is gone, and **the entry that now stands in its row is added**
   (freighters). A building 11 taken out of the queue does not come back to the list. *Verified* 2026-12-23 (#235: after the
-  only free planet was taken, a click on the second row added the item that stands there with building 11 above it); the second click on
-  building 11 itself is *static* (0xB2D21). `fix.ui.queue_moves` lets the list follow the queue.
+  only free planet was taken, a click on the second row added the item that stands there with building 11 above it); the click on
+  building 11 itself *verified* 2026-12-24 (#920: two free planets, two clicks take both, the entry still stands, the third click adds freighters and the entry is gone; 0xB2D21). `fix.ui.queue_moves` lets the list follow the queue.
 - A queue-slot click **picks the item up**. All seven slots have a field and the handler does not look at the item, so **an empty
   slot is picked, too**: the next click on a slot then moves nothing and only ends the pick, an entry of the lists goes to the end
   as usual, and Escape ends the pick instead of closing the screen (*verified* 2026-12-23, #235: a click on an empty slot, one on the
