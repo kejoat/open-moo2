@@ -263,3 +263,19 @@ TEST_CASE("battle repairs: a holding beam ends with a jump out of its reach (#72
         }
     }
 }
+
+TEST_CASE("battle repairs: the speed for the label follows beams and black holes (#724)", "[tactical]") {
+    Battle t("fix.combat.battle_signs");
+    CHECK(t.file.state.true_signs);
+    CHECK_FALSE(Battle("").file.state.true_signs);
+    const auto now = [&] { return combat_speed(t.file.state.combat, 2); };
+    CHECK(now() == 12);
+    t.arm(1, 0, 0x27, 4);
+    t.ships().w8(1, sf::tractor_target, 2);
+    CHECK(now() == 0);
+    t.ships().w8(1, sf::tractor_target, 0xFF);
+    CHECK(now() == 12);
+    t.ships().w8(2, sf::black_hole_by, 1);
+    CHECK(now() == 0);
+    CHECK(t.ships().i16(2, sf::speed) == 12);  // the stored speed, which the original's label shows, lags behind
+}

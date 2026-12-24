@@ -94,6 +94,8 @@ struct TacticalState {
     int bio_flag = 0;
     int bio_count = 0;
     int bomb_flag = 0;
+    // fix.combat.battle_signs for the screen: what it draws from this state (no word of the original, in no file).
+    bool true_signs = false;
 };
 
 // A named number of the state.

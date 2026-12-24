@@ -166,7 +166,7 @@ Expected<std::shared_ptr<const BattlePortraitArt>, std::string> load_battle_port
 // The planet with its troops and defences, or the ship with shield and the word for a ship that cannot move.
 void draw_battle_portrait(Surface& surface, const BattlePortraitArt& art, const render::Sprite& picture,
                           const sim::RecordTable& ships, int index, const sim::PlanetGarrison* garrison,
-                          render::Point at) {
+                          render::Point at, std::optional<int> speed) {
     const auto print = [&](const render::TextStyle& s, std::int32_t x, std::int32_t y, std::string_view text) {
         render::draw_text(surface.pixels(), *art.fonts, s, {at.x + x, at.y + y}, text, nullptr);
     };
@@ -203,7 +203,7 @@ void draw_battle_portrait(Surface& surface, const BattlePortraitArt& art, const 
         value = value == kGapA || value == kGapB ? std::uint8_t{0} : value;
     }
     surface.draw(out, at);
-    if (ships.i16(index, sf::speed) < 1) {
+    if (speed.value_or(ships.i16(index, sf::speed)) < 1) {
         constexpr std::int32_t kMiddle = 0x2D, kImmobileY = 0x46;
         render::TextStyle style = text_style(1, 0x48, 0x4A);
         access_battle_text(surface, style, false, false);  // red: orange with `line_colours`

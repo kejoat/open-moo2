@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 74> kRegistry{{
+constexpr std::array<RuleOptionDef, 75> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -34,6 +34,15 @@ constexpr std::array<RuleOptionDef, 74> kRegistry{{
      "from it. The order for such a queue is refused.",
      "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
      "Fix: keine Produktion daraus. Der Befehl für eine solche Warteschlange wird abgelehnt."},
+    {"fix.combat.battle_signs", F, true, true, "Signs in battle tell the truth", "Anzeigen im Kampf stimmen",
+     "1.31: the word for a ship that cannot move comes and goes a round late; a weapon without ammunition looks the "
+     "same switched on and off; missiles point the wrong way after their target jumped, and so do fighters on their "
+     "way home; a leader is heard when ships without one explode. Fix: these signs fit what happens. Pictures and "
+     "sound only.",
+     "1.31: Das Wort für ein unbewegliches Schiff kommt und geht eine Runde zu spät; eine Waffe ohne Munition sieht "
+     "an- und abgeschaltet gleich aus; Raketen zeigen nach einem Sprung ihres Ziels in die falsche Richtung, ebenso "
+     "Jäger auf dem Heimweg; ein Offizier ist zu hören, wenn Schiffe ohne Offizier explodieren. Fix: Diese Anzeigen "
+     "stimmen. Nur Bild und Ton."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
      "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
      "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "

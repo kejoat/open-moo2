@@ -45,6 +45,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.planet_range = on("fix.combat.planet_range");
     o.jump_reach = on("fix.combat.jump_reach");
     o.jump_breaks_beam = on("fix.combat.jump_breaks_beam");
+    o.true_signs = on("fix.combat.battle_signs");
     return o;
 }
 
@@ -114,6 +115,7 @@ const std::vector<TacticalValue>& tactical_values() {
 TacticalBattle::TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
                                EffectPictures pictures, TacticalOptions options)
     : s_(state), r_(rules), t_(tactical), pictures_(pictures), options_(options), c_(state.combat, rules) {
+    s_.true_signs = options_.true_signs;
     CombatHooks& h = c_.hooks;
     h.officer_level = [this](int officer) { return officer_level(officer); };
     h.best_drive = [this](int p) {
