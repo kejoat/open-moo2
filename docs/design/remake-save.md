@@ -35,7 +35,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
 - **Limits** (so a damaged or hostile file cannot make the reader allocate without bound): a file of at most 256 MiB,
-  a record of at most 64 KiB, a table of at most 1,000,000 slots, a text section of at most 1 MiB, a text line of at
+  a record of at most 64 KiB, a table of at most 1,000,000 slots, a text section of at most 1 MiB (the message log 8 MiB), a text line of at
   most 4,096 bytes. Every length is checked against the bytes that are left before it is used.
 - No compression in version 1 (a 1.31-sized game is 208 KB; a later minor version can add a compressed ancillary
   section kind, a compressed state would need a major version).
@@ -53,7 +53,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `RAND` | text, critical | the generator: `generator lcg-1.31` (the original's LCG, docs/re/rng.md; another name is refused) and `state` (u32) |
 | `TABL` | binary, critical, repeated | one record table (below) |
 | `BLOB` | binary, critical, repeated | one block of the original's file that the remake does not model as named data yet (below) |
-| `jrnl` | text, ancillary | the command journal: one `<stardate x 10> <command text>` per line, oldest first ([`commands.md`](commands.md)) |
+| `jrnl` | text, ancillary | the command journal: one `<stardate x 10> <command text>` per line, oldest first ([`commands.md`](commands.md)); a line has at most 4,096 characters, and when the section is full the oldest orders are left out |
 | `mlog` | text, ancillary | the message log (#293, [`message-log.md`](message-log.md)): one line per message, oldest first, `<turn> <kind> <place> <number> <text>`; the text is UTF-8 without control characters, a line has at most 1024 bytes. A game with several humans (hot seat) holds one log per empire: each group starts with a line `@<empire>` (0 to 7, up to 12 in a game for 13 empires); lines before any marker are one log of a save of before, which goes to the human of the game. Written only when a log is not empty; a file without it has an empty log, and the pinned compatibility hash of a game without a log is unchanged. It is not in the sidecar of an exported game |
 | `bwai` | text, ancillary | what waits outside the build queues (#295, [`build-lists.md`](build-lists.md)): `<empire> <colony> <items>`, one line per colony, printable ASCII. Written only when something waits; not in a save in the original's format |
 | `xplr` | text, ancillary | the ships that explore by themselves (#301, [`scouts.md`](scouts.md)): `<empire> <ship slot> <hash of the ship name>` per line, printable ASCII. Written only when a ship explores; not in a save in the original's format |

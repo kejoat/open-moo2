@@ -20,7 +20,8 @@ namespace openmoo2::save {
 // Version 2 (#184) added the `command` journal; version 3 (#223) the `invader-prices` line. Older files are read as
 // they are (no journal, no tables).
 inline constexpr std::uint32_t kSidecarFormatVersion = 3;
-inline constexpr std::size_t kSidecarCommandMax = 200;  // longest journal line value
+// Longest journal line value: an order names every ship it moves (500 of them), or a design for every refit it queues.
+inline constexpr std::size_t kSidecarCommandMax = 4096;
 inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
 inline constexpr std::string_view kClassicRulesetId = "classic-1.31";
 

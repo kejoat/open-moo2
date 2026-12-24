@@ -871,9 +871,9 @@ private:
     // The message log (#293): UTF-8 lines; a line that is not printable text is an error, what a line means is the
     // reader's of the log (core/message_log.hpp), which skips lines it does not know.
     std::optional<RemakeError> message_log(const Section& s) {
-        if (s.payload.size() > kRemakeMaxTextSection) {
+        if (s.payload.size() > kRemakeMaxLogSection) {
             return err(RemakeErrorCode::too_large, s.at,
-                       std::format("message log of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+                       std::format("message log of {} bytes, at most {}", s.payload.size(), kRemakeMaxLogSection));
         }
         const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
                                     s.payload.size());
@@ -1089,6 +1089,21 @@ public:
 
     std::string_view name_;
 };
+
+// The newest orders that fit the journal's section: nothing reads the oldest, but a game has to stay savable.
+std::vector<std::string> newest_orders(const std::vector<std::string>& journal) {
+    std::size_t bytes = 0;
+    auto first = journal.end();
+    while (first != journal.begin() && bytes + (first - 1)->size() + 1 <= kRemakeMaxTextSection) {
+        --first;
+        bytes += first->size() + 1;
+    }
+    if (first != journal.begin()) {
+        OPENMOO2_LOG_DEBUG("save", "journal of {} orders: the oldest {} are left out", journal.size(),
+                           first - journal.begin());
+    }
+    return {first, journal.end()};
+}
 
 // An error unless `ok`.
 std::optional<RemakeError> check(bool ok, std::string_view file, std::string detail) {
@@ -1402,10 +1417,10 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
             log += line;
             log += '\n';
         }
-        if (log.size() > kRemakeMaxTextSection) {
+        if (log.size() > kRemakeMaxLogSection) {
             return Unexpected{
                 make_error(RemakeErrorCode::too_large, name, 0,
-                           std::format("a message log of {} bytes, at most {}", log.size(), kRemakeMaxTextSection))};
+                           std::format("a message log of {} bytes, at most {}", log.size(), kRemakeMaxLogSection))};
         }
         w.section(out, "mlog", log);
     }
@@ -1502,7 +1517,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.meta.overlays = settings->overlays;
         out.meta.options = settings->options;
         out.meta.rules_hash = settings->rules_hash;
-        out.journal = settings->journal;
+        out.journal = newest_orders(settings->journal);
         out.message_log = settings->message_log;
         out.map_notes = settings->map_notes;
         out.build_waits = settings->build_waits;

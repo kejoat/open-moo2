@@ -24,7 +24,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 | `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
 | `save-sha256` | SHA-256 of the save file it belongs to | required |
 | `invader-prices` | the invaders' cost and maximum tables, 19 numbers: 9 costs, 9 maxima of the attack table, the cost-cut flag 0/1 (`fix.invaders.tables_in_save`, #223) | optional, once; format version 3 |
-| `command` | one applied player command: stardate x 10, a space, its text form (printable ASCII, up to 200 characters; [`commands.md`](commands.md) "Journal") | repeatable, oldest first; format version 2 (#184) |
+| `command` | one applied player command: stardate x 10, a space, its text form (printable ASCII, up to 4,096 characters: an order names all its ships; [`commands.md`](commands.md) "Journal") | repeatable, oldest first; format version 2 (#184) |
 
 - **Classic has bug fixes only:** a `classic` sidecar with `overlay` lines, `option` lines that are not `fix.*`, or a
   `ruleset` other than the base, is an error (ADR 0006, [`rule-options.md`](rule-options.md)). A save without sidecar is Classic (the original's saves, ADR 0007).

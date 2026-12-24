@@ -112,13 +112,17 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
     if (!bytes) {
         return bytes.error().message;
     }
+    settings.format_version = kSidecarFormatVersion;
+    settings.from_newer = false;
+    settings.save_sha256 = save_digest(*bytes);
+    // Settings that cannot be written are found before the save of before is replaced.
+    if (const auto text = serialize_sidecar(settings, sidecar_path(path).string()); !text) {
+        return text.error().message;
+    }
     const auto stored = write_original_save_file(path, save);
     if (!stored) {
         return stored.error().message;
     }
-    settings.format_version = kSidecarFormatVersion;
-    settings.from_newer = false;
-    settings.save_sha256 = save_digest(*bytes);
     std::string sidecar_text;
     if (const auto err = write_sidecar_file(sidecar_path(path), settings, &sidecar_text)) {
         return err->message;
