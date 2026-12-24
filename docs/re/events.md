@@ -110,7 +110,7 @@ kinds only announce.
 | 28 .. 35 | state 5 |
 
 **Faults found 2026-12-24 (#652), all *verified* with the original's routines in the oracle; numbers and switch proposals:
-[`original-bugs.md`](original-bugs.md) 2.5.**
+[`original-bugs.md`](original-bugs.md), "Leaders, spies, diplomacy, events".**
 
 * Kinds 4 and 5: the "other" empire is always empire 0, whoever knows whom (the contact test reads a bit of the first contact byte). In a game
   with one human that is the human, and the relation routine ignores a human subject: the news comes, no relation changes (2,478 events on 131

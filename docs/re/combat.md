@@ -495,7 +495,9 @@ end-of-combat message. Result: the 16-bit attacker count minus defender count.
 - **Loading:** record count 1 (the slot 0 record is the planet slot), colony defence flags 0; the attacker fleet's leader
   bonuses (0x40034, four values and a per-side counter) and the record loader 0x416cf (arguments: fleet, count, the four
   bonuses); attacker count = records - 1. A defender side below 8 at a star below the star count whose owner passes
-  the first net test (0x79cf9) and then the second (0x3868f, flag 1) loses the net: result -1 and **no battle**. Otherwise the
+  the first net test (0x79cf9) and then the second (0x3868f, flag 1) loses the net: result -1 and **no battle**
+  (all sunk: chance `combat.net_chance` by hull class, `rnd(201) + 74` points without shields; *verified* oracle 2026-12-24, #652; not ported yet.
+  The defenders are counted as all records less the attackers **left**, so sunk attackers count as defenders and a side without anything left wins after round 50). Otherwise the
   defender is loaded the same way (the Antaran home uses 0x3fef2 instead); defender count = records - attacker count, minus 1
   when the colony flags are 0; the flags are saved for the message. The round loop (section 9) gives the result.
 - **Afterwards, per record:** a record with state above 0 and hull class above 4 at a star other than the Antaran home

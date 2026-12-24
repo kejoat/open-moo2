@@ -133,6 +133,44 @@ More logic quirks found by the ports (kept in Classic; none proposed as "recomme
 | Q19 | stranded leaders (`0x92C87`, step 49; #172) | looks for a leader at every marked star and does nothing with the answer, so marks of leaders who are gone stay until a ship explores the star | verified (oracle, 2026-12-19) | none (no visible effect) |
 | Q20 | tactical combat, the shown release of stored energy (0x3b077, `tactical-animations.md`; #252) | the marks "the shield took a part" and "it got through to the hull" are handed to the beam's picture the wrong way round: the target's shield lights up when the energy reached the hull and stays dark when the shield took it; the damage is right | verified (original code and pictures, 2026-12-19) | none (only the picture; shown as in the original) |
 
+### Leaders, spies, diplomacy, events: reported faults (#652)
+
+Checked 2026-12-24, English 1.31, all *verified*: the original's routines or whole turns in the routine oracle, line 141 in DOSBox. n = line of the
+comparison page. The switches are proposals, none exists yet; Rec. = proposed for Classic "Recommended". The program behaves the same in both modes,
+except for 141 and 165 (it has neither the moving map nor the minefield of automatic battles).
+
+| n | Where | Original does | Proposed switch | Rec. |
+|---|---|---|---|---|
+| 133 | leader hunt 0x1018A3 | The plain spy hunter never catches a spy; only the improved skill does | `fix.leaders.spy_hunter` | n |
+| 134 | mind control test 0xC622A | The spy hunter guards a colony against mind control, the mind reader does not | `fix.leaders.mind_reader_guard` | n |
+| 135 | spy values 0x100A83 | The mind reader gives the spy defence of one level lower than shown, nothing at the first level | `fix.leaders.mind_reader_level` | n |
+| 136 | trip planner 0xFF799, printed value 0x94BB2 | The navigator gives less speed than the screen prints from the third level on | `fix.leaders.navigator_text` | y |
+| 137 | order 0xFFD08, assignment 0x98DAD | A ship under way keeps the speed of the moment of the order, with or without its navigator | `fix.leaders.navigator_at_once` | n |
+| 138 | loader 0x4954A, capture 0x38312, write-back 0x4B9E1 | The captured ship keeps the leader who is still on the way: they arrive with the enemy and serve them | `fix.leaders.captured_on_the_way` | y |
+| 139 | windows after a turn 0xFE63E, rescue 0x97F8D | The hero found at a star is lost when an offer of the same turn fills the fourth place | `fix.leaders.discovery_first` | y |
+| 140 | offer roll 0x97A66 | **Refuted:** The order is fixed, but nobody has an advantage: every empire draws its leader at random | - | - |
+| 141 | opening of windows 0xC702E, map view 0x8238B | Zoomed in, the map jumps to another place when a window with a star opens, and stays there; only with the growing boxes switched on | `fix.ui.map_stays` | y |
+| 142 | kinds 4, 5: contact pick 0x23B7D | The diplomatic incident and the marriage never change a relation: the other empire is always the human | `fix.events.diplomatic_events` | n |
+| 143 | relation event 0x4E3B5 | A very big change of a relation wraps round: an attack that sinks many ships of a friendly empire leaves it friendly | `fix.diplomacy.relation_overflow` | n |
+| 144 | kind 15: 0x2230A | A pirate raid gives money when the treasury is above about 65,000 BC | `fix.events.pirate_loot` | y |
+| 145 | kind 24: 0x2230A, 0x206A2 | A supernova at a star without research ends by itself after one turn, with the news of a rescue | `fix.events.supernova_no_research` | n |
+| 146 | kind 2: 0x206A2 | A destroyed comet runs on in 5 % of the cases; a comet that hit can even hit again | `fix.events.finished_stays_finished` | y |
+| 147 | 0x2230A | Comets come only during a hyperspace flux, early monsters too: the test is the wrong way round | `fix.events.flux_test` | n |
+| 148 | 0x206A2, 0x21371, 0x40148 | Attacks and defeats of wandering monsters are often not in the news, and two stories lack the empire's name | `fix.events.monster_news` | y |
+| 149 | retreat pass 0xE6E52 called by 0xED8BF | A wandering monster nearly always vanishes in the turn it arrives, with or without a target; only a human's planet is laid waste for good by kind 19 | `fix.events.monster_leaves_once` and `fix.events.waste_for_all` | n |
+| 150 | kind 16: 0x206A2 | In 5 % of the cases the healed plague goes on for a turn, with the news that 0 or fewer points are missing | with 146 | - |
+| 151 | kinds 13, 27: 0x2230A | Mutiny is switched off in the original; the warp funnel is made but over at once, without news or effect | - | - |
+| 154 | prize 0x980DB | The leader found with the guardian brings a technology that the window does not name; "nothing" was never seen | `fix.ui.guardian_technologies` | y |
+| 157 | 0x589D6 | Characters of computer players ignore some race picks; their fighters are not smaller than allowed | `fix.ai.character_picks` | n |
+| 158 | 0x616A5, 0x4528F | **Refuted:** Computer ships with the engine upgrade get the bonus once, like human ones | - | - |
+| 160 | monster place 0xA1762 | Where wandering monsters and invaders appear, when they arrive and all later luck depend on the zoom of the map | `fix.events.arrival_without_zoom` | n |
+| 161 | gift 0x53723, answer 0x5272D | Once you have given something, one accepted proposal in four is answered with thanks for that gift, for the rest of the game | `fix.diplomacy.thanks_once` | y |
+| 162 | demand answer 0x539D9 | "Stop spying" protects only the first player, whoever asked | `fix.diplomacy.spy_truce_pair` | y |
+| 163 | score 0x58F4A | **Refuted:** The race bonus of the score is the same before and after the advanced government | - | - |
+| 165 | 0x40148, 0x3868F | Attackers who lose a ship to the minefield and then destroy every defender still lose the battle | `fix.combat.minefield_winner` | n |
+| 166 | 0x56460, called by 0xB4041 | With simple battles the largest ship class gets the design made for tactical battles | `fix.design.largest_class_simple` | n |
+| 167 | bombardment 0x42781 | The bombing fires bombs in 5 of 10 rounds and fighters never; the estimate shows just that | `fix.combat.bombing_loads` | n |
+
 ### 2.4 Places no state of a game reaches (no switch)
 
 A switch without any effect is not offered (#239, 2026-12-19). These entries were in the rule option list as "not
