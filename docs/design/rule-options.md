@@ -19,6 +19,8 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   - `implemented = false` marks a **stub**: listed (greyed, "not yet implemented") but it cannot be enabled,
     `validate_rule_options` rejects it and no preset contains it. Set it to true only when the Classic behaviour it
     changes is verified in the running original and the rule is written (ADR 0006).
+  - `remake_always` (#1030): the Remake did what the switch does before the switch existed; it was made because Classic got the
+    original's way. See "Running games" below.
 - **Presets:** Classic None / All / Recommended (default Recommended); Remake None / Recommended (default) / Custom
   ("All" is not offered: it differs from Recommended only by a fix held back, which can be switched on by itself). Custom = any other set.
   `detect_preset` names the preset a set equals.
@@ -117,6 +119,8 @@ would be greyed in the window and in no preset. The other optional 1.40b23 start
    `implemented = true`.
 3. Decide `recommended` (does the fix change the gameplay of a game played without the bug?) and tell the owner; the
    owner may move any option.
+   Did the Remake already do what the switch does? Then set `remake_always` too, or running games get the fault of the original
+   that they never had.
 4. A repair of a fault of the original gets its entry in the register ([`fix-register.md`](fix-register.md)); any other
    `opt.*` id goes into its `no_repair` list. `scripts/ci/check_fix_register.py` refuses a switch without one.
 5. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
@@ -150,7 +154,7 @@ started in that mode. The next Rules window of that mode starts with it instead 
 
 - a preset is its word, `recommended`, `none` or (Classic) `all`, so it takes in every switch that comes later;
 - an own choice is its ids, and with a minus before them the recommended ones it leaves out. It stays as it was. What is
-  recommended by now and stands in neither form is new: the window marks it "new" and says in one line how many there are and
+  recommended by now and stands in neither form is new (what the Remake always did is not: it is on, see below): the window marks it "new" and says in one line how many there are and
   how to get them. After the next Accept they are known, and the line is gone.
 - Files from before #1027 hold every choice as a plain list, also a preset; an update then left "Recommended" standing at the
   repairs of its day. A list that was a preset in any version since #194 is read as that preset. The table behind it
@@ -162,6 +166,28 @@ started in that mode. The next Rules window of that mode starts with it instead 
 It is a comfort setting in the sense of `settings.md`: it only pre-selects and is never part of a save (the game's own set is
 in its sidecar, as ids, and an update changes nothing in it); Classic keeps it (`effective_comfort_settings`), the "Defaults"
 button of the settings screen keeps it and the language. Headless runs write it only when `--settings FILE` is given.
+
+**Running games (#1030, Remake):** a game keeps the options it was begun with, so a new repair does not reach it. That is wrong for
+one kind of switch: one the Remake did not need, because it was right anyway, and that was made only when Classic learned the
+original's way. Those have `remake_always` in the registry, 14 today: `fix.colony.bought_item_locked`, `fix.newgame.mutation_choices`,
+`fix.ui.battle_report_names`, `fix.ui.captured_label`, `fix.ui.fleet_scroll_bar`, `fix.ui.list_put_back`, `fix.ui.lone_repeat`,
+`fix.ui.panel_place`, `fix.ui.queue_moves`, `fix.ui.refused_boarding_list`, `fix.ui.right_button_after_load`, `fix.ui.score_icons`,
+`fix.ui.scrap_message` and `fix.ui.troop_numbers`. The rule for all of them (`saved_options`, `read_saved_options` in
+`sim/remembered_rules.hpp`):
+
+- a Remake save lists the enabled ids, and with a minus before them those of the 14 that are off (`option -fix.ui.lone_repeat`).
+  Older programs keep such a line and read nothing from it;
+- one of the 14 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
+  newest id it has tells which switches its program knew (the table of the remembered choice), and one of those that is missing
+  was left out on purpose;
+- the options in a recording (#300) and an own choice in the settings file follow the same rule. The preset "None" of a new game
+  switches all of them off, as chosen;
+- Classic is not concerned: there the original's way was always right.
+
+Not of this kind: `fix.economy.job_memory` (without it the Remake always remembered the values within a turn, as the original;
+only between two orders it did not until #718), `fix.combat.fast_ships_without_drive` and the other repairs of battles, colonies
+and research (the Remake had copied the original before), and the switches of the generator and of the windows before a new game.
+In a battle of the Remake the right button works with every choice of rules: only the Remake has saves from the middle of a battle.
 
 **From the settings (#540, Remake):** the page Gameplay opens the same window. Outside a game it changes `last_rules_remake`, so what the next new
 game is offered first; in a running game it shows that game's rules and switches nothing (`RulesUse`, `open_rules_of_settings`).

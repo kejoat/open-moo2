@@ -123,7 +123,8 @@ std::optional<RulePreset> named_preset(RuleMode mode, const std::vector<std::str
     return old_preset(mode, remembered);
 }
 
-// The ids an own choice knew although it does not say so: those of the versions up to the newest id it has.
+// The ids of the table up to the newest one that `ids` has; empty when it has none. A list that does not say what it
+// leaves out knew at least these.
 std::vector<std::string> known_to_old_list(const std::vector<std::string>& ids) {
     std::vector<std::string> known;
     std::vector<std::string> until_now;
@@ -139,8 +140,48 @@ std::vector<std::string> known_to_old_list(const std::vector<std::string>& ids) 
             known = until_now;
         }
     }
-    // A list without any of them tells nothing: then only what came after the table is new.
-    return known.empty() ? until_now : known;
+    return known;
+}
+
+bool in_table(std::string_view id) {
+    bool found = false;
+    for (const OldStep& step : kOldSteps) {
+        each_id(step.classic, [&](std::string_view other) { found = found || other == id; });
+        each_id(step.others, [&](std::string_view other) { found = found || other == id; });
+    }
+    return found;
+}
+
+// The entries of a list: what it switches on, and what it knows and leaves out.
+struct Entries {
+    std::vector<std::string> on{};
+    std::vector<std::string> known{};
+};
+
+Entries entries_of(const std::vector<std::string>& list) {
+    Entries out;
+    for (const std::string& entry : list) {
+        if (entry.starts_with(kLeftOut)) {
+            out.known.push_back(entry.substr(1));
+        } else {
+            out.on.push_back(entry);
+        }
+    }
+    if (out.known.empty()) {
+        out.known = known_to_old_list(out.on);
+    }
+    return out;
+}
+
+// Switches on what the Remake always did and the list does not know; true when there was something.
+bool add_always(std::span<const RuleOptionDef> registry, Entries& list) {
+    const std::size_t before = list.on.size();
+    for (const RuleOptionDef& d : registry) {
+        if (d.remake_always && !has(list.on, d.id) && !has(list.known, d.id)) {
+            list.on.emplace_back(d.id);
+        }
+    }
+    return list.on.size() != before;
 }
 
 }  // namespace
@@ -169,28 +210,44 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
         OPENMOO2_LOG_DEBUG("sim", "remembered rules: preset {}, {} options on", to_string(*preset), out.enabled.size());
         return out;
     }
-    // An own choice: what it switches on, and what it knows and leaves out.
-    std::vector<std::string> on;
-    std::vector<std::string> known;
-    for (const std::string& entry : remembered) {
-        if (entry.starts_with(kLeftOut)) {
-            known.push_back(entry.substr(1));
-        } else {
-            on.push_back(entry);
-        }
+    // An own choice. A list that knows none of the old ids does not tell when it was written: none of them is new then.
+    Entries list = entries_of(remembered);
+    const bool undated = list.known.empty();
+    if (mode == RuleMode::remake) {
+        (void)add_always(registry, list);
     }
-    if (known.empty()) {
-        known = known_to_old_list(on);
-    }
-    out.enabled = sanitize_rule_options(registry, mode, std::move(on), &out.dropped);
+    out.enabled = sanitize_rule_options(registry, mode, std::move(list.on), &out.dropped);
     for (std::string& id : preset_options(registry, mode, RulePreset::recommended)) {
-        if (!has(out.enabled, id) && !has(known, id)) {
+        if (!has(out.enabled, id) && !(undated ? in_table(id) : has(list.known, id))) {
             out.newer.push_back(std::move(id));
         }
     }
     OPENMOO2_LOG_DEBUG("sim", "remembered rules: own choice, {} options on, {} recommended ones are newer",
                        out.enabled.size(), out.newer.size());
     return out;
+}
+
+std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
+                                       const std::vector<std::string>& enabled) {
+    std::vector<std::string> out = enabled;
+    for (const RuleOptionDef& d : registry) {
+        if (d.remake_always && !has(enabled, d.id)) {
+            out.push_back(kLeftOut + std::string{d.id});
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
+                                            const std::vector<std::string>& saved) {
+    Entries list = entries_of(saved);
+    const std::size_t named = list.on.size();
+    if (add_always(registry, list)) {
+        std::ranges::sort(list.on);
+        OPENMOO2_LOG_INFO("sim", "rules of the save: {} switches it does not know are on, as the Remake always did",
+                          list.on.size() - named);
+    }
+    return std::move(list.on);
 }
 
 }  // namespace openmoo2::sim

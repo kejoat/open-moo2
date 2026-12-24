@@ -36,6 +36,9 @@ struct RuleOptionDef {
     std::string_view name_de;
     std::string_view help_en;  // what the original 1.31 does and what the option changes
     std::string_view help_de;
+    // The Remake always did so before there was a switch: it was made because Classic got the original's way. A game of
+    // the Remake that does not know the switch yet has it on (sim/remembered_rules.hpp, #1030).
+    bool remake_always = false;
 };
 
 // The built-in registry, sorted by id.

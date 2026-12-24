@@ -74,7 +74,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `remake` | version of the program that wrote the file (`major.minor.patch`) | required |
 | `ruleset` | base rule set id (`classic-1.31`) | required |
 | `overlay` | one overlay rule set per line, in the order applied | repeatable |
-| `option` | one enabled rule option (`fix.*`, `opt.*`, ADR 0006, [`rule-options.md`](rule-options.md)) | repeatable |
+| `option` | one enabled rule option (`fix.*`, `opt.*`, ADR 0006, [`rule-options.md`](rule-options.md)); with a minus before the id one that is off although the Remake always did so (#1030, "Running games" there; older readers keep it) | repeatable |
 | `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009); none exist yet, so no file has this key | repeatable |
 | `rules-hash` | SHA-256 of the resolved rule set (as the sidecar) | optional: an import without a sidecar does not know it; the program writes it with the next save |
 | `origin` | where the game came from: `new-game` (started in the remake), `original-1.31` (imported from an original save of the 1.31 layout, which 1.40b23 shares) | required |

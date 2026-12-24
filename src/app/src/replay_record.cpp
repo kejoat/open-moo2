@@ -14,6 +14,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 
 namespace openmoo2::app {
@@ -296,9 +297,8 @@ void ReplayRecorder::start(const Session& session) {
     if (session.assets) {
         r.language = static_cast<std::uint32_t>(session.assets->language());
     }
-    if (session.sidecar) {
-        r.options = session.sidecar->options;
-    }
+    r.options = sim::saved_options(sim::rule_option_registry(),
+                                   session.sidecar ? session.sidecar->options : std::vector<std::string>{});
     r.planet_slots = static_cast<std::uint32_t>(layout.planet_slots);
     r.star_slots = static_cast<std::uint32_t>(layout.star_slots);
     r.wide = layout.wide;

@@ -16,6 +16,7 @@
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -1523,7 +1524,9 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     if (settings) {
         out.meta.ruleset = settings->ruleset;
         out.meta.overlays = settings->overlays;
-        out.meta.options = settings->options;
+        out.meta.options = settings->mode == SidecarMode::modern
+                               ? sim::saved_options(sim::rule_option_registry(), settings->options)
+                               : settings->options;
         out.meta.rules_hash = settings->rules_hash;
         out.journal = newest_orders(settings->journal);
         out.message_log = settings->message_log;
@@ -1723,7 +1726,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.mode = SidecarMode::modern;
     sc.ruleset = save.meta.ruleset;
     sc.overlays = save.meta.overlays;
-    sc.options = save.meta.options;
+    sc.options = sim::read_saved_options(sim::rule_option_registry(), save.meta.options);
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;
     sc.message_log = save.message_log;

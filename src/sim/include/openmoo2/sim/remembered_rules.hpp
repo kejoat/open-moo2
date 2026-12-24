@@ -4,7 +4,7 @@
 // The rules of the last new game as the settings file remembers them (#194, #1027, docs/design/rule-options.md): what
 // was chosen, not what it meant that day. A preset is kept as its word, so it takes in every repair that comes later.
 // An own choice is kept as its ids and, with a minus before them, the recommended ones it leaves out: what is in
-// neither came later. Pure rules, no I/O.
+// neither came later. A save keeps the rules of its game in nearly the same way (#1030). Pure rules, no I/O.
 #include <cstddef>
 #include <span>
 #include <string>
@@ -32,5 +32,16 @@ struct RememberedRules {
 // version since #194 counts as that preset.
 [[nodiscard]] RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMode mode,
                                               const std::vector<std::string>& remembered);
+
+// The options of a Remake game as its save keeps them: the enabled ids, and with a minus before them the switches that
+// are off although the Remake always did so before they existed (RuleOptionDef::remake_always). An older program keeps
+// such an entry and reads nothing from it.
+[[nodiscard]] std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
+                                                     const std::vector<std::string>& enabled);
+
+// Reads them back, the enabled ids only. A switch of that kind that the save does not know is on: the game goes on as
+// it was begun, whatever the program learned since.
+[[nodiscard]] std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
+                                                          const std::vector<std::string>& saved);
 
 }  // namespace openmoo2::sim
