@@ -1,9 +1,10 @@
 # New menus of the Remake (#538, #539, #540)
 
 Status 2026-12-24: **design, nothing built yet**. Decided by the owner: S73 (German words), S75 (Mods dimmed), S79 (options screen with six
-buttons, Mods in the main menu), S81 (Campaign in the main menu, above New Game). The look of the three menus is **not judged yet**: new test pictures are drawn, the question about them comes
-before the build. Remake only: Classic keeps the original's menus pixel for pixel. The wish: the game menu gets a button for every page of
-settings, the main menu gets an entry that leads to the same buttons, and the long list behind F10 becomes pages. Look and handling follow
+buttons, Mods in the main menu), S81 (Campaign in the main menu) and S85 (its place, the German words, better letters, a wider game menu; the look of
+the options screen is accepted). The look of the main menu and of the game menu is **not judged yet**: new test pictures are drawn, the question about
+them comes before the build. Remake only: Classic keeps the original's menus pixel for pixel. The wish: the game menu gets a button for every page
+of settings, the main menu gets an entry that leads to the same buttons, and the long list behind F10 becomes pages. Look and handling follow
 [`native-look.md`](native-look.md).
 
 ## The seven buttons
@@ -11,37 +12,41 @@ settings, the main menu gets an entry that leads to the same buttons, and the lo
 | Button | German | What a player looks for there |
 |---|---|---|
 | Graphics | Grafik | window, films, movement, old monitor |
-| Sound | Ton | the volumes |
-| Gameplay | Spielablauf | rules and bug fixes, battles, saving, end of the turn, helpers |
+| Sound | Audio | the volumes |
+| Gameplay | Spiel | rules and bug fixes, battles, saving, end of the turn, helpers |
 | Controls | Steuerung | keys and mouse |
-| Interface | Oberfläche | language, information on map and lists, windows, messages |
+| Interface | Anzeige | language, information on map and lists, windows, messages |
 | Accessibility | Barrierefrei | colours, larger boxes, calm pictures |
 | Mods | Mods | nothing yet (#158): dimmed (S75); in the game menu and in the main menu, not on the options screen (S79) |
 
-"Spielablauf" and not "Spielregeln", because most of that page is no rule. "Oberfläche" and not "Anzeige", which today heads what is now
-"Grafik". The button says "Barrierefrei": the noun is too long for a button 91 pixels wide; the page has the noun as its title.
+The German words are the owner's (S85) and the same everywhere: in the game menu, on the options screen and as titles of the pages. "Anzeige" heads
+today what is now "Grafik"; that heading goes with the old list. The button says "Barrierefrei", the page has the noun as its title.
 
 **One language per menu (S73).** The painted words of the original are English in every edition. With German as language of our windows all words
 of these three menus are ours, also those of the old buttons. With English the painted buttons stay as they are. The words of the main menu:
-Fortsetzen, Spiel laden, Kampagne, Neues Spiel, Mehrspieler, Optionen, Mods, Ruhmeshalle, Beenden; of the game menu: Speichern, Laden, Neues Spiel, Beenden,
+Fortsetzen, Spiel laden, Neues Spiel, Kampagne, Mehrspieler, Optionen, Mods, Ruhmeshalle, Beenden; of the game menu: Speichern, Laden, Neues Spiel, Beenden,
 then the seven buttons and Zurück; the lower button of the options screen: Abbrechen.
 "Kampagne" and not "Feldzug": it is the word German players know from other games, it does not promise a war only (the first campaign is the
 tutorial), and its eight letters fill the button like the words around it.
 
-## Game menu (#538)
+## Game menu (#538, S85)
 
-- The panel keeps its size and place. The first four buttons stay where they are; the field with the volumes goes.
-- Below them four more rows, two by two, at the panel's own pitch: tops at 172, 217, 262, 307, left 40 and 147. The last button (back to the
-  game) moves 4 columns to the left, so that it stands under the others.
+- The panel is **28 columns wider** (307 instead of 279, ten percent), keeps its height and its middle: at 640 columns it stands at 130 to 436, still
+  over the map and clear of the bar on the right. Every button is 14 columns wider (105 instead of 91).
+- **Nothing is stretched:** in the left and in the right half 14 columns of the player's picture stand once more, in bands of rows, each where both ends
+  fit best: rows 0 to 7 (from column 45 and 204), 8 to 21 (41, 181), 22 to 33 (83, 164), sockets of the buttons (85, 175), the plain metal between the
+  groups (48, 151), 343 to 355 (68, 196), 356 to the end (41, 179). A button: columns 39 to 52 of its face without the word once more.
+- With English the painted words stay: what a word changes on its plain face moves to the middle of the wider one.
+- The field with the volumes goes. Below the first four buttons stand four more rows, two by two, at the panel's own pitch: tops at 172, 217, 262, 307,
+  left 40 and 161.
 - Made from the panel at run time: rows 34 to 123 (two rows of sockets) twice more at 163 and 253; between them 39
   plain rows: 124 to 136, 286 to 297 and 296 to 283 upside down, which meet where they fit best. No new drawing.
-- A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in the lettering of
-  #537. That needs one more `LetterStyle`: capitals 10 high, stems 2.25 pixels, ordinary width 6.5; painted words written with it for a
-  test were hard to tell from the originals. Held: orange. Dimmed (Mods): the original's own dimmed buttons of this menu.
+- A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in our lettering (below).
+  Held: orange, two rows lower. Dimmed (Mods): the original's own dimmed buttons of this menu.
 
-## Main menu (#539, S79, S81)
+## Main menu (#539, S79, S81, S85)
 
-- **Three new entries:** Campaign directly above New Game (S81; what it opens: #532 and [`campaign.md`](campaign.md)); Options and, dimmed, Mods
+- **Three new entries:** Campaign between New Game and several players (S85; what it opens: #532 and [`campaign.md`](campaign.md)); Options and, dimmed, Mods
   between several players and the hall of fame. Pointer, right button and F1 say that mods come later. Nine rows in all.
 - **There is room for all three** at 640, 854 and 1280 columns: the monitor then stands in rows 107 to 375 of 480, over the station and the stars, clear of
   the logo, the version number (row 436) and the frame's corners. A tenth
@@ -51,13 +56,12 @@ tutorial), and its eight letters fill the button like the words around it.
   clamps, glass and the shadow on the frame are the player's picture, only moved; the frame's pipes meet the moved part at rows 128 and 349 of today's picture. A small
   painted scratch of the glass, right of the third button, must not appear twice: there columns 566 to 580 take other rows of the same grid.
   Nothing else of the painting changes, at any width.
-- **Other version, drawn too:** Options and Mods share one row, each half as wide; the monitor grows by 46 rows (rows 210 to 255 once more). Not
-  recommended: the original has no half buttons here, and "Optionen" gets much narrower letters than the words above and below it.
+- **Other version, drawn too:** Options and Mods share one row, 93 and 57 columns wide; the monitor grows by 46 rows (rows 210 to 255 once more). Not
+  recommended: all other buttons of this menu have one width, and "Optionen" and "Mods" need letters a little narrower than any painted ones.
 - The opening: the monitor comes in from the right in 50 pictures; each gets the same rows and the new buttons at that picture's place.
-- Lettering: a `LetterStyle` with capitals 10.5 high and stems up to 5.75 pixels; as painted, every word is as wide as the button allows. **Mods is
-  the exception:** four letters pulled to that width fall apart, so it has broad letters, three pixels between them, and stands in the middle.
-  Where two lines of the glass's grid cross, the letters are a little lighter, except in dimmed words. Three states as painted: normal, under the
-  pointer, dimmed.
+- Lettering: below. **A short word stays short** and stands in the middle: Mods is 65 columns wide, Options 102, Load Game as painted 128.
+  Three states as painted: normal, under the pointer, dimmed; the original has no picture of its own for a pressed button here. The letters have
+  the same colours in all three, only the face changes: darkest between the lines of the glass's grid, a little lighter on the lines and at the edges.
 - To move along: the click places, help areas and the mark of the tutorial (#527).
 
 ## Options screen (#539, S79)
@@ -71,7 +75,29 @@ tutorial), and its eight letters fill the button like the words around it.
   covers shows the green grid of the screen's own picture.
 - Buttons and lower button keep their columns. All states are the original's: normal, held (orange), dimmed.
 - Every change on a page counts at once; Cancel only leaves the screen and takes nothing back.
-- Lettering: a third `LetterStyle` (10 high, stems 3) and one for the title plate (17 high, stems 4.5).
+- **The look is accepted (S85)**; only the German words changed after that. Lettering: a `LetterStyle` of its own (10 high, stems 3) and one for the
+  title plate (17 high, stems 4.5).
+- A held button is filled along its rows when the painted word is taken out, a normal and a dimmed one from the rows above and below.
+
+## Letters of the main menu and the game menu (S85)
+
+Measured on the painted words, in pixels. Common to both: thick strokes on the left, thin ones on the right (U, N, the left leg of A and M), level bars
+of 1.4, corners only slightly round, the slant of N 1.2 to 1.3 stems wide. S, which the monitor's six words do not have, follows the one of the game menu: a
+thick middle 2.5 to 2.7 rows high.
+
+| | Main menu, wide (Load Game, New Game) | Main menu, narrow (Multi Player, Hall of Fame) | Game menu |
+|---|---|---|---|
+| height | 10 | 11.4 | 9.5 |
+| thick / thin stroke | 4.9 / 1.9 | 4 / 1.5 | 2.1 / 1.2 |
+| between letters | 2.3 | 1.5 | 1 |
+| A, D, E, G | 14, 13.4, 11.4, 13.4 | 12.4, 11.8, 9.4, 11.9 | 7, 6, 5, 6.5 |
+| M, N, O, S | 17.4, 15, 13.9, 12.4 | 14.4, 12.6, 11.9, 10.4 | 9, 6.5, 6, 6 |
+| I, L, P, T | 5.3, 10.4, 13.4, 12.4 | 4.4, 9, 11.4, 10.4 | 2.2, 5, 6, 5.5 |
+
+- A word takes the wide letters. Only a word longer than 128 columns gets narrower ones, step by step down to those of Multi Player, as painted.
+  Needed in German for Fortsetzen, Spiel laden, Neues Spiel, Mehrspieler; Ruhmeshalle is 3 percent narrower still. No word is ever pulled wider.
+- In the game menu every word has the full size: the wider buttons have room for Accessibility (78 columns) and Barrierefrei (72).
+- `ui/lettering.*` has to learn thick and thin strokes for this (today both sides of a letter are alike), then these two styles.
 
 ## Pages (#540)
 
@@ -272,9 +298,9 @@ game, not in the file.
 
 ## Open
 
-1. The owner's judgement of the look of all three menus, and whether Options and Mods get a row each in the main menu (recommended) or share one.
-2. The look of the pages (#540): drawn, not judged either.
+1. The owner's judgement of the look of the main menu and the game menu, and whether Options and Mods get a row each in the main menu (recommended) or
+   share one.
+2. The look of the pages (#540): drawn, not judged either; their titles must take the new German words.
 
 Not tried yet: heights above 480 rows, the opening with the larger monitor, French, Italian and Spanish words, and the menu over other screens than the map,
-whose colours it then has to take. The pictures use a trial of the lettering. The build uses `ui/lettering.*`: its styles for the game menu and the
-monitor must first be brought to the measures above; one for the console of the options screen is missing.
+whose colours it then has to take. The pictures use a trial of the lettering, not yet `ui/lettering.*`.
