@@ -219,7 +219,7 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     }
     CHECK(screen.state().settings.galaxy_size == 0);
     CHECK(screen.state().settings.players == 8);
-    CHECK(screen.state().note == "This galaxy has room for only 8 empires, so there are now 8 instead of 13.");
+    CHECK(screen.state().note == "Only 8 empires have room here, so there are now 8 instead of 13.");
     CHECK(room->wanted == 13);
     CHECK(screen.tooltip(players).starts_with("8 empires, you included. This galaxy has room for 8."));
     CHECK(screen.tooltip(size).empty());
@@ -250,7 +250,7 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     CHECK(screen.state().settings.players == 7);
     CHECK(screen.state().note.empty());
     screen.handle(click_down(players));
-    CHECK(screen.state().note == "This galaxy has room for 8 empires. A larger one or more stars hold more.");
+    CHECK(screen.state().note == "8 empires have room here. More stars or a larger galaxy hold more.");
     // The right click explains it; the other areas keep the original's help.
     CHECK_FALSE(screen.help().record_at(players).has_value());
     CHECK(screen.help().record_at(size) == 547);

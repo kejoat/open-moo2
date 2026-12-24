@@ -668,8 +668,9 @@ constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextY{214, 214, 214
 // Centre of each value plate (the plates are 101 pixels wide, x 119..219 / 275..375 / 431..531).
 constexpr std::array<std::int32_t, sim::kOptionKinds> kOptionTextCentre{169, 325, 481, 169, 325};
 // Remake: the sentence about the number of empires stands on the free plate between the two buttons.
-constexpr render::Rect kNoteBox{216, 380, 210, 36};
-constexpr std::int32_t kNotePitch = 12;
+constexpr render::Rect kNoteBox{216, 383, 211, 32};
+constexpr std::int32_t kNoteMargin = 5;
+constexpr std::int32_t kNotePitch = 13;
 
 }  // namespace
 
@@ -758,6 +759,30 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
     return std::shared_ptr<const NewGameOptionsArt>{std::move(art)};
 }
 
+// Remake: the sentence about the number of empires, on a dark field like the plates of the values, in the green of the
+// longer texts of these screens.
+static void draw_options_note(Surface& surface, const render::FontSet& fonts, std::string_view note) {
+    const ColourFinder finder(surface.palette());
+    render::Framebuffer8& fb = surface.pixels();
+    fb.fill_rect(kNoteBox, finder.closest({14, 15, 14}));
+    fb.fill_rect({kNoteBox.x + 1, kNoteBox.y + 1, kNoteBox.w - 2, kNoteBox.h - 2}, finder.closest({3, 4, 3}));
+    render::TextStyle style;
+    style.font = 2;
+    style.colours = {120, 124, 124, 124, 124, 124, 124, 124};
+    style.hspace = fonts.faces[style.font].hspace;  // the line breaking has to count it too
+    const auto lines = wrap_text(fonts, style, render::utf8_to_font_text(note), kNoteBox.w - 2 * kNoteMargin);
+    std::int32_t y = kNoteBox.y + (kNoteBox.h - static_cast<std::int32_t>(lines.size()) * kNotePitch) / 2 + 1;
+    for (const WrappedLine& line : lines) {
+        std::string text;
+        for (const std::string& word : line.words) {
+            text += (text.empty() ? "" : " ") + word;
+        }
+        const std::int32_t width = render::text_width(fonts, style, text);
+        render::draw_text(fb, fonts, style, {kNoteBox.x + (kNoteBox.w - width) / 2, y}, text, nullptr);
+        y += kNotePitch;
+    }
+}
+
 void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const NewGameOptionsState& state,
                            const FrameSides* sides) {
     const sim::NewGameSettings& s = state.settings;
@@ -806,8 +831,7 @@ void draw_new_game_options(Surface& surface, const NewGameOptionsArt& art, const
                           text, nullptr);
     }
     if (!state.note.empty()) {
-        draw_wrapped_text(surface, *art.fonts, style, {kNoteBox.x, kNoteBox.y}, kNoteBox.w, kNotePitch,
-                          render::utf8_to_font_text(state.note), TextAlign::centred);
+        draw_options_note(surface, *art.fonts, state.note);
     }
 }
 
