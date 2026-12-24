@@ -111,11 +111,11 @@ cursor picture while colonists are carried, the crew experience that grows by on
 
 ## Order type 5: diplomacy (2026-12-17, issue #190)
 
-`ProposeTreaty`, `BreakTreaty`, `DeclareWar`, `Surrender`, `ToggleIgnore`, `SetSpyMode`: the audience scene's proposals and the
+`ProposeTreaty`, `BreakTreaty`, `DeclareWar`, `Surrender`, `ToggleIgnore`, `SetSpyMode`, `SendSpies` (#935): the audience scene's proposals and the
 diplomacy screen's buttons, RE'd and compared byte for byte with the original in [`../re/diplomacy-actions.md`](../re/diplomacy-actions.md)
 (18 live cases). Results carry the reply message number, the answer and a counter-offer (`CommandResult::answer`, `reply`,
 `offer_*`); the UI asks `save::preview_command` first when it needs to know whether a counter-offer comes. Text forms:
-`propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `demand P O KIND
+`propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `spies P FROM TO COUNT`, `demand P O KIND
 TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O GIVE TAKE`. Not covered:
 audiences between humans. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
 entries and the lists of the pickers.

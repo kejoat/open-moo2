@@ -165,7 +165,6 @@ espionage step, reproduces the exact `(n, result)` sequence of the original's ca
 
 ## 13. Open
 
-- The races screen's clicks on the spies are read, not run (#921 looks at that screen).
 - Messages and news record kinds are numbered, their texts not documented (game texts).
 
 ## 14. C++ port (issue #128)
