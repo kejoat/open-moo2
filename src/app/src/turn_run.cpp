@@ -650,7 +650,9 @@ public:
     ui::Transition tick() override {
         const TurnWorker::State state = worker_->wait();
         if (state == TurnWorker::State::question) {
-            if (auto call = call_human(human_of(worker_->question()))) {
+            const bool tells = worker_->question().kind == BattleQuestion::Kind::noncombat ||
+                               worker_->question().kind == BattleQuestion::Kind::film;  // nothing to decide (#606)
+            if (auto call = call_human(human_of(worker_->question()), tells)) {
                 return ui::Transition::push(std::move(call));
             }
             window_for(human_of(worker_->question()));
@@ -722,7 +724,7 @@ public:
 
 private:
     // Remake with several humans at one computer: whose eyes the question is for; -1 = everybody may see it (a battle
-    // of two humans, the notice that one attacks, the report).
+    // of two humans, the notice that one attacks, the report). The list of all windows: docs/design/battle-save.md.
     [[nodiscard]] int human_of(const BattleQuestion& q) const {
         using Kind = BattleQuestion::Kind;
         switch (q.kind) {
@@ -733,6 +735,8 @@ private:
             case Kind::choice:
             case Kind::bombing:
                 return only_human(q.choice.attacker, -1);
+            case Kind::film:  // a film alone shows nothing of an empire; the box after it names what this one gained
+                return q.film.techs.empty() ? -1 : q.film.empire;
             default:
                 return -1;
         }
@@ -754,8 +758,9 @@ private:
             session_.seats->window_for = empire;
         }
     }
-    // The console that calls another human to the computer, once per change; null when he sits there already.
-    std::unique_ptr<ui::Screen> call_human(int empire) {
+    // The console that calls another human to the computer, once per change; null when he sits there already. `tells`:
+    // the window only tells him something.
+    std::unique_ptr<ui::Screen> call_human(int empire, bool tells = false) {
         if (!private_seats_ || empire < 0 || empire == at_computer_) {
             return nullptr;
         }
@@ -763,7 +768,18 @@ private:
         window_for(-1);
         OPENMOO2_LOG_DEBUG("app", "hot seat: player {} is called to the computer", empire);
         backdrop_ = hand_over_screen(session_, -1);
-        return hand_over_screen(session_, empire);
+        return tells ? hand_over_screen(session_, empire, "There is news of a battle for you.",
+                                        "Es gibt Nachricht von einer Schlacht für dich.")
+                     : hand_over_screen(session_, empire);
+    }
+    // The map of `reader` behind his window: where he left it, not where the one who ended the turn looks.
+    void own_camera(ui::GalaxyMapScreen& map, int reader) {
+        const auto* seats = session_.seats.get();
+        if (reader < 0 || seats == nullptr || seats->at_computer == static_cast<std::uint16_t>(reader)) {
+            return;  // the session holds his view
+        }
+        camera_ = seats->views[static_cast<std::size_t>(reader)].map_camera;
+        map.set_camera(&camera_);
     }
 
     // The turn waits for a decision that cannot be shown: when a file of the data is missing, the turn is given up.
@@ -804,22 +820,27 @@ private:
         if (session_.turn) {
             session_.turn->told = leaves_log_line(q);
         }
-        auto snapshot = battle_snapshot(session_, q);
-        if (snapshot) {
+        const int reader = private_seats_ ? human_of(q) : -1;
+        auto snapshot = battle_snapshot(session_, q, reader);
+        if (snapshot && private_seats_ && reader < 0) {
+            // What everybody sees stands over the empty console (black without its picture), not over one human's map.
+            backdrop_ = hand_over_screen(session_, -1);
+        } else if (snapshot) {
             const auto own = std::exchange(session_.save, *snapshot);
-            // What everybody sees stands over the empty console, not over one human's map.
-            const bool hidden = private_seats_ && human_of(q) < 0;
-            auto map = hidden ? Expected<std::unique_ptr<ui::Screen>, std::string>{hand_over_screen(session_, -1)}
-                              : build_galaxy_map(session_, name_);
+            auto map = build_galaxy_map(session_, name_);
             session_.save = own;
             if (map && *map) {
                 backdrop_ = std::move(*map);
                 if (auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(backdrop_.get())) {
+                    own_camera(*shown, reader);
                     shown->set_turn_picture(false);
                     q.panel_style = [shown] { return shown->panel_text_style(); };  // below the dialog as long as it
                 }
             } else if (!map) {
                 OPENMOO2_LOG_WARN("app", "battle step: no map behind the dialog: {}", map.error());
+                if (private_seats_) {
+                    backdrop_.reset();  // black: the picture before may be another human's
+                }
             }
         }
         auto screen =
@@ -876,7 +897,8 @@ private:
                               sim::winner_words(result), rounds);
             w->answer(result, &r);
         };
-        auto view = ui::tactical_setup_from_state(run->state, ts.current_player);
+        const int one = private_seats_ ? human_of(setup) : -1;  // the only human of the battle sees it with his eyes
+        auto view = ui::tactical_setup_from_state(run->state, one >= 0 ? one : ts.current_player);
         view.screen_before = std::exchange(session_.battle_choice_palette, nullptr);
         auto art = ui::load_tactical_art(*session_.assets, view);
         if (!art) {
@@ -936,8 +958,9 @@ private:
     BeforeTurn before_;
     bool cannot_ask_ = false;  // the turn was given up
     std::shared_ptr<TurnWorker> worker_;
-    int at_computer_ = -1;  // the human who answered last, -1 = nobody has sat down
-    bool private_seats_;    // nothing of one human's game may be seen by another (Remake)
+    int at_computer_ = -1;    // the human who answered last, -1 = nobody has sat down
+    bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
+    ui::MapCamera camera_{};  // of the map in `backdrop_` when its human does not sit in the session
     std::unique_ptr<ui::Screen> backdrop_{};
     std::shared_ptr<ConfirmedAttacks> confirmed_ = std::make_shared<ConfirmedAttacks>();
 };

@@ -14,6 +14,7 @@
 
 #include "battle_questions.hpp"
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -537,6 +538,21 @@ CollectedTurn collect_turn_events(Session& session) {
 }
 
 namespace {
+// Takes an event out of the lines the log had before; false when it is not among them. Compared as a save holds it.
+bool take_known(std::vector<std::string>& known, const TurnEvent& event) {
+    const auto words = [](TurnEvent e) {
+        e.place = EventPlace::none;  // a place may be gone since
+        e.number = 0;
+        return event_to_line(e);
+    };
+    const auto at = std::ranges::find_if(known, [line = words(event)](const std::string& k) { return k == line; });
+    if (at == known.end()) {
+        return false;
+    }
+    known.erase(at);
+    return true;
+}
+
 // Puts the collected events into the log of the session (the one empire at the computer).
 void record_collected(Session& session) {
     CollectedTurn turn = collect_turn_events(session);
@@ -554,8 +570,15 @@ void record_collected(Session& session) {
     OPENMOO2_LOG_DEBUG("app", "events of the turn: {} collected, {} fleets at own colonies", turn.events.size(),
                        session.log.seen_fleets.size());
     session.log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+    // Who sat down, saved and sits down again after loading has the lines of this turn already.
+    std::vector<std::string> known;
+    for (TurnEvent e : session.log.events()) {
+        e.place = EventPlace::none;
+        e.number = 0;
+        known.push_back(event_to_line(e));
+    }
     for (CollectedEvent& e : turn.events) {
-        if (e.logged && session.comforts.message_log) {
+        if (e.logged && session.comforts.message_log && !take_known(known, e.event)) {
             session.log.add(e.event);
         }
         session.run.pending.push_back({e.cause, std::move(e.event.text)});
@@ -566,8 +589,10 @@ void record_collected(Session& session) {
 // Fills the log and the run's stop list; skipped with several humans or when nobody asks.
 void record_turn_events(Session& session) {
     session.run.pending.clear();
-    // Several humans: the turn's end is for all of them, so each one's log is filled when he sits down.
-    if (human_empires(session) > 1 || (!session.comforts.message_log && !session.run.active)) {
+    // Several humans: the turn's end is for all of them, so each one's log is filled when he sits down. The game still
+    // is one for several when the turn has left one of them: the session's log is that of whoever ended the turn
+    // (#598).
+    if (hotseat_game(session) || human_empires(session) > 1 || (!session.comforts.message_log && !session.run.active)) {
         session.news_events.clear();
         return;  // nobody asks for it
     }

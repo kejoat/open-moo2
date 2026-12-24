@@ -2826,7 +2826,8 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     with_diplomacy(c, [](Diplomacy& d) { d.ai_messages(); });
                     break;
                 case kStepDiplomacyTurnEnd:
-                    with_diplomacy(c, [&ts](Diplomacy& d) { d.turn_start(ts.current_player); });
+                    with_diplomacy(
+                        c, [&ts](Diplomacy& d) { d.turn_start(ts.treaties_told_to_all ? -1 : ts.current_player); });
                     break;
                 case kStepCouncilTrigger:
                     council_trigger(c);

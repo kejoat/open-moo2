@@ -72,9 +72,11 @@ inline constexpr BattleAnswer kNoBattleAnswer{-1, -1};
 using ConfirmedAttacks = std::set<std::pair<int, int>>;
 
 // The game as the battle step sees it at this moment: the galaxy map behind the dialogs and their star system box show
-// it. The session's own save only changes when the turn is over.
+// it. The session's own save only changes when the turn is over. `reader`: the human whose map it is (Remake, several
+// people); -1 = the one who was asked for a target last, as in the original.
 [[nodiscard]] Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(const Session& session,
-                                                                                           const BattleQuestion& q);
+                                                                                           const BattleQuestion& q,
+                                                                                           int reader = -1);
 
 // The screen of the question; `reply` is called exactly once, before the screen closes. `confirmed` outlives it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(

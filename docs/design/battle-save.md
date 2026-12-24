@@ -113,6 +113,34 @@ the section `wind` for them ([`remake-save.md`](remake-save.md)).
 
 Code: `app/open_windows.hpp`; the windows are opened in `turn_prompt` (`app.cpp`).
 
+- A human whose empire the turn has ended and who has not been told yet stands in the same section (`fallen N`, #599): after loading, the
+  console tells him first.
+
+## Whose map stands behind a window (#606)
+
+Remake, several humans at one computer. A window that speaks to one human stands over **his** map (his money, his known stars, the place he
+looked at last), and the console calls him first when somebody else sits there. A window for everybody stands over the empty console. Classic
+keeps the original's way: every window over the map of the human who was asked for a target last or ended the turn last, and nobody is called.
+
+| Window | Speaks to | Behind it | The call says |
+|---|---|---|---|
+| whom to attack (with its notices and the question about a treaty) | the attacker | his map | a decision |
+| what to do with a beaten colony; the bombing | the attacker | his map | a decision |
+| a monster asks for money | the owner of the colony | his map | a decision |
+| ships without weapons are lost | their owner | his map | news |
+| film of the beaten guardian and the box with what it left behind | the winner | his map (the film fills the screen) | news |
+| space battle with one human | that human | own picture | a decision |
+| space battle of two humans | both | own picture | nobody is called |
+| an attack is announced; the report of a computed battle; the result of a bombing | everybody | console | |
+| ground battle; the other films | everybody | own picture | |
+| a call, "your empire has fallen", "it is your turn", choice of the next player | whom it names | console | |
+| the turn could not run (a file is missing) | who ended the turn last | his map | his turn |
+| the saved battle cannot go on | everybody | console | |
+| all windows after the turn (invaders, news, reports, research, race picks, leader, settling, arrival, spies, messages, summary, idle and conquered colonies) | who has sat down | his map | |
+
+No council is called with several humans. When the game is over, its end is for everybody.
+Code: `human_of` in `app/src/turn_run.cpp`; test: `tests/app/seat_windows_data_test.cpp`.
+
 ## Limits
 
 - `--turns` and `--order` start from before the turn.
@@ -132,6 +160,8 @@ Code: `app/open_windows.hpp`; the windows are opened in `turn_prompt` (`app.cpp`
 - `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
 - `tests/app/open_windows_test.cpp`, `tests/app/open_windows_data_test.cpp` (the player's data, same group): every window after a turn, left and
   loaded while it is open, comes again and ends in the same game.
+- `tests/app/seat_windows_data_test.cpp` (the player's data): two humans, both orders of ending the turn, every window of the table above but the
+  notices about a missing file; the logs, the fallen in a save, sitting down without a file.
 - `tests/app/battle_save_data_test.cpp` (the player's data, group `battle-save` of the comparison suite): whole turns
   left at every question and every few orders end like the turns played through, byte for byte, with the same message
   log; loading another game, quitting, a wrong checksum, a battle that never comes (#547), Classic; a missing file in a turn

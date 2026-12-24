@@ -244,7 +244,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | 14 | 122, 123, reason 139 .. 141, 142 | ships (and leaders) lost in a retreat | ship movement | +2 star, +3 reason, +4 ships, +6 leaders |
 | 15 | 126, 127 (124, 125) | a spy was caught: the leader's part only for his own empire; whether someone else was framed | espionage | +2, +3 empires, +4 leader, +5 the empire told in full |
 | 16 | 128 | an anomaly still rages at a star | event messages, all empires | +2 star |
-| 17 | 129 .. 133 | a treaty between two empires changed since the last turn | diplomacy turn start (0x1FEF5), to everyone who knows one of the two | +2 text 0 .. 3, +3, +4 empires |
+| 17 | 129 .. 133 | a treaty between two empires changed since the last turn | diplomacy turn start (0x1FEF5), to everyone who knows one of the two, but only when the current player does (*static*) | +2 text 0 .. 3, +3, +4 empires |
 | 18, 19 | 134, 135 | a monster was born / has left | monster step, all empires | +2 star |
 | 20 | 136 | technologies found in ancient artifacts | first small step | +2 star, +3, +4 technologies |
 | 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April | event messages, all empires | |

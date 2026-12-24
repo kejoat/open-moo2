@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/save/sidecar.hpp"
 
 using namespace openmoo2;
@@ -36,6 +37,28 @@ TEST_CASE("open windows: what waits comes back from its lines", "[app][reports][
     CHECK(back.news == w.news);
     CHECK(back.reports == w.reports);
     CHECK(back.summary);
+}
+
+TEST_CASE("open windows: a save names the humans still to be told that they fell (#599)",
+          "[app][reports][open-windows][hotseat]") {
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    session.save = std::make_shared<const save::SaveFile>();
+    session.seats = std::make_shared<app::SeatMemory>();
+    CHECK(app::waiting_window_lines(session).empty());
+    session.seats->fallen = {3, 1};
+    const std::vector<std::string> lines = app::waiting_window_lines(session);
+    CHECK(app::parse_waiting_windows(lines).fallen == std::vector<std::uint16_t>{3, 1});
+    CHECK(app::parse_waiting_windows(lines).summary == false);
+    // Beside what another empire has waiting since the load.
+    session.loaded_windows = app::WaitingWindows{.empire = 2, .reports = {"a"}};
+    const app::WaitingWindows both = app::parse_waiting_windows(app::waiting_window_lines(session));
+    CHECK(both.empire == 2);
+    CHECK(both.reports == std::vector<std::string>{"a"});
+    CHECK(both.fallen == std::vector<std::uint16_t>{3, 1});
+    CHECK(app::parse_waiting_windows(std::vector<std::string>{"fallen 99", "fallen x", "fallen"}).empty());
+    session.game_mode = save::SidecarMode::classic;
+    CHECK(app::waiting_window_lines(session).empty());
 }
 
 TEST_CASE("open windows: damaged lines are left out, long texts still fit a line", "[app][reports][open-windows]") {
