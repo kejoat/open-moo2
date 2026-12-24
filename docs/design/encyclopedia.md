@@ -45,5 +45,5 @@ others as open until the field is finished.
 ## Code
 
 `ui/encyclopedia_book` (pages), `ui/encyclopedia_screen`, `ui/tech_tree_screen`, `app/encyclopedia` (fills them),
-`sim/tech_tree` (state of the tree). Tests: `tests/ui/encyclopedia_test.cpp`, `tests/sim/tech_tree_test.cpp` and, with
+`sim/tech_tree` (state of the tree). Units and the decimal sign follow the language of the data, as on the map (#873, #876). Tests: `tests/ui/encyclopedia_test.cpp`, `tests/sim/tech_tree_test.cpp` and, with
 the player's data, `tests/app/encyclopedia_data_test.cpp`.

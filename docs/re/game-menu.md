@@ -143,7 +143,8 @@ With switch 5 off:
 
 ## Saving and loading (*verified* unless marked)
 
-Ten slots, files `SAVE1.GAM` to `SAVE10.GAM` in the game's folder; slot 10 is the automatic one. The second line shows the star date and
+Ten slots, files `SAVE1.GAM` to `SAVE10.GAM` in the game's folder; slot 10 is the automatic one. The second line shows the star date (with a point
+in German too, unlike the map's comma; German capture) and
 the file's date and time (month H 0xBE..0xC9). A file that cannot be read shows a fixed mark in both lines. A save without a name gets
 H 0xCB with its number.
 

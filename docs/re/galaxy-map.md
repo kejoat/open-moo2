@@ -355,6 +355,8 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 
 - A value of 0 or more gets a `+` (not the treasury). Money, food and research points are grouped by thousands with `,` (German:
   a space); command points, freighters and turns are not.
+- Only this panel and the leaders screen ask for the money unit of the language (the two callers of 0x7ABA6), the races screen has its own pair of words. The
+  offers of an audience (`%d BC`) and the race traits (`0.5 BC`) have one fixed text for every language (*static*, #873).
 - Units are in the program, not in the text files: money `BC`, German `MC`; research `RP`, German `FP` (*verified*), French and Italian `PR`,
   Spanish `PI` (*static*).
 - **Font fit** (`font_fit_style`): font 2 with spacing 2; while the text is not narrower than 67 pixels: spacing 1, then the next smaller font with
