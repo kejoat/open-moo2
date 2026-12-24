@@ -78,12 +78,19 @@ void draw_far_stars(Surface& surface, const std::vector<render::SmoothPainter::D
     const double across = kScreenSize.w * spread;
     const double down = kScreenSize.h * spread;
     render::Framebuffer8& out = surface.pixels();
+    // The first place at or after the window's edge (a dot is at most a few tiles away), then one per tile.
+    const auto first_from = [](double at, double edge, double tile) {
+        while (at < edge) {
+            at += tile;
+        }
+        while (at - tile >= edge) {
+            at -= tile;
+        }
+        return at;
+    };
     for (const render::SmoothPainter::Dot& dot : dots) {
-        // The first place of this dot at or after the window's left and upper edge, then one per tile.
-        double x = mid_x + (dot.x + offset.x - mid_x) * spread;
-        double y = mid_y + (dot.y + offset.y - mid_y) * spread;
-        x -= std::floor((x - area.x1) / across) * across;
-        y -= std::floor((y - area.y1) / down) * down;
+        const double x = first_from(mid_x + (dot.x + offset.x - mid_x) * spread, area.x1, across);
+        const double y = first_from(mid_y + (dot.y + offset.y - mid_y) * spread, area.y1, down);
         for (double v = y; v < area.y2 + 1; v += down) {
             for (double u = x; u < area.x2 + 1; u += across) {
                 out.put({static_cast<std::int32_t>(u), static_cast<std::int32_t>(v)}, dot.colour);
