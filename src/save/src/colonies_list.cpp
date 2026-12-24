@@ -196,6 +196,13 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
             return Unexpected{view.error()};
         }
         const Planet& planet = save.planets[colony.planet];
+        if (planet.star >= save.stars.size()) {
+            return Unexpected{SaveError{.code = SaveErrorCode::count_out_of_range,
+                                        .file = std::string{name},
+                                        .offset = kPlanetOffset + colony.planet * kPlanetSize + 2,
+                                        .message = std::format("{}: planet {} names star {} of {}", name, colony.planet,
+                                                               planet.star, save.stars.size())}};
+        }
         const Star& star = save.stars[planet.star];
         sim::ColoniesListRow row;
         row.colony = static_cast<std::uint16_t>(slot);

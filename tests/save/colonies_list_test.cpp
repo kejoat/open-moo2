@@ -327,3 +327,14 @@ TEST_CASE("colonies list: the distance of a colony is measured from the capital'
         CHECK(row.distance == 0);
     }
 }
+
+TEST_CASE("colonies list: a colony on a planet of a star that does not exist is refused, not read past the stars",
+          "[save][colonies]") {
+    save::Bytes b = crafted_save();
+    b[planet_at(2) + 2] = 200;  // planet 2 holds a colony of the viewer; the table has 72 stars
+    const auto damaged = save::parse_save(b, "damaged.gam");
+    REQUIRE(damaged.has_value());
+    const auto view = save::to_colonies_list_view(*damaged, 0, classic_rules(), "damaged.gam");
+    REQUIRE_FALSE(view.has_value());
+    CHECK(view.error().message.find("star 200") != std::string::npos);
+}
