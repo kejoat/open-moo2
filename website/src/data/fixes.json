@@ -3476,6 +3476,15 @@
 						"en": "The speed of the animations still changed the steps of ships, missiles and fighters, and so the battle; the switch covers it since (#745, #748).",
 						"de": "Die Geschwindigkeit der Animationen änderte weiter die Schritte von Schiffen, Raketen und Jägern und damit den Kampf; seitdem gilt der Schalter auch dafür (#745, #748)."
 					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "changed",
+					"issue": 987,
+					"note": {
+						"en": "In a bombardment everything hits at once and in every direction, as in 1.31. Before, missiles of small ships did not reach large planets, and weapons that point backwards did not fire. A torpedo that does nothing in a bombardment of 1.31 still counts.",
+						"de": "Beim Bombardieren trifft alles sofort und in jede Richtung, wie in 1.31. Vorher erreichten Raketen kleiner Schiffe große Planeten nicht, und nach hinten gerichtete Waffen feuerten nicht. Ein Torpedo, der beim Bombardieren in 1.31 nichts tut, zählt weiterhin."
+					}
 				}
 			]
 		},
