@@ -246,6 +246,41 @@ orbit +3, kind +4, size +5, gravity +6, zone +7, climate +8, picture +9, mineral
 then the star/planet/player/leader tables are read from memory at the home star name prompt and compared with the
 model (`galaxygen.Generator` with the settings, the players' race bytes and the leader states).
 
+## Loops and their limits (#937)
+
+The original draws again until something fits, without a limit. With the shipped tables each of these loops ends after a few rounds. A player's own tables can ask for
+what cannot be, so every loop whose end depends on a table has a limit; reaching it is an error that names the tables (`TableLoop` in `galaxy_generator.cpp`), not a
+program that stands still. No limit draws a number. A loop that
+needs a hundredth of its limit says so in the log (DEBUG).
+
+**Counted on 2026-12-24** in 1,924 galaxies of our model (`original/tools/galaxygen.py`, 1.31 English data, all sizes, 2 to 8 empires): the most were 5 maps for the homes, 12 for the
+stars, 5 rounds until all stars were in reach, and in one call 165 draws for free orbits, 53 for a climate, 18 for a home star, 9 for its minerals, 6 for its climate. More
+stars and 13 empires: `tests/sim/table_loops_test.cpp` checks that a tenth of the limits is enough.
+
+| Loop | Ends when | Tables | Limit |
+|---|---|---|---|
+| maps until every home has room (up to 8 empires; from 9 on 50 maps, a refusal of its own) | a group of stars far enough apart | `home_min_distance_sq`, `size` | 1,000 a galaxy |
+| maps until all stars have a place | no star fails 300 times | `size`, `placement`, `star_box` | 1,000 for one map of the homes |
+| star places until all are in reach | one connected group | `lane_join_parsecs`, `lane_block_radius`, `star_class_weights` | 1,000 for one map of the homes |
+| column and row of a star | inside the map's edge | `size`, `placement`, `star_box` | 1,000,000 a star |
+| a free orbit | the orbit drawn has no body | `orbit_weights`, `body_count` | 1,000,000 |
+| kind of a body | no gas giant in the innermost orbit | `body_kind` | 1,000,000 |
+| climate of a food planet | a climate with food | `climate_weights`, `food` | 1,000,000 |
+| class of a home star | no black hole | `star_class_weights` | 1,000,000 |
+| class of a home star for its climate, for its minerals | the zones or minerals of the class fit | `climate_weights_home`, `zone`, `minerals` | 1,000,000 each |
+| the star the guarded system changes places with | neither home nor food world | `size` | 1,000,000 |
+| planets taken away until the table is small enough | below the limit | `planet_limit` | 5,000,000 |
+| the special of a guarded star | one was found | `special_weights` | 1,000 |
+
+Two of them drew **no** number when nothing was left to draw (all specials with weight 0; only black holes together with the switch that forbids them), so the older
+general limit of 50 million draws never stopped them. For all others that limit was there, but
+it is reached only after a long time in which the program stands still. Loops with a limit in the
+original itself (150 places of a star, 100 specials, 200 wormhole ends, 250 monster stars) are not listed.
+
+The rest of the start of a game: races and banners are drawn until one is free (`newgame.races`, `newgame.banners`; checked before, `player_count_error`); a technology until the
+empire may know it (only when there is one); the research chains (`research.field`; the reader refuses a branch that turns back on itself); all other loops there are bounded by
+fixed sizes of the records or by a number of rounds in the table itself.
+
 ## Not covered / open
 
 - Advanced-civilisation starts: the colony step is modelled ([`advanced-start.md`](advanced-start.md)): 8 recorded

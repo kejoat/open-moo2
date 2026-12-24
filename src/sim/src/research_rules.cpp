@@ -37,6 +37,17 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
                               std::to_string(r.field_next[static_cast<std::size_t>(i)]) + " is not a field"};
         }
     }
+    // Every branch must come to an end: a chain that turns back on itself would keep who walks it for ever (#937).
+    for (std::size_t c = 0; c < r.column_chain_start.size(); ++c) {
+        std::int32_t field = r.column_chain_start[c];
+        for (int steps = 0; field != 0; ++steps) {
+            if (steps > kResearchFields) {
+                return Unexpected{where("research.field") + ": the chain of branch " + std::to_string(c + 1) +
+                                  " (from field " + std::to_string(r.column_chain_start[c]) + ") does not end"};
+            }
+            field = r.field_next[static_cast<std::size_t>(field)];
+        }
+    }
     for (int a = 0; a < kResearchApps; ++a) {
         const auto k = static_cast<std::size_t>(a);
         if (r.app_field[k] >= kResearchFields || r.app_kind[k] < 0 || r.app_kind[k] >= kResearchKinds ||

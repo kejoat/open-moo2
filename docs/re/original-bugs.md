@@ -31,7 +31,8 @@ The original has loops it never leaves in some states. A remake must not freeze 
    `RecordTable::faults()`, `ShipDesign::faults_`) and a **deterministic stand-in** (0, or the neighbouring record where
    the original reads a record just outside a table, `record_table.hpp`), documented per row. A valid game state never
    raises a counter.
-5. The generator loops (galaxy) end as an error value (`GenError`) for odd rule values; same policy.
+5. The generator loops (galaxy) end as an error value for odd rule values; same policy. Every loop whose end depends on a table has a limit of its own that
+   names the table ([`galaxy-generator.md`](galaxy-generator.md) "Loops and their limits", #937).
 
 Guards in the code (all log through `LoopGuard` since this change; limit = passes):
 
