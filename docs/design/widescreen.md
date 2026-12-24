@@ -4,13 +4,13 @@ Status 2026-12-20. Presentation level 2 of [ADR 0004](../decisions/0004-engine-a
 scrollable view use the extra width, every other screen stays as it is and is centred on a filled background. **No new
 or redrawn graphics**: everything shown comes from the player's own data at run time. A high-resolution interface stays
 out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pixels.
-The plan for filling the height as well: [`tall-screens.md`](tall-screens.md) (#438).
+How the screens fill the height as well: [`tall-screens.md`](tall-screens.md) (#438).
 
 ## Words
 
 | Word | Meaning |
 |---|---|
-| surface | what the screens draw into (`ui::Surface`): 480 rows (more only for a screen that says so, [`tall-screens.md`](tall-screens.md)); 640 columns, or the canvas width while a wide screen is shown |
+| surface | what the screens draw into (`ui::Surface`): 640x480, or as much of the canvas as the screen can fill (`Screen::largest_canvas()`, [`tall-screens.md`](tall-screens.md)) |
 | canvas width | how many columns the window has room for, 640..1280, always even (`render::widescreen_canvas_width`) |
 | stage | everything the window shows, in canvas pixels: the surface in the middle, the backdrop around it |
 | backdrop | the picture around a surface that does not fill the stage |
@@ -22,26 +22,27 @@ The window decides (how it opens and what is remembered: [`display.md`](display.
 
 1. `fit` = the largest scale at which 640x480 fits into the window.
 2. **Whole-number scale** (nearest neighbour, every game pixel is a square block) when the largest whole number that fits
-   covers at least 7/8 of the height (or of the width, when the window is narrower than 4:3).
+   leaves room for at most 120 more rows ([`tall-screens.md`](tall-screens.md)); in a window narrower than 4:3 also when it
+   covers at least 7/8 of the width.
 3. Otherwise the picture **fills** the window at `fit`, with sharp scaling: enlarged to the next whole number first,
    then reduced smoothly. Only the edges between game pixels are softened, by less than one window pixel.
 4. The stage is as many canvas pixels as the window holds at that scale; the canvas width is the stage width, limited to
-   640..1280.
+   640..1280, its height the stage's.
 
 | Window | Scale | Stage | Canvas | Remark |
 |---|---|---|---|---|
-| 1920x1080 | 2 (89 %) | 960x540 | 960x480 | crisp; backdrop strips of 30 game pixels above and below |
+| 1920x1080 | 2 | 960x540 | 960x540 | crisp, 60 more rows |
 | 2560x1440 | 3 (100 %) | 854x480 | 854x480 | crisp, fills the screen (one window pixel is cut off at each side) |
-| 3840x2160 | 4 (89 %) | 960x540 | 960x480 | crisp, strips as for 1080p |
+| 3840x2160 | 4 | 960x540 | 960x540 | crisp, as 1080p |
 | 3440x1440 | 3 | 1148x480 | 1148x480 | 21:9 |
-| 2560x1080 | 2 (89 %) | 1280x540 | 1280x480 | 21:9 |
-| 1920x1200 | 2.5 | 768x480 | 768x480 | whole number would cover only 80 %: filled |
-| 1366x768 | 1.6 | 854x480 | 854x480 | filled |
+| 2560x1080 | 2 | 1280x540 | 1280x540 | 21:9 |
+| 1920x1200 | 2 | 960x600 | 960x600 | crisp, 120 more rows |
+| 1366x768 | 1.6 | 854x480 | 854x480 | filled: whole pixels would need 288 more rows |
 | 1280x960 | 2 | 640x480 | 640x480 | 4:3: as before |
 
 The maximum of 1280 covers 21:9 at both common heights. 32:9 gets backdrop at the sides.
 
-The setting value `fill` always uses rule 3 (no strips at 1080p, softer edges).
+The setting value `fill` always uses rule 3 (480 rows: larger at 1080p, softer edges).
 
 ## The setting
 
@@ -517,7 +518,7 @@ Council, audience (also the answer of a second human), news studio and the invad
 
 **Height (#617, decision S74):** the painting is enlarged with its own proportions until it reaches the top and the bottom of the window
 (`Screen::fills_height()`, as the main menu): by 2.25 instead of 2 at 1920x1080, 4.5 instead of 4 at 3840x2160; nothing changes
-where the other screens fill the height too (2560x1440, 1280x720, today also 1920x1200). It always has 480 rows, so texts, heads, banners, clicks and help keep their places.
+where the other screens have 480 rows too (2560x1440, 1280x720). It always has 480 rows, so texts, heads, banners, clicks and help keep their places.
 Nothing is repeated above or below; only a window higher than 4:3 has rows left there, with the star field.
 
 **Way in and out:** the scale changes with the screen, so it has to happen while the picture is black. Audience, answer and news fade out as in the
@@ -568,7 +569,7 @@ list names the wheel and the arrow keys.
 ## Open questions for the owner
 
 1. Is `crisp` the right default, or should the program start with `off`?
-2. 1920x1080: strips above and below with square pixels (`crisp`, chosen) or a filled height (`fill`)?
+2. Answered (S49): no strips and no uneven dots, the screens fill the height at whole pixels ([`tall-screens.md`](tall-screens.md)).
 3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
 4. The council: wanted in a wide layout? Proposal: no, its scene is a single picture.
 5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.

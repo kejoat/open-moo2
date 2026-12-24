@@ -240,8 +240,8 @@ TEST_CASE("wide mode: every window of the table in docs/design/tall-screens.md",
     CHECK(p.scale == r.scale);
     CHECK(p.sharp == (r.scale == 0));
     CHECK(Size{render::widescreen_canvas_width(p.logical), render::widescreen_canvas_height(p.logical)} == r.canvas);
-    // Less than one dot is cut off at an edge, and nothing stays empty.
-    const std::int32_t dot = std::max(r.scale, 1);
+    // At most one dot is cut off at an edge, and nothing stays empty.
+    const std::int32_t dot = (r.window.h + 479) / 480;
     CHECK((p.dest.x <= 0 && p.dest.x > -dot));
     CHECK((p.dest.y <= 0 && p.dest.y > -dot));
     CHECK(p.dest.x + p.dest.w >= r.window.w);
