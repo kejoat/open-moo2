@@ -74,15 +74,15 @@ EngineResult run_event(ScriptEngine& engine, FakeCampaign& campaign, std::string
 }  // namespace
 
 TEST_CASE("script room: no way out", "[scripting][room][security]") {
-    check_attacks(test::kEscapes);
+    check_attacks(scripting::test::kEscapes);
 }
 
 TEST_CASE("script room: endless work ends", "[scripting][room][security]") {
-    check_attacks(test::kEndlessWork);
+    check_attacks(scripting::test::kEndlessWork);
 }
 
 TEST_CASE("script room: memory and depth are limited", "[scripting][room][security]") {
-    check_attacks(test::kSpaceAndDepth);
+    check_attacks(scripting::test::kSpaceAndDepth);
     std::size_t reserved = 0;
     const std::size_t used = openmoo2::test::stack_used(&reserved);
     INFO("stack " << used << " of " << reserved);
@@ -90,11 +90,11 @@ TEST_CASE("script room: memory and depth are limited", "[scripting][room][securi
 }
 
 TEST_CASE("script room: broken texts and patterns are errors", "[scripting][room][security]") {
-    check_attacks(test::kBrokenText);
+    check_attacks(scripting::test::kBrokenText);
 }
 
 TEST_CASE("script room: nothing that differs between PCs", "[scripting][room][security]") {
-    check_attacks(test::kOtherResults);
+    check_attacks(scripting::test::kOtherResults);
 }
 
 TEST_CASE("script room: compiled code is refused", "[scripting][room][security]") {

@@ -4,6 +4,7 @@
 // The closed room: one Lua state with the allowed library, counted instructions and counted memory (adapted from
 // OpenA4's sandbox). A room lives for one event and then goes away with everything in it. The first fault ends it.
 // Internal to this layer: nobody outside sees Lua.
+#include <lauxlib.h>
 #include <lua.h>
 
 #include <cstddef>
