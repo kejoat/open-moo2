@@ -111,3 +111,10 @@ TEST_CASE("pointer: the surface carries the images of the screen's palette", "[u
     s.set_pointer_images(images);
     CHECK(s.pointer_images() == images);
 }
+
+TEST_CASE("pointer: the original draws it at even columns, rows as they are (#1018)", "[ui][pointer]") {
+    CHECK(ui::original_pointer_place({177, 41}) == render::Point{176, 41});
+    CHECK(ui::original_pointer_place({176, 40}) == render::Point{176, 40});
+    CHECK(ui::original_pointer_place({1, 0}) == render::Point{0, 0});
+    CHECK(ui::original_pointer_place({639, 479}) == render::Point{638, 479});
+}

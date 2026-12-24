@@ -300,7 +300,7 @@ void draw_at_pointer(Surface& surface, const RacesArt& art, const sim::RacesView
         return;  // the pointer has not been seen yet
     }
     if (state.mode != RacesMode::none) {
-        draw_sprite(surface, art.who, {at.x - at.x % 2, at.y});  // the original's pointer stands at even columns
+        draw_sprite(surface, art.who, original_pointer_place(at));
         return;
     }
     if (!state.carried) {
