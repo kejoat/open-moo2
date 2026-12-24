@@ -516,6 +516,7 @@ colony screen's colonist box (6 rows) for as long as the program runs. Paragraph
 further right when not even the first character after it fitted (0x1041BB); the notice box (0xA5EBF) measures in 339 pixels, then prints in
 the width of the widest line. Leaving the leaders screen recalculates the empire, also without an order. An edited save keeps stored numbers
 that do not match its edited population; the original recalculates a colony when somebody is picked up (see the skill dos-game-re).
+**Words wider than their box** (*verified* 2026-12-23, #497, 1.31 English and German): the printer 0x10370a ends the line and skips the character that did not fit; the routine that measures the height does not skip it and counts a line more, so the block stands for more lines than are printed (last letter of a refusal reason of the refit box missing in German). No cell outline is drawn while a notice or a question lies over that box.
 
 ## Planets list (#133, [`docs/re/planets-list.md`](../docs/re/planets-list.md))
 
