@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-24: the steps 1 to 8 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5; the galaxy and the start of such a game, section 2.6); no menu starts a game with more than 8 empires yet, only tests and `--empires` of the command line. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-24: the steps 1 to 9 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5; the galaxy and the start of such a game, section 2.6; the five additional colours, section 4.3); no menu starts a game with more than 8 empires yet, only tests and `--empires` of the command line. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -150,7 +150,7 @@ quartiles 2 to 5 % around the median. 136 saves played 40 turns gave the same by
 
 **Left for later steps on purpose:**
 `1 << player` on star masks (step 2); fields read with `field + owner` (steps 2 and 3); the drawing code in `src/ui`,
-which still compares owners with 8 to 14 (step 10), `colour & 7` in `src/ui` (step 9), and the owner codes of the guards that the generator lists (step 8).
+which still compares owners with 8 to 14 (step 10), and the owner codes of the guards that the generator lists (step 8).
 
 ### 2.2 What steps 2 to 4 built
 
@@ -366,7 +366,7 @@ This replaces the estimate of section 3, which looked at single maps and stopped
   through and with saving and loading after every fifth: equal after every turn, no error. The same without the player's data, and the start state of 30 games field by field.
 - The program itself, headless: a new game with 13 empires from the menu, and the refusal of a small galaxy, in English and German.
 
-**Left for later steps on purpose:** colours and pictures of the banners 8 to 12 (9), the screens (10), the choice in the new-game window, which asks
+**Left for later steps on purpose:** the screens (10), the choice in the new-game window, which asks
 `most_empires` and says why the number ends there (11).
 
 ## 3. Rules to choose (all decided on 2026-12-23: S59, S60, S62)
@@ -417,7 +417,7 @@ How near the palettes come (largest error in four shades, 0 = exact, scale 0 to 
 | olive | 11 | 8 | 12 | 11 | 14 |
 | turquoise | 26 | 17 | 25 | 26 | 35 |
 
-**Decided (S62, 2026-12-23): only new colours, no signs that show by themselves.** They are chosen by measurement, not from the list above by eye: the largest smallest distance to the eight old ones and to each other, in a perceptual colour space, also calculated for the common kinds of colour blindness, with enough brightness against the dark map. The candidates above are the start; dark red and dark blue are near red and blue and must win against others or go. The new-game palette has 129 black entries, where exact ramps may fit after a check that no picture uses them. The optional shapes of [`accessibility.md`](accessibility.md) get five more (#463). The owner sees pictures of all 13 colours first. **Measured on 2026-12-23:** four sets, their numbers and the palette entries they need stand in [`accessibility.md`](accessibility.md) "Colours of the empires 9 to 13". **Decided (S71): set a**, kept as a table in `ui/empire_colours.hpp`; the five shapes exist (`ui/access.*`, raise `kSignColours` in step 9).
+**Decided (S62, 2026-12-23): only new colours, no signs that show by themselves.** They are chosen by measurement, not from the list above by eye: the largest smallest distance to the eight old ones and to each other, in a perceptual colour space, also calculated for the common kinds of colour blindness, with enough brightness against the dark map. The candidates above are the start; dark red and dark blue are near red and blue and must win against others or go. The new-game palette has 129 black entries, where exact ramps may fit after a check that no picture uses them. The optional shapes of [`accessibility.md`](accessibility.md) get five more (#463). The owner sees pictures of all 13 colours first. **Measured on 2026-12-23:** four sets, their numbers and the palette entries they need stand in [`accessibility.md`](accessibility.md) "Colours of the empires 9 to 13". **Decided (S71): set a**, kept as a table in `ui/empire_colours.hpp`. Built in step 9, section 4.3.
 
 ### 4.2 Screens
 
@@ -454,6 +454,56 @@ round 1:  [1] [2] [3] [4] [5] [6]      round 2:  [7] [8] [9] [10] [11] [ ]
           candidate A  41 : 28 candidate B       candidate A  63 : 51 candidate B
 ```
 
+### 4.3 What step 9 built
+
+One place makes the picture of an empire's colour: `ui/empire_look.*` (#616).
+
+- **Colours 0 to 7** are the player's own pictures and palette entries, untouched. A palette is only changed for a game (map) or a view (other
+  screens) that has a new colour, so nothing changes with up to eight empires and in Classic.
+- **Colours 8 to 12** take the picture or the text of the green empire and replace its ramp, in memory only: same steps darker and lighter, grey
+  stays grey, a shine becomes a paler tone (`EmpireInk`, computed in OKLab). The entry of the palette nearest to each shade is found by
+  calculation; one that looks like an old empire's colour is passed over.
+- **Exact tones:** each screen has palette entries that no picture, pointer or text of it uses (`EmpireScreen::spare`); they get the five colours and
+  some darker shades. A test looks for them in all pictures of the screens again.
+- **Ships** have drawings of their own per colour. A new colour uses those of the old one farthest from it (cyan red's, lime purple's, lilac
+  yellow's, salmon green's, cream blue's) with a ramp of its own and plain grey metal. A battle has a palette part per side: exact.
+- **Picture numbers:** in a field that can also mean a monster, nobody or a black hole (8 to 14) the colours 8 to 12 are 16 to 20
+  (`sim::colour_picture`, `sim::picture_colour`): fleet icons, small star maps, ship pictures, battle ships, the dots of the system pickers.
+- **Shapes** of `access_signs` for all 13.
+
+| Screen | Exact | Nearest tone (CIEDE2000 from the wanted one) | Smallest distance of a new colour to any other: normal, red weak, green weak, blue-yellow | The old eight among themselves |
+|---|---|---|---|---|
+| map with its boxes, fleets, leaders | all | | 21 / 12 / 13 / 12 | 14 / 6 / 4 / 9 |
+| planets list | all | | 21 / 9 / 14 / 12 | 13 / 5 / 1 / 10 |
+| colonies list (stars) | all | | 17 / 5 / 11 / 4 | 18 / 1 / 4 / 7 |
+| colony screen, texts of the ground battle | lime, cream | cyan 5, lilac 8, salmon 7 | 12 / 12 / 9 / 7 | 16 / 2 / 4 / 14 |
+| races, report (portrait frame) | all | | 19 / **0** / 5 / 9 | 18 / 5 / 7 / 13 |
+| information | all | | 19 / 12 / 11 / 12 | 14 / 2 / 3 / 14 |
+| audience (first room) | all | | 21 / 12 / 10 / 8 | 13 / 1 / 2 / 14 |
+| players at one computer | all | | 21 / 11 / 13 / 12 | 14 / 6 / 1 / 9 |
+
+Two things are weaker: for red-weak eyes lime and the bright yellow of the races and report screens are one colour (the portrait and the name stand in the
+frame, and the shapes help), and the colony screen has room for two exact tones only.
+
+What it costs, in games with new colours only: the planets of a star box share 51 instead of 64 colours; on the planets list the old empires' text uses the
+third shade of its ramp for the second in rows that cannot be reached.
+
+| Place | State |
+|---|---|
+| galaxy map: names, shared names, line of a promise, eta, overlays, fleet icons, small banners of finished turns, note between turns, replay | done |
+| star box: flags, brackets, ship icons and their texts, gates; monster's demand | done |
+| fleet box, fleets, leaders, ship window, ship design, refit, build and colony screen (small ships) | done |
+| planets list, colonies list, colony screen's system panel, ground battle | done |
+| battle: ships, stacks, colony on the radar, portraits, shapes; origin of the beams | done |
+| races, report, audience and its system pickers, information (names, curves, cards) | done |
+| next player, hand-over | done; more than ten rows: step 10 |
+| new game: choice of the banner | pictures ready (`kBannerEmpires`), the window shows eight: steps 10 and 11 |
+| council, score, news, turn summary, message log | not concerned: no empire colour |
+
+**Checked (2026-12-24):** `tests/ui/empire_look_test.cpp` (old colours unchanged, the spare entries in all pictures, distances on every screen); sheets of every
+kind of picture with all 13 colours and as seen with the kinds of colour blindness (hidden test `[empire-sheets]`), and the program with a game
+of 13 empires, looked at.
+
 ## 5. Steps
 
 Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons with the original stay equal because no game uses layout 2 yet. The choice of more than 8 stays hidden until step 11.
@@ -468,7 +518,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 6 (built) | run-time arrays and masks to 13; what a player may see | M | comparisons; empire 12 sees and hides like empire 3 |
 | 7 (built) | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 (built) | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
-| 9 | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
+| 9 (built) | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
 | 10 | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
 | 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
 

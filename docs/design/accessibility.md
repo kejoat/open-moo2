@@ -62,9 +62,9 @@ Code: `ColourSight`, `choose_colour_sight`, `fit_colour_sight`, `apply_colour_si
 | audience: star map dots | the owner | the shape on the dot |
 
 The shapes: filled square, triangle up, diamond, ring, plus, cross, triangle down, two bars, for the colour numbers 0 to 7,
-white with a black rim (on the small maps in the star's colour). Five more are ready for the empires 9 to 13 (#434):
-triangle left, triangle right, hourglass, letter H, four dots. No drawing uses them yet, because the views still give
-monsters and stars without an owner the numbers from 8 on (`kSignColours`).
+white with a black rim (on the small maps in the star's colour). Five more for the empires 9 to 13 (#434, #616):
+triangle left, triangle right, hourglass, letter H, four dots. Monsters and stars without an owner have none:
+their picture numbers are 8 to 15, those of the new colours 16 to 20 (`sim::picture_colour`).
 
 Not changed, because something else says it too: negative figures (a minus sign), the overlay marks of the map (an arrow
 up, an arrow down, two lines, "!"), blockade and plague (a word), leader states (a text), the planets list's answers (a
@@ -160,15 +160,13 @@ Without any colour sight 13 colours cannot be told apart (distance under 1): onl
 | d, only colours the map has | `00FF00` green, `B2E3FF` light blue, `D396D3` mauve, `DB867D` salmon, `FFEFB2` cream | 17.8 | 7.7 | 10.7 | 11.3 | 15.5 |
 
 Each number is the smallest distance of a new colour to any other. In every set the new colours are farther from everything
-than the old eight are from each other. **Decided (S71): a.** The table is `ui/empire_colours.hpp`, used by no drawing yet
-(step 9 of [`more-empires.md`](more-empires.md)); `tests/ui/empire_colours_test.cpp` measures it against the numbers above.
+than the old eight are from each other. **Decided (S71): a.** The table is `ui/empire_colours.hpp`;
+`tests/ui/empire_colours_test.cpp` measures it against the numbers above.
 
-**Reaching them.** Set d is made of entries of the map's palette. The others need exact entries: rounded to what the map
-has, a falls to 18 / 8 / 11 / 9, b to 14 / 9 / 7 / 10 and c to 8 / 7 / 4 / 8. The entries 131, 132, 133, 170, 174, 175, 176,
-179 and 190 are used by no picture of the two map archives, enough for the five main tones; the darker and lighter steps of
-the icons take the nearest entries. *Hypothesis* until a check over all texts, lines and boxes that open over the map. The
-other screens have palettes of their own and need the same check; rounded there, every set is weaker (a on the races
-screen 17 / 9 / 7 / 9).
+**Reaching them (#616).** Every screen has palette entries that no picture, pointer or text of it uses, enough for exact main
+tones; only the colony screen has just two. Which, how near the others come and the distances measured on each screen stand in
+[`more-empires.md`](more-empires.md) section 4.3. For red-weak eyes lime equals the bright yellow of the races and report
+screens: there the frame's portrait and name, and the shapes, tell who it is.
 
 ## Larger boxes
 
