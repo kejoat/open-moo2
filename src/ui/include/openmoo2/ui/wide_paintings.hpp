@@ -54,6 +54,13 @@ struct ScorePlaces {
     [[nodiscard]] std::int32_t growth() const noexcept { return extra() < kMostGrowth ? extra() : kMostGrowth; }
     [[nodiscard]] std::int32_t left() const noexcept { return 144 + (extra() - growth()) / 2; }
     [[nodiscard]] std::int32_t right() const noexcept { return left() + 356 + growth(); }
+    // Column of the picture of eliminated empire `n` of `count`. Up to eight stand 44 apart, as in the original. More
+    // (Remake) fill the line: where it is too short they lie on each other like cards, date and most of the face free.
+    [[nodiscard]] std::int32_t eliminated_x(std::int32_t n, std::int32_t count) const noexcept {
+        constexpr std::int32_t kPitch = 44, kPicture = 43, kInOriginal = 8;
+        const std::int32_t way = right() - left() + 4 - kPicture;
+        return left() - 4 + (count <= kInOriginal || way >= (count - 1) * kPitch ? n * kPitch : way * n / (count - 1));
+    }
     // The hall of fame: by how much the columns of the table are wider.
     [[nodiscard]] std::int32_t leader_growth() const noexcept { return extra() * 45 / 100; }
     [[nodiscard]] std::int32_t race_growth() const noexcept { return extra() * 20 / 100; }

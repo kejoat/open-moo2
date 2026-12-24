@@ -344,9 +344,9 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     const std::size_t dead = view.eliminated.size();
     const std::string& elim = dead == 0 ? art.none_eliminated : dead == 1 ? art.one_eliminated : art.many_eliminated;
     row(surface, fonts, places, y, dead == 0 ? elim : with_number(elim, count(dead)), view.parts.conquest);
-    for (std::size_t i = 0; i < dead && i < 8; ++i) {
+    for (std::size_t i = 0; i < dead; ++i) {
         draw_eliminated(surface, art, fonts, view.eliminated[i],
-                        {places.left() - 4 + static_cast<std::int32_t>(i) * 44, y + 13});
+                        {places.eliminated_x(static_cast<std::int32_t>(i), count(dead)), y + 13});
     }
     go_on(dead == 0 ? 17 : 67);
     // Captured colonists.
