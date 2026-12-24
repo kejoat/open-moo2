@@ -26,7 +26,7 @@ inline constexpr std::uint8_t kMinPlayers = 2;
 inline constexpr std::uint8_t kMaxPlayersChoice = 8;
 inline constexpr std::uint8_t kTechLevelCount = 3;  // 0 pre-warp, 1 average, 2 advanced
 inline constexpr std::uint8_t kBannerCount = 8;
-// The Remake's games with 9 to 13 empires (#585); no window offers them yet. They have a banner number per empire.
+// The Remake's games with 9 to 13 empires (#585, #647). They have a banner number per empire.
 inline constexpr std::uint8_t kMostPlayers = static_cast<std::uint8_t>(kMostEmpires);
 [[nodiscard]] constexpr std::uint8_t banner_count(std::uint8_t players) noexcept {
     return players > kMaxPlayersChoice ? kMostPlayers : kBannerCount;
@@ -62,12 +62,30 @@ struct NewGameSettings {
     bool operator==(const NewGameSettings&) const = default;
 };
 
-// Number of values of an option (players: 7, from 2 to 8).
-[[nodiscard]] std::uint8_t option_value_count(OptionKind kind) noexcept;
+// Number of values of an option (players: 7, from 2 to 8; in the Remake up to `most_players`, see EmpireRoom).
+[[nodiscard]] std::uint8_t option_value_count(OptionKind kind, std::uint8_t most_players = kMaxPlayersChoice) noexcept;
 // The option's current value as an index 0..count-1 (players: players - 2).
 [[nodiscard]] std::uint8_t option_index(const NewGameSettings& settings, OptionKind kind) noexcept;
 // A left click: the next value, after the last one the first again.
-void cycle_option(NewGameSettings& settings, OptionKind kind) noexcept;
+void cycle_option(NewGameSettings& settings, OptionKind kind, std::uint8_t most_players = kMaxPlayersChoice) noexcept;
+
+// The number of empires in the Remake's windows before a new game (#647): what the player asked for and what the galaxy
+// holds. The wish stays while the galaxy is too small for it, so it comes back with a larger one.
+struct EmpireRoom {
+    std::uint8_t wanted = 5;                // 2..kMostPlayers
+    std::uint8_t most = kMaxPlayersChoice;  // of the galaxy, most_empires()
+
+    [[nodiscard]] std::uint8_t players() const noexcept { return wanted < most ? wanted : most; }
+    // Fewer than asked for, because the galaxy has no more room.
+    [[nodiscard]] bool lowered() const noexcept { return wanted > most; }
+    // The last number this galaxy allows, though the game knows larger ones.
+    [[nodiscard]] bool full() const noexcept { return most < kMostPlayers && wanted >= most; }
+    // Another galaxy: its size and the generator's settings.
+    void fit(std::uint8_t galaxy_size, const GalaxyOptions& options) noexcept;
+    // `by` empires more or fewer than now, never past the ends.
+    void step(int by) noexcept;
+    bool operator==(const EmpireRoom&) const = default;
+};
 
 // Race traits of the premade races, as the galaxy generator reads them from the 31 pick bytes of a race
 // (docs/re/new-game.md "Race traits"); `picks` = the 13 records of 31 signed bytes, record r = race r.

@@ -7,10 +7,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <memory>
+#include <set>
 #include <vector>
 
 #include "held_walk.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -168,6 +170,110 @@ TEST_CASE("options screen: a click on a picture cycles its value, the switches t
     screen.handle(mouse(ui::InputEvent::Type::mouse_down, difficulty, ui::MouseButton::right));
     screen.handle(click_down({30, 30}));
     CHECK(screen.state().settings == before);
+}
+
+TEST_CASE("options screen: without the Remake's offer the players end at 8 in every galaxy (#647)", "[ui][newgame]") {
+    ui::NewGameOptionsScreen screen(options_art(), nullptr);  // as Classic opens it
+    const render::Point players{168, 300}, size{325, 155};
+    for (int i = 0; i < 4; ++i) {
+        std::set<int> seen;
+        for (int k = 0; k < 7; ++k) {
+            screen.handle(click_down(players));
+            seen.insert(screen.state().settings.players);
+        }
+        CHECK(seen == std::set<int>{2, 3, 4, 5, 6, 7, 8});
+        screen.handle(click_down(size));
+        CHECK(screen.state().note.empty());
+    }
+    auto wheel = mouse(ui::InputEvent::Type::mouse_wheel, players, ui::MouseButton::middle);
+    wheel.wheel = 1;
+    const auto before = screen.state().settings;
+    screen.handle(wheel);
+    CHECK(screen.state().settings == before);
+    CHECK(screen.help().own.empty());
+    CHECK(screen.tooltip(players).empty());
+}
+
+TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds (#647)", "[ui][newgame]") {
+    const auto art = std::make_shared<ui::NewGameOptionsArt>(*options_art());
+    art->help = std::make_shared<const ui::HelpBoxArt>();
+    std::optional<sim::NewGameSettings> accepted;
+    ui::NewGameOptionsScreen screen(art, [&](const sim::NewGameSettings& s) {
+        accepted = s;
+        return ui::Transition::stay();
+    });
+    const auto room = std::make_shared<sim::EmpireRoom>();
+    screen.offer_more_empires(room, sim::GalaxyOptions{}, Language::english);
+    const render::Point players{168, 300}, size{325, 155};
+    CHECK(screen.state().settings == sim::NewGameSettings{});  // without a change the original's choice
+    CHECK(screen.state().note.empty());
+    for (int i = 0; i < 8; ++i) {
+        screen.handle(click_down(players));
+    }
+    CHECK(screen.state().settings.players == 13);
+    CHECK(screen.state().note.empty());
+    // medium, large, huge, small: the smallest galaxy has room for eight, and the window says so
+    for (int i = 0; i < 3; ++i) {
+        CHECK(screen.state().settings.players == 13);
+        screen.handle(click_down(size));
+    }
+    CHECK(screen.state().settings.galaxy_size == 0);
+    CHECK(screen.state().settings.players == 8);
+    CHECK(screen.state().note == "This galaxy has room for only 8 empires, so there are now 8 instead of 13.");
+    CHECK(room->wanted == 13);
+    CHECK(screen.tooltip(players).starts_with("8 empires, you included. This galaxy has room for 8."));
+    CHECK(screen.tooltip(size).empty());
+    screen.handle(click_down({480, 403}));
+    REQUIRE(accepted);
+    CHECK(accepted->players == 8);
+    screen.handle(click_down(size));  // a galaxy with room again: the wish comes back
+    CHECK(screen.state().settings.players == 13);
+    CHECK(screen.state().note.empty());
+    screen.handle(click_down(players));  // round at the end
+    CHECK(screen.state().settings.players == 2);
+    // The wheel goes both ways and stops at the ends.
+    auto wheel = mouse(ui::InputEvent::Type::mouse_wheel, players, ui::MouseButton::middle);
+    wheel.wheel = -1;
+    screen.handle(wheel);
+    CHECK(screen.state().settings.players == 2);
+    wheel.wheel = 1;
+    for (int i = 0; i < 20; ++i) {
+        screen.handle(wheel);
+    }
+    CHECK(screen.state().settings.players == 13);
+    // At the end of the smallest galaxy, reached by hand, the window says why it is the end.
+    for (int i = 0; i < 3; ++i) {
+        screen.handle(click_down(size));
+    }
+    wheel.wheel = -1;
+    screen.handle(wheel);
+    CHECK(screen.state().settings.players == 7);
+    CHECK(screen.state().note.empty());
+    screen.handle(click_down(players));
+    CHECK(screen.state().note == "This galaxy has room for 8 empires. A larger one or more stars hold more.");
+    // The right click explains it; the other areas keep the original's help.
+    CHECK_FALSE(screen.help().record_at(players).has_value());
+    CHECK(screen.help().record_at(size) == 547);
+    const auto box = screen.handle(mouse(ui::InputEvent::Type::mouse_down, players, ui::MouseButton::right));
+    REQUIRE(box.kind == ui::Transition::Kind::push);
+    CHECK(box.next->name() == "help-box");
+}
+
+TEST_CASE("options screen: the last choice of stars counts for the room (#647)", "[ui][newgame]") {
+    ui::NewGameOptionsScreen screen(options_art(), nullptr);
+    const auto room = std::make_shared<sim::EmpireRoom>();
+    sim::GalaxyOptions stars;
+    stars.star_step = 1;
+    screen.offer_more_empires(room, stars, Language::german);
+    for (int i = 0; i < 3; ++i) {
+        screen.handle(click_down({325, 155}));  // the smallest galaxy
+    }
+    for (int i = 0; i < 8; ++i) {
+        screen.handle(click_down({168, 300}));
+    }
+    CHECK(screen.state().settings.galaxy_size == 0);
+    CHECK(screen.state().settings.players == 13);
+    CHECK(screen.state().note.empty());
 }
 
 TEST_CASE("options screen: accept hands over the settings, cancel closes the screen", "[ui][newgame]") {

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -84,6 +85,9 @@ public:
     void offer_galaxy_settings();
     // Opened from the settings: another word on the button, or nothing can be switched and only Back is there.
     void set_use(RulesUse use);
+    // The same with the number of empires (#647): `room` follows every change of the galaxy's settings; `size` = the
+    // chosen size.
+    void offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size);
     [[nodiscard]] Language language() const noexcept { return language_; }
 
 protected:
@@ -97,6 +101,7 @@ private:
     Transition open_galaxy_settings();
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
+    void fit_empires();
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
@@ -125,6 +130,8 @@ private:
     FrameSides sides_;
     bool galaxy_offered_ = false;
     RulesUse use_ = RulesUse::new_game;
+    std::shared_ptr<sim::EmpireRoom> room_{};  // a new game of the Remake only
+    std::uint8_t size_ = 0;
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
