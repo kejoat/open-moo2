@@ -7,6 +7,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <utility>
+#include <vector>
 
 #include "held_walk.hpp"
 #include "speed_fixture.hpp"
@@ -44,6 +45,44 @@ TEST_CASE("race report: RETURN and escape leave, a click on a tab chooses it", "
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;
     CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("race report: an icon for each spy, closer together when they do not fit side by side (#903)",
+          "[ui][report]") {
+    constexpr std::uint8_t kInk = 77;
+    render::Sprite icon{.size = {28, 28}, .coding = render::Sprite::Coding::raw};
+    icon.bytes.assign(std::size_t{28} * 28, 0);
+    for (std::size_t y = 0; y < 28; ++y) {
+        icon.bytes[y * 28] = kInk;  // a line at its left edge: one for each icon
+    }
+    auto art = std::make_shared<ui::ReportArt>();
+    art->spy_icon = std::make_shared<const render::Sprite>(icon);
+    // The columns the icons begin at, in their first and last row.
+    const auto columns = [&art](std::uint8_t spies) {
+        sim::ReportView view;
+        view.active_spies = spies;
+        ui::Surface surface;
+        ui::draw_report(surface, *art, view, {});
+        std::vector<std::int32_t> out;
+        for (std::int32_t x = 0; x < 212; ++x) {
+            CHECK(surface.pixels().at({x, 215}) != kInk);
+            CHECK(surface.pixels().at({x, 244}) != kInk);
+            CHECK((surface.pixels().at({x, 216}) == kInk) == (surface.pixels().at({x, 243}) == kInk));
+            if (surface.pixels().at({x, 216}) == kInk) {
+                out.push_back(x);
+            }
+        }
+        return out;
+    };
+    CHECK(columns(0).empty());
+    CHECK(columns(1) == std::vector<std::int32_t>{24});
+    CHECK(columns(2) == std::vector<std::int32_t>{24, 52});
+    CHECK(columns(5) == std::vector<std::int32_t>{24, 52, 80, 108, 136});
+    CHECK(columns(6) == std::vector<std::int32_t>{24, 51, 78, 105, 132, 159});  // 136 pixels for five steps
+    const std::vector<std::int32_t> all = columns(63);
+    REQUIRE(all.size() == 63);
+    CHECK(all[1] == 26);
+    CHECK(all.back() == 148);
 }
 
 TEST_CASE("race report: groups are paged like the original's list", "[ui][report]") {

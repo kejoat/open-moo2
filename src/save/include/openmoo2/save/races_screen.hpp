@@ -71,8 +71,8 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 [[nodiscard]] std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFile& save,
                                                          const sim::TurnRules& rules, std::string_view name = "<save>");
 
-// The race report of the empire `empire`: its portrait data, title words and the races it is allied or at war with
-// (docs/re/diplomacy-report.md). Only reads.
+// The race report of the empire `empire`: its portrait data, title words, its spies at the save's current player (the
+// one who looks) and the races it is allied or at war with (docs/re/diplomacy-report.md). Only reads.
 [[nodiscard]] Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::size_t empire,
                                                                   std::string_view name = "<save>");
 
