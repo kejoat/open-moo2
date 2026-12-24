@@ -948,45 +948,79 @@
 			]
 		},
 		{
-			"id": "none.colony.spy_without_room",
-			"state": "open",
+			"id": "fix.colony.spy_without_room",
+			"state": "switch",
 			"group": "colonies",
 			"title": {
-				"en": "Spy without room takes the next item with it",
-				"de": "Spion ohne Platz reißt den nächsten Auftrag mit"
+				"en": "Spy without room",
+				"de": "Spion ohne Platz"
 			},
+			"former": [
+				"none.colony.spy_without_room"
+			],
 			"sees": {
-				"en": "When a spy is finished but the empire has no room for another one, the next item of the build queue is lost too.",
-				"de": "Wird ein Spion fertig und das Reich hat keinen Platz mehr für ihn, geht auch der nächste Auftrag der Bauliste verloren."
+				"en": "When a spy is finished but the empire has no room for another one, you get more money than the spy cost in production, and the next item of the build queue is lost.",
+				"de": "Wird ein Spion fertig und das Reich hat keinen Platz mehr für ihn, bekommst du mehr Geld, als er an Produktion wert war, und der nächste Auftrag der Bauliste geht verloren."
 			},
 			"when": {
-				"en": "With 63 spies, when a colony finishes one more.",
-				"de": "Bei 63 Spionen, wenn eine Kolonie noch einen fertigstellt."
+				"en": "With 63 spies at home, when a colony finishes one more. A large late empire fills these places in a few turns.",
+				"de": "Bei 63 Spionen im eigenen Reich, wenn eine Kolonie noch einen fertigstellt. Ein großes spätes Reich füllt diese Plätze in wenigen Runden."
 			},
 			"right": {
-				"en": "Only the spy should leave the queue, and its price comes back, as it does.",
-				"de": "Nur der Spion sollte aus der Liste fallen, und sein Preis kommt zurück, wie es ja auch geschieht."
+				"en": "Only the spies should leave the queue, and they should not bring more than trade goods.",
+				"de": "Nur die Spione sollten aus der Liste fallen, und sie sollten nicht mehr bringen als Handelsgüter."
 			},
 			"basis": "judgement",
-			"reason": {
-				"en": "Known, but no switch is planned yet and no decision is recorded.",
-				"de": "Bekannt, aber noch kein Schalter geplant und keine Entscheidung festgehalten."
+			"repair": {
+				"en": "Pays half the production as money, as trade goods do, and keeps the next item.",
+				"de": "Zahlt die halbe Produktion als Geld, wie Handelsgüter, und behält den nächsten Auftrag."
 			},
 			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
 					"routine"
 				],
-				"date": "2026-12-23",
-				"doc": "docs/re/economy.md"
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R122"
 			},
-			"issue": 235,
+			"issue": 777,
+			"commit": null,
+			"built": "2026-12-24",
 			"history": [
 				{
 					"date": "2026-12-23",
 					"event": "found",
 					"issue": 235
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 777,
+					"note": {
+						"en": "Looked at again: the money is more than the production was worth, 101 BC for 100 production.",
+						"de": "Noch einmal angesehen: Das Geld ist mehr, als die Produktion wert war, 101 BC für 100 Produktion."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "renamed",
+					"issue": 777,
+					"note": {
+						"en": "Before: none.colony.spy_without_room. It has a switch now.",
+						"de": "Vorher: none.colony.spy_without_room. Es gibt jetzt einen Schalter."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 777,
+					"commit": null
 				}
 			]
 		},

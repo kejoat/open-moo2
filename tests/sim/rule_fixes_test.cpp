@@ -67,6 +67,8 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK(with({"fix.economy.food_from_production"})->economy.fix_food_from_production);
     CHECK_FALSE(none->small.refit_price_shown);
     CHECK(with({"opt.ui.refit_price_shown"})->small.refit_price_shown);
+    CHECK_FALSE(none->economy.fix_spy_without_room);
+    CHECK(with({"fix.colony.spy_without_room"})->economy.fix_spy_without_room);
     CHECK_FALSE(none->small.fix_bought_item_locked);
     CHECK(with({"fix.colony.bought_item_locked"})->small.fix_bought_item_locked);
     CHECK_FALSE(with({"fix.economy.job_memory"})->small.fix_economy_step_first);

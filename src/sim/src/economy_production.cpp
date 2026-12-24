@@ -926,26 +926,35 @@ void Economy::apply_production(int c, bool spy_added) {
             s_.effects.push_back({EffectKind::ship_completion, c, 0});
         } else {
             bool replaced = false;
+            bool next_moved_up = false;  // the queue's first place holds the next item already
             if (q == 0xFFF1) {
                 pl.w16(own, 0x36, pl.u16(own, 0x36) + 5);
                 completion_money(own, 5);
             } else if (q == 0xFFF9) {
-                if (!spy_added && !(spy_routine_ && add_spy(own))) {
-                    treasury_add(own, 100);
+                const bool room = spy_added || (spy_routine_ && add_spy(own));
+                if (!room) {
+                    // 1.31 pays 100 BC for 100 production and loses the item that moves up; trade goods pay one BC for
+                    // two.
+                    treasury_add(own, r_.fix_spy_without_room ? cost / 2 : 100);
                     s_.effects.push_back({EffectKind::delete_from_queue, c, -7});
                     if (building_routines_) {  // no room: every spy leaves the queue, and the item that moves up is
                                                // lost
                         queue_delete_item(col, c, -7);
+                        next_moved_up = r_.fix_spy_without_room;
                     }
                 }
-                completion_money(own, 1);
+                if (room || !r_.fix_spy_without_room) {
+                    completion_money(own, 1);
+                }
             } else if (q >= 0xFFFA && q <= 0xFFFC) {
                 std::tie(refund, replaced) = complete_troop(c, q);
             }
             if (refund) {
                 progress += cost;
             }
-            if (col.i16(c, cQueue1) != -10) {
+            if (next_moved_up) {
+                OPENMOO2_LOG_DEBUG("sim", "colony {}: no room for a spy, item {} is next", c, col.i16(c, cQueue0));
+            } else if (col.i16(c, cQueue1) != -10) {
                 col.w16(c, cQueue0, kQueueNone);
             } else if (replaced) {
                 col.w16(c, cQueue0, kQueueNone);
