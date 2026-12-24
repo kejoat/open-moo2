@@ -4212,6 +4212,72 @@
 			]
 		},
 		{
+			"id": "fix.ui.captured_label",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "The word captured in the ship window",
+				"de": "Das Wort gekapert im Schiffsfenster"
+			},
+			"sees": {
+				"en": "The window of an ordinary ship says in red that it was captured.",
+				"de": "Im Fenster eines gewöhnlichen Schiffs steht in Rot, es sei gekapert."
+			},
+			"when": {
+				"en": "After a captured ship was looked at with the scan button of a battle, until another ship is looked at in a battle or the program is started again.",
+				"de": "Nachdem in einer Schlacht ein gekapertes Schiff mit der Taste zum Ansehen geöffnet wurde, bis in einer Schlacht ein anderes angesehen oder das Programm neu gestartet wird."
+			},
+			"right": {
+				"en": "The word belongs to a ship that was captured in the battle being fought.",
+				"de": "Das Wort gehört zu einem Schiff, das in der laufenden Schlacht gekapert wurde."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The window on the map never writes it.",
+				"de": "Das Fenster auf der Karte schreibt es nie."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V192"
+			},
+			"issue": 864,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 804
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 864
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 804
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 864
+				}
+			]
+		},
+		{
 			"id": "fix.ui.fleet_scroll_bar",
 			"state": "switch",
 			"group": "screens",
