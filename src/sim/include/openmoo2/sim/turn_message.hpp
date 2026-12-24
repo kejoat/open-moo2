@@ -79,8 +79,10 @@ struct Message {
     return m;
 }
 // Byte 2 is the planet; its part above a byte goes into byte 8, which the original leaves 0: `push_message` keeps it
-// only in a game with more planet slots than the original (#475).
+// only in a game with more planet slots than the original (#475). The original's byte 8 is 1 when the item that is done
+// is a refit (#933): that has a bit of its own here, and `push_message` makes the original's 1 of it.
 inline constexpr int kColonyPlanetHigh = 8;
+inline constexpr int kColonyRefitMark = 0x80;
 [[nodiscard]] constexpr Message colony_message(ColonyNote note, int planet) {
     return make_message(MessageKind::colony)
         .b(2, planet)

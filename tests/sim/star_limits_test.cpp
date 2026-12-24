@@ -204,6 +204,41 @@ TEST_CASE("star limits: colonists reach a planet above 255 and the message names
     CHECK(kept->second.u8(8) == 0);
 }
 
+TEST_CASE("star limits: a finished refit is told as one, a new ship on a planet above 255 is not (#933)",
+          "[sim][turn][large]") {
+    constexpr int kRefitText = 84, kNewShipText = 83;
+    const auto done = [](int planet, bool refit) {
+        Message m = colony_message(ColonyNote::produced, planet).w(4, -100).w(6, -1);
+        return refit ? m.b(kColonyPlanetHigh, m.u8(kColonyPlanetHigh) | kColonyRefitMark) : m;
+    };
+    TurnState large;
+    enlarge(large);
+    large.num_stars = kStars;
+    colony_at(large, 0, 0, kFarPlanet, kFarStar, 1);
+    TurnState original;
+    for (const bool refit : {false, true}) {
+        INFO("refit " << refit);
+        const int text = refit ? kRefitText : kNewShipText;
+        push_message(large, 0, done(kFarPlanet, refit));
+        const auto far_away = message_of(large.effects.back());
+        REQUIRE(far_away.has_value());
+        const SummaryMessage shown = summary_message(large, 0, message_bytes(far_away->second), false);
+        REQUIRE_FALSE(shown.parts.empty());
+        CHECK(shown.parts.front().r_string == text);
+        CHECK(shown.colony == 0);
+        // The original's record: byte 8 is 1 for a refit and 0 for a new ship, whatever the planet.
+        for (const int planet : {5, 300}) {
+            push_message(original, 0, done(planet, refit));
+            const auto sent = message_of(original.effects.back());
+            REQUIRE(sent.has_value());
+            CHECK(sent->second.u8(8) == (refit ? 1 : 0));
+            const SummaryMessage told = summary_message(original, 0, message_bytes(sent->second), false);
+            REQUIRE_FALSE(told.parts.empty());
+            CHECK(told.parts.front().r_string == text);
+        }
+    }
+}
+
 TEST_CASE("star limits: an offer and the messages name a star above 127", "[sim][diplomacy][large]") {
     DiplomacyState s;
     s.core.num_players = 2;
