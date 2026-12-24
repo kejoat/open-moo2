@@ -149,6 +149,9 @@ setting in the sense of `settings.md`: it only pre-selects and is never part of 
 sidecar); Classic keeps it (`effective_comfort_settings`), the "Defaults" button of the settings screen keeps it and the
 language. Headless runs write it only when `--settings FILE` is given.
 
+**From the settings (#540, Remake):** the page Gameplay opens the same window. Outside a game it changes `last_rules_remake`, so what the next new
+game is offered first; in a running game it shows that game's rules and switches nothing (`RulesUse`, `open_rules_of_settings`).
+
 ## Implemented fixes (#194)
 
 A fix is a flag in the rule struct it acts on (`ResearchRules`, `DesignRules`, `TurnSmallRules`), set per game by

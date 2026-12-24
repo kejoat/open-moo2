@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The comfort settings screen (#161, docs/design/settings.md): a dialog over the running screen that looks like the
-// original's own settings dialog (#233, ui/native_look.hpp, docs/design/native-look.md). Modern presentation only.
+// The dialog of a settings page (#161, #540, docs/design/settings.md): it opens over the running screen and looks like
+// the original's own settings dialog (#233, ui/native_look.hpp, docs/design/native-look.md). Modern presentation only.
 //
-// The list is a table: a new setting is one line in settings_rows() (settings_screen.cpp); the switches of the tables
-// kComfortFlags and kMoreOverlayFlags (core, #234) are rows by themselves. Groups, scrolling, help texts, clicks and
-// keys follow from the table.
+// A page is a list of rows with small headings (settings_rows.hpp, settings_pages.hpp). Scrolling, help texts, clicks
+// and keys follow from the list; a short page is a lower dialog.
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -20,97 +19,59 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/settings_rows.hpp"
 
 namespace openmoo2::ui {
 
-// ---- the table --------------------------------------------------------------------------------------------------
-
-// The groups of the settings.
-enum class SettingGroup : std::uint8_t { sound, display, monitor, access, overlays, controls, game };
-inline constexpr std::size_t kSettingGroupCount = 7;
-[[nodiscard]] Bilingual setting_group_title(SettingGroup group) noexcept;
-
-// How a row is shown and stepped.
-enum class SettingKind : std::uint8_t {
-    volume,  // 0 .. 100 in steps of 10: ten segments
-    choice,  // one of a few named values: shown at the right, a click takes the next one
-    on_off,  // the switch in the left column
-    action,  // no value: a click (or Space) asks the screen's action handler to do `SettingRow::action` (#292)
-};
-
-// One named value of a choice row.
-struct SettingChoice {
-    int value = 0;
-    Bilingual label{};
-};
-
-// One setting: group, kind, texts in both languages and how to read and write it.
-struct SettingRow {
-    SettingGroup group = SettingGroup::game;
-    SettingKind kind = SettingKind::on_off;
-    Bilingual label{};  // short: the heading above already names the group
-    Bilingual help{};   // at most three lines below the list
-    std::function<int(const ComfortSettings&)> get{};
-    std::function<void(ComfortSettings&, int)> set{};
-    std::span<const SettingChoice> choices{};  // choice rows only
-    std::string_view action{};                 // action rows only: what the handler is told ("import")
-    std::string_view topic{};                  // rows about which the program may have something to say ("monitor")
-    std::optional<Bilingual> other{};          // choice rows: the label of a value that is none of the choices
-};
-
-// Rows for members of ComfortSettings (or of a struct in it).
-[[nodiscard]] SettingRow switch_row(SettingGroup group, Bilingual label, Bilingual help, bool ComfortSettings::* flag);
-template <class Part>
-[[nodiscard]] SettingRow switch_row(SettingGroup group, Bilingual label, Bilingual help, Part ComfortSettings::* part,
-                                    bool Part::* flag) {
-    return {group,
-            SettingKind::on_off,
-            label,
-            help,
-            [=](const ComfortSettings& v) { return v.*part.*flag ? 1 : 0; },
-            [=](ComfortSettings& v, int on) { v.*part.*flag = on != 0; }};
-}
-[[nodiscard]] SettingRow volume_row(Bilingual label, Bilingual help, int ComfortSettings::* percent);
-[[nodiscard]] SettingRow choice_row(SettingGroup group, Bilingual label, Bilingual help,
-                                    std::span<const SettingChoice> choices, int ComfortSettings::* value);
-
-// All rows in the order of the list; rows of one group stand together.
-[[nodiscard]] const std::vector<SettingRow>& settings_rows();
-
-// The next value up (+1) or down (-1), or around (0: what a click does): volumes by 10, choices to the next listed
-// value (from a hand-edited value in between to the next listed one), switches on / off. False when nothing changed.
-bool step_setting(ComfortSettings& values, const SettingRow& row, int direction);
-// The label of the listed choice closest to the value.
-[[nodiscard]] Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row);
-
-// ---- the screen -------------------------------------------------------------------------------------------------
-
-// A line of the list: a heading or a row of the table.
+// A line of the list: a heading or a row.
 struct SettingsLine {
-    std::optional<SettingGroup> heading{};
+    std::optional<Bilingual> heading{};
     std::size_t row = 0;
 };
-// The lines of the window: headings and rows.
+// The lines of a page: a heading before every row that has another one than the row above it.
 [[nodiscard]] std::vector<SettingsLine> settings_lines(std::span<const SettingRow> rows);
 
-inline constexpr MetalPanel kSettingsPanel{{127, 22}, {106, 58}};
-inline constexpr std::size_t kSettingsLinesVisible = 17;
-[[nodiscard]] render::Rect settings_line_rect(std::size_t visible_line) noexcept;
-[[nodiscard]] render::Rect settings_volume_rect(std::size_t visible_line) noexcept;  // the segments of a volume row
-[[nodiscard]] render::Rect settings_button_rect(std::size_t index) noexcept;         // 0 defaults, 1 accept
-[[nodiscard]] render::Rect settings_scroll_rect() noexcept;
+// Where everything stands. The dialog is as high as its lines need, in whole pieces of its side pipes, around one
+// middle.
+class SettingsLayout {
+public:
+    static constexpr std::size_t kMostLines = 17;
+    explicit SettingsLayout(std::size_t lines = kMostLines) noexcept;
+    [[nodiscard]] const MetalPanel& panel() const noexcept { return panel_; }
+    [[nodiscard]] std::size_t visible() const noexcept { return visible_; }  // lines shown at once
+    [[nodiscard]] render::Rect line(std::size_t visible_line) const noexcept;
+    [[nodiscard]] render::Rect volume(std::size_t visible_line) const noexcept;  // the segments of a volume row
+    [[nodiscard]] render::Rect button(std::size_t index) const noexcept;         // 0 defaults, 1 accept
+    [[nodiscard]] render::Rect only_button() const noexcept;                     // of a page without defaults
+    [[nodiscard]] render::Rect scroll() const noexcept;
+    [[nodiscard]] std::int32_t rule_down() const noexcept;  // the line below the list, from the panel's top
+
+private:
+    MetalPanel panel_{};
+    std::size_t visible_ = kMostLines;
+};
 
 // Called with the values after every change (final = false) and when the screen closes (final = true).
 using SettingsHandler = std::function<void(const ComfortSettings& values, bool final)>;
 
-// The settings window of the remake.
+// What a dialog shows: its title and rows, in the order of the list.
+struct SettingsList {
+    Bilingual title{};
+    std::vector<SettingRow> rows{};
+    bool menu = false;  // it only leads to other dialogs: one button, and it gives way to what it opens
+};
+
+// The dialog of one page.
 class SettingsScreen final : public Screen {
 public:
-    // Without `art` (no game data) the screen works but draws nothing. `rows` must outlive it.
+    // Without `art` (no game data) the screen works but draws nothing.
     SettingsScreen(std::shared_ptr<const MetalArt> art, ComfortSettings initial, SettingsHandler handler,
-                   std::span<const SettingRow> rows = settings_rows());
+                   SettingsList list);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "settings"; }
+    // It stands in the place of the menu it was opened from, as the original's own settings page.
+    [[nodiscard]] bool takes_menu_place() const noexcept override { return true; }
+    [[nodiscard]] bool gives_place() const noexcept override { return list_.menu; }
     // A popup: the screen it was opened from stays visible around it.
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -128,54 +89,69 @@ public:
     // The row the explanation belongs to: under the pointer or chosen with the keys.
     [[nodiscard]] std::optional<std::size_t> focus() const noexcept { return focus_; }
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
+    [[nodiscard]] const SettingsLayout& layout() const noexcept { return layout_; }
+    [[nodiscard]] const std::vector<SettingRow>& rows() const noexcept { return list_.rows; }
+    [[nodiscard]] const Bilingual& title() const noexcept { return list_.title; }
     // The line shown at `visible_line`, or null below the end of the list.
     [[nodiscard]] const SettingsLine* line_at(std::size_t visible_line) const noexcept;
-    // What an action row does (the app opens the import screen from here): gets the row's `action`; without a handler
-    // the row does nothing. The transition it returns is the screen's (a box, a screen to push).
+    // What an action row does (the app opens the import screen from here): gets setting_action() of it; without a
+    // handler the row does nothing. The transition it returns is the screen's (a box, a screen to push).
     using ActionHandler = std::function<Transition(std::string_view action)>;
     [[nodiscard]] const std::shared_ptr<const MetalArt>& art() const noexcept { return art_; }
     // What the program says about a row right now, in place of its explanation (the look of an old monitor that is not
     // possible here, #307). Asked at every drawing.
     using Note = std::function<std::optional<Bilingual>(const SettingRow& row)>;
     void set_note(Note note) { note_ = std::move(note); }
+    // Why a row cannot be changed now; empty = it can. Such a row is dimmed, the reason stands in place of its
+    // explanation, and a click does nothing, except that an action row still asks its handler (to show, not to change).
+    using Lock = std::function<std::optional<Bilingual>(const SettingRow& row)>;
+    void set_lock(Lock lock);
     // Called before every event and drawing: rows that show something outside the settings (the window, #536) bring
-    // their choices up to date. The number of rows stays.
-    void set_refresh(std::function<void()> refresh) { refresh_ = std::move(refresh); }
+    // their choices up to date. The number of rows and their order stay.
+    using Refresh = std::function<void(ComfortSettings& values, std::vector<SettingRow>& rows)>;
+    void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
     // The explanation shown for `row`: the program's note, else the row's own.
     [[nodiscard]] Bilingual explanation(std::size_t row) const;
     void set_action_handler(ActionHandler handler) { action_ = std::move(handler); }
-    // The keys the page of the keys (#299) changes while this screen waits under it.
-    [[nodiscard]] const KeyBindings& key_bindings() const noexcept { return values_.keys; }
-    void set_key_bindings(const KeyBindings& keys) {
-        values_.keys = keys;
+    // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
+    void change(const std::function<void(ComfortSettings& values)>& how) {
+        how(values_);
         changed();
     }
 
 private:
     Transition close();
     void changed();
-    // The original's values for everything on the screen; the language and the remembered rule choice stay.
+    // The values after "Defaults": the original's for everything on this page that is no work of the player's.
     [[nodiscard]] ComfortSettings defaults() const;
+    [[nodiscard]] bool at_defaults() const;
+    [[nodiscard]] std::optional<Bilingual> locked(const SettingRow& row) const {
+        return lock_ ? lock_(row) : std::nullopt;
+    }
     void restore_defaults();
+    void tell_defaults();
     [[nodiscard]] std::optional<std::size_t> visible_line(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
     void set_volume(std::size_t row, std::int32_t pointer_x);
     void move_focus(int direction);
     Transition key(const InputEvent& event);
     Transition act(std::size_t row);
+    [[nodiscard]] Transition key_help() const;
 
     std::shared_ptr<const MetalArt> art_;
     ComfortSettings values_;
     SettingsHandler handler_;
-    std::span<const SettingRow> rows_;
+    SettingsList list_;
     std::vector<SettingsLine> lines_;
+    SettingsLayout layout_;
     ListScroller scroller_;
     ButtonRow buttons_;
     std::optional<std::size_t> focus_{};
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
     ActionHandler action_{};
     Note note_{};
-    std::function<void()> refresh_{};
+    Lock lock_{};
+    Refresh refresh_{};
 };
 
 }  // namespace openmoo2::ui

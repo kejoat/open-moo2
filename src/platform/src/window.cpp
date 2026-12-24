@@ -306,6 +306,17 @@ void Window::create_renderer(bool graphics_card) {
     }
 }
 
+void Window::set_vsync(bool on) {
+    if (on == impl_->vsync) {
+        return;
+    }
+    impl_->vsync = on;
+    if (!SDL_SetRenderVSync(impl_->renderer.get(), on ? 1 : 0)) {
+        detail::warn_sdl_error("SDL_SetRenderVSync", on ? "1" : "0");
+    }
+    OPENMOO2_LOG_INFO("platform", "waiting for the screen: {}", on);
+}
+
 // Takes new settings of the old monitor look (#307).
 void Window::set_monitor_look(const MonitorValues& values) {
     if (values == impl_->monitor) {

@@ -1,6 +1,6 @@
 # Own keys (#299)
 
-In the Remake every action the program reaches with a key can get other keys: settings (F10), "Controls",
+In the Remake every action the program reaches with a key can get other keys: settings (F10), page Controls,
 "Change the keys...". Classic keeps the original's keys and has no such page.
 
 ## The page

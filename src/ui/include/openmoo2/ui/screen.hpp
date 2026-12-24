@@ -216,9 +216,16 @@ public:
     // A message box: the map below stands still in the one pass that draws its background anew, with its lines under
     // the nebulae (docs/re/galaxy-map.md "Wormhole lines").
     [[nodiscard]] virtual bool renews_map() const noexcept { return false; }
+    // A page that stands in the place of the menu it was opened from, as the original's settings page does (#540): a
+    // menu right below that gives its place is not drawn while the page is open. A menu over the whole screen (opaque)
+    // is drawn, and leaves its panel out while place_taken().
+    [[nodiscard]] virtual bool takes_menu_place() const noexcept { return false; }
+    [[nodiscard]] virtual bool gives_place() const noexcept { return false; }
+    [[nodiscard]] bool place_taken() const noexcept { return place_taken_; }
     // By the screen stack: what is right above this screen.
     void set_box_above(const Screen* above) {
         covered_ = above != nullptr;
+        place_taken_ = above != nullptr && gives_place() && above->takes_menu_place();
         box_above_ = above != nullptr ? above->live_box() : std::nullopt;
         disabled_ = above != nullptr && (above->disables_map() || above->after_disabling_);
         renewed_ = above != nullptr && above->renews_map();
@@ -318,6 +325,7 @@ protected:
 private:
     std::optional<LiveBox> box_above_{};
     bool covered_ = false;
+    bool place_taken_ = false;
     bool disabled_ = false;
     bool renewed_ = false;
     bool after_disabling_ = false;

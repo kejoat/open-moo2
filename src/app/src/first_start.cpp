@@ -122,8 +122,8 @@ bool first_start_wanted(const Options& o, content::DataState state, bool data_di
         return true;
     }
     // A plain start by a person only: scripted, headless and direct entry runs go their own way.
-    if (run_by_machine(o) || !o.load.empty() || !o.tactical.empty() || o.settings_screen || o.show_help ||
-        o.show_version) {
+    if (run_by_machine(o) || !o.load.empty() || !o.tactical.empty() || o.settings_screen || !o.settings_page.empty() ||
+        o.show_help || o.show_version) {
         return false;
     }
     if ((!o.data_dir.empty() && !o.data_dir_from_config) || data_dir_from_env) {

@@ -29,11 +29,12 @@ The original's settings dialog ([`../re/game-menu.md`](../re/game-menu.md)), pal
 
 | Part | How |
 |---|---|
-| Frame | the dialog's picture with its title, switch column and button wiped (`fill_with_tile`: plain rows or columns next to them are repeated over them), made larger by `stretched`, which repeats a range whose ends fit together without a seam: rows 173..230 (the notches of the side pipes repeat every 58 rows), columns 74..179 |
+| Frame | the dialog's picture with its title, switch column and button wiped (`fill_with_tile`: plain rows or columns next to them are repeated over them), made larger by `stretched`, which repeats a range whose ends fit together without a seam: rows 173..230 (the notches of the side pipes repeat every 58 rows; a lower dialog leaves out whole pieces of 58), columns 74..179 |
 | Title | our lettering (`draw_metal_title`), capitals 9 high, light grey with a shadow, centred, 17 below the top |
 | List field | 22 from the left, 32 below the top; rows 17 apart, the first at 38; labels 52 from the left |
 | Labels | font 2, spacing 1, orange (63,34,0); outline black, at the shade pixels (15,5,0) |
 | Headings | font 3, grey (41,41,44), no switch beside them |
+| Dimmed row | the label at about half its brightness; the explanation says why it cannot be changed |
 | Switch | the 22 x 12 switch in the column, 26 from the left, 3 below the row's top; the column runs on without a switch beside other rows |
 | Choice | its value right-aligned in the label's colours; a click takes the next one |
 | Volume | the ten segments of the original's volume bars, 155 x 12 |
@@ -102,6 +103,6 @@ they need no game data.
 
 ## A new setting
 
-One entry in `make_rows()` (`src/ui/src/settings_screen.cpp`) with group, label and explanation in both languages:
-`switch_row`, `choice_row` or `volume_row`, for a member of `ComfortSettings` or of a struct in it. A table of switches kept
-elsewhere is added with a loop, as `kComfortFlags` and `kMoreOverlayFlags` are. Headings, scrolling, keys, help box and the checks of the tests follow by themselves.
+[`menus.md`](menus.md) "Where a new setting goes": one line in `core/setting_places.hpp`, and a row in `src/ui/src/settings_rows.cpp`
+(`switch_row`, `choice_row`, `volume_row`, `action_row`) unless it is a switch of a shared table such as `kComfortFlags`. Headings, height, scrolling,
+keys, help box and the checks of the tests follow by themselves.

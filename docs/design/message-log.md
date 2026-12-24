@@ -143,8 +143,8 @@ says so.
 
 ## Keys and settings
 
-M and Shift + T are in the F1 list ([`comfort-features.md`](comfort-features.md)). Settings rows (group "Controls"):
-Message log, Run turns, the eight "Running stops: ..." switches, Messages kept in the log, Turns in one run;
+M and Shift + T are in the F1 list ([`comfort-features.md`](comfort-features.md)). Settings rows: page Interface,
+"Messages" (Message log, Messages kept in the log) and page Gameplay, "End of the turn" (Run turns, Turns in one run) and "A run of turns stops at";
 file keys `message_log`, `run_turns`, `stop_*`, `log_keep`, `run_limit` ([`settings.md`](settings.md)).
 
 ## Not done, decided

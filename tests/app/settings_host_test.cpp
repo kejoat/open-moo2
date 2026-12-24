@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The pages of the settings in the program (#540): every setting of the file stands on exactly one page, no value
+// changes its meaning, what cannot be changed is dimmed, Classic has none of the pages.
+#include "openmoo2/app/settings_host.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../platform/made_up_monitors.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/setting_places.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/assets.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// The rows of the program over a made-up monitor.
+struct Pages {
+    test::MadeUpDevice device;
+    platform::DisplayControl control;
+    app::DisplayRows display;
+    app::Session session;
+    app::SettingsHost host;
+
+    Pages() : control(device, start(device), {}, {640, 480}), display(control) {}
+    static platform::StartPlan start(test::MadeUpDevice& device) {
+        const platform::StartPlan plan = platform::plan_start(device.all, {.fullscreen = false});
+        device.place(plan.window, false);
+        return plan;
+    }
+    [[nodiscard]] std::vector<ui::SettingRow> all() const { return app::all_setting_rows(session, host, &display); }
+    [[nodiscard]] ui::SettingRow row(std::string_view key) const {
+        const auto rows = all();
+        const auto at = std::ranges::find(rows, key, &ui::SettingRow::key);
+        INFO(key);
+        REQUIRE(at != rows.end());
+        return *at;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("settings pages: every setting of the file stands on exactly one page or says why not (#540)",
+          "[app][settings]") {
+    const Pages pages;
+    const auto all = pages.all();
+    std::map<std::string_view, std::vector<std::string_view>> shown;
+    for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
+        for (const ui::SettingRow& row : ui::page_rows(page.page, all)) {
+            shown[row.key].push_back(page.name);
+        }
+    }
+    const auto is_page = [](std::string_view section) { return ui::settings_page_named(section).has_value(); };
+    for (const SettingPlace& place : kSettingPlaces) {
+        INFO("'" << place.key << "' in section '" << place.section
+                 << "': give it a row (ui/settings_rows.cpp) or a reason (core/setting_places.hpp)");
+        if (is_page(place.section) && place.no_row.empty()) {
+            CHECK(shown[place.key] == std::vector<std::string_view>{place.section});
+        } else {
+            CHECK(shown[place.key].empty());
+        }
+    }
+    // The other way round: no key of the file is missing in the one table, no row stands outside of it.
+    for (const ConfigKeyInfo& key : config_keys()) {
+        INFO(key.key);
+        CHECK(setting_place(key.key) != kNoSettingPlace);
+    }
+    for (const ui::SettingRow& row : all) {
+        INFO("row '" << row.key << "' has no line in core/setting_places.hpp, or another row has the same key");
+        CHECK(shown[row.key].size() == 1);
+        CHECK(std::ranges::count(all, row.key, &ui::SettingRow::key) == 1);
+    }
+}
+
+TEST_CASE("settings pages: a row writes the line of the file that bears its name (#540)", "[app][settings]") {
+    const Pages pages;
+    const auto line = [](const ComfortSettings& v, std::string_view key) {
+        const std::string text = "\n" + format_comfort_settings(v);
+        const std::size_t at = text.find("\n" + std::string{key} + " = ");
+        return at == std::string::npos ? std::string{} : text.substr(at + 1, text.find('\n', at + 1) - at - 1);
+    };
+    std::size_t checked = 0;
+    for (const ui::SettingRow& row : pages.all()) {
+        const bool own_store = row.key == "start_as" || row.key == "monitor" || row.key == "resolution" || row.standard;
+        // One percent of the old monitor sets the look to "own" too; the five are tested in settings_screen_test.cpp.
+        const bool monitor_part = row.topic == "monitor" && row.kind == ui::SettingKind::volume;
+        if (row.kind == ui::SettingKind::action || own_store || monitor_part) {
+            continue;
+        }
+        INFO(row.key);
+        ComfortSettings v;
+        v.language_chosen = true;
+        const std::string before = line(v, row.key);
+        REQUIRE_FALSE(before.empty());
+        REQUIRE(ui::step_setting(v, row, row.kind == ui::SettingKind::volume ? -1 : 0));
+        CHECK(line(v, row.key) != before);
+        ++checked;
+    }
+    CHECK(checked >= 90);
+}
+
+TEST_CASE("settings pages: the rules of the next game, and those of a running one only to read (#540)",
+          "[app][settings][rules]") {
+    Pages pages;
+    CHECK(pages.row("last_rules_remake").value(Language::english) == "Recommended");
+    CHECK_FALSE(app::setting_lock(pages.session, pages.row("last_rules_remake")));
+    pages.session.last_rules_remake = std::vector<std::string>{};
+    CHECK(pages.row("last_rules_remake").value(Language::german) == "Keine");
+    CHECK(pages.row("open:changes").value(Language::german).starts_with("0 von "));
+    // In a game its own rules count, whatever is remembered for the next one.
+    pages.session.in_game = true;
+    pages.session.sidecar = save::Sidecar{};
+    pages.session.sidecar->mode = save::SidecarMode::modern;
+    pages.session.sidecar->options =
+        sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+    CHECK(pages.row("last_rules_remake").value(Language::english) == "Recommended");
+    CHECK(pages.row("last_rules_remake").label.en == "Rules of this game");
+    for (const std::string_view key : {"last_rules_remake", "open:fixes", "open:changes"}) {
+        CHECK(app::setting_lock(pages.session, pages.row(key)));
+    }
+    CHECK_FALSE(app::setting_lock(pages.session, pages.row("open:replay")));
+    CHECK_FALSE(app::setting_lock(pages.session, pages.row("battle_grid")));
+    pages.session.in_game = false;
+    CHECK(app::setting_lock(pages.session, pages.row("open:replay")));
+    pages.session.turn = std::make_shared<app::TurnRecord>();
+    CHECK(app::setting_lock(pages.session, pages.row("battle_grid")));
+    CHECK_FALSE(app::setting_lock(pages.session, pages.row("battle_numbers")));
+}
+
+TEST_CASE("settings pages: waiting for the screen and the pointer belong to the program (#540)", "[app][settings]") {
+    Pages pages;
+    bool waits = false;
+    bool original = true;
+    pages.host.vsync = {.get = [&] { return waits; }, .set = [&](bool on) { waits = on; }};
+    pages.host.original_pointer = {.get = [&] { return original; }, .set = [&](bool on) { original = on; }};
+    ComfortSettings v;
+    const ui::SettingRow vsync = pages.row("vsync");
+    const ui::SettingRow pointer = pages.row("pointer");
+    CHECK(ui::setting_choice_label(v, pointer).en == "The original's");
+    CHECK(ui::step_setting(v, vsync, 0));
+    CHECK(waits);
+    CHECK(ui::step_setting(v, pointer, 0));
+    CHECK_FALSE(original);
+    CHECK(v == ComfortSettings{});
+    CHECK(vsync.standard == 1);
+    CHECK(pointer.standard == 0);
+}
+
+TEST_CASE("settings pages: Classic has none, its game menu keeps the original's page (#540)", "[app][settings]") {
+    Pages pages;
+    app::GameMenuHost menu;
+    app::install_settings_pages(pages.session, pages.host, menu, true);
+    CHECK_FALSE(pages.session.settings_page);
+    CHECK_FALSE(menu.remake_settings);
+    app::install_settings_pages(pages.session, pages.host, menu, false);
+    REQUIRE(pages.session.settings_page);
+    CHECK(menu.remake_settings);
+    // Without game data nothing opens, and nothing breaks.
+    CHECK(pages.session.settings_page(ui::SettingsPage::sound).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("settings pages: every page opens by its name and closes back, texts fit (needs MOO2_LBX_DIR)",
+          "[app][ui][native][settings][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Pages pages;
+    pages.session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    pages.session.assets = std::make_unique<ui::Assets>(*pages.session.files);
+    pages.host.display = &pages.control;
+    app::GameMenuHost menu;
+    app::install_settings_pages(pages.session, pages.host, menu, false);
+    for (const Language language : {Language::english, Language::german}) {
+        pages.session.language = language;
+        for (const bool in_game : {false, true}) {
+            pages.session.in_game = in_game;
+            for (const ui::SettingsPageInfo& info : ui::kSettingsPages) {
+                INFO(info.name);
+                ui::Transition open = pages.session.settings_page(info.page);
+                REQUIRE(open.kind == ui::Transition::Kind::push);
+                auto* page = dynamic_cast<ui::SettingsScreen*>(open.next.get());
+                REQUIRE(page != nullptr);
+                CHECK(page->title().en == info.title.en);
+                ui::Surface surface;
+                surface.set_palette(page->art()->palette);
+                page->draw(surface);
+                const ui::NativePainter painter(surface, page->art()->palette, page->art()->fonts.get());
+                const ui::TextLook body{.font = 2, .outline = 4, .hspace = 1};
+                const ui::TextLook heading{.font = 3, .outline = 4};
+                const render::Rect line = page->layout().line(0);
+                const std::int32_t room = line.x + line.w - page->layout().panel().at.x - ui::kMetalLabelX - 8;
+                for (std::size_t i = 0; i < page->rows().size(); ++i) {
+                    const ui::SettingRow& row = page->rows()[i];
+                    INFO(row.key);
+                    CHECK(painter.wrap(body, page->explanation(i).in(language), 318).size() <= 3);
+                    CHECK(painter.width(heading, row.heading.in(language)) <= room);
+                    if (row.value) {
+                        CHECK(painter.width(body, row.label.in(language)) + 10 +
+                                  painter.width(body, row.value(language)) <=
+                              room);
+                    }
+                    for (const ui::SettingChoice& choice : row.choices) {
+                        CHECK(painter.width(body, row.label.in(language)) + 10 +
+                                  painter.width(body, choice.label.in(language)) <=
+                              room);
+                    }
+                }
+                ui::InputEvent escape;
+                escape.key = ui::Key::escape;
+                CHECK(page->handle(escape).kind == ui::Transition::Kind::pop);
+            }
+        }
+    }
+}

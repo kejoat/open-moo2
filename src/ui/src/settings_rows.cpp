@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/settings_rows.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/setting_places.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr int kVolumeStep = 10;
+
+// The values a setting with named choices steps through.
+constexpr std::array<SettingChoice, 4> kFadeChoices{
+    {{0, {"Off", "Aus"}}, {50, {"Slow", "Langsam"}}, {100, {"Normal", "Normal"}}, {200, {"Fast", "Schnell"}}}};
+constexpr std::array<SettingChoice, 4> kAnimationChoices{{{50, {"Slow", "Langsam"}},
+                                                          {100, {"Normal", "Normal"}},
+                                                          {150, {"Fast", "Schnell"}},
+                                                          {200, {"Faster", "Sehr schnell"}}}};
+constexpr std::array<SettingChoice, kAutosaveSlotsMax> kSlotChoices{{{1, {"1", "1"}},
+                                                                     {2, {"2", "2"}},
+                                                                     {3, {"3", "3"}},
+                                                                     {4, {"4", "4"}},
+                                                                     {5, {"5", "5"}},
+                                                                     {6, {"6", "6"}},
+                                                                     {7, {"7", "7"}},
+                                                                     {8, {"8", "8"}},
+                                                                     {9, {"9", "9"}},
+                                                                     {10, {"10", "10"}}}};
+static_assert(kSlotChoices.front().value == kAutosaveSlotsMin && kSlotChoices.back().value == kAutosaveSlotsMax);
+constexpr std::array<SettingChoice, 5> kLogKeepChoices{{{100, {"100", "100"}},
+                                                        {200, {"200", "200"}},
+                                                        {500, {"500", "500"}},
+                                                        {1000, {"1000", "1000"}},
+                                                        {2000, {"2000", "2000"}}}};
+constexpr std::array<SettingChoice, 5> kRunLimitChoices{
+    {{5, {"5", "5"}}, {10, {"10", "10"}}, {20, {"20", "20"}}, {50, {"50", "50"}}, {100, {"100", "100"}}}};
+constexpr std::array<SettingChoice, 3> kWidescreenChoices{{{static_cast<int>(Widescreen::off), {"Off", "Aus"}},
+                                                           {static_cast<int>(Widescreen::crisp), {"Crisp", "Scharf"}},
+                                                           {static_cast<int>(Widescreen::fill), {"Fill", "Füllend"}}}};
+constexpr std::array<SettingChoice, 2> kLanguageChoices{{{0, {"English", "English"}}, {1, {"Deutsch", "Deutsch"}}}};
+
+constexpr std::array<SettingChoice, 4> kMonitorChoices{{{static_cast<int>(MonitorPreset::off), {"Off", "Aus"}},
+                                                        {static_cast<int>(MonitorPreset::light), {"Light", "Leicht"}},
+                                                        {static_cast<int>(MonitorPreset::strong), {"Strong", "Stark"}},
+                                                        {static_cast<int>(MonitorPreset::own), {"Own", "Eigenes"}}}};
+
+// The look of an old monitor (#307): the preset and its single values (changing one makes it the player's own).
+void add_monitor_rows(std::vector<SettingRow>& rows) {
+    rows.push_back(
+        {"monitor_look",
+         SettingKind::choice,
+         {"Look", "Aussehen"},
+         {"The picture as on an old monitor. Only what you see changes. It needs a graphics card.",
+          "Das Bild wie auf einem alten Röhrenmonitor. Nur die Anzeige ändert sich. Braucht eine Grafikkarte."},
+         [](const ComfortSettings& v) { return static_cast<int>(v.monitor.preset); },
+         [](ComfortSettings& v, int preset) {
+             v.monitor.preset = static_cast<MonitorPreset>(std::clamp(preset, 0, static_cast<int>(MonitorPreset::own)));
+         },
+         kMonitorChoices,
+         "monitor",
+         {},
+         [](ComfortSettings& v) { v.monitor = {}; }});
+    const auto part = [&](std::string_view key, Bilingual label, Bilingual help, int MonitorValues::* member) {
+        rows.push_back({key,
+                        SettingKind::volume,
+                        label,
+                        help,
+                        [member](const ComfortSettings& v) { return v.monitor.values().*member; },
+                        [member](ComfortSettings& v, int percent) {
+                            v.monitor.set(member, std::clamp(percent, kVolumeMin, kVolumeMax));
+                        },
+                        {},
+                        "monitor",
+                        {},
+                        std::function<void(ComfortSettings&)>{}});  // the row "Look" sets all of them back
+    };
+    part("monitor_scanlines", {"Scanlines", "Bildzeilen"},
+         {"Dark gaps between the lines. They need a window at least twice as large as 640 x 480.",
+          "Dunkle Lücken zwischen den Zeilen. Dafür muss das Fenster mindestens doppelt so groß wie 640 x 480 sein."},
+         &MonitorValues::scanlines);
+    part("monitor_stripes", {"Colour stripes", "Farbstreifen"},
+         {"The fine red, green and blue stripes of the screen. They need a window three times as large.",
+          "Die feinen roten, grünen und blauen Streifen der Bildröhre. Dafür braucht es dreifache Fenstergröße."},
+         &MonitorValues::stripes);
+    part("monitor_glow", {"Glow", "Leuchten"},
+         {"Bright parts of the picture bleed into what is around them.",
+          "Helle Stellen des Bildes strahlen in ihre Umgebung aus."},
+         &MonitorValues::glow);
+    part("monitor_corners", {"Dark corners", "Dunkle Ecken"},
+         {"The picture gets darker towards its edges and corners.",
+          "Zu den Rändern und Ecken hin wird das Bild dunkler."},
+         &MonitorValues::corners);
+    part("monitor_curve", {"Curve", "Wölbung"},
+         {"The picture bulges like the glass of a tube. The mouse follows what you see.",
+          "Das Bild wölbt sich wie das Glas einer Bildröhre. Die Maus folgt dem, was du siehst."},
+         &MonitorValues::curve);
+}
+
+// The kinds of colour blindness (#463); the player's own mix of switches is shown, but not offered.
+constexpr std::array<SettingChoice, kColourSights.size() - 1> kSightChoices = [] {
+    std::array<SettingChoice, kColourSights.size() - 1> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = {static_cast<int>(kColourSights[i].sight), {kColourSights[i].english, kColourSights[i].german}};
+    }
+    return out;
+}();
+
+// The accessibility rows: the one choice for colour blindness, then the single switches.
+void add_access_rows(std::vector<SettingRow>& rows) {
+    const ColourSightChoice& own = colour_sight_choice(ColourSight::own);
+    rows.push_back({"access_colour_sight",
+                    SettingKind::choice,
+                    {kColourSightEnglish, kColourSightGerman},
+                    {kColourSightHelpEnglish, kColourSightHelpGerman},
+                    [](const ComfortSettings& v) { return static_cast<int>(v.access.sight); },
+                    [](ComfortSettings& v, int sight) {
+                        choose_colour_sight(v.access, static_cast<ColourSight>(
+                                                          std::clamp(sight, 0, static_cast<int>(ColourSight::none))));
+                    },
+                    kSightChoices,
+                    {},
+                    Bilingual{own.english, own.german}});
+    for (const AccessFlag& f : kAccessFlags) {
+        rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german},
+                                  &ComfortSettings::access, f.member));
+        rows.back().set = [member = f.member](ComfortSettings& v, int on) {
+            v.access.*member = on != 0;
+            fit_colour_sight(v.access);
+        };
+    }
+}
+
+// The switches of the original's own settings page (docs/re/game-menu.md), which the Remake has on its pages.
+struct OwnTexts {
+    std::string_view key;
+    Bilingual label;
+    Bilingual help;
+};
+constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
+    // clang-format off: a row is a label and its explanation
+    {"game_animations", {"Animated scenes", "Bewegte Szenen"},
+        {"The game menu slides in; landings, audiences, the council and the news move. Off = still pictures.",
+         "Das Spielmenü gleitet herein; Landungen, Audienzen, Rat und Nachrichten bewegen sich. Aus = Standbilder."}},
+    {"game_expanding_help", {"Boxes grow when they open", "Fenster öffnen sich wachsend"},
+        {"The box of a star and the fleet box grow out of the place you clicked.",
+         "Das Fenster eines Sterns und das einer Flotte wachsen aus der angeklickten Stelle heraus."}},
+    {"ship_initiative", {"Ship initiative", "Schiffsinitiative"},
+        {"Tactical battles: the ships of both sides act in one turn, those with the highest initiative first.",
+         "Taktische Kämpfe: Die Schiffe beider Seiten handeln in einer Runde, die mit der höchsten Initiative zuerst."}},
+    {"game_auto_save", {"Save every fourth turn", "Jeden vierten Spielzug speichern"},
+        {"Before the end of every fourth turn the game is saved to slot 10.",
+         "Vor dem Ende jedes vierten Spielzugs wird auf Platz 10 gespeichert."}},
+    {"game_turn_wait", {"Wait after every turn", "Nach jedem Spielzug warten"},
+        {"Off = turns in which nothing happens follow each other by themselves.",
+         "Aus = Spielzüge, in denen nichts geschieht, folgen von selbst aufeinander."}},
+    {"game_drop_endless_items", {"Endless items leave the build list", "Endlose Posten räumen die Bauliste"},
+        {"What never gets finished leaves a build list as soon as something else is added to it.",
+         "Was nie fertig wird, verschwindet aus einer Bauliste, sobald etwas anderes hinzukommt."}},
+    {"game_auto_select_ships", {"A fleet opens with its ships chosen", "Flotte öffnet mit gewählten Schiffen"},
+        {"All ships of a fleet are chosen when its box opens, so a click on a star sends them.",
+         "Beim Öffnen einer Flotte sind alle Schiffe gewählt; ein Klick auf einen Stern schickt sie los."}},
+    {"game_auto_select_colony", {"A click on a star opens the colony", "Klick auf Stern öffnet Kolonie"},
+        {"A click on a star with a colony of yours opens the colony at once, without the star's box.",
+         "Ein Klick auf einen Stern mit eigener Kolonie öffnet sie sofort, ohne das Fenster des Sterns."}},
+    {"game_relocation_lines", {"Lines of new ships", "Linien neuer Schiffe"},
+        {"Lines from the stars that send their new ships elsewhere.",
+         "Linien von den Sternen, die ihre neuen Schiffe woandershin schicken."}},
+    {"game_turn_summary", {"Turn summary", "Übersicht nach dem Spielzug"},
+        {"After the end of a turn its reports open.",
+         "Nach dem Ende eines Spielzugs öffnen sich seine Berichte."}},
+    {"game_serious_reports", {"Summary for serious messages only", "Übersicht nur bei Wichtigem"},
+        {"The turn summary opens for serious messages only.",
+         "Die Übersicht öffnet sich nur bei wichtigen Meldungen."}},
+    {"game_event_news", {"Events as news", "Ereignisse als Nachrichten"},
+        {"Random events come as news from the studio. Off = only a text box.",
+         "Zufallsereignisse kommen als Nachrichten aus dem Studio. Aus = nur ein Textfenster."}},
+    // clang-format on
+}};
+
+// The switches of a battle's own options panel; the battle shows and changes the same values.
+constexpr std::array<OwnTexts, kBattleSwitchFields.size()> kBattleSwitchTexts{{
+    // clang-format off
+    {"battle_fast", {"Fast animations", "Schnelle Animationen"},
+        {"Tactical battles run faster. Like the two lines beside it, this can change how a battle goes.",
+         "Taktische Kämpfe laufen schneller. Wie die Zeilen daneben kann das den Kampf verändern."}},
+    {"battle_moves", {"Where a ship can move", "Wohin ein Schiff kann"},
+        {"Shows the places the ship whose turn it is can reach.",
+         "Zeigt die Felder, die das Schiff am Zug erreichen kann."}},
+    {"battle_missile_warning", {"Stop before a missile hits", "Halt vor einem Raketentreffer"},
+        {"A ship stops before a missile hits it. This also counts in battles fought with AUTO.",
+         "Ein Schiff hält an, bevor eine Rakete trifft. Das gilt auch in Kämpfen mit AUTO."}},
+    {"battle_shields", {"Shield sides", "Schildseiten"},
+        {"Shows how strong the shields of the ships are at each side.",
+         "Zeigt, wie stark die Schilde der Schiffe an jeder Seite sind."}},
+    {"battle_grid", {"Grid", "Gitter"},
+        {"Shows the grid of the battlefield.", "Zeigt das Gitter des Kampffelds."}},
+    // clang-format on
+}};
+
+// The original's own switches: those of its settings page, then those of a battle.
+void add_original_rows(std::vector<SettingRow>& rows) {
+    for (const OwnTexts& t : kGameOptionTexts) {
+        const auto field = std::ranges::find(kGameOptionFields, t.key, &GameOptionField::key);
+        rows.push_back(switch_row(t.key, t.label, t.help, &ComfortSettings::game, field->field));
+    }
+    for (const OwnTexts& t : kBattleSwitchTexts) {
+        const auto field = std::ranges::find(kBattleSwitchFields, t.key, &BattleSwitchField::key);
+        rows.push_back({t.key,
+                        SettingKind::on_off,
+                        t.label,
+                        t.help,
+                        [m = field->field](const ComfortSettings& v) { return v.game.battle.*m ? 1 : 0; },
+                        [m = field->field](ComfortSettings& v, int on) { v.game.battle.*m = on != 0; },
+                        {},
+                        "battle-switch"});
+    }
+}
+
+// Every row; the pages sort them.
+std::vector<SettingRow> make_rows() {
+    constexpr auto kOverlays = &ComfortSettings::overlays;
+    const std::function<void(ComfortSettings&)> stays{};  // "Defaults" leaves these alone
+    std::vector<SettingRow> rows;
+    // clang-format off: a row is a label and its explanation
+    rows.push_back(volume_row("music_volume", {"Music", "Musik"},
+        {"How loud the music is. No segment lit = no music.",
+         "Lautstärke der Musik. Kein Feld leuchtet = keine Musik."}, &ComfortSettings::music_volume));
+    rows.push_back(volume_row("effects_volume", {"Sound effects and films", "Effekte und Filme"},
+        {"How loud clicks, weapons, other effects and the films are.",
+         "Lautstärke von Klicks, Waffen, anderen Effekten und den Filmen."}, &ComfortSettings::effects_volume));
+
+    rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
+        {"A wider galaxy map, stars beside the other screens. Crisp = whole pixels only, Fill = no strips at the edges, Off = 4:3.",
+         "Breitere Sternenkarte, Sterne neben den anderen Bildschirmen. Scharf = nur ganze Pixel, Füllend = keine Streifen am Rand, Aus = 4:3."},
+        [](const ComfortSettings& v) { return static_cast<int>(v.widescreen); },
+        [](ComfortSettings& v, int mode) {
+            v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, static_cast<int>(Widescreen::fill)));
+        },
+        kWidescreenChoices});
+    rows.push_back(choice_row("fade_speed", {"Screen fades", "Überblendungen"},
+        {"How fast one screen fades out and the next one fades in. Normal = as in the original.",
+         "Wie schnell ein Bildschirm aus- und der nächste eingeblendet wird. Normal = wie im Original."},
+        kFadeChoices, &ComfortSettings::fade_speed));
+    rows.push_back(choice_row("animation_speed", {"Animations", "Animationen"},
+        {"The pace of everything that moves or blinks on the screens. Normal = as in the original. Films keep their "
+         "own pace.",
+         "Das Tempo von allem, was sich bewegt oder blinkt. Normal = wie im Original. Filme behalten ihr eigenes "
+         "Tempo."},
+        kAnimationChoices, &ComfortSettings::animation_speed));
+    rows.push_back(switch_row("video_letterbox", {"Enlarge the films", "Filme vergrößern"},
+        {"The intro and the endings are as large as the window allows. Off = the size of the original.",
+         "Intro und Endfilme sind so groß, wie das Fenster es zulässt. Aus = Größe wie im Original."},
+        &ComfortSettings::video_letterbox));
+    rows.push_back(switch_row("skip_intro", {"Skip the intro", "Intro überspringen"},
+        {"The game starts with the main menu, without the films before it.",
+         "Das Spiel beginnt mit dem Hauptmenü, ohne die Filme davor."}, &ComfortSettings::skip_intro));
+
+    add_monitor_rows(rows);
+    add_access_rows(rows);
+    add_original_rows(rows);
+
+    rows.push_back(switch_row("overlay_scan_range", {"Scanner range", "Scanreichweite"},
+        {"Galaxy map: a ring shows how far your colonies can detect ships.",
+         "Sternenkarte: Ein Ring zeigt, wie weit deine Kolonien Schiffe entdecken."},
+        kOverlays, &OverlaySettings::scan_range));
+    rows.push_back(switch_row("overlay_colony_badges", {"Colonies per star", "Kolonien je Stern"},
+        {"Galaxy map: the number of your colonies and outposts beside every own star.",
+         "Sternenkarte: die Zahl deiner Kolonien und Außenposten neben jedem eigenen Stern."},
+        kOverlays, &OverlaySettings::colony_badges));
+    rows.push_back(switch_row("overlay_fleet_ships", {"Ships per fleet", "Schiffe je Flotte"},
+        {"Galaxy map: the number of ships beside every own fleet.",
+         "Sternenkarte: die Zahl der Schiffe neben jeder eigenen Flotte."},
+        kOverlays, &OverlaySettings::fleet_ships));
+    rows.push_back(switch_row("overlay_arrivals", {"Arrival of fleets", "Ankunft der Flotten"},
+        {"Galaxy map: the turns until your next fleet arrives, at the star it flies to.",
+         "Sternenkarte: die Spielzüge bis zur Ankunft deiner nächsten Flotte, am Zielstern."},
+        kOverlays, &OverlaySettings::arrivals));
+    rows.push_back(switch_row("overlay_list_growth", {"Colonies: growth", "Kolonien: Wachstum"},
+        {"Colony list: population, its limit and its growth below the name of every colony.",
+         "Kolonieliste: Bevölkerung, Grenze und Wachstum unter dem Namen jeder Kolonie."},
+        kOverlays, &OverlaySettings::list_growth));
+    for (const OverlayFlag& f : kMoreOverlayFlags) {
+        rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german}, kOverlays, f.member));
+    }
+    for (const ComfortFlag& f : kComfortFlags) {
+        rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german},
+                                  &ComfortSettings::comforts, f.member));
+    }
+
+    rows.push_back({"log_keep", SettingKind::choice, {"Messages kept in the log", "Meldungen im Protokoll"},
+        {"How many messages the message log keeps; the oldest are dropped.",
+         "So viele Meldungen behält das Protokoll; die ältesten fallen weg."},
+        [](const ComfortSettings& v) { return v.comforts.log_keep; },
+        [](ComfortSettings& v, int keep) { v.comforts.log_keep = std::clamp(keep, kLogKeepMin, kLogKeepMax); },
+        kLogKeepChoices});
+    rows.push_back({"run_limit", SettingKind::choice, {"Turns in one run", "Spielzüge je Durchlauf"},
+        {"The most turns that run on after one another when you run turns.",
+         "Die meisten Spielzüge, die beim Durchlauf nacheinander enden."},
+        [](const ComfortSettings& v) { return v.comforts.run_limit; },
+        [](ComfortSettings& v, int turns) { v.comforts.run_limit = std::clamp(turns, kRunLimitMin, kRunLimitMax); },
+        kRunLimitChoices});
+    rows.push_back(action_row("open:keys", {"Change the keys...", "Tasten ändern..."},
+        {"Every action and its keys; click a key and press the new one.",
+         "Jede Aktion mit ihren Tasten: eine Taste anklicken und die neue drücken."}));
+    rows.back().reset = [](ComfortSettings& v) { v.keys = {}; };
+
+    rows.push_back(switch_row("auto_save_every_turn", {"Save every turn", "Jeden Spielzug speichern"},
+        {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",
+         "Vor dem Ende jedes Spielzugs wird in einen eigenen Platz gespeichert, zusätzlich zum automatischen "
+         "Spielstand des Originals."},
+        &ComfortSettings::auto_save_every_turn));
+    rows.push_back({"autosave_slots", SettingKind::choice, {"Auto-save files to keep", "Anzahl automatischer Spielstände"},
+        {"How many turns \"Save every turn\" keeps; the oldest file is replaced.",
+         "So viele Spielzüge hält \"Jeden Spielzug speichern\" zurück; der älteste Stand wird ersetzt."},
+        [](const ComfortSettings& v) { return v.comforts.autosave_slots; },
+        [](ComfortSettings& v, int slots) {
+            v.comforts.autosave_slots = std::clamp(slots, kAutosaveSlotsMin, kAutosaveSlotsMax);
+        },
+        kSlotChoices});
+    rows.push_back(action_row("open:replay", {"Watch the game again...", "Spiel ansehen..."},
+        {"Plays this game again from its first recorded turn, only to watch. Also the key V on the map.",
+         "Spielt dieses Spiel ab dem ersten aufgezeichneten Zug noch einmal, nur zum Zusehen. Auch Taste V."}));
+    rows.push_back({"language", SettingKind::choice, {"Language", "Sprache"},
+        {"The language of the screens OpenMOO2 adds. The texts of the game come from your game data.",
+         "Die Sprache der Fenster, die OpenMOO2 hinzufügt. Die Texte des Spiels kommen aus deinen Spieldaten."},
+        [](const ComfortSettings& v) { return v.language == Language::german ? 1 : 0; },
+        [](ComfortSettings& v, int german) { v.language = german != 0 ? Language::german : Language::english; },
+        kLanguageChoices});
+    rows.back().reset = stays;
+    rows.push_back(action_row("open:import", {"Other copy of the game...", "Andere Kopie des Spiels..."},
+        {"Imports another copy of your game. The running game is saved first; the program restarts afterwards.",
+         "Liest eine andere Kopie deines Spiels ein. Das laufende Spiel wird vorher gespeichert, danach startet das "
+         "Programm neu."}));
+    // clang-format on
+    return rows;
+}
+
+}  // namespace
+
+// A row for an on/off flag, a volume, or a choice among values.
+SettingRow switch_row(std::string_view key, Bilingual label, Bilingual help, bool ComfortSettings::* flag) {
+    return {key,
+            SettingKind::on_off,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*flag ? 1 : 0; },
+            [=](ComfortSettings& v, int on) { v.*flag = on != 0; }};
+}
+
+SettingRow volume_row(std::string_view key, Bilingual label, Bilingual help, int ComfortSettings::* percent) {
+    return {key,
+            SettingKind::volume,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*percent; },
+            [=](ComfortSettings& v, int value) { v.*percent = std::clamp(value, kVolumeMin, kVolumeMax); }};
+}
+
+SettingRow choice_row(std::string_view key, Bilingual label, Bilingual help, std::span<const SettingChoice> choices,
+                      int ComfortSettings::* value) {
+    return {key,
+            SettingKind::choice,
+            label,
+            help,
+            [=](const ComfortSettings& v) { return v.*value; },
+            [=](ComfortSettings& v, int wanted) { v.*value = wanted; },
+            choices};
+}
+
+// A row that opens a window: it has no value of its own.
+SettingRow action_row(std::string_view key, Bilingual label, Bilingual help) {
+    return {
+        key, SettingKind::action, label, help, [](const ComfortSettings&) { return 0; }, [](ComfortSettings&, int) {}};
+}
+
+std::string_view setting_action(const SettingRow& row) noexcept {
+    return is_window_row(row.key) ? row.key.substr(kWindowRow.size()) : row.key;
+}
+
+const std::vector<SettingRow>& settings_rows() {
+    static const std::vector<SettingRow> rows = make_rows();
+    return rows;
+}
+
+// Changes the row's value by one step: direction -1, 1, or 0 for the click (toggle, or round the choices).
+bool step_setting(ComfortSettings& values, const SettingRow& row, int direction) {
+    const int now = row.get(values);
+    int next = now;
+    switch (row.kind) {
+        case SettingKind::action:
+            break;  // nothing to step: the screen acts on a click
+        case SettingKind::on_off:
+            next = direction == 0 ? 1 - now : (direction > 0 ? 1 : 0);
+            break;
+        case SettingKind::volume:
+            if (direction > 0) {
+                next = (now / kVolumeStep + 1) * kVolumeStep;
+            } else if (direction < 0) {
+                next = ((now + kVolumeStep - 1) / kVolumeStep - 1) * kVolumeStep;
+            }
+            next = std::clamp(next, kVolumeMin, kVolumeMax);
+            break;
+        case SettingKind::choice: {
+            // The choices are listed in rising order.
+            const auto above = std::find_if(row.choices.begin(), row.choices.end(),
+                                            [&](const SettingChoice& c) { return c.value > now; });
+            if (direction >= 0) {
+                if (above != row.choices.end()) {
+                    next = above->value;
+                } else if (direction == 0 && !row.choices.empty()) {
+                    next = row.choices.front().value;
+                }
+            } else {
+                for (const SettingChoice& c : row.choices) {
+                    if (c.value < now) {
+                        next = c.value;
+                    }
+                }
+            }
+            break;
+        }
+    }
+    if (next == now) {
+        return false;
+    }
+    row.set(values, next);
+    OPENMOO2_LOG_DEBUG("ui", "settings: '{}' changed from {} to {}", row.label.en, now, next);
+    return true;
+}
+
+// The label of the choice nearest to the current value, or the row's label for any other value.
+Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row) {
+    const int now = row.get(values);
+    const auto best =
+        std::min_element(row.choices.begin(), row.choices.end(), [&](const SettingChoice& a, const SettingChoice& b) {
+            return std::abs(a.value - now) < std::abs(b.value - now);
+        });
+    if (best != row.choices.end() && best->value != now && row.other) {
+        return *row.other;
+    }
+    return best == row.choices.end() ? Bilingual{} : best->label;
+}
+
+}  // namespace openmoo2::ui

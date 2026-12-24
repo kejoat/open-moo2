@@ -40,7 +40,7 @@ constexpr std::int32_t kButtonY = 448;
 // The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help, galaxy;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy, take, reading;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -57,7 +57,9 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "Corrections of mistakes in the original's rules. The numbers: switched on / available.",
                          "Changes and additions that were never part of the original. The numbers: switched on / "
                          "available.",
-                         "Galaxy"};
+                         "Galaxy",
+                         "Accept",
+                         "A running game keeps its rules."};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -73,7 +75,9 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Weiter",
                         "Korrekturen von Fehlern in den Regeln des Originals. Die Zahlen: eingeschaltet / verfügbar.",
                         "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar.",
-                        "Galaxie"};
+                        "Galaxie",
+                        "Annehmen",
+                        "Ein laufendes Spiel behält seine Regeln."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
@@ -194,6 +198,11 @@ std::size_t rules_group(std::string_view id) noexcept {
     return kGroups.size() - 1;
 }
 
+Bilingual rules_preset_title(sim::RulePreset preset) noexcept {
+    const auto at = std::ranges::find(kPresets, preset, &PresetTexts::preset);
+    return at == kPresets.end() ? Bilingual{} : at->label;
+}
+
 Bilingual rules_group_title(std::size_t group) noexcept {
     return group < kGroups.size() ? kGroups[group].title : Bilingual{};
 }
@@ -270,7 +279,9 @@ void RulesScreen::canvas_changed() {
     const std::int32_t rows = canvas_height();
     scroller_.set_place(rules_scroll_rect(rows), rules_lines_visible(rows));
     buttons_.move(0, rules_button_rect(0, rows));
-    buttons_.move(1, rules_button_rect(1, rows));
+    if (buttons_.count() > 1) {
+        buttons_.move(1, rules_button_rect(1, rows));
+    }
     if (galaxy_offered_) {
         buttons_.move(2, rules_galaxy_rect(rows));
     }
@@ -345,8 +356,20 @@ std::optional<RulesPage> RulesScreen::page_at(render::Point p) const noexcept {
     return std::nullopt;
 }
 
+void RulesScreen::set_use(RulesUse use) {
+    use_ = use;
+    if (use == RulesUse::reading) {
+        galaxy_offered_ = false;
+        buttons_ = ButtonRow({rules_button_rect(0, canvas_height())});
+    }
+}
+
 // Applies a preset; Custom is only a state.
 void RulesScreen::set_preset(sim::RulePreset preset) {
+    if (use_ == RulesUse::reading) {
+        state_.note = std::string{texts_of(language_).reading};
+        return;
+    }
     if (preset == sim::RulePreset::custom) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset Custom cannot be picked");
         return;
@@ -363,6 +386,10 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
 
 // Switches one option; the steps of a galaxy setting exclude each other.
 void RulesScreen::toggle(const sim::RuleOptionDef& def) {
+    if (use_ == RulesUse::reading) {
+        state_.note = std::string{texts_of(language_).reading};
+        return;
+    }
     if (!sim::selectable_in(def, state_.mode)) {
         state_.note = std::string{texts_of(language_).not_selectable};
         OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} cannot be selected", def.id);
@@ -386,6 +413,9 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
 }
 
 Transition RulesScreen::accept() const {
+    if (use_ == RulesUse::reading) {
+        return Transition::pop();
+    }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: accepted with {} options", state_.enabled.size());
     return accept_ ? accept_(state_.enabled) : Transition::stay();
 }
@@ -707,7 +737,8 @@ void RulesScreen::draw(Surface& s) {
         draw_console_slot(painter, canvas_height() - kScreenSize.h);
     }
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
-        const std::string_view label = i == 0 ? tx.back : (i == 1 ? tx.accept : tx.galaxy);
+        const std::string_view label =
+            i == 0 ? tx.back : (i > 1 ? tx.galaxy : (use_ == RulesUse::settings ? tx.take : tx.accept));
         draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, true);
     }
 }

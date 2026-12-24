@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/app/settings_host.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <format>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/setting_places.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/key_page_screen.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::array<ui::SettingChoice, 2> kPointers{
+    {{0, {"The system's", "Des Systems"}}, {1, {"The original's", "Des Originals"}}}};
+constexpr std::string_view kProgramTopic = "program";
+constexpr std::string_view kRulesKey = "last_rules_remake";
+constexpr std::string_view kFixesKey = "open:fixes";
+constexpr std::string_view kChangesKey = "open:changes";
+constexpr std::string_view kReplayKey = "open:replay";
+constexpr std::string_view kBattleTopic = "battle-switch";  // ui/settings_rows.cpp
+
+// The rules the page shows: those of the running game, else what the next new game starts with.
+struct ShownRules {
+    sim::RuleMode mode = sim::RuleMode::remake;
+    std::vector<std::string> on{};
+};
+
+ShownRules shown_rules(const Session& session) {
+    ShownRules out;
+    if (session.in_game) {
+        const auto active = active_rule_options(session);
+        out.on.assign(active.begin(), active.end());
+        if (session.game_mode == save::SidecarMode::classic) {
+            out.mode = sim::RuleMode::classic;
+        }
+    } else {
+        out.on = remembered_rules(session, out.mode);
+    }
+    std::ranges::sort(out.on);
+    return out;
+}
+
+std::string preset_word(const ShownRules& rules, Language language) {
+    const sim::RulePreset preset = sim::detect_preset(sim::rule_option_registry(), rules.mode, rules.on);
+    return std::string{ui::rules_preset_title(preset).in(language)};
+}
+
+// "3 of 31": switched on and available.
+std::string count_words(const ShownRules& rules, sim::RuleOptionKind kind, Language language) {
+    std::size_t on = 0;
+    std::size_t all = 0;
+    for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
+        if (def.kind == kind && sim::selectable_in(def, rules.mode)) {
+            ++all;
+            on += std::ranges::binary_search(rules.on, def.id) ? 1U : 0U;
+        }
+    }
+    return language == Language::german ? std::format("{} von {}", on, all) : std::format("{} of {}", on, all);
+}
+
+void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
+    const bool running = session.in_game;
+    rows.push_back(
+        ui::action_row(kRulesKey,
+                       running ? ui::Bilingual{"Rules of this game", "Regeln dieses Spiels"}
+                               : ui::Bilingual{"Rules of the next game", "Regeln des nächsten Spiels"},
+                       {"What a new game starts with; you are asked again before it. A click opens the list.",
+                        "Womit ein neues Spiel beginnt; davor wirst du noch einmal gefragt. Ein Klick "
+                        "öffnet die Liste."}));
+    rows.back().value = [&session](Language l) { return preset_word(shown_rules(session), l); };
+    rows.push_back(
+        ui::action_row(kFixesKey, {"Bug fixes...", "Korrekturen..."},
+                       {"Mistakes of the original that are repaired, each with its explanation and a switch.",
+                        "Fehler des Originals, die behoben sind, jeder mit seiner Erklärung und einem Schalter."}));
+    rows.back().value = [&session](Language l) {
+        return count_words(shown_rules(session), sim::RuleOptionKind::fix, l);
+    };
+    rows.push_back(
+        ui::action_row(kChangesKey, {"Rule changes...", "Änderungen..."},
+                       {"Changes and additions the original never had, and the settings of the galaxy.",
+                        "Änderungen und Zusätze, die es im Original nie gab, und die Einstellungen der Galaxie."}));
+    rows.back().value = [&session](Language l) {
+        return count_words(shown_rules(session), sim::RuleOptionKind::opt, l);
+    };
+}
+
+// Settings of the program itself that the player can change while it runs.
+void add_program_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& host) {
+    const auto get = [](const SettingsHost::ProgramSwitch& what) {
+        return [&what](const ComfortSettings&) { return what.get && what.get() ? 1 : 0; };
+    };
+    const auto put = [](const SettingsHost::ProgramSwitch& what) {
+        return [&what](ComfortSettings&, int on) {
+            if (what.set) {
+                what.set(on != 0);
+            }
+        };
+    };
+    rows.push_back({"vsync",
+                    ui::SettingKind::on_off,
+                    {"Wait for the screen", "Auf den Bildschirm warten"},
+                    {"The picture changes only when the screen has shown the last one, so it does not tear.",
+                     "Das Bild wechselt erst, wenn der Bildschirm das letzte gezeigt hat; so reißt es nicht."},
+                    get(host.vsync),
+                    put(host.vsync),
+                    {},
+                    host.vsync.named ? kProgramTopic : std::string_view{}});
+    rows.back().standard = 1;
+    rows.push_back({"pointer",
+                    ui::SettingKind::choice,
+                    {"Mouse pointer", "Mauszeiger"},
+                    {"The pointer of your system, or the pictures of the original game.",
+                     "Der Zeiger deines Systems oder die Bilder des Originalspiels."},
+                    get(host.original_pointer),
+                    put(host.original_pointer),
+                    kPointers,
+                    host.original_pointer.named ? kProgramTopic : std::string_view{}});
+    rows.back().standard = 0;
+}
+
+// What the page says about the look of an old monitor when it cannot be drawn as wanted (#307).
+std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::MonitorState state) {
+    if (row.topic != "monitor") {
+        return std::nullopt;
+    }
+    switch (state) {
+        case platform::MonitorState::unavailable:
+        case platform::MonitorState::failed:
+            return ui::Bilingual{"Not possible on this computer (no suitable graphics card): the picture stays plain.",
+                                 "Auf diesem Rechner nicht möglich (keine geeignete Grafikkarte): Das Bild bleibt, wie "
+                                 "es ist."};
+        case platform::MonitorState::too_slow:
+            return ui::Bilingual{"Switched off: the graphics card was too slow for it.",
+                                 "Abgeschaltet: Die Grafikkarte war dafür zu langsam."};
+        case platform::MonitorState::cheap:
+            return ui::Bilingual{"The graphics card is slow: no colour stripes and no curve.",
+                                 "Die Grafikkarte ist langsam: ohne Farbstreifen und Wölbung."};
+        case platform::MonitorState::small:
+            return ui::Bilingual{"The window is too small for scanlines or colour stripes: make it larger.",
+                                 "Das Fenster ist für Bildzeilen oder Farbstreifen zu klein: Bitte vergrößern."};
+        case platform::MonitorState::off:
+        case platform::MonitorState::on:
+            break;
+    }
+    return std::nullopt;
+}
+
+// Everything the program has to say about a row in place of its explanation.
+std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHost& host, const DisplayRows* display) {
+    if (row.topic == kProgramTopic) {
+        return ui::Bilingual{"Counts until you quit: the command line says something else for the start.",
+                             "Gilt bis zum Beenden: Für den Start sagt die Befehlszeile etwas anderes."};
+    }
+    if (display != nullptr) {
+        if (const auto note = display->note(row)) {
+            return note;
+        }
+    }
+    return host.monitor_state ? monitor_note(row, host.monitor_state()) : std::nullopt;
+}
+
+// The pictures of a dialog, or what is missing.
+Expected<std::shared_ptr<const ui::MetalArt>, std::string> dialog_art(Session& session) {
+    if (!session.assets) {
+        return Unexpected<std::string>{"the settings need the game's pictures: no data folder is open"};
+    }
+    return ui::load_metal_art(*session.assets);
+}
+
+// What a click on an action row opens.
+ui::Transition open_window(Session& session, const SettingsHost& host, ui::SettingsScreen& page,
+                           std::string_view what) {
+    const bool rules = what == kRulesKey || what == "fixes" || what == "changes";
+    if (rules) {
+        auto window = open_rules_of_settings(session, what == "changes" ? ui::RulesPage::changes : ui::RulesPage::fixes,
+                                             [&page](const std::vector<std::string>& ids) {
+                                                 page.change([&ids](ComfortSettings& v) { v.last_rules_remake = ids; });
+                                             });
+        if (!window) {
+            OPENMOO2_LOG_WARN("app", "settings: the rules were not opened: {}", window.error());
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(std::move(*window));
+    }
+    if (what == "keys") {
+        return ui::Transition::push(std::make_unique<ui::KeyPageScreen>(
+            page.art(), page.values().keys, page.values().language,
+            [&page](const KeyBindings& keys) { page.change([&keys](ComfortSettings& v) { v.keys = keys; }); }));
+    }
+    return host.other ? host.other(what) : ui::Transition::stay();
+}
+
+// A dialog as a transition; without game data nothing opens.
+ui::Transition opened(Expected<std::unique_ptr<ui::Screen>, std::string> screen) {
+    if (!screen) {
+        OPENMOO2_LOG_WARN("app", "settings not opened: {}", screen.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(std::move(*screen));
+}
+
+}  // namespace
+
+void install_settings_pages(Session& session, const SettingsHost& host, GameMenuHost& menu, bool classic) {
+    if (classic) {
+        return;
+    }
+    session.settings_page = [&session, &host](ui::SettingsPage page) {
+        return opened(open_settings_page(session, host, page));
+    };
+    menu.remake_settings = [&session] { return opened(open_settings_menu(session)); };
+}
+
+std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,
+                                             const DisplayRows* display) {
+    std::vector<ui::SettingRow> rows = ui::settings_rows();
+    if (display != nullptr) {
+        rows.insert(rows.end(), display->rows().begin(), display->rows().end());
+    }
+    add_program_rows(rows, host);
+    add_rules_rows(rows, session);
+    return rows;
+}
+
+std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row) {
+    if (session.in_game && (row.key == kRulesKey || row.key == kFixesKey || row.key == kChangesKey)) {
+        return ui::Bilingual{"A game keeps the rules it was started with. A click shows them.",
+                             "Ein Spiel behält die Regeln, mit denen es begonnen wurde. Ein Klick zeigt sie."};
+    }
+    if (row.key == kReplayKey && !session.in_game && !session.replay.finished()) {
+        return ui::Bilingual{"There is no game to watch: load one first.",
+                             "Es gibt kein Spiel, das man ansehen könnte: Lade zuerst eines."};
+    }
+    if (row.topic == kBattleTopic && session.turn) {
+        return ui::Bilingual{"Not while a turn is running: in a battle, its own options change this.",
+                             "Nicht während ein Spielzug läuft: Im Kampf ändern das dessen eigene Optionen."};
+    }
+    return std::nullopt;
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& session, const SettingsHost& host,
+                                                                      ui::SettingsPage page) {
+    auto art = dialog_art(session);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    ComfortSettings shown = host.values ? host.values() : ComfortSettings{};
+    shown.language = session.language;  // --language over the file
+    // The window's own rows (#536) live as long as the page.
+    std::shared_ptr<DisplayRows> display;
+    if (host.display != nullptr) {
+        display = std::make_shared<DisplayRows>(*host.display, host.start_is_set, host.display_chosen);
+    }
+    auto screen = std::make_unique<ui::SettingsScreen>(
+        std::move(*art), std::move(shown), host.changed,
+        ui::SettingsList{.title = ui::settings_page_info(page).title,
+                         .rows = ui::page_rows(page, all_setting_rows(session, host, display.get()))});
+    screen->set_lock([&session](const ui::SettingRow& row) { return setting_lock(session, row); });
+    screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });
+    if (display) {
+        screen->set_refresh([display](ComfortSettings&, std::vector<ui::SettingRow>& rows) { display->refresh(rows); });
+    }
+    screen->set_action_handler([&session, &host, self = screen.get()](std::string_view what) {
+        return open_window(session, host, *self, what);
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_menu(Session& session) {
+    auto art = dialog_art(session);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    ui::SettingsList list{.title = {"Settings", "Einstellungen"}, .menu = true};
+    for (const ui::SettingsPageInfo& page : ui::kSettingsPages) {
+        list.rows.push_back(ui::action_row(page.name, page.title, page.about));
+    }
+    ComfortSettings shown;
+    shown.language = session.language;
+    auto screen = std::make_unique<ui::SettingsScreen>(std::move(*art), std::move(shown), nullptr, std::move(list));
+    screen->set_refresh(
+        [&session](ComfortSettings& v, std::vector<ui::SettingRow>&) { v.language = session.language; });
+    screen->set_action_handler([&session](std::string_view what) {
+        const auto page = ui::settings_page_named(what);
+        return page && session.settings_page ? session.settings_page(*page) : ui::Transition::stay();
+    });
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
+    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept) {
+    if (!session.assets) {
+        return Unexpected<std::string>{"the rules window needs the game's pictures: no data folder is open"};
+    }
+    auto art = ui::load_console_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    const auto registry = sim::rule_option_registry();
+    ShownRules rules = shown_rules(session);
+    auto window = std::make_unique<ui::RulesScreen>(
+        std::move(*art), registry, rules.mode, std::move(rules.on),
+        [&session, registry, mode = rules.mode,
+         kept = std::move(kept)](const std::vector<std::string>& chosen) -> ui::Transition {
+            auto valid = sim::validate_rule_options(registry, mode, chosen);
+            if (!valid) {
+                OPENMOO2_LOG_WARN("app", "{}", valid.error());
+                return ui::Transition::stay();
+            }
+            if (session.remember_rules) {
+                session.remember_rules(false, *valid);
+            }
+            if (kept) {
+                kept(*valid);
+            }
+            return ui::Transition::pop();
+        },
+        session.language);
+    if (session.in_game) {
+        window->set_use(ui::RulesUse::reading);
+    } else {
+        window->set_use(ui::RulesUse::settings);
+        window->offer_galaxy_settings();
+    }
+    window->show_page(page);
+    return std::unique_ptr<ui::Screen>{std::move(window)};
+}
+
+}  // namespace openmoo2::app

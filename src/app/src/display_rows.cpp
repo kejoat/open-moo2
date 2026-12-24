@@ -43,7 +43,6 @@ std::optional<ui::Bilingual> DisplayRows::note(const ui::SettingRow& row) const 
 
 DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, Chosen chosen)
     : display_(display), start_is_set_(start_is_set), chosen_(std::move(chosen)) {
-    using ui::SettingGroup;
     using ui::SettingKind;
     const auto tell = [this](DisplayChoice choice) {
         if (chosen_) {
@@ -51,7 +50,7 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
         }
     };
     rows_.push_back(
-        {SettingGroup::display,
+        {"start_as",
          SettingKind::choice,
          {"Shown as", "Darstellung"},
          {"Full screen or a window. F11 and Alt + Enter switch at any time. The next start is as you left it.",
@@ -63,9 +62,8 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
              tell(DisplayChoice::shown_as);
          },
          kShownAs,
-         {},
          kShownAsTopic});
-    rows_.push_back({SettingGroup::display,
+    rows_.push_back({"monitor",
                      SettingKind::choice,
                      {"Monitor", "Monitor"},
                      {"The monitor that shows the game. You can also drag the window to the other one and press F11.",
@@ -84,7 +82,7 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
                          }
                      }});
     rows_.push_back(
-        {SettingGroup::display,
+        {"resolution",
          SettingKind::choice,
          {"Resolution", "Auflösung"},
          {"Automatic = the monitor's own, the sharpest. A smaller one is enlarged; your desktop stays as it "
@@ -96,6 +94,9 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
              choose_size(index);
              tell(DisplayChoice::size);
          }});
+    for (ui::SettingRow& row : rows_) {
+        row.reset = std::function<void(ComfortSettings&)>{};  // "Defaults" leaves the window as it is
+    }
     refresh();
 }
 
@@ -161,18 +162,15 @@ void DisplayRows::choose_size(int index) {
     }
 }
 
-PageWithDisplay::PageWithDisplay(platform::DisplayControl& display, bool start_is_set,
-                                 std::span<const ui::SettingRow> others, DisplayRows::Chosen chosen)
-    : block_(display, start_is_set, std::move(chosen)), rows_(others.begin(), others.end()) {
-    const auto at = std::ranges::find(rows_, ui::SettingGroup::display, &ui::SettingRow::group);
-    first_ = static_cast<std::size_t>(at - rows_.begin());
-    rows_.insert(at, block_.rows().begin(), block_.rows().end());
-}
-
-// The block's rows as they are now, in their places.
-void PageWithDisplay::refresh() {
-    block_.refresh();
-    std::ranges::copy(block_.rows(), rows_.begin() + static_cast<std::ptrdiff_t>(first_));
+void DisplayRows::refresh(std::vector<ui::SettingRow>& page) {
+    refresh();
+    for (ui::SettingRow& shown : page) {
+        const auto own = std::ranges::find(rows_, shown.key, &ui::SettingRow::key);
+        if (own != rows_.end()) {
+            shown.choices = own->choices;
+            shown.other = own->other;
+        }
+    }
 }
 
 }  // namespace openmoo2::app
