@@ -47,13 +47,15 @@ void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t 
     }
     map.set_start_prompt([art = std::move(*art), name = std::move(name), &session, star](ui::GalaxyMapScreen& self) {
         self.set_turn_picture(false);
-        return ui::Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+        auto box = std::make_unique<ui::HomeStarPromptScreen>(
             art, name, [&self, &session, star](const std::string& chosen) -> ui::Transition {
                 OPENMOO2_LOG_DEBUG("app", "home star {} named", star);
                 self.rename_star(star, chosen);
                 rename_star(session, star, chosen);
                 return ui::Transition::pop();
-            }));
+            });
+        box->set_original_field(session.game_mode == save::SidecarMode::classic);
+        return ui::Transition::push(std::move(box));
     });
 }
 

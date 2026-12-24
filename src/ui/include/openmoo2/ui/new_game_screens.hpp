@@ -426,6 +426,28 @@ inline constexpr std::int32_t kRulerCursorWidth = 8;
 inline constexpr std::int32_t kRulerNameWidthLimit = 103;
 inline constexpr std::int32_t kRulerCursorBlinkTicks = 30;  // hypothesis: half a second on, half a second off
 
+// The text field of the two name boxes (docs/re/new-game.md "Ruler name dialog"), in Classic as the original has it
+// (#955): a click on the field takes the name, one beside it ends the typing, and then letters and Enter do nothing;
+// Backspace as the first key empties the field. The Remake goes on typing and takes one letter away.
+struct NameField {
+    bool original = false;
+    bool typing = true;
+    bool first_key = true;
+    // The left mouse button went down or up, on the field or beside it.
+    void touched(bool on_field) noexcept { typing = typing && (on_field || !original); }
+    [[nodiscard]] bool takes_name(bool on_field) const noexcept { return on_field && original; }
+    void backspace(std::string& name) {
+        if (std::exchange(first_key, false) && original) {
+            name.clear();
+        } else if (!name.empty()) {
+            name.pop_back();
+        }
+    }
+};
+// The two fields, measured from the corner of the box.
+inline constexpr render::Rect kRulerNameField{34, 54, 103, 27};
+inline constexpr render::Rect kStarNameField{34, 54, 82, 27};
+
 // Pictures and title of the dialog that asks the ruler's name.
 struct RulerNameArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
@@ -464,7 +486,14 @@ public:
     using Accept = std::function<Transition(const std::string& name)>;
     RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "ruler-name"; }
-    [[nodiscard]] bool takes_text() const noexcept override { return true; }
+    void set_original_field(bool on) noexcept { field_.original = on; }  // Classic, see NameField
+    // What Escape does: back to the races (0x5D2BB). Unset = nothing.
+    void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
+    [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt); }
+    [[nodiscard]] bool takes_text() const noexcept override { return field_.typing; }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter && !field_.typing ? KeyUse::click : KeyUse::own;
+    }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -477,8 +506,10 @@ private:
     Transition finish();
     std::shared_ptr<const RulerNameArt> art_;
     Accept accept_;
+    std::function<Transition()> cancel_{};
     std::string proposed_{};
     RulerNameState state_{};
+    NameField field_{};
     bool pressed_ = false;
     std::int32_t ticks_ = 0;
     FrameSides sides_;
@@ -537,7 +568,11 @@ public:
     HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept,
                          StarPromptPlace place = kHomePromptPlace);
     [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
-    [[nodiscard]] bool takes_text() const noexcept override { return true; }
+    void set_original_field(bool on) noexcept { field_.original = on; }  // Classic, see NameField
+    [[nodiscard]] bool takes_text() const noexcept override { return field_.typing; }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return key.key == Key::enter && !field_.typing ? KeyUse::click : KeyUse::own;
+    }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -553,6 +588,7 @@ private:
     Accept accept_;
     StarPromptPlace place_{};
     RulerNameState state_{};
+    NameField field_{};
     std::shared_ptr<const render::Sprite> held_{};  // ACCEPT pressed, in the screen's colours
     bool pressed_ = false;
     std::int32_t ticks_ = 0;

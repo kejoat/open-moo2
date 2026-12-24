@@ -442,6 +442,14 @@ TEST_CASE("ruler name: typing, backspace, the width limit and accept", "[ui][new
     CHECK(accepted.back() == "A B");
 }
 
+TEST_CASE("ruler name: Escape goes back to the races, a right click explains the box (#955)", "[ui][newgame]") {
+    ui::RulerNameScreen screen(ruler_art(), "Ab", nullptr);
+    CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::stay);
+    screen.set_cancel([] { return ui::Transition::pop(); });
+    CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+    CHECK(screen.help().record_at({10, 10}) == ui::help::kNamePrompt);
+}
+
 namespace {
 
 // Art of the home star's box: a font of 8 columns a letter, ACCEPT and its pressed picture.
@@ -457,7 +465,69 @@ std::shared_ptr<const ui::HomePromptArt> prompt_art() {
     return art;
 }
 
+// What the two boxes do with the same events: 1 = the name was taken. `box`: the corner of the box.
+template <class Screen>
+void check_name_field(Screen& screen, render::Point box, const std::vector<std::string>& taken, bool original) {
+    const render::Point on_field{box.x + 60, box.y + 65}, beside{30, 300};
+    const auto click = [&screen](render::Point at) {
+        screen.handle(click_down(at));
+        screen.handle(click_up(at));
+    };
+    screen.set_original_field(original);
+    click(beside);
+    screen.handle(key(ui::Key::character, 'x'));
+    CHECK(screen.state().name == (original ? "Ab" : "Abx"));
+    CHECK(screen.takes_text() == !original);
+    CHECK(screen.original_key_use(key(ui::Key::enter)) ==
+          (original ? ui::Screen::KeyUse::click : ui::Screen::KeyUse::own));
+    CHECK(taken.empty());
+    if (original) {
+        screen.handle(key(ui::Key::enter));
+        CHECK(taken.empty());
+        for (int i = 0; i < 3 * ui::kRulerCursorBlinkTicks; ++i) {
+            screen.tick();
+            CHECK_FALSE(screen.state().cursor_on);
+        }
+    }
+    click(on_field);
+    CHECK(taken.size() == (original ? 1U : 0U));
+}
+
 }  // namespace
+
+TEST_CASE("name boxes: a click beside the field ends the typing, one on it takes the name, in Classic only (#955)",
+          "[ui][newgame]") {
+    for (const bool original : {true, false}) {
+        CAPTURE(original);
+        std::vector<std::string> taken;
+        const auto take = [&](const std::string& name) {
+            taken.push_back(name);
+            return ui::Transition::stay();
+        };
+        ui::RulerNameScreen ruler(ruler_art(), "Ab", take);
+        check_name_field(ruler, ui::kRulerDialogAt, taken, original);
+        taken.clear();
+        ui::HomeStarPromptScreen star(prompt_art(), "Ab", take);
+        check_name_field(star, ui::kHomePromptAt, taken, original);
+        // A click on the field while the player still types takes the name, too.
+        taken.clear();
+        ui::RulerNameScreen typing(ruler_art(), "Ab", take);
+        typing.set_original_field(original);
+        typing.handle(key(ui::Key::character, 'c'));
+        typing.handle(click_down({250, 190}));
+        typing.handle(click_up({250, 190}));
+        CHECK(taken == (original ? std::vector<std::string>{"Abc"} : std::vector<std::string>{}));
+        // Backspace as the first key empties the original's field, later it takes one letter.
+        ui::HomeStarPromptScreen first(prompt_art(), "Abc", take);
+        first.set_original_field(original);
+        first.handle(key(ui::Key::backspace));
+        CHECK(first.state().name == (original ? "" : "Ab"));
+        first.handle(key(ui::Key::character, 'd'));
+        first.handle(key(ui::Key::character, 'e'));
+        first.handle(key(ui::Key::backspace));
+        CHECK(first.state().name == (original ? "d" : "Abd"));
+    }
+}
 
 TEST_CASE("home star prompt: ACCEPT is lit while it is held, and let go beside it takes nothing (#954)",
           "[ui][newgame]") {

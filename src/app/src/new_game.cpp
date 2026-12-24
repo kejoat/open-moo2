@@ -165,6 +165,9 @@ std::function<ui::Transition()> back_to_humans(const Options& options, Session& 
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
                             const Humans& humans, std::uint8_t race, const std::optional<CustomChoice>& custom);
 
+ui::Transition choose_race(const Options& options, Session& session, const sim::NewGameSettings& settings,
+                           const Humans& humans);
+
 // Whether a repair is chosen for the game that is being started.
 bool chosen_for_new_game(const Session& session, std::string_view id) {
     return std::ranges::find(session.new_game_rule_options, id) != session.new_game_rule_options.end();
@@ -269,7 +272,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     const std::uint32_t pick = (options.seed.value_or(clock_seed()) >> 7) % content::kRulerNamesPerRace;
     const std::size_t index = static_cast<std::size_t>(race % sim::kRaceCount) * content::kRulerNamesPerRace + pick;
     std::string name = index < data->ruler_names.size() ? data->ruler_names[index] : std::string{};
-    return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
+    auto box = std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
         [&options, &session, settings, humans, race, custom](const std::string& ruler) -> ui::Transition {
             const std::size_t banner_count = sim::banner_count(settings.players);
@@ -314,7 +317,13 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                 });
             }
             return ui::Transition::replace(std::move(screen));
-        }));
+        });
+    box->set_original_field(session.game_mode == save::SidecarMode::classic);
+    box->set_cancel([&options, &session, settings, humans] {
+        ui::Transition races = choose_race(options, session, settings, humans);
+        return std::move(races).fading(false, false);  // the original goes back without a fade
+    });
+    return ui::Transition::replace(std::move(box));
 }
 
 // The race selection, also for every further human at the computer.
