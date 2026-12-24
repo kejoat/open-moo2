@@ -98,8 +98,11 @@ void* Room::allocate(void* user, void* ptr, std::size_t old_size, std::size_t ne
         room.used_ -= old_bytes;
         return nullptr;
     }
+    // Lua's second try for a refused request: the same one, right after it has collected all garbage. Lua does not try
+    // again for its stack; an equal request that comes later belongs to a script that has caught the error.
     const bool retry = room.refusal_pending_ && ptr == room.refused_ptr_ && old_size == room.refused_old_ &&
-                       new_size == room.refused_new_;
+                       new_size == room.refused_new_ && room.lua_ != nullptr &&
+                       openmoo2_lua_full_collections(room.lua_) == room.refused_collections_ + 1;
     // Texts are limited in length, so that no single instruction or C function works on more than that.
     const bool new_string = ptr == nullptr && old_size == LUA_TSTRING;
     std::size_t length = 0;
@@ -162,6 +165,7 @@ void Room::refuse(void* ptr, std::size_t old_size, std::size_t new_size) noexcep
         refused_ptr_ = ptr;
         refused_old_ = old_size;
         refused_new_ = new_size;
+        refused_collections_ = lua_ != nullptr ? openmoo2_lua_full_collections(lua_) : 0;
     }
 }
 
