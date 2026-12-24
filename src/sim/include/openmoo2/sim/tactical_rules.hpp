@@ -68,6 +68,8 @@ struct TacticalOptions {
     bool initiative_vortex_counts = false;
     // opt.combat.auto_may_retreat: a person's side on AUTO gives a hopeless battle up by the computer players' rule.
     bool auto_may_retreat = false;
+    // fix.combat.sphere_reach: a sphere weapon can be aimed at exactly the targets its blast reaches.
+    bool sphere_reach = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

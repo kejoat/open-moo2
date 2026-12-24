@@ -75,6 +75,13 @@ constexpr std::array<RuleOptionDef, 71> kRegistry{{
      "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
      "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
      "Kampfergebnisse."},
+    {"fix.combat.sphere_reach", F, false, true, "Aim and blast of sphere weapons", "Zielen und Wirkung der Kugelwaffen",
+     "1.31: a weapon that strikes all round the ship also hits ships it cannot be aimed at, and the weakest of them "
+     "can be fired at a large ship that its blast does not reach. Fix: it can be aimed at exactly the ships its blast "
+     "reaches. The blast itself stays as it is. Changes battles.",
+     "1.31: Eine Waffe, die rund um das Schiff wirkt, trifft auch Schiffe, auf die sie nicht gerichtet werden kann, "
+     "und die schwächste lässt sich auf ein großes Schiff abfeuern, das ihre Wirkung nicht erreicht. Fix: Sie lässt "
+     "sich genau auf die Schiffe richten, die ihre Wirkung erreicht. Die Wirkung selbst bleibt gleich. Ändert Kämpfe."},
     {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "

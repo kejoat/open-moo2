@@ -55,9 +55,14 @@ int TacticalBattle::can_fire_at_stacks(int weapon, int mods) const {
 }
 
 // 1 = slot k of ship i reaches the target t (a stack with flag 1); rng 0 = measure it here.
-int TacticalBattle::weapon_in_range(int k, int i, int t, int flag, int rng) const {
+int TacticalBattle::weapon_in_range(int k, int i, int t, int flag, int rng, bool here) const {
     const int mods = ships().u16(i, slot_off(k, sf::w_mods));
     const int w = ships().i16(i, slot_off(k, sf::w_id));
+    if (here) {
+        if (const std::optional<bool> hit = blast_reaches(w, i, t, s16(flag) == 1)) {
+            return *hit ? 1 : 0;
+        }
+    }
     int r = s16(rng);
     if (r == 0) {
         r = s16(flag) == 1 ? range_to_stack(i, t) : range_to_ship(i, t);
@@ -402,7 +407,7 @@ int TacticalBattle::expected_special(int, int t, int w, int units, int r, int is
 }
 
 // Expected damage of slot k of ship a on t (ship or stack); rng 0 = as if all shots bear.
-int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int rng) {
+int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int rng, bool here) {
     const RecordTable& S = ships();
     a = s16(a);
     k = s16(k);
@@ -422,7 +427,8 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
             units = 0;
             const int ammo = S.i16(a, slot_off(k, sf::w_ammo));
             if (S.u8(a, slot_off(k, sf::w_state)) == 1 && (S.u8(a, slot_off(k, sf::w_arc)) & arc) != 0 &&
-                ((kind != 2 && ammo != 0) || (kind == 2 && ammo == 0)) && weapon_in_range(k, a, t, is_stack, r) != 0) {
+                ((kind != 2 && ammo != 0) || (kind == 2 && ammo == 0)) &&
+                weapon_in_range(k, a, t, is_stack, r, here) != 0) {
                 units = S.u8(a, slot_off(k, sf::w_shots));
             }
         }
@@ -934,7 +940,7 @@ int TacticalBattle::role(int a, int t) {
     std::int64_t close = 0;
     std::int64_t mid = 0;
     std::int64_t far = 0;
-    const auto esd = [&](int k, int r) -> std::int64_t { return expected_slot_damage(a, k, t, 0, r); };
+    const auto esd = [&](int k, int r) -> std::int64_t { return expected_slot_damage(a, k, t, 0, r, false); };
     for (int k = 0; k < 8; ++k) {
         const int w = S.i16(a, slot_off(k, sf::w_id));
         if (w == 0) {
