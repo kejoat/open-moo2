@@ -1159,6 +1159,62 @@
 			]
 		},
 		{
+			"id": "fix.colony.settler_job_check",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Farmers sent by the fields of their new home",
+				"de": "Siedler als Bauern nach den Feldern am Ziel"
+			},
+			"sees": {
+				"en": "In the list of colonies you put colonists on the farmers of another colony and are told that nothing grows there, although it has fields.",
+				"de": "In der Kolonieliste setzt du Kolonisten auf die Bauern einer anderen Kolonie und bekommst gesagt, dass dort nichts wächst, obwohl sie Felder hat."
+			},
+			"when": {
+				"en": "When the colony they leave has no fields. The other way round farmers are sent to a world without fields.",
+				"de": "Wenn die Kolonie, die sie verlassen, keine Felder hat. Umgekehrt werden Bauern auf eine Welt ohne Felder geschickt."
+			},
+			"right": {
+				"en": "The fields of the colony they go to count.",
+				"de": "Es zählen die Felder der Kolonie, in die sie ziehen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Looks at the fields and the free places of the target.",
+				"de": "Sieht auf die Felder und die freien Plätze am Ziel."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R115"
+			},
+			"issue": 771,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 771
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 771,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.research.ai_pick_nothing_finishable",
 			"state": "switch",
 			"group": "research",

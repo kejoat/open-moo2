@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 73> kRegistry{{
+constexpr std::array<RuleOptionDef, 74> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -50,6 +50,14 @@ constexpr std::array<RuleOptionDef, 73> kRegistry{{
      "from it. The order for such a queue is refused.",
      "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
      "Fix: keine Produktion daraus. Der Befehl für eine solche Warteschlange wird abgelehnt."},
+    {"fix.colony.settler_job_check", F, true, true, "Farmers sent by the fields of their new home",
+     "Siedler als Bauern nach den Feldern am Ziel",
+     "1.31: colonists put down on the farmers of another colony are checked against the fields of the colony they "
+     "leave. From a world without fields they are refused, and to one they are accepted. Fix: the fields of their new "
+     "colony count.",
+     "1.31: Kolonisten, die man auf die Bauern einer anderen Kolonie setzt, werden nach den Feldern der Kolonie "
+     "geprüft, die sie verlassen. Von einer Welt ohne Felder werden sie abgelehnt, zu einer solchen angenommen. Fix: "
+     "Die Felder am Ziel zählen."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
      "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
      "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "

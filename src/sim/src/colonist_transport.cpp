@@ -214,13 +214,14 @@ void pick_up(TurnState& ts, int c, int pop) {
     }
 }
 
-// The new-job check of the colony the colonist leaves (docs/re/colony-jobs.md): the job is changed before it goes.
-CommandResult change_job(TurnState& ts, int c, int pop, int job, bool& changed) {
+// The new-job check of the colony the colonist leaves (docs/re/colony-jobs.md): the job is changed before it goes. With
+// fix.colony.settler_job_check that of colony `at`, with `coming` colonists of this order on their way.
+CommandResult change_job(TurnState& ts, int c, int pop, int job, bool& changed, int at, int coming) {
     const std::uint32_t w = ts.colonies.u32(c, cPopList + 4 * pop);
     if (job == kKeepJob || pop_job(w) == job) {
         return {};
     }
-    if (CommandResult r = check_new_job(layout_of(ts.players), ts.colonies, c, pop, job); !r.ok()) {
+    if (CommandResult r = check_new_job(layout_of(ts.players), ts.colonies, c, pop, job, at, coming); !r.ok()) {
         return r;
     }
     ts.colonies.w32(c, cPopList + 4 * pop, (w & ~(3U << 7)) | (static_cast<std::uint32_t>(job) << 7));
@@ -244,7 +245,10 @@ void run(TurnState& ts, const TurnRules& rules, PlayerId player, const SendColon
         }
         const SettleStep step = check_step(ts, rules, player, from, pop, o.to);
         if (step.refusal == SettleRefusal::none) {
-            plan.pick_up = change_job(ts, from, pop, o.job, plan.job_changes);
+            const bool there = rules.small.fix_settler_job_check;
+            const bool travel = star_of(ts, from) != star_of(ts, o.to);  // else those before are in the colony already
+            plan.pick_up = change_job(ts, from, pop, o.job, plan.job_changes, there ? static_cast<int>(o.to) : -1,
+                                      there && travel ? static_cast<int>(plan.steps.size()) : 0);
             if (!plan.pick_up.ok()) {
                 plan.steps.clear();
                 return;
