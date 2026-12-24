@@ -9,6 +9,8 @@
 #include <string>
 #include <string_view>
 
+#include "map_figures.hpp"
+#include "map_star_names.hpp"
 #include "openmoo2/sim/star_colonies.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
@@ -67,7 +69,7 @@ render::TextStyle outlined(std::size_t font, std::uint8_t colour, std::uint8_t o
 
 // Marks at the stars: unexplored, colony growth, production.
 void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const MapOverlays& overlays) {
+                     const MapViewport& viewport, const MapOverlays& overlays, MapFigures* figures) {
     const OverlaySettings& on = overlays.settings;
     if (!art.fonts || !surface.clip() || (!on.unexplored && !on.colony_state && !on.production)) {
         return;
@@ -85,6 +87,10 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
     const auto text = [&](render::Point at, std::string_view words, std::uint8_t colour) {
         render::draw_text(surface.pixels(), fonts, outlined(kSmallFont, colour, black), at, words, &*surface.clip());
     };
+    MapFigures only_these{*surface.clip(), {}};
+    MapFigures& places = figures != nullptr ? *figures : only_these;
+    const std::int32_t text_height = fonts.faces[kSmallFont].height;
+    constexpr render::Size kGlyph{kGlyphSide, kGlyphSide};
     const std::size_t step = viewport.sprite_step();
     const auto& colonies = overlays.data.colonies;
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
@@ -92,27 +98,35 @@ void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::Galax
         const render::Point c = viewport.to_screen(star.x, star.y);
         const std::int32_t half = star_sprite_width(step, star.size) / 2;
         const std::int32_t below = c.y + half - star.size;  // where the star's name starts
+        const FigureStar place{
+            .centre = c, .half = half, .name = map_name_box(surface.pixels().size(), art, view, viewport, i)};
         if (on.unexplored && star.name_tone == sim::NameTone::hidden && star.spectral != sim::StarClass::black_hole) {
-            text({c.x + 1 - width("?") / 2, below + 1}, "?", grey);
+            const std::int32_t wide = width("?");
+            text(places.at_star(place, {wide, text_height}, {c.x + 1 - wide / 2, below + 1}), "?", grey);
         }
         if (i >= colonies.size() || colonies[i].colonies == 0) {
             continue;
         }
         const sim::StarColonies& mark = colonies[i];
-        const render::Point beside{c.x - half - kGlyphSide - 1, c.y - kGlyphSide / 2};
+        const auto beside = [&](const Glyph& glyph, std::uint8_t colour) {
+            const render::Point usual{c.x - half - kGlyphSide - 1, c.y - kGlyphSide / 2};
+            draw_glyph(surface, glyph, places.at_star(place, kGlyph, usual), colour, black);
+        };
         if (on.colony_state && mark.growth == sim::GrowthMark::growing) {
-            draw_glyph(surface, kGrows, beside, green, black);
+            beside(kGrows, green);
         } else if (on.colony_state && mark.growth == sim::GrowthMark::shrinking) {
-            draw_glyph(surface, kShrinks, beside, red, black);
+            beside(kShrinks, red);
         } else if (on.colony_state && mark.growth == sim::GrowthMark::full) {
-            draw_glyph(surface, kFull, beside, yellow, black);
+            beside(kFull, yellow);
         }
         if (on.production && (mark.idle > 0 || mark.turns > 0)) {
-            // Under the star's name: how long the first item still takes; a red mark when a colony builds nothing.
+            // Under the star's name, at the window's edge where there is room: how long the first item still takes; a
+            // red mark when a colony builds nothing.
             const std::string turns = mark.turns > 0 ? std::to_string(mark.turns) : std::string{};
             const std::int32_t digits = turns.empty() ? 0 : width(turns) + 2;
             const std::int32_t all = kGlyphSide + 2 + digits + (mark.idle > 0 ? width("!") : 0);
-            render::Point at{c.x + 1 - all / 2, below + map_name_height(art, viewport) + 2};
+            render::Point at = places.at_star(place, {all, std::max(kGlyphSide, text_height)},
+                                              {c.x + 1 - all / 2, below + map_name_height(art, viewport) + 2});
             draw_glyph(surface, kPickaxe, at, grey, black);
             at.x += kGlyphSide + 2;
             text(at, turns, grey);

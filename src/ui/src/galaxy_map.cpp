@@ -7,11 +7,13 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <limits>
 #include <span>
 #include <string>
 #include <tuple>
 
+#include "map_figures.hpp"
 #include "map_star_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
@@ -286,9 +288,11 @@ void draw_relocation_lines(Surface& surface, const sim::GalaxyView& view, const 
     }
 }
 
-// The "eta" text of a fleet whose icon ends at `corner`; none for a negative number of turns.
+// The "eta" text of a fleet whose icon ends at `corner`; none for a negative number of turns. `place`: finds the text's
+// corner from its size and its usual corner, null = the usual one.
 void draw_eta(Surface& surface, const GalaxyMapArt& art, const sim::FleetSight& f, render::Point corner,
-              std::size_t step, std::int16_t eta) {
+              std::size_t step, std::int16_t eta,
+              const std::function<render::Point(render::Size, render::Point)>& place = nullptr) {
     if (eta < 0 || !art.fonts || art.eta_format.empty()) {
         return;
     }
@@ -305,7 +309,11 @@ void draw_eta(Surface& surface, const GalaxyMapArt& art, const sim::FleetSight& 
     }
     const std::string text = format_eta(art.eta_format, eta);
     const std::int32_t width = render::text_width(*art.fonts, style, text);
-    render::draw_text(surface.pixels(), *art.fonts, style, {corner.x - (width - 1), corner.y}, text, &*surface.clip());
+    render::Point at{corner.x - (width - 1), corner.y};
+    if (place) {
+        at = place({width, art.fonts->faces[style.font].height}, at);
+    }
+    render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
 }
 
 // Movement lines and "eta" texts (docs/re/galaxy-map.md "Movement lines"), drawn after the stars and before the icons,
@@ -420,9 +428,9 @@ std::vector<render::Rect> fleet_boxes(const GalaxyMapArt& art, const sim::Galaxy
 // The scanner range outline is a solid line in the green of the own movement lines.
 constexpr render::LinePattern kScanPattern = {111, 111, 111, 111, 111, 111, 111, 111};
 
-// Small text in the colours of the viewer's empire (as its star names); `centre` centres it on `at.x`.
-void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour, std::size_t font, render::Point at,
-                  const std::string& text, bool centre) {
+// Small text in the colours of the viewer's empire (as its star names); `place` says where, from its size.
+void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour, std::size_t font,
+                  const std::string& text, const std::function<render::Point(render::Size)>& place) {
     if (!art.fonts) {
         return;
     }
@@ -440,19 +448,43 @@ void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour
         style.colours.fill(kPlainText[1]);
         style.colours[0] = kPlainText[0];
     }
-    if (centre) {
-        at.x -= render::text_width(*art.fonts, style, text) / 2;
-    }
+    const render::Point at = place({render::text_width(*art.fonts, style, text), art.fonts->faces[font].height});
     render::draw_text(surface.pixels(), *art.fonts, style, at, text, &*surface.clip());
+}
+
+// What a figure that has to move at the window's edge rather does not cover: icons, names and the signs beside them.
+std::vector<render::Rect> figure_neighbours(const Surface& surface, const GalaxyMapArt& art,
+                                            const sim::GalaxyView& view, const MapViewport& viewport,
+                                            std::span<const StarSigns> signs) {
+    std::vector<render::Rect> out = fleet_boxes(art, view, viewport);
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        if (const render::Rect name = map_name_box(surface.pixels().size(), art, view, viewport, i); !name.empty()) {
+            out.push_back(name);
+        }
+    }
+    for (const StarSigns& s : signs) {
+        for (const auto& [centre, colour] : s.shapes) {
+            out.push_back({centre.x - kSignBox / 2, centre.y - kSignBox / 2, kSignBox, kSignBox});
+        }
+        if (s.letter) {
+            out.push_back({s.letter->x, s.letter->y, kSignBox, kSignBox});
+        }
+    }
+    return out;
 }
 
 // The Remake overlays that are switched on: scanner ranges, colony counts, fleet sizes, order turns, arrivals.
 void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view, const MapViewport& viewport,
-                   const MapOverlays& overlays) {
+                   const MapOverlays& overlays, MapFigures& figures) {
     const OverlaySettings& on = overlays.settings;
     const std::size_t step = viewport.sprite_step();
     const std::size_t small_font = step > 1 ? 0 : 1;
     const auto& stars = overlays.data.stars;
+    const auto star_place = [&](std::size_t i) {
+        return FigureStar{.centre = viewport.to_screen(view.stars[i].x, view.stars[i].y),
+                          .half = star_sprite_width(step, view.stars[i].size) / 2,
+                          .name = map_name_box(surface.pixels().size(), art, view, viewport, i)};
+    };
     if (on.scan_range) {
         for (std::size_t i = 0; i < stars.size() && i < view.stars.size(); ++i) {
             if (stars[i].scan_units == 0) {
@@ -479,9 +511,10 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             if (s.own_outposts != 0) {
                 text += "+" + std::to_string(s.own_outposts);
             }
-            const render::Point c = viewport.to_screen(view.stars[i].x, view.stars[i].y);
-            const std::int32_t half = kStarSpriteWidths[std::min<std::size_t>(step + view.stars[i].size, 5)] / 2;
-            overlay_text(surface, art, overlays.data.viewer_colour, small_font, {c.x + half + 2, c.y - 3}, text, false);
+            const FigureStar star = star_place(i);
+            overlay_text(surface, art, overlays.data.viewer_colour, small_font, text, [&](render::Size size) {
+                return figures.at_star(star, size, {star.centre.x + star.half + 2, star.centre.y - 3});
+            });
         }
     }
     if (on.fleet_ships) {
@@ -495,9 +528,11 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
                 // Past the sign that stands right of a primary fleet's icon.
                 const bool sign = access_signs() && f.spot == sim::FleetSpot::star_primary &&
                                   sim::picture_colour(f.picture).has_value();
-                overlay_text(surface, art, overlays.data.viewer_colour, small_font,
-                             {pos->x + icon.size.w + (sign ? kSignBox - 2 : 1), pos->y - 2},
-                             "x" + std::to_string(f.ships), false);
+                const render::Point usual{pos->x + icon.size.w + (sign ? kSignBox - 2 : 1), pos->y - 2};
+                overlay_text(surface, art, overlays.data.viewer_colour, small_font, "x" + std::to_string(f.ships),
+                             [&](render::Size size) {
+                                 return figures.at_icon({pos->x, pos->y, icon.size.w, icon.size.h}, size, usual);
+                             });
             }
         }
     }
@@ -509,7 +544,10 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             const render::Sprite& icon = *art.fleet_icons[f.picture][step];
             if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
                 // The icon waits at the upper left of its star: a little to the left, so that the number stays clear.
-                draw_eta(surface, art, f, {pos->x + icon.size.w - 4, pos->y + icon.size.h}, step, f.order_eta);
+                draw_eta(surface, art, f, {pos->x + icon.size.w - 4, pos->y + icon.size.h}, step, f.order_eta,
+                         [&](render::Size size, render::Point usual) {
+                             return figures.at_icon({pos->x, pos->y, icon.size.w, icon.size.h}, size, usual);
+                         });
             }
         }
     }
@@ -518,10 +556,12 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             if (a.star >= view.stars.size()) {
                 continue;
             }
-            const render::Point c = viewport.to_screen(view.stars[a.star].x, view.stars[a.star].y);
-            const std::int32_t half = kStarSpriteWidths[std::min<std::size_t>(step + view.stars[a.star].size, 5)] / 2;
-            overlay_text(surface, art, overlays.data.viewer_colour, small_font, {c.x, c.y - half - 9},
-                         format_eta(art.eta_format, a.turns), true);
+            const FigureStar star = star_place(a.star);
+            overlay_text(surface, art, overlays.data.viewer_colour, small_font, format_eta(art.eta_format, a.turns),
+                         [&](render::Size size) {
+                             return figures.at_star(star, size,
+                                                    {star.centre.x - size.w / 2, star.centre.y - star.half - 9});
+                         });
         }
     }
 }
@@ -999,8 +1039,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     draw_fleets(surface, art, view, viewport, marks, true);
     if (overlays != nullptr && overlays->settings.any()) {
         surface.set_clip(area);
-        draw_overlays(surface, art, view, viewport, *overlays);
-        draw_star_marks(surface, art, view, viewport, *overlays);
+        MapFigures figures(area, figure_neighbours(surface, art, view, viewport, signs));
+        draw_overlays(surface, art, view, viewport, *overlays, figures);
+        draw_star_marks(surface, art, view, viewport, *overlays, &figures);
         draw_ship_range(surface, view, viewport, *overlays);
     }
     surface.clear_clip();

@@ -19,9 +19,12 @@
 
 namespace openmoo2::ui {
 
-// The map layers `unexplored`, `colony_state` and `production`; the surface's clip is the map window.
+class MapFigures;  // src/map_figures.hpp
+
+// The map layers `unexplored`, `colony_state` and `production`; the surface's clip is the map window. `figures` finds
+// room for them at the window's edges (#890) and knows what stands there already; null = only these are known.
 void draw_star_marks(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyView& view,
-                     const MapViewport& viewport, const MapOverlays& overlays);
+                     const MapViewport& viewport, const MapOverlays& overlays, MapFigures* figures = nullptr);
 
 // The map layer `ship_range`: one dotted outline around everything the viewer's ships can reach from a star of
 // MapOverlayView::supply. While the panel of an own fleet is open, it is the range of that fleet. Nothing without a

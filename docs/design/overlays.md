@@ -64,6 +64,10 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
   building bonus) x 30. Ships with a stealth value need a closer scanner, so the outline is the largest range of the
   rule, not a promise that everything inside is seen (hypothesis for the exact stealth threshold; the range numbers
   come from the same code that decides what the map shows).
+- **At the window's edges** (#890) a figure keeps its usual place as long as it is whole in the map's window. Else it takes the first
+  place round the star that is whole and covers neither the star, its name, another figure nor, if possible, icons and other names:
+  below the name, beside it, above the star, beside the star (`ui/src/map_figures.*`). A star that is itself outside takes its
+  figures out with it.
 - **M2** text right of the star sprite, **M3** right of the fleet icon's top, **M4** centred above the destination
   star using the game's own "eta" string, so no new text needs translating.
 - **L1** is a line of numbers in font 0 below the name box (the name box ends 23 pixels below the row's top; the row
