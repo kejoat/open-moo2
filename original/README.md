@@ -1274,7 +1274,7 @@ timer tick, each hole one frame ahead of the previous one). The title picture do
 left, shown as 0 at the lowest; a click is accepted whatever the budget (picks went to -17); costs are in `race.rules`.
 **Part 3 (#171, verified 2026-12-16, remake pixel equal):** the custom race screen refuses three things with a message box
 (a click that would take the picks given back above 10 in all; any food pick while the rock-eater ability is taken, which
-also empties the food group; accept with picks left below 0), name field limit 15 characters and an advance sum of at most
+also empties the food group; accept with picks left below 0), name field limit 14 characters and an advance sum of at most
 152 pixels, keys `C` clear and `A` accept; the fades are palette fades (ten steps of 28.6 ms, values times k / 10, rounded
 down), out and in between options and race selection, out only for menu / options cancel / banner to map, none between the
 race, name and banner screens; the home star name prompt reuses the ruler dialog's pictures over the standing map (limit: text

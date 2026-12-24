@@ -237,7 +237,7 @@ The lights chase round the frame; the step of a capture is found by trying all s
 
 **Name field** (the bar at the top, font 4 at (258, 15)): a click on it starts editing (the text keeps its place, the typed characters are
 appended; there is no select-all); a click anywhere else ends editing (typed keys then do nothing). A character is added while the
-count is below 15 and the advance sum **including the new character** is at most **152** pixels (verified: ten of the widest letter fit,
+count is below 14 and the advance sum **including the new character** is at most **152** pixels (verified: ten of the widest letter fit,
 nine of them plus five narrow letters fit; 14 narrow letters fit, a 15th does not). Backspace deletes. **Keys when the field is not being
 edited:** `C` clears (like the clear button), `A` accepts (with the same checks); others were not tried.
 

@@ -643,7 +643,7 @@ struct CustomRaceArt {
 [[nodiscard]] Expected<std::shared_ptr<const CustomRaceArt>, std::string> load_custom_race_art(
     Assets& assets, const sim::RaceRules& rules, std::uint8_t race, bool after_picture_choice = true);
 
-inline constexpr std::size_t kCustomNameMaxChars = 15;    // the name field takes at most 15 characters ...
+inline constexpr std::size_t kCustomNameMaxChars = 14;    // the name field takes at most 14 characters ...
 inline constexpr std::int32_t kCustomNameMaxWidth = 152;  // ... whose advances (with the new one) sum to 152 at most
 
 // What the custom race screen shows.
