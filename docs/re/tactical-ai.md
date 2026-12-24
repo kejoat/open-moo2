@@ -318,6 +318,10 @@ The played game runs with the combat effects on (word 0x1918f6 = 1, fast-forward
 - **Energy store** (0x3b332): before a ship fires at a ship within range band 7, a charged energy store (special 10,
   energy +0x45 above 0, its special slot working: byte +0xb8 + slot index = 1) discharges at the target
   ([`combat.md`](combat.md) 7b).
+- **Super-fast mode** (key Z, word 0x1918e0 = 1, taken only while a ship waits for its orders; switches AUTO on with it, AUTO off ends it): not only without pictures but with other
+  rules: every weapon arc counts, an exploding ship does no harm, weapon 0x22 does not turn its target, weapon 0x28 does nothing. The three area weapons work (their routine asks only for word
+  0x1918f6; found 2026-12-24 by replaying 75 battles the original played in this mode). In our Classic the key Z sets the same word (`TacticalRun::super_fast_rules`, move `super-fast 1` in a
+  battle save, #743); in the Remake it only leaves out the pictures.
 - Screen-only words that these routines also write (layer offsets, the frame tick 0x19187a, animation, sound and timer
   state, the moving-ship word 0x1918fc) are kept where the model needs them to compare memory and are otherwise ignored by
   the check (`SCREEN_ONLY` in `oracle/tactical_check.py`).
