@@ -60,8 +60,8 @@ scale: small 20 stars, 5 x 4 cells, 506 x 400, scale 10; medium 36, 6 x 6, 759 x
    - name = the i-th entry of the shuffled list; its **label width** in pixels = text width of `"(" name ")"` plus
      a `w` when the name has fewer than 7 letters, in the map label font (font 3, 2, 2, 1 of the player's `FONTS.LBX`
      for scale 10/15/20/30; width = sum of glyph width + horizontal spacing). From the third failed pass on the width
-     is `32 + rnd(8) + rnd(8) + rnd(8)` instead. **So star positions depend on the player's star names and font**
-     (other language data can give other galaxies from the same seed; hypothesis, not tested).
+     is `32 + rnd(8) + rnd(8) + rnd(8)` instead. **So star positions depend on the player's star names and font**;
+     the five languages of 1.31 give the same galaxy (below, "Language data").
    - position: cell column `i mod cols`, row offset `cell_h * i / cols`; x = `(col * cell_w + rnd(2 cell_w)) mod
      extent_x`, drawn again until the pixel lies in 24 .. `p(extent_x) - 18`; y likewise with `rnd(2 cell_h)` and
      22 .. `p(extent_y) - 18 - m` (m = 8, 8, 6, 4 by scale).
@@ -212,7 +212,8 @@ table in every language install and use only the letters A-Z, a-z and the space,
 (`FONTSG`, `FONTSF`, `FONTSS`, `FONTSI`) differ from `FONTS.LBX` only in the advance widths of symbol codes (35, 36, 38,
 60-62, 91, 93, 96, 123-125, the codes the language letters sit on) and keep the letter spacings; the advance widths of
 every code a star name uses are equal in all five files, in all six fonts. So the label widths, and with them the
-placement, are the same with every language's data (a byte comparison of the files, not a run of the German original).
+placement, are the same with every language's data. *Verified* 2026-12-24: the English, German, French, Italian and Spanish
+program made the same 36 stars (names, places, colours, sizes) and the same planet table, byte for byte, from the fixed seed 0x13572468; other seeds gave other galaxies. Our model gives the same galaxy with the widths of each of the five files for 80 other seeds.
 
 ## Fields written (star / planet, compared in the verification)
 
@@ -252,5 +253,4 @@ model (`galaxygen.Generator` with the settings, the players' race bytes and the 
   the star bytes of the visited bit, the food +1 of some colony buildings and the star specials 2 and 3 of visited stars come
   from later steps, not the generator).
 - The planet limit step (static only; needs more than 250 non-gas-giant bodies).
-- Other language installs (star names and font differ: positions may differ for the same seed; hypothesis).
 - 1.40b23 home minimum differs ([`fixes-140b23.md`](fixes-140b23.md) item 13); 1.50 not checked.

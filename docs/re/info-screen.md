@@ -39,7 +39,7 @@ stays. *Verified* 2026-12-19 (memory and save, #259); the remake writes the same
 | Net income | +0xAE minus the sum +0xB4 (s32) |
 | Empires of the graph | the viewer, then the living empires it has met (+0x584 + empire) in number order |
 | Empires of the statistics | the same, then those it only heard of (+0x58D + empire), then the eliminated ones |
-| Every empire at once | when the race pick +0x8BA or the leader ability byte +0xE75 is set, all living empires are listed (*static*) |
+| Every empire at once | when the race pick +0x8BA or the leader ability byte +0xE75 is set, all living empires are listed (*verified* 2026-12-24 for the race pick: five names and curves) |
 | Race statistics | the 31 pick bytes from +0x89F: government, nine values, 21 abilities |
 | Histories (350 bytes each) | population +0xB9B, buildings +0xCF9, ships +0x8DF, known technology +0xA3D |
 
@@ -62,7 +62,7 @@ from y 344. The net income line is red when it is negative.
 - The top of the graph is the first of 25, 50, 100, 250, 500, 1000, 2000, 4000 ... above the highest smoothed value of any listed empire;
   it is printed at the top of the axis. The graph is 250 pixels high.
 - Time axis: the axes cross at (238, 390); eight dates, 50 pixels apart. One turn is 10 pixels wide for the first 35 turns, 5 up to 70 turns, 2 up to
-  175 turns, then 1. After 350 turns the graph rolls: it shows the last 350 turns (*static*, no save that old).
+  175 turns, then 1. After 350 turns the graph rolls: it shows the last 350 turns (*verified* 2026-12-24 with a history written into a save: turn 300 has the axis 3500 to 3535, turn 420 the axis 3507 to 3542).
 - The viewer's curve is drawn last, so it lies on top. Names stand in up to three columns of three, in the colour of the empire.
 
 **Technology lists.** The same lists, picture and description as the race report of another empire ([`diplomacy-report.md`](diplomacy-report.md)), for
@@ -162,4 +162,4 @@ They cover every page, every tab, both arrow states, all graph combinations that
 all record kinds above. Three kinds of saves were made by editing copies (all technologies known, other race picks, a filled message queue); the original
 displayed them, but such states did not come from play.
 
-Not seen in a capture: the rolling graph after 350 turns, more than eight listed empires' worth of cards, pressed buttons, the Escape key.
+Not seen in a capture: more than eight listed empires' worth of cards, pressed buttons. Escape leaves the screen (*verified* 2026-12-24).

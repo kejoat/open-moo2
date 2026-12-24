@@ -10,8 +10,9 @@ the code; *hypothesis* = a guess. No game texts here: texts are given as numbers
 
 The ship pictures come from the SHIPS archive by the fleet owner's colour block (entry colour x 50 + picture), and the
 panel loads that block's palette part into the ship colours (192..239): a foreign fleet's ships are drawn in the owner's
-colours, not the viewer's (before, the remake used the viewer's palette: 144 pixels of the cell differed). Fleets of owners
-that are not empires keep the viewer's block (*hypothesis*, not captured). While the panel is open the map shows the
+colours, not the viewer's (before, the remake used the viewer's palette: 144 pixels of the cell differed). A fleet of an
+owner that is no empire brings colours of its own, 64 of them (192..255; 0x585E0): owner 8 SHIPS entry 413, 9: 419, 10: 417, 11: 416, 12: 414, 13: 415, 14: 418 (*verified* 2026-12-24 for the owners 9, 13 and 14: the
+whole picture equal, 510, 240 and 192 pixels, and the palette read from memory; the others *static*). While the panel is open the map shows the
 fleet's course, see `galaxy-map.md` "Movement lines" (selected fleet).
 
 ## Opening and closing
@@ -23,8 +24,8 @@ With no ship marked, or with a foreign fleet, a click on a star opens that star'
 ALL marks every ship and unmarks every ship in turn (*verified*: with every ship marked the first click unmarks them).
 
 **Place** (*verified*): the box keeps its top-left corner as long as it is open, also when it gets shorter after an order and when it comes back
-after the planet choice. What would lie above row 22 of the map window is cut off. The left edge depends on the panel shown before (above). The original's box can also be dragged with the mouse, and so can the star box (*verified* 2026-12-24: held at the title and moved
-40 pixels to the left and down: 35 to the left; down nothing, both stood at the lower edge of the map).
+after the planet choice. What would lie above row 22 of the map window is cut off. The left edge depends on the panel shown before (above). The original's box can also be dragged by its title, as the star box
+([`star-system-popup.md`](star-system-popup.md) "Interaction"; *verified* 2026-12-24).
 
 ## Layout (all coordinates 640x480, *verified*)
 

@@ -190,7 +190,8 @@ over): the screen ends and the caller goes on (the colony's capture / losses, th
 and the star report belong to the caller). *Verified*: after the click the game continues with the news broadcast
 (the turn's next screen).
 
-## 7. Sounds (*static*: choice and moment; checked by unit tests, never listened to)
+## 7. Sounds (choice and moment; *verified* 2026-12-24 for the rifle 1, the hit 28, the music and the stop of all effects: every call recorded in a fight of ten shots; the other rifles and the
+walking and dying armour *static*; checked by unit tests, never listened to)
 
 SOUND.LBX entries. A shot starts its rifle's sound with the first pass of the beam (technology 0x49: 9, 0x65: 1, 0x80: 19, 0x8A:
 13, 0x91: 12); five passes later the hit: 28, or 30 when the target is a dying armour unit; after ten the rifle fades. An
@@ -201,7 +202,7 @@ The remake plays them through `audio::EffectOrder` (start, fade, stop all). Its 
 
 ## 8. Not examined in the running original
 
-Rebels, the line of byte +0x33, a colony leader as the officer, the horizon lines 0 to 2, the sounds and the fade as a picture sequence (both *static*),
+Rebels, the line of byte +0x33, a colony leader as the officer, the horizon lines 0 to 2, the sounds of armour units and the fade as a picture sequence (both *static*),
 the help list (0xB9369). Entry 11 of the table of the walk steps is read beyond its end in the original when the other armour pictures
 walk (12 frames); the remake uses 0, which equals the captures.
 

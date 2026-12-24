@@ -119,7 +119,8 @@ sits down:** telling it clears the target in the slot, and a running monster wit
 **Nothing of a battle is told again.** The questions, the notice and the report stand on the screen once, during the turn, for whoever sits there; when
 a human sits down later, nothing tells him of a battle, neither one of his own nor one he had no part in.
 
-**No council** is ever called in modes 1 to 3, and the option "turns without waiting" counts as off (*static*, [`turn-sequence.md`](turn-sequence.md)).
+**No council** is ever called in modes 1 to 3, and the option "turns without waiting" counts as off (*static*, [`turn-sequence.md`](turn-sequence.md)). The council: *verified* 2026-12-24 with one save in which a meeting is due (only the test that half of the stars are settled taken out in memory, both times): as a game of one human the end of the turn asks
+0x168AF and the council opens; as a game of two at one computer the turn passes and 0x168AF is not called.
 
 ## Battles of two humans (*verified*)
 
