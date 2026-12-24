@@ -266,6 +266,64 @@ TEST_CASE("AI colony worth: the traits of the colonists or of the empire that as
     CHECK(worth(true, 1) != none);
 }
 
+// The original rates the colonies with the remembered job values and leaves those of the last one behind.
+TEST_CASE("AI colony worth: the job memory is read and left behind (#975)", "[sim][rules][fixes][ai]") {
+    constexpr int kIndustry = 1, kIndustryPerWorker = 0xDE;
+    const EconomyRules er = classic_economy_rules();
+    const auto rules = with_if(false, "");
+    // A settled colony of empire 0 in one of the made-up galaxies.
+    const auto settled = [](const EconomyState& s) {
+        for (int c = 0; c < s.num_colonies; ++c) {
+            if (s.colonies.i8(c, 0) == 0 && s.colonies.u8(c, 6) == 0 && s.colonies.u8(c, 0x0A) > 0) {
+                return c;
+            }
+        }
+        return -1;
+    };
+    const auto& cases = ai_cases::all();
+    const auto found = std::ranges::find_if(cases, [&](const auto& k) { return settled(make_ai_state(k)) >= 0; });
+    REQUIRE(found != cases.end());
+    EconomyState s = make_ai_state(*found);
+    s.difficulty = 0;  // the worth is the output alone, without what lies around
+    for (int p = 0; p < 2; ++p) {
+        s.players.w8(p, 0x8A0, 0);  // a trait the rating knows; with any other every worth is 0
+    }
+    Ai ai(s, er, rules->ai);
+    ai.economy().all_colony_calculations();
+    ai.data_pass(found->stars, kLaneRadius);
+    const int c = settled(s);
+    REQUIRE(c >= 0);
+    const int race = ai.data().colony_rec(c)[0];
+    const int plain = ai.colony_worth(c, 0);
+    REQUIRE(plain > 0);
+    CHECK(s.job_memory.sets[kIndustry].colony == -1);  // off: nothing is remembered
+
+    s.job_memory = JobMemory{true, {}};
+    CHECK(ai.colony_worth(c, 0) == plain);
+    const int before = ai.economy().race_base(c, kIndustry, race);
+    s.colonies.w8(c, kIndustryPerWorker, s.colonies.u8(c, kIndustryPerWorker) + 5);  // a factory stands
+    CHECK(ai.colony_worth(c, 0) == plain);                                           // still the old values, here ...
+    CHECK(ai.economy().race_base(c, kIndustry, race) == before);                     // ... and in the calculation
+    (void)ai.colony_worth(c, 1);  // another empire asks: its own values, the old ones are gone
+    CHECK(s.job_memory.sets[kIndustry].empire == 1);
+    CHECK(ai.economy().race_base(c, kIndustry, race) == before + 5);
+
+    // A game of the Remake without the switch: the rating sees the new values and leaves the memory as it is.
+    const int now = ai.colony_worth(c, 0);
+    CHECK(now > plain);
+    s.job_memory = JobMemory{true, {}, false};
+    (void)ai.economy().race_base(c, kIndustry, race);
+    s.colonies.w8(c, kIndustryPerWorker, s.colonies.u8(c, kIndustryPerWorker) - 5);
+    CHECK(ai.colony_worth(c, 0) == plain);
+    (void)ai.colony_worth(c, 1);
+    CHECK(s.job_memory.sets[kIndustry].empire == 0);
+    CHECK(ai.economy().race_base(c, kIndustry, race) == before + 5);  // the calculation itself remembers, as before
+    // With the switch (no memory at all) both see the new values.
+    s.job_memory = JobMemory{};
+    CHECK(ai.colony_worth(c, 0) == plain);
+    CHECK(ai.economy().race_base(c, kIndustry, race) == before);
+}
+
 TEST_CASE("AI research: catching up compares tiers with the fix", "[sim][rules][fixes]") {
     constexpr int kBeamKind = 0x19;
     const auto base = with({});

@@ -177,6 +177,11 @@ it. A colony without farming does not touch the food set. The C++ keeps this mem
 game begins with that of the lowest colony, as after the load's full pass); views calculate without it ([`original-bugs.md`](original-bugs.md) Q12, R114). The rule option `fix.economy.job_memory`
 (`TurnSmallRules::fix_job_memory`) keeps it switched off everywhere: every calculation uses the current values (Classic "None" = the memory, as the original).
 
+The worth pass of step 5 (0xD302E, for every empire and planet in its range) reads the same three routines and so the same memory, there with the
+empire that asks as key. It ends with the lowest colony empire 0 has in range. The planner of a computer player (step 13) calculates other
+colonies and the memory is gone; in a game of people only it lasts until AUTO BUILD calculates that colony in step 22, which then works with the values from before a
+building finished in the same turn (*verified (oracle)*, #927, 2026-12-24: 9 of 15 recorded games without computer players, 0 of 15 with them). C++: `Economy::remembered_job_value` (#975), in Classic only: the Remake's rating never used the memory, with or without the switch (`JobMemory::in_rating`).
+
 ## Food shipping (per empire)
 
 capacity = freighters (+0x36) - 5 x (+0x40). For every colony of the empire (no blackout): d = food - food upkeep;

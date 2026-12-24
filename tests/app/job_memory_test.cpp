@@ -155,3 +155,18 @@ TEST_CASE("job memory: a loaded game remembers the colony the load calculated la
     sell(s);
     CHECK(food(s, 0) == with_building);
 }
+
+// The rating of all colonies in step 5 of a turn uses the memory too, but only in Classic (#975): the Remake's never
+// did, and a running game without the switch goes on so (#1030).
+TEST_CASE("job memory: only Classic rates the colonies with it", "[app][economy]") {
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        app::Session s = session_with({});
+        s.game_mode = mode;
+        s.sidecar->mode = mode;
+        for (int order = 0; order < 2; ++order) {  // the second one goes on with the memory of the first
+            calculate(s, 0);
+            CHECK(s.remembered_jobs.memory.on);
+            CHECK(s.remembered_jobs.memory.in_rating == (mode == save::SidecarMode::classic));
+        }
+    }
+}

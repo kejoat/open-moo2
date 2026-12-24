@@ -72,6 +72,9 @@ struct JobMemory {
     };
     bool on = false;
     std::array<Set, 3> sets{};
+    // The rating of all colonies in step 5 uses the memory too, as in the original (#975). The program switches this
+    // off in a game of the Remake: there the rating was right without a switch, and a running game goes on so (#1030).
+    bool in_rating = true;
 };
 
 // The tables the economy reads and writes, as found in a 1.31 save after the original's load fix-ups.
@@ -211,6 +214,9 @@ public:
     // A pop's job base before the floor (job 0 food in half units, 1 industry, 2 research), as a signed 16-bit value.
     // With the job memory of the turn on, the remembered value.
     [[nodiscard]] int race_base(int c, int job, int race) const;
+    // The job memory itself: the value remembered for the colony as `empire` sees it, or `fresh`, which is remembered
+    // then.
+    [[nodiscard]] int remembered_job_value(int c, int job, int empire, int race, int fresh) const;
     // Per-job bases as `player` sees the colony (food in half units, industry per worker, research per scientist).
     [[nodiscard]] int food_per_farmer_x2(int c, int player) const;
     [[nodiscard]] int industry_per_worker(int c, int player) const;
