@@ -53,6 +53,7 @@ is dropped with a line in the log.
 `API_VERSION` holds the version. Names of empires, places, goals and variables are the ids that the author gave them in
 the campaign; `who` and `whom` are empires. A question about something that does not exist is an error of the script. An
 order gives `true`, or `false` and the reason when the game would refuse it now or the turn has had too many of them.
+`act.end_map` is the last order of an event: every order after it gives `false`.
 Orders take effect after the function has ended, so a question after an order still gives the old value.
 
 | Question | Arguments | Answer |
@@ -109,11 +110,12 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 
 | Limit | Value |
 |---|---|
-| Length of the script | 64 KiB, UTF-8 text without zero bytes |
+| Length of the script | 64 KiB, UTF-8 text without zero bytes and without characters that turn the writing |
 | Instructions per event | 2,000,000, compiling included (4 per byte) |
-| Instructions per turn, all events together | 10,000,000; each event costs 20,000 on top |
+| Instructions per turn, all events together | 10,000,000; each event costs 20,000 on top; with fewer than 5,000 left the turn is used up |
 | Memory per event | 16 MiB |
 | Longest text a script can build | 64 KiB |
+| Longest text that is read as a number | 500 letters |
 | Values on the stack of Lua | 20,000 |
 | C calls inside each other | 100 |
 | Orders per event | 64, of these at most 4 messages; one more is an error |
@@ -132,24 +134,29 @@ function of Lua hides has a price, without a lower limit below which it is free:
 | Chains of keys with the same place in a table | 8 for every 8 steps |
 | A fraction written as text, also by `string.format` | 100 |
 | A whole number written as text, a text read as number | 4, and 1 per letter when it is read |
-| An error, caught or not | 200, and the search for names and lines for its message |
-| `%` of fractions, powers | 8, 4 |
+| An error, caught or not | 200, 20 for every open call of C, 5 for every level of a pattern, and the search for names and lines for its message |
+| `%` of fractions, powers | 16, 4 |
 | Compiling | 4 per byte, 1 per word, and the search for names, labels and jumps |
+
+**When a script is over** because of a limit, nothing of it runs any more, whatever it catches: no handler of `xpcall`, no
+function of a variable marked with `<close>`, no collection of garbage. The same happens when the PC itself has no memory:
+a script must not notice that and give other orders. After an ordinary error `<close>` works as Lua describes it.
 
 Lua's own source is changed for this by small patches (`cmake/vcpkg-ports/openmoo2-lua`, the reason of each is in
 `portfile.cmake`). The tests compare the prices (`tests/scripting/room/hidden_work.hpp`), not times.
 
-Measured on 2026-12-24 with `openmoo2_tests "[measure]"` (optimised Windows build, the owner's PC while it had other
-work, the best of three runs). The goal was at most 0.5 s for an event and 2.5 s for a turn:
+Measured on 2026-12-24 with `openmoo2_tests "[measure]"` (optimised builds, the owner's PC while it had other work, the
+best of three runs; Linux inside of WSL). The goal was at most 0.5 s for an event and 2.5 s for a turn:
 
-| What | Time |
-|---|---|
-| Slowest event | 0.16 s (fractions written as text) |
-| Slowest text to compile | 0.14 s (thousands of declared names) |
-| Slowest turn (five events just below the limit) | 1.0 s (the same) |
-| One event of a small script | 0.1 ms, 22,700 instructions with the price of an event |
-| One event without a script | about 1 ns |
-| Deepest stack of the test program after all attacks | 180 KB of 1 MB |
+| What | Windows (MSVC) | Linux (gcc) |
+|---|---|---|
+| Slowest event | 0.16 s (fractions written as text) | 0.22 s (`string.format` with 99 digits) |
+| Slowest text to compile | 0.14 s (thousands of declared names) | 0.07 s |
+| Slowest turn (five events just below the limit) | 1.0 s | 0.6 s |
+| A script that fills the memory and closes 17,000 variables after its end | 0.1 s | not measured |
+| One event of a small script | 0.1 ms, 22,700 instructions with the price of an event | |
+| One event without a script | about 1 ns | |
+| Deepest stack of the test program after all attacks | 180 KB of 1 MB | not measured |
 
 Before the repairs of #657 to #660, eight attacks did not end within 10 seconds (some of them never), and about twenty
 more took 1 to 17 seconds per event.
@@ -169,8 +176,15 @@ What ordinary scripts need, with compiling, for an event in which they do someth
   their address. `tostring` shows no address.
 - **The count of instructions** is the same in every run, which matters because it is in the save and decides where a
   script ends. Lua's compiler and its cache of texts used addresses as keys; they use fixed values now (#708). Checked on
-  2026-12-24: 50 scripts, each in 200 new processes, with MSVC, gcc and clang (30,000 runs): one number for each script.
+  2026-12-24: 50 scripts, each in 200 new processes, with MSVC, gcc and clang (30,000 runs): one number for each script;
+  20,000 random scripts: the same text, orders and number with all three.
 - `table.sort` takes no random pivot. No finalizers, no weak tables, no coroutines, no `math.random`.
+- `next` with a key that was removed gives the same answer always; Lua finds such a text by its address (#948).
+- Every room checks first how the C library and the processor write, read and round fractions (`number_fault()` in
+  room.cpp). If one of them does it in another way, for example an old C library of Windows, no room is made and the
+  campaign says that its script cannot be used. An own way of writing numbers was not taken: `std::to_chars` does not know
+  the signs and widths of `string.format`, and the libraries of some compilers cannot read fractions with
+  `std::from_chars`. A longer text than 500 letters is no number, because some libraries read only the first 768 digits.
 - Fractions are allowed inside a script (`+ - * /`, whole powers and `math.sqrt` are exact by IEEE 754; `sin`, `exp`,
   `log` are missing). **Only whole numbers** pass to the game: `3.0` is refused, `7 // 2` is right.
 - Letters are ASCII and texts are ordered by bytes, whatever language the system has. If a library has switched the
@@ -187,7 +201,8 @@ byte of a save can change.
 `apply`. The campaign fills them with its conditions and effects, calls `ScriptHost::notify` at the five moments, puts
 `ScriptHost::state()` into the save (turn, what the turn has used of the limits, why the script was stopped) and shows
 `state().stop` once, in its own words and never with `ScriptHost::detail()`. `restore()` brings values of a changed save
-into the limits.
+into the limits. `start()` and `restore()` do nothing while `notify()` runs: a campaign that goes to the next map because
+of `end_map` starts the next script afterwards.
 
 ## 8. What the room does not protect against
 
@@ -211,7 +226,7 @@ into the limits.
   itself is built without them there. The fuzzer (`tests/scripting/review`) watches both, but only when somebody starts it,
   and random scripts prove nothing about the ones that it did not write.
 - **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source, by the
-  attacks of a review and by a program that tried every function and operator with hard values (about 140,000 scripts,
+  attacks of two reviews and by a program that tried every function and operator with hard values (about 140,000 scripts,
   MSVC, gcc and clang: none above 0.5 microseconds per instruction). That is no proof. A place that was missed makes a
   slow script, not an open door: the player would have to end the program.
 - **A changed program or changed files** on the player's PC.
@@ -220,9 +235,12 @@ into the limits.
 
 ## 9. Open
 
-1. A second independent security review of the repaired room, before any player can start a foreign script. Until then
-   scripts of strangers are not offered.
+1. Two independent security reviews are done and their finds are repaired (#945 to #984). A last look at these repairs by
+   somebody else comes before any player can start a foreign script. Until then scripts of strangers are not offered.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
    and German.
 3. The fuzzer in the regular runs of the server.
-4. macOS: the reference script has not been compared there (no build for it yet).
+4. The step that joins campaign and host (#287) needs a review of its own. It has to keep a mark of the script in the save
+   and refuse another text, answer a question within about 10 microseconds, show messages as words of the campaign, and call
+   `restore()` when a turn is taken back.
+5. macOS: the reference script has not been compared there (no build for it yet).
