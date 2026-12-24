@@ -36,6 +36,7 @@ constexpr std::size_t kEntryCross = 31;
 constexpr std::size_t kEntryPortrait = 32;  // + race
 constexpr std::size_t kEntrySpyIcon = 46;   // + race
 constexpr std::array<std::size_t, 4> kEntryChosenButton{8, 7, 60, 6};
+constexpr std::array<std::size_t, 5> kEntryWho{5, 61, 62, 5, 63};  // by text language (0 English, 1 German ...)
 
 // BILLTEXT.LBX messages.
 constexpr std::size_t kMsgMood = 0x21;
@@ -255,8 +256,8 @@ void draw_spy_rows(Surface& surface, const RacesArt& art, const sim::RacesView& 
     }
 }
 
-// What follows the pointer: the icons a click would take are framed, with their number (or the place of the first one
-// when carried spies would be put down there).
+// What follows the pointer: with a lit button the portrait of the panel under it is framed, else the icons a click
+// would take, with their number (or the place of the first one when carried spies would be put down there).
 void draw_pointed(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state) {
     for (std::size_t r = 0; r <= kHomeRow; ++r) {
         const auto owner = owner_of_row(view, state, r);
@@ -264,6 +265,9 @@ void draw_pointed(Surface& surface, const RacesArt& art, const sim::RacesView& v
             continue;
         }
         if (state.mode != RacesMode::none) {
+            if (r != kHomeRow && races_lit_field(r, state.places).contains(state.pointer)) {
+                draw_box(surface, races_portrait_rect(r, state.places), kPulse);
+            }
             continue;
         }
         const bool pages = races_pages(view.rows.size()) > 1;
@@ -289,11 +293,15 @@ void draw_pointed(Surface& surface, const RacesArt& art, const sim::RacesView& v
     }
 }
 
-// The pictures at the pointer: the carried spies with their mark and number.
+// The pictures at the pointer: the carried spies with their mark and number, or the question of a lit button.
 void draw_at_pointer(Surface& surface, const RacesArt& art, const sim::RacesView& view, const RacesState& state) {
     const render::Point at = state.pointer;
     if (at.x < 0) {
         return;  // the pointer has not been seen yet
+    }
+    if (state.mode != RacesMode::none) {
+        draw_sprite(surface, art.who, {at.x - at.x % 2, at.y});  // the original's pointer stands at even columns
+        return;
     }
     if (!state.carried) {
         return;
@@ -418,6 +426,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
     }
     art->return_pressed = pressed_picture(assets, kRaces, kEntryReturn);
     art->carry_mark = load(kEntryCarryMark);
+    art->who = load(kEntryWho[std::min<std::size_t>(assets.language(), kEntryWho.size() - 1)]);
     if (const auto report = assets.sprite(kRaces, kEntryReport, 1); report && art->background && art->palette) {
         make_page_buttons(*art, **report);
     }
@@ -655,6 +664,12 @@ std::int32_t spies_from(const render::Rect& row, std::int32_t count, std::int32_
     return count - std::min(std::clamp(x - row.x, 0, used - 1) / step, count - 1);
 }
 
+render::Rect races_lit_field(std::size_t panel, const RacesPlaces& places) noexcept {
+    const std::size_t k = std::min(panel, kPanels.size() - 1);
+    const std::int32_t wide = kScreenSize.w / 2 + places.half();
+    return {k < 4 ? 0 : wide, panel_place(k, places).portrait_y, wide, 89};
+}
+
 formats::Vga6 races_pulse(int step) noexcept {
     // The green part as the original's routine steps it (calculated with the routine itself); red and blue follow it
     // from (10, 20, 5) to (40, 60, 10). It stands still for a player who wants no movement.
@@ -761,7 +776,7 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
         }
     }
     // The spy modes follow the button themselves; named so a press beside them that ends on one chooses it.
-    for (std::size_t k = 0; shown(k) != nullptr; ++k) {
+    for (std::size_t k = 0; state_.mode == RacesMode::none && shown(k) != nullptr; ++k) {
         const sim::RaceRow& row = *shown(k);
         for (std::uint8_t m = 0; m < 3 && is_known(row); ++m) {
             const auto& sprite = art_->mode_buttons[k][m][0];
@@ -778,7 +793,7 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
 // button they count while they are held: the original keeps the mode also when the button is let go beside them
 // (verified 2026-12-23, the mode is still set after the screen was left).
 bool RacesScreen::choose_spy_mode(render::Point at) {
-    for (std::size_t k = 0; spy_handler_ && shown(k) != nullptr; ++k) {
+    for (std::size_t k = 0; spy_handler_ && state_.mode == RacesMode::none && shown(k) != nullptr; ++k) {
         sim::RaceRow& row = *shown(k);
         if (!row.contact || row.eliminated) {
             continue;
@@ -877,11 +892,10 @@ Transition RacesScreen::handle(const InputEvent& event) {
         // The mood slider fields exist for the met, living empires.
         state_.pointer = event.pos;
         state_.hover = -1;
-        for (std::size_t k = 0; shown(k) != nullptr; ++k) {
+        for (std::size_t k = 0; state_.mode == RacesMode::none && shown(k) != nullptr; ++k) {
             const sim::RaceRow& row = *shown(k);
-            if (row.contact && !row.eliminated &&
-                render::Rect{panel_place(k, state_.places).bar_x - 5, panel_place(k, state_.places).bar_y - 1, 16, 90}
-                    .contains(event.pos)) {
+            const PanelPlace place = panel_place(k, state_.places);
+            if (is_known(row) && render::Rect{place.bar_x - 6, place.bar_y - 6, 15, 95}.contains(event.pos)) {
                 state_.hover = static_cast<std::int32_t>(k);
             }
         }
@@ -928,7 +942,9 @@ Transition RacesScreen::handle(const InputEvent& event) {
                 return Transition::stay();
             }
         }
-        // A click beside the rows of icons puts carried spies back before it does its own work.
+        // Which field counts (docs/re/diplomacy-screen.md "Click fields"): without a lit button none of them overlap,
+        // and a click beside the rows of icons puts carried spies back before it does its own work. With one lit an
+        // empire's panel is a single field over the icons and the spy buttons.
         if (click_spies(event.pos)) {
             return Transition::stay();
         }
@@ -946,7 +962,7 @@ Transition RacesScreen::handle(const InputEvent& event) {
                 return Transition::stay();
             }
         }
-        // A portrait in the chosen mode: the scene of that empire.
+        // A panel in the chosen mode: the scene of that empire. A click anywhere else puts the button out.
         const EmpireHandler& handler = state_.mode == RacesMode::audience      ? audience_handler_
                                        : state_.mode == RacesMode::report      ? report_handler_
                                        : state_.mode == RacesMode::declare_war ? war_handler_
@@ -954,13 +970,15 @@ Transition RacesScreen::handle(const InputEvent& event) {
         if (state_.mode != RacesMode::none) {
             for (std::size_t k = 0; handler && shown(k) != nullptr; ++k) {
                 const sim::RaceRow& row = *shown(k);
-                if (is_known(row) && races_portrait_rect(k, state_.places).contains(event.pos)) {
+                if (is_known(row) && races_lit_field(k, state_.places).contains(event.pos)) {
                     OPENMOO2_LOG_DEBUG("ui", "races screen: empire {} picked in mode {}", static_cast<int>(row.empire),
                                        static_cast<int>(state_.mode));
                     state_.mode = RacesMode::none;  // the original starts the screen again after every action
                     return handler(row);
                 }
             }
+            state_.mode = RacesMode::none;
+            OPENMOO2_LOG_DEBUG("ui", "races screen: mode left by a click beside the empires");
         }
     }
     return Transition::stay();
@@ -997,7 +1015,8 @@ void RacesScreen::draw_over_held(Surface& surface) {
 }
 
 int RacesScreen::pointer_cursor(render::Point /*at*/) const noexcept {
-    return state_.carried && state_.pointer.x >= 0 ? kPointerNone : kPointerNormal;
+    const bool own = state_.mode != RacesMode::none ? art_->who != nullptr : state_.carried.has_value();
+    return own && state_.pointer.x >= 0 ? kPointerNone : kPointerNormal;
 }
 
 }  // namespace openmoo2::ui

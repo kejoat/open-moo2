@@ -153,8 +153,10 @@ TEST_CASE("many empires: a chosen action and the spies reach the empires of the 
     screen.handle(press(ui::kRacesButtons[1]));
     screen.handle(key(ui::Key::page_down));
     REQUIRE(screen.state().mode == ui::RacesMode::report);  // it stays chosen
-    screen.handle(press(ui::races_portrait_rect(6)));       // an empty panel
+    screen.handle(press(ui::races_portrait_rect(6)));       // an empty panel: the button goes out, as in the original
     CHECK(picked.empty());
+    CHECK(screen.state().mode == ui::RacesMode::none);
+    screen.handle(press(ui::kRacesButtons[1]));
     screen.handle(press(ui::races_portrait_rect(4)));
     CHECK(picked == std::vector<int>{12});
     screen.handle(press(render::Point{130, 130}));
