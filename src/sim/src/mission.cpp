@@ -288,6 +288,10 @@ void carry_out(TurnState& game, const Mission& mission, MissionState& state, con
             ++step.refused;
             OPENMOO2_LOG_WARN("sim", "campaign: order {} not carried out in turn {}: {}", static_cast<int>(order.kind),
                               mission_turn(game), why);
+        } else if (const MissionGoal* goal = entry(mission.goals, order.index);
+                   order.kind == CampaignOrderKind::end_goal && order.state == GoalState::reached && goal != nullptr) {
+            // Its own orders follow, however it was reached. A closed goal cannot be ended again, so this ends.
+            carry_out(game, mission, state, goal->then, step, done, rules);
         }
     }
 }

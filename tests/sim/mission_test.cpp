@@ -397,3 +397,21 @@ TEST_CASE("mission: a saved state must fit the map", "[sim][mission]") {
     state.goals.clear();
     CHECK_FALSE(fits_mission(m, state));
 }
+
+TEST_CASE("mission: a goal that an event ends as reached has its effects, too", "[sim][mission]") {
+    const auto s = small_game();
+    Mission m = rich_map();
+    m.goals.push_back({.required = false,
+                       .when = is(Kind::turn_reached, -1, 90),
+                       .then = {{.kind = Order::give_money, .who = 0, .amount = 7}}});
+    m.triggers.push_back({.when = is(Kind::turn_reached, -1, 1),
+                          .then = {{.kind = Order::end_goal, .index = 1, .state = GoalState::reached}}});
+    MissionState state = start_mission(m, {});
+    const auto money = [&] { return s->players.u32(0, kTreasury); };
+    const std::uint32_t before = money();
+    (void)next_turn(*s, m, state);
+    CHECK(state.goals[1].state == GoalState::reached);
+    CHECK(money() == before + 7);
+    (void)next_turn(*s, m, state);
+    CHECK(money() == before + 7);  // once
+}
