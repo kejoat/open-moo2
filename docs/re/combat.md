@@ -468,7 +468,8 @@ the launch animation 0xaf37e and, in `launch` and `move`, the removal routine ar
   (remaining distance / 20) x 5 (weapon 0x14) or x 15, the remaining distance being (shot counter + 1) x speed x 20 minus the
   flight points left.
 - **Removal** (0x3bc80): the record is cleared, then every stack aimed at it (target kind 1) runs the retarget routine.
-- **Retarget** (0x3ddd8): applies to fighter stacks and to stacks of a player whose byte +0x145 is 3 (a computer-controlled side). It picks,
+- **Retarget** (0x3ddd8): applies to fighter stacks and to stacks of a player whose byte +0x145 is 3 (technology #46 is known: the technology states
+  stand from +0x117 on). It picks,
   among the ships of the **other** side (the opponent of the launcher's owner), the one with the smallest range band
   (0x28836, the first of equal bands wins) that is a legal target for the weapon (0x389e8 with modifier 0), not the
   old target, not departed, with cloak byte not 4, not in stasis, not removed; the planet slot only when the colony still
