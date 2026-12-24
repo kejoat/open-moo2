@@ -115,6 +115,7 @@
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/access.hpp"
