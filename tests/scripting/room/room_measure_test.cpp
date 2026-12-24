@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../../stack_depth.hpp"
 #include "../attack_scripts.hpp"
 #include "../fake_campaign.hpp"
 #include "compile_attacks.hpp"
@@ -56,6 +57,9 @@ TEST_CASE("script room: how long the attacks take", "[.][measure]") {
     for (std::size_t i = 0; i < std::min<std::size_t>(times.size(), 20); ++i) {
         std::printf("%8.1f ms  %s\n", times[i].first * 1000, times[i].second.c_str());
     }
+    std::size_t reserved = 0;
+    const std::size_t used = openmoo2::test::stack_used(&reserved);
+    std::printf("deepest stack of the program: %zu of %zu bytes\n", used, reserved);
 }
 
 TEST_CASE("script room: what an event costs", "[.][measure]") {
