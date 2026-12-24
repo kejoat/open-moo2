@@ -259,4 +259,4 @@ the box. Because the help comes first, a right click only means "back" or "desel
 capture (local case files, `OPENMOO2_HELP_CASES`); `tests/ui/help_areas_test.cpp` checks that every area lies on its screen, that the map's
 areas follow canvases of 640 to 1280 pixels, and (with the player's data) that every record exists, has a title and a text, and
 that its box fits. Equal on 2026-12-19: 93 English and 61 German boxes of 23 screens and boxes. Left out of the comparison: the outermost
-transparent pixels of the frame where something moves behind it. Not seen in the running game: ground combat, refit list, race report, battle.
+transparent pixels of the frame where something moves behind it. Not seen in the running game: ground combat, refit list, battle (race report: a right click on the list and one on RETURN open the same general box, 2026-12-24).

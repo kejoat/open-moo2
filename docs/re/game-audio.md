@@ -46,7 +46,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 
 Diplomacy theme: when a diplomacy session is prepared the game stores two themes (0x1BD34): `race index + 1` of the other empire (HD tracks 1-13), the **friendly** one, and `13 + rnd(3)` with a draw of the game's
 generator (HD 14-16), the **hostile** one. Every message carries a mark (byte 4 of its entry in the archive: 1 friendly, 47 of the 180; 0 hostile), which chooses the theme (0x1DDE6, 0x1D0D5).
-*Verified* 2026-12-24 with two states of one game: a friendly greeting of race 2 played track 103, the greeting of the same empire at war 114. DM3_MARK The theme starts when the diplomacy screen draws its first frame; leaving the screen fades it and starts background music again (*verified* 2026-12-24).
+*Verified* 2026-12-24 with two states of one game: a friendly greeting of race 2 played track 103, the greeting of the same empire at war 114. The theme starts when the diplomacy screen draws its first frame; leaving the screen fades it and starts background music again (*verified* 2026-12-24).
 
 The council screen asks for its cue (`council`, HD 19), the room of the invaders for `antaran_room` (HD 20); the everyday
 screens bring the background music back after them. The small films of events are silent like the full-screen clips (#793, #794).

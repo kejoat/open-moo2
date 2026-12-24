@@ -407,7 +407,7 @@ question is like the other windows (*verified* 2026-12-24 on two captures: the f
 **Checks** (2026-12-19, `tests/ui/galaxy_map_data_test.cpp`, no panel or button rectangle is ignored any more): all captures of the reference suite,
 11 new English captures and 9 German ones of edited saves: every pixel of the panel equal. The new cases cover negative values in all boxes, eight-digit
 money, five-digit income and research, a breakthrough, no target, no points, and the chance line. The red values match at one step of the pulse per
-capture. Not seen in a capture: PANEL_MARK
+capture. One turn left (`~1 turn` under 100 percent), a field known already (0 percent over the points) and the units of the five languages: captures of 2026-12-24.
 
 ## The boxes behind the panel values (verified 2026-12-19, #243)
 
