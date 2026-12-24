@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -135,15 +136,24 @@ struct GalaxyDimensions {
 [[nodiscard]] GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size,
                                                  const GalaxyOptions& options);
 
+// The most empires a galaxy holds, 8 to 13 (#585, docs/design/more-empires.md "What step 8 built"): a table made by
+// measurement, not a rule. Up to 8 are never refused, as in the original, which makes maps until their homes have room.
+[[nodiscard]] int most_empires(std::uint8_t size, const GalaxyOptions& options) noexcept;
+
+// With more than 8 empires the generator gives up after this many maps without room for the homes; its error is then
+// exactly kNoPlaceForHomes, so that the program can say it in the player's language.
+inline constexpr int kMostTries = 50;
+inline constexpr std::string_view kNoPlaceForHomes = "no map with enough room for the homes of all empires was found";
+
 // The generator options a list of enabled rule option ids switches on (other ids are ignored).
 [[nodiscard]] GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled_rule_options);
 
 // What the generator is asked for.
 struct GalaxySettings {
-    std::uint32_t seed = 0;  // the galaxy seed
-    std::uint8_t size = 1;   // 0 small .. 3 huge
-    std::uint8_t age = 1;    // 0 mineral rich, 1 average, 2 organic rich
-    std::uint8_t players = 5;
+    std::uint32_t seed = 0;              // the galaxy seed
+    std::uint8_t size = 1;               // 0 small .. 3 huge
+    std::uint8_t age = 1;                // 0 mineral rich, 1 average, 2 organic rich
+    std::uint8_t players = 5;            // 1..13; from 9 on with the codes of 13 empires
     std::uint8_t difficulty = 0;         // 0 tutor .. 4 impossible
     std::uint8_t tech = 1;               // start option: 0 pre-warp, 1 average, 2 advanced (extra colonies)
     std::vector<RaceTraits> races{};     // one per player; empty = plain traits
@@ -209,9 +219,11 @@ struct GeneratedGalaxy {
     std::vector<std::int8_t> leaders{};       // leader states after the step (5 = stranded)
     std::vector<std::pair<std::int32_t, std::int32_t>> stranded{};  // (leader, star)
     std::uint8_t monster_ships = 0;  // ship table records of the monsters and the Orion guardian (start fleets)
-    // The same ships by star and owner code (10..14 the monster kinds, 9 the guardian), in ship table order.
+    // The same ships by star and owner code (the guardian and the monsters of the game's layout, empire_layout.hpp),
+    // in ship table order.
     std::vector<std::pair<std::int32_t, std::int32_t>> monster_list{};
     std::uint64_t draws = 0;                                      // rnd calls, for parity runs
+    int tries = 1;                                                // maps made until all homes had room
     std::vector<std::pair<std::int32_t, std::int32_t>> offers{};  // (leader, empire) of GalaxySettings::leader_offers
     std::uint32_t rng_after = 0;  // the stream after the last draw (the advanced start's fleets go on with it)
 };
