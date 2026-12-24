@@ -1,11 +1,11 @@
 # Filling the height (issue #438)
 
-Status 2026-12-23: **steps 1 to 8 are built** ("What step 1 built" and so on), and the main menu in its own way ("The main menu beside the other screens"); until the other steps follow a player sees no taller screen. The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-24: **steps 1 to 9 are built** ("What step 1 built" and so on): every screen fills the height of the player's window. The main menu and the painted scenes do it in their own way ("The main menu and the scenes beside the other screens"). Open: step 10, a scale chosen by the player. The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
 The method was tried on pictures of the running program (640, 854, 960 and 1280 columns; 45, 60, 120 and 240 more rows; some at 1706x720
-and 1920x1080). "Looks good" below is a judgement of these pictures by eye; the program itself has not drawn them yet.
+and 1920x1080). "Looks good" below is a judgement of these pictures by eye, made before the program could draw them.
 
 ## Rules
 
@@ -22,24 +22,26 @@ at least 640x480. The step `k` is automatic or chosen by the player (#454).
 
 | Window | Automatic step | Canvas | More rows | One step smaller |
 |---|---|---|---|---|
-| 1680x1050 | 2 | 840x525 | 45 | 1680x1050 |
+| 1680x1050 | 2 | 840x526 | 46 | 1680x1050 |
 | 1920x1080 | 2 | 960x540 | 60 | 1920x1080 |
-| 1920x1200 | 2 (today 2.5, softened) | 960x600 | 120 | 1920x1200 |
+| 1920x1200 | 2 (before step 9: 2.5, softened) | 960x600 | 120 | 1920x1200 |
 | 2560x1080 | 2 | 1280x540 | 60 | 2560x1080 |
-| 2560x1440 | 3 | 853x480 | 0 | 1280x720 |
-| 2560x1600 | 3 | 853x533 | 53 | 1280x800 |
+| 2560x1440 | 3 | 854x480 | 0 | 1280x720 |
+| 2560x1600 | 3 | 854x534 | 54 | 1280x800 |
 | 2880x1800 | 3 | 960x600 | 120 | 1440x900 |
-| 3440x1440 | 3 | 1146x480 | 0 | 1720x720 |
-| 3840x1600 | 3 | 1280x533 | 53 | 1920x800 |
+| 3440x1440 | 3 | 1148x480 | 0 | 1720x720 |
+| 3840x1600 | 3 | 1280x534 | 54 | 1920x800 |
 | 3840x2160 | 4 | 960x540 | 60 | 1280x720 |
 | 5120x2160 | 4 | 1280x540 | 60 | 1706x720 |
-| 1280x720 | 1.5, softened as today | 853x480 | 0 | 1280x720 (240 more) |
-| 1366x768 | 1.6, softened as today | 853x480 | 0 | 1366x768 (288 more) |
-| 1600x900 | 1.87, softened as today | 853x480 | 0 | 1600x900 (420 more) |
+| 1280x720 | 1.5, softened | 854x480 | 0 | 1280x720 (240 more) |
+| 1366x768 | 1.6, softened | 854x480 | 0 | 1366x768 (288 more) |
+| 1600x900 | 1.87, softened | 854x480 | 0 | 1600x900 (420 more) |
 
-- **Automatic rule:** the largest whole number at which 640x480 fits, if at most 120 rows are added; otherwise today's filling. The three small
+- **Automatic rule:** the largest whole number at which 640x480 fits, if at most 120 rows are added; otherwise 480 rows are
+  enlarged to the height of the window (or, in a window narrower than 4:3, 640 columns to its width). The three small
   windows would need 240 to 420 rows at step 1, with letters half as large as today. The player can choose that step, it is not the default.
-- An odd height is allowed (525, 533): cuts work with any number. The width stays even; what is left of a window pixel stays at the edge as today.
+- Columns and rows are rounded up to an even number, so the stage covers the window and at most one dot is cut off, half at each edge. Cuts work with
+  any number, also an odd one (`--canvas-height`).
 - The setting value `fill` stays as it is: 480 rows, softened.
 
 ## The method
@@ -124,7 +126,7 @@ than seven plates without scrolling (#163), a longer build queue, texts of the f
 - **Click and help areas:** each `*Layout`/`*Places` gets a function for rows beside the one for columns, from the same cuts as the picture. A
   rectangle that spans a cut grows. Drawing, clicking, hovering and `ScreenHelp` use the same function, so they cannot differ.
 - **Pointer, tooltips, messages, larger boxes:** read the size of the surface instead of 480. What is drawn over
-  every screen does so since step 1; the 480 that belong to one screen are named in "What each next step has to do".
+  every screen does so since step 1; the 480 that belong to one screen are named in "What each step had to do".
 - **Tools:** `--canvas-height N` (480 or more, needs `--canvas-width N`, not with `--classic`); `--canvas-width window` takes both from the window.
   `--canvas-width` has no limit of 1280. Without these options scripts and `--snap` stay at 640x480; with `--canvas-width` alone at 480 rows.
 - **Change while running:** the stack lays out again as it does today for the width; screens keep their list position and the map its centre.
@@ -159,7 +161,7 @@ There are two ways to fill the height, and a screen has exactly one of them:
 
 | Part | Now |
 |---|---|
-| `render::widescreen_canvas_height`, `app::wide_canvas` | the size of the canvas. A player's window still gets 480 rows; more only with `--canvas-height` or `--canvas-width window` |
+| `render::widescreen_canvas_height`, `app::wide_canvas` | the size of the canvas |
 | `ui::Surface` | `set_size`, `height()`; `take_frame` / `give_frame` take a corner and a size |
 | `Screen` | `canvas_height()`, `largest_canvas()`, `frame_y()`, `in_frame()` (a point of the picture in the screen's own pixels), `set_frame_shift(columns, rows)` |
 | `ScreenStack` | `set_canvas`, `picture_size()`. The lowest visible screen decides: the smaller of canvas and its limit |
@@ -193,7 +195,7 @@ again, multi-player set-up, human players, next player, hand-over. They take any
   (`paint`), then its rows go to their places (`put_around`). Before, pixels equal to the bare 640x480 background were replaced afterwards;
   with a shifted grid that would have made holes in dark pictures.
 
-### What each next step has to do
+### What each step had to do
 
 For every screen: answer `largest_canvas()` from the table "Largest good size", make the picture with `make_tall_picture` from the wide one, give
 the layout the rows beside the columns (`for_width` becomes a function of both), move clicks and help areas with `tall_rect`, and test 0 rows = today.
@@ -305,10 +307,25 @@ The layouts have `for_canvas(size)` beside `for_width`, and `down()` beside `ext
 
 A scene has 480 rows, so its texts, choices and clicks need no new places.
 
+## What step 9 built
+
+| Part | Now |
+|---|---|
+| `render::compute_presentation`, mode `wide` | the rule of "Size of the canvas" with `kMaxAddedRows` = 120. A window narrower than 4:3 has rows left at every scale: there the older rule (a whole number that covers 7/8 of the width) still counts too, so no window became softer |
+| `app::wide_canvas` | columns and rows of the window for every run that follows it, a player's as well as `--canvas-width window` |
+| main menu, painted scenes | unchanged: `fills_height` asks for the filling. Their scale now differs at 1920x1200 too, so the way in and out of a scene is black there |
+| setting `fill` | unchanged: 480 rows as high as the window. `off` and Classic: unchanged, 640x480 with bars |
+| test runs | a window nobody sees has the size it is given, and the script command `window` changes it while a screen is open (#625, [`../tools/input-script.md`](../tools/input-script.md)) |
+
+Changing the window needs nothing new: size, full screen, monitor, the setting and the resolution all come through `lay_out()` in `app::run` once
+per picture, and every screen keeps its place in `canvas_changed()` (the map its middle and scale, lists their first line).
+
+SPEED_HERE
+
 ## Steps
 
-Each step can be merged alone. Until step 9 the height is used only with `--canvas-height`; a screen without its own cuts reports 480 rows as its
-limit and stands in the middle, so no half-finished screen is ever seen.
+Each step could be merged alone: until step 9 the height was used only with `--canvas-height`. A screen without its own cuts reports 480 rows as its
+limit and stands in the middle.
 
 | Step | Content | Effort |
 |---|---|---|
@@ -320,7 +337,7 @@ limit and stands in the middle, so no half-finished screen is ever seen.
 | 6 (built) | Landscapes: colony, build, landing, ground combat: "What step 6 built" | M |
 | 7 (built) | Battle: rows in the camera, panel at the bottom: "What step 7 built" | M |
 | 8 (built) | Score, hall of fame: "What step 8 built"; painted scenes: [`widescreen.md`](widescreen.md) "The painted scenes" | M |
-| 9 | Automatic rule on, 1920x1200 at a whole number; test by a separate agent at every window of the table | S |
+| 9 (built) | Automatic rule on, 1920x1200 at a whole number: "What step 9 built"; test by a separate agent at every window of the table | S |
 | 10 | Chosen step (#454): columns beyond 1280 for map, grid, battle, main menu; setting with the steps that fit | M |
 
 Order: 1, then 2 to 8 in any order or side by side, 9, 10. Step 10 needs the map, grid and limits, not all the others.
