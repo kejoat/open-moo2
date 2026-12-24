@@ -1,0 +1,113 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state. */
+import data from '../data/comparison.json';
+import { langOf } from '../data/site';
+
+interface Row { n: number; see: string; when: string; want: string; kind: string; source: string; state: string; note?: string; issue?: number }
+interface Idea { n: number; what: string; gain: string; kind: string; state: string; issue?: number }
+interface Props { part: 'faults' | 'ideas' }
+const { part } = Astro.props;
+const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
+const REPO = 'https://github.com/kejoat/open-moo2/issues/';
+const groups = data.groups as { title: string; rows: Row[] }[];
+const ideas = data.ideas as Idea[];
+const rows = groups.flatMap((g) => g.rows);
+const count = (s: string) => rows.filter((r) => r.state === s).length;
+// the states of a fault, in the order of the summary
+const STATES: [string, string, string][] = de
+	? [['menu', 'wählbar', 'Schalter im Fehlermenü'], ['part', 'teilweise', 'zum Teil gelöst'], ['known', 'bekannt', 'beschrieben, noch kein Schalter'], ['safe', 'betrifft uns nicht', 'kann bei uns nicht auftreten oder ist getestet'], ['open', 'offen', 'noch nicht geprüft']]
+	: [['menu', 'switch', 'a switch in the bug-fix menu'], ['part', 'partly', 'solved in part'], ['known', 'known', 'described, no switch yet'], ['safe', 'not affected', 'cannot happen here, or is tested'], ['open', 'open', 'not checked yet']];
+const name = (s: string) => STATES.find((x) => x[0] === s)?.[1] ?? s;
+const KIND: Record<string, string> = de
+	? { original: 'Original', remake: 'Remakes', unclear: 'unklar', comfort: 'Komfort', rules: 'Regeln' }
+	: { original: 'original', remake: 'remakes', unclear: 'unclear', comfort: 'comfort', rules: 'rules' };
+const IDEA: Record<string, string> = de
+	? { have: 'vorhanden', partly: 'teilweise', asked: 'wird entschieden', open: 'offen' }
+	: { have: 'we have it', partly: 'partly', asked: 'being decided', open: 'open' };
+---
+
+<div class="cmp not-content">
+	{
+		part === 'faults' && (
+			<>
+				<ul class="cmp-sum">
+					{STATES.map(([s, label, text]) => (
+						<li>
+							<strong>{count(s)}</strong> <span class={`cmp-s cmp-${s}`}>{label}</span> {text}
+						</li>
+					))}
+				</ul>
+				{groups.map((g) => (
+					<details>
+						<summary>
+							{g.title} <span class="cmp-n">{g.rows.length}</span>
+						</summary>
+						<div class="cmp-t" lang="en">
+							<table>
+								<thead>
+									<tr><th>#</th><th>What the player sees, when, and what would be expected</th><th>Fault of, source</th><th>OpenMOO2</th></tr>
+								</thead>
+								<tbody>
+									{g.rows.map((r) => (
+										<tr id={`f${r.n}`}>
+											<td>{r.n}</td><td><strong>{r.see}</strong><small>When: {r.when}</small><small>Expected: {r.want}</small></td><td>{KIND[r.kind]}<small>{r.source}</small></td>
+											<td>
+												<span class={`cmp-s cmp-${r.state}`}>{name(r.state)}</span>
+												{r.note && <small>{r.note}</small>}
+												{r.issue && <a href={`${REPO}${r.issue}`}>#{r.issue}</a>}
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					</details>
+				))}
+			</>
+		)
+	}
+	{
+		part === 'ideas' && (
+			<div class="cmp-t" lang="en">
+				<table>
+					<thead>
+						<tr><th>#</th><th>Idea</th><th>What the player gains</th><th>Kind</th><th>OpenMOO2</th></tr>
+					</thead>
+					<tbody>
+						{ideas.map((i) => (
+							<tr id={`i${i.n}`}>
+								<td>{i.n}</td><td>{i.what}</td><td>{i.gain}</td><td>{KIND[i.kind]}</td>
+								<td>
+									<span class={`cmp-s cmp-${i.state}`}>{IDEA[i.state]}</span>
+									{i.issue && <a href={`${REPO}${i.issue}`}>#{i.issue}</a>}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		)
+	}
+</div>
+
+<style>
+	.cmp { line-height: 1.5; margin: 1rem 0 2rem; }
+	.cmp-sum { list-style: none; padding: 0; margin: 0 0 1.2rem; display: grid; gap: 0.3rem; }
+	.cmp-sum strong { display: inline-block; min-width: 2.4rem; text-align: right; margin-right: 0.4rem; color: var(--mo-text); }
+	.cmp details { border-top: 1px solid var(--mo-line); padding: 0.6rem 0; }
+	.cmp summary { cursor: pointer; font-weight: 600; color: var(--mo-text); }
+	.cmp-n { font-weight: 400; color: var(--mo-muted); }
+	.cmp-t { overflow-x: auto; margin-top: 0.6rem; }
+	.cmp table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: 0.88rem; }
+	.cmp th, .cmp td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--mo-line); }
+	.cmp th { color: var(--mo-muted); font-weight: 600; }
+	.cmp tr:target { background: var(--mo-surface2); }
+	.cmp td strong { font-weight: 600; color: var(--mo-text); }
+	.cmp-s { font-weight: 600; color: var(--mo-muted); }
+	.cmp-menu, .cmp-safe, .cmp-have { color: var(--mo-ok); }
+	.cmp-part, .cmp-partly, .cmp-known, .cmp-asked { color: var(--mo-a2); }
+	.cmp small { display: block; color: var(--mo-muted); }
+	.cmp a { display: block; color: var(--mo-a1); }
+</style>

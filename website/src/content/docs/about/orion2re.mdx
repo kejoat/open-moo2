@@ -1,0 +1,47 @@
+---
+title: OpenMOO2 and orion2re
+description: Two projects for the same game side by side, the faults of the original that others have reported, and where OpenMOO2 stands on each of them.
+tableOfContents: false
+sidebar:
+  order: 4
+---
+
+import Comparison from '../../../components/Comparison.astro';
+
+[orion2re](https://github.com/orion2re/orion2re) ("Orion2 Redone") is another project that brings Master of Orion II to
+current systems. This page compares the two and lists what others have reported about the original, so that we can check
+it. State of 2026-12-24.
+
+**OpenMOO2 uses no code of orion2re.** Its public pages and program were read by an independent reviewer who writes no code for
+OpenMOO2 and passed on only what a player can see. Each point is checked in the running original before anything is done, and every repair is our own.
+
+## Side by side
+
+| | OpenMOO2 | orion2re |
+| --- | --- | --- |
+| In its own words | a new program, written from scratch, that plays with the data of your copy | a restoration of the game's engine that needs the data of your copy |
+| Released | nothing yet, 1.0 is in the works | yes, first public version 2.0.0 on 2026-10-11, 2.0.4 on 2026-12-24 |
+| Licence | AGPL 3.0, or a commercial licence | GPL 3.0 or later |
+| Play like the original | Classic mode: version 1.31 with its faults, each repair can be chosen | based on 1.31; many repairs are always on |
+| Changes and comforts | Remake mode, the default, with switches | settings and mods, the changes of the fan patch 1.50 |
+| Systems | Windows and Linux | Windows, macOS; Linux built by yourself |
+| Picture | wide windows are filled with more map and longer lists | the original's picture, enlarged with a choice of filters |
+| Saved games | reads those of 1.31, has a format of its own for the Remake; those of patch 1.50 are planned for later | reads those of 1.31, not those of patch 1.50 |
+| Several players | several people at one computer; network play is planned | network, and several people at one computer |
+| Mods and scripts | in the works | yes, a format of its own with scripts |
+| Campaign and tutorial | a tutorial; campaigns are in the works | none seen |
+| Import | finds the game by itself, reads folders, discs and disc images, versions 1.1 to 1.31 | version 1.31 from Steam, GOG or an updated disc |
+
+## Reported faults
+
+Most of these reports come from the change lists of the [fan patches](https://moo2mod.com/) 1.40 and 1.50, the others from the public pages of orion2re. **They are
+reports, not proven facts:** "open" means that we have not checked yet whether the fault exists in the original, or whether OpenMOO2 has it. Rule and
+balance changes of the patches are left out; they are no faults.
+
+<Comparison part="faults" />
+
+## Ideas for players
+
+What orion2re or the fan patches offer beyond the original, and whether OpenMOO2 has it.
+
+<Comparison part="ideas" />

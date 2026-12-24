@@ -1,0 +1,2241 @@
+{
+	"reviewed": "2026-12-24",
+	"changes": 22,
+	"groups": [
+		{
+			"title": "Crashes and freezes",
+			"rows": [
+				{
+					"n": 1,
+					"see": "Crash with the message that the memory is exceeded",
+					"when": "Open and close the Race Report in the Races screen many times, best in a long game",
+					"want": "No crash",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "safe",
+					"note": "a limit of the old program's memory"
+				},
+				{
+					"n": 2,
+					"see": "The game freezes while a star system window opens",
+					"when": "Sometimes, while the turning planet is prepared",
+					"want": "Window opens",
+					"kind": "original",
+					"source": "fan patch 1.50.5",
+					"state": "open"
+				},
+				{
+					"n": 3,
+					"see": "The game freezes in turn processing",
+					"when": "An AI without a certain farming technology holds a liberated, blockaded world without food, whose former owner had that technology",
+					"want": "Turn ends",
+					"kind": "original",
+					"source": "fan patch 1.50.10",
+					"state": "open"
+				},
+				{
+					"n": 4,
+					"see": "The game freezes on a lucky research event",
+					"when": "The event comes while no research field is chosen",
+					"want": "Turn goes on",
+					"kind": "original",
+					"source": "fan patch 1.50.15",
+					"state": "menu"
+				},
+				{
+					"n": 5,
+					"see": "Crash after the council election",
+					"when": "Win the election, then reject the ruling",
+					"want": "Game goes on",
+					"kind": "original",
+					"source": "fan patch 1.51",
+					"state": "open"
+				},
+				{
+					"n": 6,
+					"see": "Crash in the leader screen",
+					"when": "View ship leaders while owning no ships",
+					"want": "Empty screen",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "open"
+				},
+				{
+					"n": 7,
+					"see": "Crash when scrolling the fleet pane of the ship officers screen",
+					"when": "Many ships, scroll",
+					"want": "Scrolls",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 8,
+					"see": "Crash with a long message or a long raid report",
+					"when": "A battle event with much text, for example a raid that damages many systems",
+					"want": "Text shown",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 9,
+					"see": "Random crash with sounds in a system window or colony view",
+					"when": "Not reliably repeatable",
+					"want": "No crash",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 10,
+					"see": "The game freezes after changing the build queue",
+					"when": "Repeat-build an android on a full planet, answer \"no\" to the warning. A lone \"Repeat\" stays. Add another product",
+					"want": "No lone Repeat, no freeze",
+					"kind": "original",
+					"source": "fan patch 1.50.10",
+					"state": "open"
+				},
+				{
+					"n": 11,
+					"see": "Crash in the German version",
+					"when": "Ask another empire to break its treaties with a third one",
+					"want": "Answer shown",
+					"kind": "original",
+					"source": "fan patch 1.50.13",
+					"state": "open"
+				},
+				{
+					"n": 12,
+					"see": "Crash in the Italian version",
+					"when": "When certain interface texts are loaded",
+					"want": "No crash",
+					"kind": "original",
+					"source": "fan patch 1.50.8",
+					"state": "open"
+				},
+				{
+					"n": 13,
+					"see": "Crash when scrapping a ship with French texts; Spanish and Italian texts may be affected too",
+					"when": "Fleets screen, select a ship at an own colony, Scrap",
+					"want": "Question with the refund",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 14,
+					"see": "Random crashes, or parts of a save damaged",
+					"when": "During screen redraws in the DOS version",
+					"want": "No damage",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "safe",
+					"note": "a fault of the old screen drawing"
+				}
+			]
+		},
+		{
+			"title": "Tactical combat: crashes and endless battles",
+			"rows": [
+				{
+					"n": 15,
+					"see": "Crash when a frigate retreats at the left map edge",
+					"when": "As the attacker, retreat a frigate there",
+					"want": "Ship leaves",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "open"
+				},
+				{
+					"n": 16,
+					"see": "Crash while fighters strike",
+					"when": "Fighters attack near the top left corner of the target",
+					"want": "Attack resolves",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 17,
+					"see": "Crash after a monster captured a ship",
+					"when": "The ship's missiles or fighters are still flying",
+					"want": "Battle goes on",
+					"kind": "original",
+					"source": "fan patch 1.50.21",
+					"state": "open"
+				},
+				{
+					"n": 18,
+					"see": "Crash with holding beams",
+					"when": "A ship moves while such beams hold, most often when one of them is off screen",
+					"want": "No crash",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "open"
+				},
+				{
+					"n": 19,
+					"see": "Crash when a ship without a drive self-destructs",
+					"when": "Extra-dimensional race, design without a drive, self-destruct it. Same with an orbital base",
+					"want": "Explosion, battle goes on",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 20,
+					"see": "Extra-dimensional ships without a drive cannot move, or crash the game",
+					"when": "Design and use such a ship",
+					"want": "They move with the racial bonus",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 21,
+					"see": "Crash when damage hits a nearly destroyed drive",
+					"when": "All other systems of the ship are gone",
+					"want": "Ship is damaged or explodes",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 22,
+					"see": "Crash when a ship becomes slower while it moves",
+					"when": "Ship initiative on, ship loses speed in mid-move",
+					"want": "Ship stops",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 23,
+					"see": "Crash when a black hole weapon destroys a ship",
+					"when": "Ship initiative off",
+					"want": "Ship vanishes",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 24,
+					"see": "Two exploding ships destroy each other again and again, then the memory crash",
+					"when": "Two ships with overloaded drives or a self-destruct device die beside each other",
+					"want": "Each ship explodes once",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 25,
+					"see": "Battle never goes on; a ship on Auto does nothing and Auto cannot be switched off",
+					"when": "Auto ship picks a target that none of its ready weapons may hit. Hard to repeat. Similar old reports exist for the original",
+					"want": "Ship ends its turn",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 26,
+					"see": "AI stalls in battle",
+					"when": "It targets a missile fired by a ship that was captured since",
+					"want": "Turn goes on",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 27,
+					"see": "Crash when a beam hits the undefended home of the invaders",
+					"when": "Attack the invaders' home, destroy fleet and fortress, fire a beam at the planet",
+					"want": "Shield effect, no crash",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				}
+			]
+		},
+		{
+			"title": "Tactical combat: wrong results",
+			"rows": [
+				{
+					"n": 29,
+					"see": "The same battle ends differently at another animation speed",
+					"when": "Same save, same orders: normal, fast animations, super-fast mode, or network game",
+					"want": "Speed changes only the picture",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "part",
+					"note": "the rules part has a switch"
+				},
+				{
+					"n": 30,
+					"see": "Beams and point defence destroy no missiles",
+					"when": "Super-fast mode only",
+					"want": "Same as at normal speed",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "menu"
+				},
+				{
+					"n": 31,
+					"see": "The weapon that spins a ship turns the target differently",
+					"when": "Compare normal, fast and super-fast",
+					"want": "Same at every speed",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 32,
+					"see": "Ship explosions do no harm to neighbours",
+					"when": "Super-fast mode",
+					"want": "Same blast as at normal speed",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 33,
+					"see": "A flying-weapon type hits at once instead of flying",
+					"when": "Two kinds of flying weapons in super-fast mode",
+					"want": "Same as at normal speed",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 34,
+					"see": "Repaired special systems stay without effect",
+					"when": "A special is destroyed, then repaired in the same battle",
+					"want": "It works again",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "open"
+				},
+				{
+					"n": 35,
+					"see": "Weapons are not repaired in battle",
+					"when": "Ship with a repair ability and damaged weapons",
+					"want": "Weapons come back too",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 36,
+					"see": "Repaired shield generator gives no shield",
+					"when": "Generator destroyed, then repaired",
+					"want": "Shield recharges",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 37,
+					"see": "A ship with a cloak stays cloaked after the device is destroyed",
+					"when": "Destroy the device while cloaked",
+					"want": "Ship appears",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "open"
+				},
+				{
+					"n": 38,
+					"see": "Fully cloaked ships of all but the first player stay hidden",
+					"when": "Long battle; other players' ships",
+					"want": "Same rule for all",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "menu"
+				},
+				{
+					"n": 39,
+					"see": "A fully cloaked ship can be boarded or takes area damage",
+					"when": "Board it, or fire an area weapon beside it",
+					"want": "Not possible",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 40,
+					"see": "A ship in stasis can be boarded",
+					"when": "Stasis weapon, then board",
+					"want": "Not possible",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 41,
+					"see": "A ship in stasis still jams missiles, blocks retreat and keeps its own beams on others",
+					"when": "Put a ship with such devices into stasis",
+					"want": "Its devices rest",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 42,
+					"see": "Ships stay held after the holding weapon is gone",
+					"when": "Destroy the stasis weapon or black hole weapon itself",
+					"want": "They are freed",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 43,
+					"see": "Black hole weapon only holds the ship and never destroys it",
+					"when": "Ship initiative on",
+					"want": "Ship is destroyed after a while",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "menu"
+				},
+				{
+					"n": 44,
+					"see": "Two ships cannot destroy each other with black hole weapons",
+					"when": "Both fire at each other in one round",
+					"want": "Both are lost",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "open"
+				},
+				{
+					"n": 45,
+					"see": "Several black hole weapons or planet-breaking weapons in one slot are all used in a single shot",
+					"when": "Two or more in one slot",
+					"want": "One shot each.",
+					"kind": "original",
+					"source": "fan patch 1.50.2, 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 46,
+					"see": "The field against missiles stops clearly fewer missiles than the help says",
+					"when": "Count hits over many missiles",
+					"want": "The stated share",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 47,
+					"see": "Minefield of a system does not give the damage range the help states",
+					"when": "Fly past it often and note the damage",
+					"want": "As described. To be measured in the original",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 48,
+					"see": "Fighters get no bonus from weapon and pilot leaders",
+					"when": "Same fighters with and without the leader",
+					"want": "Bonus applies",
+					"kind": "original",
+					"source": "fan patch 1.50.4, 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 49,
+					"see": "Fighter beams sometimes do a little more damage than the stated maximum",
+					"when": "Fighters with energy beams, many hits",
+					"want": "Stated maximum",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 50,
+					"see": "Wrong number of fighters after they return; bays are lost after the battle",
+					"when": "Launch, lose some, let the rest land",
+					"want": "Bays fill up again",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 51,
+					"see": "Fighters follow unrelated friendly ships",
+					"when": "Fighter target is lost",
+					"want": "They choose an enemy or return",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "open"
+				},
+				{
+					"n": 52,
+					"see": "Fighters launched at point-blank wait a turn, depending on the side",
+					"when": "Launch right beside the target",
+					"want": "Immediate strike from every side",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 53,
+					"see": "Point defence misjudges the distance to a ship in motion",
+					"when": "Move past the enemy, watch when it fires",
+					"want": "Real distance at that moment",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 54,
+					"see": "Area weapons hit other targets than those they can aim at",
+					"when": "Targets at the edge of the range",
+					"want": "Same limit for both",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 55,
+					"see": "A planet can be bombed from farther away on some sides than on others",
+					"when": "Fly round the planet",
+					"want": "Same on all sides",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 56,
+					"see": "The short-range jump reaches farther on faster ships",
+					"when": "Compare a slow and a fast ship",
+					"want": "Fixed reach as described",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 57,
+					"see": "Teleporting far away does not break a holding beam",
+					"when": "Held ship teleports out of reach",
+					"want": "Beam breaks",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 58,
+					"see": "Label \"immobile\" does not match reality",
+					"when": "After holding beam or black hole effects end",
+					"want": "Label is true",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 59,
+					"see": "An immobilized ship vanishes or escapes by retreat",
+					"when": "Order a retreat, then the ship is held",
+					"want": "It stays",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "open"
+				},
+				{
+					"n": 60,
+					"see": "A retreating ship captured by shuttles still leaves",
+					"when": "Capture it during its last turn",
+					"want": "It stays with the new owner",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 61,
+					"see": "A ship remains unable to move after the battle",
+					"when": "Drive destroyed, no repair ability",
+					"want": "It can always travel afterwards",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "part",
+					"note": "a switch ends the endless loop in this case"
+				},
+				{
+					"n": 62,
+					"see": "A special system can no longer be destroyed",
+					"when": "Damage exactly equal to its strength",
+					"want": "It is destroyed",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 63,
+					"see": "Raids never destroy the last ship system; crew experience has no effect on captures",
+					"when": "Raid or capture with elite crews",
+					"want": "Both count",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 64,
+					"see": "Weapons can still fire although destroyed this turn",
+					"when": "Damage a loaded slot, then let it fire",
+					"want": "Only working weapons fire",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 65,
+					"see": "Ship initiative ignores small differences in beam attack",
+					"when": "Two ships with nearly equal attack",
+					"want": "The better one goes first",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 66,
+					"see": "Range hardly matters for strong attackers",
+					"when": "Very high beam attack against low defence at long distance",
+					"want": "Distance reduces the chance noticeably",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 67,
+					"see": "A ship without shots is skipped",
+					"when": "All ammunition used",
+					"want": "It may still retreat, board or self-destruct",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 68,
+					"see": "Missile alerts stay on the screen",
+					"when": "After the enemy's turn",
+					"want": "Alert goes away",
+					"kind": "original",
+					"source": "fan patch 1.50.5",
+					"state": "open"
+				},
+				{
+					"n": 69,
+					"see": "No missile alert when a ship only turns",
+					"when": "Turn in place with missiles near",
+					"want": "Alert comes",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 70,
+					"see": "Missiles sometimes face away from the target",
+					"when": "Watch flying missiles",
+					"want": "They face it",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 71,
+					"see": "Switched-off empty weapon is yellow, not red",
+					"when": "Turn off a weapon without shots",
+					"want": "Red",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 72,
+					"see": "A switched-off point defence weapon fires anyway",
+					"when": "Turn it off, wait for missiles",
+					"want": "It stays silent.",
+					"kind": "original",
+					"source": "fan patch 1.50.6, 1.50.8",
+					"state": "open"
+				},
+				{
+					"n": 73,
+					"see": "Leader's cry comes without a leader on board",
+					"when": "Watch exploding ships",
+					"want": "Only with a leader",
+					"kind": "original",
+					"source": "fan patch 1.50.19",
+					"state": "open"
+				},
+				{
+					"n": 75,
+					"see": "Defenders of the invaders' home do not use their fighters",
+					"when": "Attack the invaders' home; cruiser and titan classes",
+					"want": "They launch",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 76,
+					"see": "Bombs of the invaders work only straight ahead",
+					"when": "Watch them attack a planet",
+					"want": "All directions",
+					"kind": "original",
+					"source": "fan patch 1.50.8",
+					"state": "open"
+				}
+			]
+		},
+		{
+			"title": "Multiplayer",
+			"rows": [
+				{
+					"n": 79,
+					"see": "Players see different battles after new technology",
+					"when": "A combat technology is gained by research, theft or capture on the turn of the battle",
+					"want": "Same battle for all",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 80,
+					"see": "Players see different battles after the late race mutation",
+					"when": "Mutation taken on the turn of the battle",
+					"want": "Same battle",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 81,
+					"see": "A won battle is undone; the monster or lost ships come back",
+					"when": "Two players fight the same kind of monster on the same turn",
+					"want": "Independent battles",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 82,
+					"see": "Games drift apart when shuttles of mind readers capture a turning ship",
+					"when": "Network battle",
+					"want": "Same result",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 83,
+					"see": "Games drift apart at an minefield of a system",
+					"when": "Ships pass it in a network battle",
+					"want": "Same damage for all",
+					"kind": "original",
+					"source": "fan patch 1.50.19",
+					"state": "open"
+				},
+				{
+					"n": 84,
+					"see": "Leaders have different levels on different computers",
+					"when": "A leader was dismissed",
+					"want": "Same level",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 85,
+					"see": "Battle never starts with very large fleets",
+					"when": "Network game, one side with an extremely large fleet",
+					"want": "Battle starts",
+					"kind": "original",
+					"source": "fan patch 1.50.22",
+					"state": "open"
+				},
+				{
+					"n": 86,
+					"see": "Network battle hangs when boarding with no marines",
+					"when": "Order such a boarding",
+					"want": "Refused or harmless",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 87,
+					"see": "Network battle hangs after shuttles capture the last ship",
+					"when": "Capture the last enemy ship that way",
+					"want": "Battle ends",
+					"kind": "unclear",
+					"source": "fan patch 1.50.11",
+					"state": "open"
+				},
+				{
+					"n": 88,
+					"see": "Artifact research bonus disappears",
+					"when": "LAN game, an opponent ends the turn first",
+					"want": "Bonus stays",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "open"
+				},
+				{
+					"n": 89,
+					"see": "Network game locks up when an AI fights an AI during a human battle",
+					"when": "Mixed game",
+					"want": "No effect on the human battle",
+					"kind": "original",
+					"source": "fan patch 1.50.18",
+					"state": "open"
+				},
+				{
+					"n": 90,
+					"see": "Hotseat: right mouse button does nothing, ships cannot be turned",
+					"when": "Load an autosave made just before a battle",
+					"want": "Works",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 91,
+					"see": "Both players wait for ever after a boarding on Auto",
+					"when": "Two humans, a ship on Auto boards",
+					"want": "Battle goes on",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 92,
+					"see": "The other player is stuck in the talk",
+					"when": "Two humans at war, one says Good Bye",
+					"want": "Talk ends for both",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 93,
+					"see": "A surrender to another human has no effect",
+					"when": "Surrender in diplomacy, end the turn",
+					"want": "Empire is handed over",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 94,
+					"see": "Humans cannot trade some technologies with each other",
+					"when": "Exchange screen between two humans",
+					"want": "Every technology may be offered",
+					"kind": "original",
+					"source": "fan patch 1.50.8",
+					"state": "open"
+				},
+				{
+					"n": 95,
+					"see": "The leader screen opens on the page the former player left",
+					"when": "Hotseat, next player's turn",
+					"want": "Own start page",
+					"kind": "original",
+					"source": "fan patch 1.50.10",
+					"state": "open"
+				}
+			]
+		},
+		{
+			"title": "Galaxy creation",
+			"rows": [
+				{
+					"n": 96,
+					"see": "Home system with only the home planet",
+					"when": "Start several games",
+					"want": "At least a few planets, as intended",
+					"kind": "original",
+					"source": "fan patch 1.50.9",
+					"state": "menu"
+				},
+				{
+					"n": 97,
+					"see": "No food world near a home system although the game tries to give one",
+					"when": "Start many games, check the neighbourhood",
+					"want": "Food world in reach",
+					"kind": "original",
+					"source": "fan patch 1.50.23",
+					"state": "menu"
+				},
+				{
+					"n": 98,
+					"see": "Home worlds moved or missing on very full maps",
+					"when": "Large map with very many planets",
+					"want": "Home worlds stay",
+					"kind": "original",
+					"source": "fan patch 1.50.9, 1.50.22",
+					"state": "open"
+				},
+				{
+					"n": 99,
+					"see": "A wormhole leads to the guarded star",
+					"when": "Look for it over several maps",
+					"want": "No wormhole there",
+					"kind": "original",
+					"source": "fan patch 1.50.9",
+					"state": "open"
+				},
+				{
+					"n": 100,
+					"see": "A star seems to be outside a nebula but counts as inside, or the reverse",
+					"when": "Star at the edge or in a dark pocket",
+					"want": "As seen on the map",
+					"kind": "original",
+					"source": "fan patch 1.50.18",
+					"state": "open"
+				},
+				{
+					"n": 102,
+					"see": "Black hole or brown dwarf where the promised nearby planets should be",
+					"when": "New game",
+					"want": "Nearby system has a planet",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				}
+			]
+		},
+		{
+			"title": "Colonies, production, research",
+			"rows": [
+				{
+					"n": 103,
+					"see": "Extra research from clicking",
+					"when": "Click the science icons of a colony on a world with ancient finds. The total really rises, though the main screen does not show it",
+					"want": "Only a display",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "known"
+				},
+				{
+					"n": 104,
+					"see": "Money turned into production by cancelling",
+					"when": "Buy a repeated product, cancel it",
+					"want": "Purchase stays bound to the product",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "menu"
+				},
+				{
+					"n": 105,
+					"see": "Bought product can be swapped for another",
+					"when": "Select the top item, buy by key, then click another item",
+					"want": "Not possible",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 106,
+					"see": "Products vanish or \"Repeat\" doubles in the queue",
+					"when": "Swap two repeated products",
+					"want": "Both keep their Repeat",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "menu"
+				},
+				{
+					"n": 107,
+					"see": "Production counted twice",
+					"when": "Finish a product with nothing after it in the queue",
+					"want": "Either money or stored production",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "part",
+					"note": "the order of the turn has a switch"
+				},
+				{
+					"n": 108,
+					"see": "Colony ship or outpost ship remains after the colony was founded",
+					"when": "Not always",
+					"want": "Ship is used up",
+					"kind": "original",
+					"source": "fan patch 1.40",
+					"state": "menu"
+				},
+				{
+					"n": 109,
+					"see": "Colony or outpost cannot be founded, because the other ship type is there too",
+					"when": "Both types arrive together",
+					"want": "Both can act",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 110,
+					"see": "Colony-founding base button missing or wrong; the click adds a different product",
+					"when": "Build screen, after queueing bases in the system",
+					"want": "Button is right",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 111,
+					"see": "Colony-founding base is scrapped although a planet seemed free",
+					"when": "The remaining bodies hold foreign outposts",
+					"want": "Not offered",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 112,
+					"see": "A finished colony-founding base disappears without a word",
+					"when": "Two bases finish at one star with one free planet, or the planet choice is cancelled",
+					"want": "Message about it",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 113,
+					"see": "Giving up one colony-founding base loses all finished bases of that star, though the question names one",
+					"when": "Two bases waiting, cancel the first choice",
+					"want": "One is given up",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 114,
+					"see": "Food production does not follow at once after selling a building",
+					"when": "Sell a farm-type building",
+					"want": "New output at once",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "open"
+				},
+				{
+					"n": 115,
+					"see": "Population cannot move from a world without farming to a farming job",
+					"when": "Colonies screen, drag to a food world",
+					"want": "Allowed",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 116,
+					"see": "One android too many, or settlers beyond the limit",
+					"when": "Colony at its highest population",
+					"want": "Refused",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "open"
+				},
+				{
+					"n": 117,
+					"see": "Last marines and tanks of a full colony of an underground race die at the end of turn",
+					"when": "Troop maximum reached",
+					"want": "They stay",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 118,
+					"see": "Command points are wrong after landing a colony or outpost ship",
+					"when": "Look before and after landing",
+					"want": "Updated at once",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "open"
+				},
+				{
+					"n": 119,
+					"see": "Negative production",
+					"when": "Colony with the building that turns industry into food and little industry",
+					"want": "Never below zero",
+					"kind": "original",
+					"source": "fan patch 1.50.16",
+					"state": "open"
+				},
+				{
+					"n": 120,
+					"see": "Refit costs another sum than shown",
+					"when": "Refit, above all with one form of government",
+					"want": "Shown sum",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "open"
+				},
+				{
+					"n": 121,
+					"see": "The discount of one government can be turned into profit",
+					"when": "Exchange between products and refits",
+					"want": "No profit",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 122,
+					"see": "Unlimited refund for spies",
+					"when": "Train a spy with no room left",
+					"want": "No full refund",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 123,
+					"see": "Research of the first turn is lost",
+					"when": "End the first turn without choosing a field",
+					"want": "It is kept",
+					"kind": "original",
+					"source": "fan patch 1.50.3",
+					"state": "open"
+				},
+				{
+					"n": 124,
+					"see": "The first repeatable late technology costs less than intended",
+					"when": "Reach the end of a research branch",
+					"want": "To be measured in the original",
+					"kind": "original",
+					"source": "fan patch 1.50.9",
+					"state": "open"
+				},
+				{
+					"n": 125,
+					"see": "Breakthrough counter shows one turn too many",
+					"when": "Chance is already certain",
+					"want": "One turn",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 126,
+					"see": "Races of half-machines can research a repair technology without use for them",
+					"when": "Technology tree",
+					"want": "Not offered",
+					"kind": "original",
+					"source": "fan patch 1.50.4",
+					"state": "open"
+				},
+				{
+					"n": 127,
+					"see": "Ships cannot be refitted",
+					"when": "Pre-warp game without the first drive",
+					"want": "Refit possible",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 128,
+					"see": "Technology of a surrendered empire is incomplete",
+					"when": "Accept a surrender, compare lists",
+					"want": "All technologies",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 130,
+					"see": "More ships are scrapped than needed",
+					"when": "Deep in debt",
+					"want": "Only as many as needed",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 131,
+					"see": "Refund for scrapping becomes negative or tiny",
+					"when": "Scrap ships of very high total value at once",
+					"want": "Full refund",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 132,
+					"see": "Seat of government cannot be rebuilt",
+					"when": "Home world was bombed or destroyed",
+					"want": "Possible at once",
+					"kind": "original",
+					"source": "fan patch 1.50.18",
+					"state": "open"
+				}
+			]
+		},
+		{
+			"title": "Leaders, spies, diplomacy, events",
+			"rows": [
+				{
+					"n": 133,
+					"see": "The ordinary leader against spies does nothing",
+					"when": "Hire one, watch enemy spies",
+					"want": "Sometimes kills a spy",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 134,
+					"see": "The leader against spies, not the mind reader, protects colonies from being taken over",
+					"when": "Colony with such a leader is attacked by mind readers",
+					"want": "The mind reader protects",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 135,
+					"see": "Mind-reading leader's bonus does not fit the level",
+					"when": "Compare levels",
+					"want": "As described",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 136,
+					"see": "Pilot leader: shown speed bonus is wrong",
+					"when": "Read the skill text at higher levels",
+					"want": "True bonus",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 137,
+					"see": "Pilot leader's bonus stays or is missing after they change ship",
+					"when": "Join, leave or level up",
+					"want": "Changes at once",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 138,
+					"see": "A leader travelling to a ship is captured with it",
+					"when": "Ship is taken before the leader arrives",
+					"want": "Leader returns to the pool",
+					"kind": "original",
+					"source": "fan patch 1.50.5",
+					"state": "open"
+				},
+				{
+					"n": 139,
+					"see": "A marooned hero is lost",
+					"when": "Fourth leader hired in the same turn before the discovery",
+					"want": "Discovery first",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 140,
+					"see": "The first player always has first choice of leaders",
+					"when": "Several players",
+					"want": "Random order",
+					"kind": "original",
+					"source": "fan patch 1.50.12",
+					"state": "open"
+				},
+				{
+					"n": 141,
+					"see": "The galaxy map jumps and stays elsewhere",
+					"when": "Zoom in on a corner of a large map, wait until a leader offers to join",
+					"want": "Map stays",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 142,
+					"see": "Relations unchanged after a diplomatic event",
+					"when": "\"Blunder\" or \"Marriage\" event",
+					"want": "Relations change",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "open"
+				},
+				{
+					"n": 143,
+					"see": "Relations suddenly jump to the opposite",
+					"when": "Very good or very bad relations change further",
+					"want": "Stop at the limit",
+					"kind": "original",
+					"source": "fan patch 1.50.1",
+					"state": "known"
+				},
+				{
+					"n": 144,
+					"see": "Pirates bring a rich empire money",
+					"when": "Very large treasury, Pirate event",
+					"want": "Money is lost",
+					"kind": "original",
+					"source": "fan patch 1.50.5",
+					"state": "open"
+				},
+				{
+					"n": 145,
+					"see": "The supernova is stopped although nobody does research there",
+					"when": "System with no research at all",
+					"want": "Danger remains",
+					"kind": "original",
+					"source": "fan patch 1.50.12",
+					"state": "open"
+				},
+				{
+					"n": 146,
+					"see": "A comet counts as destroyed one turn late",
+					"when": "Destroy it completely",
+					"want": "At once",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 147,
+					"see": "Monsters or comets appear during a hyperspace flux",
+					"when": "During the flux event",
+					"want": "Not then",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 148,
+					"see": "Monster news missing, or with a wrong name",
+					"when": "Wandering monsters attack",
+					"want": "Right news",
+					"kind": "original",
+					"source": "fan patch 1.50.6, 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 149,
+					"see": "A wandering monster vanishes when its target is gone; it spares AI colonies",
+					"when": "Destroy the target before it arrives; watch AI worlds",
+					"want": "It goes on, and treats all alike",
+					"kind": "original",
+					"source": "fan patch 1.50.6",
+					"state": "open"
+				},
+				{
+					"n": 150,
+					"see": "The plague lasts although the news says no more research is needed",
+					"when": "Research on the plague",
+					"want": "It ends",
+					"kind": "original",
+					"source": "fan patch 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 151,
+					"see": "Two events known from the game's texts never seem to happen (a mutiny and a warp funnel)",
+					"when": "Many long games",
+					"want": "They happen, or are not mentioned",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 154,
+					"see": "Technology found at the guarded star is not shown, or may be \"nothing\"",
+					"when": "Win there, compare the lists",
+					"want": "All shown",
+					"kind": "original",
+					"source": "fan patch 1.50.24",
+					"state": "open"
+				},
+				{
+					"n": 157,
+					"see": "AI races have odd characters for their traits; AI fighters are smaller than allowed",
+					"when": "Compare over many games",
+					"want": "As for humans",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 158,
+					"see": "Some AI ships have a double speed bonus",
+					"when": "AI ships with the engine upgrade",
+					"want": "Single bonus",
+					"kind": "original",
+					"source": "fan patch 1.50.10",
+					"state": "open"
+				},
+				{
+					"n": 159,
+					"see": "Fleets of the invaders start again from small",
+					"when": "Save and load in a long game",
+					"want": "Strength is kept",
+					"kind": "original",
+					"source": "fan patch 1.50.10",
+					"state": "part",
+					"note": "costs and ship limits have a switch"
+				},
+				{
+					"n": 160,
+					"see": "Where invaders and monsters appear, and later luck, depends on the map zoom",
+					"when": "Same save, end the turn once zoomed in, once zoomed out",
+					"want": "No influence",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 161,
+					"see": "An AI thanks again and again for one old gift",
+					"when": "Give a gift, then propose treaties, also later",
+					"want": "Thanks once",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 162,
+					"see": "Accepted \"stop spying\" protects the wrong pair of players",
+					"when": "Three or more empires",
+					"want": "The two who agreed",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 163,
+					"see": "Race score bonus is lost",
+					"when": "Research the advanced government, compare the score",
+					"want": "Bonus stays",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 165,
+					"see": "Defender counts as winner although nothing of theirs is left",
+					"when": "Strategic combat with an minefield of a system that kills one attacker",
+					"want": "The real winner",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 166,
+					"see": "Largest ship class in simple battles has wrong weapons and price",
+					"when": "Strategic combat game, look at the design",
+					"want": "Strategic values",
+					"kind": "original",
+					"source": "fan patch 1.50.2",
+					"state": "open"
+				},
+				{
+					"n": 167,
+					"see": "Wrong estimate of bombs in the bombardment window",
+					"when": "Fleet with bombs or fighters over a colony",
+					"want": "Counts them fully",
+					"kind": "original",
+					"source": "fan patch 1.50.9",
+					"state": "open"
+				}
+			]
+		},
+		{
+			"title": "Display and controls",
+			"rows": [
+				{
+					"n": 168,
+					"see": "Colony ship count shows an absurdly high number",
+					"when": "Star system window with two or more colony ships",
+					"want": "Right count",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "menu"
+				},
+				{
+					"n": 169,
+					"see": "Hidden ships betray themselves",
+					"when": "Star system window; Fleets screen summary; empty fleets while paging with a filter",
+					"want": "No sign of them",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 170,
+					"see": "Ships with stealth devices are visible to long-range scanners",
+					"when": "Galaxy map",
+					"want": "Harder to see",
+					"kind": "original",
+					"source": "fan patch 1.40, 1.50.1",
+					"state": "menu"
+				},
+				{
+					"n": 171,
+					"see": "Monster-guarded worlds listed as free of enemies",
+					"when": "Leader with knowledge of the galaxy, Planets screen. A ship sent there is lost",
+					"want": "Only visited worlds",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 172,
+					"see": "Half food points shown wrongly",
+					"when": "Race with a half-point food bonus, planet window",
+					"want": "Half shown",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "known"
+				},
+				{
+					"n": 173,
+					"see": "Half-point food and money traits wrong in the race summary",
+					"when": "Race selection and race statistics",
+					"want": "Right value",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 174,
+					"see": "Missing maintenance penalty for races that live everywhere",
+					"when": "Build and info windows on hostile climates",
+					"want": "Shown",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 175,
+					"see": "World with little gravity shows too high a penalty",
+					"when": "Planets screen as a race used to strong gravity",
+					"want": "Real penalty",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 176,
+					"see": "The engine upgrade counted twice in shown Beam Defense; targeting device missing in shown Beam Attack",
+					"when": "Ship Design screen",
+					"want": "Real values",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 177,
+					"see": "Missile defence in the ship window is too low",
+					"when": "Race with a defence trait, window on the galaxy map",
+					"want": "Real value",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 178,
+					"see": "Planet shows more blocked damage than it blocks",
+					"when": "Planet shield but no ground defences",
+					"want": "Real value",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 179,
+					"see": "Strategic ships show negative structure",
+					"when": "Damaged ship with better armour",
+					"want": "One sensible value",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 180,
+					"see": "AI troop bonus listed but missing in the sum",
+					"when": "Ground invasion",
+					"want": "Sum is right. The fight itself was right",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 181,
+					"see": "Ground battle leader missing in the invasion screen",
+					"when": "Colony or invasion with such a leader",
+					"want": "Shown",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 182,
+					"see": "Attackers' bonus missing in the raid window",
+					"when": "Raid (since 1.3)",
+					"want": "Shown",
+					"kind": "original",
+					"source": "fan patch 1.50.0",
+					"state": "open"
+				},
+				{
+					"n": 183,
+					"see": "Race with many traits shows only some",
+					"when": "Info screen",
+					"want": "All traits",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 184,
+					"see": "Some mutation choices cannot be clicked",
+					"when": "The late race mutation with a negative trait chosen before",
+					"want": "All affordable choices",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 185,
+					"see": "Option \"Enemy Moves\" does nothing",
+					"when": "Switch it on in the settings",
+					"want": "Lines of enemy fleets in scanner range",
+					"kind": "original",
+					"source": "fan patch 1.50.14",
+					"state": "known"
+				},
+				{
+					"n": 186,
+					"see": "Colonized brown stars look empty",
+					"when": "Small maps",
+					"want": "Owner's colour",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 187,
+					"see": "Part of a star system window turns bright green",
+					"when": "Sometimes",
+					"want": "Right colours",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 188,
+					"see": "Scroll bar at the wrong place or missing",
+					"when": "Fleets screen when changing fleets; ship officers",
+					"want": "Right place",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 189,
+					"see": "Icons of tiny hostile planets are mixed up",
+					"when": "System overview in the colony screen",
+					"want": "Right icon",
+					"kind": "original",
+					"source": "fan patch 1.50.8",
+					"state": "open"
+				},
+				{
+					"n": 190,
+					"see": "Empty message about gained technologies; or one technology listed twice",
+					"when": "Scrap a support ship or a captured ship",
+					"want": "Right list or none",
+					"kind": "original",
+					"source": "fan patch 1.50.6, 1.50.7",
+					"state": "open"
+				},
+				{
+					"n": 191,
+					"see": "Empty box in the technology choice",
+					"when": "Breakthrough and lucky event in one turn",
+					"want": "Proper list",
+					"kind": "original",
+					"source": "fan patch 1.50.5",
+					"state": "open"
+				},
+				{
+					"n": 192,
+					"see": "\"Captured\" label on the galaxy map without reason",
+					"when": "After battles",
+					"want": "Only when true",
+					"kind": "original",
+					"source": "fan patch 1.50.5",
+					"state": "open"
+				},
+				{
+					"n": 197,
+					"see": "\"%\" behind spy and agent bonuses, which are plain points",
+					"when": "Races screen, leader skills",
+					"want": "No percent sign",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 198,
+					"see": "Turn Summary does not open although buildings or ships were scrapped",
+					"when": "Only serious reports wanted, refund hides the money trouble",
+					"want": "Opens",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 199,
+					"see": "Names of unexplored stars appear",
+					"when": "Relocate all ships to an unvisited star, read the question",
+					"want": "Name hidden",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 200,
+					"see": "Final score turns negative",
+					"when": "Extremely high score",
+					"want": "Stays high",
+					"kind": "original",
+					"source": "orion2re",
+					"state": "known"
+				}
+			]
+		},
+		{
+			"title": "Faults that any remake can easily have",
+			"rows": [
+				{
+					"n": 201,
+					"see": "New game crashes after a certain old save",
+					"when": "Load a save with an invalid number of players, go back, start a new game",
+					"want": "Sensible default",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 202,
+					"see": "Game closes on a shortened or damaged save",
+					"when": "Load such a file",
+					"want": "Message, game stays usable, settings unchanged",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "safe",
+					"note": "tested with 14 kinds of damaged files"
+				},
+				{
+					"n": 203,
+					"see": "Save with impossible references or events crashes later, not on loading",
+					"when": "Damaged save",
+					"want": "Refused on loading",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 204,
+					"see": "Warning about a damaged save itself crashes",
+					"when": "Load it from the main menu",
+					"want": "Warning appears, game goes on",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "safe",
+					"note": "tested with 14 kinds of damaged files"
+				},
+				{
+					"n": 205,
+					"see": "Rebels with negative numbers; the fight never ends",
+					"when": "Invasion of an undefended planet",
+					"want": "Fight ends when one side has nobody",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 206,
+					"see": "Colonies screen freezes on a click on a star in its map",
+					"when": "Few colonies",
+					"want": "Selects the colony",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 207,
+					"see": "Build queue stands still with a hole at the front",
+					"when": "Finished androids with Repeat",
+					"want": "Next product moves up",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 208,
+					"see": "Wrong ship is recalled; buttons react beside their picture; a ship is sent unasked",
+					"when": "Planets screen, send and recall",
+					"want": "Button and picture match",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 209,
+					"see": "Different battle results on 32 and 64 bit computers",
+					"when": "Mixed network game",
+					"want": "Same result",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 210,
+					"see": "A game with a purely local extra setting is refused as different",
+					"when": "Network, versions differ only in display options",
+					"want": "Allowed",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 211,
+					"see": "Two players' ships overwrite each other",
+					"when": "Network, both build ships near the ship limit or after loading",
+					"want": "Each keeps their own",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 212,
+					"see": "Game waits for data of a player who has left",
+					"when": "Disconnect while orders are collected",
+					"want": "Goes on",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 213,
+					"see": "Host role jumps to another player",
+					"when": "Loaded game, host is not in the first place",
+					"want": "Host stays",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 214,
+					"see": "Battle becomes very slow on a slow disk or network drive",
+					"when": "Watch an idle battle",
+					"want": "Smooth battle",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 215,
+					"see": "Screens change slowly when the game is in a large system folder",
+					"when": "Installed system-wide on Linux",
+					"want": "As fast as elsewhere",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 216,
+					"see": "Picture shows wrong colours or a leftover frame after a film",
+					"when": "Skip a film shown in a window",
+					"want": "Clean map",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 217,
+					"see": "Stars or statistics missing behind windows",
+					"when": "News shown as text only, then a scout or leader window",
+					"want": "Complete picture",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 218,
+					"see": "Films with slightly damaged pictures in the original data",
+					"when": "Some ending films, near the end",
+					"want": "Play to the end",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 219,
+					"see": "Selected ship is missing and the battle screen crashes",
+					"when": "End of turn, last ship destroyed",
+					"want": "Empty status",
+					"kind": "unclear",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 220,
+					"see": "Number pad dead with Num Lock on",
+					"when": "Type numbers",
+					"want": "Works",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 221,
+					"see": "Wheel moves a population slider instead of the list",
+					"when": "Colonies screen, pointer over a slider",
+					"want": "List scrolls",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 222,
+					"see": "New game with a map-changing mod quits",
+					"when": "Other home stars not yet seen by the player",
+					"want": "Starts",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				},
+				{
+					"n": 223,
+					"see": "A hero removed by map changes is offered for hire twice",
+					"when": "Mirrored maps",
+					"want": "Once",
+					"kind": "remake",
+					"source": "orion2re",
+					"state": "open"
+				}
+			]
+		}
+	],
+	"ideas": [
+		{
+			"n": 1,
+			"what": "Undo a purchase in the same turn",
+			"gain": "A mis-click costs nothing",
+			"kind": "comfort",
+			"state": "partly"
+		},
+		{
+			"n": 2,
+			"what": "Build list presets on keys, for one colony or all",
+			"gain": "Much less clicking in large empires",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 3,
+			"what": "A preset that runs by itself each turn on chosen colonies",
+			"gain": "New colonies look after themselves",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 4,
+			"what": "Several products finished in one turn",
+			"gain": "Rich colonies waste no production",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 5,
+			"what": "A sixth ship design slot",
+			"gain": "One more design at hand",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 6,
+			"what": "Fill all design slots automatically by key",
+			"gain": "Quick start for players who dislike designing",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 7,
+			"what": "Random number of opponents",
+			"gain": "Surprise at the start",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 8,
+			"what": "Autosave every turn, before battles",
+			"gain": "A lost battle can be replayed",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 9,
+			"what": "Kept, compressed backup of every autosaved turn, one folder per game",
+			"gain": "Go back to any turn; helps bug reports",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 10,
+			"what": "Influence view on the galaxy map: areas, borders, or off",
+			"gain": "Borders and reach at a glance",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 11,
+			"what": "Much larger galaxies, with a finer zoom",
+			"gain": "Very long games",
+			"kind": "rules",
+			"state": "have"
+		},
+		{
+			"n": 12,
+			"what": "Markers in owner colours when zoomed far out",
+			"gain": "Large maps stay readable",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 13,
+			"what": "Much larger battles than the original allows",
+			"gain": "Late fleets fight completely",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 14,
+			"what": "Serious reports first in the Turn Summary",
+			"gain": "Starvation is not overlooked",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 15,
+			"what": "Turn Summary lists settlers on the way, with arrival time",
+			"gain": "Overview of transports",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 16,
+			"what": "Colonies screen: arriving settlers, growth, stored and needed production",
+			"gain": "Fewer visits to each colony",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 17,
+			"what": "Chance of a breakthrough instead of plain research points",
+			"gain": "Better planning",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 18,
+			"what": "Tax rate shown on the main screen",
+			"gain": "No forgotten tax",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 19,
+			"what": "Leader experience shown; a leader's technology shown before hiring",
+			"gain": "Informed hiring",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 20,
+			"what": "Eliminated empires stay in the history graph",
+			"gain": "Complete story of the game",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 21,
+			"what": "History graph without smoothing",
+			"gain": "True picture of sudden losses",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 22,
+			"what": "Start-of-turn reports in a more logical order",
+			"gain": "Explore first, then colonize, then hire",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 23,
+			"what": "Mouse wheel in lists; Home and End; number pad",
+			"gain": "Works as expected today",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 24,
+			"what": "Keys to choose the banner colour",
+			"gain": "Start without a mouse",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 25,
+			"what": "\"All ships wait\" key in battle",
+			"gain": "Faster large battles",
+			"kind": "comfort",
+			"state": "asked"
+		},
+		{
+			"n": 26,
+			"what": "Speed of screen fades and animations adjustable",
+			"gain": "Quicker screens",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 27,
+			"what": "Start options: skip intro, load a save at once, choose a settings file",
+			"gain": "Quick start",
+			"kind": "comfort",
+			"state": "partly"
+		},
+		{
+			"n": 28,
+			"what": "Start a new game from a given seed",
+			"gain": "Share a galaxy, repeat a bug",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 29,
+			"what": "Finds Steam, GOG and Heroic installations, else asks once",
+			"gain": "No copying of files",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 30,
+			"what": "A message naming the missing original file and the searched folders",
+			"gain": "Self-help",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 31,
+			"what": "Personal settings kept apart from delivered ones",
+			"gain": "Updates do not overwrite them",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 32,
+			"what": "Resizable window, chosen size and position, choice of picture filters",
+			"gain": "Fits any screen",
+			"kind": "comfort",
+			"state": "have"
+		},
+		{
+			"n": 33,
+			"what": "When a network player drops: AI takes over, or save and stop",
+			"gain": "No ruined evening",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 34,
+			"what": "Network check that names the differing version, mod or setting",
+			"gain": "Clear reason instead of a silent failure",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 35,
+			"what": "Only the host needs the save file",
+			"gain": "Easier resuming",
+			"kind": "comfort",
+			"state": "open"
+		},
+		{
+			"n": 36,
+			"what": "Mirrored galaxies or mirrored home systems",
+			"gain": "Fair multiplayer",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 37,
+			"what": "Tournament mode for two players with a small map",
+			"gain": "Short tactical duels",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 38,
+			"what": "Random technology tree; hidden technology tree",
+			"gain": "Fresh games for experts",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 39,
+			"what": "A profile imitating the older version 1.2",
+			"gain": "Nostalgia, comparison",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 40,
+			"what": "Stricter ship initiative, where each ship may wait once",
+			"gain": "Clear turn order",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 41,
+			"what": "Research beyond a breakthrough is kept",
+			"gain": "Late research is not wasted",
+			"kind": "rules",
+			"state": "asked"
+		},
+		{
+			"n": 42,
+			"what": "Fighters that choose sensible targets",
+			"gain": "Less useless chasing",
+			"kind": "rules",
+			"state": "open"
+		},
+		{
+			"n": 43,
+			"what": "Human fleets on Auto may retreat like AI fleets",
+			"gain": "Auto loses fewer ships",
+			"kind": "rules",
+			"state": "asked"
+		},
+		{
+			"n": 44,
+			"what": "Loading message names the mods of a save",
+			"gain": "No confusion between games",
+			"kind": "comfort",
+			"state": "open"
+		}
+	]
+}
