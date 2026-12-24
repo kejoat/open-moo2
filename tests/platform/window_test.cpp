@@ -203,3 +203,124 @@ TEST_CASE("the number pad: digits with Num Lock, cursor keys without, as SDL rep
     }
     CHECK(window.display().full_screen());
 }
+
+TEST_CASE("a character counts once: as text while a field is open, else as a key (#874)", "[platform][keys]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    (void)window.poll_events();
+    // What the keyboard sends for one press: the key, and the character the system's layout makes of it.
+    const auto down = [](SDL_Keycode key, SDL_Keymod mod = SDL_KMOD_NONE, bool repeat = false) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.key = key;
+        e.key.mod = mod;
+        e.key.repeat = repeat;
+        REQUIRE(SDL_PushEvent(&e));
+    };
+    const auto up = [](SDL_Keycode key) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_UP;
+        e.key.key = key;
+        REQUIRE(SDL_PushEvent(&e));
+    };
+    const auto text = [](const char* utf8) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_TEXT_INPUT;
+        e.text.text = utf8;
+        REQUIRE(SDL_PushEvent(&e));
+    };
+    // What the program gets: "k" and the code of a key, "t" and the code of a character.
+    const auto got = [&window] {
+        std::vector<std::pair<char, std::uint32_t>> out;
+        for (const platform::Event& e : window.poll_events()) {
+            if (e.type == platform::EventType::key_down || e.type == platform::EventType::text) {
+                out.emplace_back(e.type == platform::EventType::text ? 't' : 'k', e.key);
+            }
+        }
+        return out;
+    };
+    using Events = std::vector<std::pair<char, std::uint32_t>>;
+
+    // No field: keys only, whatever the system sends.
+    down(SDLK_A);
+    text("a");
+    CHECK(got() == Events{{'k', 'a'}});
+
+    window.take_text(true);
+    window.take_text(true);  // asked again before every round
+    // English layout: Shift + 8. German layout: Shift + 7, the umlaut key, AltGr + Q.
+    down(SDLK_8, SDL_KMOD_LSHIFT);
+    text("*");
+    CHECK(got() == Events{{'t', '*'}});
+    down(SDLK_7, SDL_KMOD_LSHIFT);
+    text("/");
+    CHECK(got() == Events{{'t', '/'}});
+    down(0xF6, SDL_KMOD_LSHIFT);
+    text("\xC3\x96");
+    CHECK(got() == Events{{'t', 0xD6}});
+    down(SDLK_Q, SDL_KMOD_LCTRL | SDL_KMOD_RALT);
+    text("@");
+    CHECK(got() == Events{{'t', '@'}});
+    // A dead key writes nothing, the letter after it one character, or two when they do not go together.
+    down('^');
+    CHECK(got().empty());
+    down(SDLK_E);
+    text("\xC3\xAA");
+    CHECK(got() == Events{{'t', 0xEA}});
+    down('^');
+    down(SDLK_X);
+    text("^x");
+    CHECK(got() == Events{{'t', '^'}, {'t', 'x'}});
+    // The number pad with Num Lock; its plus.
+    down(SDLK_KP_7, SDL_KMOD_NUM);
+    text("7");
+    down(SDLK_KP_PLUS, SDL_KMOD_NUM);
+    text("+");
+    CHECK(got() == Events{{'t', '7'}, {'t', '+'}});
+    // Keys that write nothing stay keys, also without Num Lock; Backspace repeats while it is held.
+    down(SDLK_BACKSPACE);
+    down(SDLK_BACKSPACE, SDL_KMOD_NONE, true);
+    down(SDLK_KP_4);
+    down(SDLK_RETURN);
+    down(SDLK_ESCAPE);
+    CHECK(got() == Events{{'k', 0x08}, {'k', 0x08}, {'k', platform::keys::left}, {'k', 0x0D}, {'k', 0x1B}});
+    // A shortcut is a key, even when the system sends a character with it.
+    down(SDLK_A, SDL_KMOD_LALT);
+    text("a");
+    CHECK(got() == Events{{'k', 'a'}});
+    up(SDLK_A);
+    // A held letter repeats as text.
+    down(SDLK_B);
+    text("b");
+    down(SDLK_B, SDL_KMOD_NONE, true);
+    text("b");
+    CHECK(got() == Events{{'t', 'b'}, {'t', 'b'}});
+    // An on-screen keyboard sends no keys.
+    up(SDLK_B);
+    text("z");
+    CHECK(got() == Events{{'t', 'z'}});
+
+    // The key that opened the field and is still held does not write into it.
+    window.take_text(false);
+    down(SDLK_N);
+    text("n");
+    CHECK(got() == Events{{'k', 'n'}});
+    window.take_text(true);
+    down(SDLK_N, SDL_KMOD_NONE, true);
+    text("n");
+    CHECK(got().empty());
+    up(SDLK_N);
+    down(SDLK_N);
+    text("n");
+    CHECK(got() == Events{{'t', 'n'}});
+
+    // Test runs type the same way; without a field nothing arrives.
+    window.type_unseen(0x23);
+    window.press_unseen(platform::keys::keypad_1, 0, true);
+    window.press_unseen(platform::keys::keypad_enter, 0, true);
+    window.type_unseen('x');
+    CHECK(got() == Events{{'t', '#'}, {'t', '1'}, {'k', 0x0D}, {'t', 'x'}});
+    window.take_text(false);
+    window.type_unseen('x');
+    CHECK(got().empty());
+}

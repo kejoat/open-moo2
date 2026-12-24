@@ -32,6 +32,20 @@ Num Lock except `/`, which does nothing there, and nothing at all without it.
 could do that itself (`SDL_HINT_KEYCODE_OPTIONS`, "hide_numpad"), but then nobody could tell a cursor key of the pad from
 the others, which Classic needs, and Shift would not count.
 
+## Text fields
+
+While a text field is open (`Screen::takes_text`), characters come from the system's text input, so every keyboard language types what is printed on its keys
+(#874); `Window::take_text` switches it on and off. A press that writes a character is no key then, so it counts once; Backspace, Enter, Escape, the arrows and
+everything with Ctrl or Alt stay keys. Everywhere else keys stay keys. `app::typed_event` decides what a field takes:
+
+| Field | Characters |
+|---|---|
+| Classic | 0x20 to 0x7E without `_`, as the original |
+| names of the game | 0x20 to 0x7D without `_`; with German data also the umlauts and the sharp s, stored as the characters the German fonts draw them with |
+| the Remake's own (search, notes, build lists, encyclopedia) | 0x20 to 0x7D, umlauts, sharp s |
+
+The characters of a name are the original's own codes, so saves stay readable for it and for older versions of this program. No file is named after a name.
+
 ## How it works
 
 The screens and the comforts know only the program's own keys. `ui::apply_key_bindings` turns a pressed key into the

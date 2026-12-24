@@ -17,6 +17,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/ui/text_input.hpp"
 
 using namespace openmoo2;
 using namespace std::string_view_literals;
@@ -79,6 +80,44 @@ TEST_CASE("platform keys become screen keys", "[app][input]") {
     CHECK(app::key_event(0x4000007F, 0).key == ui::Key::other);
     CHECK(app::key_event(0x7F, 0).key == ui::Key::del);
     CHECK(app::key_event('-', 0).character == '-');
+}
+
+TEST_CASE("which characters of the keyboard a text field takes (#874)", "[app][input]") {
+    using app::FieldText;
+    // The letter a field gets, 0 when it takes none.
+    const auto taken = [](std::uint32_t character, FieldText field) {
+        const auto e = app::typed_event(character, field);
+        return !e ? '\0' : e->key == ui::Key::space ? ' ' : e->character;
+    };
+    for (const FieldText field : {FieldText::original, FieldText::game, FieldText::german, FieldText::own}) {
+        CAPTURE(static_cast<int>(field));
+        for (std::uint32_t c = 0x20; c <= 0x7D; ++c) {
+            CAPTURE(c);
+            CHECK(taken(c, field) == (c == '_' && field != FieldText::own ? '\0' : static_cast<char>(c)));
+        }
+        for (const std::uint32_t c : {0x00U, 0x09U, 0x0DU, 0x1FU, 0x7FU, 0xE9U, 0x20ACU, 0x1F600U}) {
+            CAPTURE(c);
+            CHECK(taken(c, field) == '\0');
+        }
+        CHECK(taken('~', field) == (field == FieldText::original ? '~' : '\0'));  // a gap in the game's fonts
+    }
+    // A capital is the capital itself, not a small letter with Shift, so no field turns it round.
+    CHECK_FALSE(app::typed_event('A', FieldText::game)->shift);
+    // Umlauts: not in the English fonts, by their own characters in the German ones, as they are in our own windows.
+    CHECK(taken(0xE4, FieldText::original) == '\0');
+    CHECK(taken(0xE4, FieldText::game) == '\0');
+    CHECK(taken(0xC4, FieldText::german) == ']');
+    CHECK(taken(0xE4, FieldText::german) == '[');
+    CHECK(taken(0xDF, FieldText::german) == '|');
+    std::string note;
+    for (const std::uint32_t c : {0xDCU, 0xF6U, 0xDFU, 0x5FU, 0x2AU}) {
+        CHECK(ui::type_into(note, *app::typed_event(c, FieldText::own), 20));
+    }
+    CHECK(note == "\xC3\x9C\xC3\xB6\xC3\x9F_*");
+    // A field that closed in the meantime: the press is a key again.
+    const auto key = app::as_key(*app::typed_event('T', FieldText::game));
+    CHECK(key.character == 't');
+    CHECK(key.shift);
 }
 
 TEST_CASE("the 640x480 screen in the canvas: same picture in Classic, centred with bars in Modern", "[app][scene]") {

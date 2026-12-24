@@ -167,6 +167,34 @@ bool parse_pad_key(std::string_view text, ScriptedEvent& se) {
     return se.pad_key != 0;
 }
 
+// The characters of the command 'text': UTF-8, or one by its number as U+0023; empty = not readable.
+std::vector<std::uint32_t> typed_characters(std::string_view text) {
+    std::vector<std::uint32_t> out;
+    if (text.starts_with("U+")) {
+        std::uint32_t code = 0;
+        const auto* end = text.data() + text.size();
+        const auto [ptr, ec] = std::from_chars(text.data() + 2, end, code, 16);
+        if (ec == std::errc{} && ptr == end && code >= 0x20 && code <= 0x10FFFF) {
+            out.push_back(code);
+        }
+        return out;
+    }
+    for (std::size_t i = 0; i < text.size();) {
+        const auto b = static_cast<std::uint8_t>(text[i]);
+        const std::size_t len = b < 0x80 ? 1 : b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 0;
+        if (len == 0 || i + len > text.size()) {
+            return {};
+        }
+        std::uint32_t code = len == 1 ? b : b & (0x7FU >> len);
+        for (std::size_t k = 1; k < len; ++k) {
+            code = (code << 6U) | (static_cast<std::uint8_t>(text[i + k]) & 0x3FU);
+        }
+        out.push_back(code);
+        i += len;
+    }
+    return out;
+}
+
 // A point inside the screen.
 std::string parse_point(std::string_view x, std::string_view y, render::Size area, render::Point& out) {
     std::int64_t px = 0;
@@ -230,6 +258,17 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             if (!parse_pad_key(w[3], se)) {
                 err = parse_key(w[3], se.event);
             }
+        } else if (cmd == "text") {
+            const std::vector<std::uint32_t> typed =
+                w.size() == 4 ? typed_characters(w[3]) : std::vector<std::uint32_t>{};
+            if (typed.empty()) {
+                return fail("'text' takes characters without a blank between them, or one as U+0023");
+            }
+            for (const std::uint32_t c : typed) {
+                se.character = c;
+                script.events.push_back(se);
+            }
+            continue;
         } else if (cmd == "numlock") {
             if (w.size() != 4 || (w[3] != "on" && w[3] != "off")) {
                 return fail("'numlock' takes on or off");
@@ -288,7 +327,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             se.window = {static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)};
         } else {
             return fail(std::format(
-                "unknown command '{}' (key, numlock, click, press, release, move, wheel, close, window)", cmd));
+                "unknown command '{}' (key, text, numlock, click, press, release, move, wheel, close, window)", cmd));
         }
         if (!err.empty()) {
             return fail(err);

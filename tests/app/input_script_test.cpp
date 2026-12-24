@@ -97,6 +97,25 @@ TEST_CASE("input script: the keys of the number pad and Num Lock (#810)", "[app]
     }
 }
 
+TEST_CASE("input script: typed characters (#874)", "[app][input-script]") {
+    const auto r = app::parse_input_script("at 3 text *(\xC3\x84\nat 4 text U+0023\nat 5 text U\n", "s.txt");
+    REQUIRE(r);
+    std::vector<std::uint32_t> got;
+    for (const auto& e : r->events) {
+        got.push_back(e.character);
+        CHECK(e.unseen());
+        CHECK(e.pad_key == 0);
+    }
+    CHECK(got == std::vector<std::uint32_t>{'*', '(', 0xC4, 0x23, 'U'});
+    CHECK(r->events[2].tick == 3);
+    CHECK_FALSE(app::parse_input_script("at 3 key a\n", "s.txt")->events[0].unseen());
+    for (const char* bad :
+         {"at 1 text\n", "at 1 text a b\n", "at 1 text U+\n", "at 1 text U+19\n", "at 1 text \xC3\n"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(app::parse_input_script(bad, "s.txt"));
+    }
+}
+
 TEST_CASE("input script: errors name file, line and value", "[app][input-script]") {
     CHECK(error_of("at 1 key escape\nat x key escape\n") == "s.txt:2: tick must be a whole number >= 0, got 'x'");
     CHECK(error_of("at 1 key f13\n").starts_with("s.txt:1: unknown key 'f13'"));

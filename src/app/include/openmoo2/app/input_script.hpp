@@ -8,6 +8,9 @@
 //   at <tick> key <pad key>           a key of the number pad: pad_0 .. pad_9 pad_point pad_enter pad_plus pad_minus
 //                                     pad_divide pad_multiply, with the same prefixes. It goes in as an event of SDL
 //                                     and takes effect one tick later
+//   at <tick> text <characters>       typed into the open text field as the system's keyboard makes them, UTF-8, also
+//   one
+//                                     tick later; U+0023 writes a character by its number (for a blank and '#')
 //   at <tick> numlock on|off          Num Lock for the pad keys from this line of the file on (at the start: on)
 //   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (pixels of a --snap picture,
 //                                     so more with --canvas-width/-height); button left (default), right or middle
@@ -40,6 +43,9 @@ struct ScriptedEvent {
     std::uint32_t pad_key = 0;       // a key of the number pad (platform::keys); `event` is empty then
     std::uint8_t pad_modifiers = 0;  // its platform::kMod* bits
     bool num_lock = true;            // and Num Lock while it is pressed
+    std::uint32_t character = 0;     // the command 'text': one character of it (a code point)
+    // It goes in as an event of SDL and so arrives one frame later.
+    [[nodiscard]] bool unseen() const noexcept { return pad_key != 0 || character != 0; }
 };
 
 // A parsed --input-script file.

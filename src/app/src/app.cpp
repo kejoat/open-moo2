@@ -653,6 +653,56 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
     return e;
 }
 
+std::optional<ui::InputEvent> typed_event(std::uint32_t character, FieldText field) noexcept {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    if (character == ' ') {
+        e.key = ui::Key::space;
+        return e;
+    }
+    const std::uint32_t last = field == FieldText::original ? 0x7E : 0x7D;
+    if (character > ' ' && character <= last && (character != '_' || field == FieldText::own)) {
+        e.key = ui::Key::character;
+        e.character = static_cast<char>(character);
+        return e;
+    }
+    // The umlauts and the sharp s: capital, small, and the character the German fonts draw them with
+    // (docs/re/formats/lbx-text.md "Letters beyond ASCII").
+    struct Letter {
+        std::uint32_t capital;
+        std::uint32_t small;
+        char capital_code;
+        char small_code;
+    };
+    static constexpr Letter kLetters[] = {
+        {0xC4, 0xE4, ']', '['}, {0xD6, 0xF6, '{', '}'}, {0xDC, 0xFC, '$', '#'}, {0xDF, 0xDF, '|', '|'}};
+    for (const Letter& l : kLetters) {
+        if (character != l.capital && character != l.small) {
+            continue;
+        }
+        const bool capital = character == l.capital && l.capital != l.small;
+        if (field == FieldText::german) {
+            e.key = ui::Key::character;
+            e.character = capital ? l.capital_code : l.small_code;
+            return e;
+        }
+        if (field == FieldText::own) {  // as the German keys come (key_event): the small letter, with Shift
+            e.character = static_cast<char>(l.small);
+            e.shift = capital;
+            return e;
+        }
+    }
+    return std::nullopt;
+}
+
+ui::InputEvent as_key(ui::InputEvent typed) noexcept {
+    if (typed.key == ui::Key::character && typed.character >= 'A' && typed.character <= 'Z') {
+        typed.character = static_cast<char>(typed.character - 'A' + 'a');
+        typed.shift = true;
+    }
+    return typed;
+}
+
 // The game was saved with fix.invaders.tables_in_save: the invaders' tables travel in the sidecar.
 bool invader_tables_saved(const Session& session) {
     return session.sidecar &&
@@ -4274,7 +4324,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // A scripted run without --frames ends one frame after its last event or screenshot; a key of the number pad
         // arrives one frame after its line.
         std::int64_t last =
-            script.events.empty() ? 0 : script.events.back().tick + (script.events.back().pad_key != 0 ? 1 : 0);
+            script.events.empty() ? 0 : script.events.back().tick + (script.events.back().unseen() ? 1 : 0);
         for (const auto& s : options.snap_at) {
             last = std::max(last, s.first);
         }
@@ -4843,6 +4893,28 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         stack.handle(meant);
         session.undo.observe(session);
     };
+    // A character for the text field on top; a field that has closed since then gets the key instead (#874).
+    const auto deliver_text = [&](std::uint32_t character) {
+        const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+        const bool field = !stack.empty() && stack.top()->takes_text();
+        const FieldText takes = classic                                                      ? FieldText::original
+                                : field && stack.top()->takes_umlauts()                      ? FieldText::own
+                                : session.assets && session.assets->language() == 1 && field ? FieldText::german
+                                                                                             : FieldText::game;
+        const auto typed = typed_event(character, takes);
+        if (!typed) {
+            return;
+        }
+        if (!field) {
+            deliver_key(as_key(*typed));
+            return;
+        }
+        log_input(*typed, stack);
+        if (!tutorial.key(*typed)) {
+            stack.handle(*typed);
+            session.undo.observe(session);
+        }
+    };
     // --settings-screen (headless tests).
     if (options.settings_screen && !open_settings()) {
         report_error("--settings-screen: the screen could not be opened (it needs the game's data folder)");
@@ -4946,6 +5018,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             std::terminate();
         }
         // Platform events become screen events.
+        window.take_text(!stack.empty() && stack.top()->takes_text());
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
                 case platform::EventType::quit:
@@ -4956,12 +5029,21 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     }
                     break;
                 case platform::EventType::key_down:
+                case platform::EventType::text:
                     // Without Num Lock the original does nothing with the number pad, not even in a text field, and
                     // never with its / (#810).
                     if (e.pad_extra && session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
                         break;
                     }
-                    deliver_key(key_event(e.key, e.modifiers));
+                    if (e.type == platform::EventType::text) {
+                        deliver_text(e.key);
+                        break;
+                    }
+                    if (const ui::InputEvent pressed = key_event(e.key, e.modifiers);
+                        !(pressed.key == ui::Key::character && (pressed.ctrl || pressed.alt) && !stack.empty() &&
+                          stack.top()->takes_text() && !stack.top()->takes_umlauts())) {
+                        deliver_key(pressed);  // a name of the game takes no letter pressed with Ctrl or Alt (#874)
+                    }
                     break;
                 case platform::EventType::mouse_move:
                 case platform::EventType::mouse_down:
@@ -5025,8 +5107,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 p = lay_out();  // the next places of the script are those of the new picture
                 continue;
             }
-            if (next.pad_key != 0) {  // as a press on the keyboard: SDL reports it in the next frame
-                window.press_unseen(next.pad_key, next.pad_modifiers, next.num_lock);
+            if (next.unseen()) {  // as from the keyboard: SDL reports it in the next frame
+                window.take_text(!stack.empty() && stack.top()->takes_text());
+                if (next.pad_key != 0) {
+                    window.press_unseen(next.pad_key, next.pad_modifiers, next.num_lock);
+                } else {
+                    window.type_unseen(next.character);
+                }
                 continue;
             }
             ui::InputEvent scripted = next.event;
