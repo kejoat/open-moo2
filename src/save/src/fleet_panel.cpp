@@ -105,11 +105,17 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
             v.star = first.star_or_trip;
         }
     }
-    if (v.own() && v.star != sim::kNoStar && v.star < save.stars.size()) {
-        const Star& star = save.stars[v.star];
+    const bool ordered = v.first_mode == kOrdered;
+    // The invaders' home has no star of its own: the original reads the empty record behind the last star, whose zeros
+    // mean empire 0 and planet 0.
+    const std::size_t goal = !ordered ? v.star : v.to_extra_star ? save.star_count : v.transit_star;
+    if (v.own() && goal != sim::kNoStar && goal < save.stars.size()) {
+        const Star& star = save.stars[goal];
         const bool mine = star.raw[kStarControllerOffset] == v.viewer;
-        v.colonize = mine && has_kind(v.ships, kColonyShip) && has_target(save, star, false);
-        v.outpost = mine && has_kind(v.ships, kOutpostShip) && has_target(save, star, true);
+        (ordered ? v.ordered_colonize : v.colonize) =
+            mine && has_kind(v.ships, kColonyShip) && has_target(save, star, false);
+        (ordered ? v.ordered_outpost : v.outpost) =
+            mine && has_kind(v.ships, kOutpostShip) && has_target(save, star, true);
     }
     light_war_buttons(v, save, sight.star);
     OPENMOO2_LOG_TRACE("save", "fleet panel: icon {} of owner {}, {} ships, colonize {} outpost {} engage {} attack {}",
