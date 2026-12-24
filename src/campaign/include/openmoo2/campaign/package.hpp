@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The files of a campaign: read from a folder (packed files follow, docs/design/campaign.md section 13), kept together
+// inside a save, and turned into the campaign with its texts.
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/texts.hpp"
+#include "openmoo2/core/expected.hpp"
+
+namespace openmoo2::campaign {
+
+inline constexpr std::size_t kMaxPackedSize = std::size_t{4} * 1024 * 1024;  // of all files together, also in a save
+
+// The files a run needs, by their names inside the package ("campaign.json", "text/en.json"), sorted.
+struct PackageFiles {
+    std::vector<std::pair<std::string, std::string>> files{};
+    [[nodiscard]] const std::string* find(std::string_view name) const noexcept;
+};
+
+// A campaign that can be played.
+struct Package {
+    Campaign campaign{};
+    Texts texts{};
+    PackageFiles files{};
+    std::string sha256{};  // over the packed files
+    std::vector<Problem> warnings{};
+};
+
+// One line per problem.
+[[nodiscard]] std::string sentences_of(const std::vector<Problem>& problems);
+
+// Reads campaign.json and text/*.json of a folder; `path` may also name the campaign.json itself. Other files are
+// left alone, links are not followed out of the folder.
+[[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path);
+// Reads and checks the files; the error names every mistake.
+[[nodiscard]] Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(PackageFiles files);
+
+// The files as one block of bytes for the save (section CDEF) and back; unpacking checks every length.
+[[nodiscard]] std::vector<std::uint8_t> pack_files(const PackageFiles& files);
+[[nodiscard]] Expected<PackageFiles, std::string> unpack_files(std::span<const std::uint8_t> bytes);
+
+}  // namespace openmoo2::campaign

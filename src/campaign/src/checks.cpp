@@ -1,0 +1,427 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The checks of a campaign that need the whole file, the keys of its texts, and the rules of a map for the simulation.
+#include "checks.hpp"
+
+#include <algorithm>
+#include <format>
+#include <set>
+#include <utility>
+
+#include "openmoo2/core/sha256.hpp"
+
+namespace openmoo2::campaign {
+namespace {
+
+using sim::CampaignOrderKind;
+using sim::ConditionKind;
+
+template <class T>
+int index_of(const std::vector<T>& list, std::string_view id) noexcept {
+    const auto found = std::ranges::find(list, id, &T::id);
+    return found == list.end() ? -1 : static_cast<int>(found - list.begin());
+}
+
+class Checker {
+public:
+    Checker(const Campaign& c, std::string_view file, std::vector<Problem>& problems)
+        : c_(c), file_(file), problems_(problems) {}
+
+    void run() {
+        once(c_.variables, "variable");
+        once(c_.stations, "station");
+        for (const Station& s : c_.stations) {
+            station_ = s.id;
+            if (s.kind == StationKind::map) {
+                map(s);
+            }
+        }
+        station_.clear();
+        if (c_.station(c_.start) == nullptr) {
+            problem(0, std::format("\"start\" names the station {}, which does not exist", c_.start));
+        }
+        if (problems_.empty() || std::ranges::all_of(problems_, &Problem::warning)) {
+            chart();
+        }
+    }
+
+private:
+    void problem(std::uint32_t line, std::string text, bool warning = false) {
+        if (problems_.size() < kMaxProblems) {
+            problems_.push_back({.warning = warning,
+                                 .file = std::string{file_},
+                                 .line = line,
+                                 .station = station_,
+                                 .text = std::move(text)});
+        }
+    }
+
+    template <class T>
+    void once(const std::vector<T>& list, std::string_view what) {
+        std::set<std::string_view> seen;
+        for (const T& e : list) {
+            if (!seen.insert(e.id).second) {
+                problem(e.line, std::format("there are two of the {} {}", what, e.id));
+            }
+        }
+    }
+
+    // ---- names inside a map ----
+    void empire(const Map& m, const std::string& id, std::uint32_t line) {
+        if (index_of(m.empires, id) < 0) {
+            problem(line, std::format("there is no empire {} on this map", id));
+        }
+    }
+    void place(const Map& m, const std::string& id, std::uint32_t line) {
+        if (index_of(m.places, id) < 0) {
+            problem(line, std::format("there is no place {} on this map", id));
+        }
+    }
+    void goal(const Map& m, const std::string& id, std::uint32_t line) {
+        if (index_of(m.goals, id) < 0) {
+            problem(line, std::format("there is no goal {} on this map", id));
+        }
+    }
+    void variable(const std::string& id, bool counter, std::uint32_t line) {
+        const int at = index_of(c_.variables, id);
+        if (at < 0) {
+            problem(line, std::format("there is no variable {}", id));
+        } else if (c_.variables[static_cast<std::size_t>(at)].counter != counter) {
+            problem(line, std::format("the variable {} is a {}, not a {}", id, counter ? "flag" : "counter",
+                                      counter ? "counter" : "flag"));
+        }
+    }
+
+    void condition(const Map& m, const Condition& c) {
+        if (!c.who.empty()) {
+            empire(m, c.who, c.line);
+        }
+        if (!c.whom.empty()) {
+            empire(m, c.whom, c.line);
+            if (c.whom == c.who) {
+                problem(c.line, std::format("\"who\" and \"whom\" are both {}", c.who));
+            }
+        }
+        if (!c.place.empty()) {
+            place(m, c.place, c.line);
+        }
+        if (c.kind == ConditionKind::goal) {
+            goal(m, c.ref, c.line);
+        } else if (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter) {
+            variable(c.ref, c.kind == ConditionKind::counter, c.line);
+        }
+        for (const Condition& part : c.parts) {
+            condition(m, part);
+        }
+    }
+
+    void effects(const Map& m, const std::vector<Effect>& list) {
+        for (const Effect& e : list) {
+            if (!e.who.empty()) {
+                empire(m, e.who, e.line);
+            }
+            if (!e.place.empty()) {
+                place(m, e.place, e.line);
+            }
+            switch (e.kind) {
+                case CampaignOrderKind::show_goal:
+                case CampaignOrderKind::end_goal:
+                    goal(m, e.ref, e.line);
+                    break;
+                case CampaignOrderKind::set_flag:
+                case CampaignOrderKind::add:
+                    variable(e.ref, e.kind == CampaignOrderKind::add, e.line);
+                    break;
+                case CampaignOrderKind::end_map:
+                    results_.insert(e.text);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    // ---- a map and its links ----
+    void map(const Station& s) {
+        const Map& m = s.map;
+        results_ = {std::string{sim::kMissionWon}, std::string{sim::kMissionLost}};
+        once(m.empires, "empire");
+        once(m.places, "place");
+        once(m.goals, "goal");
+        once(m.failures, "failure");
+        once(m.triggers, "event");
+        if (const auto humans = std::ranges::count(m.empires, true, &Empire::human); humans != 1) {
+            problem(s.line, std::format("a map has one empire with \"control\": \"human\", not {}", humans));
+        }
+        if (!m.seed && !m.places.empty()) {
+            problem(m.places.front().line,
+                    "a map with \"seed\": \"random\" is another one in every run, so it cannot name a star as a place");
+        }
+        if (!m.seed && !m.fingerprint.empty()) {
+            problem(s.line, "a map with \"seed\": \"random\" cannot have a \"fingerprint\"");
+        }
+        effects(m, m.at_start);
+        for (const Goal& g : m.goals) {
+            condition(m, g.when);
+            effects(m, g.then);
+        }
+        for (const Failure& f : m.failures) {
+            condition(m, f.when);
+        }
+        for (const Trigger& t : m.triggers) {
+            condition(m, t.when);
+            effects(m, t.then);
+        }
+        const bool required = std::ranges::any_of(m.goals, &Goal::required);
+        if (!required && !m.usual_victory_wins && results_.size() == 2) {
+            problem(s.line,
+                    "nothing wins this map: it needs a required goal, \"usual_victory\": \"wins_map\" or the "
+                    "effect \"end_map\"");
+        }
+        bool won = false;
+        for (const Link& l : m.links) {
+            won = won || l.on.empty() || l.on == sim::kMissionWon;
+            if (!l.on.empty() && !results_.contains(l.on)) {
+                problem(l.line, std::format("no effect \"end_map\" of this map gives the result {}", l.on));
+            }
+            if (c_.station(l.to) == nullptr) {
+                problem(l.line, std::format("a link leads to the station {}, which does not exist", l.to));
+            }
+        }
+        if (!won) {
+            problem(s.line, "no link says where a victory leads (\"on\": \"won\")");
+        }
+        for (const std::string& r : results_) {
+            const bool led = std::ranges::any_of(m.links, [&](const Link& l) { return l.on.empty() || l.on == r; });
+            if (!led && r != sim::kMissionLost && r != sim::kMissionWon) {
+                problem(s.line, std::format("no link says where the result {} leads", r));
+            }
+        }
+    }
+
+    // ---- the chart: no circle, nothing that is never reached ----
+    void chart() {
+        std::vector<int> mark(c_.stations.size(), 0);  // 0 not seen, 1 on the way, 2 done
+        // An own stack instead of recursion: the number of links to follow.
+        std::vector<std::pair<int, std::size_t>> way{{index_of(c_.stations, c_.start), 0}};
+        mark[static_cast<std::size_t>(way.front().first)] = 1;
+        while (!way.empty()) {
+            const int at = way.back().first;
+            const std::vector<Link>& links = c_.stations[static_cast<std::size_t>(at)].map.links;
+            if (way.back().second >= links.size()) {
+                mark[static_cast<std::size_t>(at)] = 2;
+                way.pop_back();
+                continue;
+            }
+            const Link& link = links[way.back().second++];
+            const int next = index_of(c_.stations, link.to);
+            int& seen = mark[static_cast<std::size_t>(next)];
+            if (seen == 1) {
+                station_ = c_.stations[static_cast<std::size_t>(at)].id;
+                problem(link.line,
+                        std::format("the link to {} makes a circle; a campaign must come to an end", link.to));
+                station_.clear();
+                return;
+            }
+            if (seen == 0) {
+                seen = 1;
+                way.emplace_back(next, 0);
+            }
+        }
+        for (std::size_t i = 0; i < mark.size(); ++i) {
+            if (mark[i] == 0) {
+                station_ = c_.stations[i].id;
+                problem(c_.stations[i].line, "no way leads to this station", true);
+            }
+        }
+        station_.clear();
+    }
+
+    const Campaign& c_;
+    std::string_view file_;
+    std::vector<Problem>& problems_;
+    std::string station_{};
+    std::set<std::string> results_{};  // of the map that is checked
+};
+
+// ---- the rules of a map ----
+
+class Resolver {
+public:
+    Resolver(const Campaign& c, const Map& m, Level level) : c_(c), m_(m), level_(level) {}
+
+    sim::Mission mission() const {
+        sim::Mission out;
+        out.human = 0;
+        out.difficulty = static_cast<int>(level_);
+        out.usual_victory_wins = m_.usual_victory_wins;
+        for (const Variable& v : c_.variables) {
+            out.variables.push_back({.min = v.min, .max = v.max});
+        }
+        out.at_start = orders(m_.at_start);
+        for (const Goal& g : m_.goals) {
+            out.goals.push_back({.required = g.required,
+                                 .hidden = g.hidden,
+                                 .when = condition(g.when),
+                                 .hold_turns = g.hold_turns.at(level_),
+                                 .until_turn = g.until_turn.at(level_),
+                                 .points = g.points.at(level_),
+                                 .then = orders(g.then)});
+        }
+        for (const Failure& f : m_.failures) {
+            out.failures.push_back({.when = condition(f.when), .hold_turns = f.hold_turns.at(level_)});
+        }
+        for (const Trigger& t : m_.triggers) {
+            out.triggers.push_back(
+                {.when = condition(t.when), .repeat_every = t.repeat_every.at(level_), .then = orders(t.then)});
+        }
+        return out;
+    }
+
+private:
+    sim::MissionCondition condition(const Condition& c) const {
+        sim::MissionCondition out;
+        out.kind = c.kind;
+        out.who = empire_number(m_, c.who);
+        out.whom = empire_number(m_, c.whom);
+        out.star = place_star(m_, c.place);
+        out.number = c.number;
+        out.hull = c.hull;
+        out.index = c.kind == ConditionKind::goal ? index_of(m_.goals, c.ref) : index_of(c_.variables, c.ref);
+        out.amount = c.amount.at(level_);
+        out.state = c.state;
+        out.treaty = c.treaty;
+        for (const Condition& part : c.parts) {
+            out.parts.push_back(condition(part));
+        }
+        return out;
+    }
+    std::vector<sim::CampaignOrder> orders(const std::vector<Effect>& list) const {
+        std::vector<sim::CampaignOrder> out;
+        for (const Effect& e : list) {
+            const bool of_goal = e.kind == CampaignOrderKind::show_goal || e.kind == CampaignOrderKind::end_goal;
+            out.push_back({.kind = e.kind,
+                           .who = empire_number(m_, e.who),
+                           .star = place_star(m_, e.place),
+                           .index = of_goal ? index_of(m_.goals, e.ref) : index_of(c_.variables, e.ref),
+                           .amount = e.amount.at(level_),
+                           .state = e.state,
+                           .text = e.text});
+        }
+        return out;
+    }
+
+    const Campaign& c_;
+    const Map& m_;
+    Level level_;
+};
+
+}  // namespace
+
+void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems) {
+    Checker{campaign, file, problems}.run();
+}
+
+std::vector<TextUse> used_texts(const Campaign& campaign) {
+    std::vector<TextUse> out;
+    std::set<std::string> seen;
+    std::string station;
+    const auto use = [&](const std::string& key, std::uint32_t line) {
+        if (!key.empty() && seen.insert(key).second) {
+            out.push_back({key, line, station});
+        }
+    };
+    const auto of_effects = [&](const std::vector<Effect>& list) {
+        for (const Effect& e : list) {
+            if (e.kind == CampaignOrderKind::message) {
+                use(e.text, e.line);
+            }
+        }
+    };
+    use(campaign.title, 0);
+    use(campaign.summary, 0);
+    use(campaign.ruler, 0);
+    for (const Station& s : campaign.stations) {
+        station = s.id;
+        use(s.title, s.line);
+        const Map& m = s.map;
+        for (const std::string& page : m.briefing) {
+            use(page, s.line);
+        }
+        for (const Place& p : m.places) {
+            use(p.name, p.line);
+        }
+        of_effects(m.at_start);
+        for (const Goal& g : m.goals) {
+            use(g.text, g.line);
+            of_effects(g.then);
+        }
+        for (const Failure& f : m.failures) {
+            use(f.text, f.line);
+        }
+        for (const Trigger& t : m.triggers) {
+            of_effects(t.then);
+        }
+        for (const std::string& page : s.ending.epilogue) {
+            use(page, s.line);
+        }
+    }
+    return out;
+}
+
+int empire_number(const Map& map, std::string_view id) noexcept {
+    int next = 1;
+    for (const Empire& e : map.empires) {
+        const int number = e.human ? 0 : next++;
+        if (e.id == id) {
+            return number;
+        }
+    }
+    return -1;
+}
+
+int place_star(const Map& map, std::string_view id) noexcept {
+    const int at = index_of(map.places, id);
+    return at < 0 ? -1 : map.places[static_cast<std::size_t>(at)].star;
+}
+
+sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level) {
+    return Resolver{campaign, map, level}.mission();
+}
+
+std::string check_places(const Map& map, int stars) {
+    for (const Place& p : map.places) {
+        if (p.star >= stars) {
+            return std::format("the place {} is star {}, but this galaxy has the stars 0 to {}", p.id, p.star,
+                               stars - 1);
+        }
+    }
+    return {};
+}
+
+std::string map_fingerprint(const sim::TurnState& game) {
+    constexpr int kX = 0x0F, kY = 0x11, kSize = 0x13, kClass = 0x16, kOrbits = 0x4A, kOrbitCount = 5;
+    constexpr int kPlanetFields = 0x11;  // the whole planet record without its colony
+    Sha256 sha;
+    std::string line;
+    for (int s = 0; s < game.num_stars; ++s) {
+        line = std::format("s {} {} {} {}\n", game.stars.u16(s, kX), game.stars.u16(s, kY), game.stars.u8(s, kSize),
+                           game.stars.u8(s, kClass));
+        sha.update(std::string_view{line});
+        for (int o = 0; o < kOrbitCount; ++o) {
+            const int planet = game.stars.i16(s, kOrbits + 2 * o);
+            if (planet < 0 || planet >= game.planets.count()) {
+                continue;
+            }
+            line = std::format("p {}", o);
+            for (int b = 2; b < kPlanetFields; ++b) {
+                line += std::format(" {}", game.planets.u8(planet, b));
+            }
+            line += '\n';
+            sha.update(std::string_view{line});
+        }
+    }
+    return to_hex(sha.finish());
+}
+
+}  // namespace openmoo2::campaign

@@ -1,0 +1,5 @@
+goal open 1 3
+failure 2
+event 1 5
+variable 1
+result won

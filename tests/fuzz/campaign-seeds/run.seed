@@ -1,0 +1,6 @@
+campaign a.b 1.0.0 00
+seed 7
+level hard
+station first 2
+variable -3
+result x won 12 1 100 gold easy
