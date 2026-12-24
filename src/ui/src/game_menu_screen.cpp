@@ -176,6 +176,12 @@ Transition GameMenuScreen::load_row(std::size_t row) {
     return action ? action(state_.list, row) : Transition::stay();
 }
 
+// Whether the slot has no name to go on with: an empty one, in the Remake also one with a damaged file, whose row only
+// shows a mark (#597).
+bool GameMenuScreen::nameless(const SaveRow& row) const noexcept {
+    return row.state == SaveRow::State::empty || (state_.fresh_names && row.state == SaveRow::State::damaged);
+}
+
 // Starts typing the name of a save slot.
 void GameMenuScreen::start_edit(std::size_t row) {
     if (state_.lists.empty()) {
@@ -184,7 +190,7 @@ void GameMenuScreen::start_edit(std::size_t row) {
     const SaveRow& r = state_.lists[0].rows[row];
     SaveNameEdit edit;
     edit.row = row;
-    if (r.state != SaveRow::State::empty) {
+    if (!nameless(r)) {
         edit.text = r.name;
     } else if (!state_.fresh_names) {
         edit.text = art_->empty_slot;  // the original types behind it
@@ -205,7 +211,7 @@ Transition GameMenuScreen::save_chosen() {
     std::string name;  // empty = the app's default name
     if (state_.edit) {
         row = state_.edit->row;
-        if (state_.edit->touched || state_.lists[0].rows[row].state != SaveRow::State::empty) {
+        if (state_.edit->touched || !nameless(state_.lists[0].rows[row])) {
             name = state_.edit->text;
         }
     } else if (state_.last_slot >= 1 && state_.last_slot <= static_cast<int>(kSaveRows)) {

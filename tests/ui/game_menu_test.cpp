@@ -307,6 +307,27 @@ TEST_CASE("game menu: typing the name of a save", "[ui][game-menu]") {
         click(used, row_at(0));
         CHECK(used.state().edit->text == "first");
     }
+    SECTION("a damaged slot: Classic goes on with its mark, as the original; the Remake starts anew (#597)") {
+        click(screen, row_at(2));
+        CHECK(screen.state().edit->text == "bad");
+        screen.handle(letter('z'));
+        screen.handle(key(ui::Key::enter));
+        CHECK(log.last() == "save 2 'badz'");
+        ui::GameMenuState remake = still();
+        remake.fresh_names = true;
+        ui::GameMenuScreen own(blank_art(false), remake, actions(log));
+        own.handle(letter('s'));
+        click(own, row_at(2));
+        CHECK(own.state().edit->text.empty());
+        own.handle(key(ui::Key::enter));
+        CHECK(log.last() == "save 2 ''");  // the default name
+        ui::GameMenuScreen again(blank_art(false), remake, actions(log));
+        again.handle(letter('s'));
+        click(again, row_at(2));
+        again.handle(letter('z'));
+        again.handle(key(ui::Key::enter));
+        CHECK(log.last() == "save 2 'z'");
+    }
     SECTION("the first backspace clears the old name, typing then builds a new one") {
         click(screen, row_at(0));
         screen.handle(key(ui::Key::backspace));
