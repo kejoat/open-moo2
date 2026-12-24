@@ -72,10 +72,11 @@ struct ReportArt {
     std::array<std::shared_ptr<const render::Sprite>, kReportTabs> tabs_held{};            // the same, chosen
     std::shared_ptr<const render::Sprite> return_pressed{};                                // 1, second frame
     std::shared_ptr<const render::FontSet> fonts{};
-    std::string header{};  // the screen's title
-    std::string title{};   // "<personality> <objective>" (the human has the objective only)
-    std::string spies{};   // the active spies line
-    std::string allies{};  // "<label>\r<races>\r\r<label>\r<races>" block at the bottom left
+    std::string header{};                  // the screen's title
+    std::string title{};                   // "<personality> <objective>" (the human has the objective only)
+    std::string spies{};                   // the active spies line
+    std::string allies{};                  // "<label>\r<races>\r\r<label>\r<races>" block at the bottom left
+    std::vector<std::string> relations{};  // its lines, when it has so many names that it is a list to scroll
     std::array<std::vector<ReportListGroup>, kReportTabs> lists{};  // the four tabs' technology lists
     std::shared_ptr<const render::Sprite> grid{};                   // APP_PICS.LBX 0: the grid behind the pictures
 };
@@ -90,6 +91,7 @@ struct ReportState {
     std::array<int, kReportTabs> chosen{-1, -1, -1,
                                         -1};        // per tab: the chosen entry counted over all groups; -1 = the first
     std::array<int, kReportTabs> page{1, 1, 1, 1};  // per tab: the shown page of the list
+    std::int32_t relation = 0;                      // the first shown line of ReportArt::relations
     TechnologyPlaces places{};                      // on a canvas larger than 640x480
     std::shared_ptr<const render::Sprite> wide_background{};  // the race report's frame in that size
 };
@@ -102,6 +104,14 @@ struct ReportState {
 [[nodiscard]] int entry_at(const ReportArt& art, const ReportState& state, render::Point pos);
 
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state);
+
+// More allies and enemies than this (only with more than eight empires) are a list that scrolls line by line.
+inline constexpr std::size_t kReportNames = 8;
+// How many lines of it are in sight, and its two arrows (`down`: rows more than 480).
+[[nodiscard]] std::int32_t shown_relations(std::int32_t down) noexcept;
+[[nodiscard]] std::array<render::Rect, 2> relation_arrows(std::int32_t down) noexcept;
+// Scrolls by `lines`; false when there is no list or nothing further there.
+bool scroll_relations(const ReportArt& art, ReportState& state, std::int32_t lines);
 
 // The right half (tabs, list and detail box) is the same on the technology page of the information screen
 // (ui/info_screen.hpp), which uses these parts with a ReportArt of its own pictures.
