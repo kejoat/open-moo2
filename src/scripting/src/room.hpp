@@ -81,6 +81,8 @@ private:
     int abort_message_ref_ = LUA_NOREF;  // made beforehand, so that raising it needs no memory
     bool hurried_ = false;               // the limit was reached inside one instruction
     bool failed_ = false;
+    struct Tracing;
+    bool tracing_ = false;  // the program itself looks where the script was: not the script's work
     std::string traceback_;
 
     // Memory. Lua collects its garbage after a refusal and asks again; only the second refusal is final.
