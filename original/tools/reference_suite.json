@@ -460,6 +460,16 @@
    }
   },
   {
+   "id": "turn-steps-pirates",
+   "why": "step 19 with trade treaties, half of them with pirates at a star of a partner (#944)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/pirates"
+   }
+  },
+  {
    "id": "turn-steps-human-parity-c",
    "why": "single turns of recorded games with a human who plays: orders of every kind, repeated buildings, AUTO BUILD, spies without room",
    "tests": [
