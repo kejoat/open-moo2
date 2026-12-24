@@ -15,8 +15,8 @@ Status 2026-12-24, proposal for a tutorial game below. Remake only. Wanted by th
 - **Offer:** once, a Yes / No box over the main menu at the first interactive start of the Remake. Headless and
   scripted runs, and runs that load a save or a battle directly, never show it (`--tutorial-offer` shows it in a headless run, for
   pictures). Any answer (Escape = No) is the last. Seen running 2026-12-23 in both languages at 640, 960 and 1280 columns.
-- **From the main menu later:** F10 opens the settings there; the switch starts the tutorial. The menu picture gets
-  no new button, so it is unchanged in both modes while the tutorial is off.
+- **From the main menu later:** F10 or OPTIONS, then Gameplay; the switch starts the tutorial. The menu has
+  no button of its own for it.
 - **With the switch off** nothing is drawn and no event is taken.
 - **Where the box shows:** only on the screens a step names, never over windows, battles or videos. A click on its
   body moves it elsewhere, for what it happens to hide.

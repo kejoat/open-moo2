@@ -86,12 +86,11 @@ drawing**: `lettering.cpp` builds each from a few strokes on a grid of quarter p
 they need no game data.
 
 - **Styles** (`LetterStyle`: height, widths, strokes, gaps): metal buttons (capitals 8 high, stems 3.5 pixels), console
-  buttons (7, 2.5), titles of metal dialogs (9, 4.25), tabs of the lists with small letters (7, 2; a one-pixel ring), and
-  ready for the game menu (#538: narrow upright letters, 10, 2.5) and the main menu's monitor (#539: 10, 5). A further place
-  is a new set of numbers, not new letters.
+  buttons (7, 2.5), titles of metal dialogs (9, 4.25), tabs of the lists with small letters (7, 2; a one-pixel ring). A further place
+  is a new set of numbers, not new letters. The three menus have letters of their own with thick and thin strokes: `ui/menu_letters.*`
+  ([`menus.md`](menus.md) "Letters").
 - **Colours** (`LetterLook`, one for each state): soft edges are mixed with what is on the screen and matched to its
-  palette; `opaque_percent` lets the monitor's lines through.
-- **One width for all words** (the main menu): `filled_word`.
+  palette.
 - **Long words**: `fitted_word` takes the widest of five widths that fits; the letters and stems get narrower, the height stays.
 - **A character without a drawing** (`can_letter`): the whole word is written in the game's font, never two styles in one word.
   Drawn are A to Z, a to z, German umlauts, digits and ` .,:;!?-+/()'&%`. A new language adds its letters there.
