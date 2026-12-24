@@ -30,20 +30,6 @@
 			"why": "It is only an offer: whoever wants more of the map gets it, and for everybody else nothing changes."
 		},
 		{
-			"id": "Q79",
-			"when": "later",
-			"issue": 287,
-			"title": "Campaigns of other people: the same rule as for mods?",
-			"asked": "2026-12-24",
-			"about": "For mods you decided (Q66): the program does not judge where their pictures and sounds come from; we only host nothing of others. The older plan for campaigns still says that the program compares their pictures and sounds with the player's own copy and refuses files of the original.",
-			"options": [
-				{ "key": "a", "name": "Yes, one rule for both", "means": "The program judges neither mods nor campaigns. The checks for safety stay (size, format, paths), our own campaigns contain nothing of the original, and we host nothing of others." },
-				{ "key": "b", "name": "Campaigns stay stricter", "means": "Exact copies of the original's pictures and sounds are refused in campaigns, but not in mods." }
-			],
-			"recommend": "a",
-			"why": "One rule is easier to understand and to build, and the reasons are the same."
-		},
-		{
 			"id": "Q77",
 			"when": "later",
 			"issue": 996,
@@ -168,6 +154,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S111", "issue": 287, "date": "2026-12-24", "title": "Campaigns of other people: the same rule as for mods", "decision": "The program judges neither the pictures and sounds of mods nor those of campaigns. The project hosts nothing of others, and its own campaigns contain nothing of the original.", "effect": "One simple rule for both. The safety checks of the files stay." },
 		{ "id": "S110", "issue": 532, "date": "2026-12-24", "title": "Tutorial: the 32 steps stay, and a camera move shows the home planet", "decision": "The list of the 32 steps is accepted. When the star map appears for the first time, the map moves in to the home star, the star blinks two or three times, and the map moves out again.", "effect": "The final texts in both languages are written now, then independent testers play the tutorial. The player sees at once where the own planet is on the screen." },
 		{ "id": "S109", "issue": 704, "date": "2026-12-24", "title": "Leaders screen: a small sign shows that a leader brings a technology", "decision": "Only a small sign on the portrait shows that a leader on offer brings something new. The names of the technologies follow in the box where one hires.", "effect": "The list stays quiet, close to the original. The line with the names that is built today goes." },
 		{ "id": "S108", "issue": 287, "date": "2026-12-24", "title": "First campaign: all 13 peoples at once", "decision": "The first campaign appears complete, with all 13 peoples. Version 1.0 is the version that is good enough for the public in the eyes of the owner; it does not have to come early, and there are no beta tests before it.", "effect": "Everybody can play the whole story with every people from the start. Until then everything is tested inside the project." },
