@@ -158,7 +158,7 @@ without ships disappears:
   Distance in galaxy units = larger axis difference + half the smaller one; parsecs = (units + 29) / 30.
   Base range 2; the three player bytes +0x1CC, +0x18B, +0x1B7 equal to 3 give 4, 6 and 9 (the last that applies
   wins; start games had +0x1CC..: 1, 1, 1 and a colony with building id 40, so the effective range was 4). Colony
-  range buildings: building ids 40, 8 and 41 add 2, 4 and 6 (hypothesis for the ids' meaning; the bytes are read
+  range buildings: building ids 40, 8 and 41 add 2, 4 and 6 (the small, the middle and the large orbital base, [`rule-tables.md`](rule-tables.md); the bytes are read
   at colony +0x136 + id, seen: the start colony has id 40).
 - *Stealth value* of a ship of empire 0..8, or of a monster owner (9 and up) whose design has a shield level (ship
   +0x14) above 0: owner 8: -5; empires 0..7 whose player byte +0x8BB is 1 (racial stealth): 500; else -hull class when the
@@ -181,12 +181,13 @@ positions of every record equal the formulas below). A fleet gets a *slot* from 
 | 0, 2, 3 at a star | `star_or_trip` < 500 (the star number) | see below |
 
 (An ordered fleet whose destination is the star it stands at gets no icon of its own in the original's list code;
-hypothesis, not seen.) For stars, with `d` = the star sprite width (33, 29, 25, 23, 21, 17 by star size + step,
+*static*; a click on the star where the fleet stands plans a trip of 0 turns, not such an order, [`fleet-panel.md`](fleet-panel.md) "Status line".) For stars, with `d` = the star sprite width (33, 29, 25, 23, 21, 17 by star size + step,
 as for the names), `left, top` = the star centre minus d / 2, `c` = 1 - step, `w` = width of the fleet's own icon:
 
 - slot 0 (top right of the star): x = c + left + d - w / 2, y = top + c - 1;
 - slot 1 (top left): x = left - w / 2 - c + 2, y = top + c - 2; for owners 10 and up at map scale 10 or 15 x - 2 (seen
-  at scale 15 with owners 10, 11, 14 and not owner 9, nor at scale 20; the scale 10 case is static);
+  at scale 15 with owners 10, 11, 14 and not owner 9, nor at scale 20; scale 10 is asked for in the same line of the program, 0xA0A5C, and only human orders are ever seen on the map, so no
+  played game shows a monster in this slot);
 - slots 2 and 3 (left column): x = (slot 1's x) - 1, y = (slot 1's y) + (11 - step) * (slot - 1).
 
 The slot of a fleet at a star: the per-star counter starts at 2. The first fleet seen at a star gets slot 0. Later
@@ -325,7 +326,7 @@ French (2) (the language byte of the game). The string is first measured with a 
 on x = 549 + 62 / 2 = 580 with the top of the glyph cell at y = 29. Checked with the remake's `draw_stardate`
 against raw DOSBox captures of two saves (stardate 3500.1 in five captures, 3503.3 in one): the box (x 546..616,
 y 24..42) is pixel-identical; the data-gated test no longer ignores it. The German comma is *verified*
-(captures of 2026-12-19, #240), the French one read from the code only (*static*). The main-loop code also has an option-dependent second stardate text at the top
+(captures of 2026-12-19, #240), and so is the French one (2026-12-24; the Italian program writes a point). The main-loop code also has an option-dependent second stardate text at the top
 right (message 218, font 1, right edge x 639, y 0). It can never be seen: the panel is drawn over it in the same pass (#254), so it is not reproduced.
 The values in the five boxes below follow in the next section.
 
@@ -398,7 +399,7 @@ text at y 21 and 22, two (76 and 73) below it.
 remake draws it too. A box with fields of its own (freighters, tax, command summary, zoom, F9) shows only the frame's picture there, and so do the question and the notice that
 follow the freighter box (*verified* 2026-12-19); F10, the Alt keys, the star box and the fleet panel show the button. The windows after a turn (arrival, leader, summary list and its film, the questions of a battle and its reports), a player's hand-over in hotseat play and the home name prompt of a new game
 also stand over the frame's picture: the original draws the button when the map takes over (*verified* 2026-12-22 on more than 50 captures, #235). The three notices of the spies show the button. The colonise
-question is taken to be like the other windows (*hypothesis*).
+question is like the other windows (*verified* 2026-12-24 on two captures: the frame's three pixels).
 
 **Larger canvas** (Remake): values, click targets and the TURN picture move with the panel (`MapLayout`,
 [`../design/widescreen.md`](../design/widescreen.md)). The tooltips of the panel read the same `GalaxyView::values`.

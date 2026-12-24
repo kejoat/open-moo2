@@ -67,7 +67,7 @@ checked in this task *hypothesis* (its patches are listed in `exe-diff-131-140b2
 ## Endings (end of game, per player)
 
 Checked at the end of every turn (the turn-advance routine, 0x13870) **only when the game mode byte 0x191f3a is not 2 or 3
-(values 2 and 3 are presumably the multiplayer modes, hypothesis) and when the end-of-game suppression byte 0x1a4e74 is 0**. In that block, in this
+(2 network, 3 modem) and when the end-of-game suppression byte 0x1a4e74 is 0**. In that block, in this
 order *(static; each branch marked verified below was triggered in the running game by writing the state)*:
 
 | Condition | Clips played, then | Status |
@@ -120,7 +120,7 @@ All three: Escape ends a film and so does the left button, but the film loop pol
 
 ## Open points
 
-- Council victory (WININFIN) and the Antares ending not run live (need a council vote and a battle at Antares). The three
+- All endings ran live on 2026-12-23 ([`hall-of-fame.md`](hall-of-fame.md) section 1), the one over the race 13 homeworld with the mark set in the save, not after a real battle. The three
   battle events (#260) were run live in 1.31 EN only; German data: remake side only, the original's German side is open.
 - The planet that survives a side 10 bombing turns barren: not seen live (every colony prepared for it was destroyed).
 - 1.40b23 start-up sequence and its `SIMTEX` handling not compared; edition differences for the clips themselves:

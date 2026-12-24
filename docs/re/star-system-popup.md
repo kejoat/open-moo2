@@ -105,7 +105,8 @@ pixels of the 347x273 box equal (the fleet icon strip was ignored then); the une
 keeps the best, because the counter's value at the time of a capture is arbitrary (here 104: 24 of 40 frames for
 two planets, 26 of 39 for the third).
 
-The star special line (a wormhole star's right-aligned line at the bottom right) is drawn since #235, see `leaders-screen.md` "System display"; verified on the leaders screen, the popup's position is static.
+The star special line (a wormhole star's right-aligned line at the bottom right) is drawn since #235, see `leaders-screen.md` "System display"; its place in the popup is *verified* 2026-12-24 (last column box + 328, rows
+box + 219 to 225: the formula there).
 
 ## Hover and details (issue #104, 2026-12-15, headless DOSBox 0.83.1, English 1.31, sample save)
 
@@ -125,7 +126,7 @@ The star special line (a wormhole star's right-aligned line at the bottom right)
 - **Brackets (verified):** `BUFFER0` 75 (35 x 35, picture values 78, 80, 81 only) with its top-left at
   `(172 + dx - 17, 135 + dy - 17)` relative to the box (centred on the planet). The three values are recoloured: for a planet
   without colony screen colours 11, 13, 14 (the grey ramp 6.. plus value - 73; verified twice for one planet, a second
-  planet showed every shade 2 lower: the ramp may pulse over time, hypothesis); for a colony see "Details, part 3" (the earlier note of colours 76, 77, 79 was one moment of a pulsing ramp).
+  planet showed every shade 2 lower: the ramp pulses, see "Hover texts and the pulse"); for a colony see "Details, part 3".
 - **Info box (verified):** top-left at box + (15, 49); text at box + (19, 54), font 2, horizontal spacing 1, line pitch 13,
   colour slot 1 = colour 67, slot 0 = colour 60. Width = widest line + 10, height = 12 + 13 x (lines - 1) + 7 (four lines 58,
   five lines with the special-building line 76). Background: every pixel below the box is replaced by the colour nearest to
@@ -165,8 +166,7 @@ remake's `draw_star_system_popup` (data test, cases `ignore` / `hover` / `only`)
   Only fleets the viewer sees are in the list (the galaxy map's visibility rules).
   **The list order:** when at least one fleet is travelling (slot 5), the original sorts the records by slot number,
   highest first, with a C `qsort` (comparator on the slot field): in-transit icons, then slot 3, 2, 1, 0; verified with a
-  14-record list (ties stayed in fleet order; for 16 and more records the library's quicksort may reorder ties, not
-  examined). Without a travelling fleet the list is the fleet order. (The galaxy map's draw order, "first entry on top",
+  14-record list (ties stayed in fleet order; the sort is that of the map's icons, which moves ties from 16 records on: [`galaxy-map.md`](galaxy-map.md) "Icon order"). Without a travelling fleet the list is the fleet order. (The galaxy map's draw order, "first entry on top",
   follows the same list: the remake's map keeps the unsorted fleet order, see #113.)
 - **Gate icons (verified):** star byte +0x3F non-zero: `BUFFER0` 33 at box + (221, 243); star byte +0x40 non-zero:
   `BUFFER0` 21 at box + (209, 244), or (221, 244) when the first gate is absent. Drawn after the strip. Hover texts of the
@@ -280,8 +280,8 @@ The numbers (`sim::planet_prospects`) are those of an average colonist without b
   planet that grows nothing unless a technology allows farming there. A water race counts climates 4 and 6 as 8, and 5 and 8 as 9.
 - upkeep: the climate's surcharge (25 or 50 percent), none for a tolerant race.
 - **worker output uses a simpler rule than the game itself:** on a planet of gravity 0 25 percent less, of gravity 2 50 less; a
-  race used to gravity 0 loses nothing there but 25 on gravity 1, a race used to gravity 2 nothing there and 25 on gravity 0,
-  where the real calculation takes 50 (*static* for the two races).
+  race used to gravity 0 loses nothing there but 25 on gravity 1, a race used to gravity 2 nothing there and 25 on gravity 0. For the last one that is what the economy takes, too; it is the
+  **planets list** that writes 50 there (*verified* 2026-12-24, #653, [`original-bugs.md`](original-bugs.md) V175).
 
 ## Guard panel (#250)
 
