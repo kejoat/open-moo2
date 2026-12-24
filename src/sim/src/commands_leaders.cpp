@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -107,7 +108,7 @@ Expected<Command, std::string> parse_leader_command(const std::vector<std::strin
             std::format("command \"{}\" needs more words, found {}", kind, words.size() - 1)};
     }
     Command out;
-    auto player = number(words[1], "player", 7);
+    auto player = number(words[1], "player", kMostEmpires - 1);
     if (!player) {
         return Unexpected<std::string>{player.error()};
     }
