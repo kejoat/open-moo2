@@ -80,7 +80,7 @@ Then only step 1 is left, and the log says when it failed. The same for test run
 - When there are saves beyond the ten slots, the load pages get a switch between their two buttons (also Page Up / Page Down): the ten slots, the
   older file of a slot that holds both formats, quick and automatic saves (newest first), the original's saves. With only the ten slots nothing
   is added.
-- **Remake:** the settings page has one more line that opens the settings of F10; the message about a damaged file says what is wrong with it.
+- **Remake:** the first page has a button for every page of the settings ([`menus.md`](menus.md)); the message about a damaged file says what is wrong with it.
 - A save that fails shows a box with the reason and the list stays open. A failing automatic save does not stop the turn; its box comes with the
   reports of the turn. If the save on leaving fails, the program asks whether to leave anyway.
 - Closing the window during a game writes slot 10 like leaving through the menu; if that fails: "Closing the window" above.

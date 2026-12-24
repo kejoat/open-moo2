@@ -46,8 +46,8 @@ looked up again.
 
 ## 2. How a player experiences it
 
-1. **Menu.** The main menu of the Remake gets a button CAMPAIGN above NEW GAME (owner, 2026-12-24, S81; its place on the
-   picture is drawn with the menus, #538; until then the program opens the list with `--campaigns`). The campaign screen
+1. **Menu.** The main menu of the Remake has a button CAMPAIGN below NEW GAME (owner, 2026-12-24, S81 and S85; [`menus.md`](menus.md)); `--campaigns`
+   opens the list at the start. The campaign screen
    lists what is installed: cover, title, author, length, languages, medals so far.
    Buttons: start, continue, restart from a station, details. Files are added by putting them into the `campaigns`
    folder or dropping them on the window.

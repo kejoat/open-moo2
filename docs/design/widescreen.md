@@ -495,7 +495,7 @@ monitor with the menu stands at the right edge, where its arm is fixed. `ui/menu
 | the station's long arm | its own columns 562-579, up and down again, to the right edge | the monitor hides its end; seen from about 1070 columns on and in the opening |
 | frame: rails, sides, corner brackets | as on the screens of a new game | the edges of the canvas |
 | device at the bottom | the painting | x + m |
-| monitor | what the opening's picture shows other than the bare painting, with enclosed equal pixels, rows above 400 | x + e |
+| monitor | what the opening's picture shows other than the bare painting, with enclosed equal pixels, rows above 400; 69 rows higher for nine buttons ([`menus.md`](menus.md)) | x + e |
 | buttons, version text, help areas | `MainMenuPlaces::menu_x()` | x + e |
 | credits | `MainMenuPlaces::credits_x()`; how they come and go: below | x + m |
 
