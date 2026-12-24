@@ -8,11 +8,9 @@
 #include <lualib.h>
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
-#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -329,12 +327,10 @@ int room_table_shift(lua_State* lua) {
     return call_original(lua);
 }
 
+// The length first; every comparison is charged by itself (port patch).
 int room_table_sort(lua_State* lua) {
     luaL_checktype(lua, 1, LUA_TTABLE);
-    const std::uint64_t length = table_length(lua, 1);
-    const auto depth = static_cast<std::uint64_t>(std::bit_width(length));  // about log2(n) comparisons per element
-    const std::uint64_t most = std::numeric_limits<std::uint64_t>::max();
-    charge(lua, length > most / 64 ? most : length * depth);
+    charge(lua, table_length(lua, 1));
     return call_original(lua);
 }
 
