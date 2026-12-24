@@ -48,7 +48,9 @@ empire without a standard race). The theme starts when the diplomacy screen draw
 the whole conversation; leaving the screen starts background music again.
 
 The council screen asks for its cue (`council`, HD 19), the room of the invaders for `antaran_room` (HD 20); the everyday
-screens bring the background music back after them. (#793)
+screens bring the background music back after them. The small films of events are silent like the full-screen clips (#793, #794).
+In the remake the music comes back with the next everyday screen, in the original at once when the film ends: a box that
+follows the film (the reward of the beaten guardian) is without music.
 
 ## Sound effects
 
