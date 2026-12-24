@@ -4,12 +4,14 @@
 #include "checks.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <map>
 #include <set>
 #include <utility>
 
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
 
 namespace openmoo2::campaign {
 namespace {
@@ -540,14 +542,34 @@ std::string check_places(const Map& map, int stars) {
     return {};
 }
 
-std::string map_fingerprint(const sim::TurnState& game) {
-    constexpr int kX = 0x0F, kY = 0x11, kSize = 0x13, kClass = 0x16, kOrbits = 0x4A, kOrbitCount = 5;
+namespace {
+
+// What "recommended" means for the generator in a map with a fixed seed, format 1.0. This list never changes: a map
+// with one more or less is another galaxy. A repair that comes later is written down in
+// tests/campaign/options_test.cpp, and a new version of the format may get a list of its own.
+constexpr std::array<std::string_view, 7> kGeneratorRepairs{
+    "fix.galaxy.generator_quirks",      "fix.galaxy.home_planet_minimum", "fix.galaxy.lone_wormhole",
+    "fix.galaxy.nebula_kind_repeat",    "fix.galaxy.nebula_mark",         "fix.galaxy.neighbour_promise",
+    "fix.newgame.advanced_start_lists",
+};
+
+constexpr std::string_view kSecondKind = "2-";  // before the digits of a fingerprint with wormholes and nebulae
+
+}  // namespace
+
+std::string map_fingerprint(const sim::TurnState& game, FingerprintKind kind) {
+    constexpr int kX = 0x0F, kY = 0x11, kSize = 0x13, kClass = 0x16, kWormhole = 0x29, kOrbits = 0x4A, kNebula = 0x6F;
+    constexpr int kOrbitCount = 5;
     constexpr int kPlanetFields = 0x11;  // the whole planet record without its colony
     Sha256 sha;
     std::string line;
     for (int s = 0; s < game.num_stars; ++s) {
-        line = std::format("s {} {} {} {}\n", game.stars.u16(s, kX), game.stars.u16(s, kY), game.stars.u8(s, kSize),
+        line = std::format("s {} {} {} {}", game.stars.u16(s, kX), game.stars.u16(s, kY), game.stars.u8(s, kSize),
                            game.stars.u8(s, kClass));
+        if (kind == FingerprintKind::second) {
+            line += std::format(" {} {}", game.stars.u8(s, kWormhole), game.stars.u8(s, kNebula));
+        }
+        line += '\n';
         sha.update(std::string_view{line});
         for (int o = 0; o < kOrbitCount; ++o) {
             const int planet = game.stars.i16(s, kOrbits + 2 * o);
@@ -562,7 +584,42 @@ std::string map_fingerprint(const sim::TurnState& game) {
             sha.update(std::string_view{line});
         }
     }
-    return to_hex(sha.finish());
+    return (kind == FingerprintKind::second ? std::string{kSecondKind} : std::string{}) + to_hex(sha.finish());
+}
+
+bool has_fingerprint(const sim::TurnState& game, std::string_view fingerprint) {
+    return fingerprint == map_fingerprint(game, fingerprint.starts_with(kSecondKind) ? FingerprintKind::second
+                                                                                     : FingerprintKind::first);
+}
+
+bool is_fingerprint(std::string_view text) noexcept {
+    if (text.starts_with(kSecondKind)) {
+        text.remove_prefix(kSecondKind.size());
+    }
+    return text.size() == 64 &&
+           std::ranges::all_of(text, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
+
+std::span<const std::string_view> generator_repairs() noexcept {
+    return kGeneratorRepairs;
+}
+
+bool changes_galaxy(std::string_view option) {
+    return sim::galaxy_options_from({std::string{option}}).any();
+}
+
+std::vector<std::string> options_for(const Campaign& campaign, const Map& map) {
+    if (!map.seed || !campaign.recommended_rules) {
+        return campaign.rule_options;
+    }
+    std::vector<std::string> out = campaign.rule_options;
+    std::erase_if(out, [](const std::string& id) { return changes_galaxy(id); });
+    out.insert(out.end(), kGeneratorRepairs.begin(), kGeneratorRepairs.end());
+    out.insert(out.end(), campaign.options_on.begin(), campaign.options_on.end());
+    std::erase_if(out, [&](const std::string& id) { return std::ranges::count(campaign.options_off, id) != 0; });
+    std::ranges::sort(out);
+    out.erase(std::ranges::unique(out).begin(), out.end());
+    return out;
 }
 
 }  // namespace openmoo2::campaign

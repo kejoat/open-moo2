@@ -326,9 +326,23 @@ TEST_CASE("campaign game: a map that is not the author's is not played", "[app][
                    "another galaxy"));
     auto state = save::to_turn_state(*g.session.save, "s");
     REQUIRE(state.has_value());
-    CHECK(prepare(test::with(test::small_campaign(), "\"size\": 0",
-                             "\"size\": 0, \"fingerprint\": \"" + campaign::map_fingerprint(*state) + "\""))
-              .empty());
+    // Both kinds of fingerprints fit; only the second one sees a wormhole or a nebula (#1029).
+    constexpr int kWormhole = 0x29, kNebula = 0x6F;
+    for (const auto kind : {campaign::FingerprintKind::first, campaign::FingerprintKind::second}) {
+        const std::string print = campaign::map_fingerprint(*state, kind);
+        CHECK(campaign::is_fingerprint(print));
+        CHECK(print.starts_with("2-") == (kind == campaign::FingerprintKind::second));
+        CHECK(prepare(
+                  test::with(test::small_campaign(), "\"size\": 0", "\"size\": 0, \"fingerprint\": \"" + print + "\""))
+                  .empty());
+        for (const int byte : {kWormhole, kNebula}) {
+            sim::TurnState other = *state;
+            other.stars.w8(1, byte, other.stars.u8(1, byte) ^ 1);
+            CHECK(campaign::has_fingerprint(other, print) == (kind == campaign::FingerprintKind::first));
+        }
+    }
+    CHECK_FALSE(campaign::is_fingerprint("3-" + std::string(64, 'a')));
+    CHECK_FALSE(campaign::is_fingerprint(std::string(64, 'g')));
 }
 
 TEST_CASE("campaign game: held ships and a locked treaty through turns, a save and the replay (#621)",

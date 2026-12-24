@@ -197,7 +197,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     if (c.saving == campaign::Saving::never) {
         own.save_to.clear();
     }
-    session.new_game_rule_options = c.rule_options;
+    session.new_game_rule_options = campaign::options_for(c, station.map);
     sim::MissionStep first;
     const NewGameChoices human{
         .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(c.banner)};
@@ -468,7 +468,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     // The author's places are star numbers: another galaxy would put the goals somewhere else.
     const std::string fingerprint = campaign::map_fingerprint(*state);
     OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}", station.id, fingerprint);
-    if (!station.map.fingerprint.empty() && station.map.fingerprint != fingerprint) {
+    if (!station.map.fingerprint.empty() && !campaign::has_fingerprint(*state, station.map.fingerprint)) {
         return Unexpected<std::string>{campaign_words(
             session,
             "This version of the game, or of the game data, makes another galaxy than the one the author of the "
