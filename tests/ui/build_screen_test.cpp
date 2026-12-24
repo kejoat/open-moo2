@@ -374,6 +374,47 @@ TEST_CASE("refit popup 1: no outline of the pointed cell while a box lies over t
     CHECK(corner() == 0xFF);
 }
 
+TEST_CASE("refit popup 1: after scrolling the ship under the resting pointer is pointed at", "[ui][build][refit]") {
+    auto shared_view = std::make_shared<sim::BuildScreenView>();
+    shared_view->refit_ships.resize(23);
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    ui::RefitShipScreen popup(shared_view, art, [](std::size_t, bool) { return ui::Transition::pop(); });
+    const render::Rect cell = ui::refit_cell_rect(11);  // in the lowest row
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {cell.x + 20, cell.y + 20};
+    (void)popup.handle(e);
+    CHECK(popup.state().hover == 11);
+    e.type = ui::InputEvent::Type::mouse_wheel;
+    e.button = ui::MouseButton::middle;
+    e.wheel = -1;
+    (void)popup.handle(e);
+    CHECK(popup.state().first == 5);
+    CHECK(popup.state().hover == 16);
+    ui::InputEvent back;
+    back.type = ui::InputEvent::Type::key_down;
+    back.key = ui::Key::character;
+    back.character = '-';
+    (void)popup.handle(back);
+    CHECK(popup.state().first == 0);
+    CHECK(popup.state().hover == 11);
+    // No outline below the grid, over the ship's values.
+    ui::Surface surface;
+    popup.draw(surface);
+    const render::Rect below = ui::refit_cell_rect(16);
+    CHECK(surface.pixels().at({below.x, below.y}) != 0xFF);
+    // On a cell that has no ship after scrolling nothing is pointed at.
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {ui::refit_cell_rect(14).x + 20, ui::refit_cell_rect(14).y + 20};
+    (void)popup.handle(e);
+    e.type = ui::InputEvent::Type::mouse_wheel;
+    (void)popup.handle(e);
+    (void)popup.handle(e);
+    CHECK(popup.state().first == 10);
+    CHECK(popup.state().hover == -1);
+}
+
 TEST_CASE("refit popup 1: the question about a leader names the rank word and the name", "[ui][build][refit]") {
     auto shared_view = std::make_shared<sim::BuildScreenView>();
     shared_view->refit_ships.push_back(

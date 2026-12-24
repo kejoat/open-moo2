@@ -133,10 +133,12 @@ public:
 
 private:
     void scroll(bool down);
+    void point_at(render::Point at) noexcept;  // the ship under the pointer
     std::shared_ptr<const sim::BuildScreenView> view_;
     std::shared_ptr<const RefitPopupArt> art_;
     Chosen chosen_;
     RefitShipState state_{};
+    render::Point pointer_{-1, -1};
     BarHold bar_hold_{};
     std::optional<std::pair<std::size_t, bool>> pending_{};  // the answer to the question about the ship's leader
 };
