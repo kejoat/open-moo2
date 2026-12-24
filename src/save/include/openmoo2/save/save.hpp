@@ -62,8 +62,9 @@ inline constexpr std::size_t kPlayerCountOffset = 0x1AA0C;
 inline constexpr std::size_t kPlayerOffset = 0x1AA0E;
 inline constexpr std::size_t kShipCountOffset = 0x21F56;
 inline constexpr std::size_t kShipOffset = 0x21F58;
-inline constexpr std::size_t kTailOffset = 0x31B4C;   // end of the ship table = the smallest valid file
-inline constexpr std::size_t kStandardSize = 208000;  // every 1.31 save seen so far
+inline constexpr std::size_t kTailOffset = 0x31B4C;      // end of the ship table = the smallest valid file
+inline constexpr std::size_t kStandardSize = 208000;     // every 1.31 save seen so far
+inline constexpr std::size_t kReservedOffset = 0x32898;  // from here to the end: read by the original and thrown away
 
 inline constexpr std::uint8_t kColonyFreeOwner = 0xFF;
 inline constexpr std::uint8_t kShipFreeMode = 5;
@@ -295,6 +296,10 @@ inline constexpr std::uint32_t kFormatVersion = 0xE0;
 // original: long enough for the version and the name, with the format version its loader insists on.
 inline constexpr std::size_t kOriginalHeadSize = 0x29;
 [[nodiscard]] bool is_original_save(std::span<const std::uint8_t> head) noexcept;
+// Gives the save of an original file the original's size (#993). A file that is only cut in the reserved block at its
+// end lacks nothing and gets zeros there. False = it has another size for another reason, and its game could never be
+// saved again: what stands in it is not known (the community 1.50 line changed the layout with the size).
+[[nodiscard]] bool give_standard_size(SaveFile& save);
 // An error when the save has more stars, planets or empires than the original's.
 [[nodiscard]] std::optional<SaveError> check_original_layout(const SaveFile& save, std::string_view name = "<memory>");
 // check_original_layout() + serialize_save(): the bytes of a file the original loads.

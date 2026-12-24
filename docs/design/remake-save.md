@@ -219,8 +219,8 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
   ([`save-games.md`](save-games.md) "Damaged files").
 - **Community 1.50 saves:** the layout of 1.50.25 and later is not decoded (owner decision C4: the 1.50 line is
   ignored for now), and the bytes carry no version field. The one sign is the **file size**: every 1.31/1.40 save has
-  208,000 bytes. In a Remake run a file of another size is **refused with a message** that names the size and the
-  likely cause (the community line) instead of being misread as the 1.31 layout; Classic still loads it as before. Saves
+  208,000 bytes. A file of another size is **refused with a message** that names the size and the
+  likely cause (the community line) instead of being misread as the 1.31 layout, in both modes ([`save-games.md`](save-games.md) "Saves of another size", #993). Saves
   of the 1.50 line before 1.50.25 with the standard size import like 1.31 saves (hypothesis: same layout; recorded as
   `original-1.31`). A real converter and an own `origin` value follow once the layout is decoded.
 - The load lists of the program call the same function, so they import as well.
