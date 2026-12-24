@@ -295,3 +295,39 @@ TEST_CASE("leaders screen: it opens on a star with a colony and tells which syst
     screen.open_at_star(3);
     CHECK(screen.state().chosen == 3);
 }
+
+// Seen in the original (2026-12-24): the text of the last scanned body stays when the pointer goes elsewhere.
+TEST_CASE("leaders screen: what was scanned in the system display stays until something else is (#235)",
+          "[ui][leaders]") {
+    auto art = std::make_shared<ui::LeadersArt>();
+    auto system = std::make_shared<ui::StarSystemPopupArt>();
+    system->layout = ui::PopupLayout::leaders;
+    ui::PopupPlanet planet;
+    planet.corner = {60, 100};
+    planet.dim = 22;
+    system->planets.push_back(planet);
+    ui::PopupPlanet belt;
+    belt.kind = 1;
+    belt.orbit = 2;
+    system->planets.push_back(belt);
+    art->systems[3] = system;
+    ui::LeadersScreen screen(two_leaders(), art);
+    screen.show_star(3);
+    using Type = ui::InputEvent::Type;
+    const auto scanned = [&screen] { return screen.state().system_hover.planet; };
+    CHECK_FALSE(scanned());
+    const std::int32_t x = ui::kLeadersSystemOrigin.x + 70;
+    const std::int32_t y = ui::kLeadersSystemOrigin.y + 110;
+    (void)screen.handle(mouse(Type::mouse_move, x, y));
+    CHECK(scanned() == 0);
+    (void)screen.handle(mouse(Type::mouse_move, 330, 440));
+    CHECK(scanned() == 0);
+    (void)screen.handle(mouse(Type::mouse_move, 562, 107));  // on the belt's picture
+    CHECK(scanned() == 1);
+    (void)screen.handle(mouse(Type::mouse_move, x, y));
+    screen.set_original(true);
+    (void)screen.handle(mouse(Type::mouse_move, 562, 107));  // Classic looks for the belt elsewhere
+    CHECK(scanned() == 0);
+    (void)screen.handle(mouse(Type::mouse_move, 570, 152));
+    CHECK(scanned() == 1);
+}

@@ -1471,16 +1471,15 @@ std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept {
 }
 
 PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
-                          const PopupHover& previous) {
+                          const PopupHover& previous, render::Point belt_shift) {
     PopupHover hover = previous;
     hover.planet.reset();
     hover.ship.reset();
     hover.gate.reset();
     constexpr std::uint8_t kBelt = 1;
     const render::Point rel{pos.x - origin.x, pos.y - origin.y};
-    const bool rings = art.layout == PopupLayout::popup;  // on the leaders screen a belt's place is not checked yet
     for (std::size_t k = 0; k < art.planets.size(); ++k) {
-        if ((art.planets[k].kind != kBelt || !rings) && popup_planet_field(art, art.planets[k]).contains(rel)) {
+        if (art.planets[k].kind != kBelt && popup_planet_field(art, art.planets[k]).contains(rel)) {
             hover.planet = k;
         }
     }
@@ -1498,9 +1497,9 @@ PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, r
             break;
         }
     }
-    if (rings && !hover.planet && !hover.ship && !hover.gate) {
+    if (!hover.planet && !hover.ship && !hover.gate) {
         const std::optional<std::uint8_t> orbit =
-            popup_orbit_at({rel.x - kPopupOrbitCentre.x, rel.y - kPopupOrbitCentre.y});
+            popup_orbit_at({rel.x - kPopupOrbitCentre.x - belt_shift.x, rel.y - kPopupOrbitCentre.y - belt_shift.y});
         for (std::size_t k = 0; orbit && k < art.planets.size(); ++k) {
             if (art.planets[k].kind == kBelt && art.planets[k].orbit == *orbit) {
                 hover.planet = k;

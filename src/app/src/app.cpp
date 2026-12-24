@@ -2757,6 +2757,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art));
+    screen->set_original(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     if (star) {
         screen->open_at_star(*star);
     }

@@ -136,6 +136,20 @@ TEST_CASE("star system popup: a planet's field stands beside its picture, a belt
     CHECK(at({318 + 142, 238}) == 0);
     CHECK(at({318, 238 - 75}) == 0);
     CHECK_FALSE(at({318, 238}));
+    // The leaders screen: measured in the original (2026-12-24), a belt of the third orbit at the capital's star.
+    art.layout = ui::PopupLayout::leaders;
+    art.planets.clear();
+    add(2, 1, {29, 59}, 19);
+    const auto leaders = [&art](render::Point pos, render::Point shift) {
+        return ui::popup_hover_at(art, ui::kLeadersSystemOrigin, pos, {}, shift).planet;
+    };
+    CHECK(leaders({474, 104}, ui::kLeadersBeltShift) == 0);
+    CHECK(leaders({378, 152}, ui::kLeadersBeltShift) == 0);
+    CHECK(leaders({570, 152}, ui::kLeadersBeltShift) == 0);
+    CHECK(leaders({480, 200}, ui::kLeadersBeltShift) == 0);
+    CHECK_FALSE(leaders({565, 108}, ui::kLeadersBeltShift));  // on the belt's picture
+    CHECK(leaders({562, 107}, {}) == 0);                      // the Remake answers there
+    CHECK_FALSE(leaders({480, 200}, {}));
     CHECK_FALSE(ui::popup_orbit_at({0, 0}));
     CHECK_FALSE(ui::popup_orbit_at({20, 0}));
     CHECK(ui::popup_orbit_at({46, 0}) == 0);
