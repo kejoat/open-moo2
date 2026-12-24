@@ -80,6 +80,8 @@ struct TurnSmallRules {
     bool fix_points_after_landing = false;
     // opt.ui.refit_price_shown: the choice of a design for a refit names its price (#776).
     bool refit_price_shown = false;
+    // fix.design.refit_condition: REFIT needs what a small warship needs, not a second field (#782).
+    bool fix_refit_condition = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

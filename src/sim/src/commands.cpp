@@ -167,13 +167,13 @@ CommandResult check_new_ship(const EconomyState& st, const Ai& ai, int c, int q)
 // A refit the two popups of the build screen would have allowed (docs/re/build-screen.md "REFIT"): both technologies
 // known, a ship of the empire in orbit at the colony's star (kind 0, not the special unit, built by the empire, hull
 // class the colony can build), and a named design slot of the same hull class or a design made for the ship (#246).
-CommandResult check_refit(const TurnState& ts, const EconomyState& st, const DesignRules& design, const Ai& ai,
+CommandResult check_refit(const TurnState& ts, const EconomyState& st, const TurnRules& rules, const Ai& ai,
                           PlayerId player, int c, const RefitOrder& r) {
     const auto bad = [&](const std::string& why) {
         return refuse(CommandRefusal::bad_refit,
                       std::format("colony {}: refit of ship {} to design slot {}: {}", c, r.ship, r.design_slot, why));
     };
-    if (st.players.u8(player, kPlayerTechRefitA) != 3 || st.players.u8(player, kPlayerTechRefitB) != 3) {
+    if (!refit_known(st.players, player, rules.small.fix_refit_condition)) {
         return bad("the technologies behind REFIT are not known");
     }
     if (r.ship >= kShipSlotCount || (!r.design && r.design_slot >= 5)) {
@@ -193,7 +193,7 @@ CommandResult check_refit(const TurnState& ts, const EconomyState& st, const Des
         return bad("the colony cannot build that hull class");
     }
     if (r.design) {
-        const auto why = cmd::check_refit_design(st.players, st.ships, ts, design, player, s, *r.design);
+        const auto why = cmd::check_refit_design(st.players, st.ships, ts, rules.design, player, s, *r.design);
         return why ? bad(*why) : CommandResult{};
     }
     const int base = kPlayerDesignBase + kDesignRecordBytes * r.design_slot;
@@ -337,7 +337,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         if (std::ranges::count(order.refits, r.ship, &RefitOrder::ship) > 1) {  // its record would count twice
             return refuse(CommandRefusal::bad_refit, std::format("colony {}: ship {} is refitted twice", c, r.ship));
         }
-        if (CommandResult bad = check_refit(ts, st, rules.design, ai, player, c, r); !bad.ok()) {
+        if (CommandResult bad = check_refit(ts, st, rules, ai, player, c, r); !bad.ok()) {
             return bad;
         }
         if (std::ranges::find(items, code) == items.end()) {
