@@ -2,6 +2,36 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q59",
+			"when": "now",
+			"issue": 701,
+			"title": "Three new figures (tax rate, chance of a breakthrough, settlers): do they stand in the right place?",
+			"asked": "2026-12-24",
+			"about": "The first three of the ten ideas you wanted are built, each with its own switch, all on at first, none in Classic. The map always shows the tax rate. The research box shows the chance that a project is finished in this turn. The turn summary tells you which settlers are on their way and when they arrive. For each there were other places or words; the pictures show them side by side.",
+			"pictures": [
+				{ "title": "1. The tax rate on the map (top right, in the money box)", "note": "The first picture is built.", "images": [
+					{ "file": "q59-1.webp", "label": "Tax 50%, above the coins (built)", "alt": "Map with the words Tax 50% above the coins", "width": 640, "height": 480 },
+					{ "file": "q59-2.webp", "label": "only 50%, on the coins", "alt": "Map with 50% on the coins", "width": 640, "height": 480 },
+					{ "file": "q59-3.webp", "label": "Tax 50%, directly above the money", "alt": "Map with Tax 50% directly above the money", "width": 640, "height": 480 }
+				] },
+				{ "title": "2. The chance of a breakthrough in the research box", "note": "The first picture is built.", "images": [
+					{ "file": "q59-4.webp", "label": "before the points, only where there is a chance (built)", "alt": "Research box with 17% before the points of four projects", "width": 640, "height": 480 },
+					{ "file": "q59-5.webp", "label": "in words, at the bottom of the project", "alt": "Research box with the words chance 17% at the bottom", "width": 640, "height": 480 },
+					{ "file": "q59-6.webp", "label": "also 0% where there is none", "alt": "Research box with a percentage for every project", "width": 640, "height": 480 }
+				] },
+				{ "title": "3. Settlers on their way, in the turn summary", "note": "The first picture is built.", "images": [
+					{ "file": "q59-7.webp", "label": "a whole sentence (built)", "alt": "Turn summary: 3 colonists reach a planet in 2 turns", "width": 640, "height": 480 },
+					{ "file": "q59-8.webp", "label": "short, with the date only", "alt": "Turn summary with a short line about the settlers", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "All three as built", "means": "Tax above the coins, the chance before the points, a whole sentence about the settlers." },
+				{ "key": "b", "name": "Change something", "means": "Write in the note which picture you like better, or what should be different." }
+			],
+			"recommend": "a",
+			"why": "The tax rate covers nothing and says what it is, the chance stands where the map shows it too, and the sentence reads like the game's other messages."
+		},
+		{
 			"id": "Q58",
 			"when": "now",
 			"issue": 540,
