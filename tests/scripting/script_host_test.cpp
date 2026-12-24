@@ -3,6 +3,7 @@
 // Start, events and end of a script, with a made-up engine instead of Lua.
 #include "openmoo2/scripting/script_host.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <functional>
@@ -264,4 +265,84 @@ TEST_CASE("script host: words of a script are cleaned", "[scripting][security]")
     // Cut between two characters, never inside of one.
     CHECK(clean_text("\xC3\xA4\xC3\xB6\xC3\xBC", 3) == "\xC3\xA4\xC3\xB6...(6 bytes)");
     CHECK(clean_text("", 3).empty());
+}
+
+TEST_CASE("script host: messages and orders of one turn are limited", "[scripting][security]") {
+    // Every round of a battle wants 4 messages and 20 other orders.
+    int refused = 0;
+    std::string why;
+    FakeEngine engine;
+    engine.loaded = {.events = bit(Event::battle_round)};
+    engine.work = [&](ApiSession& session, const Limits&) {
+        for (int i = 0; i < 24; ++i) {
+            const auto answer =
+                i < 4 ? session.call(Function::message, std::vector<Value>{Value{std::string("a.b")}})
+                      : session.call(Function::set_flag, std::vector<Value>{Value{std::string("f")}, Value{true}});
+            REQUIRE(answer);
+            if (*answer == Value{false}) {
+                ++refused;
+                why = session.refused();
+            }
+        }
+        return EngineResult{};
+    };
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    const auto messages = [&campaign] {
+        return std::ranges::count(campaign.applied, Function::message, &Command::function);
+    };
+    for (int round = 1; round <= 5; ++round) {
+        host.notify({.event = Event::battle_round, .turn = 9, .round = round}, campaign);
+    }
+    CHECK(messages() == 8);
+    CHECK(refused == 12);
+    CHECK_THAT(why, ContainsSubstring("too many messages"));
+
+    // A save in the middle of the turn does not start the count anew.
+    ScriptHost loaded;
+    REQUIRE(loaded.start(GameMode::remake, "x", engine).empty());
+    loaded.restore(host.state());
+    for (int round = 6; round <= 40; ++round) {
+        loaded.notify({.event = Event::battle_round, .turn = 9, .round = round}, campaign);
+    }
+    CHECK(messages() == 8);
+    CHECK(campaign.applied.size() == 256);
+    CHECK_THAT(why, ContainsSubstring("too many commands"));
+    CHECK_FALSE(loaded.state().stop);  // a good script can meet many battles
+
+    loaded.notify({.event = Event::battle_round, .turn = 10, .round = 1}, campaign);
+    CHECK(messages() == 12);
+}
+
+TEST_CASE("script host: lines of print of one turn are limited", "[scripting][security]") {
+    std::vector<std::uint32_t> given;
+    FakeEngine engine;
+    engine.work = [&given](ApiSession&, const Limits& limits) {
+        given.push_back(limits.print_lines);
+        return EngineResult{.printed = limits.print_lines};
+    };
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    for (int i = 0; i < 6; ++i) {
+        host.notify(kTurnEnd, campaign);
+    }
+    host.notify({.event = Event::turn_end, .turn = 4}, campaign);
+    CHECK(given == std::vector<std::uint32_t>{32, 32, 32, 32, 0, 0, 32});
+}
+
+TEST_CASE("script host: a changed save gives no more than the limits", "[scripting][security]") {
+    FakeEngine engine;
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    host.restore({.turn = 3, .instructions = ~std::uint64_t{0}, .messages = ~0U, .commands = ~0U});
+    CHECK(host.state().messages == 8);
+    CHECK(host.state().commands == 256);
+    host.notify(kTurnEnd, campaign);
+    CHECK(engine.runs == 0);  // nothing is left of the turn
+    CHECK(host.state().stop);
+    host.restore({.stop = ScriptStop{.fault = static_cast<Fault>(77), .event = static_cast<Event>(99)}});
+    CHECK(host.state().stop == ScriptStop{.fault = Fault::error, .event = Event::turn_start});
 }

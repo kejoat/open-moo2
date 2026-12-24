@@ -297,7 +297,7 @@ EngineResult Room::protect(const Block& block) {
     const int status = lua_pcall(lua_, 1, 0, 1);
     running_room = outer;
 
-    EngineResult result{.instructions = executed_};
+    EngineResult result{.instructions = executed_, .printed = printed_};
     if (abort_ == Fault::instructions || (status == LUA_OK && executed_ > limits_.instructions)) {
         // The second case: silent charges after the last look at the count.
         result.fault = Fault::instructions;
@@ -320,9 +320,10 @@ EngineResult Room::protect(const Block& block) {
 }
 
 void Room::print(std::string_view line) {
-    if (++printed_ > kMaxPrintLines) {
+    if (printed_ >= limits_.print_lines) {
         return;
     }
+    ++printed_;
     const std::string text = clean_text(line, kMaxPrintBytes);
     if (print_) {
         print_(text);
