@@ -56,16 +56,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q76-4.webp | The same on a narrower window, 854 columns: a, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-5.webp | The same on a narrower window, 854 columns: b, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-6.webp | The same on a narrower window, 854 columns: c, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-1.webp | Steps 1 to 7, the beginning: choice a at the left, choice b at the right: a: step 1, the screens of a new game, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-2.webp | Steps 1 to 7, the beginning: choice a at the left, choice b at the right: b: at once on the star map (step 7), for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-3.webp | Steps 8 to 10: research, building, people: Step 8: the marked project is brighter, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-4.webp | Steps 8 to 10: research, building, people: Step 10: put the worker down in the marked row, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-5.webp | Steps 11 to 22: a second colony, a neighbour, war: Step 13: the best planet, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-6.webp | Steps 11 to 22: a second colony, a neighbour, war: Step 21: send the fleet to the marked star, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-7.webp | Steps 23 to 30: the battle, one round: Step 26: fire, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-8.webp | Steps 23 to 30: the battle, one round: Step 30: both are gone, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-9.webp | Steps 31 and 32: the end: Step 31: invade or bombard, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q78-10.webp | Steps 31 and 32: the end: The closing box, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q80-1.webp | The galaxy map at 1920x1080: automatic, as today, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q80-2.webp | The galaxy map at 1920x1080: the smallest step (a), for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q80-3.webp | What it means for other screens: colony, smallest step, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
