@@ -44,7 +44,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
 | K15 | **Colonies list sorted by morale, growth, distance and people** as well (#436, #466, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
 | K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
-| K21 | **Seamless zoom of the galaxy map**: no steps, twice as close (#600, [`widescreen.md`](widescreen.md) "Seamless zoom") | medium, high in large galaxies | M | off | **built** (`seamless_zoom`) |
+| K21 | **Seamless zoom of the galaxy map**: no steps, twice as close, stars, ships and nebulae grow with it (#600, #905, [`widescreen.md`](widescreen.md) "Seamless zoom") | medium, high in large galaxies | M | off | **built** (`seamless_zoom`) |
 | K17 | **Windows in the free metal of a battle's panel** on a wide window (#468, [`widescreen.md`](widescreen.md)) | high: is a shot worth it, will it hit? | L | on | **built** (`battle_numbers` and six more, one per window) |
 | K18 | **Cloaked enemy ships stay hidden** from the pointer, SCAN and the panel of a battle (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |

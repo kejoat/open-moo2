@@ -104,7 +104,7 @@ comparison with the original's captures).
 ### Seamless zoom
 
 Setting `seamless_zoom` (#600, Remake only, **off** at first). Without it nothing of this section runs. Code: `ui::MapGlide`
-(`ui/map_glide.hpp`), `MapViewport::fine`, `GalaxyMapScreen::navigate_fine`.
+(`ui/map_glide.hpp`), `MapViewport::fine`, `GalaxyMapScreen::navigate_fine`, sizes `ui/map_growth.hpp`.
 
 - **Any scale.** One notch of the wheel is 1.25 times closer or further away, about the pointer. ZOOM + / - and the keys + and - go to the
   next of the scales 5, 7, 10, 15, 20, 30 and the whole galaxy, about the middle: the original's four are among them.
