@@ -12,16 +12,18 @@ OUTDIR/NAME.steps (text):
     init                      then `b OFFSET HEX` lines: what the load routine changed in the save image
     step N STATE              step N ran; STATE is the generator state after it, followed by
     d N                       every rnd(N) of the step in order,
-    c NAME ARG...             the calls of the stand-ins and
+    c NAME ARG...             the calls of the stand-ins (human_target STAR PLAYER SIDE COLONY: whom to attack?) and
     b OFFSET HEX              the bytes of the save image the step changed (file offsets of the 1.31 save)
     end                       the turn finished
 The C++ test (tests/sim/turn_steps_test.cpp) runs the same turn, compares tables, counts and draws after every step and
 takes the original's state over before the next step, so every step of every turn is checked on its own.
 
-Nobody answers dialogs here: the human does nothing (select-combat dialog: no attack; popups, screens, clips and
-messages are stand-ins). A battle with a human side while Tactical Combat is on is not played (`c tactical`): such a
-step is not comparable. A computer's bombardment of a colony is a stand-in with drawn hits then, not comparable either;
---bombard real lets the original's routine run (#410). The player's texts are not loaded: name pointers point to neutral strings.
+Nobody answers dialogs here: the human does nothing (select-combat dialog: no attack, but the human asked is from then on
+the one at the computer, as in the game; popups, screens, clips and messages are stand-ins). Steps 3 and 46 run under the
+conditions of the turn routine (`step_runs`): no council in a game of several humans. A battle with a human side while
+Tactical Combat is on is not played (`c tactical`): such a step is not comparable. A computer's bombardment of a colony is
+a stand-in with drawn hits then, not comparable either; --bombard real lets the original's routine run (#410). The
+player's texts are not loaded: name pointers point to neutral strings.
 --data reads the nebula pictures from the installed game; without it the turn has no nebulae and galaxies with nebulae
 take another course than in the game. --steps runs only that range of steps (others are skipped; the AI tables of step 5 need step 5). --inject writes event
 slots of these kinds (one per run, named NAME_kNN; a random colony, star, ship or empire that fits) before the steps
@@ -51,8 +53,8 @@ sys.path.insert(0, str(HERE.parent.parent))
 from oracle import battle_search_ref as BS  # noqa: E402
 from oracle.check_rnd import default_exe  # noqa: E402
 from oracle.emu import STACK_BASE, STACK_SIZE, OracleError  # noqa: E402
-from oracle.save_state import SETTINGS_FILE, SETTINGS_LIVE, TABLES, TAIL, TAIL_START  # noqa: E402
 from lbx import parse_lbx  # noqa: E402
+from save_layout import OPT_CIV, OPT_DIFFICULTY, OPT_INVADERS, TABLES, TAIL, TAIL_OFF  # noqa: E402
 from turn_seq_steps import STEPS  # noqa: E402
 
 log = logging.getLogger("turn_steps_ref")
@@ -94,11 +96,19 @@ F_COUNCIL, COUNCIL_SETUP = 0x15239, (0x15764, 0x159BA)
 COUNCIL_VOTES, COUNCIL_COUNT, COUNCIL_ANSWER, COUNCIL_SESSION, COUNCIL_TALLY = 0x15EBC, 0x15DF8, 0x1660B, 0x1920E2, 0x1920C8
 COUNCIL_TEXT = 0x1920C4
 F_COUNCIL_DIALOG, COUNCIL_STATE, COUNCIL_RESULT = 0x11C4C1, 0x1920DE, 4
-TAIL_OFF = {}
-_off = TAIL_START
-for _dest, _size in TAIL:
-    TAIL_OFF[_dest] = _off
-    _off += _size
+# What the turn routine (0x136B3) itself asks before a call (#1025, tests/test_turn_steps_ref.py): step 3 needs the option
+# for race 13 and the invaders' stop byte at 0, step 46 a game of one human (mode 0; 1 = several humans at one
+# computer, 2 and 3 = network) and no word against the end of the game.
+G_INVADERS_OPTION, G_INVADERS_STOPPED, G_END_SUPPRESSED = 0x191CAF, 0x1911B0, 0x1A4E74
+
+
+def step_runs(o, step: int) -> bool:
+    """Whether the turn routine calls this step (1..51) in the emulator's present state."""
+    if step == 3:
+        return o.r8(G_INVADERS_OPTION) != 0 and o.r8(G_INVADERS_STOPPED) == 0
+    if step == 46:
+        return o.r8(BS.G_GAME_TYPE) == 0 and o.r8(G_END_SUPPRESSED) == 0
+    return True
 
 
 class TurnRunner(BS.Runner):
@@ -214,18 +224,8 @@ class TurnRunner(BS.Runner):
             return len(text)
         o.replace(F_SPRINTF, sprintf)
 
-        def nobody(oo, r):                      # the select-combat dialog: no attack
-            oo.w16(r["ebx"], 0xFFFF)
-            oo.w16(r["ecx"], 0xFFFF)
-            star, player = BS.s16(r["eax"]), BS.s16(r["edx"])
-            self.calls.append(("human_target", star, player))
-            if star != BS.s16(o.r16(BS.TABLES["star"][4])) and (BS.s16(oo.r16(BS.G_TARGET_COLONIES)) > 0
-                                                                or BS.s16(oo.r16(BS.G_TARGET_SIDES)) > 0):
-                # what the routine does before it asks: the empire's flag and the star's visit bit
-                oo.w8(BS.G_INTERESTING + player, 1)
-                at = oo.r32(BS.G_STARS) + star * BS.REC_STAR + 0x33
-                oo.w8(at, oo.r8(at) | (1 << player))
-        o.replace(BS.F_HUMAN_TARGET, nobody)
+        # the select-combat dialog: no attack
+        o.replace(BS.F_HUMAN_TARGET, BS.battle_question(lambda c: self.calls.append(c), lambda oo, star, player: (-1, -1)))
         for a, pop in COUNCIL_SCREENS.items():
             o.replace(a, lambda oo, r: 0, ret_pop=pop)
         o.replace(F_COUNCIL, lambda oo, r: self.calls.append(("council",)))
@@ -260,9 +260,7 @@ class TurnRunner(BS.Runner):
         prev = self._emit(out, "init", save, prev)
         players = o.r16(0x191998)
         for k, s in enumerate(STEPS, 1):
-            if k < first or k > last:
-                continue
-            if k == 3 and o.r8(TAIL_LIVE_INVADERS) == 0:
+            if k < first or k > last or not step_runs(o, k):
                 continue
             self.draws, self.calls = [], []
             args = range(players) if k == 47 else (0,)
@@ -319,9 +317,8 @@ class TurnRunner(BS.Runner):
 
 
 STARDATE = 0x18AFD8
-TAIL_LIVE_INVADERS = 0x191CAF   # the race 13 option byte of the live settings
 
-EVENT_OFF, EVENT_KINDS, VIEW_SCALE_OFF = 0x31FDA, 36, 0x32892
+EVENT_OFF, EVENT_KINDS, VIEW_SCALE_OFF = TAIL_OFF[EVENTS], 36, TAIL_OFF[0x191992]
 
 
 def inject(save: bytes, kind: int, rng: random.Random) -> bytes | None:
@@ -433,7 +430,7 @@ def vary_invaders(save: bytes, rng: random.Random) -> bytes:
     makes the attack certain."""
     b = bytearray(save)
     civilization = rng.randrange(3)
-    b[0x2E + 0xD3], b[0x2E + 0xD4], b[0x2E + 0xD9] = 1, rng.randrange(5), civilization
+    b[OPT_INVADERS], b[OPT_DIFFICULTY], b[OPT_CIV] = 1, rng.randrange(5), civilization
     turn = (200, 100, 0)[civilization] + rng.choice((rng.randrange(1, 12) * 25, rng.randrange(1, 300)))
     struct.pack_into("<I", b, 0x29, 35000 + turn)
     built = [rng.choice((0, 0, 1, 2, 4)) for _ in range(5)] + [0] * 4
@@ -462,7 +459,7 @@ def vary_roles(save: bytes, rng: random.Random) -> bytes:
             n = min(n, struct.unpack_from("<h", b, cnt_off)[0])
         return [off + size * k for k in range(n)]
     empires, stars, ships = table("player"), table("star"), table("ship")
-    b[SETTINGS_FILE + 0x191CB0 - SETTINGS_LIVE] = rng.choice((0, 1, 2, 2, 3, 3, 4, 4))
+    b[OPT_DIFFICULTY] = rng.choice((0, 1, 2, 2, 3, 3, 4, 4))
     blocks = [bytes(b[at + 0x8BE:at + 0x8DD]) for at in empires]
     for p, at in enumerate(empires):
         for q in range(p):

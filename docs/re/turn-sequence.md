@@ -56,7 +56,7 @@ means the role was read from the code only.
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | `0x136c7` | `0x1191ca` | `screen_callback_assign` | game mode <= 1 |  | 0 |  | 0 |  | installs the progress callback |
 | 2 | `0x136cc` | `0xeeb3a` | `turn_progress_slices` |  | players ascending | 0 |  | 0 |  | verified (oracle, 2026-12-19, section 3c): divides the 100 places of the message list among the living empires; nothing to do with a progress bar |
-| 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and no custom-game flag |  | 0..n | attack roll `rnd(200)`, victim, stars, places | 5 | `invaders.py`, C++ `invaders.cpp` | verified (oracle, #192; section 8) |
+| 3 | `0x136e3` | `0x63d92` | `fn_invader_turn` | race 13 option on and their stop byte 0x1911B0 is 0 |  | 0..n | attack roll `rnd(200)`, victim, stars, places | 5 | `invaders.py`, C++ `invaders.cpp` | verified (oracle, #192; section 8) |
 | 4 | `0x136e8` | `0xdcbb0` | `player_picks_restore` |  | players descending | 0 |  | 0 | `turn_small.cpp` | verified (oracle, 2026-12-19) and ported: the race picks a human chose again count from the next turn on (section 3c) |
 | 5 | `0x136ed` | `0xd3d34` | `ai_compute_data` |  | colonies, stars, empires | 8..100 | `ai_empire_ratings` n=2 | 1 |  | AI data pass; 100 draws rnd(2) through ai_empire_ratings |
 | 6 | `0x136f2` | `0x1ffed` | `diplomacy_pending_actions` |  | ordered pairs | 0 |  | 4 | `diplomacy.py` |  |
