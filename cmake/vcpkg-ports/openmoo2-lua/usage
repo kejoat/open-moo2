@@ -1,0 +1,4 @@
+openmoo2-lua provides Lua 5.5 compiled as C++ (include <lua.h>, not <lua.hpp>):
+
+  find_package(openmoo2-lua CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE openmoo2-lua::lua)
