@@ -24,6 +24,9 @@ std::int32_t frame_top(std::int32_t canvas_height, std::int32_t shift) noexcept 
 // Whether a screen uses all columns of a wide canvas.
 namespace {
 
+// A place no field but one over the whole screen contains (held_everywhere).
+constexpr render::Point kFarOff{-9000, -9000};
+
 // The screen draws into all columns of the canvas: itself, or the sides of its frame.
 bool fills_canvas(const Screen& s) {
     return s.wide() || s.sides() != nullptr;
@@ -175,6 +178,7 @@ void ScreenStack::handle(const InputEvent& event) {
         kept_.reset();
         if (e.button == MouseButton::left) {
             slide_ = holding_ ? std::nullopt : std::optional{e.pos};
+            message_at_press_ = button_at(kFarOff).has_value();
             held_from_ = pointer_;
             slide_screen_ = screens_.back().get();
         }
@@ -195,12 +199,13 @@ void ScreenStack::handle(const InputEvent& event) {
         const render::Point press = *slide_;
         slide_.reset();
         const bool dragged = !original() && slid && clicked->drag_from(press);
-        const bool on_button = button_at(pointer_).has_value();  // not one of a box this release opens
         apply(screens_.back()->handle(e));
-        if (on_button && slid && !dragged && !finished() && phase_ == Phase::none && screens_.back().get() == clicked) {
+        if (slid && !dragged && !finished() && phase_ == Phase::none && screens_.back().get() == clicked) {
             // A button the screen follows itself has had both ends of a click on it: no second one.
             const auto under = button_at(pointer_);
-            if (under && !(under->button.own && under->button.field.contains(press))) {
+            // Nor does it close a message that this very click has opened.
+            const bool new_message = under && under->button.field.contains(kFarOff) && !message_at_press_;
+            if (under && !new_message && !(under->button.own && under->button.field.contains(press))) {
                 click_at_pointer(e);
             }
         }

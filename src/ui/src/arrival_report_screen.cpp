@@ -13,6 +13,10 @@
 namespace openmoo2::ui {
 namespace {
 
+// Kinds of bodies of a star (PopupPlanet::kind).
+constexpr std::uint8_t kBelt = 1;
+constexpr std::uint8_t kPlanet = 3;
+
 // Archive entries and places of the find box.
 constexpr std::string_view kArchive = "MAINPUPS.LBX";
 constexpr std::size_t kFrameEntry = 0, kFirstPicture = 4, kFirstName = 697;
@@ -135,8 +139,6 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
 // The planet drawn last has the first mouse field, and the original takes "no field" for that one (asteroid fields have
 // none). Only planets have facts, not gas giants.
 Transition ArrivalReportScreen::facts_of_last_planet() const {
-    constexpr std::uint8_t kBelt = 1;
-    constexpr std::uint8_t kPlanet = 3;
     const auto& planets = popup_art_->planets;
     const auto last = std::find_if(planets.rbegin(), planets.rend(), [](const auto& p) { return p.kind != kBelt; });
     if (last == planets.rend() || last->kind != kPlanet || !planet_facts_) {

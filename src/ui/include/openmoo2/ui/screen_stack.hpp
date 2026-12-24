@@ -102,6 +102,7 @@ private:
     void note_closed();                       // a screen went away: see Screen::ends_turn_at
     // The left button went down beside every button and is still held: it clicks the button it is let go on.
     std::optional<render::Point> slide_{};
+    bool message_at_press_ = false;  // a field over the whole screen lay there when the button went down
     const Screen* slide_screen_ = nullptr;
     bool swallow_release_ = false;  // the release of a press that was not passed on
     bool by_mouse_ = false;         // the last input was the mouse's

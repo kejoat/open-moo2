@@ -95,10 +95,8 @@ std::map<std::string, int> read_windows(Game& g) {
             stuck = 0;
             ui::InputEvent key;
             key.key = ui::Key::escape;
-            g.stack.handle(key);
-            if (name == "arrival-report") {  // Escape closes the officer's notice, then the report; a click would, too
-                last.clear();
-                continue;
+            if (name != "arrival-report") {  // one click closes the officer's notice, the next one the report
+                g.stack.handle(key);
             }
             ui::InputEvent click;
             click.type = ui::InputEvent::Type::mouse_down;
