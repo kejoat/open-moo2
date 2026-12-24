@@ -5,6 +5,7 @@
 #include <format>
 #include <utility>
 
+#include "leaders_parts.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -164,7 +165,7 @@ std::string leader_gift_text(Assets& assets, const sim::LeaderGifts& offer, Lang
 
 // The hire box: portrait, skills, the question or the answer, name and buttons.
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,
-                       LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts) {
+                       LeaderOfferMode mode, LeaderOfferState state, std::string_view gifts, const GiftWords& brings) {
     surface.clear_clip();
     if (!art.box || !art.fonts) {
         return;
@@ -182,9 +183,16 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
     if (art.portrait) {
         surface.draw(*art.portrait, {at.x + kPortraitAt.x, at.y + kPortraitAt.y});
     }
+    // The room between the skills and the question is that of a panel of the leaders screen.
+    const std::int32_t width = after_turn ? kSkillsWidthAfterTurn : kSkillsWidth;
+    const auto skills = static_cast<std::int32_t>(row.skills.size());
+    const GiftPlaces places = place_gifts(*art.fonts, brings, width - 6, kTextBox.y - kSkillsAt.y - 3, skills);
     draw_leader_skill_lines(surface, *art.fonts, art.texts, art.rules, art.skill_icons, row.skills,
-                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, after_turn ? kSkillsWidthAfterTurn : kSkillsWidth,
-                            kLeaderTextNormal);
+                            {at.x + kSkillsAt.x, at.y + kSkillsAt.y}, width, kLeaderTextNormal, false,
+                            places.skill_pitch);
+    leaders_parts::draw_gifts(surface, *art.fonts, places,
+                              {at.x + kSkillsAt.x + 3, at.y + kSkillsAt.y + skills * places.skill_pitch},
+                              kLeaderTextNormal);
 
     std::string text;
     const std::string full = leader_full_name(art.texts, row, kind);
@@ -192,7 +200,6 @@ void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::L
     if (mode == LeaderOfferMode::leaders_screen) {
         const std::array<FormatArg, 3> args{std::string_view{full}, row.cost, row.upkeep};
         text = format_game_text(art.texts.h_string(row.upkeep == 1 ? kHQuestionOne : kHQuestion), args);
-        text += gifts;  // Remake (#704): the sentence of the offer after a turn; the original has none here
     } else if (state == LeaderOfferState::question) {
         const std::array<FormatArg, 4> args{std::string_view{name}, row.cost, row.upkeep, gifts};
         text = format_game_text(art.texts.e_string(kEOffer), args);
@@ -315,7 +322,7 @@ ClickSound LeaderOfferScreen::click_sound(render::Point at) const {
 
 void LeaderOfferScreen::draw(Surface& surface) {
     if (art_) {
-        draw_leader_offer(surface, *art_, row_, kind_, mode_, state_, gifts_);
+        draw_leader_offer(surface, *art_, row_, kind_, mode_, state_, gifts_, brings_);
         const PictureRemap remap = make_picture_remap(art_->palette, surface.palette());
         const std::array pictures{art_->hire[1], art_->reject[1]};
         for (std::size_t k = 0; k < pictures.size(); ++k) {
