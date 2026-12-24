@@ -118,7 +118,7 @@ scroll bar move the list; a right click beside the lines cancels, a left click b
 Space does what a click does, Page Up/Down, Home and End scroll, F1 lists the keys, Enter accepts, Escape and F10 cancel. Volumes step by 10, speeds choose from
 Off/Slow/Normal/Fast (a hand-edited value in between steps to the next listed one). Changes apply live, also the original's own switches; skipping
 the intro applies at the next start. A row that cannot be changed now is dimmed and says why. **Default** restores the values of the shown page,
-except the language, the rules and the window, and is dimmed when there is nothing to restore. **Accept** keeps,
+except the own keys, the language, the rules and the window, and is dimmed when there is nothing to restore. **Accept** keeps,
 **Cancel** takes everything back ([`menus.md`](menus.md) "Pages"). More languages follow with the translation files (C5).
 
 ## Tests
