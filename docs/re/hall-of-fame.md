@@ -110,7 +110,7 @@ the row's y + 16 - the font's height. *Live* (2026-12-19, #235): the table text 
 452 bytes in the game folder (the original writes it when the score screen ends; it was found there after a run):
 word 0x82 (the marker), 10 leader names (20 bytes each, from +2), 10 score words (+202), 10 race words (+222),
 10 difficulty bytes (+242), 10 race names (20 bytes each, +252). The table is kept in ascending score order
-(a load sorts it through the C library's sort; of two equal scores the one that stood first stays first, because the comparison asks for the old place then, 0x9F47A; the remake uses a stable
+(a load sorts it through the C library's sort; of two equal scores the one that stood first stays first, because the comparison asks for the old place then, 0x9F47A (*verified* 2026-12-24, oracle, three tables with equal scores); the remake uses a stable
 sort: the same).
 
 **A missing or broken file** (0x9F540, *live* 2026-12-24, English 1.31, one game won without a file: the table recomputed from the generator's

@@ -46,7 +46,7 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
   black; the left text at x 66, the right text at x 194; a row with both gets a leader of dots (advance 3 + 1 pixel after the left
   text's end, one dot at x while `x + 6 <= 195`). **Each text is clipped to its own top row** (the outline does not rise above it)
   and the window. Colours (palette indices, body / shade): 220 / 213, but darker for the row that comes in at the bottom and for the one that leaves at the
-  top (0x81147; *verified* 2026-12-24 in the running 1.31 EN, nine pictures with the roll's place read from memory). At the bottom, d = 422 - top, 0 to 12: body 213 + 2 x (d / 4),
+  top (0x81147; *verified* 2026-12-24 in the running 1.31 EN, nine pictures with the roll's place read from memory; and the program's own routine for 520 steps in the oracle, 7,352 rows, none different from this rule). At the bottom, d = 422 - top, 0 to 12: body 213 + 2 x (d / 4),
   shade 211, so 213 for the tops 422 and 420, 215 for 418 and 416, 217 for 414 and 412, 219 for 410. At the top, e = 179 - top, 1 to 13: body 217 - 2 x (e / 3), shade 212. **The roll loops** (issue #171, verified 2026-12-16 with 110 grabs one second apart and a fit of the step against the time:
   the rate is 6.06 to 6.07 steps a second): the last row has left the window at step about 461, the window then stays empty and the
   roll starts again at step 0 **87.59 s after the previous start** (531.6 steps; the remake restarts after 532 steps, so the

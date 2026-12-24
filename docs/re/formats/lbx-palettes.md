@@ -46,9 +46,8 @@ Palette per screen (static: constant arguments of the palette-load calls; *verif
 
 - Drawing rules (top-left on the mouse, no hot spot, 0 transparent, clipped at the screen edge; screens choose a cursor number 1..20 through their mouse-field tables): [`../mouse-pointer.md`](../mouse-pointer.md) (verified).
 - Cursor 0 is the normal pointer (verified: main menu and race selection show cursor 0 of the screen's palette at the
-  mouse position, 226 of 226 pixels). The other cursors are mode cursors (*hypothesis*: move, target, wait ...).
-- Every palette entry carries its own copy of the cursors, so a cursor always fits its palette (*hypothesis* for the
-  reason).
+  mouse position, 226 of 226 pixels). The other cursors belong to modes: which, stands in [`../mouse-pointer.md`](../mouse-pointer.md) "What the numbers mean".
+- Every palette entry carries its own copy of the cursors in its own colours, and some entries also other shapes (palette 3 the battle's, palette 10 other questions; *file*, 2026-12-24).
 - The colour byte layout (mark, r, g, b) is also the in-memory screen palette: a 1 KiB array of 256 x 4 bytes (static).
 
 ## Composition rule (verified)
@@ -70,7 +69,7 @@ renderer; the original hardware DAC output is analogue).
 
 ## Palette effects (static, overview)
 
-The support library also has palette fades, tints, colour cycling of ranges (galaxy-map stars, *hypothesis*),
+The support library also has palette fades, tints, colour cycling of ranges (not used for the stars of the map: they never change, [`../galaxy-map.md`](../galaxy-map.md)),
 gradients and the blend tables of [`lbx-images.md`](lbx-images.md) ("Translucent pixels"). They change the screen palette at
 run time and are not stored in the files; their details are open.
 
