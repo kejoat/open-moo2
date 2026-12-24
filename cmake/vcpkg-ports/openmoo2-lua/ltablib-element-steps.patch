@@ -1,0 +1,49 @@
+--- a/src/ltablib.c
++++ b/src/ltablib.c
+@@ -87,6 +87,7 @@
+       luaL_argcheck(L, (lua_Unsigned)pos - 1u < (lua_Unsigned)e, 2,
+                        "position out of bounds");
+       for (i = e; i > pos; i--) {  /* move up elements */
++        openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: every element is charged */
+         lua_geti(L, 1, i - 1);
+         lua_seti(L, 1, i);  /* t[i] = t[i - 1] */
+       }
+@@ -110,6 +111,7 @@
+                      "position out of bounds");
+   lua_geti(L, 1, pos);  /* result = t[pos] */
+   for ( ; pos < size; pos++) {
++    openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: every element is charged */
+     lua_geti(L, 1, pos + 1);
+     lua_seti(L, 1, pos);  /* t[pos] = t[pos + 1] */
+   }
+@@ -141,12 +143,14 @@
+                   "destination wrap around");
+     if (t > e || t <= f || (tt != 1 && !lua_compare(L, 1, tt, LUA_OPEQ))) {
+       for (i = 0; i < n; i++) {
++        openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: every element is charged */
+         lua_geti(L, 1, f + i);
+         lua_seti(L, tt, t + i);
+       }
+     }
+     else {
+       for (i = n - 1; i >= 0; i--) {
++        openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: every element is charged */
+         lua_geti(L, 1, f + i);
+         lua_seti(L, tt, t + i);
+       }
+@@ -158,6 +162,7 @@
+ 
+ 
+ static void addfield (lua_State *L, luaL_Buffer *b, lua_Integer i) {
++  openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: every element is charged */
+   lua_geti(L, 1, i);
+   if (l_unlikely(!lua_isstring(L, -1)))
+     luaL_error(L, "invalid value (%s) at index %I in table for 'concat'",
+@@ -215,6 +220,7 @@
+                  !lua_checkstack(L, (int)(++n))))
+     return luaL_error(L, "too many results to unpack");
+   for (; i < e; i++) {  /* push arg[i..e - 1] (to avoid overflows) */
++    openmoo2_lua_match_steps(L, 1);  /* OpenMOO2: every element is charged */
+     lua_geti(L, 1, i);
+   }
+   lua_geti(L, 1, e);  /* push last element */
