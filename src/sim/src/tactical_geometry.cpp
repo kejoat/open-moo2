@@ -42,6 +42,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.initiative_updates_all_sides = on("opt.tech.cloak_expires_for_all_players");
     o.initiative_vortex_counts = on("opt.combat.special_destroys_with_initiative");
     o.sphere_reach = on("fix.combat.sphere_reach");
+    o.planet_range = on("fix.combat.planet_range");
     return o;
 }
 
@@ -457,6 +458,9 @@ std::array<int, 4> TacticalBattle::near_cell(int i) const {
     const int off = center_offsets(i).first;
     int x = ships().u8(i, sf::grid_x);
     int y = ships().u8(i, sf::grid_y);
+    if (options_.planet_range && s16(i) == 0) {
+        return {x, y, 0, planet_cells() - 1};  // all its squares
+    }
     const int low = off > 20 ? 1 : 0;
     const int high = off > 10 ? 1 : 0;
     if (off > 20) {
@@ -484,6 +488,10 @@ int TacticalBattle::range_to_xy(int i, int px, int py) const {
     const int sy = ships().u8(i, sf::grid_y);
     const int tx = s16(px) / 20;
     const int ty = s16(py) / 20;
+    if (options_.planet_range && s16(i) == 0) {
+        const int far = planet_cells() - 1;
+        return (s16(Combat::grid_distance(std::clamp(tx, sx, sx + far), std::clamp(ty, sy, sy + far), tx, ty)) + 2) / 3;
+    }
     const int x1 = sx > tx ? std::max(sx - ox, tx) : std::min(sx + ox, tx);
     const int y1 = sy > ty ? std::max(sy - oy, ty) : std::min(sy + oy, ty);
     return (s16(Combat::grid_distance(x1, y1, tx, ty)) + 2) / 3;

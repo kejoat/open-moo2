@@ -30,4 +30,9 @@ std::optional<bool> TacticalBattle::blast_reaches(int w, int i, int t, bool is_s
     return dx * dx + dy * dy <= half * half;
 }
 
+// The planet's side in squares: 3, 4, 6, 7 or 8 by its size.
+int TacticalBattle::planet_cells() const {
+    return std::max(center_offsets(0).first / 10, 1);
+}
+
 }  // namespace openmoo2::sim

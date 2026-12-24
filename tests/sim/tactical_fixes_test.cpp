@@ -193,3 +193,29 @@ TEST_CASE("battle repairs: a sphere weapon is aimed at what its blast reaches (#
         }
     }
 }
+
+TEST_CASE("battle repairs: a planet is as far away on every side (#721)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.planet_range")) {
+        CAPTURE(id);
+        Battle t(id);
+        t.file.state.combat.colony_slot = -1;  // a planet of 6 x 6 squares
+        t.place(0, 30, 30);
+        t.ships().w8(1, sf::hull_class, 0);
+        // The square of a small ship with `gap` free squares to the planet: left, above, right, below.
+        const auto range = [&](int side, int gap) {
+            const std::array<std::array<int, 2>, 4> at{
+                {{29 - gap, 33}, {33, 29 - gap}, {36 + gap, 33}, {33, 36 + gap}}};
+            t.place(1, at.at(static_cast<std::size_t>(side))[0], at.at(static_cast<std::size_t>(side))[1]);
+            const int out = t.b->range_to_ship(1, 0);
+            CHECK(t.b->range_to_ship(0, 1) == out);
+            return out;
+        };
+        for (const int side : {0, 1, 2, 3}) {
+            CAPTURE(side);
+            const bool near = !id.empty() || side < 2;
+            CHECK((range(side, 0) == 1) == near);
+            CHECK((range(side, 2) == 1) == near);
+            CHECK(range(side, 3) > 1);
+        }
+    }
+}

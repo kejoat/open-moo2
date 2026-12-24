@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 71> kRegistry{{
+constexpr std::array<RuleOptionDef, 72> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -64,6 +64,14 @@ constexpr std::array<RuleOptionDef, 71> kRegistry{{
      "damaged; its four shots are lost. Fix: they hit an attacker. Changes such battles.",
      "1.31: Im Schnellkampf findet die große Bodenbatterie kein Ziel, wenn alle Angreifer schon zu stark "
      "beschädigt sind; ihre vier Schüsse gehen verloren. Fix: Sie treffen einen Angreifer. Ändert solche Kämpfe."},
+    {"fix.combat.planet_range", F, false, true, "Same distance to a planet on all sides",
+     "Gleiche Entfernung zum Planeten von allen Seiten",
+     "1.31: the distance to a planet is measured to its upper left part. Bombs reach a larger planet from the left and "
+     "from above, but not from the right or from below, even from the next square. Fix: it is measured to the planet's "
+     "nearest square, for both sides. Changes battles at colonies.",
+     "1.31: Die Entfernung zu einem Planeten wird zu seinem oberen linken Teil gemessen. Bomben erreichen einen "
+     "größeren Planeten von links und von oben, aber nicht von rechts oder unten, selbst vom Nachbarfeld aus. Fix: "
+     "Gemessen wird zum nächsten Feld des Planeten, für beide Seiten. Ändert Kämpfe an Kolonien."},
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
      "1.31: weapon arcs, explosions, the retreat flight and the losses of missiles and fighters to beams apply only "

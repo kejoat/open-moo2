@@ -68,6 +68,8 @@ struct TacticalOptions {
     bool initiative_vortex_counts = false;
     // fix.combat.sphere_reach: a sphere weapon can be aimed at exactly the targets its blast reaches.
     bool sphere_reach = false;
+    // fix.combat.planet_range: the distance to the planet is that to its nearest square, not to its upper left part.
+    bool planet_range = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 
