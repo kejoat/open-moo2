@@ -6,6 +6,7 @@
 // come from it; the order and the sections are in setting_places.hpp (#601). This is the pure part; where the file
 // lies, reading and writing it is app::settings_store.
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -62,6 +63,10 @@ struct ConfigParse {
 // `key = value` lines; `#` or `;` starts a comment line, `[name]` a section. Key names are unique, so a key counts in
 // any section, and the older settings.ini (no sections) reads the same. A bad line leaves its key at the default.
 [[nodiscard]] ConfigParse parse_config(std::string_view text);
+
+// The text of a configuration file from its bytes: UTF-16 with a byte order mark ("Unicode" of some editors) becomes
+// UTF-8, line ends of CR alone become LF (#669); every other text stays as it is. nullopt: the bytes are no text.
+[[nodiscard]] std::optional<std::string> config_text(std::string_view bytes);
 
 // The rule options as the file explains them: they belong to the simulation, which this module does not know. The
 // program passes them in (app::rule_names); without them the file has no list.

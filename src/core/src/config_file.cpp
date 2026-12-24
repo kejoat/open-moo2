@@ -1047,6 +1047,65 @@ bool parse_window_size(std::string_view text, int& width, int& height) {
     return true;
 }
 
+namespace {
+
+// One code point as UTF-8.
+void put_utf8(std::string& out, std::uint32_t c) {
+    if (c < 0x80) {
+        out += static_cast<char>(c);
+        return;
+    }
+    const int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
+    constexpr std::array<std::uint32_t, 4> kLead{0, 0xC0, 0xE0, 0xF0};
+    out += static_cast<char>(kLead.at(static_cast<std::size_t>(more)) | (c >> (6 * more)));
+    for (int k = more - 1; k >= 0; --k) {
+        out += static_cast<char>(0x80U | ((c >> (6 * k)) & 0x3FU));
+    }
+}
+
+// UTF-16 without its byte order mark as UTF-8; nullopt for half a character.
+std::optional<std::string> from_utf16(std::string_view bytes, bool big_endian) {
+    if (bytes.size() % 2 != 0) {
+        return std::nullopt;
+    }
+    const auto unit = [&](std::size_t at) {
+        const auto a = static_cast<unsigned char>(bytes[at]);
+        const auto b = static_cast<unsigned char>(bytes[at + 1]);
+        return static_cast<std::uint32_t>(big_endian ? (a << 8) | b : (b << 8) | a);
+    };
+    std::string out;
+    for (std::size_t i = 0; i < bytes.size(); i += 2) {
+        std::uint32_t c = unit(i);
+        if (c >= 0xD800 && c <= 0xDFFF) {  // a character of two units
+            const std::uint32_t low = c <= 0xDBFF && i + 3 < bytes.size() ? unit(i + 2) : 0;
+            if (low < 0xDC00 || low > 0xDFFF) {
+                return std::nullopt;
+            }
+            c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+            i += 2;
+        }
+        put_utf8(out, c);
+    }
+    return out;
+}
+
+}  // namespace
+
+std::optional<std::string> config_text(std::string_view bytes) {
+    const bool little = bytes.starts_with("\xFF\xFE");
+    const bool big = bytes.starts_with("\xFE\xFF");
+    std::optional<std::string> text = little || big ? from_utf16(bytes.substr(2), big) : std::string{bytes};
+    // A few zero bytes do not make the lines around them unreadable; many are UTF-16 without its mark or no text.
+    if (!text || std::ranges::count(*text, '\0') > static_cast<std::ptrdiff_t>(text->size() / 4)) {
+        OPENMOO2_LOG_DEBUG("core", "configuration: {} bytes are no text", bytes.size());
+        return std::nullopt;
+    }
+    if (text->find('\n') == std::string::npos) {
+        std::ranges::replace(*text, '\r', '\n');
+    }
+    return text;
+}
+
 ConfigParse parse_config(std::string_view text) {
     ConfigParse result;
     int line_no = 0;
