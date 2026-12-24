@@ -36,6 +36,8 @@ inline constexpr std::uint64_t kRemakeMaxFileSize = 256ULL * 1024 * 1024;
 inline constexpr std::uint32_t kRemakeMaxRecordSize = 64U * 1024;
 inline constexpr std::uint32_t kRemakeMaxSlots = 1'000'000;
 inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
+// The message log: 13 people at one computer with the most messages a log keeps, each of the longest kind.
+inline constexpr std::uint32_t kRemakeMaxLogSection = 8U * 1024 * 1024;
 inline constexpr std::size_t kRemakeMaxLine = 4096;
 
 // Origins (META `origin`).
