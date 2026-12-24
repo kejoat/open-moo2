@@ -54,11 +54,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q61-2.webp | The list of leaders on offer: b: a sign on the portrait, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q61-3.webp | The list of leaders on offer: c: the list as in the original, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q61-4.webp | The box where you hire, the same in all three: hire box, for question Q61 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q75-1.webp | The closest view, all in one picture: before, a / b, c, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q75-2.webp | One zoom in six moments: as it was, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q75-3.webp | One zoom in six moments: a: light, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q75-4.webp | One zoom in six moments: b: middle, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q75-5.webp | One zoom in six moments: c: strong, for question Q75 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-1.webp | All seven windows switched on, 1280 columns: a: fixed order, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-2.webp | All seven windows switched on, 1280 columns: b: the last one switched on first, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q76-3.webp | All seven windows switched on, 1280 columns: c: with an arrow in the heading, for question Q76 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

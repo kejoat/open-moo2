@@ -118,32 +118,6 @@
 			"why": "You see that there is more, and reach everything without leaving the battle."
 		},
 		{
-			"id": "Q75",
-			"when": "later",
-			"issue": 905,
-			"title": "Seamless zoom: how strongly do the stars grow when you come closer?",
-			"asked": "2026-12-24",
-			"about": "You wanted everything on the map to grow with the zoom, not only the space between. It does now: stars, black holes, nebulae, fleets, monsters and lines. What you saw was right: a nebula stood still for a moment and then jumped; that is repaired, too. In every choice the nebulae grow with the distances, names and numbers stay sharp, and the whole galaxy looks as before. Best tried in the game (from the next version on): F10, Controls, 'map zooms without steps', then the wheel.",
-			"pictures": [
-				{ "title": "The closest view, all in one picture", "note": "Above: as it was, and light. Below: middle and strong.", "images": [
-					{ "file": "q75-1.webp", "label": "before, a / b, c", "alt": "The same stars and nebula in the closest view with four strengths of growth", "width": 968, "height": 768 }
-				] },
-				{ "title": "One zoom in six moments", "note": "From the whole galaxy to the closest view, the pointer on the red star in the nebula.", "images": [
-					{ "file": "q75-2.webp", "label": "as it was", "alt": "Six moments of a zoom, the stars keep their size", "width": 1452, "height": 768 },
-					{ "file": "q75-3.webp", "label": "a: light", "alt": "Six moments, stars grow a little", "width": 1452, "height": 768 },
-					{ "file": "q75-4.webp", "label": "b: middle", "alt": "Six moments, stars grow clearly", "width": 1452, "height": 768 },
-					{ "file": "q75-5.webp", "label": "c: strong", "alt": "Six moments, stars become large", "width": 1452, "height": 768 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Light", "means": "The stars grow all the way, but one has to look for it (1.3 times the original's largest pictures)." },
-				{ "key": "b", "name": "Middle", "means": "Clearly coming closer, and the distances still grow faster than the stars, so nothing covers its neighbour (1.8 times). This is built." },
-				{ "key": "c", "name": "Strong", "means": "The stars are the main thing (2.5 times). In a small galaxy, neighbours, ships and names come close to touching." }
-			],
-			"recommend": "b",
-			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
-		},
-		{
 			"id": "Q63",
 			"when": "later",
 			"issue": 464,
@@ -272,6 +246,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S106", "issue": 905, "date": "2026-12-24", "title": "Seamless zoom: the stars grow strongly, and a trial with depth follows", "decision": "The stars grow strongly with the zoom. As a trial that can be played, stars grow the most, nebulae less and the small stars of the background only a little, so that zooming gives a feeling of depth. The closest view may go a bit further than today.", "effect": "Coming closer feels like flying into the map. Which kind stays is asked again when both can be tried in the game." },
 		{ "id": "S105", "issue": 287, "date": "2026-12-24", "title": "Campaigns: one entry in the list, and the campaign decides what can be chosen at the start", "decision": "One entry for the story, then a page with all peoples. A campaign sets which races can be played, and what happens may depend on the race chosen. After the start the usual windows of a new game open; the campaign decides for each option, for race and picks whether it is fixed, a small choice or free.", "effect": "The list stays short, and campaigns can be as simple or as rich as their authors like, up to everything a normal new game allows." },
 		{ "id": "S104", "issue": 158, "date": "2026-12-24", "title": "The window Mods: one list without groups", "decision": "One list with a switch in front of each mod, without dividing it into groups, because a mod often changes both the game and its looks.", "effect": "Small signs on each line say what a mod changes (rules, pictures, sounds). Its text says what counts at once and what counts from the next new game on." },
 		{ "id": "S103", "issue": 158, "date": "2026-12-24", "title": "Mods with pictures: the program does not judge them", "decision": "The program does not refuse a mod because of its pictures or sounds, whatever they were made from. What people install or put up elsewhere is their own matter. The project itself hosts no mods of others.", "effect": "No comparison with the pictures of the game and no recipes are built. Safety checks of the files stay, and what the project gives away itself still contains nothing of the original game." },
