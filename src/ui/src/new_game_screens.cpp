@@ -1367,6 +1367,13 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
     }
 }
 
+// A name as the original's box hands it on: without the blanks at its ends.
+static std::string finished_name(std::string_view typed) {
+    const std::size_t first = typed.find_first_not_of(' ');
+    return first == std::string_view::npos ? std::string{}
+                                           : std::string{typed.substr(first, typed.find_last_not_of(' ') - first + 1)};
+}
+
 // Whether one more character fits the field.
 bool ruler_name_has_room(const RulerNameArt& art, const std::string& name) {
     render::TextStyle field;
@@ -1377,12 +1384,20 @@ bool ruler_name_has_room(const RulerNameArt& art, const std::string& name) {
 RulerNameScreen::RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept)
     : art_(std::move(art)),
       accept_(std::move(accept)),
+      proposed_(std::move(default_name)),
       sides_(pipe_frame_sides(art_->frame, PipeDevice::plain, art_->frame_cover, kCoverAt)) {
-    state_.name = std::move(default_name);
+    state_.name = proposed_;
 }
 
 bool RulerNameScreen::on_accept(render::Point p) const {
     return render::Rect{kRulerAcceptAt.x, kRulerAcceptAt.y, art_->accept->size.w, art_->accept->size.h}.contains(p);
+}
+
+// The name is taken; nothing but blanks means the proposed one, as in the original.
+Transition RulerNameScreen::finish() {
+    std::string name = finished_name(state_.name);
+    OPENMOO2_LOG_DEBUG("ui", "ruler name: accepted, the proposed one: {}", name.empty() || name == proposed_);
+    return accept_ ? accept_(name.empty() ? proposed_ : name) : Transition::stay();
 }
 
 Transition RulerNameScreen::handle(const InputEvent& e) {
@@ -1400,8 +1415,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
                 state_.name.pop_back();
             }
         } else if (e.key == Key::enter) {
-            OPENMOO2_LOG_DEBUG("ui", "ruler name: accepted with Enter");
-            return accept_ ? accept_(state_.name) : Transition::stay();
+            return finish();
         }
         if (c != 0 && ruler_name_has_room(*art_, state_.name)) {
             state_.name.push_back(c);
@@ -1409,11 +1423,9 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         pressed_ = true;
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
-        const bool act = pressed_ && on_accept(e.pos);
-        pressed_ = false;
-        if (act && accept_) {
-            OPENMOO2_LOG_DEBUG("ui", "ruler name: accepted with the button");
-            return accept_(state_.name);
+        const bool act = std::exchange(pressed_, false) && on_accept(e.pos);
+        if (act) {
+            return finish();
         }
     }
     return Transition::stay();
@@ -1518,22 +1530,26 @@ HomeStarPromptScreen::HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> 
     state_.name = std::move(default_name);
 }
 
+render::Rect HomeStarPromptScreen::accept_field() const {
+    return {place_.at.x + kHomePromptAcceptAt.x - kHomePromptAt.x,
+            place_.at.y + kHomePromptAcceptAt.y - kHomePromptAt.y, art_->accept->size.w, art_->accept->size.h};
+}
+
+// An empty name, or one of blanks only, closes the prompt and keeps the old name (original 1.31, issue #181).
+Transition HomeStarPromptScreen::finish() {
+    const std::string name = finished_name(state_.name);
+    OPENMOO2_LOG_DEBUG("ui", "home star prompt: {}", name.empty() ? "empty name, the old one stays" : "name accepted");
+    if (name.empty()) {
+        return Transition::pop();
+    }
+    return accept_ ? accept_(name) : Transition::stay();
+}
+
 Transition HomeStarPromptScreen::handle(const InputEvent& e) {
-    // An empty name, or one of spaces only, closes the prompt and keeps the old name (original 1.31, issue #181).
-    const auto finish = [&]() -> Transition {
-        if (state_.name.find_first_not_of(' ') == std::string::npos) {
-            OPENMOO2_LOG_DEBUG("ui", "home star prompt: empty name, the old one stays");
-            return Transition::pop();
-        }
-        OPENMOO2_LOG_DEBUG("ui", "home star prompt: new name accepted");
-        return accept_ ? accept_(state_.name) : Transition::stay();
-    };
-    const auto on_accept = [&](render::Point p) {
-        return render::Rect{place_.at.x + kHomePromptAcceptAt.x - kHomePromptAt.x,
-                            place_.at.y + kHomePromptAcceptAt.y - kHomePromptAt.y, art_->accept->size.w,
-                            art_->accept->size.h}
-            .contains(p);
-    };
+    if (e.type == InputEvent::Type::key_down && e.key == Key::escape) {
+        OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
+        return Transition::pop();  // closes without renaming (original 1.31, issue #181)
+    }
     if (e.type == InputEvent::Type::key_down) {
         char c = 0;
         if (e.key == Key::character) {
@@ -1549,9 +1565,6 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
             }
         } else if (e.key == Key::enter) {
             return finish();
-        } else if (e.key == Key::escape) {
-            OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
-            return Transition::pop();  // closes without renaming (original 1.31, issue #181)
         }
         render::TextStyle field;
         field.font = kRulerNameFont;
@@ -1562,8 +1575,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         pressed_ = true;
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
-        const bool act = pressed_ && on_accept(e.pos);
-        pressed_ = false;
+        const bool act = std::exchange(pressed_, false) && accept_field().contains(e.pos);
         if (act) {
             return finish();
         }

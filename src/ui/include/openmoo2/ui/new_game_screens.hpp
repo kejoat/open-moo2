@@ -460,7 +460,7 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
 // The ruler name dialog after the race selection.
 class RulerNameScreen final : public Screen {
 public:
-    // Called with the finished name (the empty name is allowed, as in the original).
+    // Called with the finished name, without blanks at its ends. An empty one means the proposed name (#953).
     using Accept = std::function<Transition(const std::string& name)>;
     RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "ruler-name"; }
@@ -474,8 +474,10 @@ public:
 
 private:
     [[nodiscard]] bool on_accept(render::Point p) const;
+    Transition finish();
     std::shared_ptr<const RulerNameArt> art_;
     Accept accept_;
+    std::string proposed_{};
     RulerNameState state_{};
     bool pressed_ = false;
     std::int32_t ticks_ = 0;
@@ -543,6 +545,8 @@ public:
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
+    Transition finish();
+    [[nodiscard]] render::Rect accept_field() const;
     std::shared_ptr<const HomePromptArt> art_;
     Accept accept_;
     StarPromptPlace place_{};
