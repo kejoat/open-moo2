@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Remembered rules (#1027): a preset stays what it is when the program learns new switches, an own choice stays as it
+// was and tells what is new, and the lists of older settings files are read as what was chosen then.
+#include "openmoo2/sim/remembered_rules.hpp"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace openmoo2::sim;
+
+namespace {
+
+using Ids = std::vector<std::string>;
+constexpr auto kFix = RuleOptionKind::fix;
+
+// A made-up registry that learns its last three switches later.
+constexpr std::array<RuleOptionDef, 6> kLater{{
+    {"fix.area.a", kFix, true, true, "A", "A", "a", "a"},
+    {"fix.area.b", kFix, true, true, "B", "B", "b", "b"},
+    {"fix.area.c", kFix, false, true, "C", "C", "c", "c"},
+    {"fix.new.d", kFix, true, true, "D", "D", "d", "d"},
+    {"fix.new.e", kFix, false, true, "E", "E", "e", "e"},
+    {"opt.new.f", RuleOptionKind::opt, false, true, "F", "F", "f", "f"},
+}};
+const std::span<const RuleOptionDef> kNow{kLater.data(), 3};
+const std::span<const RuleOptionDef> kThen{kLater};
+
+// "Recommended" as the program of batch 135 wrote it into the settings file.
+const Ids kList135{"fix.ai.colony_worth_flags",
+                   "fix.colony.repeat_cancel_after_purchase",
+                   "fix.combat.damage_quirks",
+                   "fix.combat.explosion_draws",
+                   "fix.combat.immobile_ship_end",
+                   "fix.combat.out_of_range_reads",
+                   "fix.combat.screen_independent_rules",
+                   "fix.design.miniaturization_loop",
+                   "fix.design.tech_of_player_zero",
+                   "fix.economy.job_memory",
+                   "fix.fleets.chain_bounds",
+                   "fix.fleets.consumed_ship_revive",
+                   "fix.galaxy.generator_quirks",
+                   "fix.galaxy.home_planet_minimum",
+                   "fix.galaxy.nebula_kind_repeat",
+                   "fix.invaders.tables_in_save",
+                   "fix.newgame.advanced_start_lists",
+                   "fix.popup.colony_numbers",
+                   "fix.popup.colony_ship_count",
+                   "fix.popup.freighter_box",
+                   "fix.research.ai_pick_nothing_finishable",
+                   "fix.research.ai_quirks",
+                   "fix.research.chain_self_loop",
+                   "fix.specials.claimed_system_keeps_planets",
+                   "fix.turn.economy_step_first",
+                   "fix.ui.battle_report_names",
+                   "fix.ui.list_put_back",
+                   "fix.ui.load_list_month",
+                   "fix.ui.load_slot_number",
+                   "fix.ui.modem_info_button_disabled",
+                   "fix.ui.no_false_vesa_message",
+                   "fix.ui.no_last_race_button_multiplayer",
+                   "fix.ui.no_transport_text",
+                   "fix.ui.panel_after_order",
+                   "fix.ui.panel_place",
+                   "fix.ui.queue_moves",
+                   "fix.ui.race_selection_custom_button",
+                   "fix.ui.redraw_bounds_checks",
+                   "fix.ui.score_icons",
+                   "opt.combat.special_destroys_with_initiative"};
+
+// What batches 136 and 137 added to it: the last list written before the repair has these too.
+const Ids kSince135{"fix.colony.base_needs_place",
+                    "fix.colony.bought_item_locked",
+                    "fix.colony.settler_job_check",
+                    "fix.colony.spy_without_room",
+                    "fix.combat.battle_signs",
+                    "fix.combat.black_hole_retreat",
+                    "fix.combat.broken_weapon_fires",
+                    "fix.combat.capture_crew",
+                    "fix.combat.captured_retreat",
+                    "fix.combat.jump_breaks_beam",
+                    "fix.combat.jump_reach",
+                    "fix.combat.planet_range",
+                    "fix.combat.raid_last_system",
+                    "fix.combat.ship_without_shots",
+                    "fix.combat.sphere_reach",
+                    "fix.combat.system_exact_damage",
+                    "fix.combat.turn_missile_warning",
+                    "fix.design.refit_condition",
+                    "fix.diplomacy.surrender_technologies",
+                    "fix.economy.food_from_production",
+                    "fix.economy.scrap_count",
+                    "fix.fleets.settlers_together",
+                    "fix.galaxy.lone_wormhole",
+                    "fix.galaxy.nebula_mark",
+                    "fix.galaxy.neighbour_promise",
+                    "fix.invaders.bomb_arc",
+                    "fix.research.first_turn_points",
+                    "fix.research.repair_tech_offer",
+                    "fix.ui.lone_repeat",
+                    "fix.ui.points_after_landing",
+                    "fix.ui.repeat_cost_shown",
+                    "fix.ui.research_turns",
+                    "opt.ui.refit_price_shown"};
+
+// The list without the ids that `leave_out` names.
+Ids without(Ids ids, const Ids& leave_out) {
+    std::erase_if(ids, [&](const std::string& id) { return std::ranges::find(leave_out, id) != leave_out.end(); });
+    return ids;
+}
+
+bool holds(const Ids& ids, std::string_view id) {
+    return std::ranges::find(ids, id) != ids.end();
+}
+
+}  // namespace
+
+TEST_CASE("remembered rules: a preset takes in the switches that come later (#1027)", "[sim][rules]") {
+    for (const RuleMode mode : {RuleMode::classic, RuleMode::remake}) {
+        for (const RulePreset preset : {RulePreset::none, RulePreset::all, RulePreset::recommended}) {
+            if (preset == RulePreset::all && mode == RuleMode::remake) {
+                continue;  // the Remake has no such preset
+            }
+            INFO(to_string(preset) << ", classic " << (mode == RuleMode::classic));
+            const Ids kept = remembered_form(kNow, mode, preset_options(kNow, mode, preset));
+            CHECK(kept == Ids{std::string{to_string(preset)}});
+            const RememberedRules again = read_remembered(kThen, mode, kept);
+            CHECK(again.enabled == preset_options(kThen, mode, preset));
+            CHECK(again.newer.empty());
+            CHECK(again.dropped == 0);
+        }
+    }
+    // An empty line is "None" too, and a word that the mode does not have switches nothing on.
+    CHECK(read_remembered(kThen, RuleMode::remake, {}) == RememberedRules{});
+    CHECK(read_remembered(kThen, RuleMode::remake, {"all"}).enabled.empty());
+    CHECK(read_remembered(kThen, RuleMode::remake, {"all"}).dropped == 1);
+}
+
+TEST_CASE("remembered rules: an own choice stays and tells what is new (#1027)", "[sim][rules]") {
+    // Classic: b is left out, c is on although it is not recommended.
+    const Ids own{"fix.area.a", "fix.area.c"};
+    const Ids kept = remembered_form(kNow, RuleMode::classic, own);
+    CHECK(kept == Ids{"-fix.area.b", "fix.area.a", "fix.area.c"});
+    CHECK(read_remembered(kNow, RuleMode::classic, kept) == RememberedRules{own, {}, 0});
+    const RememberedRules later = read_remembered(kThen, RuleMode::classic, kept);
+    CHECK(later.enabled == own);
+    CHECK(later.newer == Ids{"fix.new.d"});  // neither b, which was left out, nor e, which is not recommended
+    // Accepted once more as it is: from then on nothing is new.
+    CHECK(read_remembered(kThen, RuleMode::classic, remembered_form(kThen, RuleMode::classic, later.enabled))
+              .newer.empty());
+    // The Remake recommends every fix.
+    CHECK(read_remembered(kThen, RuleMode::remake, remembered_form(kNow, RuleMode::remake, own)).newer ==
+          Ids{"fix.new.d", "fix.new.e"});
+    // What does not exist any more is counted, a left-out one is no loss.
+    CHECK(read_remembered(kNow, RuleMode::classic, {"-fix.gone.x", "fix.area.a", "fix.gone.y"}).dropped == 1);
+}
+
+TEST_CASE("remembered rules: the lists of older versions are read as what was chosen (#1027)", "[sim][rules]") {
+    const auto registry = rule_option_registry();
+    const auto recommended = [&](RuleMode mode) { return preset_options(registry, mode, RulePreset::recommended); };
+    // The first version that remembered rules, one in the middle, the last before this repair.
+    const Ids first{"fix.design.miniaturization_loop", "fix.popup.colony_ship_count",
+                    "fix.research.ai_pick_nothing_finishable", "fix.research.chain_self_loop",
+                    "fix.specials.claimed_system_keeps_planets"};
+    REQUIRE(kList135.size() == 40);
+    CHECK(read_remembered(registry, RuleMode::remake, first).enabled == recommended(RuleMode::remake));
+    CHECK(read_remembered(registry, RuleMode::remake, kList135).enabled == recommended(RuleMode::remake));
+    CHECK(read_remembered(registry, RuleMode::remake, kList135).newer.empty());
+    Ids last = kList135;
+    last.insert(last.end(), kSince135.begin(), kSince135.end());
+    CHECK(read_remembered(registry, RuleMode::remake, last).enabled == recommended(RuleMode::remake));
+    CHECK(remembered_form(registry, RuleMode::remake, read_remembered(registry, RuleMode::remake, kList135).enabled) ==
+          Ids{"recommended"});
+
+    // Classic of the same version: "All" had every fix, "Recommended" not those that change how the game plays.
+    const Ids all = without(kList135, {"opt.combat.special_destroys_with_initiative"});
+    const Ids gentle =
+        without(all, {"fix.ai.colony_worth_flags", "fix.combat.damage_quirks", "fix.combat.explosion_draws",
+                      "fix.combat.screen_independent_rules", "fix.design.tech_of_player_zero", "fix.economy.job_memory",
+                      "fix.galaxy.generator_quirks", "fix.galaxy.home_planet_minimum", "fix.galaxy.nebula_kind_repeat",
+                      "fix.invaders.tables_in_save", "fix.newgame.advanced_start_lists", "fix.research.ai_quirks",
+                      "fix.turn.economy_step_first"});
+    REQUIRE(gentle.size() == 26);
+    CHECK(read_remembered(registry, RuleMode::classic, all).enabled ==
+          preset_options(registry, RuleMode::classic, RulePreset::all));
+    CHECK(read_remembered(registry, RuleMode::classic, gentle).enabled == recommended(RuleMode::classic));
+    CHECK(read_remembered(registry, RuleMode::remake, gentle).enabled == gentle);  // no preset there
+
+    // An own choice of that time: it stays, and only what came later is new.
+    const RememberedRules own = read_remembered(registry, RuleMode::remake, without(kList135, {"fix.ui.queue_moves"}));
+    CHECK(own.enabled.size() == 39);
+    CHECK(own.newer.size() == recommended(RuleMode::remake).size() - 40);
+    CHECK_FALSE(holds(own.newer, "fix.ui.queue_moves"));
+    CHECK(holds(own.newer, "fix.ui.lone_repeat"));
+    CHECK_FALSE(holds(own.newer, "fix.colony.garrison_limit"));  // held back, so nothing to get
+    // A list without any fix does not tell when it was written: none of the old ones is called new.
+    const RememberedRules galaxy = read_remembered(registry, RuleMode::remake, {"opt.galaxy.wide"});
+    CHECK(galaxy.enabled == Ids{"opt.galaxy.wide"});
+    CHECK_FALSE(holds(galaxy.newer, "fix.ui.lone_repeat"));
+}
