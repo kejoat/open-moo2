@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 124> kRegistry{{
+constexpr std::array<RuleOptionDef, 125> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -133,6 +133,12 @@ constexpr std::array<RuleOptionDef, 124> kRegistry{{
      "1.31: Das Ausweich-Extra eines Schiffs kann eine Rakete retten, strukturbrechende Waffen machen ihren "
      "Zusatzschaden doppelt, schnellere Raketen sind nicht schwerer zu treffen, und in Schnellkämpfen feuert ein "
      "Schiff weiter auf ein zerstörtes Ziel. Fix: nichts davon. Ändert Kämpfe."},
+    {"fix.combat.defence_range_at_moment", F, false, true, "Defensive fire at the real distance",
+     "Abwehrfeuer auf die wahre Entfernung",
+     "1.31: a ship that flies past is shot at as if it still stood where its move began, so it is hardly hit. "
+     "Fix: the distance and the side at that moment count. Changes battles.",
+     "1.31: Auf ein vorbeifliegendes Schiff wird geschossen, als stünde es noch am Anfang seines Zuges; es "
+     "wird kaum getroffen. Fix: Entfernung und Seite in diesem Augenblick zählen. Ändert Kämpfe."},
     {"fix.combat.explosion_draws", F, false, true, "Explosions without random draws",
      "Explosionen ohne Zufallsziehungen",
      "1.31: with the combat effects on, the explosion of a ship shakes the ships near it with draws from the game's "
