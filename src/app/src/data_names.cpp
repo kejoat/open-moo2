@@ -5,12 +5,27 @@
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::app {
 
 // A name of the player's data (font codes) as UTF-8.
 std::string data_name(const Session& session, std::string_view codes) {
     return render::font_text_to_utf8(codes, session.assets && session.assets->language() == 1);
+}
+
+// The data's language, else the one of the program.
+unsigned unit_language(const Session& session) {
+    constexpr unsigned kGerman = 1;
+    if (session.assets) {
+        return session.assets->language();
+    }
+    return session.language == Language::german ? kGerman : 0U;
+}
+
+// A date for our own texts.
+std::string stardate_text(const Session& session, std::int64_t stardate_x10) {
+    return ui::stardate_words(stardate_x10, unit_language(session));
 }
 
 }  // namespace openmoo2::app

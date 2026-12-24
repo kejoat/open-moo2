@@ -153,6 +153,15 @@ TEST_CASE("app: a quick save has a name in the language of the game", "[app][com
     }
 }
 
+TEST_CASE("app: the question before a quick save is loaded writes the date as the map does (#873)", "[app][comforts]") {
+    app::Session session;
+    CHECK(app::quick_load_question(session, 35002, false) == "Load the quick save of 3500.2?");
+    session.language = Language::german;
+    CHECK(app::quick_load_question(session, 35002, false) == "Schnellspeicherstand von 3500,2 laden?");
+    CHECK(app::quick_load_question(session, 35010, true) ==
+          "Schnellspeicherstand von 3501,0 laden? Was seitdem geschah, geht verloren.");
+}
+
 TEST_CASE("app: an unusable quick save leaves the running game alone", "[app][comforts]") {
     Game g;
     setup(g, "openmoo2-quick-load-broken");

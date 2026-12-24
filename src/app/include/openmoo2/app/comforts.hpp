@@ -57,6 +57,9 @@ namespace openmoo2::app {
 // Per star the parsecs to the viewer's nearest colony (overlay `distances`); empty when the game cannot be read.
 [[nodiscard]] std::vector<std::int16_t> own_colony_distances(const Session& session);
 
+// The question before the quick save of a stardate (x 10) is loaded, UTF-8; `running` = a game would be lost.
+[[nodiscard]] std::string quick_load_question(const Session& session, std::int64_t stardate_x10, bool running);
+
 // The Remake's comforts over the open screens: their keys, tooltips, messages and actions.
 class Comforts {
 public:

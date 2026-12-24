@@ -8,6 +8,7 @@
 
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -82,7 +83,7 @@ ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
     }
     const std::uint32_t stardate = session.save ? session.save->header.stardate_x10 : 35000;
     const int turn = session.run.done + 1;
-    const std::string date = std::format("{}{}{}", stardate / 10, de(session) ? ',' : '.', stardate % 10);
+    const std::string date = stardate_text(session, stardate);
     const std::string title = de(session) ? "Spielzüge laufen" : "Running turns";
     const std::string text =
         de(session)

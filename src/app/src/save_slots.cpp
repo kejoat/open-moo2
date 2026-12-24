@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -602,8 +603,8 @@ std::string default_save_name(Session& session) {
         constexpr int kFirstStardate = 35000;
         const int date = session.save->header.stardate_x10;
         return render::utf8_to_font_text(std::format(
-            "{} {}, {} {}.{}", session.language == Language::german ? "Zug" : "Turn", date - kFirstStardate + 1,
-            session.language == Language::german ? "Sternzeit" : "stardate", date / 10, date % 10));
+            "{} {}, {} {}", session.language == Language::german ? "Zug" : "Turn", date - kFirstStardate + 1,
+            session.language == Language::german ? "Sternzeit" : "stardate", stardate_text(session, date)));
     }
     const save::Player& p = session.save->players[session.viewer];
     int colonies = 0;

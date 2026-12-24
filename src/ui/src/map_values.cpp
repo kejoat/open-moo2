@@ -181,6 +181,11 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     return out;
 }
 
+// A stardate as the map writes it.
+std::string stardate_words(std::int64_t stardate_x10, unsigned language) {
+    return std::format("{}{}{}", stardate_x10 / 10, stardate_separator(language), stardate_x10 % 10);
+}
+
 // A number with its thousands separated.
 std::string grouped_number(std::int32_t value, char separator) {
     const std::int64_t wide = value;

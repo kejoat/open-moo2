@@ -238,6 +238,9 @@ TEST_CASE("campaign: goals without a text get a sentence in both languages", "[c
     CHECK(goal_sentence(texts, map.goals[1], context) == "Save 500 BC");
     CHECK(failure_sentence(texts, map.failures[0], context) == "Rivals: holds the system Sol, 2 turns in a row");
     context.language = "de";
+    context.date_separator = ',';
+    context.money_unit = "MC";
+    CHECK(goal_sentence(texts, map.goals[1], context) == "500 MC ansparen");  // the unit of the map (#873)
     CHECK(goal_sentence(texts, map.goals[0], context) ==
           "3 Sternsysteme halten, 2 Züge hintereinander, bis Sternzeit 3502,0");
 }

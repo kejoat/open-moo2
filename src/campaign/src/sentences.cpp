@@ -30,7 +30,7 @@ public:
             case ConditionKind::negation:
                 return pick("Not: ", "Nicht: ") + joined(c, " ");
             case ConditionKind::turn_reached: {
-                const std::string date = stardate_text(n, c_.language);
+                const std::string date = stardate_text(n, c_.date_separator);
                 return pick(std::format("Last until stardate {}", date),
                             std::format("Bis Sternzeit {} durchhalten", date));
             }
@@ -61,9 +61,11 @@ public:
                              std::format("{}{}{} bauen", times, what, at_de));
             }
             case ConditionKind::treasury:
-                return named(who, std::format("Save {} BC", n), std::format("{} BC ansparen", n));
+                return named(who, std::format("Save {} {}", n, c_.money_unit),
+                             std::format("{} {} ansparen", n, c_.money_unit));
             case ConditionKind::income:
-                return named(who, std::format("Earn {} BC per turn", n), std::format("{} BC pro Zug einnehmen", n));
+                return named(who, std::format("Earn {} {} per turn", n, c_.money_unit),
+                             std::format("{} {} pro Zug einnehmen", n, c_.money_unit));
             case ConditionKind::technology: {
                 const std::string what = data(names().technology, c.number);
                 return named(who, std::format("Know the technology {}", what),
@@ -125,7 +127,7 @@ public:
     }
     std::string until(const Number& turn) const {
         const std::int64_t n = turn.at(c_.level);
-        const std::string date = stardate_text(n, c_.language);
+        const std::string date = stardate_text(n, c_.date_separator);
         return n > 0 ? pick(std::format(", by stardate {}", date), std::format(", bis Sternzeit {}", date))
                      : std::string{};
     }
@@ -217,10 +219,10 @@ private:
 
 }  // namespace
 
-std::string stardate_text(std::int64_t turn, std::string_view language) {
+std::string stardate_text(std::int64_t turn, char separator) {
     constexpr std::int64_t kStart = 35000, kTenths = 10;
     const std::int64_t date = kStart + turn;
-    return std::format("{}{}{}", date / kTenths, language == "de" ? ',' : '.', date % kTenths);
+    return std::format("{}{}{}", date / kTenths, separator, date % kTenths);
 }
 
 std::string condition_sentence(const Texts& texts, const Condition& condition, const TextContext& context) {

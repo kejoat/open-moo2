@@ -72,6 +72,8 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                     CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("255")));
                     INFO(fact.label << " " << fact.value);
                     CHECK(fact.value.find(other) == std::string::npos);
+                    const std::string tenths = session.assets->language() == 1 ? "0.5" : "0,5";  // the other's (#873)
+                    CHECK((page.area != ui::BookArea::abilities || fact.label.find(tenths) == std::string::npos));
                     CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("0")));  // free
                 }
                 for (const ui::BookLink& link : page.links) {

@@ -187,6 +187,13 @@ TEST_CASE("map values: the research box shows what the choice allows", "[ui][gal
     CHECK(top(v) == 403);
 }
 
+TEST_CASE("map values: a stardate has the separator of the data's language (#873)", "[ui][values]") {
+    CHECK(ui::stardate_words(35002, 0) == "3500.2");
+    CHECK(ui::stardate_words(35002, 1) == "3500,2");
+    CHECK(ui::stardate_words(35010, 2) == "3501,0");
+    CHECK(ui::stardate_words(35010, 4) == "3501.0");
+}
+
 TEST_CASE("map values: the panel of a wide canvas is the panel of 640 columns moved to the right",
           "[ui][galaxy][values]") {
     ui::GalaxyMapArt art;

@@ -852,7 +852,7 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         return Unexpected<std::string>{std::format("galaxy map: {}", value_texts.error())};
     }
     art->value_texts = std::move(*value_texts);
-    art->stardate_separator = assets.language() == 1 || assets.language() == 2 ? ',' : '.';
+    art->stardate_separator = stardate_separator(assets.language());
     if (!error.empty()) {
         return Unexpected<std::string>{error};
     }
