@@ -22,6 +22,7 @@ struct ScrollBar {
     std::int32_t position = 0;   // the bar's centre, counted up from the track's lower end
     std::int32_t previous = -1;  // `position` at the last pass, -1 before the first one
     std::int32_t committed = 0;  // the position `first` was last taken from
+    bool loose = false;          // `misplace` put it where it does not fit the first row
 
     [[nodiscard]] std::int32_t height() const noexcept;
     [[nodiscard]] std::int32_t top() const noexcept;  // the bar's upper end, counted down from the track's
@@ -31,6 +32,9 @@ struct ScrollBar {
     void scroll(std::int32_t rows) noexcept;  // the arrows: row by row, the bar by whole steps of track / total
     // The pointer holds the bar's field, `y` pixels below the track's upper end.
     void hold(std::int32_t y) noexcept;
+    // Another fleet is shown, as the original does it (docs/re/original-bugs.md V188): the place of the first row,
+    // taken with the bar's height `bar_height`; `first_row` stays when the new list reaches that far, else 0.
+    void misplace(std::int32_t rows, std::int32_t first_row, std::int32_t bar_height) noexcept;
     // The list was changed or scrolled without the bar: puts the bar where the arrows would have left it.
     void follow(std::int32_t rows, std::int32_t first_row) noexcept;
 };

@@ -50,6 +50,36 @@ TEST_CASE("scroll bar: the bar's centre goes to the pointer, the list follows a 
     CHECK(bar.top() == 0);
 }
 
+TEST_CASE("scroll bar: the original's places after a change of the fleet (#861)", "[ui][scroll]") {
+    // Read from the original's memory (DOSBox, 2026-12-24). Fleets screen, 25 ships in 7 rows, then 49 in 13.
+    ui::ScrollBar fleets{.visible = 5, .track = 234};
+    fleets.follow(7, 0);
+    fleets.misplace(13, 0, fleets.height());
+    CHECK(fleets.position == 151);
+    CHECK(fleets.first == 0);
+    fleets.scroll(1);
+    CHECK(fleets.position == 133);
+    // Ship officers, 49 ships in 10 rows scrolled by two, then 25 in 5 and 3 in 1.
+    ui::ScrollBar officers{.visible = 3, .track = 121};
+    officers.follow(10, 0);
+    CHECK(officers.position == 103);
+    officers.scroll(1);
+    officers.scroll(1);
+    CHECK(officers.position == 79);
+    officers.misplace(5, officers.first, 73);
+    CHECK(officers.position == 85);
+    CHECK(officers.first == 2);
+    officers.follow(5, 2);  // drawing it again changes nothing
+    CHECK(officers.position == 85);
+    officers.misplace(1, officers.first, 121);
+    CHECK(officers.position == 61);
+    CHECK(officers.first == 0);
+    // From row five a list of five rows starts at the top.
+    officers.misplace(5, 5, 73);
+    CHECK(officers.position == 85);
+    CHECK(officers.first == 0);
+}
+
 TEST_CASE("scroll bar: the arrows move it by whole steps of the track", "[ui][scroll]") {
     ui::ScrollBar bar{.visible = 5, .track = 234};
     bar.follow(21, 0);

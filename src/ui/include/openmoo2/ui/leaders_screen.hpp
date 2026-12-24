@@ -145,6 +145,8 @@ struct LeadersState {
     std::int32_t fleet_icon = -1;     // the ship page: the fleet icon whose ships the grid shows, -1 none
     std::int32_t first_row = 0;       // the ship page: first visible row of the grid
     ScrollBar bar{.visible = kLeaderGridRows, .track = kLeaderScrollBar.h};
+    bool bar_dead = false;     // the original after a click on a fleet of the small map: the grid does not scroll
+    bool bar_visible = false;  // the thumb in colours that stand out (fix.ui.fleet_scroll_bar), else the original's
     std::uint32_t fleet_flash = 0;   // frame of the shown fleet's blinking icon on the map
     std::uint32_t line_phase = 0;    // the moving pattern of the fleets' courses on the map (0..7)
     std::int32_t flash = 2;          // the chosen star box's colour step (the original's flash value, 2 on entering)
@@ -290,6 +292,11 @@ public:
         original_ = on;
         state_.first_pass = on;  // the first picture after opening
     }
+    // fix.ui.fleet_scroll_bar: another fleet is shown from its first row, the bar answers and can be seen.
+    void fix_scroll_bar(bool on) noexcept {
+        fix_scroll_bar_ = on;
+        state_.bar_visible = on;
+    }
     // The pass after the first one of a new system: everything is drawn.
     void end_first_pass() noexcept;
     // Shows the system of a star of the viewer (as a click on its marker does; for the pixel tests).
@@ -301,6 +308,7 @@ public:
 private:
     PassClock passes_{};
     bool original_ = false;
+    bool fix_scroll_bar_ = true;
     void canvas_changed() override;
     [[nodiscard]] std::size_t page() const noexcept { return state_.page == 0 ? 0 : 1; }
     [[nodiscard]] const sim::LeaderRow* row_of(std::int32_t record) const noexcept;

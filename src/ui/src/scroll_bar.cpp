@@ -98,6 +98,9 @@ void ScrollBar::scroll(std::int32_t rows) noexcept {
             }
         }
     }
+    if (loose && clamp(*this)) {  // the original pulls it back in the next pass, and the list goes with it
+        first = row_of(*this);
+    }
     previous = committed = position;
 }
 
@@ -107,6 +110,18 @@ void ScrollBar::hold(std::int32_t y) noexcept {
     pass();
 }
 
+// The original's way after a change of the fleet.
+void ScrollBar::misplace(std::int32_t rows, std::int32_t first_row, std::int32_t bar_height) noexcept {
+    total = rows;
+    first = first_row + visible <= rows ? first_row : 0;
+    position = track - bar_height / 2;
+    if (clamp(*this)) {
+        first = row_of(*this);
+    }
+    previous = committed = position;
+    loose = true;
+}
+
 // Sets the bar to a list moved by other means.
 void ScrollBar::follow(std::int32_t rows, std::int32_t first_row) noexcept {
     if (previous != -1 && rows == total && first_row == first) {
@@ -114,6 +129,7 @@ void ScrollBar::follow(std::int32_t rows, std::int32_t first_row) noexcept {
     }
     total = rows;
     first = first_row;
+    loose = false;
     const std::int32_t half = height() / 2;
     position = std::clamp(track - half - first * (track / std::max(total, 1)), half, std::max(track - half, half));
     previous = committed = position;

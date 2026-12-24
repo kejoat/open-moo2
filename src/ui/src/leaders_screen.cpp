@@ -3,12 +3,14 @@
 #include "openmoo2/ui/leaders_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 #include "leaders_parts.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
@@ -94,8 +96,9 @@ std::string skill_value_text(std::int32_t format, std::int32_t value) {
 }
 
 // The scroll thumb of the ship grid (the bar picture's own thumb fills the track while three rows are enough): the same
-// colour steps as the fleets screen's.
-void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx) {
+// colour steps as the fleets screen's. The track's picture is drawn over it and leaves nothing of it to see: the
+// original's fault. `visible` draws it in the track's channel afterwards, in the fleets screen's blue.
+void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll, std::int32_t dx, bool visible) {
     render::Rect bar = kLeaderScrollBar;
     bar.x += dx;
     bar.h = scroll.track;
@@ -113,6 +116,18 @@ void draw_thumb(Surface& surface, const LeadersArt& art, const ScrollBar& scroll
                          {.before = 62, .first = 50, .last = 62, .count = bar.h - kLeaderScrollBar.h});
     } else {
         draw_sprite(surface, art.thumb, {bar.x, bar.y});
+    }
+    if (visible) {
+        constexpr std::array<formats::Vga6, 4> kBlue{{{0, 0, 55}, {0, 0, 45}, {3, 2, 34}, {0, 0, 27}}};
+        constexpr std::int32_t kChannel = 2;  // its first column, two for each colour
+        const ColourFinder finder(surface.palette());
+        const std::int32_t top = bar.y + std::max(offset, kChannel);
+        const std::int32_t bottom = bar.y + std::min(offset + h, bar.h - 1);
+        for (std::size_t k = 0; k < kBlue.size(); ++k) {
+            surface.pixels().fill_rect(
+                {bar.x + kChannel + 2 * static_cast<std::int32_t>(k), top, 2, std::max(bottom - top, 1)},
+                finder.closest(kBlue[k]));
+        }
     }
 }
 
@@ -644,7 +659,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         if (rows_needed > layout.grid_rows()) {
             ScrollBar bar = state.bar;
             bar.follow(rows_needed, first_row);
-            draw_thumb(surface, art, bar, right);
+            draw_thumb(surface, art, bar, right, state.bar_visible);
         }
     }
     draw_map(surface, art, view, layout);
