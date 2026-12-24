@@ -4212,6 +4212,72 @@
 			]
 		},
 		{
+			"id": "fix.ui.fleet_scroll_bar",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Scroll bar after a change of the fleet",
+				"de": "Bildlaufleiste nach einem Wechsel der Flotte"
+			},
+			"sees": {
+				"en": "The scroll bar beside the ships stands in the middle although the first ships are shown, or it does not answer.",
+				"de": "Die Bildlaufleiste neben den Schiffen steht in der Mitte, obwohl die ersten Schiffe zu sehen sind, oder sie reagiert nicht."
+			},
+			"when": {
+				"en": "With a fleet of more ships than fit, after another fleet was shown.",
+				"de": "Bei einer Flotte mit mehr Schiffen, als Platz haben, nachdem eine andere Flotte gezeigt wurde."
+			},
+			"right": {
+				"en": "The bar shows which part of the list is seen.",
+				"de": "Die Leiste zeigt, welcher Teil der Liste zu sehen ist."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Starts every fleet at the top and places the bar for its number of ships. On the officers' screen the bar gets the blue of the fleet screen.",
+				"de": "Beginnt jede Flotte oben und stellt die Leiste nach ihrer Zahl der Schiffe. Auf der Offizierstafel bekommt sie das Blau der Flottentafel."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V188"
+			},
+			"issue": 861,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 803
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 861
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 803
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 861
+				}
+			]
+		},
+		{
 			"id": "fix.ui.list_put_back",
 			"state": "switch",
 			"group": "screens",

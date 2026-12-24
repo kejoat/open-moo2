@@ -3007,6 +3007,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     auto screen = std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art));
     screen->set_original(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     if (star) {
+    screen->fix_scroll_bar(rule_option_on(session, "fix.ui.fleet_scroll_bar"));
         screen->open_at_star(*star);
     }
     if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {

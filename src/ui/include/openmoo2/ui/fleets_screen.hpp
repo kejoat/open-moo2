@@ -188,6 +188,7 @@ struct FleetsHooks {
     std::function<Transition(std::uint16_t ship)> ship_window{};  // a right click on an own ship
     std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
     bool fix_scrap_message = true;  // fix.ui.scrap_message: no message without a technology, each named once
+    bool fix_scroll_bar = true;     // fix.ui.fleet_scroll_bar: right after another fleet, too
 };
 
 // The fleets screen: scan fleets and stars, mark ships, move, relocate and scrap.
@@ -233,6 +234,7 @@ private:
     void refresh();
     void show_icon(std::int32_t icon);
     void next_fleet(std::int32_t step);
+    void next_fleet_by_arrow(std::int32_t step);
     void toggle_filter(bool support);
     void scroll(std::int32_t rows);
     void bar_moved(std::int32_t row);  // the scroll bar was at `row`: the list follows it

@@ -180,6 +180,10 @@ track (*verified*). It takes clicks and dragging over the field (605, 86), 15 x 
 160 (the first and last columns are covered by the frame of the track picture), drawn before the track picture. *Verified* (thumb
 pixel-equal for 1 and 21 rows).
 
+**After another fleet** (arrows only, *verified* 2026-12-24, V188): the first row is 0, but the place of the bar is taken with the height for the fleet before: 25
+ships, then 49: position 151 instead of 189, the thumb 38 pixels too low; one row down: 133. The other way round the bar is pulled back into the track, which is right.
+A filter or a click on an icon puts it right. `fix.ui.fleet_scroll_bar`.
+
 ## Buttons
 
 - ALL: lit when the shown fleet is the viewer's and has ships (the normal button is part of the background; otherwise the dimmed picture

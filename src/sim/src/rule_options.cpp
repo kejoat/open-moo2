@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 108> kRegistry{{
+constexpr std::array<RuleOptionDef, 109> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -439,6 +439,15 @@ constexpr std::array<RuleOptionDef, 108> kRegistry{{
      "of the game's language. No effect with English game data.",
      "1.31: Der Bericht eines automatischen Gefechts nennt Monster und Invasoren in jeder Sprache auf Englisch. Fix: "
      "die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung."},
+    {"fix.ui.fleet_scroll_bar", F, true, true, "Scroll bar after a change of the fleet",
+     "Bildlaufleiste nach einem Wechsel der Flotte",
+     "1.31: after the arrows showed another fleet, the scroll bar of the fleet and officer screens stands in a "
+     "wrong place, or the list stays scrolled; after a click on the officers' small map the list cannot be "
+     "scrolled at all. Fix: another fleet starts at its first row, and the bar is right and easy to see.",
+     "1.31: Nach dem Wechsel der Flotte mit den Pfeilen steht die Bildlaufleiste der Flotten- und der "
+     "Offizierstafel falsch, oder die Liste bleibt gerollt; nach einem Klick auf die kleine Karte der Offiziere "
+     "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
+     "Leiste stimmt und ist gut zu sehen."},
     {"fix.ui.list_put_back", F, true, true, "Colonists put back in the colonies list",
      "Zurückgelegte Kolonisten in der Kolonieliste",
      "1.31: leaving the colonies list with colonists in hand leaves the numbers of their colony and empire without "
