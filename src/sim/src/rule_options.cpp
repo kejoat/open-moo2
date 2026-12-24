@@ -182,6 +182,12 @@ constexpr std::array<RuleOptionDef, 115> kRegistry{{
      "do. Changes such battles.",
      "1.31: Ein Überfall beschädigt nie das letzte arbeitende System eines Schiffs, weil seine Chance, ausgewählt zu "
      "werden, 0 ist. Fix: Er tut es. Ändert solche Kämpfe."},
+    {"fix.combat.repaired_parts_work", F, false, true, "Repaired parts work again", "Reparierte Teile arbeiten wieder",
+     "1.31: repairs in a battle do not bring back lost weapons, devices or shields, only their hit points; and "
+     "the complete repair after a battle forgets lost weapons. Fix: all of them work again. Changes battles.",
+     "1.31: Reparaturen im Kampf bringen verlorene Waffen, Geräte und Schilde nicht zurück, nur ihre "
+     "Trefferpunkte; und die volle Reparatur nach dem Kampf vergisst verlorene Waffen. Fix: Alles arbeitet "
+     "wieder. Ändert Kämpfe."},
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
      "1.31: weapon arcs, explosions, the retreat flight and the losses of missiles and fighters to beams apply only "
