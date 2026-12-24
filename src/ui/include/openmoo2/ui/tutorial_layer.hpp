@@ -28,7 +28,9 @@ namespace openmoo2::ui {
 inline constexpr std::int32_t kTutorialBoxWidth = 320;
 // Where the wide box finds no place (beside the large fleet box at 640 columns).
 inline constexpr std::int32_t kTutorialNarrowWidth = 300;
-inline constexpr std::int32_t kTutorialButtonWidth = 140;
+// Within one column of the race relations at 640 columns, with the same distance to the plates' edges (#557).
+inline constexpr std::int32_t kTutorialColumnWidth = 282;
+inline constexpr std::int32_t kTutorialButtonWidth = 140;  // less in the narrowest box
 inline constexpr std::size_t kTutorialLines = 6;
 inline constexpr std::int32_t kTutorialLinePitch = 13;
 // Between the box and the inner edge of the screen's frame, sideways and up or down, on every screen.
@@ -39,6 +41,8 @@ struct TutorialKeep {
     std::vector<render::Rect> box{};      // no part of the tutorial box over these
     std::vector<render::Rect> buttons{};  // no button of the tutorial over these; the box's body may lie there
     render::Rect inside{};                // within the screen's frame, where the box stands; empty = the whole picture
+    std::vector<render::Rect>
+        columns{};  // the box stands in one of these, not across the frame between them; empty = any
 };
 
 // What of a screen depends on the game.

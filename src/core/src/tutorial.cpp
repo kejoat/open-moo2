@@ -53,7 +53,12 @@ constexpr std::array<TutorialEntry, kTutorialSteps> kSteps{{
     {S::talk,
      "You have met another empire. Open this screen and ask for an audience.",
      "Du bist einem anderen Reich begegnet. Öffne diesen Schirm und bitte um eine Audienz.",
-     {{{"galaxy-map", P::races_entry}, {"races", P::none}}}},
+     {{{"galaxy-map", P::races_entry},
+       {"races", P::none,
+        "Press the first of the four buttons at the lower right, then click the picture of an empire. The audience "
+        "begins.",
+        "Drücke den ersten der vier Knöpfe unten rechts und klicke dann das Bild eines Reiches an. Die Audienz "
+        "beginnt."}}}},
     {S::end,
      "That was the tour. F1 lists the keys, and a right click explains most things. Have a good game.",
      "Das war der Rundgang. F1 zeigt die Tasten, und ein Rechtsklick erklärt das meiste. Viel Freude beim Spielen.",
@@ -80,6 +85,15 @@ std::optional<TutorialPlace> TutorialRun::place_on(std::string_view screen) cons
         }
     }
     return std::nullopt;
+}
+
+std::string_view TutorialRun::text_on(std::string_view screen, bool german) const noexcept {
+    for (const TutorialScreen& s : entry().screens) {
+        if (s.screen == screen && !s.english.empty()) {
+            return german ? s.german : s.english;
+        }
+    }
+    return german ? entry().german : entry().english;
 }
 
 bool TutorialRun::skip() noexcept {

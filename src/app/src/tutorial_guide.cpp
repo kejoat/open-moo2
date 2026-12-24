@@ -348,10 +348,9 @@ std::optional<ui::TutorialBox> TutorialGuide::box(render::Size picture) {
     if (!place || opening) {
         return std::nullopt;
     }
-    const TutorialEntry& entry = run_.entry();
     ui::TutorialBox out;
     out.title = std::format("{} {}/{}", german ? "Einführung" : "Tutorial", run_.index() + 1, kTutorialSteps);
-    out.text = german ? entry.german : entry.english;
+    out.text = run_.text_on(screen, german);
     out.buttons = ui::tutorial_button_labels(german, run_.last());
     out.mark = mark(*place, picture);
     out.keep = keep_free(picture);

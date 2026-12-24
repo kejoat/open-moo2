@@ -68,7 +68,7 @@ Shape shape_of(std::int32_t width, std::size_t buttons) {
     for (std::size_t i = 0; i < buttons; ++i) {
         const std::int32_t centre =
             static_cast<std::int32_t>(2 * i + 1) * out.box.w / static_cast<std::int32_t>(2 * buttons);
-        out.buttons.push_back(out.panel.button(centre, kTutorialButtonWidth));
+        out.buttons.push_back(out.panel.button(centre, std::min(kTutorialButtonWidth, width / 2 - 10)));
     }
     return out;
 }
@@ -81,6 +81,11 @@ bool fits(const Shape& shape, render::Point at, render::Size screen, const std::
         return false;
     }
     if (frame && meets(box, *frame)) {
+        return false;
+    }
+    if (!keep.columns.empty() && std::ranges::none_of(keep.columns, [&](const render::Rect& c) {
+            return box.x >= c.x + kTutorialGap && box.x + box.w <= c.x + c.w - kTutorialGap;
+        })) {
         return false;
     }
     if (std::ranges::any_of(keep.box, [&](const render::Rect& r) { return meets(box, r); })) {
@@ -116,6 +121,9 @@ std::vector<render::Point> open_places(const Shape& shape, render::Size screen,
         return open;
     }
     std::vector<std::int32_t> xs{2, screen.w - w - 2};
+    if (!keep.columns.empty()) {
+        xs = {left, right};
+    }
     std::vector<std::int32_t> ys{low, high, 2, screen.h - h - 2};
     const auto beside = [&](const render::Rect& r) {
         xs.insert(xs.end(), {r.x - 3 - w, r.x + r.w + 3});
@@ -150,7 +158,7 @@ ColonyFrame colony_frame(render::Size picture) {
 
 std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>& frame, const TutorialKeep& keep,
                                               render::Size screen, std::size_t buttons, std::size_t turn) {
-    for (const std::int32_t width : {kTutorialBoxWidth, kTutorialNarrowWidth}) {
+    for (const std::int32_t width : {kTutorialBoxWidth, kTutorialNarrowWidth, kTutorialColumnWidth}) {
         const Shape shape = shape_of(width, buttons);
         const std::vector<render::Point> open = open_places(shape, screen, frame, keep);
         if (open.empty()) {
@@ -239,6 +247,10 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
         for (std::size_t panel = 0; panel < std::min(live.rows, sim::kRacePanels); ++panel) {
             keep.box.push_back(races_field_rect(panel, places));
         }
+        // The plates of the two columns, without the pipe between them.
+        constexpr std::int32_t kSide = 14, kColumn = 298;
+        const std::int32_t column = kColumn + places.half();
+        keep.columns = {{kSide, 0, column, picture.h}, {width - kSide - column, 0, column, picture.h}};
         const std::int32_t left = kRacesButtons.front().x + places.buttons_x() - 3;
         keep.box.push_back(
             {left, kRacesButtons.front().y + places.down(), width - left, 43});  // the four buttons and RETURN
