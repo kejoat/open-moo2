@@ -17,6 +17,8 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_raid_last_system = on("fix.combat.raid_last_system");
     rules.fix_capture_crew = on("fix.combat.capture_crew");
     rules.fix_broken_weapon_fires = on("fix.combat.broken_weapon_fires");
+    rules.fix_troop_numbers = on("fix.ui.troop_numbers");
+    rules.fixes = damage_fixes_from(enabled);
 }  // combat rules
 
 void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept {
@@ -63,7 +65,6 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");
     rules.picks_again.fix_owned_price = on("fix.newgame.mutation_choices");
-    rules.combat.fix_troop_numbers = on("fix.ui.troop_numbers");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

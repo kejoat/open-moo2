@@ -140,6 +140,8 @@ bool tactical_refusal_shown(TacticalRefusal refusal) noexcept {
         case TacticalRefusal::board_hard_shield:
         case TacticalRefusal::board_already:
         case TacticalRefusal::planet_self_destruct:
+        case TacticalRefusal::board_hidden:
+        case TacticalRefusal::board_frozen:
             return true;
         default:
             return false;

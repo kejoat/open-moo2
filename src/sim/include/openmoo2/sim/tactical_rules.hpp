@@ -48,6 +48,7 @@ using EffectPictures = std::array<EffectPicture, 5>;
 
 // Rule options of the tactical battle (ADR 0006; off = the original 1.31 behaviour, docs/re/original-bugs.md Q8, Q9).
 struct TacticalOptions {
+    friend bool operator==(const TacticalOptions&, const TacticalOptions&) = default;
     // fix.combat.explosion_draws: the shaking of ships near an explosion, the small explosion's sound pick and the
     // teleport animation draw nothing from the game's random stream, and the exploding ship is gone before its blast
     // hits (as at the end of the animation), so the battle depends neither on the effects setting nor on the picture

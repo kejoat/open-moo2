@@ -148,30 +148,33 @@ struct TacticalOrder {
 // Why an order was refused: no ship, weapon or map word has changed then.
 enum class TacticalRefusal : std::uint8_t {
     none,
-    not_waiting,          // no human ship is waiting for orders
-    wrong_mode,           // a map click of another mode: boarding needs the boarding mode, the others need no mode
-    bad_target,           // no such record, stack, slot or cell
-    cell_not_legal,       // the ship cannot fly there
-    own_ship,             // fire at an own ship
-    fixed_order,          // another own ship while the initiative option fixes the turn order
-    target_in_stasis,     // fire at a ship in stasis (the original asks whether to release it)
-    target_cloaked,       // fire at a cloaked ship
-    retreat_blocked,      // an enemy device blocks the retreat
-    no_drive,             // a base cannot retreat
-    no_speed,             // the ship cannot move: no retreat
-    already_retreating,   // the order was given before
-    board_monster,        // monsters cannot be boarded
-    board_planet,         // the planet slot cannot be boarded
-    board_own_ship,       // the target is an own ship
-    board_captured,       // the own ship was taken this battle
-    board_range,          // too far away
-    board_moving,         // the target still moves
-    board_no_marines,     // no marines left
-    board_shield,         // the facing shield is up (transporter)
-    board_hard_shield,    // the shield of the target stops the transporter
-    board_already,        // the ship has boarded this turn: no boarding mode
-    board_count,          // more marines than the ship may send
-    planet_self_destruct  // the planet slot cannot blow itself up
+    not_waiting,           // no human ship is waiting for orders
+    wrong_mode,            // a map click of another mode: boarding needs the boarding mode, the others need no mode
+    bad_target,            // no such record, stack, slot or cell
+    cell_not_legal,        // the ship cannot fly there
+    own_ship,              // fire at an own ship
+    fixed_order,           // another own ship while the initiative option fixes the turn order
+    target_in_stasis,      // fire at a ship in stasis (the original asks whether to release it)
+    target_cloaked,        // fire at a cloaked ship
+    retreat_blocked,       // an enemy device blocks the retreat
+    no_drive,              // a base cannot retreat
+    no_speed,              // the ship cannot move: no retreat
+    already_retreating,    // the order was given before
+    board_monster,         // monsters cannot be boarded
+    board_planet,          // the planet slot cannot be boarded
+    board_own_ship,        // the target is an own ship
+    board_captured,        // the own ship was taken this battle
+    board_range,           // too far away
+    board_moving,          // the target still moves
+    board_no_marines,      // no marines left
+    board_shield,          // the facing shield is up (transporter)
+    board_hard_shield,     // the shield of the target stops the transporter
+    board_already,         // the ship has boarded this turn: no boarding mode
+    board_count,           // more marines than the ship may send
+    planet_self_destruct,  // the planet slot cannot blow itself up
+    // Only with the switches of docs/re/original-bugs.md 2.6; the original lets the player board both.
+    board_hidden,  // the target is out of sight
+    board_frozen   // the target is frozen
 };
 // The original shows a message for this reason (the others are clicks that do nothing).
 [[nodiscard]] bool tactical_refusal_shown(TacticalRefusal refusal) noexcept;
@@ -372,6 +375,13 @@ private:
     // rule switches: the effects as the rules see them (Q9) and as the screen sees them
     [[nodiscard]] bool effects_on() const;
     [[nodiscard]] bool rules_effects() const;
+    [[nodiscard]] bool fast_steps() const;
+    [[nodiscard]] bool step_shown(int n, int every) const;
+    // Repairs of damage and special weapons (tactical_damage_fixes.cpp).
+    [[nodiscard]] bool out_of_reach(int i) const;
+    [[nodiscard]] int single_shots(int i) const;
+    [[nodiscard]] TacticalRefusal check_board_out_of_battle(int t) const;
+    void overwatch_flight(int i, int x, int y, int ex, int ey);
     [[nodiscard]] int arc_mask_effects() const;
 
     // estimates (tactical_ai.cpp)

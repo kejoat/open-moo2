@@ -472,6 +472,22 @@ public:
     void web_turn(int side);
     int missile_killer(int i, int slot, int m, int range_units);
 
+    // ---- repairs of faults (combat_damage_fixes.cpp, docs/re/original-bugs.md 2.6): without its switch each does what
+    // the original does ----
+    using WeaponPoints = std::array<int, 8>;
+    [[nodiscard]] WeaponPoints weapon_points(int i) const;
+    void parts_repaired(int i, const WeaponPoints& before);  // after a repair; the weapon points from before it
+    void device_broken(int i, int special);
+    void note_devices();                                          // at the start: which devices have no points
+    [[nodiscard]] bool without_points(int i, int special) const;  // broken before the battle
+    [[nodiscard]] bool devices_rest(int i) const;                 // the ship is frozen and its devices do nothing
+    [[nodiscard]] int holders_left(int i, int slot) const;  // units of the holding weapon in `slot` that still work
+    void thin_out_stack(int m);                             // the target's field takes units of the stack
+    void fighters_home(int m);                              // a fighter stack is back at its launcher
+    [[nodiscard]] int fighters_aboard(int i, int slot) const;
+    void bays_full(int i, int slot);
+    [[nodiscard]] int stack_side(int m) const;  // the side whose weapons, officers and enemies a stack has
+
     // The rules and state worked on.
     [[nodiscard]] const CombatRules& rules() const noexcept { return r_; }
     [[nodiscard]] CombatState& state() noexcept { return s_; }
@@ -491,6 +507,11 @@ private:
     void fighter_attack_stack(int m, int t, int x, int y, int facing);
     int internal_part(int i, int dmg, int kind, int slot);
 
+    // By ship record: the devices that were broken before the battle. The set-up gives points only to those that work
+    // (fix.combat.repaired_parts_work).
+    std::vector<std::array<std::uint8_t, 5>> broken_before_{};
+    // Fighters in the bays of {ship, weapon slot} when they are fewer than the bays hold (fix.combat.fighters_reload).
+    std::map<std::pair<int, int>, int> fighters_aboard_{};
     CombatState& s_;
     const CombatRules& r_;
     mutable std::uint32_t faults_ = 0;
