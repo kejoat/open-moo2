@@ -132,7 +132,7 @@ std::optional<int> Combat::stack_hits(int m, int side) const {
 // Turns damage into destroyed units and keeps the rest for the next hit.
 int Combat::missile_hit(int m, int dmg) {
     RecordTable& K = s_.stacks;
-    const std::optional<int> unit = stack_hits(m, s_.ships.u8(K.i16(m, mf::ship), sf::owner));
+    const std::optional<int> unit = stack_hits(m, stack_side(m));
     if (!unit) {
         OPENMOO2_LOG_WARN("sim", "missile stack {}: weapon {} lacks hit points for a unit, damage ignored", m,
                           K.i16(m, mf::weapon));

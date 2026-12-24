@@ -2459,6 +2459,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.captured_carrier_fighters",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Fighters of a taken ship stay loyal",
+				"de": "Jäger eines geenterten Schiffs bleiben treu"
+			},
+			"sees": {
+				"en": "Fighters fly at ships of their own side.",
+				"de": "Jäger fliegen auf Schiffe der eigenen Seite zu."
+			},
+			"when": {
+				"en": "When the enemy has taken their carrier and their target is lost.",
+				"de": "Wenn der Feind ihr Trägerschiff geentert hat und ihr Ziel verloren ist."
+			},
+			"right": {
+				"en": "The pilots belong to the side that sent them.",
+				"de": "Die Piloten gehören zu der Seite, die sie losgeschickt hat."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "They choose the nearest enemy, but not their old ship, and keep the weapons and officers of their side. Without such an enemy, or when they were on their way home, they are lost.",
+				"de": "Sie wählen den nächsten Feind, aber nicht ihr altes Schiff, und behalten Waffen und Offiziere ihrer Seite. Ohne solchen Feind oder auf dem Heimweg sind sie verloren."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D51"
+			},
+			"issue": 763,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 763
+				}
+			]
+		},
+		{
 			"id": "fix.combat.damage_quirks",
 			"state": "switch",
 			"group": "combat",

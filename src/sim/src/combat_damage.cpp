@@ -80,7 +80,7 @@ BeamAim Combat::beam_aim(int a, int t, int weapon, int mods, int at_missile) con
         aim.diff = s16(S.i16(a, sf::beam_attack) - S.i16(t, sf::beam_defence));
     } else if (t >= 0) {
         const int mw = s_.stacks.i16(t, mf::weapon);
-        const int owner = S.u8(s_.stacks.i16(t, mf::ship), sf::owner);
+        const int owner = stack_side(t);
         aim.diff = s16(S.i16(a, sf::beam_attack) - hooks.missile_defence(mw, owner, s_.stacks.u16(t, mf::mods)));
     }
     if ((aim.mods & 0x80) != 0) {  // auto fire: three shots at -20

@@ -421,6 +421,79 @@ TEST_CASE("damage repairs: bays keep every fighter that comes home (#762)", "[ta
     });
 }
 
+TEST_CASE("damage repairs: fighters stay with their side when their carrier is taken (#763)", "[tactical]") {
+    both("fix.combat.captured_carrier_fighters", [](const std::string& id, bool repaired) {
+        const auto taken = [&](Arena& a) {
+            REQUIRE(a.ships().u8(kOther, sf::owner) == a.ships().u8(kMe, sf::owner));
+            a.stack(kFighters, kMe, 0, 8);                                 // their target is lost
+            a.stacks().w16(0, mf::x, a.ships().u8(kMe, sf::grid_x) * 20);  // near their carrier
+            a.stacks().w16(0, mf::y, a.ships().u8(kMe, sf::grid_y) * 20);
+            a.ships().w8(kMe, sf::owner, a.ships().u8(kFoe, sf::owner));
+        };
+        {
+            Arena a(id);
+            taken(a);
+            Access::new_target(a.battle(), 0);
+            // Not their old ship, although it is nearer: a stack that flies to its launcher lands there.
+            CHECK(a.stacks().i16(0, mf::target) == (repaired ? kFoe : kOther));
+        }
+        {
+            Arena a(id);
+            taken(a);
+            a.ships().w8(kFoe, sf::removed, 5);
+            Access::new_target(a.battle(), 0);
+            CHECK((a.stacks().i16(0, mf::weapon) == 0) == repaired);  // nobody left to fight
+        }
+    });
+}
+
+TEST_CASE("damage repairs: nobody shoots at loyal fighters of the own side (#763)", "[tactical]") {
+    both("fix.combat.captured_carrier_fighters", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        a.stack(kFighters, kMe, kFoe, 8);
+        a.ships().w8(kMe, sf::owner,
+                     a.ships().u8(kFoe, sf::owner));  // taken; the fighters belong to the side of kOther
+        a.put(kFoe, 30, 40);
+        a.put(kOther, 34, 40);
+        a.stacks().w16(0, mf::x, 32 * 20);
+        a.stacks().w16(0, mf::y, 41 * 20);
+        a.weapon(kFoe, 0, kBeam, 10);
+        a.weapon(kOther, 0, kBeam, 10);
+        a.state().combat.fighter_beam_weapon.fill(kStrongBeam);  // else they are no danger, and nobody shoots at them
+        CHECK(Access::stack_aimed_at(a.battle(), kOther) == (repaired ? -1 : 0));
+        CHECK(Access::stack_aimed_at(a.battle(), kFoe) == (repaired ? 0 : -1));
+    });
+}
+
+TEST_CASE("damage repairs: a beam at loyal fighters meets the defence of their own side (#763)", "[tactical]") {
+    both("fix.combat.captured_carrier_fighters", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        const int me = a.ships().u8(kMe, sf::owner);
+        const int foe = a.ships().u8(kFoe, sf::owner);
+        a.stack(kFighters, kMe, kFoe, 8);
+        a.ships().w8(kMe, sf::owner, foe);  // taken
+        int asked = -1;
+        a.combat().hooks.missile_defence = [&](int, int owner, int) {
+            asked = owner;
+            return 0;
+        };
+        (void)a.combat().beam_aim(kFoe, 0, kBeam, 0, 1);
+        CHECK(asked == (repaired ? me : foe));
+    });
+}
+
+TEST_CASE("damage repairs: fighters on their way home do not load the bays of a taken carrier (#763)", "[tactical]") {
+    both("fix.combat.captured_carrier_fighters", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        a.weapon(kMe, 0, kFighters, 2);
+        a.ships().w16(kMe, sf::weapon(0, sf::w_ammo), 0);
+        a.stack(kFighters, kMe, kMe, 8);
+        a.ships().w8(kMe, sf::owner, a.ships().u8(kFoe, sf::owner));
+        a.combat().fighters_home(0);
+        CHECK(a.ships().i16(kMe, sf::weapon(0, sf::w_ammo)) == (repaired ? 0 : 1));
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);
