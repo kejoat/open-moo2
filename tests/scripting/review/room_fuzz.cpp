@@ -6,8 +6,9 @@
 //   room_fuzz SEED SECONDS WORKFILE [v]  WORKFILE keeps the script that runs now, so a crash leaves it behind
 //   room_fuzz --alloc FILE...            lets every single allocation of these scripts fail, one after the other
 //   room_fuzz --twice FILE               looks for differences between 40 runs of one script
-//   room_fuzz --run FILE                 one script with the limits of the game
-//   room_fuzz --script SEED              writes the script of this number, for a comparison of several builds
+//   room_fuzz --short FILE               no memory for one request and its second try, at every place: same orders or
+//   an end room_fuzz --run FILE                 one script with the limits of the game room_fuzz --script SEED writes
+//   the script of this number, for a comparison of several builds
 #include <unistd.h>
 
 #include <chrono>
@@ -32,6 +33,7 @@ using namespace openmoo2::scripting;
 namespace review {
 std::uint64_t allocations = 0;
 std::uint64_t fail_at = 0;  // 0 = never
+bool fail_two = false;      // the second try fails too, then the system has memory again
 bool fail_on = false;       // all later ones fail too
 bool armed = false;
 std::vector<std::size_t>* sizes = nullptr;  // --twice: every request of the room
@@ -39,7 +41,8 @@ bool refuse() {
     if (!armed)
         return false;
     ++allocations;
-    return fail_at != 0 && (allocations == fail_at || (fail_on && allocations > fail_at));
+    return fail_at != 0 &&
+           (allocations == fail_at || (fail_two && allocations == fail_at + 1) || (fail_on && allocations > fail_at));
 }
 }  // namespace review
 
@@ -313,7 +316,40 @@ struct Generator {
             return name() + "=" + number() + " ";
         }
         std::string out;
-        switch (below(16)) {
+        switch (below(24)) {
+            case 16:
+                out = "t['k'.." + pick({"1", "2", "3", "i or 4", "#u"}) + "]=" + pick({"nil", "nil", "1", "{}", "'v'"});
+                break;
+            case 17:
+                out = "e=next(t,'k'.." + pick({"1", "2", "3", "4"}) + ")";
+                break;
+            case 18:
+                out = "for k in pairs(t) do t[k]=" + pick({"nil", "nil", "1"}) + " local x={} " + block(1) + " end";
+                break;
+            case 19:
+                out = "for i=1," + pick({"50", "500", "5000"}) + " do local x=" +
+                      pick({"{}", "{i}", "'q'..i", "i..'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'",
+                            "function() return x end"}) +
+                      " end";
+                break;
+            case 20:
+                out = "for i=1," + pick({"100", "2000", "1e6"}) +
+                      " do u[#u+1]=" + pick({"{}", "i..''", "string.rep('x',i%3000)", "function() return i end"}) +
+                      " end";
+                break;
+            case 21:
+                out = "do local z<close> = setmetatable({},{__close=" +
+                      pick({"string.upper", "pcall", "tostring", "print", "error", "table.concat", "g", "string.rep",
+                            "next"}) +
+                      "}) " + block(2) + " end";
+                break;
+            case 22:
+                out = "s=" + pick({"s..s", "s:rep(3)", "s:sub(2)", "s:gsub('.','%0%0')", "s:upper()",
+                                   "('x'):rep(60000)", "s..t.k1"});
+                break;
+            case 23:
+                out = "table.sort(" + name() + "," + function() + ")";
+                break;
             case 0:
             case 1:
             case 2:
@@ -439,6 +475,44 @@ int fail_each(ScriptEngine& engine, const char* name) {
     return 0;
 }
 
+// The host plays two turns with many events twice: in one go, and saved and loaded before every event.
+bool same_after_loading(ScriptEngine& engine, std::uint64_t seed, const std::string& script) {
+    const std::string text = script + R"lua(
+        on('battle_round', function(e) act.add('c' .. e.round % 3, e.round) act.message('m.a')
+            for i = 1, e.round * 1000 do end end))lua";
+    Limits limits;
+    limits.instructions = 100'000;
+    limits.instructions_per_turn = 500'000;
+    std::string story[2];  // NOLINT(*-avoid-c-arrays)
+    for (int way = 0; way < 2; ++way) {
+        openmoo2::scripting::test::FakeCampaign campaign;
+        ScriptHost host;
+        if (!host.start(openmoo2::GameMode::remake, text, engine, limits).empty())
+            return true;
+        host.restore({.turn = 4, .instructions = seed * 7919 % 500'000});
+        for (int turn = 4; turn < 6; ++turn) {
+            for (int round = 0; round < 8; ++round) {
+                if (way == 1) {
+                    const ScriptState saved = host.state();
+                    (void)host.start(openmoo2::GameMode::remake, text, engine, limits);
+                    host.restore(saved);
+                }
+                host.notify({.event = round == 7 ? Event::turn_end : Event::battle_round,
+                             .turn = turn,
+                             .place = "p",
+                             .round = round},
+                            campaign);
+            }
+            const ScriptState& state = host.state();
+            story[way] += std::to_string(state.instructions) + " " + std::to_string(state.messages) + " " +
+                          std::to_string(state.commands) + (state.stop ? describe(*state.stop) : "") + ";";
+        }
+        for (const Command& command : campaign.applied)
+            story[way] += std::to_string(static_cast<int>(command.function)) + ",";
+    }
+    return story[0] == story[1];
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -451,6 +525,26 @@ int main(int argc, char** argv) {
     if (argc > 2 && std::string(argv[1]) == "--script") {
         std::puts(Generator(std::strtoull(argv[2], nullptr, 10)).script().c_str());
         return 0;
+    }
+    if (argc > 2 && std::string(argv[1]) == "--short") {
+        const std::string text = read_file(argv[2]);
+        const Outcome plain = run(*engine, text, Limits{});
+        review::allocations = 0;
+        (void)run(*engine, text, Limits{});
+        const std::uint64_t total = review::allocations;
+        int other = 0;
+        int ended = 0;
+        review::fail_two = true;
+        for (std::uint64_t at = 1; at <= total; ++at) {
+            review::allocations = 0;
+            review::fail_at = at;
+            const Outcome out = run(*engine, text, Limits{});
+            ended += out.thrown || out.result.fault != Fault::none ? 1 : 0;
+            other += !out.thrown && out.result.fault == Fault::none && out.commands != plain.commands ? 1 : 0;
+        }
+        std::printf("%llu requests: %d ended, %d went on with other orders\n", static_cast<unsigned long long>(total),
+                    ended, other);
+        return other != 0 ? 1 : 0;
     }
     if (argc > 2 && std::string(argv[1]) == "--run") {
         const Outcome out = run(*engine, read_file(argv[2]), Limits{});
@@ -510,7 +604,8 @@ int main(int argc, char** argv) {
             std::ofstream(argv[3], std::ios::binary | std::ios::trunc) << "-- seed " << seed << "\n" << text;
         }
         Limits limits;
-        limits.instructions = 10'000 + generator.below(generator.chance(20) ? 200'000 : 40'000);
+        limits.instructions = generator.chance(15) ? 1 + generator.below(6'000)
+                                                   : 10'000 + generator.below(generator.chance(20) ? 400'000 : 40'000);
         if (generator.chance(40))
             limits.memory = 50'000 + generator.below(400'000);
         if (generator.chance(20))
@@ -549,15 +644,28 @@ int main(int argc, char** argv) {
             review::allocations = 0;
             review::fail_at = 1 + generator.below(total);
             review::fail_on = i == 1;
+            review::fail_two = !review::fail_on && generator.chance(50);
             if (argc > 4)
                 std::fprintf(stderr, "seed %llu, instructions %llu, memory %zu, text %zu, refused request %llu%s\n",
                              static_cast<unsigned long long>(seed),
                              static_cast<unsigned long long>(limits.instructions), limits.memory, limits.string_length,
                              static_cast<unsigned long long>(review::fail_at),
                              review::fail_on ? " and all after it" : "");
-            (void)run(*engine, text, limits);
+            const Outcome short_of_memory = run(*engine, text, limits);
+            // It ends, or it goes on as if nothing had happened.
+            if (!short_of_memory.thrown && short_of_memory.result.fault == Fault::none &&
+                short_of_memory.commands != one.commands) {
+                ++different;
+                std::printf("DIFFERENT ORDERS without memory, seed %llu, request %llu\n",
+                            static_cast<unsigned long long>(seed), static_cast<unsigned long long>(review::fail_at));
+            }
         }
         review::fail_at = 0;
+        review::fail_two = false;
+        if (generator.chance(20) && !same_after_loading(*engine, seed, text)) {
+            ++different;
+            std::printf("DIFFERENT AFTER LOADING seed %llu\n", static_cast<unsigned long long>(seed));
+        }
     }
     std::printf(
         "seeds %llu to %llu: %llu fine, %llu errors, %llu instructions, %llu memory; %llu different; slowest %.0f ns "
