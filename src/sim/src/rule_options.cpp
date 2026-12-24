@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 118> kRegistry{{
+constexpr std::array<RuleOptionDef, 119> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -651,6 +651,11 @@ constexpr std::array<RuleOptionDef, 118> kRegistry{{
      "Option: yours retreat too, by the same rule, if you own another colony.",
      "1.31: Spielt AUTO deine Schiffe, kämpfen sie eine aussichtslose Schlacht zu Ende; die der Computerspieler "
      "fliehen. Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt."},
+    {"opt.combat.one_shot_each", O, false, true, "One shot for each special weapon", "Ein Schuss je Spezialwaffe",
+     "1.31: several trap weapons or planet breakers in one slot all go off at one target. Option: each shot "
+     "uses one of them; the others can take another target. Changes battles.",
+     "1.31: Mehrere Fallenwaffen oder Planetenbrecher auf einem Platz gehen alle auf ein Ziel los. Option: "
+     "Jeder Schuss verbraucht eine; die anderen können ein anderes Ziel nehmen. Ändert Kämpfe."},
     {"opt.combat.special_destroys_with_initiative", O, true, true, "Destroying specials with ship initiative",
      "Zerstörende Spezialwaffen mit Schiffsinitiative",
      "1.31: with ship initiative on, a ship-destroying special weapon only holds the target. Option: it destroys it "
