@@ -10,6 +10,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
@@ -44,7 +45,6 @@ constexpr int kLeaderPortrait = 0x31;
 constexpr int kLeaderTurns = 0x37;
 constexpr std::size_t kLeaderNameBytes = 15;
 constexpr std::size_t kShipPicture = 0x5C;
-constexpr std::size_t kShipColour = 0x5D;
 constexpr std::size_t kShipMode = 0x64;
 constexpr std::uint8_t kShipRefitMode = 4;
 constexpr std::size_t kDesignRecordSize = 99;
@@ -88,13 +88,10 @@ sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16
             const Ship& s = save.ships[ship];
             out.label = s.name;
             out.ship_picture = s.raw[kShipPicture];
-            out.ship_colour = s.raw[kShipColour];
-            if (save.players.size() > static_cast<std::size_t>(sim::kDataColours)) {  // the colour of its builder
-                const std::uint8_t builder = out.ship_colour;
-                out.ship_colour = builder < save.players.size()
-                                      ? sim::colour_picture(save.players[builder].raw[kPlayerColourOffset])
-                                      : static_cast<std::uint8_t>(sim::kDataColours);
-            }
+            const std::uint8_t builder = s.raw[kShipBuilderOffset];  // its banner chooses the picture (#931)
+            out.ship_colour = builder < save.players.size()
+                                  ? sim::colour_picture(save.players[builder].raw[kPlayerColourOffset])
+                                  : static_cast<std::uint8_t>(sim::kDataColours);
             out.refit = s.raw[kShipMode] == kShipRefitMode;
         }
     } else if (q <= kFirstDesignCode && c.owner < save.players.size()) {

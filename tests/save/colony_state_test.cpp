@@ -267,6 +267,24 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
     CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test"));
 }
 
+TEST_CASE("colony panel view: a ship in work has the banner colour of its builder (#931)", "[save][colony]") {
+    save::Bytes b = colony_save();
+    constexpr std::size_t kShip = 4, kColour = 0x26, kPicture = 0x5C, kBuilder = 0x5D;
+    const std::size_t ship = save::kShipOffset + kShip * save::kShipSize;
+    b[ship + kPicture] = 45;
+    b[save::kPlayerOffset + 1 * save::kPlayerSize + kColour] = 7;
+    b[save::kPlayerOffset + 3 * save::kPlayerSize + kColour] = 0;
+    const auto colour = [&](std::uint8_t builder) {
+        b[ship + kBuilder] = builder;
+        const auto item = save::queue_item(parsed(b), kColony, static_cast<std::int16_t>(-100 - 4));  // ship record 4
+        CHECK(item.ship_picture == 45);
+        return static_cast<int>(item.ship_colour);
+    };
+    CHECK(colour(1) == 7);
+    CHECK(colour(3) == 0);
+    CHECK(colour(8) == 8);  // no empire: the block of the monsters
+}
+
 TEST_CASE("star system view: a visited black hole shows its description or its guard (#250)", "[save][colony]") {
     save::Bytes b = colony_save();
     const std::size_t star = save::kStarOffset + kStar * save::kStarSize;
