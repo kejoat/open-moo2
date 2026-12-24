@@ -125,6 +125,16 @@ TEST_CASE("paragraph: the squeeze takes a smaller font without the outline while
     CHECK(render::squeeze_paragraph(f, s, "A\nB\nC\nD\nE\nF", 100, 5).style.font == 0);
 }
 
+TEST_CASE("paragraph: the squeeze narrows the blanks before it takes a smaller font", "[render][paragraph]") {
+    const render::FontSet f = test_fonts();
+    // The last letter of "A A A" ends at 26, with blanks of 2 pixels at 24.
+    const auto fit = render::squeeze_paragraph(f, style(2), "A A A", 25, 12, true);
+    CHECK(fit.lines.size() == 1);
+    CHECK(fit.style.font == 2);
+    CHECK(fit.style.space_width == 2);
+    CHECK_FALSE(render::squeeze_paragraph(f, style(2), "A A A", 28, 12, true).style.space_width);
+}
+
 TEST_CASE("paragraph: drawing puts each run in the colour of its set at the line's place", "[render][paragraph]") {
     const render::FontSet f = test_fonts();
     render::Framebuffer8 fb({200, 40}, 99);

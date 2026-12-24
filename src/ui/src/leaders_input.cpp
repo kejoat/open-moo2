@@ -187,6 +187,7 @@ std::int32_t LeadersScreen::star_at(render::Point at) const {
 void LeadersScreen::show_system(std::int16_t star) {
     if (star != state_.star) {
         state_.system_hover = {};  // its numbers belong to the other star
+        state_.first_pass = original_;
     }
     state_.star = star;
     if (state_.page == 1 && host_.star_shown) {
@@ -517,6 +518,7 @@ void LeadersScreen::show_page(std::size_t page) {
         state_.first_row = 0;
     } else {
         state_.chosen = state_.star;
+        state_.first_pass = original_;
     }
 }
 
@@ -829,8 +831,10 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
         return warning(text_of(art_->texts, row.status == 0 ? kHInPool : kHNoPlace, {std::string_view{name}}));
     }
     if (state_.page == 1) {
-        const bool shown = state_.star == row.place_index;
+        const std::int16_t before = state_.star;
+        const bool shown = before == row.place_index;
         show_system(row.place_index);
+        state_.fleets_of = original_ && !shown ? before : std::int16_t{-1};
         state_.chosen = row.place_index;
         return shown ? Transition::stay() : notice(text_of(art_->texts, kHShowStar, {std::string_view{row.place}}));
     }
@@ -841,6 +845,8 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
                 continue;
             }
             const bool shown = state_.fleet_icon == static_cast<std::int32_t>(icon);
+            state_.grid_of = original_ && !shown ? state_.fleet_icon : -1;
+            state_.grid_first_row = state_.first_row;
             state_.fleet_icon = static_cast<std::int32_t>(icon);
             if (shown) {
                 return Transition::stay();
