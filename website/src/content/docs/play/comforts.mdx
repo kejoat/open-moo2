@@ -10,44 +10,41 @@ import Screenshot from '../../../components/Screenshot.astro';
 
 No comfort changes a rule or a result. Each one can be switched. Classic has none of them.
 
-**How to switch:** press **F10** (in the main menu also OPTIONS), choose a page and click the line. It counts at once, also in a running game. The same names stand in
-the file `openmoo2.ini` next to the program, each with an explanation
-([all settings](https://github.com/kejoat/open-moo2/blob/main/docs/configuration.md)). Its sections are graphics, sound,
-gameplay, controls, interface and accessibility. A file of an older version is put into these sections once; your values
-and your own comments stay, and the old file is kept beside it.
+**How to switch:** press **F10**. In a game this opens the menu with the buttons of the settings, in the main menu a screen
+with the same buttons (there also: OPTIONS). Choose a page and click the line. It counts at once, also in a running game.
 
-<Screenshot shot="settings" alt="Settings window with the groups Sound, Display and Old monitor" caption="The settings (F10). Scroll down for the groups Accessibility, Map and lists, Controls and Game." />
+| Page | What is there |
+| --- | --- |
+| Graphics | window, movement, films, old monitor |
+| Sound | the volumes |
+| Gameplay | rules, battles, saving, end of the turn, helpers |
+| Controls | keys and mouse |
+| Interface | language, help, map, lists, messages, leaders, battle |
+| Accessibility | colours, larger boxes, calm pictures |
 
-## Group "Controls"
+The same names stand in the file `openmoo2.ini` next to the program, each with an explanation
+([all settings](https://github.com/kejoat/open-moo2/blob/main/docs/configuration.md)). Its first six sections are these
+pages. A file of an older version is put into them once; your values and your own comments stay, and the old file is kept
+beside it.
+
+<Screenshot shot="settings" alt="Older settings window with one long list: sound, display and old monitor" caption="An older picture: today the same lines stand on six pages." />
+
+## Page "Gameplay"
 
 | Comfort | What it does | At first | Name in the file |
 | --- | --- | --- | --- |
-| Keys for every screen | [one key for each main screen](/open-moo2/play/screens/#keys-of-the-remake), F1 lists them | on | `keys_screens` |
-| Keys for idle colonies and fleets | Tab and Shift + Tab jump to the next one | on | `keys_idle` |
+| Battle forecast | good, even or poor chances before an attack, see below | off | `battle_forecast` |
+| Cloaked ships stay hidden | in a battle the pointer does not give away a cloaked enemy | on | `battle_hide_cloaked` |
+| Save every turn | [an own file before the end of every turn](/open-moo2/play/saving/) | off | `auto_save_every_turn` |
 | Quick save and quick load | [F5 and F9](/open-moo2/play/saving/) | on | `quick_save` |
-| Mouse wheel scrolls lists | in the lists of the original's screens; the windows of the Remake always scroll | on | `wheel_lists` |
-| Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
-| Build lists | see below | on | `build_lists` |
-| Find by name | J, then type a part of the name | on | `find_by_name` |
-| Encyclopedia | H, or the button below a help window | on | `encyclopedia` |
-| Notes on the map | B in a star's window: a sign and up to 60 letters | on | `map_notes` |
-| Ships explore by themselves | E, see below | on | `scouts` |
-| Battle forecast | good, even or poor chances before an attack | off | `battle_forecast` |
-| Take back orders | [U](/open-moo2/play/saving/#take-back-an-order) | on | `undo_orders` |
-| Watch the game again | [V](/open-moo2/play/saving/#watch-a-game-again) | on | `replays` |
+| Save in a battle | [Escape opens the menu, F5 saves](/open-moo2/play/saving/#in-a-battle) | on | `save_in_battle` |
 | Ask before a forgotten order | a question at the end of a turn when a colony builds nothing or no research is chosen | on | `turn_warning` |
-| Tooltips | short explanations on the map, colonies, the colonies list, the message log and the menus | on | `tooltips` |
-| Tutorial | a guided game, step by step | off | `tutorial` |
-| Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
-| Seamless map zoom | the wheel glides to any size, up to twice as close, and everything on the map grows | off | `seamless_zoom` |
-| Tax rate | the tax rate stands beside your money on the galaxy map | on | `map_tax_rate` |
-| Settlers in the summary | colonists on their way between two stars and the turn they arrive, below the messages; also on the information screen (I) | on | `summary_settlers` |
-| Research: chance | the chance that a project is finished with the next turn, beside its points | on | `research_chance` |
-| Message log | M: messages of the last turns, a click goes to the place | on | `message_log` |
 | Run turns | Shift + T, see below | on | `run_turns` |
-| Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers) and hire box: the technologies of a leader on offer, and which you know already | on | `leaders_gifts` |
-| Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
-| Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
+| Tutorial | a guided game, step by step | off | `tutorial` |
+| Build lists | Q, see below | on | `build_lists` |
+| Ships explore by themselves | E, see below | on | `scouts` |
+| Take back orders | [U](/open-moo2/play/saving/#take-back-an-order) | on | `undo_orders` |
+| Record the game | so that you can [watch it again with V](/open-moo2/play/saving/#watch-a-game-again) | on | `replays` |
 
 ### Build lists
 
@@ -56,14 +53,15 @@ to one or many colonies. Ships and spies cannot be in it.
 
 - What a colony has or has ordered is left out.
 - What it cannot build yet waits and is ordered in the turn it becomes possible.
-- A list can go to **new colonies by itself**: to all, or only to those with rich or with poor minerals.
+- A list can go to **new colonies by itself**: to all, or only to those with rich or with poor minerals. Outposts and
+  conquered colonies get none.
 - Lists belong to the program, so they are there in your next game too.
 
 ### Run turns
 
 Shift + T ends one turn after the other, at most 20 (you can choose up to 100). Any key or click stops it. It also stops
-by itself. Eight switches, "Running stops: ...", say for what: arrivals, other fleets at your colonies, battles,
-diplomacy, leaders, spies, events and the turn summary. All eight are on at first.
+by itself. Eight switches below the heading "A run of turns stops at" say for what: arrivals, other fleets at your
+colonies, battles, diplomacy, leaders, spies, events and the turn summary. All eight are on at first.
 
 ### Exploring ships
 
@@ -76,9 +74,37 @@ run into something. An order by hand ends the exploring.
 The words come from 48 trial battles with what you know. The defences of a planet are not counted, and a battle fought
 by hand can end differently.
 
-## Group "Map and lists"
+## Page "Controls"
 
-All of these are **off** at first.
+| Comfort | What it does | At first | Name in the file |
+| --- | --- | --- | --- |
+| Change the keys... | your own key for every action | | `key_...` |
+| Keys for every screen | [one key for each main screen](/open-moo2/play/screens/#keys-of-the-remake), F1 lists them | on | `keys_screens` |
+| Keys for idle colonies and fleets | Tab and Shift + Tab jump to the next one | on | `keys_idle` |
+| Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |
+| Battle: all ships wait | Shift + W: your ships that have not acted yet let the enemy go first; only with [ship initiative](/open-moo2/rules/space-battle/#ship-initiative) | on | `battle_wait_all` |
+| Mouse pointer | that of the system or of the original | the system's | `pointer` |
+| Mouse wheel scrolls lists | in every list | on | `wheel_lists` |
+| Scroll the map at the edge | the zoomed map moves while the pointer touches the edge | off | `edge_scroll` |
+| Seamless map zoom | the wheel glides to any size, up to twice as close | off | `seamless_zoom` |
+
+## Page "Interface"
+
+| Comfort | What it does | At first | Name in the file |
+| --- | --- | --- | --- |
+| Tooltips | explain a picture without text | on | `tooltips` |
+| Encyclopedia | H, or the button below a help window | on | `encyclopedia` |
+| Find by name | J, then type a part of the name | on | `find_by_name` |
+| Notes on the map | B in a star's window: a sign and up to 60 letters | on | `map_notes` |
+| Message log | M: messages of the last turns, a click goes to the place | on | `message_log` |
+| Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
+| Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
+| Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers) and hire box: the technologies of a leader on offer, and which you know already | on | `leaders_gifts` |
+| Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target | on | `battle_numbers` and others |
+
+### Map and lists
+
+These stand on the same page and are all **off** at first.
 
 | Where | What it shows | Name in the file |
 | --- | --- | --- |
@@ -99,20 +125,21 @@ All of these are **off** at first.
 
 Good to begin with: the range of your ships, the state of the colonies and the turns of the research projects.
 
-## Group "Accessibility"
+## Page "Accessibility"
 
-All off at first. The first start offers them too.
+All off at first. The first start offers them too. The first line sets the first two switches for your kind of
+[colour blindness](/open-moo2/remake/colour-blindness/).
 
 | Switch | Effect | Name in the file |
 | --- | --- | --- |
 | Signs beside the colours | a shape for every empire, a letter for every star class, dashed lines for what is not yours | `access_signs` |
 | Blue and orange lines | instead of green and red | `access_line_colours` |
-| Larger boxes | small windows, help texts, messages and tooltips two or three times as large, where there is room | `access_large_boxes` |
+| Larger boxes | small windows and help texts two or three times as large, where there is room | `access_large_boxes` |
 | Messages wait for you | they stay until a key or click | `access_messages_stay` |
 | Calm pictures | nothing blinks or pulses | `access_calm` |
 | No fades | screens change at once | `access_no_fades` |
 
-## Picture and sound
+## Pages "Graphics" and "Sound"
 
 | Setting | Values | At first |
 | --- | --- | --- |
@@ -120,10 +147,15 @@ All off at first. The first start offers them too.
 | Monitor | each connected monitor | the main one |
 | Resolution | automatic (the monitor's own) or a smaller one; in a window its size | automatic |
 | Widescreen | Crisp (whole pixels, wider and higher screens), Fill (larger, a little softer), Off (4:3) | Crisp |
-| Screen fades, animations | speed from 25 to 400 percent, fades also off | as the original |
-| Enlarge videos | on (as large as the window allows) or off (size of the original) | on |
+| Wait for the screen | on or off; on, the picture does not tear | on |
+| Screen fades, animations | slower or faster than the original, fades also off | as the original |
+| Enlarge the films | on (as large as the window allows) or off (size of the original) | on |
 | Skip the intro | on or off | off |
 | Look of an old monitor | off, light, strong or your own values | off |
+| Music; effects and films | volume from 0 to 100 percent | 100 percent |
+
+Skipping the intro and the old monitor also work in Classic. It has no such pages: write them into `openmoo2.ini`. The
+volumes stand in its game menu.
 
 With "Crisp" the Remake fills the window in width and height without stretching pixels: on a taller monitor (such as
 16:10) lists show more rows and the map more sky, and painted scenes such as the council or the news are enlarged with
@@ -136,4 +168,10 @@ The game starts as you left it: same monitor, full screen or window with its siz
 monitor or a size, that counts instead, until you choose something else in the settings. A smaller resolution is
 enlarged; your desktop always keeps its own.
 
-<PageNotes checked="in OpenMOO2, state of 2026-12-24 (names and first values from the file the program writes)." words="quality of life, options, settings, openmoo2.ini, F10, overlay, autobuild, build queue template, colour blind, accessibility, scouting, auto explore, widescreen, CRT, full screen, monitor, resolution" />
+## Switches of the original
+
+The switches of the original's own settings page stand on these pages too, for example "Save every fourth turn", "Turn
+summary" and "Ship initiative". Classic has them on that page. Three switches do change battles: ship initiative, the stop
+before a missile hits and the fast animations.
+
+<PageNotes checked="in OpenMOO2, state of 2026-12-24 (pages, names and first values from the program and the file it writes)." words="quality of life, options, settings, openmoo2.ini, F10, overlay, autobuild, build queue template, colour blind, accessibility, scouting, auto explore, widescreen, CRT, full screen, monitor, resolution" />
