@@ -229,7 +229,11 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                     }
                     if (humans) {
                         humans->chosen.push_back(chosen);
-                        return hotseat_players(options, session, humans);
+                        ui::Transition next = hotseat_players(options, session, humans);
+                        if (next.kind == ui::Transition::Kind::stay) {
+                            humans->chosen.pop_back();  // no game and no next window: he may choose again
+                        }
+                        return next;
                     }
                     auto map = start_new_game(options, session, settings, chosen);
                     if (!map) {

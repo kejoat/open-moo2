@@ -12,6 +12,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -174,6 +175,39 @@ TEST_CASE("menus: Classic offers no more than eight empires after a game of the 
     CHECK(options.tooltip(click.pos).empty());
 }
 
+TEST_CASE("menus: a banner whose game cannot start counts once (needs MOO2_LBX_DIR, #907)", "[app][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, false);
+    const auto humans = std::make_shared<app::HotseatHumans>();
+    humans->settings.players = 2;
+    humans->chosen.push_back({0, "FIRST", 0, std::nullopt});
+    p.stack.request(app::choose_next_human(p.options, p.session, humans));
+    const auto mouse = [&p](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.button = ui::MouseButton::left;
+        e.pos = at;
+        p.stack.handle(e);
+    };
+    const auto click = [&mouse](render::Point at) {
+        mouse(ui::InputEvent::Type::mouse_move, at);
+        mouse(ui::InputEvent::Type::mouse_down, at);
+        mouse(ui::InputEvent::Type::mouse_up, at);
+    };
+    const render::Point race = ui::race_button_origin(3);
+    click({race.x + 20, race.y + 20});
+    p.stack.handle(press(ui::Key::enter));
+    REQUIRE(p.top() == "banner-select");
+    p.session.rules.reset();  // whatever keeps the game from starting
+    const render::Point second{ui::kBannerAt[1].x + 20, ui::kBannerAt[1].y + 20};
+    for (int i = 0; i < 2; ++i) {
+        click(second);
+        REQUIRE(p.top() == "banner-select");
+        CHECK(humans->chosen.size() == 1);
+    }
 }
 
 TEST_CASE("menus: Classic has the original's and nothing of ours (needs MOO2_LBX_DIR)", "[app][menus][data]") {
