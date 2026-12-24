@@ -46,7 +46,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K16 | **The map scrolls while the pointer touches the window's edge** (#437, below) | medium | S | off | **built** (`edge_scroll`) |
 | K21 | **Seamless zoom of the galaxy map**: no steps, twice as close (#600, [`widescreen.md`](widescreen.md) "Seamless zoom") | medium, high in large galaxies | M | off | **built** (`seamless_zoom`) |
 | K17 | **Windows in the free metal of a battle's panel** on a wide window (#468, [`widescreen.md`](widescreen.md)) | high: is a shot worth it, will it hit? | L | on | **built** (`battle_numbers` and six more, one per window) |
-| K18 | **Cloaked enemy ships stay hidden** from the pointer, SCAN and the panel of a battle (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
+| K18 | **Enemy ships with the better cloak stay hidden** from the pointer, SCAN and the panel of a battle while they cannot be shot at (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
@@ -242,7 +242,7 @@ pointer is on its way out.
   enemies when it is longer than its box (only with more than eight empires).
 - **Tooltips** appear after half a second of rest and go away with the next move, click or key. They are drawn over the
   finished picture with the game's small font in the closest colours of the screen's palette.
-- Messages ("Game saved") stay for two and a half seconds above the button bar.
+- Messages ("Game saved") stay for two and a half seconds at the upper edge.
 
 ## Code
 
@@ -255,7 +255,8 @@ pointer is on its way out.
 | marks of a fleet's ships (#296) | `ui/fleet_marks.*`, `FleetPanel::mark` / `send_to`, `FleetsScreen::mark` / `send_to`, `app/src/comforts_fleets.cpp` |
 | actions | `app/comforts.*` (`Comforts`), called from the main loop |
 
-A new switch needs one line in `kComfortFlags`; the settings file and the settings dialog follow from it.
+A new switch needs one line in `kComfortFlags`; the settings file and the settings dialog follow from it. Its explanation says exactly
+what is shown, and names a key by its action ([`key-bindings.md`](key-bindings.md)).
 
 ## Tests
 

@@ -96,6 +96,33 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Tactical battles: the ships of both sides act in falling initiative (a game setting of the "
     "original; both",
     "# modes). false = one side after the other. Used from the next battle on.",
+    // Until 2026-12-24 (#891, #892, #894, #895).
+    "# A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.",
+    "# The pointer does not find a cloaked enemy ship, so nothing tells its name.",
+    "# F5 saves the game at once, F9 loads that save.",
+    "# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there.",
+    "# Shift + T ends turns one after the other until something wants you; any key or click stops it.",
+    "# The most turns one run of turns (Shift + T) takes.",
+    "# Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies.",
+    "# Fleet panel and fleets screen: E sends the marked warships from star to unexplored star.",
+    "# U on the map, a colony or the colonies list takes back the last order of the turn.",
+    "# Trade goods and housing leave a build list that gets something else to build.",
+    "# Records the game in its save; V on the map plays it again, only to watch.",
+    "# A key for every main screen; F1 shows the list of keys.",
+    "# Tab: the next colony that builds nothing. Shift + Tab: the next fleet without orders.",
+    "# Fleet panel and fleets screen: A all, N none, W able to fight, K one class, O to the last destination.",
+    "# The mouse wheel scrolls every list.",
+    "# Explain a picture without a text when the pointer rests on it.",
+    "# H, or a button below a help box: technologies, buildings, ship parts, races and a technology tree.",
+    "# J on the galaxy map: type a name of a star, colony, fleet or leader and go there.",
+    "# Your own sign and text at a star: B in the star's box; B on the map lists them.",
+    "# Galaxy map: how many turns the colonies of a star still build.",
+    "# Galaxy map: number of ships beside your fleets.",
+    "# Colonies list: food, industry and research of every colony as numbers.",
+    "# M opens the messages of the last turns, newest first; a click goes to the place.",
+    "# How many messages the message log (M) keeps.",
+    "# Wide window: damage of a shot, of all shots and the chance to hit beside the weapons.",
+    "# Small boxes and help texts at double size where the picture has room for them.",
 });
 
 }  // namespace
