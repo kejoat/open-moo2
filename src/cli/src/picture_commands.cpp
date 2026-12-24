@@ -81,8 +81,8 @@ CommandResult run_picture_windows(const CommandContext& ctx) {
                         "were used) or write the file by hand",
                         name, search.darkest, search.lightest, search.grey));
     }
-    const std::string text = render::write_picture_windows(
-        {static_cast<std::int32_t>(picture->width), static_cast<std::int32_t>(picture->height)}, windows);
+    const std::string text = render::write_hall_places(
+        {static_cast<std::int32_t>(picture->width), static_cast<std::int32_t>(picture->height)}, {.windows = windows});
     CommandResult out;
     out.data = {{"picture", name},
                 {"size", std::format("{}x{}", picture->width, picture->height)},

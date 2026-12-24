@@ -59,13 +59,13 @@ Expected<render::Size, std::string> picture_size(const fs::path& path) {
     return render::Size{static_cast<std::int32_t>(size->width), static_cast<std::int32_t>(size->height)};
 }
 
-// The windows of a picture from the text file beside it.
-Expected<std::vector<render::PictureWindow>, std::string> picture_windows(const fs::path& path, render::Size size) {
+// What the text file beside a picture says.
+Expected<render::HallPlaces, std::string> hall_places(const fs::path& path, render::Size size) {
     const auto bytes = read_file(path, render::kLargestWindowFile, render::kLargestWindowFile);
     if (!bytes) {
         return Unexpected<std::string>{bytes.error()};
     }
-    return render::parse_picture_windows(std::string(bytes->begin(), bytes->end()), size);
+    return render::parse_hall_places(std::string(bytes->begin(), bytes->end()), size);
 }
 
 void refused(const fs::path& path, const std::string& why) {
@@ -114,14 +114,14 @@ std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
         }
         fs::path beside = path;
         beside.replace_extension(".txt");
-        auto windows = picture_windows(beside, *size);
-        if (!windows || windows->size() < ui::kFewestHallSeats) {
-            refused(beside,
-                    windows ? std::format("{} windows, at least {} are needed", windows->size(), ui::kFewestHallSeats)
-                            : windows.error());
+        auto places = hall_places(beside, *size);
+        if (!places || places->windows.size() < ui::kFewestHallSeats) {
+            refused(beside, places ? std::format("{} windows, at least {} are needed", places->windows.size(),
+                                                 ui::kFewestHallSeats)
+                                   : places.error());
             continue;
         }
-        out->halls.push_back({content::to_utf8(path.filename()), *size, std::move(*windows)});
+        out->halls.push_back({content::to_utf8(path.filename()), *size, std::move(places->windows), places->apart});
         files.push_back(path);
     }
     OPENMOO2_LOG_INFO("app", "own pictures of the council: {} of {} in {} can be used", files.size(), found.size(),

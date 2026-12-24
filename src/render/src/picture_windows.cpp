@@ -194,30 +194,31 @@ std::vector<PictureWindow> find_picture_windows(const formats::RgbImage& picture
     return in_seat_order(std::move(out), width);
 }
 
-std::string write_picture_windows(Size picture, const std::vector<PictureWindow>& windows) {
+std::string write_hall_places(Size picture, const HallPlaces& places) {
     std::string out =
         "# The round windows of a painted hall, made by 'openmoo2-tool picture windows'.\n"
         "# picture <width> <height>: the size of the picture the numbers belong to\n"
+        "# candidates <columns>: how much further apart the two candidates stand, 0 = as in the original's hall\n"
         "# window <x> <y> <width> <height> <lean>: middle and size in pixels; lean in thousandths, 0 = upright\n"
         "# The seats are taken in the order of the lines: most votes first.\n";
-    out += std::format("picture {} {}\n", picture.w, picture.h);
-    for (const PictureWindow& w : windows) {
+    out += std::format("picture {} {}\ncandidates {}\n", picture.w, picture.h, places.apart);
+    for (const PictureWindow& w : places.windows) {
         out += std::format("window {} {} {} {} {}\n", w.x, w.y, w.w, w.h, w.lean);
     }
     return out;
 }
 
-Expected<std::vector<PictureWindow>, std::string> parse_picture_windows(std::string_view text, Size picture) {
+Expected<HallPlaces, std::string> parse_hall_places(std::string_view text, Size picture) {
     if (text.size() > kLargestWindowFile) {
         return Unexpected{std::format("the file has {} bytes, at most {} are read", text.size(), kLargestWindowFile)};
     }
-    std::vector<PictureWindow> out;
+    HallPlaces out;
     bool sized = false;
     for (int number = 1; !text.empty(); ++number) {
         const std::size_t end = std::min(text.find('\n'), text.size());
         std::string_view line = text.substr(0, end);
         text.remove_prefix(std::min(end + 1, text.size()));
-        // The words of the line.
+        // The words of the line; more than any line has are not looked at.
         std::array<std::string_view, 7> words;
         std::size_t count = 0;
         while (count < words.size()) {
@@ -233,10 +234,13 @@ Expected<std::vector<PictureWindow>, std::string> parse_picture_windows(std::str
         if (count == 0) {
             continue;
         }
-        const bool size_line = words[0] == "picture";
-        const std::size_t wanted = size_line ? 2 : 5;
-        if ((!size_line && words[0] != "window") || count != wanted + 1) {
-            return Unexpected{std::format("line {}: expected 'picture W H' or 'window X Y W H LEAN'", number)};
+        const std::size_t wanted = words[0] == "picture"      ? 2
+                                   : words[0] == "candidates" ? 1
+                                   : words[0] == "window"     ? 5
+                                                              : 0;
+        if (wanted == 0 || count != wanted + 1) {
+            return Unexpected{
+                std::format("line {}: expected 'picture W H', 'candidates N' or 'window X Y W H LEAN'", number)};
         }
         std::array<std::int32_t, 5> v{};
         for (std::size_t i = 0; i < wanted; ++i) {
@@ -246,7 +250,7 @@ Expected<std::vector<PictureWindow>, std::string> parse_picture_windows(std::str
                 return Unexpected{std::format("line {}: number {} is not a whole number", number, i + 1)};
             }
         }
-        if (size_line) {
+        if (wanted == 2) {
             if (sized || v[0] != picture.w || v[1] != picture.h) {
                 return Unexpected{std::format("line {}: the file belongs to a picture of {}x{}, this one has {}x{}",
                                               number, v[0], v[1], picture.w, picture.h)};
@@ -254,19 +258,26 @@ Expected<std::vector<PictureWindow>, std::string> parse_picture_windows(std::str
             sized = true;
             continue;
         }
+        if (wanted == 1) {
+            if (v[0] < 0 || v[0] > kMostApart) {
+                return Unexpected{std::format("line {}: candidates {} is outside 0..{}", number, v[0], kMostApart)};
+            }
+            out.apart = v[0];
+            continue;
+        }
         const PictureWindow w{.x = v[0], .y = v[1], .w = v[2], .h = v[3], .lean = v[4]};
         const bool fits = w.x >= 0 && w.y >= 0 && w.x < picture.w && w.y < picture.h && w.w >= kSmallestPictureWindow &&
                           w.h >= kSmallestPictureWindow && w.w <= picture.w && w.h <= picture.h &&
                           w.lean >= -kLargestWindowLean && w.lean <= kLargestWindowLean;
-        if (!sized || !fits || out.size() == kMostPictureWindows) {
+        if (!sized || !fits || out.windows.size() == kMostPictureWindows) {
             return Unexpected{
-                std::format("line {}: window {} at {},{} with size {}x{} and lean {} {}", number, out.size() + 1, w.x,
-                            w.y, w.w, w.h, w.lean,
+                std::format("line {}: window {} at {},{} with size {}x{} and lean {} {}", number,
+                            out.windows.size() + 1, w.x, w.y, w.w, w.h, w.lean,
                             !sized  ? "stands before the line 'picture'"
                             : !fits ? std::format("does not fit into the picture of {}x{}", picture.w, picture.h)
                                     : std::format("is one too many, at most {}", kMostPictureWindows))};
         }
-        out.push_back(w);
+        out.windows.push_back(w);
     }
     return out;
 }

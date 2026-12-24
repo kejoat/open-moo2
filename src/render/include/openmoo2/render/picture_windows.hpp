@@ -27,6 +27,16 @@ struct PictureWindow {
     friend bool operator==(const PictureWindow&, const PictureWindow&) = default;
 };
 
+// What the text file beside a picture of a hall says.
+struct HallPlaces {
+    std::vector<PictureWindow> windows{};  // in the order of the seats
+    // How many columns of the 640x480 screen the two candidates stand further to their side than in the original's
+    // hall.
+    std::int32_t apart = 45;
+    friend bool operator==(const HallPlaces&, const HallPlaces&) = default;
+};
+inline constexpr std::int32_t kMostApart = 110;  // then they touch the edges of the 640x480 screen
+
 inline constexpr std::size_t kMostPictureWindows = 32;
 inline constexpr std::int32_t kSmallestPictureWindow = 8;     // pixels
 inline constexpr std::int32_t kLargestWindowLean = 900;       // thousandths; 1000 would be a line
@@ -45,8 +55,7 @@ struct WindowSearch {
 
 // The text file for a picture of this size, with its explanation; and back. An error names the line and the value;
 // every number is checked against the picture's size.
-[[nodiscard]] std::string write_picture_windows(Size picture, const std::vector<PictureWindow>& windows);
-[[nodiscard]] Expected<std::vector<PictureWindow>, std::string> parse_picture_windows(std::string_view text,
-                                                                                      Size picture);
+[[nodiscard]] std::string write_hall_places(Size picture, const HallPlaces& places);
+[[nodiscard]] Expected<HallPlaces, std::string> parse_hall_places(std::string_view text, Size picture);
 
 }  // namespace openmoo2::render

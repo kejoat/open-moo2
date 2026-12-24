@@ -28,6 +28,8 @@ constexpr double kShineGrows = 347;
 constexpr double kShineAll = 445;
 // So much of the player's hall shines through instead: less, because its lit steps lie right behind the figures.
 constexpr double kNewShineAbove = 0.1;
+// Where the old hall has grown to this part of its way, the figure is gone: what is left of it there is too little.
+constexpr double kGoneAt = 0.85;
 
 // 0 up to `from`, 1 from `to` on, soft between.
 double soft_step(double from, double to, double v) {
@@ -370,7 +372,8 @@ HallPainter::Layer HallPainter::make_figure(const HallShow::Figure& figure) cons
         const std::int32_t row = y + figure.at.y;
         const double grown = std::clamp((row - kShineGrows) / (kShineAll - kShineGrows), 0.0, 1.0);
         const double old_shine = kShineAbove + ((1 - kShineAbove) * grown);
-        const double cover = (1 - kNewShineAbove) * (1 - (grown * std::sqrt(grown)));
+        const double gone = std::min(grown / kGoneAt, 1.0);
+        const double cover = (1 - kNewShineAbove) * (1 - (gone * std::sqrt(gone)));
         const double stronger = cover / std::max(1 - old_shine, 0.02);  // the figure's own colours again
         for (std::int32_t x = 0; x < p.w; ++x) {
             const std::size_t i =
