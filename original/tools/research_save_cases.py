@@ -37,10 +37,9 @@ import economy as E  # noqa: E402
 import research as R  # noqa: E402
 import research_rules as RR  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
+from save_layout import (OPT_CIV, OPT_DIFFICULTY, OPT_INVADERS, OPT_TACTICAL_OFF, SEED_OFFSET,  # noqa: E402
+                         STARDATE_OFFSET)
 from research_unit_cases import EFFECT  # noqa: E402
-
-SEED_OFFSET, STARDATE_OFFSET = 0x257, 0x29
-OPT_INVADERS, OPT_DIFFICULTY, OPT_TACTICAL_OFF, OPT_CIV = 0x101, 0x102, 0x106, 0x107
 
 
 def diff_lines(before: list, after: list) -> list:

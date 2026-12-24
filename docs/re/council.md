@@ -231,7 +231,7 @@ port (#128) wires them to the real routines.
 compared after every operation) and has negative controls. **Data-gated, all four ports** (`tests/sim/leaders_save_parity_test.cpp`):
 `original/tools/leaders_save_cases.py --save-dir DIR --out FILE` writes, for every 1.31 save, the model's result of one leader turn, of the
 event creation plus the per-turn effects, of one council meeting plus the end check, and of the star marks plus every empire's final score;
-`OPENMOO2_LEADERS_CASES=FILE MOO2_SAVE_DIR=DIR` runs the C++ ports on the same saves. The options and globals the stages read are taken at
-(address - 0x15F8A2) of the save. That is right only for the session word and the next turn (0x32840, 0x32842); the settings lie at 0x2E + (address - 0x191BDC) and the event table at 0x31FDA
-(the load routine's order, `oracle/save_state.py`). So these cases take other bytes for the options than the game does; both sides read the same ones, the comparison holds. The case file
-holds values derived from the player's saves: keep it under `local/`. Result: see the issue comment.
+`OPENMOO2_LEADERS_CASES=FILE MOO2_SAVE_DIR=DIR` runs the C++ ports on the same saves. The options and globals the stages read are taken at the offsets
+of [`save_layout.py`](../../original/tools/save_layout.py), the one place for them; the winner is in no save and starts as "nobody". Until 2026-12-24 (#1026) both sides read
+other bytes for the two options of the events, the galaxy size and the winner, so random events were always off, attacks of race 13 too, and somebody had always won. With the right
+values all 362 saves (1,448 stages) are equal as well. The case file holds values derived from the player's saves: keep it under `local/`. Result: see the issue comment.
