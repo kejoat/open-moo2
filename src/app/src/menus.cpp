@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/menus.hpp"
 
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -63,6 +64,14 @@ ui::Transition explain_menu_word(Session& session, ui::MenuWord word) {
 
 bool is_menu_of_settings(const ui::Screen& screen) noexcept {
     return screen.name() == "options" || screen.name() == "game-menu";
+}
+
+bool settings_may_open(ui::ScreenStack& stack) {
+    if (stack.fading() || stack.empty() || stack.has("settings") || stack.has("game-menu") || stack.has("options")) {
+        return false;
+    }
+    const std::string_view top = stack.top()->name();
+    return top != "help-box" && top != "video";
 }
 
 ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {
