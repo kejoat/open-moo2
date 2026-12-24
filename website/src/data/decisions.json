@@ -30,30 +30,6 @@
 			"why": "It is what a player expects who gives both, and our game is checked against 1.31 only. A first try by hand worked."
 		},
 		{
-			"id": "Q45",
-			"when": "now",
-			"issue": 544,
-			"title": "Full screen height: how do the painted scenes fill it?",
-			"asked": "2026-12-24",
-			"about": "This is about the full-screen paintings: council, news, audience and the room of the invaders. They are 480 rows high. To fill a taller window, for example 540 rows on Full HD or 600 on 1920 x 1200, the painting can be continued by its own mirror image above and below, or it can be enlarged with its own proportions until it reaches the top and the bottom, as you chose for the main menu and the films. At the left and right both ways continue it with its dark mirror image, as today.",
-			"pictures": [
-				{ "title": "The council on Full HD (1920 x 1080)", "note": "The enlarged one is a test picture, the mirrored one comes from the program. Look at the floor at the bottom and at the size of the figures.", "images": [
-					{ "file": "q45-1.webp", "label": "a: enlarged", "alt": "The council hall enlarged until it fills the height; the floor is seen once and the figures are a little larger", "width": 1920, "height": 1080 },
-					{ "file": "q45-2.webp", "label": "b: continued as a mirror image", "alt": "The council hall at its old size; the pattern of the floor is mirrored at the bottom edge", "width": 1920, "height": 1080 }
-				] },
-				{ "title": "The invaders on 1920 x 1200", "note": "The tallest usual window, so the difference is largest here. Look at the claws at the top and at the body at the bottom.", "images": [
-					{ "file": "q45-3.webp", "label": "a: enlarged", "alt": "The invader enlarged until it fills the height, with nothing seen twice above or below", "width": 1920, "height": 1200 },
-					{ "file": "q45-4.webp", "label": "b: continued as a mirror image", "alt": "The invader at its old size; claws at the top and the body at the bottom are seen a second time, upside down", "width": 1920, "height": 1200 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Enlarge the painting", "means": "The scene stays complete as it was painted, with nothing repeated above or below. Figures and texts get a little larger, about an eighth on Full HD and a quarter on 1920 x 1200, and slightly softer. A medium change; the main menu already works this way." },
-				{ "key": "b", "name": "Continue it as a mirror image", "means": "Built already. Every pixel stays sharp, but patterns, claws and the lower part of the news desk are seen twice, most clearly on tall windows." }
-			],
-			"recommend": "a",
-			"why": "These scenes are paintings like the main menu, and a mirror image above and below is easy to notice."
-		},
-		{
 			"id": "Q43",
 			"when": "now",
 			"issue": 539,
@@ -151,6 +127,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S74", "issue": 544, "date": "2026-12-24", "title": "Painted scenes: enlarged to the full height, with a drawn continuation at the sides", "decision": "Council, audience, news and the room of the invaders are enlarged with their own proportions until they reach the top and the bottom, like the main menu. The rest at the sides shall not be a mirror image: the program draws a continuation of the background that makes sense.", "effect": "Nothing is seen twice any more. Enlarging is built first, because the full screen height waits for it. For the sides test pictures come first as a new question. Classic keeps the original's scenes." },
 		{ "id": "S73", "issue": 538, "date": "2026-12-24", "title": "German game: all words of the new menus are German", "decision": "In the Remake every button of the game menu, the main menu and the options screen is German when the language is German, the old buttons included. Classic keeps the painted English words.", "effect": "Lettering in the style of the original's buttons for the old words too; one language on every menu." },
 		{ "id": "S72", "issue": 495, "date": "2026-12-23", "title": "Rule 'Empire economy before colonies': no money from new buildings and spies", "decision": "The fix stays on by default in the Remake, but its side effect goes: a new building or spy brings in no money in its first turn.", "effect": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake differs here from the fans' version 1.40. Classic without the fix is unchanged (#495)." },
 		{ "id": "S71", "issue": 463, "date": "2026-12-23", "title": "Colours of the empires 9 to 13: light and clear", "decision": "The five additional empires get cyan, lime, lilac, salmon and cream.", "effect": "The most similar two of the 13 colours are clearly easier to tell apart than the most similar two of the original's eight, also for colour-blind players. A screen without a free place for a colour shows the nearest one it has. Classic does not change (#434, #463)." },

@@ -30,10 +30,6 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q45-1.webp | The council on Full HD (1920 x 1080): a: enlarged, for question Q45 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q45-2.webp | The council on Full HD (1920 x 1080): b: continued as a mirror image, for question Q45 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q45-3.webp | The invaders on 1920 x 1200: a: enlarged, for question Q45 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
-| decisions/q45-4.webp | The invaders on 1920 x 1200: b: continued as a mirror image, for question Q45 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q43-1.webp | The options screen of the main menu: a: seven buttons and Return below, for question Q43 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q43-2.webp | The options screen of the main menu: b: eight buttons and Cancel below, for question Q43 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q42-1.webp | The button Mods in the new game menu: a: dimmed, for question Q42 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
