@@ -156,7 +156,9 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   window of a scanned ship is open the panel shows the current ship alone, with its systems (*verified*, German recording 2026-12-20).
   **While SCAN or BOARD is lit** the pointer over a ship or stack changes nothing in the panel either: no target window, and the weapon
   lines are not lit as "fires at the target under the pointer" (*verified* 2026-12-20, English recording of a base in a battle inside a turn:
-  pointer over an enemy ship, over an own ship, over the base itself; `pending-252g.txt`, #252).
+  pointer over an enemy ship, over an own ship, over the base itself; `pending-252g.txt`, #252). In two battles of 2026-12-24
+  the list was lit while the box that refuses a boarding was open and dark again after it, whatever ship was clicked; in nine cases of a third battle it stayed dark. Which
+  battle does it is *not known* (*hypothesis*: the box opens on the display page that is not shown, with an older list); the remake keeps it dark.
 - **The portrait is older than the ship:** the panel is only made again with the whole screen (0x2c601): for the next ship, by a move or
   an order that changes the move points, a refused order, the grid and move box switches and every jump of the view, so also a click on
   the radar. Not by SCAN, BOARD, scrolling, a weapon's switch or the tabs. A ship without a drive (a base) turns by two steps when its side's turn

@@ -193,7 +193,8 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
             }
             break;
         // A field catches the stack: its pictures round the point. Every draw moves the picture on by one, also from
-        // one catch to the next, so the second catch of a battle does not begin with the first picture.
+        // one catch to the next and to the next battle (verified 2026-12-24), so only the first catch of all begins
+        // with the first picture.
         case Kind::stack_field: {
             const sim::RecordTable& S = state.combat.ships;
             const auto still = without(state, event.ship);
@@ -210,7 +211,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
                                  .at = {event.x - state.view_x * kTacticalCell - kFieldMiddle,
                                         event.y - state.view_y * kTacticalCell - kFieldMiddle},
                                  .entry = kEffectField,
-                                 .frame = field_picture_++ % pictures(kEffectField)});
+                                 .frame = running_->catching_field++ % pictures(kEffectField)});
                 add(std::move(f));
             }
             pending_.push_back({.effect = Sound::field_4, .kind = audio::EffectOrder::Kind::fade});
@@ -368,11 +369,12 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
     auto panel = std::exchange(before_fire_, std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state}));
     auto bars = std::exchange(bars_, nullptr);
     const auto still = whole(state);
-    const std::int32_t still_tick = tick_;
+    std::int32_t still_tick = tick_;
+    auto below = still;
     const auto next = [&](const std::shared_ptr<const TacticalScene>& scene) {
         TacticalFrame f = frame_of(state, kTick);
         f.scene = scene;
-        f.under = still;
+        f.under = below;
         f.under_tick = still_tick;
         if (panel) {
             f.panel = std::exchange(panel, nullptr);
@@ -395,10 +397,16 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
         const auto apart = without(state, event.ship);
         use_colours(kEffectTransport);
         pending_.push_back({.effect = Sound::blast_20});
+        // All pictures of the line and the first one after it have the lists from before; the ship goes by the tick
+        // after the map's, and the stored screen is one without the ship from now on (recording of 2026-12-24).
+        const auto old_panel = panel;
+        const auto old_bars = bars;
+        below = apart;
         for (int k = 0; k < kTransportFrames; ++k) {
             TacticalFrame f = next(apart);
-            f.under = apart;
-            f.ops_tick = f.tick;
+            panel = old_panel;
+            bars = old_bars;
+            f.ops_tick = f.tick + 1;
             f.ops = {
                 {.kind = Op::Kind::line,
                  .at = ship,
@@ -413,6 +421,7 @@ void TacticalPlayer::record_bombs(const sim::TacticalEvent& event, const sim::Ta
             frames_.push_back(std::move(f));
         }
         pending_.push_back({.effect = Sound::blast_20, .kind = audio::EffectOrder::Kind::fade});
+        still_tick = tick_;
     }
     // The bombs fly to the planet.
     const int facing = sim::TacticalBattle::facing16(from.x, from.y, planet.x, planet.y) & (kFacings - 1);

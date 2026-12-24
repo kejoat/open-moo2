@@ -18,6 +18,9 @@ struct RunningFrames {
     std::uint32_t system = 0;
     // The star pictures of the monster's dialog: the frame the next star with this picture is drawn in.
     std::array<std::uint8_t, 11> map_stars{};
+    // Battles: the field that catches missiles and the one that throws beams back; neither starts anew with a battle.
+    int catching_field = 0;
+    int reflecting_field = 0;
 
     constexpr void next_system() noexcept { system = (system + 1) % kSystemPeriod; }
 };
