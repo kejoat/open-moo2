@@ -111,7 +111,7 @@ Transition ArrivalReportScreen::handle(const InputEvent& event) {
         if (original_ && press && event.button == MouseButton::left) {
             return Transition::pop();
         }
-        const Transition next = popup_.handle(event);
+        Transition next = popup_.handle(event);
         if (next.kind != Transition::Kind::stay || !press || event.button != MouseButton::left) {
             return next;
         }
