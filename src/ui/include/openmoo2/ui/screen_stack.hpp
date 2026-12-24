@@ -43,6 +43,16 @@ public:
         return at == screens_.end() ? nullptr : at->get();
     }
     [[nodiscard]] Screen* top() noexcept { return screens_.empty() ? nullptr : screens_.back().get(); }
+    // The screen right under the top one, null when there is none.
+    [[nodiscard]] Screen* under() noexcept {
+        return screens_.size() < 2 ? nullptr : screens_[screens_.size() - 2].get();
+    }
+    // No box is enlarged for now: the guide of a campaign marks a place in it (#532).
+    void set_plain_boxes(bool on) noexcept { plain_boxes_ = on; }
+    // Whether a screen with this name is open, wherever it lies.
+    [[nodiscard]] bool holds(std::string_view name) const noexcept {
+        return std::ranges::any_of(screens_, [name](const auto& s) { return s->name() == name; });
+    }
     // True after a screen asked to quit, or when the last screen closed.
     [[nodiscard]] bool finished() const noexcept { return quit_ || screens_.empty(); }
 
@@ -159,6 +169,7 @@ private:
     void draw_box(Screen& s, Surface& surface);  // the same, or larger with that switch (#297)
     // The pointer as the top screen sees it while its box is shown enlarged (#297).
     [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;
+    bool plain_boxes_ = false;
     std::optional<BoxZoom> zoom_{};
     const Screen* zoomed_ = nullptr;
     render::Point pointer_{-1, -1};      // canvas pixels

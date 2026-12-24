@@ -296,6 +296,7 @@ public:
     [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
 private:
     [[nodiscard]] render::Rect title() const noexcept;  // where a press begins to drag the box
@@ -335,6 +336,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     // What happens to this box once the box above it (the question about the picked planet) is gone.
     void finish(Transition next) { next_ = std::move(next); }
 

@@ -27,6 +27,8 @@
 namespace openmoo2::ui {
 
 class FrameSides;
+struct GuideAsk;
+struct GuideAnswer;
 
 class Screen;
 
@@ -282,6 +284,9 @@ public:
     virtual void shown_again() {}
     // By the screen stack after Transition::renew: the fade-out is over, the next scene of the same screen begins.
     virtual void renewed() {}
+    // The part of the screen that the guide of a campaign asks for (ui/guide_places.hpp), in the coordinates of
+    // handle(). A screen without it leaves the answer as it is.
+    virtual void guide_place(const GuideAsk& /*ask*/, GuideAnswer& /*answer*/) const {}
     // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
     // not get the click. Coordinates as in handle().
     [[nodiscard]] virtual ScreenHelp help() const { return {}; }
@@ -374,15 +379,26 @@ public:
         const bool parted = rows.top > 0 || rows.bottom < kScreenSize.h;
         return {at.x - frame_x(), parted ? rows.in_screen(at.y, picture_.h) : at.y - frame_y()};
     }
-    // The other way: this screen's pixel, or a part of the screen, in the picture (for screens in one piece).
+    // The other way: this screen's pixel, or a part of the screen, in the picture.
     [[nodiscard]] render::Point in_picture(render::Point own) const noexcept {
-        const render::Point at{own.x + frame_x(), own.y + frame_y()};
+        const render::Point at = in_boxes(own);
         return on_boxes_ ? boxes_.to_whole(at) : at;
     }
     [[nodiscard]] render::Rect in_picture(render::Rect own) const noexcept {
-        const render::Rect at{own.x + frame_x(), own.y + frame_y(), own.w, own.h};
+        const render::Rect at = in_boxes(own);
         return on_boxes_ ? boxes_.to_whole(at) : at;
     }
+    // The same in the dots this screen is drawn with: on_boxes() = those of the boxes' picture, else the picture's.
+    [[nodiscard]] render::Point in_boxes(render::Point own) const noexcept {
+        const FrameRows rows = frame_rows();
+        const bool parted = rows.top > 0 || rows.bottom < kScreenSize.h;
+        return {own.x + frame_x(), parted ? rows.in_picture(own.y, picture_.h) : own.y + frame_y()};
+    }
+    [[nodiscard]] render::Rect in_boxes(render::Rect own) const noexcept {
+        const render::Point at = in_boxes(render::Point{own.x, own.y});
+        return {at.x, at.y, own.w, own.h};
+    }
+    [[nodiscard]] bool on_boxes() const noexcept { return on_boxes_; }
 
 protected:
     virtual void canvas_changed() {}

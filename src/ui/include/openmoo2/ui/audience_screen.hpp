@@ -281,6 +281,7 @@ public:
     }
     void set_scene_hole(std::uint8_t colour) override { own_.set_hole(colour); }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
     // While the empire's words are friendly the theme of its race (standard races 0..12 = themes 1..13; any other race

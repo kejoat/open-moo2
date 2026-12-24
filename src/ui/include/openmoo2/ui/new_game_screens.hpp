@@ -265,6 +265,8 @@ class NewGameOptionsScreen final : public Screen {
 public:
     using Accept = std::function<Transition(const sim::NewGameSettings&)>;
     NewGameOptionsScreen(std::shared_ptr<const NewGameOptionsArt> art, Accept accept);
+    // What is chosen when it opens (a campaign that shows this screen).
+    void set_settings(const sim::NewGameSettings& settings) { state_.settings = settings; }
     [[nodiscard]] std::string_view name() const noexcept override { return "new-game-options"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
@@ -274,6 +276,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const NewGameOptionsState& state() const noexcept { return state_; }
@@ -382,9 +385,12 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
+    // The race whose portrait shows at first (a campaign that names one).
+    void set_highlight(std::size_t race) noexcept { state_.highlight = race < kRaceButtons ? race : state_.highlight; }
     // Opens the screen as the original does after the options: the portrait appears with the first tick (after the
     // fade-in, which does not tick the screen).
     void hide_portrait_until_tick() noexcept {
@@ -499,6 +505,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
@@ -581,6 +588,7 @@ public:
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const RulerNameState& state() const noexcept { return state_; }
 
 private:
@@ -646,6 +654,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
 

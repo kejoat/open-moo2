@@ -52,6 +52,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
 private:
     [[nodiscard]] Transition facts_of_last_planet() const;

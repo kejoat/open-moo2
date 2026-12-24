@@ -29,6 +29,7 @@
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/map_values.hpp"
+#include "openmoo2/ui/map_visit.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -111,6 +112,8 @@ struct MapViewport {
     const std::vector<StarSigns>* signs = nullptr;
     const std::vector<float>* star_most = nullptr;  // star_limits (map_growth.hpp); null = no limits
     render::SmoothPainter* painter = nullptr;       // only with `fine`; null = one for this drawing alone
+    std::optional<std::size_t> blink_star{};        // this star is shown at `blink_share` of its size (MapVisit)
+    double blink_share = 1.0;
 
     // The part of the galaxy `camera` shows on the map window of `layout` (the rest as in `*this`).
     [[nodiscard]] MapViewport seen_by(const MapCamera& camera, const MapExtent& extent,
@@ -244,6 +247,7 @@ public:
     Transition tick() override;
     void tick_below(std::optional<render::Point> pointer) override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kMapLargestCanvas; }
     // There is always more room between the stars, or more of them in sight.
@@ -260,6 +264,13 @@ public:
     void centre_on(render::Point galaxy);
     // True while the seamless zoom moves the map.
     [[nodiscard]] bool gliding() const noexcept { return seamless_shown_ && glide_.moving(); }
+    // Remake (#1010): the map comes closer to a star, the star blinks, the map goes back to where it was (to the whole
+    // galaxy, if the star was not in the window). Without the setting for the seamless zoom, too. False when there is
+    // no such thing: in Classic, with calm pictures, for an unknown star.
+    bool visit(std::size_t star);
+    [[nodiscard]] bool visiting() const noexcept { return visit_.has_value(); }
+    // Ends it at once, with the map where it would have ended.
+    void end_visit();
     // Classic: the original's own zoom (map_zoom.hpp). The app owns the view for the same reason; with it the two ZOOM
     // buttons, the keys + and - and the right button work as in the original, and there is no camera.
     void set_zoom(MapZoomView* zoom);
@@ -489,7 +500,13 @@ private:
     std::optional<formats::Vga6Palette> left_palette_{};
     void look();  // takes the viewport and the parallax from the camera
     // The seamless zoom (#600). The camera holds the goal, the glide what is shown on the way there.
-    [[nodiscard]] bool seamless() const noexcept { return camera_ != nullptr && seamless_ != nullptr && *seamless_; }
+    [[nodiscard]] bool seamless() const noexcept {
+        return camera_ != nullptr && (visit_ || (seamless_ != nullptr && *seamless_));
+    }
+    void tick_visit();
+    // A visit moves only the glide: the camera keeps what the player looked at.
+    std::optional<MapVisit> visit_{};
+    bool visit_whole_ = false;                // it ends with the whole galaxy
     void follow_glide();                      // the camera and the viewport after the glide changed
     void look_fine(const MapExtent& extent);  // the viewport for what the glide shows
     bool navigate_fine(const InputEvent& event, bool free_ground);

@@ -132,6 +132,7 @@ struct GameMenuState {
     std::int32_t music = kGameMenuSliderMax;  // slider positions 0 .. kGameMenuSliderMax
     std::int32_t effects = kGameMenuSliderMax;
     GameOptions options{};
+    bool save_shut = false;       // SAVE is dimmed: this game cannot be saved (a campaign, #532)
     std::string more_settings{};  // Remake: the line that opens the remake's own settings; empty = none (Classic)
     bool fresh_names = false;  // Remake: a name typed into an empty or damaged slot takes the place of its text (#453)
     std::vector<SaveRows> lists{};  // the load page shows one at a time, the save page always the first
@@ -161,6 +162,7 @@ struct GameMenuActions {
     std::function<std::pair<int, int>()> levels{};  // the volumes as they are, percent
     std::function<Transition()> new_game{};         // the question before it
     std::function<Transition()> quit{};
+    std::function<Transition()> no_save{};  // why SAVE is dimmed (GameMenuState::save_shut)
     std::function<void(bool effects, int percent, bool released)> volume{};
     std::function<void(const GameOptions&)> options{};
     std::function<Transition()> more_settings{};         // the remake's own settings (GameMenuState::more_settings)

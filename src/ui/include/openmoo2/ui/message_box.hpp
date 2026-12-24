@@ -137,6 +137,7 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
 private:
     Transition answer(bool yes);

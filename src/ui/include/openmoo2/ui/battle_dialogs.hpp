@@ -148,6 +148,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
 private:
     std::shared_ptr<const StarSystemPopupArt> art_;
@@ -230,6 +231,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] sim::BombingState bombing() const noexcept { return bombing_; }
 

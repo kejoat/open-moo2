@@ -1,6 +1,6 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-24: **steps 1, 5 and most of 6 of the plan are built** (#620, #621; sections 18 and 19 say what works and what
+Status 2026-12-24: **steps 1, 5 and most of 6 of the plan are built** (#620, #621; sections 18 to 20 say what works and what
 was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
@@ -165,7 +165,7 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 | `lock_treaty` | a treaty or war that nobody can end for N turns | built (#621) |
 | `give_money`, `give_technology`, `give_building` | presents (money also negative) | built |
 | `give_leader`, `hand_over_star` | a leader, a system | later |
-| `create_ships`, `create_colony`, `remove_group` | reinforcements, a colony that is there from the start, ships that leave | built (#621) |
+| `create_ships`, `create_colony`, `remove_group`, `remove_ships` | reinforcements, a colony that is there from the start, ships that leave | built (#621, #532) |
 | `reveal_star` | marks a place as explored | built (#620) |
 | `spawn_monster`, `game_event` | the game's own monsters and random events, on purpose | routines exist, need an entry point |
 | `allow`, `forbid` | a technology, building or hull class is (not) available on this map | new: a list that the research and build checks read |
@@ -558,6 +558,7 @@ player's own race, banner and ruler stand in `player`.
 |---|---|---|
 | `create_ships` | `who`, `place`, `design`, `count` (1 to 20), `group`, `hold` | the ships are in orbit at once; the star is known to the empire |
 | `remove_group` | `group` | the ships that are left leave the game; officers stay employed |
+| `remove_ships` | `who` | the same for all ships of an empire that belong to no group: the ones a new game gives (#532) |
 | `order` | `group`, `order`: `stay` or `free` | see below |
 | `create_colony` | `who`, `place`, `orbit`, `count` | a colony with so many people, at most as many as the planet takes. Without `orbit` the free planet with the most room |
 | `give_building` | `who`, `place`, `orbit`, `number` | a building that stays (not 11, 17, 37, 44, 48, which are used up); without `orbit` in the largest colony there |
@@ -629,3 +630,87 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
 
 **Not built:** the orders `move` and `attack_star`, `turns` of an order (use an event with `free`), counters for battles and losses,
 `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`, `scene`.
+
+## 20. A guide on a map (#532, #529)
+
+A map may have a `guide`: steps that say what to do next. The tutorial ([`tutorial.md`](tutorial.md)) is a campaign made of it, in
+`data/campaigns/tutorial`; every other campaign can use it for its first turns. Not judged by the owner yet: the look and the words of the tutorial.
+
+```json
+"guide": {
+  "only_marked": true,
+  "steps": [
+    { "id": "scout",
+      "pages": [{ "text": "step.scout.1" }],
+      "way": [
+        { "on": "galaxy-map", "mark": "fleet", "group": "scout" },
+        { "on": "fleet-panel", "mark": "ships", "group": "scout", "text": "note.one_ship" },
+        { "on": "fleet-panel", "mark": "star", "place": "colony", "text": "note.send_scout" }
+      ],
+      "until": { "is": "sent", "group": "scout", "place": "colony" } }
+  ]
+}
+```
+
+- **A step** has `pages` (the box shows them one after the other, NEXT turns them), a `way` and an end, `until`. Without `until` the step only wants
+  to be read.
+- **The way** says for every screen (`on`: its name in the program) what is marked there, and with `text` what the box says there instead of the last
+  page. Of several entries for one screen the first that is not done yet counts, so a step may ask for three clicks on one screen.
+- **`look_at`** (a place of the map, may be missing): before the box of the step appears, the star map shows where that place is (#1010, S110). The map comes
+  closer until the star stands large in the middle, the star blinks three times, and the map goes back to exactly where it was, about three seconds in
+  all; the eye follows the star to its place. `ui::MapVisit` has the clock and the way; the views and sizes are those of the seamless zoom, also when that
+  setting is off. A click or a key ends it at once and does nothing else. With "Calm pictures" nothing moves or blinks: the step marks
+  the star with its still brackets at once. A star outside the window: it ends with the whole galaxy. Never in Classic (it has no campaigns, and its map refuses it).
+- **SKIP STEP does the step** (S80): the program clicks the marked places one after the other, slowly enough to follow, until the step is done. So
+  every step that can be skipped can also be done, and a test plays the whole guide that way (`--guide-play`, `--guide-choice`).
+- **END GUIDE:** in a campaign with `"saving": "never"` one question, then the main menu (S78); else only the guide ends and the game goes on.
+- A guided map shows no box with goals at its start and no box with its result: the guide has said both.
+
+| `mark` | With | What it is |
+|---|---|---|
+| `none` | - | the box only speaks |
+| `button` | `button`: one name, or a list of up to four of which the player takes one | `research`, `colonies`, `planets`, `races`, `turn`, `back`, `accept`, `change`, `send_colony`, `audience`, `declare_war`, `leave`, `yes`, `done`, `wait`, `auto`, `invade`, `bombard` |
+| `star` | `place` | on the map, also under the fleet box |
+| `fleet` | `group` | its icon on the map |
+| `ships` | `group` | in the fleet box exactly these ships are to be chosen: the next one whose choice is wrong is marked |
+| `line` | `number` or `place` | a technology, a race, something to build (codes of the build list), or a colony; on the banners all colours |
+| `planet` | `place`, `orbit` | in the list of the planets, or in the box that asks whom to attack |
+| `empire` | `who` | its portrait |
+| `colonist`, `job` | `job`: `farmer`, `worker`, `scientist` | the last one with this work; the row to put him down |
+| `ship`, `near_ship` | `group` | in a battle: a ship; the free cell the current ship reaches that is nearest to it |
+| `current` | - | the ship whose turn it is |
+| `radar` | `group` | in a battle: its dot on the radar, until the ship itself is in sight |
+| `anywhere` | - | the screen goes on with a click |
+
+| `until` | With | Done when |
+|---|---|---|
+| `read` | - | NEXT was pressed (also without `until`) |
+| `screen` | `screen` | it shows |
+| `left` | `screen`, `instead` (may be missing) | it was open during the step and is closed again; `instead` names the window a setting of the player opens in its place (a click on a star may open the colony) |
+| `chosen` | - | one of the marked buttons was clicked |
+| `sent` | `group`, `place` | all ships that are left have this course, or are there |
+| `researching` | `number` | it is the project |
+| `building_first` | `place`, `number` | it is the first thing in the colony's list |
+| `works` | `place`, `job`, `count` | at least so many work there |
+| `war_declared` | `who` | the player has declared war on it: it begins when the turn ends |
+| `beaten` | `group` | no ship of it is left, already during the battle |
+| `moved` | - | in a battle: the ship whose turn it was has moved, or it is another ship's turn |
+| any condition of section 4 | as there | it is true in the game as it is now, also between two turns |
+
+**What reacts** (`"only_marked": true`, the default): the marked place, the buttons of the box, right clicks that explain, the pointer. Always allowed:
+the menu of the game (GAME, Escape on the map and in a battle), F1, F10, Alt+F4 and the window's X, and Escape or RETURN from a screen the player
+opened. Everything else does nothing; the mark and the box light up once. **Nobody gets stuck:** a window the step says nothing about (a report, a
+question of the game) reacts as always and has no box; a screen that is not on the way marks its own way back; and when the marked thing is not in
+sight, nothing is locked. `"only_marked": false` only shows and locks nothing.
+
+**The box** never lies over the marked place, over the parts of the screen it speaks of, or over a ship in a battle; when there is no room only the mark
+shows. The marks are those of [`tutorial.md`](tutorial.md) ("Marks").
+
+**Other new parts:** the effect `remove_ships` (`who`) takes all ships of an empire that belong to no group, so an author can replace the ships of
+the start. `"screens": "new_game"` in `player` begins the campaign with the screens of a new game; they are set as the file says, the player confirms
+them and chooses a name and a banner.
+
+**How it works.** `campaign/guide.hpp` is the model. Every screen answers `guide_place()` itself: where is this part, what has to be clicked, is it
+done (`ui/guide_places.*`). `app/campaign_guide.*` asks the screen on top, draws the box of `ui/tutorial_layer.*`, lets events through or not, and
+clicks. It gives no order of its own and changes no rule; the step it is at is saved with the map (line `guide N` of the section `MISN`) when the campaign can be
+saved. Without a campaign, and in Classic, it never draws and never takes an event.
