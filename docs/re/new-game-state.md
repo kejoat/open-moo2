@@ -106,13 +106,16 @@ did not know the exclusions of step 1.)
   lie behind those in use (`GeneratedGalaxy::nebula_slots`); the count says how many are valid.
 - **Autosave of a new game:** the original saves slot 10 at the end of the set-up, before the generator goes back to the seed and with an empty
   description; most recorded saves below are this file.
+- **The first turn starts on the galaxy seed** (#946, *verified* 2026-12-24): the very last step puts the generator back to it, whatever the set-up drew. All 111 recorded saves
+  made on the first map hold it, with one or several people at the computer. Until then the remake went on behind the last draw of the set-up, so the luck of every new game was another one than
+  in the original from its first turn on. `build_new_game_save` writes the seed now and hands out the state before the reset (`setup_end`) for the comparison with the automatic save.
 
 ## Comparison with saves the original wrote after the same new game (2026-12-19)
 
 Eleven saves at stardate 3500.0 written by the original 1.31 (English, headless DOSBox). Settings, race, banner and ruler name are read from each save,
 the state is built and the pairs are compared (`tests/save/new_game_state_parity_test.cpp`, data-gated: `OPENMOO2_NEWGAME_SAVES`, `MOO2_LBX_DIR`,
-`OPENMOO2_NEWGAME_OUT`; by field: `newgame_state_cmp.py`). **All record tables (colonies, planets, stars, leaders, empires, ships) and the generator state in
-the header are equal in every byte;** what is left lies in the header and is not made by a rule of the new game:
+`OPENMOO2_NEWGAME_OUT`; by field: `newgame_state_cmp.py`). **All record tables (colonies, planets, stars, leaders, empires, ships) and the generator behind the
+last draw of the set-up (`setup_end`) are equal in every byte;** the header's generator is the galaxy seed since #946; what is left lies in the header and is not made by a rule of the new game:
 
 | Save | Level, empires, Tactical Combat | Differing bytes before #282 | now | Description | Options | Other |
 |---|---|---|---|---|---|---|
@@ -139,7 +142,7 @@ Every remaining difference and its reason:
 | header +4 (description) | 24-31 | ten of the saves are the original's own autosave at the end of the set-up, whose description is empty; the remake writes "ruler, race, n colony" as the original does for a save by hand (equal in `24c34f91`; the plural form is a hypothesis) |
 | header +0x45 .. +0xBF, +0xE1, +0xE4 | 43 | the network, modem and serial port set-up of the player's own settings file; the original never takes them from a save ([`formats/save.md`](formats/save.md) "Settings block"), the remake has no such settings and writes zeros |
 | header +0x43 | 0-1 | slot of the player's last save, changed by every save and load |
-| header +0x257 | 0-4 | only where the recording tool wrote a generator state itself |
+| header +0x257 | 4 | these saves are the original's automatic save, written just before the generator goes back to the galaxy seed; saves made on the map are equal (#946) |
 | tail 0x31B5A .. (popup boxes) | 0-32 | the recording tool had a popup open |
 
 ## Unknown fields (honest list)

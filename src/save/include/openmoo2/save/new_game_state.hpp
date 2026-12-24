@@ -73,7 +73,10 @@ struct NewGameStateInput {
 
 // Builds the state. Errors name what is missing or out of range (a rule table that is not given, a pool that does not
 // have 67 records, a star or planet count above the tables).
+// The game starts with its generator on the galaxy seed. `setup_end` (optional) receives the state behind the last draw
+// of the set-up, which the original's automatic save of a new game holds: it is written just before the reset.
 [[nodiscard]] Expected<SaveFile, SaveError> build_new_game_save(const NewGameStateInput& in,
-                                                                std::string_view name = "<new game>");
+                                                                std::string_view name = "<new game>",
+                                                                std::uint32_t* setup_end = nullptr);
 
 }  // namespace openmoo2::save

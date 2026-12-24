@@ -170,8 +170,17 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         in.movement = &rules->movement;
         in.turn_small = &rules->turn_small;
         in.diplomacy = &rules->diplomacy;
-        const auto built = save::build_new_game_save(in, path);
+        std::uint32_t setup_end = 0;
+        const auto built = save::build_new_game_save(in, path, &setup_end);
         REQUIRE(built.has_value());
+        // A save made on the first map holds the galaxy seed (#946); the automatic save of the set-up is written just
+        // before that and holds the state behind the last draw. (Saves put together from memory dumps hold neither.)
+        const bool from_map = ref->header.rng_seed == seed;
+        const bool from_setup = ref->header.rng_seed == setup_end;
+        std::cout << (from_map ? "generator as on the first map"
+                               : (from_setup ? "generator as after the set-up" : "generator of a dump"))
+                  << "\n";
+        CHECK(built->header.rng_seed == seed);
         const auto bytes = save::serialize_save(*built, path);
         REQUIRE(bytes.has_value());
         compare_tables(*ref, *built);

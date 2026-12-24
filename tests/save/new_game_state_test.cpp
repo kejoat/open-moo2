@@ -127,6 +127,18 @@ TEST_CASE("new game state: the same inputs give the same state; the options deci
     CHECK(colonies > 3);
 }
 
+TEST_CASE("new game state: the first turn starts with the generator on the galaxy seed (#946)", "[newgame][save]") {
+    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}}) {
+        INFO("start level " << int{tech});
+        std::uint32_t setup_end = 0;
+        const auto built = save::build_new_game_save(make_input(4, 1, tech, 0x13572468), "seed", &setup_end);
+        REQUIRE(built.has_value());
+        CHECK(built->header.rng_seed == 0x13572468U);
+        CHECK(setup_end != 0x13572468U);  // the set-up did draw
+        CHECK(setup_end != 0);
+    }
+}
+
 TEST_CASE("new game state: missing rule tables and bad counts are errors with the values", "[newgame][save]") {
     auto in = make_input(3, 0, 1, 5);
     in.ai = nullptr;
