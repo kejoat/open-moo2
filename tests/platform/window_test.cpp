@@ -182,7 +182,8 @@ TEST_CASE("the number pad: digits with Num Lock, cursor keys without, as SDL rep
         CHECK(press(key, SDL_KMOD_NUM | SDL_KMOD_LSHIFT).key == meant);
     }
     // These do not care about Num Lock.
-    for (const SDL_Keymod num : {SDL_KMOD_NUM, SDL_KMOD_NONE}) {
+    for (const bool on : {true, false}) {
+        const SDL_Keymod num = on ? SDL_KMOD_NUM : SDL_KMOD_NONE;
         CHECK(press(SDLK_KP_ENTER, num).key == ui::Key::enter);
         CHECK(press(SDLK_KP_PLUS, num).character == '+');
         CHECK(press(SDLK_KP_MINUS, num).character == '-');
