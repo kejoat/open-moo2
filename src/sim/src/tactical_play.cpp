@@ -1270,6 +1270,9 @@ void TacticalBattle::turn_start(int i) {
         S.w8(i, sf::flag_48, S.u8(i, sf::flag_48) | 0x10);
     }
     S.w8(i, sf::flag_49, 0);
+    if (options_.black_hole_retreat && S.u8(i, sf::retreating) == 1) {
+        c_.current_speed(i);  // takes the order back when the ship cannot move
+    }
     if (S.u8(i, sf::retreating) == 1) {
         if (s_.network != 0 && s_.initiative != 0) {
             unsupported("network battles");
