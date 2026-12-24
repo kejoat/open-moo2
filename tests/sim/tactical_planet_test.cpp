@@ -4,13 +4,18 @@
 // #187) and the safety tests of the sphere weapons (docs/re/tactical-ai.md 3 and 14) on small synthetic states. The
 // parity with the original is in battles_played_test.cpp and tactical_setup_played_test.cpp (data-gated).
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <memory>
+#include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "tactical_cases.inc"
@@ -119,8 +124,9 @@ EconomyState world(int weapon) {
 }
 
 // Bombards the colony with the given ships and returns what was destroyed.
-BombRecord bombard(EconomyState& s, const std::vector<int>& fleet) {
+BombRecord bombard(EconomyState& s, const std::vector<int>& fleet, const TacticalOptions& options = {}) {
     TacticalCampaign tc;
+    tc.options = options;
     tc.combat = &rules().combat;
     tc.tactical = &rules().tactical;
     tc.design = &rules().design;
@@ -235,6 +241,69 @@ TEST_CASE("tactical bombardment: ten volleys give bomb or biological hits", "[si
         const std::uint32_t seed = s.rng.seed();
         CHECK(bombard(s, {})[2] == 0);
         CHECK(s.rng.seed() == seed);
+    }
+}
+
+// 0x42781 runs with the effects off, so every weapon hits at once and in every direction. The switches for battles must
+// not change that: a stack that only flew the steps of its launch never reached a large planet (#987).
+TEST_CASE("tactical bombardment: the switches for battles let every weapon hit (#987)", "[sim][tactical]") {
+    // Missiles, torpedoes, fighters, beams, bombs of both kinds and the special weapon that reaches a planet.
+    constexpr std::array<int, 17> kWeapons{14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31, kBeam, kBomb, kBio, 38, 6, 4};
+    using Ids = std::vector<std::string>;
+    const auto hits = [](int weapon, int size, int hull, int arc, const Ids& on) {
+        EconomyState s = world(weapon);
+        s.planets.w8(kPlanet, 5, size);
+        s.ships.w8(0, 0x10, hull);
+        s.ships.w8(0, 0x20, arc);
+        const BombRecord rec = bombard(s, {0}, tactical_options_from(on));
+        return std::tuple{rec[3] | rec[4] << 8, rec[6] | rec[7] << 8, s.rng.seed()};
+    };
+    Ids every;  // all switches for battles
+    for (const RuleOptionDef& option : rule_option_registry()) {
+        const std::string id{option.id};
+        if (id.starts_with("fix.combat.") || id.starts_with("opt.combat.")) {
+            every.push_back(id);
+        }
+    }
+    REQUIRE(every.size() > 10);
+    for (const Ids& on : {Ids{"fix.combat.screen_independent_rules"}, every}) {
+        CAPTURE(on.size());
+        int struck = 0;
+        std::string wrong;
+        for (const int weapon : kWeapons) {
+            for (int size = 0; size < 5; ++size) {
+                for (int hull = 0; hull < 6; ++hull) {
+                    const auto plain = hits(weapon, size, hull, 0xF, {});
+                    const auto with = hits(weapon, size, hull, 0xF, on);
+                    struck += std::get<0>(plain) > 0 ? 1 : 0;
+                    if (plain != with) {
+                        wrong += std::format("weapon {}, planet size {}, hull class {}: {} hits instead of {}\n",
+                                             weapon, size, hull, std::get<0>(with), std::get<0>(plain));
+                    }
+                }
+            }
+        }
+        for (const int arc : {1, 2, 4, 8}) {
+            const auto plain = hits(kBeam, 2, 3, arc, {});
+            const auto with = hits(kBeam, 2, 3, arc, on);
+            CHECK(plain == hits(kBeam, 2, 3, 0xF, {}));  // the direction does not count
+            if (plain != with) {
+                wrong += std::format("beam with arc {}: {} hits instead of {}\n", arc, std::get<0>(with),
+                                     std::get<0>(plain));
+            }
+        }
+        CHECK(struck > 0);
+        CHECK(wrong == "");
+        // Weapon 40 loses strength on its way. 1.31 forgets to say that it has flown none, so it does nothing here; the
+        // switch repairs that (D33), and it is as strong at every planet.
+        for (int size = 0; size < 5; ++size) {
+            for (int hull = 0; hull < 6; ++hull) {
+                CAPTURE(size, hull);
+                CHECK(std::get<0>(hits(40, size, hull, 0xF, {})) == 0);
+                CHECK(std::get<0>(hits(40, size, hull, 0xF, on)) == std::get<0>(hits(40, 0, 5, 0xF, on)));
+            }
+        }
+        CHECK(std::get<0>(hits(40, 0, 5, 0xF, on)) > 0);
     }
 }
 
