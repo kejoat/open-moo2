@@ -13,6 +13,7 @@
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -277,7 +278,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
 
 Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options, Session& session,
                                                                   const sim::NewGameSettings& chosen,
-                                                                  std::span<const NewGameChoices> humans) {
+                                                                  std::span<const NewGameChoices> humans,
+                                                                  const PrepareCampaign& prepare) {
     // No window offers more than 8 empires yet: --empires does (#585).
     sim::NewGameSettings settings = chosen;
     if (options.empires > 0) {
@@ -369,10 +371,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             save::note_first_colonies(*built, static_cast<int>(p));
         }
     }
+    std::shared_ptr<const CampaignGame> campaign;
+    if (prepare) {
+        auto prepared = prepare(*built);
+        if (!prepared) {
+            return Unexpected<std::string>{prepared.error()};
+        }
+        campaign = std::move(*prepared);
+    }
     session.in_game = true;
     session.save = std::make_shared<const save::SaveFile>(std::move(*built));
     session.save_name = "new game";
     session.forget_game();
+    session.campaign = std::move(campaign);
     session.origin = std::string{save::kOriginNewGame};
     session.origin_sha256.clear();
     // The chosen rule options go into the sidecar ("modified rules"); none = no sidecar content beyond the defaults.

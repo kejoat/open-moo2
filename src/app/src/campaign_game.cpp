@@ -1,0 +1,504 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The flow of a campaign (campaign_game.hpp): list, start, end of a turn, end of a map, save and load.
+#include "openmoo2/app/campaign_game.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <format>
+#include <system_error>
+#include <utility>
+
+#include "campaign_boxes.hpp"
+#include "home_star.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kMostListed = 200;  // folders the list looks at
+constexpr std::int64_t kStartStardate = 35000;
+
+bool is_classic(const Session& session) {
+    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+}
+
+// The seed of a run without --seed.
+std::uint32_t clock_seed() {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+}
+
+ui::Transition to_main_menu(Session& session) {
+    session.campaign.reset();
+    return session.main_menu ? session.main_menu() : ui::Transition::pop();
+}
+
+// A sentence of the program in a box, then the main menu.
+ui::Transition stop_with(Session& session, const std::string& text) {
+    OPENMOO2_LOG_WARN("app", "campaign: {}", text);
+    return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}},
+                               [&session] { return to_main_menu(session); });
+}
+
+// The next station of a run: a map begins, an ending is told. For the callbacks after a map.
+ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Package>& package,
+                     const campaign::Run& run) {
+    if (!session.enter_station) {
+        return ui::Transition::stay();
+    }
+    auto next = session.enter_station(package, run);
+    return next ? std::move(*next) : stop_with(session, next.error());
+}
+
+// Briefing over the new map, then the name of the home star, as every new game asks it.
+void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNews> news) {
+    auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map);
+    if (galaxy == nullptr || !session.campaign) {
+        return;
+    }
+    galaxy->set_start_prompt([&session, news = std::move(news)](ui::GalaxyMapScreen& self) {
+        self.set_turn_picture(false);
+        return show_campaign_boxes(session, briefing_boxes(session, *session.campaign, news), [&session, &self] {
+            ask_loaded_home_star_name(session, self);
+            return ui::Transition::stay();
+        });
+    });
+}
+
+// The settings of the generator for a map.
+sim::NewGameSettings settings_of(const campaign::Campaign& c, const campaign::Map& map, campaign::Level level) {
+    sim::NewGameSettings out;
+    out.difficulty = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(level)]);
+    out.galaxy_size = static_cast<std::uint8_t>(map.size);
+    out.galaxy_age = static_cast<std::uint8_t>(map.age);
+    out.players = static_cast<std::uint8_t>(map.empires.size());
+    out.tech_level = static_cast<std::uint8_t>(map.tech_level);
+    out.tactical_combat = map.tactical_combat;
+    out.random_events = map.random_events;
+    out.antarans = map.invaders;
+    return out;
+}
+
+// Generates the map of the run's station and puts the briefing on it.
+Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
+                                                const std::shared_ptr<const campaign::Package>& package,
+                                                const campaign::Run& run, const std::string& ruler) {
+    const campaign::Campaign& c = package->campaign;
+    const campaign::Station& station = *c.station(run.station);
+    Options own = options;
+    own.seed = campaign::map_seed(run, station);
+    if (c.saving == campaign::Saving::never) {
+        own.save_to.clear();
+    }
+    session.new_game_rule_options = c.rule_options;
+    std::vector<sim::MissionNews> news;
+    const NewGameChoices human{
+        .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(c.banner)};
+    auto map =
+        start_new_game(own, session, settings_of(c, station.map, run.level), std::span{&human, 1},
+                       [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, news); });
+    if (!map) {
+        return Unexpected<std::string>{map.error()};
+    }
+    OPENMOO2_LOG_INFO("app", "campaign {}: map {} starts, level {}, attempt {}, seed {}", c.id, run.station,
+                      campaign::to_string(run.level), run.attempts, *own.seed);
+    arm_briefing(session, **map, std::move(news));
+    return ui::Transition::restart(std::move(*map)).fading(true, true);
+}
+
+// The name the ruler gets without a question: the author's, else one of the race's list.
+Expected<std::string, std::string> ruler_name(const Session& session, const campaign::Package& package,
+                                              std::uint32_t seed) {
+    const campaign::Campaign& c = package.campaign;
+    if (!c.ruler.empty()) {
+        constexpr std::size_t kLongest = 14;  // letters that fit the game's boxes
+        const std::string name =
+            render::utf8_to_font_text(package.texts.find(c.ruler, session.language == Language::german ? "de" : "en"));
+        return name.substr(0, kLongest);
+    }
+    auto data = content::load_new_game_data(*session.files);
+    if (!data) {
+        return Unexpected<std::string>{data.error()};
+    }
+    const std::size_t at =
+        static_cast<std::size_t>(c.race) * content::kRulerNamesPerRace + (seed >> 7U) % content::kRulerNamesPerRace;
+    return at < data->ruler_names.size() ? data->ruler_names[at] : std::string{};
+}
+
+// Enters the station the run stands at. `ruler` = the name of the player's ruler.
+Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
+                                                    const std::shared_ptr<const campaign::Package>& package,
+                                                    const campaign::Run& run, const std::string& ruler) {
+    const campaign::Station* station = package->campaign.station(run.station);
+    if (station == nullptr) {
+        return Unexpected<std::string>{std::format("the campaign has no station {}", run.station)};
+    }
+    if (station->kind == campaign::StationKind::map) {
+        return start_map(options, session, package, run, ruler);
+    }
+    OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
+    return show_campaign_boxes(session, ending_boxes(session, *package, run),
+                               [&session] { return to_main_menu(session); });
+}
+
+// The result of the map, then the next station; after a defeat without one the player may try again.
+ui::Transition map_result(Session& session) {
+    const std::shared_ptr<const CampaignGame> game = session.campaign;
+    const std::int64_t turns = session.save ? std::int64_t{session.save->header.stardate_x10} - kStartStardate : 0;
+    const campaign::MapResult result =
+        campaign::judge_map(game->run, game->station(), game->mission, game->state, turns);
+    const campaign::Run next = campaign::after_map(game->run, game->station(), game->state, result);
+    return show_campaign_boxes(session, result_boxes(session, *game, result), [&session, game, next] {
+        if (next.station != game->run.station) {
+            return enter(session, game->package, next);
+        }
+        auto art = ui::load_confirm_box_art(*session.assets);
+        auto fonts = session.assets->fonts();
+        if (!art || !fonts) {
+            return enter(session, game->package, next);
+        }
+        auto question = std::make_unique<ui::ConfirmBoxScreen>(
+            *art, *fonts,
+            render::utf8_to_font_text(campaign_words(session, "Do you want to try this map again from its start?",
+                                                     "Willst du diese Karte noch einmal von vorn versuchen?")),
+            nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
+        question->set_follow_up([&session, game, next](bool yes) {
+            return yes ? enter(session, game->package, next) : to_main_menu(session);
+        });
+        return ui::Transition::push(std::move(question));
+    });
+}
+
+// The boxes of the last turn first, then the result.
+ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
+    map.set_turn_picture(false);
+    session.pending_invaders.reset();
+    session.pending_summary = false;
+    if (!session.pending_news.empty() || !session.pending_reports.empty()) {
+        ui::Transition report = next_turn_report(session);
+        if (report.kind != ui::Transition::Kind::stay) {
+            arm_campaign_end(session, map);
+            return report;
+        }
+    }
+    return map_result(session);
+}
+
+// What the list shows of a folder, and its campaign when it can be played.
+struct Listed {
+    ui::CampaignRow row{};
+    std::shared_ptr<const campaign::Package> package{};
+};
+Listed look_at(const Session& session, const std::filesystem::path& folder) {
+    Listed out;
+    out.row.title = content::to_utf8(folder.filename());
+    out.row.playable = false;
+    auto files = campaign::read_folder(folder);
+    if (!files) {
+        out.row.summary = files.error();
+        return out;
+    }
+    auto package = campaign::open_package(std::move(*files));
+    if (!package) {
+        const auto mistake =
+            std::ranges::find_if(package.error(), [](const campaign::Problem& p) { return !p.warning; });
+        out.row.summary = mistake == package.error().end() ? std::string{} : mistake->sentence();
+        OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
+                          log::untrusted(campaign::sentences_of(package.error()), 4000));
+        return out;
+    }
+    const campaign::Campaign& c = (*package)->campaign;
+    const std::string language = session.language == Language::german ? "de" : "en";
+    out.row = {.title = (*package)->texts.find(c.title, language),
+               .about = std::format("{}, {} {}", c.authors.front().name, campaign_words(session, "version", "Version"),
+                                    c.version),
+               .summary = c.summary.empty() ? std::string{} : (*package)->texts.find(c.summary, language),
+               .playable = true};
+    out.package = std::move(*package);
+    return out;
+}
+
+// Opens the player's data for a start without the main menu.
+std::string open_data(const Options& options, Session& session) {
+    if (session.files && session.assets) {
+        return {};
+    }
+    auto menu = open_main_menu(options, session);  // opens the data, the texts and the pictures
+    return menu ? std::string{} : menu.error();
+}
+
+constexpr std::string_view kRemakeOnly = "campaigns are a part of the Remake; Classic is the original game";
+
+}  // namespace
+
+// ---- starting ----
+
+std::filesystem::path campaign_folder(const Options& options) {
+    if (!options.campaign_dir.empty()) {
+        return content::from_utf8(options.campaign_dir);
+    }
+    const std::filesystem::path saves = run_by_machine(options) ? std::filesystem::path{} : default_saves_dir();
+    return saves.empty() ? saves : saves.parent_path() / "campaigns";
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options, Session& session) {
+    if (is_classic(session)) {
+        return Unexpected<std::string>{std::string{kRemakeOnly}};
+    }
+    if (const std::string error = open_data(options, session); !error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    const std::filesystem::path folder = campaign_folder(options);
+    std::vector<std::filesystem::path> found;
+    std::error_code ec;
+    if (!folder.empty()) {
+        for (auto it = std::filesystem::directory_iterator(folder, ec);
+             !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
+            std::error_code one;
+            if (it->is_directory(one) && std::filesystem::exists(it->path() / "campaign.json", one)) {
+                found.push_back(it->path());
+            }
+        }
+    }
+    std::ranges::sort(found);
+    std::vector<ui::CampaignRow> rows;
+    auto packages = std::make_shared<std::vector<std::shared_ptr<const campaign::Package>>>();
+    for (const std::filesystem::path& path : found) {
+        Listed one = look_at(session, path);
+        rows.push_back(std::move(one.row));
+        packages->push_back(std::move(one.package));
+    }
+    OPENMOO2_LOG_INFO("app", "{} campaigns in {}", rows.size(), log::path_str(folder));
+    std::string nothing = campaign_words(session, "There is no campaign yet. Put the folder of a campaign into: ",
+                                         "Es gibt noch keine Kampagne. Lege den Ordner einer Kampagne hierhin: ") +
+                          content::to_utf8(folder);
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::CampaignListScreen>(
+        std::move(*art), std::move(rows), std::move(nothing), session.language,
+        [&options, &session, packages](std::size_t index, std::size_t level) -> ui::Transition {
+            auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
+            return started ? std::move(*started) : stop_with(session, started.error());
+        })};
+}
+
+Expected<ui::Transition, std::string> start_campaign(const Options& options, Session& session,
+                                                     std::shared_ptr<const campaign::Package> package,
+                                                     campaign::Level level) {
+    if (is_classic(session)) {
+        return Unexpected<std::string>{std::string{kRemakeOnly}};
+    }
+    if (const std::string error = open_data(options, session); !error.empty()) {
+        return Unexpected<std::string>{error};
+    }
+    const campaign::Run run = campaign::start_run(*package, level, options.seed.value_or(clock_seed()));
+    auto name = ruler_name(session, *package, run.seed);
+    if (!name) {
+        return Unexpected<std::string>{name.error()};
+    }
+    if (!package->campaign.ask_ruler) {
+        return enter_station(options, session, package, run, *name);
+    }
+    auto art = ui::load_ruler_name_art(*session.assets, static_cast<std::uint8_t>(package->campaign.race));
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    return ui::Transition::restart(std::make_unique<ui::RulerNameScreen>(
+        std::move(*art), std::move(*name),
+        [&options, &session, package, run](const std::string& ruler) -> ui::Transition {
+            auto entered = enter_station(options, session, package, run, ruler);
+            return entered ? std::move(*entered) : stop_with(session, entered.error());
+        }));
+}
+
+Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session) {
+    auto files = campaign::read_folder(content::from_utf8(options.campaign));
+    if (!files) {
+        return Unexpected<std::string>{std::format("--campaign {}: {}", options.campaign, files.error())};
+    }
+    auto package = campaign::open_package(std::move(*files));
+    if (!package) {
+        return Unexpected<std::string>{std::format("--campaign {}: it cannot be played:\n{}", options.campaign,
+                                                   campaign::sentences_of(package.error()))};
+    }
+    for (const campaign::Problem& warning : (*package)->warnings) {
+        OPENMOO2_LOG_WARN("app", "campaign: {}", warning.sentence());
+    }
+    return start_campaign(options, session, std::move(*package),
+                          campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal));
+}
+
+void install_campaigns(const Options& options, Session& session) {
+    // Later stations keep the ruler of the map before.
+    session.enter_station = [&options, &session](const std::shared_ptr<const campaign::Package>& package,
+                                                 const campaign::Run& run) {
+        const std::string ruler =
+            session.save && !session.save->players.empty() ? session.save->players.front().leader : std::string{};
+        return enter_station(options, session, package, run, ruler);
+    };
+}
+
+Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
+    const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
+    std::vector<sim::MissionNews>& news) {
+    auto state = save::to_turn_state(game, "new game");
+    if (!state) {
+        return Unexpected<std::string>{state.error().message};
+    }
+    const campaign::Station& station = *package->campaign.station(run.station);
+    if (const std::string error = campaign::check_places(station.map, state->num_stars); !error.empty()) {
+        return Unexpected<std::string>{std::format("station {}: {}", station.id, error)};
+    }
+    // The author's places are star numbers: another galaxy would put the goals somewhere else.
+    const std::string fingerprint = campaign::map_fingerprint(*state);
+    OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}", station.id, fingerprint);
+    if (!station.map.fingerprint.empty() && station.map.fingerprint != fingerprint) {
+        return Unexpected<std::string>{campaign_words(
+            session,
+            "This version of the game, or of the game data, makes another galaxy than the one the author of the "
+            "campaign saw. The map cannot be played.",
+            "Diese Fassung des Spiels oder der Spieldaten macht eine andere Galaxie als die, die der Autor der "
+            "Kampagne gesehen hat. Die Karte ist nicht spielbar.")};
+    }
+    auto out = std::make_shared<CampaignGame>();
+    out->mission = campaign::make_mission(package->campaign, station.map, run.level);
+    out->state = campaign::start_map(run, out->mission);
+    out->package = std::move(package);
+    out->run = std::move(run);
+    sim::MissionStep step = sim::begin_mission(*state, out->mission, out->state);
+    if (step.game_changed) {
+        if (auto error = save::apply_turn_state(game, *state, "new game")) {
+            return Unexpected<std::string>{error->message};
+        }
+    }
+    news = std::move(step.news);
+    return std::shared_ptr<const CampaignGame>{std::move(out)};
+}
+
+// ---- playing ----
+
+std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end) {
+    if (!session.campaign) {
+        return std::nullopt;
+    }
+    const GameEnd found = std::exchange(end, GameEnd{});
+    sim::UsualEnd usual = sim::UsualEnd::none;
+    if (found.over) {
+        // The council's choice stays noted for ever: without this every later turn would end the game again.
+        state.council.winner = -1;
+        constexpr int kBeatInvaders = 0x1F0;
+        const bool lost = !found.ending || *found.ending == ui::EndingCase::no_human_left ||
+                          *found.ending == ui::EndingCase::council_won_by_other ||
+                          (*found.ending == ui::EndingCase::antaran_homeworld &&
+                           state.players.u8(session.campaign->mission.human, kBeatInvaders) == 0);
+        usual = lost ? sim::UsualEnd::human_lost : sim::UsualEnd::human_won;
+        OPENMOO2_LOG_INFO("app", "campaign: the game's own end ({}) is left to the campaign", found.reason);
+    }
+    CampaignTurn out;
+    auto after = std::make_shared<CampaignGame>(*session.campaign);
+    out.step = sim::evaluate_mission(state, after->mission, after->state, usual);
+    out.step.game_changed = out.step.game_changed || found.over;
+    out.after = std::move(after);
+    return out;
+}
+
+void store_campaign_turn(Session& session, CampaignTurn turn) {
+    session.campaign = std::move(turn.after);
+    for (std::string& report : news_reports(session, *session.campaign, turn.step.news)) {
+        session.pending_reports.push_back(std::move(report));
+    }
+}
+
+bool campaign_map_ended(const Session& session) noexcept {
+    return session.campaign && session.campaign->map_ended();
+}
+
+void arm_campaign_end(Session& session, ui::Screen& map) {
+    if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map); galaxy != nullptr && campaign_map_ended(session)) {
+        galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return end_prompt(session, self); });
+    }
+}
+
+ui::Transition open_campaign_goals(Session& session) {
+    return session.campaign ? show_campaign_boxes(session, goal_boxes(session, *session.campaign), {})
+                            : ui::Transition::stay();
+}
+
+// ---- saving ----
+
+bool campaign_forbids_saving(const Session& session) noexcept {
+    return session.campaign && session.campaign->package->campaign.saving == campaign::Saving::never;
+}
+
+std::string campaign_saving_text(const Session& session) {
+    return campaign_words(session, "This campaign is played in one go, it cannot be saved.",
+                          "Diese Kampagne wird in einem Zug gespielt, sie lässt sich nicht speichern.");
+}
+
+void write_campaign(const Session& session, save::Sidecar& sidecar) {
+    if (!session.campaign) {
+        return;
+    }
+    sidecar.campaign_run = campaign::run_lines(session.campaign->run);
+    sidecar.campaign_map = campaign::mission_lines(session.campaign->state);
+    sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
+}
+
+Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(const save::Sidecar& sidecar) {
+    const bool run_there = !sidecar.campaign_run.empty(), map_there = !sidecar.campaign_map.empty(),
+               files_there = !sidecar.campaign_files.empty();
+    if (!run_there && !map_there && !files_there) {
+        return std::shared_ptr<const CampaignGame>{};
+    }
+    const auto damaged = [](std::string_view what) {
+        return Unexpected<std::string>{std::format("the campaign of this save is damaged: {}", what)};
+    };
+    if (!run_there || !map_there || !files_there) {
+        return damaged("a part of it is missing");
+    }
+    auto files = campaign::unpack_files(sidecar.campaign_files);
+    if (!files) {
+        return damaged(files.error());
+    }
+    auto package = campaign::open_package(std::move(*files));
+    if (!package) {
+        return damaged(package.error().front().sentence());
+    }
+    auto run = campaign::parse_run(sidecar.campaign_run);
+    auto state = campaign::parse_mission(sidecar.campaign_map);
+    if (!run || !state) {
+        return damaged(!run ? run.error() : state.error());
+    }
+    const campaign::Campaign& c = (*package)->campaign;
+    const campaign::Station* station = c.station(run->station);
+    if (run->sha256 != (*package)->sha256 || station == nullptr || station->kind != campaign::StationKind::map ||
+        run->variables.size() != c.variables.size()) {
+        return damaged("the run does not belong to the files");
+    }
+    auto out = std::make_shared<CampaignGame>();
+    out->mission = campaign::make_mission(c, station->map, run->level);
+    if (!sim::fits_mission(out->mission, *state)) {
+        return damaged("the goals do not belong to the map");
+    }
+    out->state = std::move(*state);
+    out->package = std::move(*package);
+    out->run = std::move(*run);
+    return std::shared_ptr<const CampaignGame>{std::move(out)};
+}
+
+}  // namespace openmoo2::app

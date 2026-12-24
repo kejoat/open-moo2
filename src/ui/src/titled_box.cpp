@@ -98,6 +98,46 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     }
 }
 
+std::vector<std::string> titled_box_pages(const render::FontSet& fonts, std::string_view text, std::size_t lines) {
+    render::ParagraphStyle body;
+    body.font = kNoticeFont;
+    body.outline_style = 0;
+    std::vector<std::string> pages;
+    std::string page;
+    std::size_t on_page = 0;
+    const auto turn_page = [&] {
+        if (!page.empty()) {
+            pages.push_back(std::exchange(page, {}));
+        }
+        on_page = 0;
+    };
+    // Line by line as the author wrote them: each becomes one or more lines of the box.
+    for (std::size_t at = 0; at <= text.size();) {
+        const std::size_t end = std::min(text.find('\n', at), text.size());
+        const std::string_view written = text.substr(at, end - at);
+        at = end + 1;
+        if (written == "---") {
+            turn_page();
+            continue;
+        }
+        const render::ParagraphLayout layout = render::layout_paragraph(fonts, body, written, kNoticeTextWidth);
+        for (std::size_t i = 0; i < std::max<std::size_t>(layout.lines.size(), 1); ++i) {
+            if (on_page == std::max<std::size_t>(lines, 1)) {
+                turn_page();
+            }
+            page += on_page == 0 ? "" : "\n";
+            if (i < layout.lines.size()) {
+                for (const render::ParagraphRun& run : layout.lines[i].runs) {
+                    page += run.text;
+                }
+            }
+            ++on_page;
+        }
+    }
+    turn_page();
+    return pages.empty() ? std::vector<std::string>{std::string{}} : pages;
+}
+
 // A titled box as a screen.
 TitledBoxScreen::TitledBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
                                  std::string title, std::string text, std::uint8_t text_base, BoxPlace place)
@@ -118,6 +158,9 @@ Transition TitledBoxScreen::handle(const InputEvent& event) {
         if (next.kind == Transition::Kind::push && next.next) {
             OPENMOO2_LOG_DEBUG("ui", "titled box: on to the follow-up screen");
             return Transition::replace(std::move(next.next));
+        }
+        if (next.kind == Transition::Kind::restart) {
+            return next;
         }
     }
     OPENMOO2_LOG_DEBUG("ui", "titled box: closed");

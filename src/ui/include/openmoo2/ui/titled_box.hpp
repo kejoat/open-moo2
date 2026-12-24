@@ -43,6 +43,12 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows = {},
                      std::int32_t right = 0);  // `right`: moved by so many columns (a wide canvas)
 
+// A long text in pieces that a titled box can hold on the screen, broken where the box breaks its lines; a line `---`
+// begins a new piece. At least one piece.
+inline constexpr std::size_t kTitledBoxLines = 20;
+[[nodiscard]] std::vector<std::string> titled_box_pages(const render::FontSet& fonts, std::string_view text,
+                                                        std::size_t lines = kTitledBoxLines);
+
 // Any click or key closes it.
 class TitledBoxScreen final : public Screen {
 public:
@@ -59,7 +65,8 @@ public:
     }
     void draw(Surface& surface) override;
 
-    // What the program does when the box closes (a further box, for instance); a `push` replaces this box.
+    // What the program does when the box closes (a further box, for instance); a `push` replaces this box, a `restart`
+    // happens as it is, everything else only closes the box.
     // Lines with two columns instead of the text.
     void set_rows(std::vector<BoxRow> rows) { rows_ = std::move(rows); }
     [[nodiscard]] const std::vector<BoxRow>& rows() const noexcept { return rows_; }

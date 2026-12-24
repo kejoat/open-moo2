@@ -1,7 +1,7 @@
 # 0014: Single-player campaigns: data evaluated by the simulation, one shared package format, an editor inside the game
 
 - Date: 2026-12-19
-- Status: proposed (issues #287, #288; the story is #289)
+- Status: proposed (issues #287, #288; the story is #289); step 1 is built (#620, design section 18)
 - Design: [`../design/campaign.md`](../design/campaign.md),
   [`../design/campaign-editor.md`](../design/campaign-editor.md), [format
   files](../design/campaign-format/campaign.schema.json)
@@ -12,7 +12,7 @@ The owner wants a single-player campaign for the Remake (2026-12-19): maps one a
 sequences (video or scenes of the game), a briefing box, required and optional goals, defeats, things taken along, a
 score card over the whole run; and an easy editor with which every player can build such campaigns. Campaigns come from
 strangers, must not contain anything of the original, and the simulation has to stay pure and deterministic (ADR 0005).
-Nothing of it exists yet; the mod layer (ADR 0009, #158) is empty too. ADR 0013 puts a "galaxy / scenario editor" after
+When this was written nothing of it existed; the mod layer (ADR 0009, #158) is empty too. ADR 0013 puts a "galaxy / scenario editor" after
 1.0, while #287 and #288 carry the milestone 1.0.
 
 ## Options considered

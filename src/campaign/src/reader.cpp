@@ -14,6 +14,7 @@
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::campaign {

@@ -67,6 +67,10 @@ class Assets;
 namespace openmoo2::save {
 struct SaveFile;
 }
+namespace openmoo2::campaign {
+struct Package;
+struct Run;
+}  // namespace openmoo2::campaign
 
 namespace openmoo2::app {
 
@@ -118,8 +122,9 @@ struct TurnBox {
     std::uint16_t number = 0;  // the slot of its first ship, or the star
 };
 
-struct TurnRecord;  // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
-struct SeatMemory;  // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
+struct CampaignGame;  // the campaign of the running game (app/campaign_game.hpp)
+struct TurnRecord;    // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
+struct SeatMemory;    // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
 
 // The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
 // whole session.
@@ -246,6 +251,12 @@ struct Session {
     std::optional<WaitingWindows> loaded_windows{};
     // Several humans at one computer (docs/re/hotseat.md): per empire what the screens keep from turn to turn.
     std::shared_ptr<SeatMemory> seats{};
+    // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
+    std::shared_ptr<const CampaignGame> campaign{};
+    // Goes to the station a run stands at: a new map, or the ending (install_campaigns; set by run()).
+    std::function<Expected<ui::Transition, std::string>(const std::shared_ptr<const campaign::Package>&,
+                                                        const campaign::Run&)>
+        enter_station{};
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
     int council_winner = -1;
     // The saves written or loaded for the running game that need no look before they are written over (#580).
@@ -265,6 +276,7 @@ struct Session {
         build_waits.clear();
         scouts.clear();
         seats.reset();
+        campaign.reset();
         pending_landing.reset();
         pending_reports.clear();
         pending_news.clear();
@@ -513,12 +525,16 @@ struct NewGameChoices {
                                                                                 Session& session,
                                                                                 const sim::NewGameSettings& settings,
                                                                                 const NewGameChoices& choices);
+// A campaign looks at the finished game before the session takes it, and may change it; an error stops the start and
+// the running game stays (campaign_game.hpp).
+using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGame>, std::string>(save::SaveFile&)>;
 // The same for several humans at one computer, the first ones of the player list; the screen that asks who plays first
 // follows (docs/re/hotseat.md).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options& options,
                                                                                 Session& session,
                                                                                 const sim::NewGameSettings& settings,
-                                                                                std::span<const NewGameChoices> humans);
+                                                                                std::span<const NewGameChoices> humans,
+                                                                                const PrepareCampaign& prepare = {});
 // The planets list of the loaded save for its current player (same inputs as the colonies list); read-only.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& session);
 // The diplomacy screen (race relations) of the loaded save for its current player; read-only.

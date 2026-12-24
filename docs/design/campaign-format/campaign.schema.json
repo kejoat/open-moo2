@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OpenMOO2 campaign (proposal, format version 1.0)",
+  "title": "OpenMOO2 campaign (format version 1.0)",
   "description": "The structure of campaign.json. Meanings, limits and the fields each condition and effect takes: docs/design/campaign.md. The game checks more than a schema can say (links that lead nowhere, unknown ids, missing texts).",
   "type": "object",
   "additionalProperties": false,
@@ -10,6 +10,10 @@
     "format_version": { "type": "string", "pattern": "^1\\.[0-9]{1,3}$" },
     "package": { "$ref": "#/$defs/package" },
     "start": { "$ref": "#/$defs/id" },
+    "saving": {
+      "enum": ["any_time", "never"],
+      "description": "never: no save, no points, back to the main menu at the end (default: any_time)."
+    },
     "player": {
       "type": "object",
       "additionalProperties": false,
@@ -490,6 +494,16 @@
         "title": { "$ref": "#/$defs/textKey" },
         "at": { "$ref": "#/$defs/at" },
         "galaxy": { "$ref": "#/$defs/galaxy" },
+        "game": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Switches of a new game, all on when left out.",
+          "properties": {
+            "tactical_combat": { "type": "boolean" },
+            "random_events": { "type": "boolean" },
+            "invaders": { "type": "boolean" }
+          }
+        },
         "empires": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/empire" } },
         "places": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/place" } },
         "bring": { "$ref": "#/$defs/bring" },

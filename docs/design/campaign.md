@@ -1,6 +1,7 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-19: **design, nothing is implemented**. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
+Status 2026-12-24: **step 1 of the plan is built** (#620, section 18 says what works and what was changed in this
+design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
 [example](campaign-format/example/campaign.json).
@@ -45,8 +46,9 @@ looked up again.
 
 ## 2. How a player experiences it
 
-1. **Menu.** NEW GAME in the Remake asks first: *free game* or *campaign* (the main menu's picture stays the
-   original's). The campaign screen lists what is installed: cover, title, author, length, languages, medals so far.
+1. **Menu.** The main menu of the Remake gets a button CAMPAIGN above NEW GAME (owner, 2026-12-24, S81; its place on the
+   picture is drawn with the menus, #538; until then the program opens the list with `--campaigns`). The campaign screen
+   lists what is installed: cover, title, author, length, languages, medals so far.
    Buttons: start, continue, restart from a station, details. Files are added by putting them into the `campaigns`
    folder or dropping them on the window.
 2. **Start.** Difficulty (easy, normal, hard, each in one sentence); then, if the author leaves it open, race, ruler
@@ -56,7 +58,7 @@ looked up again.
    and can show every sequence again.
 4. **Briefing box** over the new map: picture, situation, goals with "must" and "may", what ends in defeat, what came
    along. Buttons BACK, NEXT, START. If the map lets the player choose what to bring, that page comes first.
-5. **Playing.** The turn is the normal one. The key O (or the button GOALS of the tracker) opens the goals window: the
+5. **Playing.** The turn is the normal one. The key O on the map (or the button GOALS of the tracker) opens the goals window: the
    briefing again, goals with progress ("2 of 3 systems, held 4 of 5 turns"), the journal. In a widescreen window a
    small tracker lists the open goals beside the map; it can be switched off. Progress is announced once, after the
    other reports of the turn.
@@ -86,7 +88,7 @@ Campaign ── package (id, version, authors, licence, languages)
 ```
 
 - **Links** are an ordered list. The first link whose result (`on`) and condition (`when`) fit is taken; a link without
-  either always fits. Several links may lead to one station, that is how branches **join**.
+  either fits every result but `lost`: a defeat leads on only when the author says so. Several links may lead to one station, that is how branches **join**.
 - **Results of a map:** `won`, `lost` and any name the author gives in the effect `end_map` ("peace", "fled"). Without a
   link for `lost` the player tries again.
 - **No loops.** The chart has a direction, every run ends. Trying again and replaying are functions of the game, not
@@ -119,13 +121,13 @@ reads it; the check itself is not written yet. "New" = something has to be recor
 | Condition | Meaning | State |
 |---|---|---|
 | `turn_reached` | turn number | today (stardate) |
-| `owns_star`, `owns_systems` | a place / at least N systems are under the empire's control | today (owner marks of the stars, as the council counts them) |
-| `colonies`, `population` | at least N | today |
+| `owns_star`, `owns_systems` | a place / at least N systems are under the empire's control: it has colonies or outposts there and more than any other empire | today (counted from the colonies; the owner marks of the stars show only what the player at the screen knows) |
+| `colonies`, `population` | at least N (an outpost is no colony) | today |
 | `building` | building N stands, in at least `count` colonies or at a place | today |
 | `treasury`, `income` | BC in store / per turn | today |
 | `technology` | technology N is known | today |
 | `ships_at` | at least N ships (of a hull class or larger) in orbit of a place | today |
-| `fleet_strength` | sum of the ship strengths the computer players use | today |
+| `fleet_strength` | sum of the ship strengths the computer players use | new: the strengths are worked out in the middle of a turn and stand in no save, so before the first turn and after loading there is none |
 | `leader` | leader N serves the empire | today |
 | `contact`, `treaty`, `war` | between two empires | today |
 | `eliminated` | an empire is out of the game | today |
@@ -165,7 +167,9 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 
 **Rules for evaluating** (one place, one order, so that two programs always agree):
 
-1. Once before turn 1 (`at_start`, then step 3 to 5) and once after each whole turn, before the game's own end check.
+1. Once before turn 1 (`at_start`, then the events of step 4) and once after each whole turn, in place of the game's own
+   end. Goals and failures are first judged at the end of turn 1: `hold_turns` counts turn ends, and no map is over
+   before it began.
 2. Never after a single order: a goal reached by a click counts at the end of the turn. The goals window may show it as
    "reached at the end of this turn".
 3. Update counters and the "held N turns" counts from the state.
@@ -278,7 +282,7 @@ of playing on without the goals.
 |---|---|
 | `CAMP` (text) | id, version and SHA-256 of the campaign; station, way, variables, difficulty, results and statistics, seed of the run |
 | `MISN` (text) | this map: state and held turns of every goal, which events happened, places, marks of ship groups, counters, locks, forbidden things, state of the mission generator |
-| `CDEF` (binary) | `campaign.json`, the galaxy files and the texts the run started with (at most 4 MiB), and the bag |
+| `CDEF` (binary) | `campaign.json`, the galaxy files and the texts the run started with (at most 4 MiB), later also the bag |
 
 With `CDEF` a run never breaks when the campaign is updated or removed: it is played to the end as it was started; only
 pictures, sound and video come from the installed package and are left out when missing. After an update the campaign
@@ -424,7 +428,7 @@ work.
 
 | # | Step | What can be played afterwards | Size | Needs |
 |---|---|---|---|---|
-| 1 | **Two maps from start to score card**: JSON reader, reduced format (map, ending), generated maps with a seed, conditions marked "today", goals and elimination, plain briefing and result boxes, `CAMP` / `MISN` / `CDEF` in the save, simple card | the example without choice and bag, started from NEW GAME; save and load in the middle | L | - |
+| 1 (built, #620) | **Two maps from start to score card**: JSON reader, reduced format (map, ending), generated maps with a seed, conditions marked "today", goals and elimination, plain briefing and result boxes, `CAMP` / `MISN` / `CDEF` in the save, simple card | [one map](campaign-format/one-map/campaign.json), or several behind each other; save and load in the middle | L | - |
 | 2 | **Briefing, goals window, tracker, recap** in the look of the game | the same, as it should feel | M | 1 |
 | 3 | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
 | 4 | **Sequences**: picture, text, audience and other scenes, clips of the game, Smacker files, skipping, journal | the owner's "race appears, speaks, OK, map starts" | M | 1 |
@@ -449,7 +453,7 @@ after step 4.
 - Unit tests of every condition and effect on a synthetic game, each with its refusal; the evaluation order; all links
   of the model.
 - The example campaign runs headless in CI without game data as far as the model goes, and completely on the owner's PC
-  with an input script, from NEW GAME to the card, with save and load after each station; the same commands twice give
+  with an input script, from the list to the card, with save and load after each station; the same commands twice give
   the same file.
 - Without a campaign the turn loop gives the same bytes as before (the existing parity tests).
 - `check_game_texts.py` runs over the first campaign's files: ids and placeholders only.
@@ -458,3 +462,53 @@ after step 4.
 ## 17. Open decisions
 
 Collected with recommendations in ADR [0014](../decisions/0014-campaigns.md).
+
+## 18. What is built (step 1, #620)
+
+**Playable:** a campaign in a folder (`campaign.json`, `text/<language>.json`) with one map or several behind each other and
+its endings. `--campaigns` opens the list over the main menu, `--campaign FOLDER --campaign-level easy|normal|hard` starts
+one at once, `--campaign-dir DIR` names the folder of the list (default: `campaigns` beside the folder of the saves).
+
+| Part | Where |
+|---|---|
+| Strict JSON reader (whole numbers only, line of every value) | `core/json` |
+| Conditions, orders, evaluation, state of a map | `sim/mission`; `apply_campaign_order()` is the only place through which a campaign changes a game, scripts (#159) use it too |
+| Model, reader, checks, texts, sentences, files, run | `src/campaign` |
+| Sections `CAMP`, `MISN`, `CDEF` | `save/remake_save`, [`remake-save.md`](remake-save.md) |
+| List of the campaigns; boxes with a title | `ui/campaign_list_screen`, `ui/titled_box` |
+| Start, end of a turn, end of a map, save and load | `app/campaign_game`, the words in `app/campaign_boxes` |
+
+**What the reader accepts today.** Stations `map` (`generated`) and `ending`; every condition marked "today" in section 4;
+the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
+Everything else of the format is refused with "is part of the format, but this version of the game cannot play it yet",
+with file, line and station: sequences, choices, `map_of`, `bring`, hand-made galaxies, races of the computer players,
+`"race": "ask"`, pictures, epilogues and links with conditions, the other effects. The large
+[example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
+can.
+
+**Changed or added while building, and why:**
+
+- **`"saving": "never"`** at the top of the file (else `any_time`): no save, no auto-save, no points and medals, back to the
+  main menu at the end. The tutorial needs it (S78).
+- **`game`** of a map: `tactical_combat`, `random_events`, `invaders` (all on when left out). These switches of a new game
+  decide how a map plays, and the format had no place for them.
+- **Goals are not judged before the first turn** (section 5), else a map could be over before the player sees it.
+- **A link without `on` does not catch a defeat** (section 3), else the promise "without a link for `lost` the player tries
+  again" would not hold.
+- **`fleet_strength`** waits (section 4); **`owns_star`** has a rule of its own that does not depend on who looks.
+- **The game's own victories** are asked and taken back every turn. An accepted ruling of the council is forgotten then,
+  or it would end every later turn again.
+- **Loss of money** stops at 0; an empire in debt loses nothing more. **An event's `end_map`** counts before goals and
+  failures of the same turn.
+- **No hall of fame** for a campaign; the campaign's own best list is step 12. "Play on" after a victory and the change of the
+  difficulty between two maps are not built: the level stays.
+- **Replay (#300):** a turn in which the campaign changed the game is recorded as it was, since the replay does not know the
+  campaign.
+- The program writes the **fingerprint** of every map it starts to its log (`campaign map ...: fingerprint ...`), for the
+  author to copy. **Open:** the generator uses the names and letter widths of the player's data, so another language or edition
+  may give another galaxy from the same seed. Until this is measured, a campaign with places needs a fingerprint, and hand-made
+  galaxies (steps 13 and 15) are the way that is safe for everybody.
+
+**Classic** has no campaigns: the options are refused, and a save of a campaign cannot be loaded there. Without a campaign no
+draw, no byte of a save and no pixel changes (`tests/app/campaign_game_test.cpp`, `campaign_play_data_test.cpp`,
+`tests/save/remake_save_campaign_test.cpp`); the key O on the map stays free.

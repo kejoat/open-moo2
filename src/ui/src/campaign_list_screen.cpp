@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/campaign_list_screen.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// Places in the panel, in pixels.
+constexpr std::int32_t kWide = kCampaignPanel.extra.w;
+constexpr std::int32_t kScrollLeft = 344 + (kWide - 106);
+constexpr std::int32_t kTextDown = 4, kTextLeft = 38;
+constexpr std::int32_t kRuleDown =
+    kMetalFirstRow + static_cast<std::int32_t>(kCampaignRowsVisible) * kMetalRowPitch + 5;
+constexpr std::int32_t kAboutDown = kRuleDown + 9, kSummaryDown = kAboutDown + 18;
+constexpr std::int32_t kSummaryPitch = 14, kSummaryWidth = 318 + (kWide - 106);
+constexpr std::size_t kSummaryLines = 7;
+constexpr std::int32_t kLevelsDown = kSummaryDown + static_cast<std::int32_t>(kSummaryLines) * kSummaryPitch + 8;
+constexpr std::int32_t kLevelPitch = 150, kLevelText = 28;
+
+constexpr std::array<Bilingual, kCampaignLevels> kLevelNames{
+    {{"Easy", "Leicht"}, {"Normal", "Normal"}, {"Hard", "Schwer"}}};
+
+// Text colours as in the other added dialogs.
+constexpr TextLook kLabel{.font = 2,
+                          .shade = {15, 5, 0},
+                          .body = {63, 34, 0},
+                          .outline = 4,
+                          .shade_outline = formats::Vga6{15, 5, 0},
+                          .hspace = 1};
+constexpr TextLook kDim{.font = 2,
+                        .shade = {8, 8, 9},
+                        .body = {34, 34, 36},
+                        .outline = 4,
+                        .shade_outline = formats::Vga6{8, 8, 9},
+                        .hspace = 1};
+constexpr TextLook kChosen{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
+
+}  // namespace
+
+render::Rect campaign_row_rect(std::size_t visible_row) noexcept {
+    const render::Rect list = kCampaignPanel.list();
+    return {list.x, kCampaignPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_row) * kMetalRowPitch,
+            kCampaignPanel.at.x + kScrollLeft - 2 - list.x, kMetalRowPitch};
+}
+
+render::Rect campaign_level_rect(std::size_t level) noexcept {
+    return {kCampaignPanel.at.x + kTextLeft + static_cast<std::int32_t>(level) * kLevelPitch,
+            kCampaignPanel.at.y + kLevelsDown, kLevelPitch, kMetalRowPitch};
+}
+
+render::Rect campaign_button_rect(std::size_t index) noexcept {
+    return kCampaignPanel.button(index == 0 ? 160 : 340, 144);
+}
+
+CampaignListScreen::CampaignListScreen(std::shared_ptr<const MetalArt> art, std::vector<CampaignRow> rows,
+                                       std::string nothing, Language language, Start start)
+    : art_(std::move(art)),
+      rows_(std::move(rows)),
+      nothing_(std::move(nothing)),
+      language_(language),
+      start_(std::move(start)),
+      scroller_({kCampaignPanel.at.x + kScrollLeft, kCampaignPanel.list().y + 2, kScrollBarWidth,
+                 kRuleDown - 2 - (kCampaignPanel.list().y - kCampaignPanel.at.y)},
+                kCampaignRowsVisible),
+      buttons_({campaign_button_rect(0), campaign_button_rect(1)}) {
+    scroller_.set_total(rows_.size());
+    buttons_.enable(0, false);
+    if (!rows_.empty()) {
+        choose(0);
+    }
+    OPENMOO2_LOG_DEBUG("ui", "campaign list: opened with {} campaigns", rows_.size());
+}
+
+void CampaignListScreen::choose(std::size_t row) {
+    chosen_ = row;
+    scroller_.show(row);
+    buttons_.enable(0, rows_[row].playable);
+}
+
+Transition CampaignListScreen::start() const {
+    if (!chosen_ || !rows_[*chosen_].playable || !start_) {
+        return Transition::stay();
+    }
+    OPENMOO2_LOG_DEBUG("ui", "campaign list: start number {} at level {}", *chosen_, level_);
+    return start_(*chosen_, level_);
+}
+
+std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const noexcept {
+    for (std::size_t v = 0; v < kCampaignRowsVisible; ++v) {
+        const std::size_t i = scroller_.first() + v;
+        if (i < rows_.size() && campaign_row_rect(v).contains(at)) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+// Keys: arrows choose, 1 to 3 the difficulty, Enter starts, Escape goes back.
+Transition CampaignListScreen::key(const InputEvent& e) {
+    switch (e.key) {
+        case Key::escape:
+            return Transition::pop();
+        case Key::enter:
+            return start();
+        case Key::up:
+            if (chosen_ && *chosen_ > 0) {
+                choose(*chosen_ - 1);
+            }
+            break;
+        case Key::down:
+            if (chosen_ && *chosen_ + 1 < rows_.size()) {
+                choose(*chosen_ + 1);
+            }
+            break;
+        case Key::character:
+            if (e.character >= '1' && e.character < static_cast<char>('1' + kCampaignLevels)) {
+                level_ = static_cast<std::size_t>(e.character - '1');
+            }
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition CampaignListScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        return *clicked == 0 ? start() : Transition::pop();
+    }
+    if (button_held || buttons_.active() || scroller_.handle(e)) {
+        return Transition::stay();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (e.button == MouseButton::right) {
+        return Transition::pop();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    for (std::size_t l = 0; l < kCampaignLevels; ++l) {
+        if (campaign_level_rect(l).contains(e.pos)) {
+            level_ = l;
+            return Transition::stay();
+        }
+    }
+    if (const auto row = row_at(e.pos)) {
+        choose(*row);
+    }
+    return Transition::stay();
+}
+
+ClickSound CampaignListScreen::click_sound(render::Point at) const {
+    if (const auto b = buttons_.at(at)) {
+        return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
+    }
+    bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at));
+    for (std::size_t l = 0; l < kCampaignLevels; ++l) {
+        field = field || campaign_level_rect(l).contains(at);
+    }
+    return field ? ClickSound::field : ClickSound::none;
+}
+
+void CampaignListScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    surface.clear_clip();
+    const MetalArt& art = *art_;
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    const MetalPanel& panel = kCampaignPanel;
+    constexpr Bilingual kTitle{"Campaigns", "Kampagnen"};
+    draw_metal_panel(painter, art, panel, kTitle.in(language_), 0);
+    draw_metal_rule(painter, art, panel, panel.at.y + kRuleDown);
+
+    // The names.
+    const std::int32_t left = panel.at.x + kTextLeft;
+    for (std::size_t v = 0; v < kCampaignRowsVisible && scroller_.first() + v < rows_.size(); ++v) {
+        const std::size_t i = scroller_.first() + v;
+        const render::Rect r = campaign_row_rect(v);
+        const TextLook& look = chosen_ == i ? kChosen : rows_[i].playable ? kLabel : kDim;
+        painter.text(look, {left, r.y + kTextDown}, shortened(painter, look, rows_[i].title, r.x + r.w - 8 - left));
+    }
+    draw_scroll_bar(surface, art.scroll, scroller_);
+
+    // The chosen one: who made it, what it is about.
+    const auto paragraph = [&](std::string_view text) {
+        const auto lines = painter.wrap(kLabel, text, kSummaryWidth);
+        for (std::size_t i = 0; i < lines.size() && i < kSummaryLines; ++i) {
+            painter.line(kLabel, {left, panel.at.y + kSummaryDown + static_cast<std::int32_t>(i) * kSummaryPitch},
+                         lines[i]);
+        }
+    };
+    if (chosen_) {
+        painter.text(kDim, {left, panel.at.y + kAboutDown},
+                     shortened(painter, kDim, rows_[*chosen_].about, kSummaryWidth));
+        paragraph(rows_[*chosen_].summary);
+    } else {
+        paragraph(nothing_);
+    }
+
+    // The difficulty.
+    for (std::size_t l = 0; l < kCampaignLevels; ++l) {
+        const render::Rect r = campaign_level_rect(l);
+        painter.lamp(art.switches[l == level_ ? 1 : 0], {r.x, r.y + 3});
+        painter.text(l == level_ ? kLabel : kDim, {r.x + kLevelText, r.y + kTextDown}, kLevelNames[l].in(language_));
+    }
+
+    constexpr std::array<Bilingual, 2> kButtons{{{"Start", "Starten"}, {"Back", "Zurück"}}};
+    for (std::size_t i = 0; i < kButtons.size(); ++i) {
+        draw_socket(painter, art, buttons_.rect(i));
+        draw_button(painter, art.button, buttons_.rect(i), kButtons[i].in(language_), buttons_.held() == i,
+                    buttons_.enabled(i));
+    }
+}
+
+}  // namespace openmoo2::ui

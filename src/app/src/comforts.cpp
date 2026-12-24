@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -264,6 +265,12 @@ bool Comforts::key(const ui::InputEvent& event) {
     }
     if (stack_.finished() || stack_.fading()) {
         return false;
+    }
+    // The goals of a campaign (#620); in every other game the key stays free.
+    if (session_.campaign && event.type == ui::InputEvent::Type::key_down && event.key == ui::Key::character &&
+        event.character == 'o' && stack_.top()->name() == kMapScreen) {
+        stack_.request(open_campaign_goals(session_));
+        return true;
     }
     const auto action = ui::comfort_action(stack_.top()->name(), event, settings_.comforts);
     if (!action) {

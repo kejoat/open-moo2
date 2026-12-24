@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Long texts in boxes with a title (#620): cut where the box breaks its lines; what follows a box. Made-up fonts.
+#include "openmoo2/ui/titled_box.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/render/paragraph.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// Every letter is 4 wide with 1 between, the space 3: 339 pixels hold about 67 letters.
+render::FontSet test_fonts() {
+    render::FontSet set;
+    for (render::FontFace& face : set.faces) {
+        face.height = 13;
+        face.hspace = 1;
+        face.vspace = 2;
+        for (int c = 'A'; c <= 'Z'; ++c) {
+            face.advance[static_cast<std::size_t>(c)] = 4;
+        }
+        face.advance['-'] = 4;
+        face.advance[' '] = 3;
+    }
+    return set;
+}
+
+ui::InputEvent enter() {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::enter;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("titled box: a long text goes on in the next box, nothing is lost", "[ui][box]") {
+    const render::FontSet fonts = test_fonts();
+    CHECK(ui::titled_box_pages(fonts, "") == std::vector<std::string>{""});
+    CHECK(ui::titled_box_pages(fonts, "ONE\nTWO") == std::vector<std::string>{"ONE\nTWO"});
+    CHECK(ui::titled_box_pages(fonts, "ONE\n---\nTWO") == std::vector<std::string>{"ONE", "TWO"});
+    CHECK(ui::titled_box_pages(fonts, "---\nONE\n---") == std::vector<std::string>{"ONE"});
+    CHECK(ui::titled_box_pages(fonts, "A\nB\nC", 2) == std::vector<std::string>{"A\nB", "C"});
+
+    std::string words;
+    for (int i = 0; i < 600; ++i) {
+        words += i == 0 ? "WORD" : " WORD";
+    }
+    const std::vector<std::string> pages = ui::titled_box_pages(fonts, words, 5);
+    CHECK(pages.size() > 5);
+    std::ptrdiff_t letters = 0;
+    render::ParagraphStyle style;
+    style.font = ui::kNoticeFont;
+    for (const std::string& page : pages) {
+        CHECK(std::ranges::count(page, '\n') <= 4);
+        // The box breaks the piece where it was cut, so it has no more lines than allowed.
+        CHECK(render::layout_paragraph(fonts, style, page, ui::kNoticeTextWidth).lines.size() <= 5);
+        letters += std::ranges::count(page, 'W');
+    }
+    CHECK(letters == 600);
+}
+
+TEST_CASE("titled box: what follows it may be another box or a new start", "[ui][box]") {
+    const auto box = [] { return std::make_unique<ui::TitledBoxScreen>(nullptr, nullptr, "T", "X"); };
+    const auto first = box();
+    CHECK(first->handle(enter()).kind == ui::Transition::Kind::pop);
+    first->set_follow_up([&] { return ui::Transition::push(box()); });
+    CHECK(first->handle(enter()).kind == ui::Transition::Kind::replace);
+    first->set_follow_up([&] { return ui::Transition::restart(box()); });
+    CHECK(first->handle(enter()).kind == ui::Transition::Kind::restart);
+    first->set_follow_up([] { return ui::Transition::stay(); });
+    CHECK(first->handle(enter()).kind == ui::Transition::Kind::pop);
+}

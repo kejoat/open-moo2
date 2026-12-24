@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -250,7 +251,8 @@ ui::Transition start_again(const Options& options, Session& session) {
 // Quit: writes the auto-save first and asks when that fails.
 ui::Transition leave_program(const Options& options, Session& session) {
     OPENMOO2_LOG_DEBUG("app", "leave the program: in game={}", session.in_game);
-    if (!session.in_game || (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
+    if (!session.in_game || campaign_forbids_saving(session) ||
+        (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
         return ui::Transition::quit();
     }
     const std::string err = write_auto_save(session);
@@ -268,7 +270,8 @@ ui::Transition leave_program(const Options& options, Session& session) {
 // The X of the window: slot 10, the second place, then the question.
 std::unique_ptr<ui::Screen> close_program(const Options& options, Session& session, bool may_ask,
                                           std::shared_ptr<void> standing) {
-    if (!session.in_game) {
+    // A campaign that allows no saving (#620) loses nothing the player did not know: no second place and no question.
+    if (!session.in_game || campaign_forbids_saving(session)) {
         return nullptr;
     }
     const std::string err = write_closing_save(session);

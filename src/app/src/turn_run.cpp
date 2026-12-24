@@ -25,6 +25,7 @@
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -616,6 +617,9 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         if (running) {
             arm_run_turns(session, **next);
         }
+    }
+    if (err.empty()) {
+        arm_campaign_end(session, **next);  // the map of a campaign has ended: its result comes first
     }
     if (session.game_end) {
         // The game is over: clips, score screens and the hall of fame take the map's place (#207).

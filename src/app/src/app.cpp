@@ -40,6 +40,7 @@
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/display_rows.hpp"
@@ -717,6 +718,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
     sc.turn = turn_record_lines(session);
+    write_campaign(session, sc);
     if (written == nullptr) {
         written = session.save.get();
     }
@@ -749,6 +751,10 @@ static std::string written(const Session& session, const save::SaveFile& save, c
 }
 
 std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
+    if (campaign_forbids_saving(session)) {
+        OPENMOO2_LOG_DEBUG("app", "save refused, the campaign allows none: {}", log::path_str(path));
+        return campaign_saving_text(session);
+    }
     if (!session.rules) {
         OPENMOO2_LOG_DEBUG("app", "save refused, no rule tables loaded: {}", log::path_str(path));
         return std::format("{}: cannot write the save sidecar, no rule tables are loaded", path.string());
@@ -840,6 +846,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                 : "This game is made for more than 8 empires. Classic has 8 at most: it can only be loaded in the "
                   "Remake."};
     }
+    // A game of a campaign: Classic knows none, and damaged parts are told before the running game is given up (#620).
+    std::shared_ptr<const CampaignGame> campaign;
+    if (save_read->sidecar) {
+        auto read = read_campaign_game(*save_read->sidecar);
+        if (!read) {
+            return Unexpected<std::string>{std::format("{}: {}", options.load, read.error())};
+        }
+        campaign = std::move(*read);
+        if (campaign && session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+            OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no campaign", options.load);
+            return Unexpected<std::string>{
+                session.language == Language::german
+                    ? "Dieses Spiel gehört zu einer Kampagne. Classic kennt keine: Es lässt sich nur im Remake laden."
+                    : "This game belongs to a campaign. Classic has none: it can only be loaded in the Remake."};
+        }
+        // From here on the session holds it.
+        save_read->sidecar->campaign_run.clear();
+        save_read->sidecar->campaign_map.clear();
+        save_read->sidecar->campaign_files.clear();
+    }
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
@@ -906,6 +932,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (loaded_content) {
         remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game));
     }
+    session.campaign = std::move(campaign);
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
@@ -989,6 +1016,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     auto map = build_galaxy_map(session, options.load);
     if (map) {
         arm_loaded_reports(session, **map);
+        arm_campaign_end(session, **map);
     }
     return map;
 }
@@ -2679,11 +2707,12 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_DEBUG("app", "end turn: stardate {}.{}, player {}, game mode {}", stardate_before / 10,
                        stardate_before % 10, session.viewer, state->game_mode);
     std::string auto_save_error;
-    if (!again && state->game_mode <= 1 && stardate_before % 4 == 0) {
+    const bool no_saves = campaign_forbids_saving(session);
+    if (!again && !no_saves && state->game_mode <= 1 && stardate_before % 4 == 0) {
         auto_save_error = auto_save(session, stardate_before);
     }
     // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
-    if (!again && !session.turn_save_dir.empty()) {
+    if (!again && !no_saves && !session.turn_save_dir.empty()) {
         save::SaveFile copy = *session.save;
         copy.header.description = session.language == Language::german ? "Vor dem Zugende" : "Auto-save";
         std::error_code ec;
@@ -2739,7 +2768,12 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         return std::format("end turn: {}", report.error);
     }
     // The end-of-game checks run after the turn routine, before the next player's dialogs (turn_advance).
-    const GameEnd end = check_game_end(*state, rules);
+    GameEnd end = check_game_end(*state, rules);
+    // In a campaign its goals decide instead (#620).
+    std::optional<CampaignTurn> campaign = campaign_turn(session, *state, end);
+    if (campaign && campaign->step.game_changed) {
+        decided = true;  // the replay takes this turn as it was: it does not know the campaign
+    }
     OPENMOO2_LOG_DEBUG("app", "end check: over={} winner={} current={} players={} mode={} suppress={}", end.over,
                        state->council.winner, state->council.current, state->council.num_players, state->council.mode,
                        state->council.suppress_end);
@@ -2780,6 +2814,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         state->draws.size(), state->effects.size(),
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - turn_started).count());
     session.save = std::move(next);
+    if (campaign) {
+        store_campaign_turn(session, std::move(*campaign));
+    }
     session.invader_prices = state->invaders.prices;
     ++session.revision;
     recorded.over = end.over;
@@ -2806,7 +2843,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         tell_scouts(session, run_scouts(session));
     }
     record_turn_events(session);  // the message log (#293): reads only, so it is in the save written below
-    if (!session.save_to.empty()) {
+    if (!session.save_to.empty() && !no_saves) {
         if (std::string err = write_game_save(session, *session.save, session.save_to); !err.empty()) {
             return err;
         }
@@ -4330,7 +4367,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         return ui::Transition::push(std::move(*menu));
     };
-    // The first screen: --tactical, the main menu (no --load) or the galaxy map of the save.
+    install_campaigns(options, session);
+    // The first screen: --tactical, a campaign, the main menu (no --load) or the galaxy map of the save.
     std::unique_ptr<ui::Screen> base;
     std::unique_ptr<ui::Screen> colony;    // --colony: the colony screen over the map
     std::unique_ptr<ui::Screen> research;  // --research: the research box over the map
@@ -4343,12 +4381,29 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return 1;
         }
         base = std::move(*tactical);
+    } else if (!options.campaign.empty()) {
+        // --campaign PATH: its first station
+        session.save_to = content::from_utf8(options.save_to);
+        auto started = start_campaign_folder(options, session);
+        if (!started) {
+            report_error(started.error());
+            return 1;
+        }
+        base = std::move(started->next);
     } else if (options.load.empty()) {
         // Without a save the program opens the main menu of the player's data; without data, the test picture.
         session.menu_opening = plays_menu_opening(options);
         auto menu = open_main_menu(options, session);
         if (menu) {
             base = std::move(*menu);
+            if (options.campaigns) {
+                auto list = open_campaign_list(options, session);
+                if (!list) {
+                    report_error(list.error());
+                    return 1;
+                }
+                colony = std::move(*list);  // over the menu
+            }
         } else {
             OPENMOO2_LOG_INFO("app", "no main menu: {}", menu.error());
             base = std::make_unique<TestPatternScreen>();
@@ -4398,6 +4453,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     report_error(err);
                     return 1;
                 }
+                if (campaign_map_ended(session)) {
+                    break;  // the player reads the result first
+                }
             }
             auto after = build_galaxy_map(session, options.load);
             if (!after) {
@@ -4410,6 +4468,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             } else {
                 arm_loaded_reports(session, *base);
             }
+            arm_campaign_end(session, *base);
         }
         // --colony, --research, ... open a screen over the map.
         if (options.colony >= 0) {
@@ -4581,7 +4640,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             }
         }
     }
-    if (options.load.empty()) {
+    if (options.load.empty() && options.campaign.empty()) {
         // Start-up videos before the (not yet existing) main menu; they need the player's data, which a plain start
         // without a data folder simply does not have.
         std::filesystem::path dir;

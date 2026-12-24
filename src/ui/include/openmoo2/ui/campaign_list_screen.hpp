@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The list of the campaigns (#620, docs/design/campaign.md section 2; Remake only) in the look of the original's
+// dialogs (native-look.md): name and description of each, the choice of the difficulty, START and BACK. A campaign that
+// cannot be played stands dimmed in the list with the reason as its description.
+#include <array>
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// One campaign as the list shows it (UTF-8).
+struct CampaignRow {
+    std::string title{};
+    std::string about{};    // author and version
+    std::string summary{};  // or why it cannot be played
+    bool playable = true;
+};
+
+inline constexpr MetalPanel kCampaignPanel{{62, 22}, {236, 58}};
+inline constexpr std::size_t kCampaignRowsVisible = 9;
+inline constexpr std::size_t kCampaignLevels = 3;  // easy, normal, hard
+
+// Where the parts are (screen pixels).
+[[nodiscard]] render::Rect campaign_row_rect(std::size_t visible_row) noexcept;
+[[nodiscard]] render::Rect campaign_level_rect(std::size_t level) noexcept;
+[[nodiscard]] render::Rect campaign_button_rect(std::size_t index) noexcept;  // 0 start, 1 back
+
+class CampaignListScreen final : public Screen {
+public:
+    // Starts the campaign with this number at this level; a stay leaves the list open.
+    using Start = std::function<Transition(std::size_t campaign, std::size_t level)>;
+    // `nothing` is shown instead of the list when it is empty (where campaigns are looked for).
+    CampaignListScreen(std::shared_ptr<const MetalArt> art, std::vector<CampaignRow> rows, std::string nothing,
+                       Language language, Start start);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "campaign-list"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
+    [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] std::optional<std::size_t> chosen() const noexcept { return chosen_; }
+    [[nodiscard]] std::size_t level() const noexcept { return level_; }
+
+private:
+    Transition key(const InputEvent& event);
+    [[nodiscard]] Transition start() const;
+    void choose(std::size_t row);
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
+
+    std::shared_ptr<const MetalArt> art_;
+    std::vector<CampaignRow> rows_;
+    std::string nothing_;
+    Language language_;
+    Start start_;
+    ListScroller scroller_;
+    ButtonRow buttons_;
+    std::optional<std::size_t> chosen_{};
+    std::size_t level_ = 1;
+};
+
+}  // namespace openmoo2::ui
