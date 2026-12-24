@@ -437,9 +437,9 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
     }
     // At a stack the original reads special 7 of the ship with the stack's number (docs/re/original-bugs.md U4): the
     // record block is cleared at the set-up, so a number past the last ship reads 0 (its 209 records); beyond the block
-    // it would read other memory.
+    // it would read other memory (nothing is there with the fix for reads out of range).
     if (is_stack != 0 && t >= count()) {
-        if (t >= kRecordBlock) {
+        if (t >= kRecordBlock && !r_.fix_out_of_range_shot) {
             unsupported("an estimate against a stack numbered past the ship record block");
         }
     } else if (c_.has_special(t, 7) != 0) {

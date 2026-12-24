@@ -277,3 +277,40 @@ TEST_CASE("tactical: bad state text is refused with the line", "[tactical]") {
     CHECK_FALSE(parse_tactical_state("openmoo2-tactical 1\nvalue count 9\n").has_value());
     CHECK_FALSE(parse_tactical_state("openmoo2-tactical 1\narray side_mode 1 2\n").has_value());
 }
+
+TEST_CASE("tactical: a battle with very many missile stacks goes on with the fix for reads out of range",
+          "[tactical]") {
+    const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    // The computer weighs every stack; the original looks up the ones from number 209 on behind its ship records.
+    const auto stopped_by = [&file](bool fix) {
+        TacticalState s = file->state;
+        CombatState& c = s.combat;
+        int a = 0;
+        int t = 0;
+        for (int i = 1; i < c.count; ++i) {
+            if (c.ships.u8(i, sf::removed) == 0) {
+                (c.ships.u8(i, sf::owner) == c.attacker_player ? a : t) = i;
+            }
+        }
+        REQUIRE(a > 0);
+        REQUIRE(t > 0);
+        constexpr int kMissile = 0x11;
+        for (int k = 0; k < 250; ++k) {
+            c.stacks.w16(k, mf::weapon, kMissile);
+            c.stacks.w16(k, mf::owner, c.attacker_player);
+            c.stacks.w16(k, mf::ship, a);
+            c.stacks.w16(k, mf::target, t);
+            c.stacks.w16(k, mf::count, 1);
+            c.stacks.w16(k, mf::x, 40 + k);
+            c.stacks.w16(k, mf::y, 1300);
+        }
+        CombatRules combat = classic().combat;
+        combat.fix_out_of_range_shot = fix;
+        TacticalBattle b(s, combat, classic().tactical, file->pictures);
+        b.play(2);
+        return b.unsupported();
+    };
+    CHECK_FALSE(stopped_by(false).empty());
+    CHECK(stopped_by(true).empty());
+}
