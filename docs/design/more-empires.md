@@ -1,6 +1,6 @@
 # Up to 13 empires (issue #434)
 
-Status 2026-12-24: the steps 1 to 9 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5; the galaxy and the start of such a game, section 2.6; the five additional colours, section 4.3); no menu starts a game with more than 8 empires yet, only tests and `--empires` of the command line. Decided by the owner: the Remake allows as many empires as there are races, **up
+Status 2026-12-24: the steps 1 to 9 of section 5 are built (the codes, section 2.1; the fields of the records, section 2.2; the tables of the computer players, section 2.3; what lives only while the program runs and what a player may see, section 2.4; the records and the Remake's save, section 2.5; the galaxy and the start of such a game, section 2.6; the five additional colours, section 4.3); of step 10 the race relations, the council and the information screen (section 4.4); no menu starts a game with more than 8 empires yet, only tests and `--empires` of the command line. Decided by the owner: the Remake allows as many empires as there are races, **up
 to 13, each race once**; a custom race takes the place of the race whose picture it uses; **Classic stays at eight**.
 This is step 4 of [`large-galaxies.md`](large-galaxies.md) (#163). Offsets are those of
 [`../re/formats/save.md`](../re/formats/save.md). *Estimate* marks what was not measured.
@@ -504,6 +504,23 @@ third shade of its ramp for the second in rows that cannot be reached.
 kind of picture with all 13 colours and as seen with the kinds of colour blindness (hidden test `[empire-sheets]`), and the program with a game
 of 13 empires, looked at.
 
+### 4.4 What step 10 built: race relations, council, information (#631)
+
+All of it shows only where the original has no place left, so nothing changes with up to eight empires and in Classic (there no list
+gets longer than the original's). Our own words are in English and German, by the language of the player's data.
+
+| Screen | What |
+|---|---|
+| Race relations | `RacesView::rows` holds every listed empire. From the eighth on: pages of seven, with "page 1 of 2" between two arrow buttons on the empty plate above AUDIENCE and REPORT. The buttons are put together in memory from the place of the REPORT button: narrower, its word wiped, an arrow in the colour of the word, pressed with the orange of the pressed word, grey where no page follows. Click, wheel, Page up / Page down, left / right. A chosen action stays chosen when the page turns, so the empire can be picked on either page |
+| Council (S60) | `council_round`: the voters take the six seats in list order, most votes first as in the original; each race has its head for every seat. A line under the total says "round 1 of 2"; the count goes on over both rounds. The candidates, the human and the result follow the last round. The human votes after everybody else, so with more than six voters he sits in the last round (`council_view`). The congratulations of the ceremony go through both rounds too: 12 figures at most, 14 texts |
+| Information: curves | from ten empires on the names stand in four or five columns of three, in the small font at 640 columns and in the usual one from 854 on; a name too long for its column gets smaller letters, then it is cut. With more than eight empires a click on a name lights its curve: thick and in its colour, all others in the green of the page, a frame around the name. A second click, or the arrow keys past the last one, shows all alike again. A green frame under the pointer shows that a name can be clicked |
+| Information: statistics | MORE goes through all pages (four cards at 640 columns, up to eight in a wide window) and "page 1 of 4" stands beside it; also wheel and Page up / Page down. After the last empire no empty cards follow when all 13 are known |
+
+A right click on the line with the page opens no help: the player's texts have none for it.
+
+**Checked:** `tests/ui/many_empires_screens_test.cpp`, `council_view_test.cpp`; the program with a played game of 13 empires at 640x480, 854x480,
+1280x600 and 1280x720 in English and German, with the shapes of #463; the ceremony with 11 voters drawn from a made-up meeting.
+
 ### 4.5 What step 10 built: the small screens
 
 Issue #632. The other half of step 10 (race relations, council, information) is #631. Up to eight empires, and so in Classic, every pixel stays.
@@ -540,7 +557,7 @@ Each step is merged alone. Steps 1 to 6 change no result: the 420 comparisons wi
 | 7 (built) | record layout 2, the Remake save, refusals | M | round trip; 1 -> 2 -> 1; old files byte-equal; an old reader refuses; parser fuzzing |
 | 8 (built) | generator, race and banner draw, start state for 9 to 13; limit of tries | M | 1000 seeds per size and number; every race once; seeds with 8 unchanged |
 | 9 (built) | five colours, chosen by measurement; optional shapes for them (#463) | M | each picture kind in all 13 colours; Classic pixel-equal |
-| 10 (small screens built, 4.5) | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
+| 10 (built: 4.4, 4.5) | the screens of 4.2, one merge each | L | pictures with 8 (equal) and 13; English and German; 640 and wide |
 | 11 | the choice in the new-game window, help text, documents | S | Classic never offers it; 13 computer players for 400 turns with sanitizers; independent test |
 
 **The strongest test (from step 7 on):** play the same game with 8 empires in layout 1 and forced into layout 2 and compare every field after every turn. It proves the new layout against the original without any new reference data.
