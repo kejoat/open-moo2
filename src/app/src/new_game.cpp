@@ -631,8 +631,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
     if (!options_art) {
         return Unexpected<std::string>{options_art.error()};
     }
-    // Remake: the number of empires follows the room of the galaxy (#647). Classic has none and keeps 2 to 8.
-    const auto room = session.game_mode == save::SidecarMode::classic ? nullptr : std::make_shared<sim::EmpireRoom>();
+    // Remake: the number of empires follows the room of the galaxy (#647). Classic has none and keeps 2 to 8, also
+    // when the game that runs until now is one of the Remake.
+    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const auto room = classic ? nullptr : std::make_shared<sim::EmpireRoom>();
     auto screen = std::make_unique<ui::NewGameOptionsScreen>(
         std::move(*options_art), [&options, &session, humans, room](const sim::NewGameSettings& accepted) {
             return open_new_game_rules(options, session, humans, room, accepted);
