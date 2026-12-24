@@ -7307,6 +7307,50 @@
 			]
 		},
 		{
+			"id": "none.ui.last_slot_number",
+			"state": "open",
+			"group": "screens",
+			"title": {
+				"en": "Two questions name the save slot one too low",
+				"de": "Zwei Fragen nennen den Speicherplatz um eins zu niedrig"
+			},
+			"sees": {
+				"en": "The keys Alt+F9 and Alt+F10 on the map ask about \"game 0\" when they mean the first slot.",
+				"de": "Die Tasten Alt+F9 und Alt+F10 auf der Karte fragen nach \"Spiel 0\", wenn sie den ersten Platz meinen."
+			},
+			"when": {
+				"en": "Every time. The name of the save behind it is right.",
+				"de": "Jedes Mal. Der Name des Spielstands dahinter stimmt."
+			},
+			"right": {
+				"en": "The number of the slot as the lists of saves show it, from 1 to 10.",
+				"de": "Die Nummer des Platzes, wie sie die Listen der Spielstände zeigen, von 1 bis 10."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Classic asks as the original does; the Remake has no such keys. A switch for Classic's menu of bug fixes is not decided.",
+				"de": "Classic fragt wie das Original; das Remake hat diese Tasten nicht. Ein Schalter für das Menü der Fehlerbehebungen in Classic ist nicht entschieden."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/game-menu.md"
+			},
+			"issue": 951,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 951
+				}
+			]
+		},
+		{
 			"id": "fix.ui.points_after_landing",
 			"state": "switch",
 			"group": "screens",

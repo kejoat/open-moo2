@@ -364,18 +364,25 @@ TEST_CASE("galaxy map: F4 with several relocations sends them all to the star cl
     CHECK(notices == 1);
 }
 
-TEST_CASE("galaxy map: Alt and a function key switch a setting", "[ui][galaxy][keys]") {
+TEST_CASE("galaxy map: Alt and a function key are handed on, in Classic only", "[ui][galaxy][keys]") {
     auto map = screen();
-    std::vector<int> toggled;
-    map->set_original_keys({.toggle = [&](int number) {
-        toggled.push_back(number);
+    std::vector<int> pressed;
+    const auto press_all = [&map] {
+        for (std::uint8_t number = 8; number <= 10; ++number) {
+            ui::InputEvent e = function_key(number);
+            e.alt = true;
+            map->handle(e);
+        }
+        map->handle(function_key(8));
+    };
+    press_all();  // the Remake's map has no such keys
+    CHECK(pressed.empty());
+    map->set_original_keys({.with_alt = [&](int number) {
+        pressed.push_back(number);
         return ui::Transition::stay();
     }});
-    ui::InputEvent e = function_key(8);
-    e.alt = true;
-    map->handle(e);
-    map->handle(function_key(8));
-    CHECK(toggled == std::vector<int>{8});
+    press_all();
+    CHECK(pressed == std::vector<int>{8, 9, 10});
 }
 
 TEST_CASE("galaxy map: F9 measures between two stars", "[ui][galaxy][keys]") {

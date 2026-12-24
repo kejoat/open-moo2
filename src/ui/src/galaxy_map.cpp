@@ -1685,7 +1685,7 @@ Transition GalaxyMapScreen::original_key(const InputEvent& event) {
         OPENMOO2_LOG_DEBUG("ui", "galaxy map: key F{} (alt {})", event.number, event.alt);
         relocating_ = false;  // as in the original every function key ends it, only the pointer stays
         if (event.alt) {
-            return original_keys_->toggle ? original_keys_->toggle(event.number) : Transition::stay();
+            return original_keys_->with_alt ? original_keys_->with_alt(event.number) : Transition::stay();
         }
         switch (event.number) {
             case 1:

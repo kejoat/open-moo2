@@ -191,4 +191,5 @@ pixel (reference suite `ui-game-menu`).
 On the map **Alt + F10** asks whether to save into the slot used last and **Alt + F9** whether to load it (0x80715, 0x807A6; H 0xCC and 0xCD in the question box, with the slot's number
 and the name of its save in quotation marks). The number counts from 0, so slot 1 is "0": a slip of the original. Y saves or loads at once, N leaves everything as it was. The slot is
 the byte 0x191BF1 (settings +0x15; after a load from the main menu it was that slot); both keys do nothing while it is out of 0 to 9 (*static*). A network or modem game gets H 0x20 instead of the load
-(*static*). Not made in the remake's Classic.
+(*static*). A save keeps the name of the slot, a file that is missing or cannot be read is called an empty slot (0x11C83, *static*). Classic does the same
+(`app::ask_about_last_slot`, #951). The Remake has no such keys: F5 and F9 save and load at once there.
