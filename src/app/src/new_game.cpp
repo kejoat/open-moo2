@@ -134,6 +134,20 @@ std::string refuse_new_game(Session& session, std::string_view english, std::str
     return text;
 }
 
+// No game can be made of these rule tables (#937): the player is told, the log has `error` with the table's name. With
+// the shipped tables nobody has seen this; the player's own can ask for a galaxy that cannot be.
+std::string refuse_tables(Session& session, const std::string& error) {
+    if (session.rules->own) {
+        refuse_new_game(session, "No game can begin with your rule tables. The log names the table to look at.",
+                        "Mit deinen Regeltabellen kann kein Spiel beginnen. Das Protokoll nennt die Tabelle, um die "
+                        "es geht.");
+    } else {
+        refuse_new_game(session, "This galaxy could not be made. Please start the new game once more.",
+                        "Diese Galaxie ließ sich nicht erzeugen. Bitte beginne das neue Spiel noch einmal.");
+    }
+    return error;
+}
+
 // The seed of a game without --seed.
 std::uint32_t clock_seed() {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
@@ -460,7 +474,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         return Unexpected<std::string>{"new game: the data folder or the rule tables are not open"};
     }
     if (const std::string error = sim::player_count_error(session.rules->new_game, settings.players); !error.empty()) {
-        return Unexpected<std::string>{std::format("new game: {}", error)};
+        return Unexpected<std::string>{refuse_tables(session, std::format("new game: {}", error))};
     }
     look_for_missing_file(session);
     auto data = content::load_new_game_data(*session.files);
@@ -516,7 +530,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                         settings.players))};
     }
     if (!galaxy) {
-        return Unexpected<std::string>{std::format("new game: the galaxy generator failed: {}", galaxy.error())};
+        return Unexpected<std::string>{
+            refuse_tables(session, std::format("new game: the galaxy generator failed: {}", galaxy.error()))};
     }
     // The game state of the new game (issue #182): the same records as a loaded save, so the TURN button ends turns on
     // it and --save-to writes it.

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
+#include <format>
 #include <functional>
 #include <set>
 #include <stdexcept>
@@ -109,7 +110,7 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
         d.extent_x = smaller[3];
         d.extent_y = smaller[4];
         d.whole_scale = smaller[5];
-        d.scale = smaller[5] * 3 / 4;
+        d.scale = std::max(smaller[5] * 3 / 4, 1);  // the scale is divided by
     }
     const bool more_stars = options.star_step > 0;
     if (more_stars) {
@@ -177,6 +178,37 @@ struct GenError : std::runtime_error {
 struct NoPlaceError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+
+// A loop whose end depends on the rule tables did not end.
+struct EndlessError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+// Counts the rounds of such a loop (#937). With the shipped tables each ends after a few rounds; the limits are far
+// above the most ever counted (docs/re/galaxy-generator.md "Loops and their limits"), so they change no galaxy. A
+// player's own tables that reach one are named in the error, where the program would have stood still.
+class TableLoop {
+public:
+    TableLoop(std::string_view site, std::uint64_t limit, std::string_view tables)
+        : guard_(site, limit), site_(site), limit_(limit), tables_(tables) {}
+    void step() {
+        if (!guard_.step()) {
+            throw EndlessError(std::format("no end after {} tries, look at the rule tables {}", limit_, tables_));
+        }
+        if (guard_.steps() == limit_ / 100) {  // never seen with the shipped tables
+            OPENMOO2_LOG_DEBUG("sim", "{}: {} tries, a hundredth of the limit (tables {})", site_, guard_.steps(),
+                               tables_);
+        }
+    }
+    [[nodiscard]] std::uint64_t steps() const noexcept { return guard_.steps(); }
+
+private:
+    core::LoopGuard guard_;
+    std::string_view site_;
+    std::uint64_t limit_;
+    std::string_view tables_;
+};
+// For the loops that draw one number a round; the loops that make stars or maps anew have limits of their own.
+constexpr std::uint64_t kDraws = 1'000'000;
 
 // int to size_t index.
 std::size_t uz(int v) {
@@ -452,6 +484,7 @@ public:
         // Stars and home worlds are made again until a home star group is found: without a limit in the original, with
         // more than 8 empires kMostTries times.
         for (int tries = 1;; ++tries) {
+            homes_loop_.step();
             universe(first);
             first = false;
             if (wide() ? home_worlds_or_none() : home_worlds()) {
@@ -535,6 +568,9 @@ private:
     std::vector<RaceTraits> races_;
     int passes_ = 0;
     int tries_ = 0;  // universes made until every empire had a home
+    // Maps without room for the homes; and the most maps for the stars and rounds of reach one of them needed.
+    TableLoop homes_loop_{"galaxy.homes", kMostMaps, "galaxy.home_min_distance_sq, galaxy.size"};
+    std::uint64_t star_maps_ = 0, reach_rounds_ = 0;
     int companion_ = 0;
     bool make_food_ = false;
     int wormhole_count_ = 0, hero_count_ = 0, monster_count_ = 0;
@@ -655,8 +691,12 @@ private:
     // Names, nebulae and stars until every star can be reached; repeats the placement when it fails.
     void universe(bool first) {
         passes_ = 0;
+        TableLoop stars{"galaxy.stars", kMostMaps, "galaxy.size, galaxy.placement, galaxy.star_box"};
+        TableLoop reach{"galaxy.reach", kMostMaps,
+                        "galaxy.lane_join_parsecs, galaxy.lane_block_radius, galaxy.star_class_weights"};
         for (;;) {
             ++passes_;
+            stars.step();
             shuffle_names();
             if (first) {
                 rng_.set_seed(cfg_.seed);
@@ -676,6 +716,7 @@ private:
                 star_contents(i);
             }
             for (;;) {
+                reach.step();
                 if (!nebulae_.empty()) {
                     fix_black_holes();
                 }
@@ -685,6 +726,8 @@ private:
                 }
                 place_stars(false, false);
             }
+            star_maps_ = std::max(star_maps_, stars.steps());
+            reach_rounds_ = std::max(reach_rounds_, reach.steps());
             OPENMOO2_LOG_TRACE("sim", "galaxy universe: {} passes, {} nebulae, {} bodies", passes_, nebulae_.size(),
                                bodies_used_);
             return;
@@ -911,10 +954,13 @@ private:
             width = s16(width);
             // Random positions until one is free; after 150 failures anywhere on the map, after 150 more give up.
             int tries = 0;
+            TableLoop column{"galaxy.star_x", kDraws, "galaxy.size, galaxy.star_box"};
+            TableLoop row{"galaxy.star_y", kDraws, "galaxy.size, galaxy.placement, galaxy.star_box"};
             for (;;) {
                 int xv = 0;
                 int pxi = 0;
                 for (;;) {
+                    column.step();
                     xv = s16(xbase + rnd(cell_w * 2)) % ext_x_;
                     pxi = px(xv);
                     if (24 <= pxi && pxi <= max_px - half_box) {
@@ -923,6 +969,7 @@ private:
                 }
                 sws(i, S_X, xv);
                 for (;;) {
+                    row.step();
                     const int yv = s16(ybase + rnd(cell_h * 2)) % ext_y_;
                     const int pyi = px(yv);
                     if (22 <= pyi && pyi <= max_py - (margin + half_box)) {
@@ -1018,7 +1065,9 @@ private:
         for (std::size_t o = 0; o < kOrbitCount; ++o) {
             weights[o] = R.orbit_weights[o][cfg_.age];
         }
+        TableLoop loop{"galaxy.free_orbit", kDraws, "galaxy.orbit_weights, galaxy.body_count"};
         for (;;) {
+            loop.step();
             const int o = weighted(weights);
             if (orbit(s, o) == -1) {
                 return o;
@@ -1028,7 +1077,9 @@ private:
 
     // Kind of the body in an orbit; a rare roll in orbit 0 makes a companion star instead.
     int body_kind(int s, int o) {
+        TableLoop loop{"galaxy.body_kind", kDraws, "galaxy.body_kind"};
         for (;;) {
+            loop.step();
             const int r = rnd(10) - 1;
             int kind = R.body_kind.at(uz(r)).at(uz(o));
             if (kind == 4) {
@@ -1117,7 +1168,9 @@ private:
             if (food.size() == 1) {
                 return food[0];
             }
+            TableLoop loop{"galaxy.food_climate", kDraws, "galaxy.climate_weights, galaxy.food"};
             for (;;) {
+                loop.step();
                 const int c = weighted(weights);
                 if (c >= 0 && R.food[uz(c)] != 0) {
                     return c;
@@ -1630,7 +1683,9 @@ private:
         // After the attempts of the original, go on (bounded) until `minimum` planets exist; 0 = never (the 1.31 rule).
         const int minimum = richer > 0 ? richer : (cfg_.options.home_planet_minimum ? 2 : 0);
         const bool keep_trying = minimum > 0;
+        TableLoop loop{"galaxy.home_star", kDraws, "galaxy.star_class_weights"};
         while (cls(s) >= 6) {
+            loop.step();
             sset(s, S_CLASS, star_class());
         }
         int attempts = target - count;
@@ -1677,7 +1732,10 @@ private:
             }
         }
         std::vector<int> zones;
+        TableLoop loop{"galaxy.home_climate", kDraws,
+                       "galaxy.climate_weights_home, galaxy.zone, galaxy.star_class_weights"};
         for (;;) {
+            loop.step();
             zones.clear();
             for (std::size_t g = 0; g < kZoneCount; ++g) {
                 if (R.climate_weights_home.at(uz(climate_wanted)).at(g) > 0) {
@@ -1712,7 +1770,9 @@ private:
     void mineral_richness(int p, int m) {
         pset(p, P_MINERALS, m);
         const int s = pget(p, P_STAR);
+        TableLoop loop{"galaxy.home_minerals", kDraws, "galaxy.minerals, galaxy.star_class_weights"};
         for (;;) {
+            loop.step();
             bool ok = false;
             if (cls(s) < 5) {
                 for (std::size_t r = 0; r < 10; ++r) {
@@ -2224,7 +2284,9 @@ private:
         if (kept.size() > 1) {
             return kept[uz(rnd(static_cast<int>(kept.size())) - 1)].second;
         }
+        TableLoop loop{"galaxy.guarded_star", kDraws, "galaxy.size"};
         for (;;) {
+            loop.step();
             const int s = rnd(star_total_) - 1;
             if (!is_home(s) && !is_food_world(s)) {
                 return s;
@@ -2310,7 +2372,9 @@ private:
             return static_cast<std::int16_t>(
                 static_cast<std::uint16_t>(copy.at(uz(rec)) | (copy.at(uz(rec + 1)) << 8)));
         };
+        TableLoop loop{"galaxy.planet_limit", 5 * kDraws, "galaxy.planet_limit"};
         while (bodies_used_ - gas >= maximum) {
+            loop.step();
             const int idx = rnd(bodies_used_) - 1;
             const int rec = idx * kPlanetRec;
             if (cword(rec) == -2) {
@@ -3003,7 +3067,9 @@ private:
             redo = true;
         }
         if (redo) {
+            TableLoop loop{"galaxy.guarded_special", 1000, "galaxy.special_weights"};
             for (;;) {
+                loop.step();
                 pick_special(s, true, excluded);
                 if (sget_signed(s, S_SPECIAL) > 0) {
                     break;
@@ -3196,6 +3262,8 @@ private:
         }
         g.draws = rng_.calls();
         g.tries = tries_;
+        g.star_maps = star_maps_;
+        g.reach_rounds = reach_rounds_;
         g.offers = offers_;
         g.rng_after = rng_after_;
         g.monster_ships = static_cast<std::uint8_t>(monster_ships_);
