@@ -2,63 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q83",
-			"when": "later",
-			"issue": 618,
-			"title": "Painted scenes: what do players without own pictures see at the sides?",
-			"asked": "2026-12-24",
-			"about": "The rest of Q50. Decided is: the council hall uses your own pictures for 16:9, 21:9 and 32:9 (S114). For audience, news and invaders you will make pictures yourself; the program is being prepared for them, and you are told exactly what they need. Until then the program shows the mirror image there, as today. This question is about all other players. Your pictures are made from the paintings of the original game, so they must not be given to others; they work on your computer only. Everybody else sees what the program makes by itself: today the mirror image, or new sides that it computes while it runs from the player's own painting. The pictures \"New\" are tests of 24 December; nothing is built in.",
-			"pictures": [
-				{ "title": "Audience, Full HD, shown at half size", "note": "The next pillar and the rest of the hanging. An upright line stays where the painting ends; it will be worked on.", "images": [
-					{ "file": "q83-1.webp", "label": "New: the room goes on", "alt": "Audience, Full HD, shown at half size: new sides", "width": 960, "height": 540 },
-					{ "file": "q83-2.webp", "label": "Today: mirror image", "alt": "Audience, Full HD, shown at half size: mirrored sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "News studio, Full HD, shown at half size", "note": "The wall rails, one more pillar, the floor cables; no second desk and no further screens.", "images": [
-					{ "file": "q83-3.webp", "label": "New: the room goes on", "alt": "News studio, Full HD, shown at half size: new sides", "width": 960, "height": 540 },
-					{ "file": "q83-4.webp", "label": "Today: mirror image", "alt": "News studio, Full HD, shown at half size: mirrored sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Invaders: the cave at the beginning, Full HD, shown at half size", "note": "Rock and floor go on, but smeared, and the thick stems break off. This is the weakest one.", "images": [
-					{ "file": "q83-5.webp", "label": "New: the room goes on", "alt": "Invaders: the cave at the beginning, Full HD, shown at half size: new sides", "width": 960, "height": 540 },
-					{ "file": "q83-6.webp", "label": "Today: mirror image", "alt": "Invaders: the cave at the beginning, Full HD, shown at half size: mirrored sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Invaders: the speaker, Full HD, shown at half size", "note": "The grown walls close round the opening. The joints beside the arms can still be seen.", "images": [
-					{ "file": "q83-7.webp", "label": "New: the room goes on", "alt": "Invaders: the speaker, Full HD, shown at half size: new sides", "width": 960, "height": 540 },
-					{ "file": "q83-8.webp", "label": "Today: mirror image", "alt": "Invaders: the speaker, Full HD, shown at half size: mirrored sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Council hall, for players without own pictures, Full HD, shown at half size", "note": "The hall goes on with its next pillar and doorway.", "images": [
-					{ "file": "q83-9.webp", "label": "New: the room goes on", "alt": "Council hall, for players without own pictures, Full HD, shown at half size: new sides", "width": 960, "height": 540 },
-					{ "file": "q83-10.webp", "label": "Today: mirror image", "alt": "Council hall, for players without own pictures, Full HD, shown at half size: mirrored sides", "width": 960, "height": 540 }
-				] },
-				{ "title": "Audience, ultrawide 3440 x 1440, shown at half size", "note": "The next pillar and the rest of the hanging. An upright line stays where the painting ends; it will be worked on.", "images": [
-					{ "file": "q83-11.webp", "label": "New: the room goes on", "alt": "Audience, ultrawide 3440 x 1440, shown at half size: new sides", "width": 1720, "height": 720 },
-					{ "file": "q83-12.webp", "label": "Today: mirror image", "alt": "Audience, ultrawide 3440 x 1440, shown at half size: mirrored sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "News studio, ultrawide 3440 x 1440, shown at half size", "note": "The wall rails, one more pillar, the floor cables; no second desk and no further screens.", "images": [
-					{ "file": "q83-13.webp", "label": "New: the room goes on", "alt": "News studio, ultrawide 3440 x 1440, shown at half size: new sides", "width": 1720, "height": 720 },
-					{ "file": "q83-14.webp", "label": "Today: mirror image", "alt": "News studio, ultrawide 3440 x 1440, shown at half size: mirrored sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size", "note": "Rock and floor go on, but smeared, and the thick stems break off. This is the weakest one.", "images": [
-					{ "file": "q83-15.webp", "label": "New: the room goes on", "alt": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: new sides", "width": 1720, "height": 720 },
-					{ "file": "q83-16.webp", "label": "Today: mirror image", "alt": "Invaders: the cave at the beginning, ultrawide 3440 x 1440, shown at half size: mirrored sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size", "note": "The grown walls close round the opening. The joints beside the arms can still be seen.", "images": [
-					{ "file": "q83-17.webp", "label": "New: the room goes on", "alt": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: new sides", "width": 1720, "height": 720 },
-					{ "file": "q83-18.webp", "label": "Today: mirror image", "alt": "Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: mirrored sides", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Council hall, for players without own pictures, ultrawide 3440 x 1440, shown at half size", "note": "The hall goes on with its next pillar and doorway.", "images": [
-					{ "file": "q83-19.webp", "label": "New: the room goes on", "alt": "Council hall, for players without own pictures, ultrawide 3440 x 1440, shown at half size: new sides", "width": 1720, "height": 720 },
-					{ "file": "q83-20.webp", "label": "Today: mirror image", "alt": "Council hall, for players without own pictures, ultrawide 3440 x 1440, shown at half size: mirrored sides", "width": 1720, "height": 720 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The rooms go on, in all scenes", "means": "All scenes get the new sides. The joints and the invaders are worked on once more, and you see the invaders again before they are built in." },
-				{ "key": "b", "name": "Council, audience and news go on, the invaders keep the mirror image", "means": "The three good scenes are built in. The invaders stay as they are today." },
-				{ "key": "c", "name": "Keep the mirror image for everybody else", "means": "Everything stays as it is today; only own pictures look better." }
-			],
-			"recommend": "a",
-			"why": "Most players will never make pictures of their own. In the three good scenes no figure, desk or pillar is seen twice any more. If the invaders do not get good, they keep the mirror image."
-		},
-		{
 			"id": "Q82",
 			"when": "later",
 			"issue": 759,
@@ -189,6 +132,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S115", "issue": 618, "date": "2026-12-24", "title": "Painted scenes without own pictures: the original in a frame, a calm background at the sides", "decision": "Players without own pictures see the original painting whole in the middle, in a frame, and at the left and right a default background from the game. The mirror image goes, and no sides are computed.", "effect": "It looks tidy on every screen without inventing anything. Simple for now; own pictures go before it." },
 		{ "id": "S114", "issue": 618, "date": "2026-12-24", "title": "Council hall: a player's own pictures", "decision": "The council hall shows the player's own pictures for 16:9, 21:9 and 32:9 when there are some. The two candidates stand further apart, and at 16:10 the outermost windows are used although a little of them is cut off.", "effect": "On a computer with such pictures the hall fills every screen and seats all voters at once. The other scenes follow; what players without own pictures see is asked on its own." },
 		{ "id": "S113", "issue": 166, "date": "2026-12-24", "title": "Eight faults the original may have meant: two gameplay options, one corrected number, four left as they are", "decision": "Point defence: another click on a weapon switches it off completely, also against missiles. Ship initiative counts the whole beam attack. Both are gameplay options and on in the Remake. The window of repeatable technologies shows the real cost. Distance for strong attackers, fighters of the invaders' home world, black holes against each other and officers' skills for fighters stay as in the original for now. The minefield is asked again on its own.", "effect": "You can keep a weapon silent when you want to, and the better ship moves first. What would change the game's rules is kept as a deferred idea." },
 		{ "id": "S112", "issue": 996, "date": "2026-12-24", "title": "Refit and then CANCEL: the Remake keeps the ship", "decision": "In the Remake a ship is not lost when its refit is taken back with CANCEL. It is a gameplay option of its own, on in the Remake; Classic keeps the original and can switch it on in the bug-fix menu.", "effect": "CANCEL really takes everything back. Whoever wants the original's way switches the option off." },
