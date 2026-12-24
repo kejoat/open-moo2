@@ -426,7 +426,9 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
     }
     art->return_pressed = pressed_picture(assets, kRaces, kEntryReturn);
     art->carry_mark = load(kEntryCarryMark);
-    art->who = load(kEntryWho[std::min<std::size_t>(assets.language(), kEntryWho.size() - 1)]);
+    // The archive of version 1.30 has no French and no Italian picture: the English one then.
+    const auto who = assets.sprite(kRaces, kEntryWho[std::min<std::size_t>(assets.language(), kEntryWho.size() - 1)]);
+    art->who = who ? *who : load(kEntryWho[0]);
     if (const auto report = assets.sprite(kRaces, kEntryReport, 1); report && art->background && art->palette) {
         make_page_buttons(*art, **report);
     }
