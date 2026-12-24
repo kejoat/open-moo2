@@ -49,6 +49,29 @@ class CheckEmpireCodesTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertFalse(found(text))
 
+    def test_rows_of_ai_tables(self):
+        for line in ("v = t[static_cast<std::size_t>(ship * 8 + foe)];", "off = star * 0xA00 + p * 0x140 + turn * 4;",
+                     "x = base[star * 0x31 + 1 + owner * 6];", "a.enroute[s * 80 + p * 10 + t] = 1;",
+                     "visible.assign(s * 8, 0);", "c = a * row + b * 0x20 + p_ * 4;"):
+            with self.subTest(line):
+                self.assertTrue(check_empire_codes.check_tables(line))
+        for line in ("v = t[rows.at(ship, foe)];", "x = r5 * 10 + s[0] * 4 + s[1] * 8 + s[2] * 16;", "return cost * 8;",
+                     "const int o = b + kShWeapons + 8 * j;", "fleet.assign(static_cast<std::size_t>(fleet_row()) * e, 0);",
+                     "const int mask = (1 << (owner & 31)) & fd_.rows.all();", "// ship * 8 + foe"):
+            with self.subTest(line):
+                self.assertFalse(check_empire_codes.check_tables(line))
+
+    def test_bits_cut_to_eight(self):
+        for line in ("const int mask = (1 << (owner & 31)) & 0xFF;",
+                     "ext = static_cast<std::uint8_t>(ext | (1U << (o & 0x1F)));",
+                     "if ((mask & ~(1U << (static_cast<unsigned>(owner) & 31U)) & 0xFFU) == 0) {"):
+            with self.subTest(line):
+                self.assertTrue(check_empire_codes.check_bits(line))
+        for line in ("const int mask = (1 << (owner & 31)) & fd_.rows.all();", "np | ((1U << lay.special_index(s)) & 0xFF);",
+                     "mask &= ~lay.side_bit(owner);"):
+            with self.subTest(line):
+                self.assertFalse(check_empire_codes.check_bits(line))
+
     def test_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             lists = Path(__file__).resolve().parents[2] / check_empire_codes.FIELD_LISTS

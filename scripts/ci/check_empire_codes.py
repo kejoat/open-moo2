@@ -7,7 +7,9 @@ A game may later have 13 empires, then 8 is an empire and no longer the invaders
 number from 7 to 15, nor cuts an empire's number with `& 7`. The check goes by the names of the variables; loops are
 left out (their arrays are step 6 of the plan). Fields with an entry or a bit per empire (the lists in
 openmoo2/sim/empire_fields.hpp) are read and written with `u8_of`, `mask` and so on, never at a plain offset: the
-empires from 8 on have their entries elsewhere. A line that means something else ends with `// not an empire`.
+empires from 8 on have their entries elsewhere. The tables of the computer players have a row or an entry per empire;
+only `AiRows` (openmoo2/sim/ai_rows.hpp) knows their length, so the row lengths of 8 empires
+are refused in the files that use these tables. Nor is the bit of an empire cut to 8 bits. A line that means something else ends with `// not an empire`.
 Run: python3 -I scripts/ci/check_empire_codes.py [--verbose]. Exit code 1 lists every line.
 """
 import argparse
@@ -35,7 +37,23 @@ RULES = (
      re.compile(rf"& (?:0xFU?|kPopRace)\) {OPERATOR} {NUMBER}")),
     ("an empire's number cut to three bits", re.compile(rf"\b(?:{NAMES}|{FIELDS}) & 7U?\b")),
 )
+CUT_BIT = re.compile(r"(?:1U? << (?![^;]*special_index)[^;]*& 0xFFU?\b"
+                     r"|static_cast<std::uint8_t>\([^;]*1U? << \(?(?:owner|o|p|foe|empire)\b)")
+# Files with masks of 8 bits that steps 6 and 7 of the plan widen: what a player may see, the reports, the save's end.
+EIGHT_BITS_YET = {"turn.cpp", "turn_small.cpp", "message_queue.cpp", "seats.cpp"}
 LOOP = re.compile(r"\bfor \(")
+
+# The files that read or write the tables of the computer players, and what must not stand there: a product with the
+# length of a row for 8 empires (8 entries of 1, 2 or 4 bytes, 8 x 10 turns, the records per star and per empire, a row
+# per foe and turn) next to an empire's or a foe's entry.
+TABLE_FILES = re.compile(r"^(?:ai(?:_\w+)?|leaders_ai|battles)\.(?:cpp|hpp)$")
+ROW = r"(?:8|16|80|0x20|0x31|0x3A|0x50|0x140|0xA00|0x28800|0xA200|0x2D000)U?\b(?!\.)"
+TABLE_INDEX = re.compile(rf"\* {ROW}[^;]*\+ [^;]*\b(?:{NAMES}|p_|q|e|me|other|victim|rival)\b")
+TABLE_RULES = (
+    ("a row of an AI table with a fixed length", TABLE_INDEX),
+    ("a size of an AI table with a fixed length", re.compile(rf"\bassign\([^;]*\* {ROW}")),
+)
+ROWS_HEADER = "ai_rows.hpp"
 
 FIELD_LISTS = "src/sim/include/openmoo2/sim/empire_fields.hpp"
 CONSTANT = re.compile(r"\b([a-z]\w*) = (0x[0-9A-Fa-f]+|(?:\w+::)*[a-z]\w*)\b")
@@ -119,6 +137,23 @@ def check_text(text: str) -> list[tuple[int, str, str]]:
     return found
 
 
+def check_bits(text: str) -> list[tuple[int, str, str]]:
+    """(line number, what is wrong, the line) of every bit of an empire in a mask cut to 8 bits."""
+    return [(number, "an empire's bit cut to 8 bits", line.strip()) for number, line in enumerate(text.splitlines(), 1)
+            if CUT_BIT.search(line.split("//", 1)[0]) and MARKER not in line]
+
+
+def check_tables(text: str) -> list[tuple[int, str, str]]:
+    """(line number, what is wrong, the line) of every row length of 8 empires in a file with AI tables."""
+    found = []
+    for number, line in enumerate(text.splitlines(), 1):
+        code = line.split("//", 1)[0]
+        what = next((w for w, pattern in TABLE_RULES if pattern.search(code)), None)
+        if what and MARKER not in line:
+            found.append((number, what, line.strip()))
+    return found
+
+
 def check(root: Path) -> list[str]:
     """All findings below `root`, as readable lines."""
     problems = []
@@ -131,7 +166,10 @@ def check(root: Path) -> list[str]:
         for path in sorted((root / folder).rglob("*")):
             if path.suffix in SOURCE_SUFFIXES and path.name not in ("empire_layout.hpp", "empire_fields.hpp"):
                 text = path.read_text(encoding="utf-8")
-                for number, what, line in check_text(text) + check_fields(text, fields, known):
+                tables = TABLE_FILES.match(path.name) and path.name != ROWS_HEADER
+                for number, what, line in check_text(text) + check_fields(text, fields, known) + (
+                        check_tables(text) if tables else []) + (
+                        [] if path.name in EIGHT_BITS_YET else check_bits(text)):
                     problems.append(f"{path.relative_to(root).as_posix()}:{number}: {what}: {line}")
     return problems
 
@@ -147,7 +185,8 @@ def main() -> int:
         log.error("empire codes: %s", p)
     if problems:
         log.error("empire codes: use layout_of(players) of openmoo2/sim/empire_layout.hpp, and u8_of(), mask() ... of "
-                  "record_table.hpp for a field per empire, or end the line with '%s'", MARKER)
+                  "record_table.hpp for a field per empire, AiRows for a table of the computer players, or end the line "
+                  "with '%s'", MARKER)
     log.info("empire codes: %s", f"FAILED ({len(problems)} lines)" if problems else "ok")
     return 1 if problems else 0
 
