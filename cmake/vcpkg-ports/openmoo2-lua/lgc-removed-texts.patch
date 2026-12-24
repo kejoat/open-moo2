@@ -1,0 +1,20 @@
+--- a/src/lgc.c
++++ b/src/lgc.c
+@@ -577,8 +577,15 @@
+   Node *n, *limit = gnodelast(h);
+   traversearray(g, h);
+   for (n = gnode(h, 0); n < limit; n++) {  /* traverse hash part */
+-    if (isempty(gval(n)))  /* entry is empty? */
+-      clearkey(n);  /* clear its key */
++    if (isempty(gval(n))) {  /* entry is empty? */
++      /* OpenMOO2: a removed text stays alive until the table is built anew. A dead key is found again by its address
++         only, so 'next' with an equal text would give another answer from run to run */
++      if (novariant(keytt(n)) == LUA_TSTRING) {
++        markkey(g, n);
++      }
++      else
++        clearkey(n);  /* clear its key */
++    }
+     else {
+       lua_assert(!keyisnil(n));
+       markkey(g, n);
