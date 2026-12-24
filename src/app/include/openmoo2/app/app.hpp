@@ -510,7 +510,7 @@ struct HotseatHumans;
                                                                                 Session& session);
 
 // What the player chose after the options screen (docs/re/new-game.md): the race (0..12 premade, 13 custom), the
-// ruler's name and the banner colour (0..7).
+// ruler's name and the banner colour (0..7, 0..12 with more empires).
 struct NewGameChoices {
     std::uint8_t race = 0;  // the race of the portrait and emblem (a custom race keeps the picture's race here)
     std::string ruler_name{};

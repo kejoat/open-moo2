@@ -183,6 +183,8 @@ struct NewGameOptionsArt {
     std::shared_ptr<const render::Sprite> backdrop{};     // NEWGAME.LBX 28
     // NEWGAME.LBX 1..3 (age), 4..8 (difficulty), 9..12 (size), 13..19 (players), 20..22 (tech level)
     std::array<std::shared_ptr<const render::Sprite>, 22> pictures{};
+    // 9 to 13 players, made from the pictures of the others (ui/more_empires_art.hpp)
+    std::array<std::shared_ptr<const render::Sprite>, sim::kMostPlayers - sim::kMaxPlayersChoice> more_players{};
     std::array<std::optional<formats::PalettePart>, 3> age_palettes{};  // the ages' pictures carry colours 128..255
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 3> switches{};  // NEWGAME.LBX 23..25, off / on
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, 2>
@@ -468,6 +470,8 @@ inline constexpr render::Point kBannerPanelAt{55, 67};
 inline constexpr std::array<render::Point, sim::kBannerCount> kBannerAt{
     {{96, 145}, {220, 145}, {344, 145}, {467, 145}, {96, 281}, {220, 281}, {344, 281}, {467, 281}}};
 inline constexpr std::size_t kBannerFirstEntry = 34;  // RACESEL.LBX: 8 * race + colour
+// The same for a game of `count` banners: more than eight stand in three rows (Remake, ui/more_empires_art.hpp).
+[[nodiscard]] render::Point banner_at_place(std::size_t banner, std::size_t count) noexcept;
 
 // Pictures of the banner colour choice.
 struct BannerArt {
@@ -477,27 +481,28 @@ struct BannerArt {
     std::optional<formats::PalettePart> panel_palette{};  // RACESEL.LBX 32: colours 128..255
     std::shared_ptr<const render::Sprite> frame{};
     std::shared_ptr<const render::Sprite> frame_cover{};  // after a custom race: over the frame's lower end
-    std::shared_ptr<const render::Sprite> panel{};        // RACESEL.LBX 32
-    std::array<std::shared_ptr<const render::Sprite>, sim::kBannerCount> banners{};  // the race's emblem in 8 colours
-    std::shared_ptr<const render::FontSet> fonts{};  // for the colours' names (`access_signs`)
+    std::shared_ptr<const render::Sprite> panel{};        // RACESEL.LBX 32, with more than eight banners made from it
+    std::vector<std::shared_ptr<const render::Sprite>> banners{};  // the race's emblem in 8 or 13 colours
+    std::shared_ptr<const render::FontSet> fonts{};                // for the colours' names (`access_signs`)
 };
 
-// `after_custom_race`: as for the ruler name.
-[[nodiscard]] Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(Assets& assets, std::uint8_t race,
-                                                                                      bool after_custom_race = false);
+// `after_custom_race`: as for the ruler name. `count`: 8, or 13 for a game of more empires (sim::banner_count).
+[[nodiscard]] Expected<std::shared_ptr<const BannerArt>, std::string> load_banner_art(
+    Assets& assets, std::uint8_t race, bool after_custom_race = false, std::size_t count = sim::kBannerCount);
 
+using BannersTaken = std::array<bool, sim::kMostPlayers>;
 // `taken`: the colours of the other humans at one computer; their places stay empty.
-void draw_banner_select(Surface& surface, const BannerArt& art, const std::array<bool, sim::kBannerCount>& taken = {},
+void draw_banner_select(Surface& surface, const BannerArt& art, const BannersTaken& taken = {},
                         const FrameSides* sides = nullptr);
 
 // Picks one of the free banner colours.
 class BannerScreen final : public Screen {
 public:
-    // Called with the chosen banner colour 0..7.
+    // Called with the chosen banner colour 0..7, or 0..12.
     using Choose = std::function<Transition(std::uint8_t colour)>;
     BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose);
     // As RaceSelectScreen::set_seat.
-    void set_seat(const std::array<bool, sim::kBannerCount>& taken, std::function<Transition()> cancel) {
+    void set_seat(const BannersTaken& taken, std::function<Transition()> cancel) {
         taken_ = taken;
         cancel_ = std::move(cancel);
     }
@@ -515,7 +520,7 @@ private:
     [[nodiscard]] std::optional<std::size_t> banner_at(render::Point p) const;
     std::shared_ptr<const BannerArt> art_;
     Choose choose_;
-    std::array<bool, sim::kBannerCount> taken_{};
+    BannersTaken taken_{};
     std::function<Transition()> cancel_{};
     bool held_ = false;  // the left mouse button went down on this screen
     FrameSides sides_;
