@@ -102,8 +102,9 @@ viewer (100 records of 18 bytes, shared between the empires, save offset 0x3211E
 - Text from x 249, 345 pixels wide, lines 17 apart, first line at y 96. An entry is as high as its lines, rounded down to tens, plus 8 (so
   entries of four lines stand closer to the next one).
 - The entry under the pointer is chosen and pulses (palette entry 191). The choice is kept per page.
-- A click on a record about one of the viewer's colonies (kind 0) opens that colony's screen. Other records do nothing (*static*: a routine looks up the colony of
-  the record, 0xEF6F0).
+- **A click on a record about one of the viewer's colonies (kind 0) closes the information screen and shows the galaxy map** (*verified* 2026-12-24, two saves of real games: hunger and a finished building). It was meant to
+  open the colony: 0xEF6F0 finds it, notes its star and orbit and asks for the colony screen, but the information screen asks for the map whenever it ends (0x107085) and writes over that. The window that opens by itself
+  after a turn uses the same routine and does lead to the colony ([`turn-reports.md`](turn-reports.md) section 4). Other records do nothing (*verified*, a record of a war).
 - A record of an unknown kind leaves an empty entry: only the list mark is drawn.
 
 **Record kinds** (byte 0; R = `RSTRING` number of the format; kinds 0, 1, 2, 4 .. 7 and 9 are in [`turn-reports.md`](turn-reports.md)):
