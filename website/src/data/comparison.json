@@ -2686,14 +2686,14 @@
 						"see": "Ein Computergegner bedankt sich immer wieder für ein altes Geschenk",
 						"when": "Mach ein Geschenk und schlage dann Verträge vor, auch später noch",
 						"want": "Er dankt einmal",
-						"note": "Hast du einmal etwas geschenkt, kommt bei jedem vierten angenommenen Vorschlag wieder der Dank dafür, bis zum Ende der Partie"
+						"reason": "Das Original dankt nicht noch einmal: Unsere erste Prüfung hatte Geber und Empfänger vertauscht"
 					},
 					"kind": "unclear",
 					"source": "orion2re",
-					"state": "confirmed",
-					"note": "Once you have given something, one accepted proposal in four is answered with thanks for that gift, for the rest of the game",
+					"state": "dropped",
+					"reason": "The original does not thank again: our first check had exchanged giver and receiver",
 					"issue": 831,
-					"done": "menu"
+					"done": "dropped"
 				},
 				{
 					"n": 162,
