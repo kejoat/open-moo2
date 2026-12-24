@@ -23,6 +23,7 @@ constexpr std::string_view kCeremonyArchive = "COUNCMSG.LBX";
 constexpr std::size_t kHeadFont = 2, kBodyFont = 4;
 constexpr unsigned kOutline = 4;
 constexpr std::int32_t kHeadX = 30, kHeadStep = 421, kHeadY = 30, kTotalCx = 320;
+constexpr std::int32_t kRoundY = 45;  // under the total, with more than one round
 constexpr std::int32_t kBodyCx = 330, kBodyW = 550, kBodyPitch = 17, kBodyLastTop = 455;
 constexpr std::int32_t kMenuX = 214, kMenuPitch = 21, kMenuLastTop = 451;
 // Both menus are laid out for three rows (the answer menu has an empty third one), so the first row's top is fixed.
@@ -207,18 +208,33 @@ int voting_empire(const sim::CouncilView& view, const CouncilState& state) {
     return voting ? state.steps[state.step].empire : -1;
 }
 
-// The seat of that empire, -1 when it has none (a candidate).
-int speaking_seat(const sim::CouncilView& view, const CouncilState& state) {
+// The place of that empire among the voters, -1 when it has none (a candidate).
+int speaking_voter(const sim::CouncilView& view, const CouncilState& state) {
     const int empire = voting_empire(view, state);
     if (empire >= 0 && state.stage == CouncilStage::ai_vote) {
         return state.steps[state.step].voter;
     }
-    for (std::size_t k = 0; empire >= 0 && k < view.voters.size() && k < kCouncilSeats; ++k) {
+    for (std::size_t k = 0; empire >= 0 && k < view.voters.size() && k < kMostVoters; ++k) {
         if (view.voters[k].empire == empire) {
             return static_cast<int>(k);
         }
     }
     return -1;
+}
+
+// The voters who sit in the chamber in a round: from the first one up to the end.
+struct Seated {
+    std::size_t first = 0;
+    std::size_t end = 0;
+};
+Seated seated(const sim::CouncilView& view, std::size_t round) {
+    const std::size_t first = round * kCouncilSeats;
+    return {first, std::min({first + kCouncilSeats, view.voters.size(), kMostVoters})};
+}
+// Where the voter's head stands.
+render::Point seat_of(std::size_t voter) {
+    const auto& at = kCouncilSeatAt[voter % kCouncilSeats];
+    return {at[0], at[1]};
 }
 
 // The message of the current stage with its names and numbers filled in.
@@ -288,6 +304,27 @@ std::string stage_text(const CouncilArt& art, const sim::CouncilView& view, cons
 }
 
 }  // namespace
+
+std::size_t council_rounds(const sim::CouncilView& view) noexcept {
+    const std::size_t voters = std::min(view.voters.size(), kMostVoters);
+    return std::max<std::size_t>((voters + kCouncilSeats - 1) / kCouncilSeats, 1);
+}
+
+// The first six until the last of them has voted; the candidates, the human and the result follow the last round.
+std::size_t council_round(const sim::CouncilView& view, const CouncilState& state) noexcept {
+    const std::size_t last = council_rounds(view) - 1;
+    if (state.stage < CouncilStage::ai_vote) {
+        return 0;
+    }
+    if (state.stage == CouncilStage::ai_vote && state.step < state.steps.size()) {
+        const int voter = state.steps[state.step].voter;
+        return voter < 0 ? last : std::min(static_cast<std::size_t>(voter) / kCouncilSeats, last);
+    }
+    if (state.stage == CouncilStage::ceremony) {  // figure 0 is the other candidate's
+        return std::min((std::max<std::size_t>(state.ceremony_step, 1) - 1) / kCouncilSeats, last);
+    }
+    return last;
+}
 
 // Replaces the message's codes: leaders, a number, race names and the stardate.
 std::string fill_council_text(const CouncilArt& art, const sim::CouncilView& view, const std::string& text,
@@ -374,17 +411,18 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         return out;
     };
     art->chamber_frames = frames_of(kCouncilChamber);
-    for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
+    for (std::size_t k = 0; k < view.voters.size() && k < kMostVoters; ++k) {
+        const std::size_t seat = k % kCouncilSeats;
         const std::size_t race = static_cast<std::size_t>(std::clamp(view.voters[k].race, 0, 12));
-        auto idle = assets.sprite(kCouncilArchive, race * 6 + kCouncilIdle + k);
+        auto idle = assets.sprite(kCouncilArchive, race * 6 + kCouncilIdle + seat);
         if (!idle) {
             return fail(idle.error());
         }
         art->idle[k] = *idle;
-        auto speaking = assets.sprite(kCouncilArchive, race * 6 + kCouncilSpeaking + k);
+        auto speaking = assets.sprite(kCouncilArchive, race * 6 + kCouncilSpeaking + seat);
         if (speaking) {
             art->speaking[k] = *speaking;
-            art->speaking_frames[k] = frames_of(race * 6 + kCouncilSpeaking + k);
+            art->speaking_frames[k] = frames_of(race * 6 + kCouncilSpeaking + seat);
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
@@ -409,6 +447,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         const auto name = (*estrings)->at(kEStringRaceName + r);
         art->race_names.push_back(name ? std::string{*name} : std::string{});
     }
+    art->german = assets.language() == 1;
     art->decimal_comma = assets.language() != 0;
     OPENMOO2_LOG_DEBUG("ui", "council art: {} voters, human is candidate {}", view.voters.size(),
                        view.human_is_candidate);
@@ -416,7 +455,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         // The ceremony is optional: without its pictures or texts an accepted ruling just ends the meeting.
         const int other = view.candidate[0] == view.human ? view.candidate_race[1] : view.candidate_race[0];
         std::vector<std::size_t> races{static_cast<std::size_t>(std::clamp(other, 0, 12))};
-        for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
+        for (std::size_t k = 0; k < view.voters.size() && k < kMostVoters; ++k) {
             races.push_back(static_cast<std::size_t>(std::clamp(view.voters[k].race, 0, 12)));
         }
         std::vector<std::shared_ptr<const render::Sprite>> figures;
@@ -490,12 +529,14 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         surface.apply(*art.palette);
     }
     draw_chamber(surface.pixels(), art, state);
+    const std::size_t round = council_round(view, state);
+    const Seated voters = seated(view, round);
     if (state.stage == CouncilStage::ceremony) {
         // No head line and no banners: the voters whose figure has not come yet sit in their windows (idle heads, a
         // window goes dark when its voter's figure speaks), the speaking figure stands in the middle.
-        for (std::size_t k = state.ceremony_step; k < view.voters.size() && k < kCouncilSeats; ++k) {
+        for (std::size_t k = std::max(state.ceremony_step, voters.first); k < voters.end; ++k) {
             if (art.idle[k]) {
-                surface.draw(*art.idle[k], {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
+                surface.draw(*art.idle[k], seat_of(k));
             }
         }
         if (!state.still && state.ceremony_step < art.figure.size() && art.figure[state.ceremony_step]) {
@@ -514,14 +555,14 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         return;
     }
     // The voter who speaks now shows the speaking head on its current frame.
-    const int speaker = speaking_seat(view, state);
-    for (std::size_t k = 0; k < view.voters.size() && k < kCouncilSeats; ++k) {
+    const int speaker = speaking_voter(view, state);
+    for (std::size_t k = voters.first; k < voters.end; ++k) {
         const auto* head = &art.idle[k];
         if (static_cast<int>(k) == speaker && art.speaking[k]) {
             head = &picked(art.speaking[k], art.speaking_frames[k], state.head_frame[k]);
         }
         if (*head) {
-            surface.draw(**head, {kCouncilSeatAt[k][0], kCouncilSeatAt[k][1]});
+            surface.draw(**head, seat_of(k));
         }
     }
     for (std::size_t side = 0; side < 2; ++side) {
@@ -546,6 +587,11 @@ void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilVie
         draw_line(surface, fonts, kHeadFont, kHeadX + static_cast<std::int32_t>(side) * kHeadStep, kHeadY, line);
     }
     centred(surface, fonts, kHeadFont, kTotalCx, kHeadY, std::format("{} {}", view.total, art.message(kJimTotal)));
+    if (const std::size_t rounds = council_rounds(view); rounds > 1) {
+        centred(surface, fonts, kHeadFont, kTotalCx, kRoundY,
+                art.german ? std::format("Runde {} von {}", round + 1, rounds)
+                           : std::format("Round {} of {}", round + 1, rounds));
+    }
     // The message at the bottom, or the menu: the last line sits at a fixed place and the others above it.
     const std::string text = stage_text(art, view, state);
     const auto rows = council_menu_rows(art, view, state.stage);
@@ -573,8 +619,8 @@ void animate_council(const CouncilArt& art, const sim::CouncilView& view, Counci
     }
     // The empire that votes now: its head or, for a candidate, its banner moves.
     const int voting = voting_empire(view, state);
-    if (const int seat = speaking_seat(view, state); seat >= 0) {
-        const auto k = static_cast<std::size_t>(seat);
+    if (const int voter = speaking_voter(view, state); voter >= 0) {
+        const auto k = static_cast<std::size_t>(voter);
         state.head_frame[k] = next(state.head_frame[k], art.speaking_frames[k].size());
     }
     for (std::size_t side = 0; side < 2; ++side) {
@@ -680,7 +726,7 @@ Transition CouncilScreen::advance() {
             return finish(1);
         case CouncilStage::ceremony:
             // The other candidate and then every seated voter, a click for each.
-            if (state_.ceremony_step >= std::min(view_.voters.size(), kCouncilSeats)) {
+            if (state_.ceremony_step >= std::min(view_.voters.size(), kMostVoters)) {
                 return finish(0);
             }
             ++state_.ceremony_step;
