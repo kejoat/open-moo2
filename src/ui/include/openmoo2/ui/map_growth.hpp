@@ -25,8 +25,8 @@ inline double kClosestGrowth = 1.8;
 [[nodiscard]] constexpr double grown(double at_whole, double at_closest, double growth) noexcept {
     return at_whole + (at_closest - at_whole) * growth;
 }
-// How much of the original's largest picture is mixed into the one the whole galaxy shows: all of it soon after the
-// start, so that the small picture turns into the detailed one without a jump.
+// How much of the original's largest picture is mixed into the one the whole galaxy shows: more and more until a little
+// past the middle, then all of it. So the small picture turns into the detailed one without a jump.
 [[nodiscard]] double detail_share(double growth) noexcept;
 
 // The width of a star's picture (0 large .. 2 small), in whole pixels: marks and names stand beside it.

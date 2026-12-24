@@ -22,6 +22,7 @@ struct ExactRect {
     double y = 0.0;
     double w = 0.0;
     double h = 0.0;
+    friend bool operator==(const ExactRect&, const ExactRect&) = default;
 };
 
 // Draws smoothly on one palette. It keeps what is costly to work out: the pictures' colours and the nearest palette
@@ -59,7 +60,18 @@ private:
     // A picture's colours, each times its cover (0 or 1), and the cover: four numbers per pixel.
     using Colours = std::vector<float>;
     [[nodiscard]] const Colours& colours_of(const Sprite& sprite);
-    void add(const Sprite& sprite, float share, const ExactRect& to, const ClipRect& part);
+    void add(std::vector<float>& sum, const Sprite& sprite, float share, const ExactRect& to, const ClipRect& part);
+    // A picture at its new size, ready to be laid on the canvas.
+    struct Ready {
+        const Sprite* first = nullptr;
+        const Sprite* second = nullptr;
+        float share = 0.0F;
+        ExactRect to{};
+        ClipRect part{};
+        std::vector<float> sum{};
+    };
+    [[nodiscard]] const std::vector<float>& ready(const Sprite& first, const Sprite* second, float share,
+                                                  const ExactRect& to, const ClipRect& part);
     [[nodiscard]] std::uint8_t nearest(float r, float g, float b);
 
     formats::Vga6Palette palette_{};
@@ -67,8 +79,10 @@ private:
     std::vector<std::int16_t> nearest_{};  // by 6 bits each of red, green and blue; -1 = not worked out
     std::unordered_map<const Sprite*, Colours> colours_{};
     std::unordered_map<const Sprite*, std::vector<Dot>> dots_{};
-    std::vector<float> sum_{};   // the picture at its new size
-    std::vector<float> rows_{};  // on the way: new columns, old rows
+    Ready small_{};               // the last small picture
+    std::vector<Ready> large_{};  // the last large ones: at rest and while letters fade they stay the same
+    std::size_t oldest_ = 0;      // the next one of them to give up
+    std::vector<float> rows_{};   // on the way: new columns, old rows
 };
 
 }  // namespace openmoo2::render

@@ -40,30 +40,39 @@ void for_each_lit(const Sprite& s, const Put& put) {
     }
 }
 
-// Which old pixels one new pixel is made of: a tent as wide as an old pixel when enlarged, as a new one when made
-// smaller. What reaches out of the picture counts as transparent.
-struct Tent {
-    std::int32_t first = 0;
-    std::int32_t last = -1;
-    double middle = 0.0;
-    double reach = 1.0;
-    double whole = 1.0;  // sum of all weights
+// Which old pixels the new pixels `from` .. `to` are made of, for a picture that begins at `start` and is `size` long:
+// a tent as wide as an old pixel when enlarged, as a new one when made smaller. What reaches out of the picture counts
+// as transparent.
+struct Weights {
+    struct Pixel {
+        std::int32_t first = 0;  // old pixel
+        std::int32_t count = 0;
+        std::size_t at = 0;  // into `values`
+    };
+    std::vector<Pixel> pixels{};
+    std::vector<float> values{};
 
-    Tent(std::int32_t pixel, double start, double size, std::int32_t old) noexcept {
+    Weights(std::int32_t from, std::int32_t to, double start, double size, std::int32_t old) {
         const double step = old / size;
-        middle = (pixel + 0.5 - start) * step - 0.5;
-        reach = std::max(step, 1.0);
-        const auto from = static_cast<std::int32_t>(std::floor(middle - reach)) + 1;
-        const auto to = static_cast<std::int32_t>(std::ceil(middle + reach)) - 1;
-        whole = 0.0;
-        for (std::int32_t k = from; k <= to; ++k) {
-            whole += part(k);
+        const double reach = std::max(step, 1.0);
+        pixels.reserve(static_cast<std::size_t>(to - from + 1));
+        for (std::int32_t n = from; n <= to; ++n) {
+            const double middle = (n + 0.5 - start) * step - 0.5;
+            const auto low = static_cast<std::int32_t>(std::floor(middle - reach)) + 1;
+            const auto high = static_cast<std::int32_t>(std::ceil(middle + reach)) - 1;
+            const auto part = [&](std::int32_t k) { return 1.0 - std::abs(k - middle) / reach; };
+            double whole = 0.0;
+            for (std::int32_t k = low; k <= high; ++k) {
+                whole += part(k);
+            }
+            const std::int32_t first = std::max(low, 0);
+            const std::int32_t last = std::min(high, old - 1);
+            pixels.push_back({first, std::max(last - first + 1, 0), values.size()});
+            for (std::int32_t k = first; k <= last; ++k) {
+                values.push_back(static_cast<float>(part(k) / whole));
+            }
         }
-        first = std::max(from, 0);
-        last = std::min(to, old - 1);
     }
-    [[nodiscard]] double part(std::int32_t k) const noexcept { return 1.0 - std::abs(k - middle) / reach; }
-    [[nodiscard]] float weight(std::int32_t k) const noexcept { return static_cast<float>(part(k) / whole); }
 };
 
 }  // namespace
@@ -80,6 +89,8 @@ void SmoothPainter::use(const formats::Vga6Palette& palette, std::size_t steady)
     steady_ = steady;
     nearest_.assign(kMixes, std::int16_t{-1});
     colours_.clear();
+    large_.clear();
+    oldest_ = 0;
 }
 
 std::uint8_t SmoothPainter::nearest(float r, float g, float b) {
@@ -130,44 +141,88 @@ const std::vector<SmoothPainter::Dot>& SmoothPainter::dots(const Sprite& sprite)
     return it->second;
 }
 
-// Adds `share` of the picture at its new size to sum_, which covers `part`: first the columns, then the rows.
-void SmoothPainter::add(const Sprite& sprite, float share, const ExactRect& to, const ClipRect& part) {
+// Adds `share` of the picture at its new size to `sum`, which covers `part`: first the columns, then the rows.
+void SmoothPainter::add(std::vector<float>& sum, const Sprite& sprite, float share, const ExactRect& to,
+                        const ClipRect& part) {
     const Colours& old = colours_of(sprite);
-    const auto columns = static_cast<std::size_t>(part.x2 - part.x1 + 1);
-    const auto old_width = static_cast<std::size_t>(sprite.size.w);
-    const std::int32_t first = Tent(part.y1, to.y, to.h, sprite.size.h).first;
-    const std::int32_t last = Tent(part.y2, to.y, to.h, sprite.size.h).last;
+    const Weights across(part.x1, part.x2, to.x, to.w, sprite.size.w);
+    const Weights down(part.y1, part.y2, to.y, to.h, sprite.size.h);
+    std::int32_t first = sprite.size.h;
+    std::int32_t last = -1;
+    for (const Weights::Pixel& p : down.pixels) {
+        if (p.count > 0) {
+            first = std::min(first, p.first);
+            last = std::max(last, p.first + p.count - 1);
+        }
+    }
     if (first > last) {
         return;
     }
-    rows_.assign(static_cast<std::size_t>(last - first + 1) * columns * kParts, 0.0F);
-    for (std::int32_t x = part.x1; x <= part.x2; ++x) {
-        const Tent tent(x, to.x, to.w, sprite.size.w);
-        for (std::int32_t k = tent.first; k <= tent.last; ++k) {
-            const float weight = tent.weight(k);
-            for (std::int32_t y = first; y <= last; ++y) {
-                const float* from =
-                    &old[(static_cast<std::size_t>(y) * old_width + static_cast<std::size_t>(k)) * kParts];
-                float* into =
-                    &rows_[(static_cast<std::size_t>(y - first) * columns + static_cast<std::size_t>(x - part.x1)) *
-                           kParts];
+    const std::size_t line = across.pixels.size() * kParts;
+    const auto old_width = static_cast<std::size_t>(sprite.size.w);
+    rows_.assign(static_cast<std::size_t>(last - first + 1) * line, 0.0F);
+    float* into = rows_.data();
+    for (std::int32_t y = first; y <= last; ++y) {
+        const float* row = &old[static_cast<std::size_t>(y) * old_width * kParts];
+        for (const Weights::Pixel& p : across.pixels) {
+            const float* from = row + static_cast<std::size_t>(p.first) * kParts;
+            for (std::int32_t k = 0; k < p.count; ++k, from += kParts) {
+                const float weight = across.values[p.at + static_cast<std::size_t>(k)];
                 for (std::size_t c = 0; c < kParts; ++c) {
                     into[c] += weight * from[c];
                 }
             }
+            into += kParts;
         }
     }
-    for (std::int32_t y = part.y1; y <= part.y2; ++y) {
-        const Tent tent(y, to.y, to.h, sprite.size.h);
-        float* into = &sum_[static_cast<std::size_t>(y - part.y1) * columns * kParts];
-        for (std::int32_t k = tent.first; k <= tent.last; ++k) {
-            const float weight = share * tent.weight(k);
-            const float* from = &rows_[static_cast<std::size_t>(k - first) * columns * kParts];
-            for (std::size_t c = 0; c < columns * kParts; ++c) {
-                into[c] += weight * from[c];
+    float* out = sum.data();
+    for (const Weights::Pixel& p : down.pixels) {
+        for (std::int32_t k = 0; k < p.count; ++k) {
+            const float weight = share * down.values[p.at + static_cast<std::size_t>(k)];
+            const float* from = &rows_[static_cast<std::size_t>(p.first + k - first) * line];
+            for (std::size_t c = 0; c < line; ++c) {
+                out[c] += weight * from[c];
             }
         }
+        out += line;
     }
+}
+
+// The picture at its new size, worked out only when it is another one than last time.
+const std::vector<float>& SmoothPainter::ready(const Sprite& first, const Sprite* second, float share,
+                                               const ExactRect& to, const ClipRect& part) {
+    constexpr std::size_t kLarge = 64 * 64;  // pixels; smaller ones are not worth keeping
+    constexpr std::size_t kKept = 16;
+    const std::size_t pixels =
+        static_cast<std::size_t>(part.x2 - part.x1 + 1) * static_cast<std::size_t>(part.y2 - part.y1 + 1);
+    Ready* r = &small_;
+    if (pixels > kLarge) {
+        const auto same = std::ranges::find_if(large_, [&](const Ready& k) {
+            return k.first == &first && k.second == second && k.share == share && k.to == to && k.part == part;
+        });
+        if (same != large_.end()) {
+            return same->sum;
+        }
+        if (large_.size() < kKept) {
+            r = &large_.emplace_back();
+        } else {
+            r = &large_[oldest_];
+            oldest_ = (oldest_ + 1) % kKept;
+        }
+    }
+    r->first = &first;
+    r->second = second;
+    r->share = share;
+    r->to = to;
+    r->part = part;
+    r->sum.assign(pixels * kParts, 0.0F);
+    if (share < 1.0F) {
+        add(r->sum, first, 1.0F - share, to, part);
+    }
+    if (share > 0.0F) {
+        add(r->sum, *second, share, to, part);
+    }
+    return r->sum;
 }
 
 void SmoothPainter::picture(Framebuffer8& fb, const ClipRect& clip, const Sprite& first, const Sprite* second,
@@ -184,15 +239,8 @@ void SmoothPainter::picture(Framebuffer8& fb, const ClipRect& clip, const Sprite
         return;
     }
     const auto columns = static_cast<std::size_t>(part.x2 - part.x1 + 1);
-    sum_.assign(columns * static_cast<std::size_t>(part.y2 - part.y1 + 1) * kParts, 0.0F);
     const float other = second == nullptr ? 0.0F : static_cast<float>(std::clamp(share, 0.0, 1.0));
-    if (other < 1.0F) {
-        add(first, 1.0F - other, to, part);
-    }
-    if (other > 0.0F) {
-        add(*second, other, to, part);
-    }
-    const float* p = sum_.data();
+    const float* p = ready(first, second, other, to, part).data();
     for (std::int32_t y = part.y1; y <= part.y2; ++y) {
         std::uint8_t* out = fb.row(y).data() + part.x1;
         for (std::size_t x = 0; x < columns; ++x, p += kParts, ++out) {

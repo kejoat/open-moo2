@@ -36,7 +36,7 @@ double map_growth(const MapViewport& viewport) noexcept {
 }
 
 double detail_share(double growth) noexcept {
-    constexpr double kAllAt = 0.25;
+    constexpr double kAllAt = 0.6;
     const double t = std::clamp(growth / kAllAt, 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
 }
