@@ -187,6 +187,85 @@ TEST_CASE("menus: Classic offers no more than eight empires after a game of the 
     CHECK(options.tooltip(click.pos).empty());
 }
 
+TEST_CASE("menus: the options of a new game open with the choices accepted last (needs MOO2_LBX_DIR, #952)",
+          "[app][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        Program p(dir, classic);
+        int written = 0;
+        p.session.remember_options = [&written](const GameOptions&) { ++written; };
+        const auto click = [&p](render::Point at) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_down;
+            e.button = ui::MouseButton::left;
+            e.pos = at;
+            p.stack.handle(e);
+            e.type = ui::InputEvent::Type::mouse_up;
+            p.stack.handle(e);
+        };
+        const auto shown = [&p] {
+            const auto* page = dynamic_cast<const ui::NewGameOptionsScreen*>(p.stack.top());
+            REQUIRE(page != nullptr);
+            return page->state().settings;
+        };
+        constexpr render::Point kDifficulty{168, 155}, kSize{325, 155}, kPlayers{168, 300}, kTactical{410, 280};
+        constexpr render::Point kCancel{160, 400}, kAccept{480, 403};
+        p.key('n');
+        REQUIRE(p.top() == "new-game-options");
+        CHECK(shown() == sim::NewGameSettings{});
+        // CANCEL keeps nothing.
+        click(kDifficulty);
+        click(kCancel);
+        REQUIRE(p.top() == "main-menu");
+        CHECK(written == 0);
+        p.key('n');
+        CHECK(shown() == sim::NewGameSettings{});
+        // ACCEPT keeps the choices, whatever becomes of the game.
+        click(kDifficulty);
+        click(kSize);
+        click(kPlayers);
+        click(kTactical);
+        const sim::NewGameSettings chosen = shown();
+        click(kAccept);
+        CHECK(p.top() != "new-game-options");
+        CHECK(written == 1);
+        CHECK(p.session.options.new_game.difficulty == 1);
+        CHECK(p.session.options.new_game.galaxy_size == 2);
+        CHECK(p.session.options.new_game.players == 6);
+        CHECK(p.session.options.new_game.tactical_combat);
+        auto menu = app::open_main_menu(p.options, p.session);
+        REQUIRE(menu);
+        p.stack.request(ui::Transition::restart(std::move(*menu)));
+        p.key('n');
+        CHECK(shown() == chosen);
+        // A number of empires that only the Remake has.
+        p.session.options.new_game.players = 13;
+        click(kCancel);
+        p.key('n');
+        CHECK(shown().players == (classic ? 8 : 13));
+        // Classic shows eight for it and leaves it alone, until another number is chosen there.
+        if (classic) {
+            click(kDifficulty);
+            click(kAccept);
+            CHECK(p.session.options.new_game.difficulty == 2);
+            CHECK(p.session.options.new_game.players == 13);
+            auto again = app::open_main_menu(p.options, p.session);
+            REQUIRE(again);
+            p.stack.request(ui::Transition::restart(std::move(*again)));
+            p.key('n');
+            click(kPlayers);
+            const int other = shown().players;
+            CHECK(other != 8);
+            click(kAccept);
+            CHECK(p.session.options.new_game.players == other);
+        }
+    }
+}
+
 TEST_CASE("menus: a banner whose game cannot start counts once (needs MOO2_LBX_DIR, #907)", "[app][menus][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {

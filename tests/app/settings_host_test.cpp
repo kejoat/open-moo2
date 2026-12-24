@@ -243,10 +243,12 @@ TEST_CASE("settings pages: what the program wrote down while a page was open sta
     stored.tutorial_step = 0;
     stored.tutorial_offered = true;
     stored.game.last_slot = 7;
+    stored.game.new_game.players = 3;
     const ComfortSettings now = app::settings_of_page(page, stored);
     CHECK(now.tutorial_step == 0);
     CHECK(now.tutorial_offered);
     CHECK(now.game.last_slot == 7);
+    CHECK(now.game.new_game.players == 3);
     CHECK(now.music_volume == 30);
     CHECK(now.comforts.tutorial);
 }

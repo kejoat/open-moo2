@@ -276,6 +276,25 @@ TEST_CASE("options screen: the last choice of stars counts for the room (#647)",
     CHECK(screen.state().note.empty());
 }
 
+TEST_CASE("options screen: it opens with the choices accepted last (#952)", "[ui][newgame]") {
+    sim::NewGameSettings last{.difficulty = 4, .galaxy_size = 0, .galaxy_age = 2, .players = 7, .tech_level = 0};
+    last.tactical_combat = true;
+    last.antarans = false;
+    ui::NewGameOptionsScreen classic(options_art(), nullptr);
+    classic.start_with(last);
+    CHECK(classic.state().settings == last);
+    // Remake: more empires than the galaxy holds are still wished for and come back with a larger one.
+    last.players = 13;
+    ui::NewGameOptionsScreen remake(options_art(), nullptr);
+    remake.start_with(last);
+    const auto room = std::make_shared<sim::EmpireRoom>();
+    remake.offer_more_empires(room, sim::GalaxyOptions{}, Language::english);
+    CHECK(room->wanted == 13);
+    CHECK(remake.state().settings.players == 8);
+    remake.handle(click_down({325, 155}));
+    CHECK(remake.state().settings.players == 13);
+}
+
 TEST_CASE("options screen: accept hands over the settings, cancel closes the screen", "[ui][newgame]") {
     std::optional<sim::NewGameSettings> accepted;
     ui::NewGameOptionsScreen screen(options_art(), [&](const sim::NewGameSettings& s) {

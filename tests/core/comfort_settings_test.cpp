@@ -68,6 +68,14 @@ TEST_CASE("comfort settings: the save folder and the original's switches round-t
     s.game.auto_save = false;
     s.game.enemy_moves = true;
     s.game.last_slot = 7;
+    s.game.new_game = {.difficulty = 4,
+                       .galaxy_size = 3,
+                       .galaxy_age = 2,
+                       .players = 13,
+                       .tech_level = 0,
+                       .tactical_combat = true,
+                       .random_events = false,
+                       .antarans = false};
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
     CHECK(p.warnings.empty());
     CHECK(p.settings == s);
@@ -75,6 +83,10 @@ TEST_CASE("comfort settings: the save folder and the original's switches round-t
     CHECK(classic.save_dir == s.save_dir);
     CHECK(classic.game == s.game);
     CHECK(parse_comfort_settings("game_last_slot = 11\n").warnings.size() == 1);
+    // A number that no page can show keeps the default (#952).
+    const ComfortParse wrong = parse_comfort_settings("new_game_players = 14\nnew_game_difficulty = 5\n");
+    CHECK(wrong.warnings.size() == 2);
+    CHECK(wrong.settings.game.new_game == LastNewGame{});
 }
 
 TEST_CASE("comfort settings: bad lines warn and keep the default of that key", "[core][settings]") {

@@ -340,8 +340,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     };
     actions.options = [&session](const GameOptions& values) {
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
+        const LastNewGame new_game = session.options.new_game;
         session.options = values;
         session.options.last_slot = last_slot;
+        session.options.new_game = new_game;
         if (session.remember_options) {
             session.remember_options(session.options);
         }
