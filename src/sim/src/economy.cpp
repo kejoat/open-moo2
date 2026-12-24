@@ -160,18 +160,25 @@ JobMemory memory_after_all_colonies(const EconomyState& state, const EconomyRule
 
 // Base value of one pop's job output before the factors (food in half units): the colony's value plus the race bonus.
 int Economy::race_base(int c, int job, int race) const {
+    const int fresh = fresh_race_base(c, job, race);
+    if (job == jobFood && s_.colonies.u8(c, cFoodPerFarmer) == 0) {
+        return fresh;  // a colony without farming does not touch the food set
+    }
+    return remembered_job_value(c, job, owner(c), race, fresh);
+}
+
+int Economy::remembered_job_value(int c, int job, int empire, int race, int fresh) const {
     JobMemory& memory = s_.job_memory;
-    if (!memory.on || race < 0 || race >= layout_of(s_.players).people_kinds() ||
-        (job == jobFood && s_.colonies.u8(c, cFoodPerFarmer) == 0)) {
-        return fresh_race_base(c, job, race);  // a colony without farming does not touch the food set
+    if (!memory.on || race < 0 || race >= layout_of(s_.players).people_kinds()) {
+        return fresh;
     }
     JobMemory::Set& set = memory.sets[static_cast<std::size_t>(job)];
-    if (set.colony != c || set.empire != owner(c)) {
-        set = JobMemory::Set{c, owner(c), {}};
+    if (set.colony != c || set.empire != empire) {
+        set = JobMemory::Set{c, empire, {}};
     }
     auto& value = set.value[static_cast<std::size_t>(race)];
     if (!value) {
-        value = static_cast<std::int8_t>(fresh_race_base(c, job, race));
+        value = static_cast<std::int8_t>(fresh);
     }
     return *value;
 }

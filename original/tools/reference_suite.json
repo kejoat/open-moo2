@@ -550,6 +550,16 @@
    }
   },
   {
+   "id": "turn-steps-job-memory",
+   "why": "turns with AUTO BUILD after a finished factory: the worth pass of step 5 leaves its job values in the memory (#975)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/bugs-975"
+   }
+  },
+  {
    "id": "turn-steps-people-marks",
    "why": "turns of several people at one computer: the marks of the stars follow the person who was asked in a battle (#974)",
    "tests": [

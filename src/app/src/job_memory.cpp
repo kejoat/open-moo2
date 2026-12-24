@@ -12,8 +12,11 @@ sim::JobMemory jobs_remembered(const Session& session, const sim::TurnState& sta
     if (rules.small.fix_job_memory) {
         return {};
     }
+    const bool in_rating = session.game_mode == save::SidecarMode::classic;  // the Remake's rating never used it (#975)
     if (session.save && session.remembered_jobs.of == session.save) {
-        return session.remembered_jobs.memory;
+        sim::JobMemory memory = session.remembered_jobs.memory;
+        memory.in_rating = in_rating;
+        return memory;
     }
     // A loaded game: the original calculates every colony then.
     sim::EconomyState economy;
@@ -28,7 +31,8 @@ sim::JobMemory jobs_remembered(const Session& session, const sim::TurnState& sta
     economy.num_players = state.num_players;
     economy.num_ships = state.num_ships;
     economy.difficulty = state.difficulty;
-    const sim::JobMemory memory = sim::memory_after_all_colonies(economy, rules.economy);
+    sim::JobMemory memory = sim::memory_after_all_colonies(economy, rules.economy);
+    memory.in_rating = in_rating;
     OPENMOO2_LOG_DEBUG("app", "job memory starts as after a load: colony {}", memory.sets[1].colony);
     return memory;
 }
