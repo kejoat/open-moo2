@@ -2727,6 +2727,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.fighters_reload",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Every fighter that comes home counts",
+				"de": "Jeder heimkehrende Jäger zählt"
+			},
+			"sees": {
+				"en": "Bays disappear after fighters come home, or are never loaded again.",
+				"de": "Hangars verschwinden, nachdem Jäger heimkehren, oder werden nie wieder geladen."
+			},
+			"when": {
+				"en": "When some of the fighters were shot down.",
+				"de": "Wenn einige der Jäger abgeschossen wurden."
+			},
+			"right": {
+				"en": "The manual says that fighters return for repair, new weapons and fuel. Only the fighters that were shot down should be missing.",
+				"de": "Das Handbuch sagt, dass Jäger für Reparatur, neue Waffen und Treibstoff zurückkehren. Nur die abgeschossenen sollten fehlen."
+			},
+			"basis": "manual",
+			"repair": {
+				"en": "The bays take back exactly the fighters that come home and send them out again. After the battle all bays are full, as when no fighter came home in 1.31.",
+				"de": "Die Hangars nehmen genau die heimgekehrten Jäger auf und schicken sie wieder los. Nach dem Kampf sind alle Hangars voll, wie in 1.31, wenn kein Jäger heimkam."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D50"
+			},
+			"issue": 762,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 762
+				}
+			]
+		},
+		{
 			"id": "fix.combat.frozen_ship_out",
 			"state": "switch",
 			"group": "combat",

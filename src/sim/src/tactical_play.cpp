@@ -2228,7 +2228,8 @@ void TacticalBattle::launch_missile(int a, int t, int k, int flag) {
     K.w8(m, mf::state, 1);
     K.w8(m, mf::target_is_stack, flag);
     if (w_kind(w) == 4) {
-        K.w16(m, mf::count, S.u8(a, slot_off(k, sf::w_count)) << 2);
+        K.w16(m, mf::count, c_.fighters_aboard(a, k));  // all, or those that came home
+        c_.bays_full(a, k);
         K.w8(m, mf::shots, w == 0x1C ? 1 : w == 0x1D ? 2 : w == 0x1E ? 1 : w == 0x1F ? 4 : K.u8(m, mf::shots));
     }
     const bool anim =
@@ -2301,20 +2302,7 @@ void TacticalBattle::resolve_stack(int m, int x, int y) {
     const int w = K.i16(m, mf::weapon);
     // Fighters back at their ship refill the empty slots.
     if (K.i16(m, mf::ship) == t && K.u8(m, mf::target_is_stack) == 0) {
-        int units = K.i16(m, mf::count) / 4;
-        const int sh = K.i16(m, mf::ship);
-        for (int k = 0; units != 0 && k < 8; ++k) {
-            if (S.i16(sh, slot_off(k, sf::w_id)) == w && S.i16(sh, slot_off(k, sf::w_ammo)) == 0) {
-                S.w16(sh, slot_off(k, sf::w_ammo), 1);
-                S.w8(sh, slot_off(k, sf::w_shots), 0);
-                if (units < S.u8(sh, slot_off(k, sf::w_count))) {
-                    S.w8(sh, slot_off(k, sf::w_count), units);
-                    units = 0;
-                } else {
-                    units = s16(units - S.u8(sh, slot_off(k, sf::w_count)));
-                }
-            }
-        }
+        c_.fighters_home(m);
         kill_missile(m);
         return;
     }
