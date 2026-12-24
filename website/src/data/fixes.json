@@ -4210,6 +4210,63 @@
 			]
 		},
 		{
+			"id": "none.combat.minefield_damage",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Minefield does other damage than the help says",
+				"de": "Minenfeld macht anderen Schaden, als die Hilfe sagt"
+			},
+			"sees": {
+				"en": "The mines round a star system do 160 to 560 damage in a battle you play, not the 100 to 500 of the help. The manual names a third rule.",
+				"de": "Die Minen um ein Sternsystem machen in einem selbst gespielten Kampf 160 bis 560 Schaden, nicht die 100 bis 500 der Hilfe. Das Handbuch nennt eine dritte Regel."
+			},
+			"when": {
+				"en": "Whenever a ship is hit. In an automatic battle it is 75 to 275, and the shield does not help.",
+				"de": "Bei jedem Treffer. In einem automatischen Kampf sind es 75 bis 275, und der Schild hilft nicht."
+			},
+			"right": {
+				"en": "Not clear: help and manual contradict each other.",
+				"de": "Nicht klar: Hilfe und Handbuch widersprechen sich."
+			},
+			"basis": null,
+			"reason": {
+				"en": "There is no single text to follow, so the damage stays in both modes. The help of the Remake says what really happens; Classic shows the original's help.",
+				"de": "Es gibt keinen eindeutigen Text, nach dem man sich richten könnte, daher bleibt der Schaden in beiden Modi. Die Hilfe des Remakes sagt, was wirklich geschieht; Classic zeigt die Hilfe des Originals."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D47"
+			},
+			"issue": 759,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 759
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 759,
+					"decision": "S116",
+					"note": {
+						"en": "The damage stays, the help of the Remake gives the real numbers.",
+						"de": "Der Schaden bleibt, die Hilfe des Remakes nennt die echten Zahlen."
+					}
+				}
+			],
+			"gaps": [
+				"basis"
+			]
+		},
+		{
 			"id": "none.combat.monster_fighter_rating",
 			"state": "kept",
 			"group": "combat",

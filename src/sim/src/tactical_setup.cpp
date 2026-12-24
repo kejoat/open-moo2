@@ -11,6 +11,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/minefield.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/watcom_qsort.hpp"
@@ -835,10 +836,11 @@ int Setup::apply_net() {
         for (int k = 0; k < 4; ++k) {
             S.w16(i, sf::shield_facing + 2 * k, 0);
         }
-        int left = s16(static_cast<int>(cs_.rng.rnd(0x191)) + 0x95);
+        int left = s16(static_cast<int>(cs_.rng.rnd(static_cast<std::uint32_t>(kMinefieldPlayed.range()))) +
+                       kMinefieldPlayed.base());
         while (left > 0 && cmb.is_dead(i) == 0) {
-            left = s16(left - 20);
-            (void)cmb.ship_damage(i, 20, 0, 0, 0, 0, 0, 0);
+            left = s16(left - kMinefieldBlow);
+            (void)cmb.ship_damage(i, kMinefieldBlow, 0, 0, 0, 0, 0, 0);
         }
         if (cmb.is_dead(i) == 0) {
             all = 0;

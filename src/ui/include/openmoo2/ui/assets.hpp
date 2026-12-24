@@ -4,12 +4,15 @@
 // Pictures and palettes of the imported data for the screens, decoded once and kept (docs/design/ui-screens.md). A
 // screen's factory loads everything it draws through this, so drawing itself never fails.
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/data_files.hpp"
@@ -95,6 +98,13 @@ public:
         std::size_t next = 0;
     };
     [[nodiscard]] Expected<HelpRecord, std::string> help_record(std::size_t record);
+    // The Remake's own text for a help record (#759), asked for by everything that shows the record; nothing = the
+    // data's. The title and the picture stay the data's. Unset in Classic.
+    using OwnHelp = std::function<std::optional<std::string>(std::size_t record)>;
+    void set_own_help(OwnHelp text) { own_help_ = std::move(text); }
+    [[nodiscard]] std::optional<std::string> own_help(std::size_t record) const {
+        return own_help_ ? own_help_(record) : std::nullopt;
+    }
     // The text of help record `record` (HELP.LBX or the data's language variant, entry 0: records of 1403 bytes, the
     // page text from offset 103): the item descriptions of the build screen. The text is the player's own data.
     [[nodiscard]] Expected<std::string, std::string> help_text(std::size_t record);
@@ -112,6 +122,7 @@ private:
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
     content::DataFiles* files_;
+    OwnHelp own_help_{};
     std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;

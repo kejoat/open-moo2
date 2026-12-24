@@ -290,6 +290,9 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
     HelpRecord out;
     out.title = help_field(*raw, 0, kHelpTitleLength);
     out.text = help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset);
+    if (auto own = own_help(record)) {
+        out.text = std::move(*own);
+    }
     std::uint32_t next = 0;
     for (std::size_t k = 0; k < 4; ++k) {
         next |= std::uint32_t{(*raw)[kNextOffset + k]} << (8U * k);

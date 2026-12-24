@@ -7,6 +7,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/minefield.hpp"
 
 namespace openmoo2::sim {
 
@@ -79,7 +80,7 @@ bool Combat::q_minefield() {
             all = false;
             continue;
         }
-        const int points = rnd(0xC9) + 0x4A;
+        const int points = rnd(kMinefieldAutomatic.range()) + kMinefieldAutomatic.base();
         const int shield = Q.i16(i, qf::shield);
         Q.w16(i, qf::shield, 0);
         q_damage(i, points);
