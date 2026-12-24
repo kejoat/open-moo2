@@ -24,6 +24,8 @@ constexpr std::size_t kHRelocationLane = 0x82, kHRelocateToHole = 0x83, kHReloca
                       kHRelocationEnded = 0x89;
 constexpr std::size_t kHOutOfRange = 0x90, kHUnknownOutOfRange = 0x91;
 
+constexpr std::size_t kFirstAppName = 83;  // tech name table: application a is string 83 + a
+
 // Pointer pictures of the relocation modes (docs/re/fleets-screen.md "Pointer").
 constexpr int kPointerRelocateAll = 16;
 
@@ -840,7 +842,7 @@ Transition FleetsScreen::do_scrap(const std::vector<std::uint16_t>& ships) {
         reports.back().text += std::format(
             " \x1A"
             "0^ {}\n",
-            t.tech_name(static_cast<std::size_t>(learned.app)));
+            t.tech_name(kFirstAppName + static_cast<std::size_t>(learned.app)));
     }
     return reports.empty() || !hooks_.reports ? Transition::stay() : hooks_.reports(std::move(reports));
 }
