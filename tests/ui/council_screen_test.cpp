@@ -337,6 +337,7 @@ TEST_CASE("council screen: an accepted ruling of the elected human starts the ce
     CHECK(with_voters.handle(click()).kind == ui::Transition::Kind::pop);
     CHECK(f.calls == 1);
     CHECK(f.answer == 0);
+    CHECK(with_voters.state().ceremony_step == 2);  // no figure after the last one while the picture fades out (#617)
 }
 
 TEST_CASE("council screen: without ceremony texts, or when another empire was elected, accepting ends the meeting",

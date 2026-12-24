@@ -62,7 +62,6 @@ public:
     [[nodiscard]] const render::Framebuffer8* side_picture() const;
     // The film that fills the window now (Screen::film): that of the top screen, none when it is no full screen.
     [[nodiscard]] std::optional<FilmFrame> film() const;
-    [[nodiscard]] bool side_picture_at_top() const noexcept;  // the same screen's Screen::side_picture_at_top
     // Draws into `surface`, which gets picture_size(); with no screen open it is filled with index 0.
     void draw(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one
@@ -76,9 +75,15 @@ public:
     // screens that keep their own time, e.g. videos).
     void set_fade_speed(std::int32_t percent) noexcept { fade_speed_ = percent < 0 ? 0 : percent; }
     void set_animation_speed(std::int32_t percent) noexcept { animation_speed_ = percent < 1 ? 1 : percent; }
+    // Painted scenes in a window that shows them at another scale than the other screens (Remake, widescreen.md): a way
+    // in or out that is a hard cut in the original gets a fade-out, so that the scale changes while the picture is
+    // black.
+    void set_scene_fades(bool on) noexcept { scene_fades_ = on; }
 
 private:
-    void apply(Transition transition);
+    void apply(Transition transition);                                     // at once or after the fade-out
+    void carry_out(Transition transition);                                 // at once
+    [[nodiscard]] bool crosses_scene(const Transition& transition) const;  // from or to a painted scene
     void pass_below(const Transition& transition);
     // Number of the lowest visible screen: the highest opaque one.
     [[nodiscard]] std::size_t visible_base() const noexcept;
@@ -136,6 +141,7 @@ private:
     std::int32_t fade_ticks_ = 0;
     Transition pending_{};  // the transition waiting for the end of the fade-out
     std::int32_t fade_speed_ = 100;
+    bool scene_fades_ = false;
     std::int32_t animation_speed_ = 100;
     std::int32_t animation_credit_ = 0;  // percent points collected towards the next screen tick
 };

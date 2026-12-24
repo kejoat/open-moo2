@@ -249,8 +249,8 @@ public:
     // coordinates, wherever their frame is.
     [[nodiscard]] virtual bool wide() const noexcept { return false; }
     // The window shows this screen as high as it is, also where that is no whole number of pixels: a painting without
-    // patterns that would suffer. The height comes from the scale, not from rows: its largest_canvas() keeps 480 rows.
-    // All others keep whole pixels while these fill nearly all of the window.
+    // patterns that would suffer (the main menu, the painted scenes). The height comes from the scale, not from rows:
+    // its largest_canvas() keeps 480 rows. All others keep whole pixels while these fill nearly all of the window.
     [[nodiscard]] virtual bool fills_height() const noexcept { return false; }
     // The largest canvas a wide screen (or one with sides()) can fill, at least 640x480. On a larger one it stands in
     // the middle. A screen that has no cuts for more rows yet keeps the original's 480 (docs/design/tall-screens.md).
@@ -265,9 +265,6 @@ public:
     // The bare painting of a scene of 640x480 without its texts and moving figures: a widescreen window shows its
     // mirror image at both sides, darker with every column (app/wide_stage.hpp). Null = the star field.
     [[nodiscard]] virtual const render::Framebuffer8* side_picture() const { return nullptr; }
-    // Where that painting stands in a taller window: in the middle with its mirror image above and below, or (true) at
-    // the top with the mirror image only below, for a painting whose upper edge cuts something off.
-    [[nodiscard]] virtual bool side_picture_at_top() const noexcept { return false; }
     // True for a picture that stands on black (a video): no star field around it in a widescreen window.
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
     // A film that uses the whole window (Remake): shown in place of what draw() draws, as long as nothing lies over it.
