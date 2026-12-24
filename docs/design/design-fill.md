@@ -18,6 +18,7 @@ the whole filling back. Later, with better technology, F brings the same slots u
 | BUILD was ever pressed on the design screen for it, also for an unchanged or an unarmed ship | no, for good |
 | its design is being changed on the screen right now | no |
 | a game that came from a save of the original: nobody can tell who made the designs | only empty slots and those F filled |
+| a very long game, whose save may have lost its oldest orders (see below) | only empty slots and those F filled |
 
 To keep a ship of the program, open its slot and press BUILD: from then on it is the player's.
 
@@ -79,8 +80,14 @@ The missiles carry only two shots each: that is how the routine builds its plain
 | the order | `StoreDesign` with `filled`, text `design-fill` ([`commands.md`](commands.md)) |
 
 Who made a design is read out of the command journal, which every game carries anyway: `design` = BUILD, `design-fill` = this key,
-neither in a game started in the Remake = the start of the game. So nothing new is saved, a save without the key is the same byte for
-byte, and taking an order back also gives the slot back.
+neither in a game started in the Remake = the start of the game. So nothing new is saved, a save without the key is the same byte for byte, and taking an order back also gives
+the slot back.
+
+**The very long game (#670):** a save holds at most 1 MiB of orders and leaves the oldest out, without saying so. A design whose order is gone
+must not pass for one of the program. So "no order of the player" counts only when the journal is surely whole (`save::journal_is_whole`), which its size tells: a shortened
+journal is full except for the one order that found no room, and it never shrinks again. Below 960 KiB (about 30,000 orders) nothing can be missing; above that, every slot that
+is not empty is the player's, unless F filled it by an order the journal still has. This also holds for saves shortened before this rule existed,
+and it needs no mark in the file. Whoever concludes something from an order that is *not* in the journal has to ask the same question.
 
 ## Tests
 

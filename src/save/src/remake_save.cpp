@@ -1090,7 +1090,7 @@ public:
     std::string_view name_;
 };
 
-// The newest orders that fit the journal's section: nothing reads the oldest, but a game has to stay savable.
+// The newest orders that fit the journal's section: a game has to stay savable. journal_is_whole tells the readers.
 std::vector<std::string> newest_orders(const std::vector<std::string>& journal) {
     std::size_t bytes = 0;
     auto first = journal.end();
@@ -1114,6 +1114,14 @@ std::optional<RemakeError> check(bool ok, std::string_view file, std::string det
 }
 
 }  // namespace
+
+bool journal_is_whole(const std::vector<std::string>& journal) noexcept {
+    std::size_t bytes = 0;
+    for (const std::string& line : journal) {
+        bytes += line.size() + 1;
+    }
+    return bytes <= kRemakeMaxTextSection - kJournalRoom;
+}
 
 std::string_view to_string(RemakeErrorCode code) noexcept {
     switch (code) {

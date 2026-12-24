@@ -9,11 +9,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
@@ -21,6 +23,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
 using namespace openmoo2;
@@ -116,6 +119,46 @@ void build(app::Session& s, int slot, int hull = 1, std::uint16_t player = 0) {
         s, {.player = player, .order = sim::StoreDesign{.slot = static_cast<std::uint8_t>(slot), .design = spec}});
     INFO(r.message);
     REQUIRE(r.ok());
+}
+
+// The game written as a Remake save and loaded into a new session.
+app::Session saved_and_loaded(const app::Session& s, const std::string& name) {
+    const fs::path file = test::unique_root("design-fill-" + name) / "a.omsave";
+    fs::create_directories(file.parent_path());
+    const std::string error = app::write_game_save(s, *s.save, file);
+    INFO(error);
+    REQUIRE(error.empty());
+    auto back = save::load_save_with_sidecar(file);
+    REQUIRE(back.has_value());
+    REQUIRE(back->sidecar.has_value());
+    REQUIRE(back->remake.has_value());
+    app::Session out;
+    out.save = std::make_shared<const save::SaveFile>(std::move(back->save));
+    out.rules = load_rules();
+    out.comforts = ComfortFeatures{};
+    out.journal = back->sidecar->journal;
+    out.origin = back->remake->origin;
+    return out;
+}
+
+// Adds so many orders of a long game.
+void play_on(app::Session& s, int orders) {
+    for (int k = 0; k < orders; ++k) {
+        s.journal.push_back(std::format("{} move 0 12 -1 {}", 35001 + k, k % 500));
+    }
+}
+
+int design_lines(const app::Session& s) {
+    return static_cast<int>(std::ranges::count_if(
+        s.journal, [](const std::string& line) { return line.find(" design") != std::string::npos; }));
+}
+
+std::vector<std::vector<int>> all_slots(const app::Session& s) {
+    std::vector<std::vector<int>> out;
+    for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
+        out.push_back(slot_bytes(s, 0, k));
+    }
+    return out;
 }
 
 std::vector<std::uint8_t> bytes_of(const app::Session& s) {
@@ -226,6 +269,69 @@ TEST_CASE("fill designs: in a game from an original save every design counts as 
     change(s, [](sim::TurnState& ts) { ts.players.w8(0, kDesigns + 3 * kRecord, 0); });
     REQUIRE(app::fill_free_designs(s).filled == 1);
     CHECK(app::free_design_slots(s) == sim::DesignSlots{false, false, false, true, false});
+}
+
+TEST_CASE("fill designs: a save that lost the oldest orders keeps the player's designs (#670)", "[app][design_fill]") {
+    app::Session s;
+    new_game(s);
+    build(s, 1);  // the first order of the game
+    play_on(s, 60000);
+    app::Session later = saved_and_loaded(s, "long");
+    REQUIRE(later.journal.size() < s.journal.size());
+    REQUIRE(design_lines(later) == 0);  // nothing tells any more who made the design
+    const auto before = all_slots(later);
+    CHECK(app::fill_free_designs(later).free == 0);
+    CHECK(all_slots(later) == before);
+    // Before the save, too: the answer must not change by saving.
+    CHECK(app::free_design_slots(s) == app::free_design_slots(later));
+
+    // An empty slot is free all the same, and what the key puts there stays the program's as long as the order is
+    // known.
+    change(later, [](sim::TurnState& ts) { ts.players.w8(0, kDesigns + 3 * kRecord, 0); });
+    REQUIRE(app::fill_free_designs(later).filled == 1);
+    play_on(later, 100);
+    app::Session again = saved_and_loaded(later, "long-again");
+    CHECK(app::free_design_slots(again) == sim::DesignSlots{false, false, false, true, false});
+    play_on(again, 60000);
+    CHECK(app::free_design_slots(saved_and_loaded(again, "long-end")) == sim::DesignSlots{});
+}
+
+TEST_CASE("fill designs: a save already shortened by an older version is known by its size", "[app][design_fill]") {
+    // The emptiest journal the shortening can leave: the order that found no room was the longest there is.
+    app::Session s;
+    new_game(s);
+    build(s, 1);
+    s.journal.clear();
+    std::size_t bytes = 0;
+    for (int k = 0; bytes < save::kRemakeMaxTextSection - save::kRemakeMaxLine - 64; ++k) {
+        s.journal.push_back(std::format("{} move 0 12 -1 {}", 35001 + k, k % 500));
+        bytes += s.journal.back().size() + 1;
+    }
+    REQUIRE(bytes < save::kRemakeMaxTextSection - save::kRemakeMaxLine);
+    app::Session old = saved_and_loaded(s, "shortened");
+    REQUIRE(old.journal.size() == s.journal.size());
+    const auto before = all_slots(old);
+    CHECK(app::fill_free_designs(old).free == 0);
+    CHECK(all_slots(old) == before);
+    // It stays so, however the game goes on.
+    play_on(old, 500);
+    CHECK(app::free_design_slots(saved_and_loaded(old, "shortened-later")) == sim::DesignSlots{});
+}
+
+TEST_CASE("fill designs: the save of an ordinary game of an older version tells whose the designs are",
+          "[app][design_fill]") {
+    // The journal has been in the format from its first version on, before designs could be stored.
+    app::Session s;
+    new_game(s);
+    build(s, 1);
+    play_on(s, 20000);  // more than a long game has
+    app::Session old = saved_and_loaded(s, "ordinary");
+    REQUIRE(old.journal == s.journal);
+    CHECK(app::free_design_slots(old) == sim::DesignSlots{true, false, true, true, true});
+    // A game without any order has no journal in its file.
+    app::Session fresh;
+    new_game(fresh);
+    CHECK(app::free_design_slots(saved_and_loaded(fresh, "fresh")) == sim::DesignSlots{true, true, true, true, true});
 }
 
 TEST_CASE("fill designs: nothing happens without the setting, in Classic or when the game designs the ships",
