@@ -58,6 +58,7 @@ from oracle.tactical_ref import NOOP as TACTICAL_NOOP  # noqa: E402
 from oracle.tactical_ref import skip_ship_beams  # noqa: E402
 from oracle import tactical_setup_ref  # noqa: E402
 from oracle.tactical_setup_ref import NOOP as SETUP_NOOP  # noqa: E402
+from save_layout import save_offset  # noqa: E402
 
 log = logging.getLogger("battle_search_ref")
 
@@ -119,6 +120,35 @@ def build_field_apps(o: Oracle) -> None:
         if k is None:
             raise OracleError(f"field {f} has more than four apps")
         o.w16(base + 2 * k, a)
+
+
+def battle_question(log_call, answer, answers: list | None = None):
+    """The stand-in for the original's question whom to attack (0xE7CDB), the only one for every tool that runs step 25.
+
+    `answer(oo, star, player)` gives (side, colony), -1 for none. Everything else is what the routine does itself (checked
+    by tests/test_turn_steps_ref.py against the routine): at the extra star it answers side 8 without a question; without
+    a target it only answers "nobody"; with one it sets the empire's flag and the star's visit bit and makes the human it
+    asks the one at the computer. That seat stays: the marks of the stars made after steps 25 and 29 and the events
+    of step 26 follow it (docs/re/hotseat.md). Every call goes to `log_call`, the answers into `answers` (a case's text)."""
+    answers = [] if answers is None else answers
+
+    def asked(oo, r):
+        star, player = s16(r["eax"]), s16(r["edx"])
+        side, colony = -1, -1
+        if star == s16(oo.r16(TABLES["star"][4])):
+            side = 8
+            answers.append(("human_home", star, player))
+        elif s16(oo.r16(G_TARGET_COLONIES)) > 0 or s16(oo.r16(G_TARGET_SIDES)) > 0:
+            oo.w8(G_INTERESTING + player, 1)
+            visited = oo.r32(G_STARS) + star * REC_STAR + 0x33
+            oo.w8(visited, oo.r8(visited) | (1 << player))
+            oo.w16(G_PLAYER_NUM, player)
+            side, colony = answer(oo, star, player)
+            answers.append(("human_answer", star, player, side, colony))
+        oo.w16(r["ebx"], side & 0xFFFF)
+        oo.w16(r["ecx"], colony & 0xFFFF)
+        log_call(("human_target", star, player, side, colony))
+    return asked
 
 
 def hull_name(k: int) -> bytes:
@@ -329,35 +359,14 @@ class Runner:
         # calls it with the record in EAX) and then returns the next choice.
         self.popup_answer = lambda r: colony_choice(o, r, False)
 
-        def human(oo, r):
-            star, player = s16(r["eax"]), s16(r["edx"])
-            oo.w16(r["ebx"], 0xFFFF)
-            oo.w16(r["ecx"], 0xFFFF)
-            if star == s16(oo.r16(TABLES["star"][4])):    # the extra star: the routine answers without a question
-                oo.w16(r["ebx"], 8)
-                answers.append(("human_home", star, player))
-                self.calls.append(("human_target", star, player, 8, -1))
-                return
-            nc, ns = s16(oo.r16(G_TARGET_COLONIES)), s16(oo.r16(G_TARGET_SIDES))
-            if nc <= 0 and ns <= 0:
-                self.calls.append(("human_target", star, player, -1, -1))
-                return
-            # what the dialog routine does before it asks: the empire flag, the star's visit bit, the current player
-            oo.w8(G_INTERESTING + player, 1)
-            star_rec = oo.r32(G_STARS) + star * REC_STAR
-            oo.w8(star_rec + 0x33, oo.r8(star_rec + 0x33) | (1 << player))
-            oo.w16(G_PLAYER_NUM, player)
+        def human(oo, star, player):
             choice = rng.choice(["skip", "side", "side", "colony", "colony"])
-            side, colony = -1, -1
-            if choice == "side" and ns > 0:
-                side = s16(oo.r16(G_SIDES))
-            elif choice == "colony" and nc > 0:
-                colony = s16(oo.r16(G_COLONIES))
-            oo.w16(r["ebx"], side & 0xFFFF)
-            oo.w16(r["ecx"], colony & 0xFFFF)
-            answers.append(("human_answer", star, player, side, colony))
-            self.calls.append(("human_target", star, player, side, colony))
-        o.replace(F_HUMAN_TARGET, human)
+            if choice == "side" and s16(oo.r16(G_TARGET_SIDES)) > 0:
+                return s16(oo.r16(G_SIDES)), -1
+            if choice == "colony" and s16(oo.r16(G_TARGET_COLONIES)) > 0:
+                return -1, s16(oo.r16(G_COLONIES))
+            return -1, -1
+        o.replace(F_HUMAN_TARGET, battle_question(lambda c: self.calls.append(c), human, answers))
 
         def dragon(oo, r):
             self.calls.append(("dragon_popup", s16(r["eax"]), s16(r["edx"])))
@@ -530,7 +539,7 @@ def minefields(save: bytes) -> bytes:
     return bytes(b)
 
 
-HOME_COUNTS = 0x32856       # save offset: ships at the extra star by hull class, then the ones built and sent for attacks
+HOME_COUNTS = save_offset(0x19117A)     # ships at the extra star by hull class, then the ones built and sent for attacks
 
 
 def home_fight(save: bytes, rng: random.Random) -> bytes:
