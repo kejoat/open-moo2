@@ -4745,13 +4745,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             report_error(err);
         }
     };
+    // One at a time: a second one over a page of the first would lose its changes, for each writes all its values.
+    std::weak_ptr<void> settings_shown;  // lives in the handler of the open one
+    const auto new_settings_screen = [&]() {
+        const auto shown = std::make_shared<int>(0);
+        settings_shown = shown;
+        return open_settings_screen(
+            session, stored,
+            [&on_settings, shown](const ComfortSettings& values, bool final) { on_settings(values, final); }, window,
+            start_is_set, display_chosen, settings_action);
+    };
     const auto open_settings = [&]() {
-        if (classic_mode || stack.fading() || stack.empty() || stack.top()->name() == "settings" ||
+        if (classic_mode || stack.fading() || stack.empty() || !settings_shown.expired() ||
             stack.top()->name() == "help-box" || stack.top()->name() == "video") {
             return false;
         }
-        auto screen =
-            open_settings_screen(session, stored, on_settings, window, start_is_set, display_chosen, settings_action);
+        auto screen = new_settings_screen();
         if (!screen) {
             OPENMOO2_LOG_INFO("app", "settings screen not opened: {}", screen.error());
             return false;
@@ -4775,8 +4784,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     if (!classic_mode) {
         menu_host.remake_settings = [&]() -> ui::Transition {
-            auto screen = open_settings_screen(session, stored, on_settings, window, start_is_set, display_chosen,
-                                               settings_action);
+            auto screen = new_settings_screen();
             if (!screen) {
                 OPENMOO2_LOG_WARN("app", "settings screen not opened: {}", screen.error());
                 return ui::Transition::stay();
