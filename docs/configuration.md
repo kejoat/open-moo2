@@ -205,12 +205,17 @@ voice_volume = 100
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.colony_worth_flags: AI rates colonies with its own traits
+#  * fix.colony.base_needs_place: Settlement base only with a free planet
+#  * fix.colony.bought_item_locked: Nothing goes before a bought item
+#    fix.colony.garrison_limit: Trained troops stay in a full colony
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
 #  * fix.combat.battle_signs: Signs in battle tell the truth
 #    fix.combat.black_hole_retreat: No retreat out of a black hole
 #    fix.combat.broken_weapon_fires: Broken weapons do not fire
 #    fix.combat.capture_crew: Crew experience counts in a capture
 #    fix.combat.captured_retreat: A captured ship does not retreat
+#  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
+#    fix.colony.spy_without_room: Spy without room
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
@@ -225,10 +230,15 @@ voice_volume = 100
 #    fix.combat.system_exact_damage: Devices break at their last point
 #    fix.combat.turn_missile_warning: Missile warning when turning
 #  * fix.design.miniaturization_loop: Miniaturization chain loop
+#  * fix.design.refit_condition: Refit as soon as warships can be built
 #    fix.design.tech_of_player_zero: AI ship design uses the right technologies
+#    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
+#    fix.economy.food_from_production: No production below zero for food
 #    fix.economy.job_memory: Colony output without remembered job values
+#    fix.economy.scrap_count: No ship too many scrapped for a debt
 #  * fix.fleets.chain_bounds: Fleet icon chain bounds
 #  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
+#  * fix.fleets.settlers_together: Colony and outpost ships do not block each other
 #    fix.galaxy.generator_quirks: Galaxy generator slips
 #    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
@@ -241,6 +251,8 @@ voice_volume = 100
 #  * fix.research.ai_pick_nothing_finishable: AI research pick with nothing finishable
 #    fix.research.ai_quirks: AI research choice
 #  * fix.research.chain_self_loop: Research chain self loop
+#    fix.research.first_turn_points: Research of the first turn counts
+#    fix.research.repair_tech_offer: No useless repair technology
 #  * fix.specials.claimed_system_keeps_planets: Claiming a special keeps planet specials
 #    fix.turn.economy_step_first: Empire economy before colonies
 #  * fix.ui.battle_report_names: Monster names in the battle report
@@ -253,9 +265,12 @@ voice_volume = 100
 #  * fix.ui.no_transport_text: Message without a marked transport
 #  * fix.ui.panel_after_order: Fleet panel after an order
 #  * fix.ui.panel_place: Fleet panel place
+#  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
 #  * fix.ui.race_selection_custom_button: Custom race button and picture
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
+#  * fix.ui.repeat_cost_shown: Right cost of repeatable research
+#  * fix.ui.research_turns: Right number of turns until a breakthrough
 #  * fix.ui.score_icons: Icon rows of the score screen
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
@@ -288,6 +303,7 @@ voice_volume = 100
 #    opt.galaxy.wide: Wide galaxy
 #    opt.newgame.post_warp_start: Post-warp start
 #    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
+#  * opt.ui.refit_price_shown: Refit price in the choice
 #    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map
 
 # The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =
