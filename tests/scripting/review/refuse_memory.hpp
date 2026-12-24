@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Only for the review build: room.cpp's std::realloc becomes a function that can refuse (room_fuzz.cpp).
+// Only for tests: room.cpp's std::realloc becomes a function that can refuse (room_fuzz.cpp, refused_requests.cpp).
 #include <cstdlib>
 #include <functional>
 #include <string>

@@ -3,12 +3,14 @@
 // Fuzzer of the closed room (review #636): random scripts from a grammar, random limits, memory that runs out at a
 // random allocation. Every script runs twice and must give the same result. Built apart from the game, together with
 // Lua itself under AddressSanitizer and UndefinedBehaviorSanitizer (tests/scripting/review/CMakeLists.txt).
+// clang-format off
 //   room_fuzz SEED SECONDS WORKFILE [v]  WORKFILE keeps the script that runs now, so a crash leaves it behind
 //   room_fuzz --alloc FILE...            lets every single allocation of these scripts fail, one after the other
 //   room_fuzz --twice FILE               looks for differences between 40 runs of one script
-//   room_fuzz --short FILE               no memory for one request and its second try, at every place: same orders or
-//   an end room_fuzz --run FILE                 one script with the limits of the game room_fuzz --script SEED writes
-//   the script of this number, for a comparison of several builds
+//   room_fuzz --short FILE               no memory for one or two requests in a row, at every place: other orders?
+//   room_fuzz --run FILE                 one script with the limits of the game
+//   room_fuzz --script SEED              writes the script of this number, for a comparison of several builds
+// clang-format on
 #include <unistd.h>
 
 #include <chrono>
@@ -534,16 +536,16 @@ int main(int argc, char** argv) {
         const std::uint64_t total = review::allocations;
         int other = 0;
         int ended = 0;
-        review::fail_two = true;
-        for (std::uint64_t at = 1; at <= total; ++at) {
+        for (std::uint64_t at = 1; at <= 2 * total; ++at) {  // first one request, then two in a row
+            review::fail_two = at > total;
             review::allocations = 0;
-            review::fail_at = at;
+            review::fail_at = (at - 1) % total + 1;
             const Outcome out = run(*engine, text, Limits{});
             ended += out.thrown || out.result.fault != Fault::none ? 1 : 0;
             other += !out.thrown && out.result.fault == Fault::none && out.commands != plain.commands ? 1 : 0;
         }
-        std::printf("%llu requests: %d ended, %d went on with other orders\n", static_cast<unsigned long long>(total),
-                    ended, other);
+        std::printf("2 * %llu requests: %d ended, %d went on with other orders\n",
+                    static_cast<unsigned long long>(total), ended, other);
         return other != 0 ? 1 : 0;
     }
     if (argc > 2 && std::string(argv[1]) == "--run") {
