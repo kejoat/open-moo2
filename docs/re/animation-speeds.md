@@ -39,13 +39,13 @@ the game's time). *static* = read in the code only.
 | audience (the hologram) | 2 (5 runs, every gap 2: 1.96, 2.00, 2.00, 2.00, 2.00) | measured 2026-12-20 | 9.1 a second (equal) |
 | council | 2 | measured before (#207, 28 snapshots) | 9.1 a second (equal) |
 | news studio | 2 | measured (#259: 9.1 pictures a second) | 9.1 a second (equal) |
-| invaders' room | 2 | *static* | 9.1 a second |
+| invaders' room | 2 (109 gaps, every one 2) | measured 2026-12-24 | 9.1 a second (equal) |
 | command summary window (click on the ship panel) | 1 (3 x 145 in 145 ticks), nothing in it moves | measured | nothing moves |
 | ship design | 2 (3 x 91 in 182 ticks) | measured | pulse, cursor, lights and button repeat per pass (done, #277b) |
-| report window | 2 | *static* | report pulse as the information screen (done, #277; its pass is *static*) |
+| report window | 2 (54 gaps, every one 2) | measured 2026-12-24 | report pulse as the information screen (done, #277) |
 | map distances (F9) | **1** (3 runs: 108 passes in 108 ticks, 109 in 109, 87 in 87; again 56 in 56, 2026-12-20). The F9 line is drawn by the F9 loop's own drawing routine with the map's pattern variable (the one the fleet lines use), which steps once per call; the star-name glow is a separate ping-pong counter that steps once a pass from the first click | measured; code read 2026-12-20 | the line uses the map's pattern phase, 18.2 a second (done, #277); the four reference cases got new time values because the relative phase between the line and the name glow now follows the original |
 | research box (the field choice) | 2 (3 x 72-73 in 145 ticks), the highlight colour steps once a pass: 8 steps a round | measured | palette wave 9.1 a second, the sequence 9, 17, 25, 33, 39, 31, 23, 15 (same as measured) |
-| research box's line list | 4 | *static* | *open* |
+| research box's list of a column | 4 (26 gaps, every one 4) | measured 2026-12-24 | *open* |
 
 ## Single animations
 

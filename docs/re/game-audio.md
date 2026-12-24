@@ -36,17 +36,18 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 | Start of the program, main menu, new-game screens, galaxy map, colony, lists: the everyday screens | random 1-3 | yes | - | **verified** 2026-12-24: one track went on from the main menu through a new game, the map and the lists; none of these screens asks for music |
 | After every video clip (intro, ending, the small films of events) | background (random 1-3) | yes | - | **verified** 2026-12-24 with the original's own routine in the emulator (0x14DF7: music faded at 0x14E14, stopped at 0x14E8F, background at 0x1505D; 0xC65E3 plays its film through it); before, *static* 2026-12-17: the video player stops the music first and, as its last step, resets the track variable and starts the random background track (its last calls are the background routine); so the score screen and hall of fame after the ending clips play background music; the remake follows (the chain of the end screens reports the running stage's name, `score` and `hall-of-fame` ask for background) |
 | Tactical combat | random 4-6 | yes | background again on leaving | *static* |
-| Ship design screen | 8 | yes | background | *static* |
+| Ship design screen | 8 | yes | background | **verified** 2026-12-24 |
 | Ground combat (an invasion) | 10 | yes | background | **verified** 2026-12-24 (two invasions); all sounds stop when it opens and when it closes; `cue_for_screen("ground-combat")` (#229) |
 | Technology / science screen (tech chosen, tech stolen or captured); the advisor dialog that asks for new research, not the research box over the map (#253) | HD 17 (117) | no | random background when it closes | **verified** 2026-12-24 for the advisor dialog and a finished field (follow-up -2); stolen and captured ones *static* |
 | News broadcast of an event | HD 18 (118) | yes | background after | **verified** 2026-12-24 (two broadcasts) |
-| Galactic council screen | HD 19 (119) | yes | background after | *static* |
-| Antaran room screen | HD 20 (120) | yes | background after | **verified** 2026-12-24 with the original's own routine in the emulator (0x14AAC: track 120, looped, at 0x14AE9; background at 0x14BC9) |
-| Diplomacy screen | HD 1-16: theme of the other empire | yes | background after | *static* |
+| Galactic council screen | HD 19 (119) | yes | background after | **verified** 2026-12-24 (one meeting; the background after it *static*) |
+| Antaran room screen | HD 20 (120) | yes | background after | **verified** 2026-12-24 in the running game (one visit) and with the original's own routine in the emulator (0x14AAC: track 120, looped, at 0x14AE9; background at 0x14BC9) |
+| Diplomacy screen | HD 1-13 friendly, 14-16 hostile (below) | yes | background after | **verified** 2026-12-24 for the tracks 103 and 114 |
 
 Diplomacy theme: when a diplomacy session is prepared the game stores two themes (0x1BD34): `race index + 1` of the other empire (HD tracks 1-13), the **friendly** one, and `13 + rnd(3)` with a draw of the game's
 generator (HD 14-16), the **hostile** one. Every message carries a mark (byte 4 of its entry in the archive: 1 friendly, 47 of the 180; 0 hostile), which chooses the theme (0x1DDE6, 0x1D0D5).
-*Verified* 2026-12-24 with two states of one game: a friendly greeting of race 2 played track 103, the greeting of the same empire at war 114. The theme starts when the diplomacy screen draws its first frame; leaving the screen fades it and starts background music again (*verified* 2026-12-24).
+*Verified* 2026-12-24 with two states of one game: a friendly greeting of race 2 played track 103, the greeting of the same empire at war 114. **The music changes in the middle of a conversation:** with the
+friendly empire 103 went on through the greeting and an accepted treaty, and the answer that refused a demand started 114 at once. The theme starts when the diplomacy screen draws its first frame; leaving the screen fades it and starts background music again (*verified* 2026-12-24).
 
 The council screen asks for its cue (`council`, HD 19), the room of the invaders for `antaran_room` (HD 20); the everyday
 screens bring the background music back after them. The small films of events are silent like the full-screen clips (#793, #794).
