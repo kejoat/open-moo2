@@ -9,7 +9,8 @@ import PageNotes from '../../../components/PageNotes.astro';
 import Screenshot from '../../../components/Screenshot.astro';
 
 There are two kinds: **colony leaders** help all your colonies at one star, **ship officers** help a ship and its fleet. You
-can have four of each kind. Those who are waiting for an answer count too.
+can have four of each kind. Those who are waiting for an answer count too: if one of your four is only on offer and
+you hire another one, the oldest offer makes room.
 
 <Screenshot shot="leaders" alt="Leaders screen with one colony leader on offer, a star system and a small star map" caption="A leader on offer. The number under the portrait counts the turns he will still wait." />
 
@@ -21,6 +22,8 @@ can have four of each kind. Those who are waiting for an answer count too.
 - If you have too little money, he waits as well.
 - Early in the game only a small part of all leaders is available.
 - A leader stranded at a star joins the first empire whose ship arrives, for free.
+- Some leaders **bring technologies with them**, one of them the next form of your government. The offer names them,
+  also those you already know; they are yours when you hire.
 
 > **Example.** No offer for 20 turns and one leader: 21 / 2 = 10 % this turn.
 
@@ -40,7 +43,8 @@ can have four of each kind. Those who are waiting for an answer count too.
 2. Colony leader: choose the star on the small map, then click the leader. Ship officer: click the officer and the ship.
 3. He travels **5 turns**, whatever the distance. From the pool to the star of your capital he starts at once.
 
-He gives no bonus while he travels. Moving him and putting him back in the same visit is free.
+He gives no bonus while he travels. Moving him and putting him back in the same visit is free. A right click on the
+portrait of a leader on the way jumps to the star or fleet.
 
 - **Pool:** takes him off his post. The upkeep goes on.
 - **Dismiss:** he leaves. The price is not paid back.
@@ -75,7 +79,9 @@ A leader learns one point a turn while he serves you. Officers learn more in bat
 
 ## Skills
 
-Most skills exist in a plain and a better form. The bonus grows with the rank.
+Most skills exist in a plain and a better form. The bonus grows with the rank. A colony leader helps every colony of
+yours in the star system, not only one planet. Skills for the whole empire, such as research points, money or command
+points, work from the day of the hire, even without a post.
 
 | Skill | For each rank, plain / better |
 | --- | --- |
@@ -99,4 +105,4 @@ Most skills exist in a plain and a better form. The bonus grows with the rank.
 - Hire early: he learns from the first day, even without a post.
 - Do not send a good officer into a battle you will probably lose.
 
-<PageNotes checked="offers, price, ranks and bonuses compared with the original's own calculation, version 1.31 (2026-12-15); the screen, hiring and travel in the running original (2026-12-15 to 2026-12-19)." words="hero, heroes, officer, governor, hire, mercenary, skill, experience, level, captain, administrator, assign, pool, dismiss" />
+<PageNotes checked="offers, price, ranks and bonuses compared with the original's own calculation, version 1.31 (2026-12-15); the screen, hiring and travel in the running original (2026-12-15 to 2026-12-24)." words="hero, heroes, officer, governor, hire, mercenary, skill, experience, level, captain, administrator, assign, pool, dismiss" />
