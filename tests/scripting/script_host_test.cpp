@@ -219,7 +219,7 @@ TEST_CASE("script host: what is not a text of a script is refused before anythin
     CHECK_THAT(why("\x1bLua..."), ContainsSubstring("compiled code"));
     CHECK_THAT(why(std::string("a\0b", 3)), ContainsSubstring("zero byte at 1"));
     CHECK_THAT(why(std::string(kMaxScriptBytes + 1, ' ')), ContainsSubstring("at most"));
-    // Lone continuation, cut character, overlong form, surrogate, above U+10FFFF, bytes that never occur.
+    // A single continuation, a cut character, overlong form, surrogate, above U+10FFFF, bytes that never occur.
     for (const char* broken : {"x\x80", "x\xC3", "x\xE2\x82", "\xC0\xAF", "\xE0\x80\xAF", "\xED\xA0\x80",
                                "\xF4\x90\x80\x80", "\xF0\x9F\x98", "\xFF", "\xFE"}) {
         CHECK_THAT(why(broken), ContainsSubstring("UTF-8"));
