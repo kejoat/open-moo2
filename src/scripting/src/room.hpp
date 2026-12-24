@@ -24,8 +24,7 @@ inline constexpr int kHookInterval = 1000;
 inline constexpr std::uint64_t kBytesPerInstruction = 16;
 // Instructions that compiling one byte of a script costs.
 inline constexpr std::uint64_t kCompileCost = 4;
-// Lines a script may print into the log per event, and their longest length.
-inline constexpr int kMaxPrintLines = 32;
+// Longest line a script may print into the log; Limits says how many.
 inline constexpr std::size_t kMaxPrintBytes = 200;
 
 class Room {
@@ -72,7 +71,7 @@ private:
 
     Limits limits_;
     PrintSink print_;
-    int printed_ = 0;
+    std::uint32_t printed_ = 0;
     lua_State* lua_ = nullptr;
 
     std::uint64_t executed_ = 0;

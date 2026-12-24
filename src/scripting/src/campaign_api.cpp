@@ -254,7 +254,14 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         return Unexpected{std::format("{}: more than {} messages in one event", full_name(row), kMaxMessages)};
     }
     Command command{.function = function, .args = {args.begin(), args.end()}};
-    refused_ = access_.refusal(command);
+    // Not an error: a good script can meet many battles in one turn.
+    if (commands_.size() >= commands_left_) {
+        refused_ = "too many commands in this turn";
+    } else if (function == Function::message && messages_ >= messages_left_) {
+        refused_ = "too many messages in this turn";
+    } else {
+        refused_ = access_.refusal(command);
+    }
     if (!refused_.empty()) {
         return Value{false};
     }
