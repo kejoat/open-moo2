@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/formats/font.hpp"
@@ -25,6 +26,8 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/menu_colours.hpp"
+#include "openmoo2/ui/menu_letters.hpp"
+#include "openmoo2/ui/menu_pictures.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -52,6 +55,14 @@ struct SaveRows {
 };
 
 inline constexpr render::Point kGameMenuAt{144, 25};  // the panels' corner over the map (279 x 378)
+
+// The first page of the Remake's menu (#538, menu_pictures.hpp): a wider panel with twelve buttons, those of the
+// settings among them. The other pages are the original's.
+struct RemakeGameMenu {
+    std::shared_ptr<const render::Sprite> panel{};  // with the buttons as they stand
+    std::array<MenuFaces<std::shared_ptr<const render::Sprite>>, kGameMenuWords.size()> buttons{};
+    Language language{};  // of its words
+};
 inline constexpr std::int32_t kGameMenuSliderWidth = 156;
 inline constexpr std::int32_t kGameMenuSliderMax = 155;
 inline constexpr std::int32_t kGameMenuSlideSteps = 14;
@@ -81,11 +92,13 @@ struct GameMenuArt {
     std::shared_ptr<const render::FontSet> fonts{};
     std::shared_ptr<const WarningBoxArt> warning{};
     std::array<std::string, kGameOptionCount> option_texts{};
-    std::string empty_slot{};  // the text of a slot without a save
+    std::string empty_slot{};                        // the text of a slot without a save
+    std::shared_ptr<const RemakeGameMenu> remake{};  // null = Classic: the original's first page
 };
-// `main_menu` = the load list of the main menu, else the menu of a running game. Errors name the missing data.
-[[nodiscard]] Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets,
-                                                                                           bool main_menu);
+// `main_menu` = the load list of the main menu, else the menu of a running game. `remake`: the language of the Remake's
+// first page; unset = the original's. Errors name the missing data.
+[[nodiscard]] Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(
+    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt);
 
 // Every button of the four pages.
 enum class GameMenuButton : std::uint8_t {
@@ -113,6 +126,8 @@ struct SaveNameEdit {
 struct GameMenuState {
     GameMenuPage page = GameMenuPage::main;
     std::optional<GameMenuButton> pressed{};
+    std::optional<std::size_t> active{};  // Remake: the button of the first page that is held or chosen with the arrows
+    bool only_pages = false;  // Remake: opened away from the map: saving, loading, a new game and quitting are dimmed
     std::int32_t music = kGameMenuSliderMax;  // slider positions 0 .. kGameMenuSliderMax
     std::int32_t effects = kGameMenuSliderMax;
     GameOptions options{};
@@ -147,7 +162,9 @@ struct GameMenuActions {
     std::function<Transition()> quit{};
     std::function<void(bool effects, int percent, bool released)> volume{};
     std::function<void(const GameOptions&)> options{};
-    std::function<Transition()> more_settings{};  // the remake's own settings (GameMenuState::more_settings)
+    std::function<Transition()> more_settings{};         // the remake's own settings (GameMenuState::more_settings)
+    std::function<Transition(MenuWord page)> page{};     // Remake: a page of the settings, which comes back here
+    std::function<Transition(MenuWord word)> explain{};  // Remake: the help box of a button (right click)
     // A click on a slot that holds nothing to load.
     std::function<Transition(std::size_t list, std::size_t row)> not_loadable{};
 };
@@ -160,7 +177,7 @@ public:
         return art_->main_menu ? "load-list" : "game-menu";
     }
     [[nodiscard]] bool takes_text() const noexcept override { return state_.edit.has_value(); }
-    [[nodiscard]] ScreenHelp help() const override { return help::game_menu(state_.page, art_->main_menu); }
+    [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
     [[nodiscard]] bool gives_place() const noexcept override { return !art_->main_menu; }  // to a page of settings
     Transition handle(const InputEvent& event) override;
@@ -171,6 +188,12 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
+    // Remake: opened by F10 away from the map (GameMenuState::only_pages).
+    void set_only_pages(bool on) noexcept { state_.only_pages = on; }
+    // Remake: the pictures again, for another language of the windows (it can change on one of the pages).
+    void set_art_source(std::function<std::shared_ptr<const GameMenuArt>()> source) { source_ = std::move(source); }
+    // The button of the Remake's first page under a point; its word is what the tooltip explains.
+    [[nodiscard]] std::optional<MenuWord> word_at(render::Point at) const;
     // Over the main menu: its painting as wide as the menu shows it.
     [[nodiscard]] const FrameSides* sides() const noexcept override { return art_->main_menu ? &sides_ : nullptr; }
     [[nodiscard]] bool fills_height() const noexcept override { return art_->main_menu; }
@@ -179,6 +202,12 @@ private:
     // Input, page changes, slots, sliders and option switches.
     Transition key(const InputEvent& event);
     Transition edit_key(const InputEvent& event);
+    // The Remake's first page.
+    [[nodiscard]] bool remake_page() const noexcept { return art_->remake && state_.page == GameMenuPage::main; }
+    [[nodiscard]] std::optional<std::size_t> remake_button_at(render::Point at) const;
+    [[nodiscard]] bool usable(std::size_t button) const noexcept;
+    Transition remake_key(const InputEvent& event);
+    Transition press_remake(std::size_t button);
     void hold(render::Point at);  // the field under the pointer is the held one
     void press(render::Point at);
     Transition release(render::Point at);
@@ -199,6 +228,7 @@ private:
     [[nodiscard]] bool on_pager(render::Point at) const;
 
     std::shared_ptr<const GameMenuArt> art_;
+    std::function<std::shared_ptr<const GameMenuArt>()> source_{};
     GameMenuActions actions_;
     GameMenuState state_;
     // What the left button went down on.

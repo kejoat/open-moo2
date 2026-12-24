@@ -14,6 +14,7 @@
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
@@ -218,6 +219,9 @@ std::string Comforts::tooltip(render::Point at) {
     }
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
+    }
+    if (std::string menu = menu_tooltip(*top, at, session_.language); !menu.empty()) {
+        return menu;
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
         return ui::colony_tooltip(at, colony->view(), session_.language, colony->places());

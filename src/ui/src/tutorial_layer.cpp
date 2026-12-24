@@ -214,8 +214,9 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
     keep.inside = tutorial_inside(screen, picture);
     const auto rows = static_cast<std::int32_t>(live.rows);
     if (screen == "main-menu") {
-        keep.box.push_back({kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMenuButtonY.front() - 3, 170,
-                            kMenuButtonY.back() - kMenuButtonY.front() + 23});
+        const MainMenuRow& last = kMainMenuRows.back();
+        keep.box.push_back({kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMainMenuRows.front().y - 3,
+                            170, last.y + last.height + 1 - kMainMenuRows.front().y});
     } else if (screen == "galaxy-map" || screen == "fleet-panel") {
         const MapLayout map = MapLayout::for_canvas(picture);
         const std::int32_t bar = map.place(kColoniesButton).y - 4;

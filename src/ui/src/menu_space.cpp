@@ -746,25 +746,22 @@ render::Framebuffer8 make_middle_menu_painting(const render::Framebuffer8& paint
     return out;
 }
 
-void put_menu_monitor(render::Framebuffer8& wide, const render::Framebuffer8& painting,
-                      const render::Framebuffer8& picture) {
-    constexpr std::int32_t kMonitorEnd = 400;  // below there is only its shadow on the device, which stands elsewhere
-    const std::int32_t extra = wide.width() - kScreenSize.w;
+std::vector<bool> menu_monitor_pixels(const render::Framebuffer8& painting, const render::Framebuffer8& picture) {
     const auto number = [](render::Point p) {
         return static_cast<std::size_t>(p.y) * static_cast<std::size_t>(kScreenSize.w) + static_cast<std::size_t>(p.x);
     };
+    if (painting.size() != kScreenSize || picture.size() != kScreenSize) {
+        return {};
+    }
     const auto same = painting.pixels();
     const auto shown = picture.pixels();
-    if (painting.size() != kScreenSize || picture.size() != kScreenSize) {
-        return;
-    }
     // Equal pixels that can be reached from the other three edges are background, the rest belongs to the monitor.
-    std::vector<bool> outside(same.size(), false);
+    std::vector<bool> monitor(same.size(), true);
     std::vector<render::Point> open;
     const auto visit = [&](render::Point p) {
-        if (p.x >= 0 && p.y >= 0 && p.x < kScreenSize.w && p.y < kScreenSize.h && !outside[number(p)] &&
+        if (p.x >= 0 && p.y >= 0 && p.x < kScreenSize.w && p.y < kScreenSize.h && monitor[number(p)] &&
             same[number(p)] == shown[number(p)]) {
-            outside[number(p)] = true;
+            monitor[number(p)] = false;
             open.push_back(p);
         }
     };
@@ -783,10 +780,22 @@ void put_menu_monitor(render::Framebuffer8& wide, const render::Framebuffer8& pa
         visit({p.x, p.y - 1});
         visit({p.x, p.y + 1});
     }
+    return monitor;
+}
+
+void put_menu_monitor(render::Framebuffer8& wide, const render::Framebuffer8& painting,
+                      const render::Framebuffer8& picture) {
+    constexpr std::int32_t kMonitorEnd = 400;  // below there is only its shadow on the device, which stands elsewhere
+    const std::int32_t extra = wide.width() - kScreenSize.w;
+    const std::vector<bool> monitor = menu_monitor_pixels(painting, picture);
+    if (monitor.empty()) {
+        return;
+    }
+    std::size_t n = 0;
     for (std::int32_t y = 0; y < kMonitorEnd; ++y) {
-        for (std::int32_t x = 0; x < kScreenSize.w; ++x) {
-            if (!outside[number({x, y})]) {
-                wide.put({extra + x, y}, shown[number({x, y})]);
+        for (std::int32_t x = 0; x < kScreenSize.w; ++x, ++n) {
+            if (monitor[n]) {
+                wide.put({extra + x, y}, picture.at({x, y}));
             }
         }
     }

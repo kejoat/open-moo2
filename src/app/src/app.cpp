@@ -52,6 +52,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -4759,8 +4760,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                session.comforts.tutorial = comfort.comforts.tutorial;
                                store_settings();
                            });
-    // Keys go through here: F10 opens the settings screen (also from an input script), the comforts take their keys
-    // (Remake only), everything else goes to the stack.
+    // Keys go through here: F10 opens the menu of the settings (also from an input script), the comforts take their
+    // keys (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         log_input(ev, stack);
         if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
@@ -4770,7 +4771,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return;  // the offer of the tutorial waits for its answer
         }
         if (ev.type == ui::InputEvent::Type::key_down && ev.key == ui::Key::function && ev.number == 10 &&
-            open_settings()) {
+            open_menu()) {
             return;
         }
         // The player's own keys (#299): from here on the press is the program's own key for that action.

@@ -16,6 +16,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/error.hpp"
@@ -460,7 +461,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
         open_assets(session);
     }
     session.game_mode = session.program_mode.value_or(session.game_mode);  // a new game starts in the program's mode
-    auto art = ui::load_main_menu_art(*session.assets);
+    const auto language =
+        session.game_mode == save::SidecarMode::modern ? std::optional{session.language} : std::nullopt;
+    auto art = ui::load_main_menu_art(*session.assets, language);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -493,6 +496,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
             if (button == ui::MenuButton::continue_game) {
                 return continue_game(options, session);
             }
+            if (button == ui::MenuButton::campaign || button == ui::MenuButton::options) {
+                const bool campaign = button == ui::MenuButton::campaign;
+                auto screen = campaign ? open_campaign_list(options, session) : open_options_screen(session);
+                if (!screen) {
+                    OPENMOO2_LOG_WARN("app", "{}", screen.error());
+                    return ui::Transition::stay();
+                }
+                return ui::Transition::push(std::move(*screen)).fading(!campaign, !campaign);
+            }
+            if (button == ui::MenuButton::mods) {
+                return ui::Transition::stay();  // dimmed until there are mods (#158)
+            }
             auto next = button == ui::MenuButton::load_game ? open_load_list(options, session)
                                                             : open_new_game_options(options, session);
             if (!next) {
@@ -504,6 +519,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     const MainMenuSaves saves = main_menu_saves(session);
     menu->set_enabled(ui::MenuButton::continue_game, saves.can_continue);
     menu->set_enabled(ui::MenuButton::load_game, saves.can_load);
+    if (language) {
+        menu->set_explain([&session](ui::MenuWord word) { return explain_menu_word(session, word); });
+        menu->set_art_source([&session]() -> std::shared_ptr<const ui::MainMenuArt> {
+            auto again = ui::load_main_menu_art(*session.assets, session.language);
+            return again ? std::move(*again) : nullptr;
+        });
+    }
     menu->set_credits_behind(session.game_mode == save::SidecarMode::modern);
     if (std::exchange(session.menu_opening, false)) {
         menu->start_opening([&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); },

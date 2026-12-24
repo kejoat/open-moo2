@@ -6,8 +6,10 @@
 
 #include "game_menu_layout.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/menu_space.hpp"
+#include "openmoo2/ui/options_screen.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
@@ -55,12 +57,123 @@ GameMenuScreen::GameMenuScreen(std::shared_ptr<const GameMenuArt> art, GameMenuS
     }
 }
 
+// ---- the Remake's first page ------------------------------------------------------------------------------------
+
+std::optional<std::size_t> GameMenuScreen::remake_button_at(render::Point at) const {
+    if (!remake_page()) {
+        return std::nullopt;
+    }
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    for (std::size_t b = 0; b < kGameMenuWords.size(); ++b) {
+        const render::Point p = game_menu_button_at(b);
+        const render::Size size = art_->remake->buttons.at(b).front()->size;
+        if (render::Rect{o.x + p.x, o.y + p.y, size.w, size.h}.contains(at)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+bool GameMenuScreen::usable(std::size_t button) const noexcept {
+    return !game_menu_dimmed(state_, button);
+}
+
+std::optional<MenuWord> GameMenuScreen::word_at(render::Point at) const {
+    const auto button = remake_button_at(at);
+    return button ? std::optional{kGameMenuWords.at(*button)} : std::nullopt;
+}
+
+// The original's help texts of its own buttons at their new places; the other buttons keep the click.
+ScreenHelp GameMenuScreen::help() const {
+    ScreenHelp out = help::game_menu(state_.page, art_->main_menu);
+    if (!remake_page()) {
+        return out;
+    }
+    constexpr std::array<std::int16_t, 4> kRecords{416, 417, 418, 419};  // save, load, new game, quit
+    constexpr std::int16_t kReturnRecord = 423, kAround = 415;
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    const auto area = [](std::int16_t record, render::Rect r) {
+        return HelpArea{record, static_cast<std::int16_t>(r.x), static_cast<std::int16_t>(r.y),
+                        static_cast<std::int16_t>(r.x + r.w - 1), static_cast<std::int16_t>(r.y + r.h - 1)};
+    };
+    out.areas.clear();
+    for (std::size_t b = 0; b < kGameMenuWords.size(); ++b) {
+        const render::Point p = game_menu_button_at(b);
+        const render::Size size = art_->remake->buttons.at(b).front()->size;
+        const render::Rect r{o.x + p.x, o.y + p.y, size.w, size.h};
+        if (b < kRecords.size()) {
+            out.areas.push_back(area(kRecords.at(b), r));
+        } else if (kGameMenuWords.at(b) == MenuWord::back) {
+            out.areas.push_back(area(kReturnRecord, r));
+        } else {
+            out.own.push_back(r);
+        }
+    }
+    // The screen around the panel.
+    out.areas.push_back(area(kAround, {0, 0, kScreenSize.w, o.y}));
+    out.areas.push_back(area(kAround, {0, o.y, o.x, kScreenSize.h - o.y}));
+    out.areas.push_back(area(kAround, {o.x + o.w, o.y, kScreenSize.w - o.x - o.w, kScreenSize.h - o.y}));
+    out.areas.push_back(area(kAround, {o.x, o.y + o.h, o.w, kScreenSize.h - o.y - o.h}));
+    return out;
+}
+
+// What a button of the first page does; a dimmed one nothing.
+Transition GameMenuScreen::press_remake(std::size_t button) {
+    if (!usable(button)) {
+        return Transition::stay();
+    }
+    const MenuWord word = kGameMenuWords.at(button);
+    switch (word) {
+        case MenuWord::save:
+            return act(GameMenuButton::save);
+        case MenuWord::load:
+            return act(GameMenuButton::load);
+        case MenuWord::new_game:
+            return act(GameMenuButton::new_game);
+        case MenuWord::quit_game:
+            return act(GameMenuButton::quit);
+        case MenuWord::back:
+            return act(GameMenuButton::close);
+        default:
+            OPENMOO2_LOG_DEBUG("ui", "game menu: page of settings: {}", menu_word(word).en);
+            return actions_.page ? actions_.page(word) : Transition::stay();
+    }
+}
+
+// Letters press, arrows choose, Enter presses the chosen one, F10 closes what it opened. O, the original's letter for
+// its settings, opens the page that has most of them.
+Transition GameMenuScreen::remake_key(const InputEvent& e) {
+    if (e.key == Key::up || e.key == Key::down || e.key == Key::left || e.key == Key::right) {
+        state_.active = next_menu_button(state_.active, e.key, kGameMenuWords.size(), false,
+                                         [this](std::size_t b) { return usable(b); });
+        return Transition::stay();
+    }
+    if (e.key == Key::enter) {
+        return state_.active ? press_remake(*state_.active) : Transition::stay();
+    }
+    if (e.key == Key::function && e.number == 10) {
+        return close();
+    }
+    if (e.key == Key::character) {
+        const char c = e.character == 'o' ? menu_key(MenuWord::gameplay) : e.character;
+        for (std::size_t b = 0; b < kGameMenuWords.size(); ++b) {
+            if (c != '\0' && menu_key(kGameMenuWords.at(b)) == c) {
+                return press_remake(b);
+            }
+        }
+    }
+    return Transition::stay();
+}
+
 // The button of the page under a point.
 std::optional<GameMenuButton> GameMenuScreen::button_at(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     const auto hit = [&](const GameMenuArt::Button& b, render::Point p) {
         return b[0] && render::Rect{o.x + p.x, o.y + p.y, b[0]->size.w, b[0]->size.h}.contains(at);
     };
+    if (remake_page()) {
+        return std::nullopt;  // remake_button_at
+    }
     switch (state_.page) {
         case GameMenuPage::main:
             for (std::size_t b = 0; b < kMainButtons.size(); ++b) {
@@ -135,6 +248,7 @@ void GameMenuScreen::open_page(GameMenuPage page) {
     state_.page = page;
     OPENMOO2_LOG_DEBUG("ui", "game menu: page {}", static_cast<int>(page));
     state_.pressed.reset();
+    state_.active.reset();
     state_.edit.reset();
     held_row_.reset();
     slider_.reset();
@@ -350,6 +464,9 @@ Transition GameMenuScreen::key(const InputEvent& e) {
     if (e.key == Key::escape) {
         return close();
     }
+    if (remake_page()) {
+        return remake_key(e);
+    }
     if (state_.page == GameMenuPage::load && (e.key == Key::page_down || e.key == Key::page_up)) {
         turn_list(e.key == Key::page_down);
         return Transition::stay();
@@ -405,7 +522,7 @@ void GameMenuScreen::drag(render::Point at, bool released) {
 // The volume slider under a point.
 std::optional<int> GameMenuScreen::slider_at(render::Point at) const {
     const render::Rect o = game_menu_panel(*art_, state_.page);
-    for (std::size_t i = 0; state_.page == GameMenuPage::main && i < kSliderY.size(); ++i) {
+    for (std::size_t i = 0; state_.page == GameMenuPage::main && !art_->remake && i < kSliderY.size(); ++i) {
         if (render::Rect{o.x + kSliderX, o.y + kSliderY[i], kGameMenuSliderWidth, kSliderHeight}.contains(at)) {
             return static_cast<int>(i);
         }
@@ -418,6 +535,9 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
     if (closing_ || state_.slide) {
         return ClickSound::none;
     }
+    if (const auto button = remake_button_at(at)) {
+        return usable(*button) ? ClickSound::button : ClickSound::none;
+    }
     if (button_at(at)) {
         return ClickSound::button;
     }
@@ -429,6 +549,8 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
 void GameMenuScreen::hold(render::Point at) {
     const render::Rect o = game_menu_panel(*art_, state_.page);
     state_.pressed = button_at(at);
+    const auto active = remake_button_at(at);
+    state_.active = active && usable(*active) ? active : std::nullopt;
     held_row_ = state_.pressed ? std::nullopt : row_at(at);
     held_pager_ = on_pager(at);
     held_outside_ = !art_->main_menu && !o.contains(at);
@@ -454,6 +576,9 @@ Transition GameMenuScreen::release(render::Point at) {
     const auto row = std::exchange(held_row_, std::nullopt);
     const bool outside = std::exchange(held_outside_, false);
     const bool pager = std::exchange(held_pager_, false);
+    if (const auto remake = std::exchange(state_.active, std::nullopt)) {
+        return press_remake(*remake);
+    }
     if (slider_) {
         OPENMOO2_LOG_DEBUG("ui", "game menu: slider {} released", *slider_);
         drag(at, true);
@@ -492,6 +617,9 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
         case InputEvent::Type::mouse_down:
             if (event.button == MouseButton::left) {
                 press(event.pos);
+            } else if (const auto word = word_at(event.pos); event.button == MouseButton::right && word &&
+                                                             actions_.explain && !menu_word_about(*word).en.empty()) {
+                return actions_.explain(*word);
             }
             break;
         case InputEvent::Type::mouse_up:
@@ -501,6 +629,8 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
                 drag(event.pos, false);
             } else if (holding_) {
                 hold(event.pos);
+            } else {
+                state_.active.reset();  // the pointer takes over from the arrow keys
             }
             break;
         case InputEvent::Type::mouse_wheel:
@@ -531,6 +661,11 @@ Transition GameMenuScreen::tick() {
 
 // Draws the menu.
 void GameMenuScreen::draw(Surface& surface) {
+    if (source_ && art_->remake && art_->remake->language != access_language()) {
+        if (auto again = source_(); again && again->remake && again->remake->language == access_language()) {
+            art_ = std::move(again);
+        }
+    }
     draw_game_menu(surface, *art_, state_, &sides_, colours_ ? &*colours_ : nullptr);
 }
 

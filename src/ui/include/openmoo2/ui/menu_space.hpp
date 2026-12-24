@@ -6,6 +6,7 @@
 // space: stars and nebula in the colours measured at the painting's edge, a planet and a moon. All of it is computed
 // at run time with whole numbers from a fixed start number, so it is the same picture every time and everywhere.
 #include <cstdint>
+#include <vector>
 
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -23,6 +24,11 @@ void prepare_menu_space(const render::Framebuffer8& painting, const formats::Pal
 // The background of `width` columns (even, 640 or more) without the monitor. `painting` is a known one.
 [[nodiscard]] render::Framebuffer8 make_middle_menu_painting(const render::Framebuffer8& painting,
                                                              const formats::Palette& palette, std::int32_t width);
+
+// Which pixels of a 640x480 `picture` of the opening show the monitor: what differs from the bare `painting`, with the
+// enclosed pixels that are equal by chance. Row by row; empty when a size is another one.
+[[nodiscard]] std::vector<bool> menu_monitor_pixels(const render::Framebuffer8& painting,
+                                                    const render::Framebuffer8& picture);
 
 // Lays the monitor over a wide background, at its place at the right edge: what `picture` (one of the opening) shows
 // other than the bare `painting`, with the enclosed pixels that are equal by chance.
