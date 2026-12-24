@@ -49,6 +49,9 @@ from unicorn import UC_HOOK_CODE
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent.parent))
+from lbx import parse_lbx  # noqa: E402
+from lbxtext import diplomacy_header  # noqa: E402
+from moo2rng import Moo2Rng  # noqa: E402
 from oracle.check_ai_colonies import patch_segment_ops  # noqa: E402
 from oracle.check_rnd import default_exe  # noqa: E402
 from oracle.emu import Oracle, OracleError  # noqa: E402
@@ -71,7 +74,7 @@ NOOP = {0x107AF: "auto_get", 0x1191CA: "auto_set", 0x107BA: "callback_set", 0x8A
         0x1112EC: "heap_reset", 0xC5C7F: "colony_palette_fade"}
 # stand-ins whose calls are logged: address -> (name, argument registers, stack words)
 LOGGED = {0x77423: ("message_box", (), 0), 0x3FDAA: ("message_box_titled", (), 0),
-          0x1AFA0: ("sneak_attack_popup", (), 0), 0xC97DB: ("attacked_popup", (), 0),
+          0xC97DB: ("attacked_popup", (), 0),
           0xC6650: ("orion_flic", (), 0), 0x98282: ("orion_popup", (), 0),
           0xE4AB3: ("surrender", ("eax",), 0),
           0xB4D02: ("bombing_screen", (), 0), 0xB7491: ("ground_screen", (), 0),
@@ -82,6 +85,10 @@ LOGGED = {0x77423: ("message_box", (), 0), 0x3FDAA: ("message_box_titled", (), 0
           0x40D40: ("combat_message", ("eax", "edx", "ebx", "ecx"), 1),
           0x6485F: ("antaran_restock", ("eax",), 0),
           0xE45FF: ("eliminate", ("eax",), 0), 0x233AB: ("eliminated_event", ("eax",), 0)}
+# The scene before a planned attack (0x1AFA0, #870): its draws are made here, as recorded in the running original
+# (rnd(3) for the tune, twice rnd(wordings)); it changes nothing else.
+FRAMED = (0x48, 0x4A)
+F_SPEECH, G_PLAYERS_PTR, REC_PLAYER, PLAN_REASON = 0x1AFA0, 0x18FF98, 0xEA9, 0x7C9
 # routines that run and are logged too: the counters of the invaders' ships
 WATCHED = {0x646F9: "antaran_defence", 0x6474B: "antaran_offence"}
 F_HUMAN_TARGET, F_DRAGON_POPUP, F_TACTICAL, F_STRATEGIC = 0xE7CDB, 0xCC735, 0x47939, 0x40148
@@ -144,6 +151,14 @@ def s16(v: int) -> int:
     return v - 0x10000 if v & 0x8000 else v
 
 
+def wordings(exe: Path, message: int) -> int:
+    """How many wordings the diplomacy texts beside the program have for a message; only this number is used."""
+    if message in FRAMED:                      # they use the text of the message before them (diplomacy-audience.md)
+        message -= 1
+    header = diplomacy_header(parse_lbx((exe.parent / "DIPLOMSE.LBX").read_bytes()).entries[message])
+    return header[1] if header else 0
+
+
 def s32(v: int) -> int:
     v &= 0xFFFFFFFF
     return v - 0x100000000 if v & 0x80000000 else v
@@ -153,7 +168,7 @@ class Runner:
     """The original's battle search in the emulator, with stubs that log what it would show and draws counted."""
     def __init__(self, exe: Path, save: bytes, bombard: str = "drawn", combat: str = "drawn",
                  max_insn: int = 4_000_000_000):
-        self.max_insn = max_insn
+        self.max_insn, self.exe_path = max_insn, Path(exe)                # the texts lie beside the program
         o = self.o = Oracle.from_exe(str(exe))
         patch_segment_ops(o)
         for addr, n in MEMMOVE_SEGMENT_OPS:
@@ -245,6 +260,19 @@ class Runner:
     def _on_random(self, uc, address, size, _):
         self.draws.append(uc.reg_read(__import__("unicorn").x86_const.UC_X86_REG_EAX))
 
+    def speech(self, o, r) -> None:
+        """The leader of a computer empire says why it attacks: the scene's three draws, logged with the wordings."""
+        empire = s32(r["eax"]) & 0xFFFF
+        message = o.r8(o.r32(G_PLAYERS_PTR) + empire * REC_PLAYER + PLAN_REASON)
+        words = wordings(self.exe_path, message)
+        self.calls.append(("sneak_attack_popup", words, empire, message))
+        if words:
+            rng = Moo2Rng(o.r32(RNG_STATE))
+            for n in (3, words, words):
+                rng.rnd(n)
+                self.draws.append(n)
+            o.w32(RNG_STATE, rng.state)
+
     def _stubs(self, rng: random.Random, fight: str, answers: list) -> None:
         """Replaces screen and sound calls and logs the others."""
         o = self.o
@@ -255,6 +283,7 @@ class Runner:
                 self.calls.append((name, *[s32(r[x]) for x in regs],
                                    *[s32(oo.r32(r["esp"] + 4 * (k + 1))) for k in range(nstack)]))
             o.replace(a, fn, ret_pop=4 * nstack)
+        o.replace(F_SPEECH, self.speech)
         used = {"n": 0}
         marks: list[int] = []
 

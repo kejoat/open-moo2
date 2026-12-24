@@ -144,12 +144,13 @@ struct Window {
 // The windows of a running turn. Those that fill the screen have no map behind them.
 const std::map<std::string, Window>& windows() {
     static const std::map<std::string, Window> kWindows{
-        {"battle-target", {Behind::map, false}},      {"colony-popup", {Behind::map, false}},
-        {"monster-demand", {Behind::map, false}},     {"notice-box", {Behind::map, false}},
-        {"confirm-box", {Behind::map, false}},        {"hand-over", {Behind::console, true}},
-        {"battle-attacked", {Behind::console, true}}, {"combat-report", {Behind::console, true}},
-        {"bombing-report", {Behind::console, true}},  {"ground-combat", {Behind::own_picture, true}},
-        {"tactical", {Behind::own_picture, false}},   {"event-clip", {Behind::own_picture, false}}};
+        {"battle-target", {Behind::map, false}},        {"colony-popup", {Behind::map, false}},
+        {"monster-demand", {Behind::map, false}},       {"notice-box", {Behind::map, false}},
+        {"confirm-box", {Behind::map, false}},          {"hand-over", {Behind::console, true}},
+        {"audience", {Behind::own_picture, false}},     {"battle-attacked", {Behind::console, true}},
+        {"combat-report", {Behind::console, true}},     {"bombing-report", {Behind::console, true}},
+        {"ground-combat", {Behind::own_picture, true}}, {"tactical", {Behind::own_picture, false}},
+        {"event-clip", {Behind::own_picture, false}}};
     return kWindows;
 }
 
@@ -322,6 +323,39 @@ TEST_CASE("hotseat: the Remake shows the map of the human a window of the turn s
                           },
                           Siege::leave,
                           {}});
+        // Only against empire 0: the original never writes whom a plan is made against (#870).
+        if (human == 0) {
+            scenes.push_back({"planned attack by a computer player" + who,
+                              -1,
+                              [human](save::SaveFile& g) {
+                                  constexpr std::size_t kPlan = 0x7C7, kReason = 0x7C9, kAgainst = 0x7CA,
+                                                        kTimer = 0x816;
+                                  constexpr std::uint8_t kReasonTooStrong = 0x70;
+                                  auto& attacker = g.players[3];
+                                  for (std::size_t p = 0; p < 8; ++p) {  // a plan is dropped in a war
+                                      attacker.raw[kTreaty + p] = g.players[p].raw[kTreaty + 3] = 0;
+                                  }
+                                  take_ships(g, 3);
+                                  const std::uint16_t star = star_of(g, human);
+                                  const auto planet = std::ranges::find_if(g.colonies, [&](const save::Colony& c) {
+                                      return c.used() && c.owner == human && g.planets[c.planet].star == star;
+                                  });
+                                  REQUIRE(planet != g.colonies.end());
+                                  attacker.raw[kPlan] = static_cast<std::uint8_t>(planet->planet & 0xFF);
+                                  attacker.raw[kPlan + 1] = static_cast<std::uint8_t>(planet->planet >> 8);
+                                  attacker.raw[kReason] = kReasonTooStrong;
+                                  attacker.raw[kAgainst] = human;
+                                  attacker.raw[kTimer] = 20;  // turns until the plan is dropped
+                                  add_ships(g, 4, star, 3, 12);
+                                  for (save::Ship& s : g.ships) {
+                                      if (s.used() && s.owner == 3) {
+                                          arrive(s, star);
+                                      }
+                                  }
+                              },
+                              Siege::leave,
+                              {}});
+        }
         scenes.push_back({"lost unarmed ships" + who, -1,
                           [human, other](save::SaveFile& g) {
                               war(g, 0, 1);

@@ -755,6 +755,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return monster_demand_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::bombed:
             return bombed_screen(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::speech:
+            return attack_speech_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::film:
             reply(kNoBattleAnswer);  // the turn goes on when the film is over
             return battle_film_screen(session, film);

@@ -139,6 +139,24 @@ the text are those of [`formats/lbx-text.md`](formats/lbx-text.md) "Diplomacy de
 code 0x86 for the race name. Some messages take their text from
 another entry: "Text entries" below.
 
+## Before an attack planned in secret (#870, *verified* 2026-12-24 in the running original, 1.31 English)
+
+A computer empire that carries out a plan against the human (player +0x7C7, [`diplomacy.md`](diplomacy.md) `ai_ask_human`,
+[`ai-fleet-planner.md`](ai-fleet-planner.md) "Invasion plan") speaks before the battle: 0xE7343 opens the scene of a statement (0x1AFA0) with the
+message in +0x7C9, then the popup that names the attacker, then the battle. Not in a network game, and not for an eliminated empire.
+
+- **Which attack:** the one at the star of the planned planet, when the target the computer chose belongs to the empire in +0x7CA (0xE7DCA).
+  **Quirk:** nothing ever writes this number. It is 0 from the start of a game and -1 after the first plan (*static*, and 0 or -1 in all recorded
+  games). So the scene comes **at most once per computer empire and game, and only for empire 0**, the player of a game for one.
+- **Reasons** a plan can have (*static*): 0x43, 0x47..0x4F, 0x6D, 0x70, 0x72, 0x73, 0x75, 0x77, 0x79, 0xB0, 0xB1, 0xB2.
+- **No consequence:** none of these messages is one that does something. The war was declared in step 14 of the same turn, when the fleet was one
+  turn away. The empire table is the same, byte for byte, while the scene is open and after it, and the war stands in it already.
+- **Draws:** as for every statement, `rnd(3)` and twice `rnd(w)`, before the battle's own. Seen with w = 1 (0x73) and w = 3 (0x70); everything drawn in
+  the turn up to there equals the oracle's recording of the same save.
+
+The remake: `TurnHooks::battle_speech` (step 25), `attack_speech_screen` (`app/src/turn_windows.cpp`). A turn that nobody watches (`--turns`)
+shows and draws nothing, like the other statements there.
+
 ## An empire asks (#270, *verified* 2026-12-19 unless marked)
 
 Instead of a statement the message can be a **request** (0x1C..0x24, 0x53..0x56, 0x61..0x6A, 0x7D; list and effects in

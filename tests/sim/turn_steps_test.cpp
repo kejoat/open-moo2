@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -332,6 +333,31 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
         TurnHooks hooks;
         // As the reference run: abstains, refuses a ruling.
         hooks.council_vote = [](const CouncilState&, const CouncilRules&) { return kCouncilNobody; };
+        // The leader's scene before a planned attack: "sneak_attack_popup WORDINGS ATTACKER MESSAGE"; older references
+        // have only its name, the original drew nothing there.
+        std::deque<std::array<int, 3>> speeches;
+        for (const auto& [number, step] : ref.steps) {
+            for (const auto& call : step.calls) {
+                if (std::istringstream ls(call); call.starts_with("sneak_attack_popup")) {
+                    std::string word;
+                    std::array<int, 3> v{0, -1, -1};
+                    ls >> word >> v[0] >> v[1] >> v[2];
+                    speeches.push_back(v);
+                }
+            }
+        }
+        const std::size_t recorded_speeches = speeches.size();
+        std::size_t heard = 0;
+        hooks.battle_speech = [&](TurnState&, EconomyState&, int attacker, int /*defender*/, int message) {
+            ++heard;
+            if (speeches.empty()) {
+                return 0;
+            }
+            const auto want = speeches.front();
+            speeches.pop_front();
+            CHECK((want[1] == -1 || (want[1] == attacker && want[2] == message)));
+            return want[0];
+        };
         for (int k = 1; k <= kTurnStepCount; ++k) {  // a reference of a few steps only: the others do nothing
             if (ref.steps.find(k) == ref.steps.end()) {
                 hooks.replace[static_cast<std::size_t>(k)] = [](TurnState&) {};
@@ -408,6 +434,7 @@ TEST_CASE("turn loop: every step of a turn equals the original's", "[turn][steps
             take_over(s, orig);
         };
         const TurnReport rep = run_turn(ts, *rules, hooks);
+        CHECK(heard == recorded_speeches);
         const bool same = rep.ok && ref.complete && wrong.empty();
         equal_turns += same ? 1 : 0;
         std::cout << "turn " << name << ": " << (same ? "EQUAL" : "differs in steps");

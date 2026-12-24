@@ -2110,6 +2110,7 @@ address,name,comment
 0x000982b6,orion_reward_techs,"code: (empire, count) -> void; picks that many technologies of field 0x4A at random (each once) and gives them to the empire. Verified 2026-12-19 (#260)."
 0x00098363,orion_reward_candidates,"code: () -> count; the technologies of field 0x4A the empire may still get. Static (#260)."
 0x000983b8,orion_guardian_ship_take,"code: (empire) -> void; finds the ship of side 9 and writes the prize ship record over it. Static (#260)."
+0x0001afa0,audience_planned_attack,"code: (empire=EAX) -> void; the scene of a statement with the reason of the empire's plan (player +0x7C9), before the popup of the attack (0xE7343). Three draws, no other effect. Verified live 2026-12-24 (#870)."
 0x0001a5a0,audience_empire_message,"code: the scene of an empire that comes by itself: statement or request, question, reply and what they do. Effects verified with 28 recorded answers 2026-12-19 (#270)."
 0x0001abbe,diplomacy_pleased,"code: a granted demand: relation event rnd(13) + 11, refusal counters of both empires cleared. Verified 2026-12-19 (#270)."
 0x0001ac12,audience_request_run,"code: the question of an empire: text, two answer lines (no is marked first) or the list of technologies of an exchange. Pictures verified 2026-12-19 (#270)."

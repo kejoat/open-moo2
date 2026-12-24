@@ -278,6 +278,8 @@ private:
                        .attacker = attacker,
                        .defender = defender});
         };
+        hooks.battle_speech = [this](sim::TurnState& ts, sim::EconomyState& st, int attacker, int defender,
+                                     int message) { return speech(ts, st, attacker, defender, message); };
         hooks.monster_demand = [this](sim::TurnState& ts, sim::EconomyState& st, int star, int human) {
             return ask({.kind = Kind::monster, .turn = &ts, .tables = &st, .star = star, .human = human}).first;
         };
@@ -395,6 +397,26 @@ private:
                                                now, record_->saved_check)};
         }
         OPENMOO2_LOG_INFO("app", "the turn is where it was saved, after {} steps", next_);
+    }
+
+    // battle_speech hook. A turn that was saved by a program without this scene goes on without it, as it was played:
+    // the next thing it asked for is something else, or it stands at the popup after the scene (`told`) (#870).
+    int speech(sim::TurnState& ts, sim::EconomyState& st, int attacker, int defender, int message) {
+        using Kind = BattleQuestion::Kind;
+        const TurnStep* const next = next_step();
+        const bool scene =
+            next != nullptr && next->kind == TurnStep::Kind::answer && next->question == static_cast<int>(Kind::speech);
+        if (again_ && !scene && (next != nullptr || record_->told)) {
+            OPENMOO2_LOG_INFO("app", "the turn was saved without the speech of empire {}", attacker);
+            return 0;
+        }
+        return std::max(0, ask({.kind = Kind::speech,
+                                .turn = &ts,
+                                .tables = &st,
+                                .attacker = attacker,
+                                .defender = defender,
+                                .message = message})
+                               .first);
     }
 
     // colony_bombing hook: every bomb the player lets fall changes the game at once.
@@ -664,6 +686,7 @@ public:
         const TurnWorker::State state = worker_->wait();
         if (state == TurnWorker::State::question) {
             const bool tells = worker_->question().kind == BattleQuestion::Kind::noncombat ||
+                               worker_->question().kind == BattleQuestion::Kind::speech ||
                                worker_->question().kind == BattleQuestion::Kind::film;  // nothing to decide (#606)
             if (auto call = call_human(human_of(worker_->question()), tells)) {
                 return ui::Transition::push(std::move(call));
@@ -745,6 +768,8 @@ private:
             case Kind::noncombat:
             case Kind::monster:
                 return q.human;
+            case Kind::speech:
+                return q.defender;
             case Kind::choice:
             case Kind::bombing:
                 return only_human(q.choice.attacker, -1);
@@ -861,10 +886,11 @@ private:
                                               [w = worker_](BattleAnswer a) { w->reply(a); })
                      : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
         if (!screen) {
-            // The windows that only tell something may be left out; a decision of the player may not (#541).
+            // The windows that only tell something may be left out; a decision of the player may not (#541), nor the
+            // speech, whose texts say how much the turn draws.
             using Kind = BattleQuestion::Kind;
-            const bool decides =
-                q.kind == Kind::target || q.kind == Kind::choice || q.kind == Kind::bombing || q.kind == Kind::monster;
+            const bool decides = q.kind == Kind::target || q.kind == Kind::choice || q.kind == Kind::bombing ||
+                                 q.kind == Kind::monster || q.kind == Kind::speech;
             if (decides && give_up(screen.error())) {
                 return ui::Transition::stay();
             }
@@ -874,7 +900,8 @@ private:
         }
         // The ground combat screen opens with the picture fading out and in; it closes without a fade.
         const bool fades = (*screen)->name() == "ground-combat";
-        return ui::Transition::push(std::move(*screen)).fading(fades, fades);
+        // The leader's scene fades the picture before it out, like every statement of an empire.
+        return ui::Transition::push(std::move(*screen)).fading(fades || q.kind == BattleQuestion::Kind::speech, fades);
     }
 
     // The tactical screen of the waiting battle; its end answers the turn.
