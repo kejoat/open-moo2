@@ -34,9 +34,10 @@ struct PicksAgainArt {
 // Choosing a race's picks anew.
 class PicksAgainScreen final : public Screen {
 public:
-    // ACCEPT with the 31 pick bytes (CustomRace::to_picks).
+    // ACCEPT with the 31 pick bytes (CustomRace::to_picks). `fix_owned_price`: sim::PicksAgain.
     using Accept = std::function<Transition(const std::array<std::int8_t, sim::kPickBytes>& picks)>;
-    PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, const sim::CustomRace& owned, Accept accept);
+    PicksAgainScreen(std::shared_ptr<const PicksAgainArt> art, const sim::CustomRace& owned, Accept accept,
+                     bool fix_owned_price = true);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "picks-again"; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }

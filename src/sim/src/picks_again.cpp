@@ -28,6 +28,8 @@ constexpr std::size_t kFirstHomePick = 4, kLastHomePick = 7;
 constexpr int kPicks = 0x89F, kPicksNext = 0x8BE, kChoseAgain = 0x8DD;
 constexpr int kTech62 = 0x155;
 constexpr std::uint8_t kTechKnown = 3;
+// The byte before the original's table of prices, read for the first trait under the first government.
+constexpr int kPriceBeforeTable = 0;
 
 }  // namespace
 
@@ -77,9 +79,24 @@ int PicksAgain::score_percent(const RaceRules& rules) const noexcept {
 bool PicksAgain::stat_open(const RaceRules& rules, std::size_t group, std::size_t option) const noexcept {
     const std::size_t have = owned_.stat[group];
     const int cost = rules.stat_cost[group][option];
-    const int refund = have != 0 ? rules.stat_cost[group][have - 1] : 0;
     const bool offered = (cost < 0 && have == 1) || (cost > 0 && (have <= option + 1 || now_.stat[group] > have));
-    return offered && cost - refund <= start_;
+    return offered && cost - owned_price(rules, group) <= start_;
+}
+
+// What the owned step of a trait cost. The original (0x5B220 to 0x5B23A) reads the choice one byte too early.
+int PicksAgain::owned_price(const RaceRules& rules, std::size_t group) const noexcept {
+    const std::size_t have = owned_.stat[group];
+    if (have == 0) {
+        return 0;
+    }
+    if (fix_owned_price_) {
+        return rules.stat_cost[group][have - 1];
+    }
+    constexpr int kSteps = 3;
+    const int before = group == 0 ? 2 * owned_.government : owned_.stat[group - 1];  // the government is kept doubled
+    const int at = static_cast<int>(group) * kSteps + before - 1;
+    return at < 0 ? kPriceBeforeTable
+                  : rules.stat_cost[static_cast<std::size_t>(at / kSteps)][static_cast<std::size_t>(at % kSteps)];
 }
 
 bool PicksAgain::ability_open(const RaceRules& rules, std::size_t index) const noexcept {
@@ -145,8 +162,9 @@ CustomRace::Click PicksAgain::click_ability(const RaceRules& rules, std::size_t 
 }
 // Replays clicks to see whether the screen can reach the wanted race from the owned one.
 
-bool picks_again_possible(const RaceRules& rules, const CustomRace& owned, const CustomRace& wanted) noexcept {
-    PicksAgain screen{rules, owned};
+bool picks_again_possible(const RaceRules& rules, const CustomRace& owned, const CustomRace& wanted,
+                          bool fix_owned_price) noexcept {
+    PicksAgain screen{rules, owned, fix_owned_price};
     if (wanted.government != owned.government) {
         return false;
     }
@@ -209,7 +227,7 @@ CommandResult apply_picks_again(TurnState& ts, const TurnRules& rules, PlayerId 
         return no(CommandRefusal::not_possible, std::format("empire {} cannot choose race picks now", me));
     }
     const CustomRace wanted = CustomRace::from_picks(order.picks);
-    if (wanted.to_picks() != order.picks || !picks_again_possible(r.race, *owned, wanted)) {
+    if (wanted.to_picks() != order.picks || !picks_again_possible(r.race, *owned, wanted, r.fix_owned_price)) {
         return no(CommandRefusal::bad_picks,
                   std::format("the screen does not offer these race picks to empire {} (picks left {})", me,
                               wanted.picks_left(r.race) + kPicksAgainBonus));

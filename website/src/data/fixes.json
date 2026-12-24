@@ -422,6 +422,72 @@
 			]
 		},
 		{
+			"id": "fix.newgame.mutation_choices",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "Prices when race picks are chosen again",
+				"de": "Preise bei der neuen Wahl der Volkseigenschaften"
+			},
+			"sees": {
+				"en": "When race picks are chosen again, a better step of a trait you already have can stay grey although the picks are enough for it.",
+				"de": "Bei der neuen Wahl der Volkseigenschaften kann die bessere Stufe einer schon vorhandenen Eigenschaft grau bleiben, obwohl die Punkte reichen."
+			},
+			"when": {
+				"en": "After the technology that gives new picks, when the people has a bonus with a further step.",
+				"de": "Nach der Technologie, die neue Punkte gibt, wenn das Volk einen Bonus mit einer weiteren Stufe hat."
+			},
+			"right": {
+				"en": "A step costs what the race sheet says, less what the owned step cost.",
+				"de": "Eine Stufe kostet, was auf dem Bogen steht, abzüglich der vorhandenen Stufe."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Takes the price of the step the people has in that same trait.",
+				"de": "Nimmt den Preis der Stufe, die das Volk in genau dieser Eigenschaft hat."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V184"
+			},
+			"issue": 859,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 802
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 859
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 802
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 859
+				}
+			]
+		},
+		{
 			"id": "fix.specials.claimed_system_keeps_planets",
 			"state": "switch",
 			"group": "galaxy",
