@@ -790,6 +790,8 @@ below met it):
   the **interceptors' weapon of player k + 1** as the last battles left it (the tables are never cleared), the
   interceptors' weapon is 0. The C++ keeps the tables in `TurnState::tactical_fighter_*` for the battles of one turn
   ([`original-bugs.md`](original-bugs.md) Q16).
+- **A taken ship's fighters that are still flying** count as the monster's: their hit points come from the monster's armour (0), which stops the
+  original with a division by zero or in an endless loop ([`original-bugs.md`](original-bugs.md) L7; *verified* in the oracle, 2026-12-24).
 - Set-up (structure by kind and guard or roaming, drive), crew and retreat: section 13 and section 4; monsters never
   retreat (the retreat order needs a side 0..7).
 
