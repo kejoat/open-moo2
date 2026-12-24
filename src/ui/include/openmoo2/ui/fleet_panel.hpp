@@ -219,6 +219,7 @@ public:
     [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] const PanelState& state() const noexcept { return state_; }
     [[nodiscard]] const FleetPanelLayout& layout() const noexcept { return layout_; }

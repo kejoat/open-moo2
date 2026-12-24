@@ -68,6 +68,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     // The option list gets the new rows, so the screen draws them all.

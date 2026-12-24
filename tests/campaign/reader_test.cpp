@@ -366,6 +366,70 @@ TEST_CASE("campaign: given empires, designs and the effects on ships, treaties a
     wrong(make, with(designs, "\"id\": \"settlers\"", "\"id\": \"guard\""), "two of the design guard");
 }
 
+TEST_CASE("campaign: the guide of a map is read, and its mistakes are named (#532)", "[campaign]") {
+    const std::string ships =
+        R"("designs": [{ "id": "scout", "hull": 0 }], "at_start": [{ "do": "remove_ships", "who": "player" },
+{ "do": "create_ships", "who": "player", "place": "gate", "design": "scout", "group": "eyes" }], )";
+    const std::string steps = R"("guide": { "steps": [
+{ "id": "look", "pages": [{ "text": "hello" }, { "text": "title" }], "way": [{ "on": "galaxy-map", "mark": "star", "place": "gate" }, { "on": "star-system-popup", "mark": "button", "button": "back", "text": "first.title" }], "until": { "is": "left", "screen": "star-system-popup", "instead": "colony" }, "look_at": "gate" },
+{ "id": "send", "pages": [{ "text": "hello" }], "way": [{ "on": "galaxy-map", "mark": "fleet", "group": "eyes" }], "until": { "is": "sent", "group": "eyes", "place": "gate" } },
+{ "id": "choose", "pages": [{ "text": "hello" }], "way": [{ "on": "colony-popup", "mark": "button", "button": ["invade", "bombard"] }], "until": { "is": "turn_reached", "turn": 4 } },
+{ "id": "bye", "pages": [{ "text": "good.title" }], "way": [{ "on": "galaxy-map" }] }] }, )";
+    const auto json = [&](const std::string& guide) {
+        return with(small_campaign(), "\"goals\": [", ships + guide + "\"goals\": [");
+    };
+    const ReadResult r = read_campaign(json(steps));
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign);
+    const Map& map = r.campaign->station("first")->map;
+    CHECK(map.guide.only_marked);
+    REQUIRE(map.guide.steps.size() == 4);
+    const GuideStep& look = map.guide.steps[0];
+    CHECK(look.pages == std::vector<std::string>{"hello", "title"});
+    CHECK(look.end == GuideEnd::left);
+    CHECK(look.instead == "colony");
+    CHECK(look.look_at == "gate");
+    REQUIRE(look.way.size() == 2);
+    CHECK(look.way[0].mark == GuideMark::star);
+    CHECK(look.way[1].buttons == std::vector{GuideButton::back});
+    CHECK(map.guide.steps[1].end == GuideEnd::sent);
+    CHECK(map.guide.steps[2].way[0].buttons.size() == 2);
+    REQUIRE(map.guide.steps[2].when.size() == 1);
+    CHECK(resolve_condition(*r.campaign, map, Level::easy, map.guide.steps[2].when[0]).amount == 4);
+    CHECK(map.guide.steps[3].end == GuideEnd::read);
+    CHECK(make_mission(*r.campaign, map, Level::easy).at_start[0].kind == sim::CampaignOrderKind::remove_ships);
+    CHECK(std::ranges::count(used_texts(*r.campaign), "first.title", &TextUse::key) == 1);
+
+    const auto wrong = [&](std::string_view from, std::string_view to, std::string_view sentence) {
+        const std::string text = told(json(with(steps, from, to)));
+        INFO(text);
+        CHECK(contains(text, sentence));
+    };
+    wrong("\"group\": \"eyes\" }]", "\"group\": \"ears\" }]", "makes the group ears");
+    wrong("\"mark\": \"star\"", "\"mark\": \"moon\"", "one of none, button, star");
+    wrong("\"button\": \"back\"", "\"button\": \"forth\"", "one of research");
+    wrong("\"mark\": \"star\", \"place\": \"gate\"", "\"mark\": \"star\"", "needs \"place\"");
+    wrong("\"id\": \"send\"", "\"id\": \"look\"", "two of the step of the guide look");
+    wrong("\"look_at\": \"gate\"", "\"look_at\": \"nowhere\"", "nowhere");
+    wrong("\"on\": \"colony-popup\"", "\"on\": \"Colony Popup\"", "the name of a screen");
+    wrong("\"is\": \"sent\", \"group\"", "\"is\": \"sent\", \"count\": 1, \"group\"", "does not know \"count\"");
+}
+
+TEST_CASE("campaign: the tutorial that comes with the program can be played (#532)", "[campaign]") {
+    const auto files = read_folder(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
+    INFO((files ? std::string{} : files.error()));
+    REQUIRE(files);
+    const auto package = open_package(*files);
+    if (!package) {
+        FAIL(sentences_of(package.error()));
+    }
+    CHECK((*package)->warnings.empty());  // every text is there in both languages
+    const Campaign& c = (*package)->campaign;
+    CHECK(c.saving == Saving::never);
+    CHECK(c.new_game_screens);
+    CHECK(c.station(c.start)->map.guide.steps.size() >= 20);
+}
+
 TEST_CASE("campaign: the name of a place must fit into a star (#807)", "[campaign]") {
     for (const std::string_view good :
          {"Needle Eye", "Nadel\xC3\xB6hr", "\xC3\x84\xC3\x96\xC3\x9C\xC3\xA4\xC3\xB6\xC3\xBC\xC3\x9F", "12345678901234",

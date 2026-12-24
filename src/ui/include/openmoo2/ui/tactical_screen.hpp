@@ -335,6 +335,7 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override;
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override;

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -36,6 +37,7 @@ inline constexpr std::size_t kTutorialLines = 6;
 inline constexpr std::int32_t kTutorialLinePitch = 13;
 // Between the box and the inner edge of the screen's frame, sideways and up or down, on every screen.
 inline constexpr std::int32_t kTutorialGap = 8;
+inline constexpr std::int32_t kTutorialLitTicks = 24;
 
 // What a screen needs free.
 struct TutorialKeep {
@@ -69,8 +71,11 @@ struct TutorialBox {
     std::string text;                  // UTF-8, at most kTutorialLines lines when wrapped
     std::vector<std::string> buttons;  // one or two
     std::optional<TutorialMark> mark{};
+    std::vector<TutorialMark> more_marks{};  // when the player may take one of several
     TutorialKeep keep{};
-    bool modal = false;  // a question: nothing below gets a click until it is answered
+    std::string screen{};    // where it shows: on the same screen it keeps its corner (close_fit)
+    bool close_fit = false;  // as high as the text needs, and wider where there is no room for it else (a guide)
+    bool modal = false;      // a question: nothing below gets a click until it is answered
 };
 
 // Where a box and its buttons stand.
@@ -78,12 +83,20 @@ struct TutorialLayout {
     MetalPanel panel{};
     render::Rect box{};
     std::vector<render::Rect> buttons{};
+    std::size_t corner = 0;  // which of the places the box likes; the next box there prefers it too
+};
+// A size a box may have: its width, and the lines of text it shows.
+struct TutorialSize {
+    std::int32_t width = kTutorialBoxWidth;
+    std::size_t lines = kTutorialLines;
 };
 
 // Where the box stands: the `turn`-th of the places that leave `place` and `keep` free; nullopt when there is none.
 [[nodiscard]] std::optional<TutorialLayout> tutorial_layout(const std::optional<render::Rect>& place,
                                                             const TutorialKeep& keep, render::Size screen,
-                                                            std::size_t buttons, std::size_t turn);
+                                                            std::size_t buttons, std::size_t turn,
+                                                            std::span<const TutorialSize> sizes = {},
+                                                            std::size_t corner = 0);
 
 // How a place is marked.
 [[nodiscard]] TutorialMarkKind tutorial_mark_kind(TutorialPlace place) noexcept;
@@ -106,28 +119,46 @@ public:
         marks_ = std::move(marks);
     }
     // One step of the screen clock: the mark goes on and off.
-    void tick() noexcept { ++ticks_; }
-    // Places are pixels of the picture `screen`; the box itself has the dots of `boxes` (#454).
+    void tick() noexcept {
+        ++ticks_;
+        lit_ = lit_ > 0 ? lit_ - 1 : 0;
+    }
+    // Places are pixels of the picture `screen`; the box itself, and a mark in a box, have the dots of `boxes` (#454).
     void show(TutorialBox box, render::Size screen, const BoxScale& boxes = {});
     void hide() noexcept { box_.reset(); }
+    // A click beside the only place that reacts: the mark lights up anew, and the box for a moment.
+    void point_again() noexcept {
+        ticks_ = 0;
+        lit_ = kTutorialLitTicks;
+    }
     [[nodiscard]] const std::optional<TutorialBox>& shown() const noexcept { return box_; }
     // In the boxes' own picture. Empty when nothing is shown or there is no room for the box: then only the mark is
     // drawn.
     [[nodiscard]] std::optional<TutorialLayout> layout() const;
+    // True when there is no free place, so that the box covers a part of what it should keep free.
+    [[nodiscard]] bool crowded() const { return box_ && !free_layout(); }
 
     // Mouse events. A click on a button answers with it, a click on the box's body moves the box.
     Answer handle(const InputEvent& event);
-    void draw(Surface& surface) const;
+    void draw(Surface& surface);
 
 private:
     void draw_box(Surface& surface, const TutorialLayout& layout) const;
+    void draw_marks(Surface& surface, bool on_boxes) const;
+    [[nodiscard]] render::Rect in_boxes(const TutorialMark& mark) const;
+    [[nodiscard]] std::optional<render::Rect> place_in_boxes() const;
+    [[nodiscard]] TutorialKeep keep_in_boxes() const;
 
     std::shared_ptr<const MetalArt> art_{};
     std::shared_ptr<const TutorialMarkArt> marks_{};
     std::uint32_t ticks_ = 0;  // since the mark came to its place
+    std::int32_t lit_ = 0;     // so long the words of the box are bright
     std::optional<TutorialBox> box_{};
     BoxScale boxes_{};
     std::size_t turn_ = 0;
+    [[nodiscard]] std::optional<TutorialLayout> free_layout() const;
+    std::size_t corner_ = 0;                // where the box stood last (close_fit): it does not jump about
+    std::vector<TutorialSize> sizes_{};     // that the text fits into, measured at the first drawing
     std::optional<std::size_t> pressed_{};  // the button held down
     bool holds_ = false;                    // the press was ours: so is the release
 };

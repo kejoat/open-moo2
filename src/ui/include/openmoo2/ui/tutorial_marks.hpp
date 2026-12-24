@@ -30,7 +30,8 @@ enum class TutorialMarkKind : std::uint8_t {
     colonists,  // the people of a row: get brighter
 };
 
-// One marked place, in pixels of the picture.
+// One marked place, in pixels of the picture; `on_boxes`: in those of the boxes over it, whose dots may be larger
+// (#454).
 struct TutorialMark {
     TutorialMarkKind kind = TutorialMarkKind::button;
     render::Rect place{};
@@ -42,6 +43,7 @@ struct TutorialMark {
     bool sinks = false;
     // What gets brighter, when that is not all of `place` (the people without the lines between their rows).
     std::vector<render::Rect> parts{};
+    bool on_boxes = false;
 };
 
 // The corner brackets of the star box: one picture a brightness, the strongest first; -1 or the step of the ramp.

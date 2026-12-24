@@ -238,6 +238,7 @@ public:
     }
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     void draw_over_held(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }

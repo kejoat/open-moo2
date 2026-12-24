@@ -16,6 +16,8 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/campaign/condition.hpp"
+#include "openmoo2/campaign/guide.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/mission.hpp"
 
@@ -34,36 +36,8 @@ inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
 inline constexpr std::size_t kMaxProblems = 50;  // so many mistakes and so many warnings are told
 
-// How hard the player wants it.
-enum class Level : std::uint8_t { easy, normal, hard };
-inline constexpr std::size_t kLevels = 3;
-[[nodiscard]] std::string_view to_string(Level level) noexcept;
-[[nodiscard]] std::optional<Level> parse_level(std::string_view name) noexcept;
-
-// A number, or one per level.
-struct Number {
-    std::array<std::int64_t, kLevels> values{};
-    [[nodiscard]] std::int64_t at(Level level) const noexcept { return values[static_cast<std::size_t>(level)]; }
-};
-[[nodiscard]] constexpr Number same_number(std::int64_t value) noexcept {
-    return {{value, value, value}};
-}
-
 // ---- the model; `line` = the line in campaign.json ----
 
-// A condition with the author's ids; the kinds are the simulation's.
-struct Condition {
-    sim::ConditionKind kind = sim::ConditionKind::all;
-    std::string who{}, whom{}, place{};
-    std::string ref{};  // the variable, the goal or the ship group
-    int number = -1;
-    int hull = -1;
-    Number amount = same_number(1);
-    sim::GoalState state = sim::GoalState::reached;
-    sim::TreatyKind treaty = sim::TreatyKind::non_aggression;
-    std::vector<Condition> parts{};
-    std::uint32_t line = 0;
-};
 // An effect with the author's ids; the kinds are the orders of the simulation.
 struct Effect {
     sim::CampaignOrderKind kind = sim::CampaignOrderKind::message;
@@ -160,6 +134,7 @@ struct Map {
     std::vector<Goal> goals{};
     std::vector<Failure> failures{};
     std::vector<Trigger> triggers{};
+    Guide guide{};  // empty = none
     bool usual_victory_wins = false;
     Number gold_turns{}, silver_turns{};  // 0 = no such medal
     std::vector<Link> links{};
@@ -198,6 +173,9 @@ struct Campaign {
     int race = 0;
     int banner = 0;
     bool ask_ruler = false;
+    // The first map begins with the screens of a new game, set as the campaign says; a guide explains them. The banner
+    // the player takes there counts.
+    bool new_game_screens = false;
     std::string ruler{};  // text key; empty and not asked = a name of the race from the player's data
     std::array<int, kLevels> game_levels{1, 2, 3};
     bool level_changes = true;                // between two maps
@@ -249,6 +227,9 @@ struct TextUse {
 [[nodiscard]] const Effect* group_maker(const Map& map, std::string_view group) noexcept;
 // The rules of a map with all ids and levels resolved. The names of the designs are left to the caller (texts).
 [[nodiscard]] sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level);
+// A condition with its ids and level resolved, as make_mission does it (the guide asks between two turns).
+[[nodiscard]] sim::MissionCondition resolve_condition(const Campaign& campaign, const Map& map, Level level,
+                                                      const Condition& condition);
 // The places that lie outside a galaxy of so many stars, as one sentence; empty = all fit.
 [[nodiscard]] std::string check_places(const Map& map, int stars);
 // The rule options of a map. One with a fixed seed is the galaxy its author saw: "recommended" then has the repairs of

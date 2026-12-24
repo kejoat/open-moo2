@@ -530,6 +530,10 @@ private:
             only(v, what, {"do", "group"});
             out.kind = CampaignOrderKind::remove_group;
             out.ref = id_in(v, "group", what);
+        } else if (name == "remove_ships") {
+            only(v, what, {"do", "who"});
+            out.kind = CampaignOrderKind::remove_ships;
+            out.who = id_in(v, "who", what);
         } else if (name == "order") {
             only(v, what, {"do", "group", "order"});
             out.kind = CampaignOrderKind::hold_group;
@@ -816,6 +820,221 @@ private:
         return out;
     }
 
+    // ---- the guide of a map ----
+    // The name of a screen (ui::Screen::name): small letters, digits and hyphens. A name no screen has never shows.
+    std::string screen_of(const JsonValue& v, std::string_view key) {
+        const bool good = v.is_string() && !v.string.empty() && v.string.size() <= kMaxIdLength &&
+                          std::ranges::all_of(v.string, [](char c) {
+                              return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+                          });
+        if (!good) {
+            problem(v.line, std::format("\"{}\" must be the name of a screen (small letters, digits, -), not {}", key,
+                                        json_excerpt(v)));
+        }
+        return good ? v.string : std::string{};
+    }
+    int job_of(const JsonValue& v, std::string_view what) {
+        const JsonValue* m = need(v, "job", what);
+        return m == nullptr ? -1 : word<int>(*m, "job", {{"farmer", 0}, {"worker", 1}, {"scientist", 2}});
+    }
+    GuideButton button_of(const JsonValue& v) {
+        using B = GuideButton;
+        return word<B>(v, "button",
+                       {{"research", B::research},
+                        {"colonies", B::colonies},
+                        {"planets", B::planets},
+                        {"races", B::races},
+                        {"turn", B::turn},
+                        {"back", B::back},
+                        {"accept", B::accept},
+                        {"change", B::change},
+                        {"send_colony", B::send_colony},
+                        {"audience", B::audience},
+                        {"declare_war", B::declare_war},
+                        {"leave", B::leave},
+                        {"yes", B::yes},
+                        {"done", B::done},
+                        {"wait", B::wait},
+                        {"auto", B::auto_play},
+                        {"invade", B::invade},
+                        {"bombard", B::bombard}});
+    }
+    // Build codes of ships and special items are negative.
+    int guide_number(const JsonValue& v, std::string_view what) {
+        constexpr std::int64_t kLow = -200, kHigh = 300;
+        const JsonValue* m = need(v, "number", what);
+        return m == nullptr ? -1 : static_cast<int>(whole(*m, "number", kLow, kHigh));
+    }
+
+    GuidePlace guide_place(const JsonValue& v) {
+        GuidePlace out;
+        out.line = v.line;
+        const std::string_view what = "a place of the guide";
+        if (const JsonValue* m = need(v, "on", what)) {
+            out.screen = screen_of(*m, "on");
+        }
+        out.text = key_in(v, "text");
+        using M = GuideMark;
+        out.mark = word_in<M>(v, "mark",
+                              {{"none", M::none},
+                               {"button", M::button},
+                               {"star", M::star},
+                               {"fleet", M::fleet},
+                               {"ships", M::ships},
+                               {"line", M::line},
+                               {"planet", M::planet},
+                               {"empire", M::empire},
+                               {"colonist", M::colonist},
+                               {"job", M::job},
+                               {"ship", M::ship},
+                               {"near_ship", M::near_ship},
+                               {"current", M::current},
+                               {"radar", M::radar},
+                               {"anywhere", M::anywhere}},
+                              M::none);
+        switch (out.mark) {
+            case M::button:
+                only(v, what, {"on", "text", "mark", "button"});
+                if (const JsonValue* b = need(v, "button", what)) {
+                    if (b->is_array()) {
+                        for (const JsonValue& one : list(v, "button", 1, kMaxGuideButtons)) {
+                            out.buttons.push_back(button_of(one));
+                        }
+                    } else {
+                        out.buttons.push_back(button_of(*b));
+                    }
+                }
+                break;
+            case M::star:
+                only(v, what, {"on", "text", "mark", "place"});
+                out.place = id_in(v, "place", what);
+                break;
+            case M::fleet:
+            case M::ships:
+            case M::ship:
+            case M::near_ship:
+            case M::radar:
+                only(v, what, {"on", "text", "mark", "group"});
+                out.group = id_in(v, "group", what);
+                break;
+            case M::line:
+                only(v, what, {"on", "text", "mark", "number", "place"});
+                if (v.find("place") != nullptr) {
+                    out.place = id_in(v, "place", what);
+                } else {
+                    out.number = guide_number(v, what);
+                }
+                break;
+            case M::planet:
+                only(v, what, {"on", "text", "mark", "place", "orbit"});
+                out.place = id_in(v, "place", what);
+                out.orbit = need_whole(v, "orbit", what, 0, kMaxOrbit);
+                break;
+            case M::empire:
+                only(v, what, {"on", "text", "mark", "who"});
+                out.who = id_in(v, "who", what);
+                break;
+            case M::colonist:
+            case M::job:
+                only(v, what, {"on", "text", "mark", "job"});
+                out.job = job_of(v, what);
+                break;
+            case M::none:
+            case M::current:
+            case M::anywhere:
+                only(v, what, {"on", "text", "mark"});
+                break;
+        }
+        return out;
+    }
+
+    // "until": one of the guide's own ends, else a condition as everywhere.
+    void guide_end(const JsonValue& v, GuideStep& out) {
+        if (!object(v, "\"until\"")) {
+            return;
+        }
+        const JsonValue* is = v.find("is");
+        const std::string_view name = is != nullptr && is->is_string() ? std::string_view{is->string} : "";
+        const std::string what = std::format("the end \"{}\"", shown(name));
+        const auto takes = [&](GuideEnd end, std::initializer_list<std::string_view> known) {
+            only(v, what, known);
+            out.end = end;
+        };
+        if (name == "read") {
+            takes(GuideEnd::read, {"is"});
+        } else if (name == "screen" || name == "left") {
+            if (name == "screen") {
+                takes(GuideEnd::screen, {"is", "screen"});
+            } else {
+                takes(GuideEnd::left, {"is", "screen", "instead"});
+            }
+            if (const JsonValue* m = need(v, "screen", what)) {
+                out.screen = screen_of(*m, "screen");
+            }
+            if (const JsonValue* m = v.find("instead"); m != nullptr && name == "left") {
+                out.instead = screen_of(*m, "instead");
+            }
+        } else if (name == "sent") {
+            takes(GuideEnd::sent, {"is", "group", "place"});
+            out.group = id_in(v, "group", what);
+            out.place = id_in(v, "place", what);
+        } else if (name == "researching") {
+            takes(GuideEnd::researching, {"is", "number"});
+            out.number = guide_number(v, what);
+        } else if (name == "building_first") {
+            takes(GuideEnd::building, {"is", "place", "number"});
+            out.place = id_in(v, "place", what);
+            out.number = guide_number(v, what);
+        } else if (name == "works") {
+            takes(GuideEnd::works, {"is", "place", "job", "count"});
+            out.place = id_in(v, "place", what);
+            out.job = job_of(v, what);
+            out.count = need_whole(v, "count", what, 1, static_cast<int>(sim::kMissionPeople));
+        } else if (name == "war_declared") {
+            takes(GuideEnd::war_declared, {"is", "who"});
+            out.who = id_in(v, "who", what);
+        } else if (name == "beaten") {
+            takes(GuideEnd::beaten, {"is", "group"});
+            out.group = id_in(v, "group", what);
+        } else if (name == "moved" || name == "chosen") {
+            takes(name == "moved" ? GuideEnd::moved : GuideEnd::chosen, {"is"});
+        } else {
+            out.end = GuideEnd::condition;
+            out.when.push_back(condition(v, 1));
+        }
+    }
+
+    void guide(const JsonValue& v, Guide& out) {
+        const JsonValue* g = v.find("guide");
+        if (g == nullptr || !object(*g, "\"guide\"")) {
+            return;
+        }
+        only(*g, "\"guide\"", {"only_marked", "steps"});
+        out.only_marked = truth_in(*g, "only_marked", out.only_marked);
+        for (const JsonValue& s : list(*g, "steps", 1, kMaxGuideSteps)) {
+            if (!object(s, "a step of the guide")) {
+                continue;
+            }
+            only(s, "a step of the guide", {"id", "pages", "way", "until", "look_at"});
+            GuideStep step;
+            step.line = s.line;
+            step.id = id_in(s, "id", "a step of the guide");
+            step.pages = pages(list(s, "pages", 1, kMaxGuidePages), "a page of the guide");
+            for (const JsonValue& p : list(s, "way", 1, kMaxGuideWay)) {
+                if (object(p, "a place of the guide")) {
+                    step.way.push_back(guide_place(p));
+                }
+            }
+            if (s.find("look_at") != nullptr) {
+                step.look_at = id_in(s, "look_at", "a step of the guide");
+            }
+            if (const JsonValue* until = s.find("until")) {
+                guide_end(*until, step);
+            }
+            out.steps.push_back(std::move(step));
+        }
+    }
+
     void map_station(const JsonValue& v, Map& map) {
         conditions_ = 0;
         for (const std::string_view key : {"map_of", "bring"}) {
@@ -823,9 +1042,9 @@ private:
                 later(m->line, std::format("\"{}\" of a map", key));
             }
         }
-        only(v, "a map",
-             {"id", "kind", "map_of", "title", "at", "galaxy", "game", "empires", "places", "designs", "bring",
-              "at_start", "briefing", "goals", "failures", "triggers", "usual_victory", "medals", "links"});
+        only(v, "a map", {"id",       "kind",     "map_of",  "title",         "at",       "galaxy",   "game",
+                          "empires",  "places",   "designs", "bring",         "at_start", "briefing", "goals",
+                          "failures", "triggers", "guide",   "usual_victory", "medals",   "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
             empires(v, map);
@@ -846,6 +1065,7 @@ private:
         goals(v, map);
         failures(v, map);
         triggers(v, map);
+        guide(v, map.guide);
         map.usual_victory_wins = word_in<bool>(v, "usual_victory", {{"off", false}, {"wins_map", true}}, false);
         if (const JsonValue* m = v.find("medals"); m != nullptr && object(*m, "\"medals\"")) {
             only(*m, "\"medals\"", {"gold_turns", "silver_turns"});
@@ -1034,7 +1254,8 @@ private:
         if (p == nullptr || !object(*p, "\"player\"")) {
             return;
         }
-        only(*p, "\"player\"", {"race", "banner", "ruler"});
+        only(*p, "\"player\"", {"race", "banner", "ruler", "screens"});
+        out.new_game_screens = word_in<bool>(*p, "screens", {{"none", false}, {"new_game", true}}, false);
         if (const JsonValue* m = need(*p, "race", "\"player\"")) {
             if (m->is_string() && m->string == "ask") {
                 later(m->line, "\"race\": \"ask\"");

@@ -497,7 +497,7 @@ void ScreenStack::draw(Surface& surface) {
 
 // A box, enlarged if the player wants it and it is one that can be.
 void ScreenStack::draw_box(Screen& s, Surface& surface) {
-    if (&s == screens_.back().get() && access_look().large_boxes && is_zoomable_box(s.name())) {
+    if (&s == screens_.back().get() && access_look().large_boxes && !plain_boxes_ && is_zoomable_box(s.name())) {
         zoom_ = draw_zoomed_box(surface, [&](Surface& target) { draw_one(s, target); });
         zoomed_ = &s;
         return;
@@ -549,7 +549,7 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
 
 // A place over an enlarged box, in the box's own pixels.
 render::Point ScreenStack::unzoomed(render::Point at) const noexcept {
-    if (!zoom_ || screens_.empty() || zoomed_ != screens_.back().get() || !access_look().large_boxes) {
+    if (!zoom_ || screens_.empty() || zoomed_ != screens_.back().get() || !access_look().large_boxes || plain_boxes_) {
         return at;
     }
     const BoxScale boxes = box_scale();

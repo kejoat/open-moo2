@@ -157,6 +157,7 @@ public:
     void draw(Surface& surface) override;
     void draw_over_held(Surface& surface) override;
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] const RacesState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::RacesView& view() const noexcept { return view_; }

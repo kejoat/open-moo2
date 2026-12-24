@@ -344,13 +344,33 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         return err.empty() ? std::nullopt : std::optional{not_saved(session, number, err)};
     };
     actions.new_game = [&options, &session] {
-        return question(session, h_text(session, kHNewGame),
-                        [&options, &session] { return start_again(options, session); });
+        const bool for_good = campaign_forbids_saving(session);
+        return question(session, for_good ? campaign_leave_text(session, false) : h_text(session, kHNewGame),
+                        [&options, &session, for_good] {
+                            if (for_good) {
+                                session.campaign.reset();
+                            }
+                            return start_again(options, session);
+                        });
     };
     actions.quit = [&options, &session] {
+        // A campaign that keeps nothing ends in the main menu (S78).
+        if (campaign_forbids_saving(session) && session.main_menu) {
+            return question(session, campaign_leave_text(session), [&session] {
+                session.campaign.reset();
+                return session.main_menu();
+            });
+        }
         return question(session, h_text(session, kHLeave),
                         [&options, &session] { return leave_program(options, session); });
     };
+    actions.no_save = [&session] { return notice(session, render::utf8_to_font_text(campaign_saving_text(session))); };
+    if (campaign_forbids_saving(session)) {  // another game ends this one for good: asked first
+        actions.load = [&session, load = std::move(actions.load)](std::size_t list, std::size_t row) {
+            return question(session, campaign_leave_text(session, false),
+                            [load, list, row] { return load(list, row); });
+        };
+    }
     actions.options = [&session](const GameOptions& values) {
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
         const LastNewGame new_game = session.options.new_game;
@@ -364,6 +384,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.levels = std::move(host.volumes);
     actions.volume = std::move(host.set_volume);
     ui::GameMenuState start;
+    start.save_shut = campaign_forbids_saving(session);
     start.options = session.options;
     start.fresh_names = session.program_mode != save::SidecarMode::classic;
     if (host.remake_settings) {

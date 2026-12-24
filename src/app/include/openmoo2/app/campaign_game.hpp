@@ -32,8 +32,15 @@ struct CampaignGame {
     campaign::Run run{};
     sim::Mission mission{};     // the rules of the map, from the package and the level
     sim::MissionState state{};  // where the goals and events of the map stand
+    int guide_step = 0;         // where the guide of the map stands (campaign_guide.hpp); saved with the map
     [[nodiscard]] const campaign::Station& station() const { return *package->campaign.station(run.station); }
     [[nodiscard]] bool map_ended() const noexcept { return !state.result.empty(); }
+};
+
+// A campaign whose first map begins with the screens of a new game: what is started, until the map is there.
+struct CampaignStart {
+    std::shared_ptr<const campaign::Package> package{};
+    campaign::Run run{};
 };
 
 // ---- starting ----
@@ -90,6 +97,8 @@ void arm_campaign_end(Session& session, ui::Screen& map);
 [[nodiscard]] bool campaign_forbids_saving(const Session& session) noexcept;
 // That as a sentence for the player.
 [[nodiscard]] std::string campaign_saving_text(const Session& session);
+// The question before such a campaign is left, in the codes of the game's fonts.
+[[nodiscard]] std::string campaign_leave_text(const Session& session, bool to_menu = true);
 // The sections of the running campaign for a save of `game`, whose ship groups and locked treaties go with them.
 void write_campaign(const Session& session, const save::SaveFile* game, save::Sidecar& sidecar);
 // The campaign of a loaded save; null for a game without one, an error when its parts do not fit together. `game` gets

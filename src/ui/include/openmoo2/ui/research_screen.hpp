@@ -152,6 +152,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     void set_pick_handler(PickHandler handler) { pick_ = std::move(handler); }
     // The overlay `research_turns` (Modern comfort setting, read at every drawing; null = none).

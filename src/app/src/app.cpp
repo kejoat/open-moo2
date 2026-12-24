@@ -44,6 +44,7 @@
 #include "map_boxes.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/campaign_guide.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -4801,6 +4802,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             return 1;
         }
         base = std::move(started->next);
+        colony = std::move(started->above);  // the screens of a new game over the main menu
     } else if (options.load.empty()) {
         // Without a save the program opens the main menu of the player's data; without data, the test picture.
         session.menu_opening = plays_menu_opening(options);
@@ -5246,12 +5248,24 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                session.comforts.tutorial = comfort.comforts.tutorial;
                                store_settings();
                            });
+    // The guide of a campaign (#532): what it clicks goes the way of the player's clicks, past its own lock.
+    CampaignGuide guide(
+        session, stack,
+        [&](const ui::InputEvent& ev) {
+            click_sound(ev);
+            stack.handle(ev);
+            session.undo.observe(session);
+        },
+        options.headless ? options.guide_play : 0, options.guide_choice);
     // Keys go through here: F10 opens the menu of the settings (also from an input script), the comforts take their
     // keys (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         log_input(ev, stack);
         if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
             return;  // a key stops a run of turns and does nothing else
+        }
+        if (guide.key(ev)) {
+            return;
         }
         if (tutorial.key(ev)) {
             return;  // the offer of the tutorial waits for its answer
@@ -5523,7 +5537,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     m.button = b.value_or(ui::MouseButton::left);
                     log_input(m, stack);
                     click_sound(m);
-                    if (!tutorial.mouse(m) && !comforts.mouse(m)) {
+                    if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                         session.undo.observe(session);
                     }
@@ -5540,7 +5554,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     m.wheel = e.wheel;
                     m.wheel_part = e.wheel_part;
                     log_input(m, stack);
-                    if (!tutorial.mouse(m) && !comforts.mouse(m)) {
+                    if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                     }
                     break;
@@ -5594,7 +5608,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             } else {
                 log_input(scripted, stack);
                 click_sound(scripted);
-                if (!tutorial.mouse(scripted) && !comforts.mouse(scripted)) {
+                if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !comforts.mouse(scripted)) {
                     stack.handle(scripted);
                     session.undo.observe(session);
                 }
@@ -5606,16 +5620,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
         if (options.headless) {
             stack.tick();
-            edge_scroll.tick(stack, comfort.comforts);
+            if (!guide.locks()) {
+                edge_scroll.tick(stack, comfort.comforts);
+            }
             comforts.tick();
             tutorial.tick();
+            guide.tick();
             session.undo.observe(session);
         } else {
             for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
                 stack.tick();
-                edge_scroll.tick(stack, comfort.comforts);
+                if (!guide.locks()) {
+                    edge_scroll.tick(stack, comfort.comforts);
+                }
                 comforts.tick();
                 tutorial.tick();
+                guide.tick();
                 session.undo.observe(session);
             }
         }
@@ -5651,6 +5671,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         const auto draw_screens = [&] {
             stack.draw(surface);
             tutorial.draw(surface);
+            guide.draw(surface);
             comforts.draw(surface);
         };
         // A scene in true colours shows through where the screens leave it open (SceneStage::first_drawing).
