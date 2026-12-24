@@ -10,6 +10,7 @@
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -860,7 +861,10 @@ void ships_refresh(TurnState& ts, const PerEmpire<int>& drive, const std::functi
         if (lay.empire(owner)) {
             const int best = drive[static_cast<std::size_t>(owner)];
             const int old = sh.u8(s, kShipDrive);
-            if (old != best) {
+            // A ship of a campaign's group keeps the drive its author gave it: none, or a better one than the empire
+            // has.
+            const bool given = ship_group(sh, s) >= 0 && (old == 0 || old > best);
+            if (old != best && !given) {
                 OPENMOO2_LOG_TRACE("sim", "ship {} of empire {}: drive {} replaces drive {}", s, owner, best, old);
                 const int hull = sh.u8(s, 0x10);
                 sh.w8(s, kShipSpeed, sh.u8(s, kShipSpeed) - speed(old, hull) + speed(best, hull));
