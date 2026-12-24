@@ -6,12 +6,14 @@
 #include <cctype>
 #include <format>
 #include <string_view>
+#include <utility>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/native_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -64,6 +66,17 @@ constexpr std::array<PanelPlace, sim::kRacePanels> kPanels{{
     {544, 157, 528, 156, 520, 333, 157, 332, 233, 333, 206},
     {544, 262, 528, 261, 520, 333, 262, 332, 338, 333, 311},
 }};
+// The page buttons: the place of the REPORT button in the background, cut narrower, without its word and with an arrow.
+constexpr std::size_t kEntryReport = 7;
+constexpr render::Rect kReportPlace{426, 421, 93, 20};
+constexpr render::Point kReportInPlace{3, 2};           // the button's picture in it
+constexpr render::Rect kReportWord{18, 6, 57, 9};       // the word in the place ...
+constexpr render::Rect kReportWordHeld{20, 7, 57, 10};  // ... and pressed
+constexpr std::int32_t kArrowSize = 8;                  // as high as the word
+constexpr std::uint8_t kArrowInk = 122, kArrowLit = 135, kArrowLitEdge = 93, kArrowOff = 22;  // the words' colours
+constexpr render::Size kPageButton{44, 20};
+constexpr std::int32_t kPageMiddle = 476, kPageTop = 393, kPageWords = 104;  // "page 1 of 2" between the buttons
+
 constexpr std::int32_t kBoxWidth = 187;  // the spy icon box and the treaty text box
 constexpr std::int32_t kIconWidth = 28;
 constexpr std::int32_t kTextBoxHeight = 43;  // the treaty text box: centred vertically, squeezed to this height
@@ -127,6 +140,55 @@ void draw_frame(Surface& surface, std::int32_t x, std::int32_t y, std::size_t co
     ring(1, ink(kFrameInner[ink.row()]));
     for (const render::Point corner : {render::Point{0, 0}, {75, 0}, {0, 87}, {75, 87}}) {
         fb.put({x + corner.x, y + corner.y}, ink(kFrameCorner[ink.row()]));
+    }
+}
+
+// A page button: the word's button with its place, made narrower, and an arrow instead of the word.
+std::shared_ptr<const render::Sprite> make_page_button(const PixelImage& place, render::Rect word,
+                                                       const formats::Vga6Palette& palette, bool on,
+                                                       RacesPageLook look) {
+    PixelImage button = with_width(blank_face(place, word, palette), kPageButton.w);
+    const bool held = look == RacesPageLook::held;
+    const std::uint8_t ink = held ? kArrowLit : (look == RacesPageLook::end ? kArrowOff : kArrowInk);
+    const std::int32_t sink = held ? 1 : 0;  // the pressed word stands lower and further right too
+    const std::int32_t left = (kPageButton.w - kArrowSize) / 2 + 2 * sink;
+    for (std::int32_t row = 0; row < kArrowSize; ++row) {
+        const std::int32_t length = 2 * std::min(row + 1, kArrowSize - row);
+        for (std::int32_t k = 0; k < length; ++k) {
+            const std::int32_t x = on ? k : kArrowSize - 1 - k;
+            const bool edge = held && k + 2 >= length;
+            button.set(left + x, word.y + sink + row, edge ? kArrowLitEdge : ink);
+        }
+    }
+    auto sprite = std::make_shared<render::Sprite>();
+    sprite->size = button.size;
+    sprite->coding = render::Sprite::Coding::raw;
+    for (const std::int16_t pixel : button.pixels) {  // the black around a button is a hole of the background
+        sprite->bytes.push_back(pixel <= 0 ? kArrowInk : static_cast<std::uint8_t>(pixel));
+    }
+    return sprite;
+}
+
+// The page buttons in all looks from the background and the pressed REPORT button.
+void make_page_buttons(RacesArt& art, const render::Sprite& pressed_report) {
+    formats::Vga6Palette palette{};
+    std::ranges::copy(art.palette->colours, palette.begin() + static_cast<std::ptrdiff_t>(art.palette->start));
+    const PixelImage place = cropped(to_pixels(*art.background), kReportPlace);
+    PixelImage pressed = place;
+    const PixelImage button = to_pixels(pressed_report);
+    for (std::int32_t y = 0; y < button.size.h; ++y) {
+        for (std::int32_t x = 0; x < button.size.w; ++x) {
+            if (button.at(x, y) != PixelImage::kClear) {
+                pressed.set(kReportInPlace.x + x, kReportInPlace.y + y, button.at(x, y));
+            }
+        }
+    }
+    for (std::size_t on = 0; on < art.page_buttons.size(); ++on) {
+        for (const auto look : {RacesPageLook::ready, RacesPageLook::held, RacesPageLook::end}) {
+            const bool held = look == RacesPageLook::held;
+            art.page_buttons[on][static_cast<std::size_t>(look)] =
+                make_page_button(held ? pressed : place, held ? kReportWordHeld : kReportWord, palette, on == 1, look);
+        }
     }
 }
 
@@ -234,6 +296,9 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
         art->chosen_buttons[b] = load(kEntryChosenButton[b], 1);
     }
     art->return_pressed = pressed_picture(assets, kRaces, kEntryReturn);
+    if (const auto report = assets.sprite(kRaces, kEntryReport, 1); report && art->background && art->palette) {
+        make_page_buttons(*art, **report);
+    }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
     } else {
@@ -311,7 +376,10 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         add_empire_colours(surface, kRacesEmpires);
     }
     draw_sprite(surface, state.wide_background ? state.wide_background : art.background, {0, 0});
-    const std::size_t count = std::min(view.rows.size(), sim::kRacePanels);
+    // The empires of the page.
+    const std::size_t pages = races_pages(view.rows.size());
+    const std::size_t first = std::min(state.page, pages - 1) * sim::kRacePanels;
+    const std::size_t count = std::min(view.rows.size() - first, sim::kRacePanels);
 
     // The portraits with their frames, the mood sliders (an empty panel keeps its knob at the bottom).
     for (std::size_t k = 0; k < sim::kRacePanels; ++k) {
@@ -320,7 +388,7 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
             draw_sprite(surface, art.mood_knob, {place.knob_x, place.bar_y + 75});
             continue;
         }
-        const sim::RaceRow& row = view.rows[k];
+        const sim::RaceRow& row = view.rows[first + k];
         draw_sprite(surface, art.portraits[std::min<std::size_t>(row.race, 13)], {place.portrait_x, place.portrait_y});
         if (row.eliminated) {
             draw_sprite(surface, art.cross, {place.portrait_x, place.portrait_y});
@@ -341,14 +409,26 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
         draw_sprite(surface, art.chosen_buttons[b],
                     {kRacesButtons[b].x + places.buttons_x(), kRacesButtons[b].y + places.down()});
     }
+    for (std::size_t on = 0; pages > 1 && on < 2; ++on) {
+        const bool end = state.page == (on == 1 ? pages - 1 : 0);
+        const auto look = end ? RacesPageLook::end : RacesPageLook::ready;
+        const render::Rect at = races_page_button(on, places);
+        draw_sprite(surface, art.page_buttons[on][static_cast<std::size_t>(look)], {at.x, at.y});
+    }
     if (!art.fonts) {
         return;
     }
     const render::FontSet& fonts = *art.fonts;
+    if (pages > 1) {
+        const std::string text = art.language == 1 ? std::format("Seite {} von {}", state.page + 1, pages)
+                                                   : std::format("Page {} of {}", state.page + 1, pages);
+        print_centered(surface, fonts, make_style(3, kTextColours), kPageMiddle + places.page_x(),
+                       kPageTop + 4 + places.down(), text);
+    }
     // Per empire: names, ignored mark, spy strip, spy icons and treaties.
     for (std::size_t k = 0; k < count; ++k) {
         const PanelPlace place = panel_place(k, places);
-        const sim::RaceRow& row = view.rows[k];
+        const sim::RaceRow& row = view.rows[first + k];
         const render::TextStyle name_style = make_style(2, kNameColours, 4, 177);
         print_centered(surface, fonts, name_style, place.portrait_x + 38, place.portrait_y + 76, row.leader);
         if (row.ignored && !row.eliminated && row.contact) {
@@ -404,7 +484,7 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     // lines).
     if (state.hover >= 0 && static_cast<std::size_t>(state.hover) < count) {
         const auto k = static_cast<std::size_t>(state.hover);
-        const sim::RaceRow& row = view.rows[k];
+        const sim::RaceRow& row = view.rows[first + k];
         if (row.contact && !row.eliminated) {
             const std::int32_t level = std::clamp<std::int32_t>(row.attitude + 100, 0, 200);
             std::size_t word = 0;
@@ -427,6 +507,17 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     const std::string agent = std::format("{}{}%", art.texts.agent, view.spy_defence);
     print_centered(surface, fonts, make_style(3, kTextColours), 466 + places.spy_x(), 372 + places.down(), spy);
     print_centered(surface, fonts, make_style(3, kTextColours), 567 + places.agent_x(), 372 + places.down(), agent);
+}
+
+std::size_t races_pages(std::size_t rows) noexcept {
+    return std::max<std::size_t>((rows + sim::kRacePanels - 1) / sim::kRacePanels, 1);
+}
+
+// Back is left of the words, on right of them.
+render::Rect races_page_button(std::size_t direction, const RacesPlaces& places) noexcept {
+    const std::int32_t middle = kPageMiddle + places.page_x();
+    const std::int32_t x = direction == 0 ? middle - kPageWords / 2 - kPageButton.w : middle + kPageWords / 2;
+    return {x, kPageTop + places.down(), kPageButton.w, kPageButton.h};
 }
 
 render::Rect races_portrait_rect(std::size_t panel, const RacesPlaces& places) noexcept {
@@ -458,6 +549,38 @@ void RacesScreen::canvas_changed() {
     state_.hover = -1;
 }
 
+const sim::RaceRow* RacesScreen::shown(std::size_t panel) const {
+    const std::size_t k = state_.page * sim::kRacePanels + panel;
+    return panel < sim::kRacePanels && k < view_.rows.size() ? &view_.rows[k] : nullptr;
+}
+
+sim::RaceRow* RacesScreen::shown(std::size_t panel) {
+    const std::size_t k = state_.page * sim::kRacePanels + panel;
+    return panel < sim::kRacePanels && k < view_.rows.size() ? &view_.rows[k] : nullptr;
+}
+
+// The next page or the one before; the chosen button at the bottom right stays chosen.
+void RacesScreen::turn_page(bool on) {
+    const std::size_t last = races_pages(view_.rows.size()) - 1;
+    const std::size_t page = on ? std::min(state_.page + 1, last) : state_.page - std::min<std::size_t>(state_.page, 1);
+    if (page != state_.page) {
+        state_.page = page;
+        state_.hover = -1;
+        OPENMOO2_LOG_DEBUG("ui", "races screen: page {} of {}", page + 1, last + 1);
+    }
+}
+
+// The original's help; the line with the page has none.
+ScreenHelp RacesScreen::help() const {
+    ScreenHelp out = state_.places.help();
+    if (races_pages(view_.rows.size()) > 1) {
+        const render::Rect back = races_page_button(0, state_.places);
+        const render::Rect on = races_page_button(1, state_.places);
+        out.own.push_back({back.x, back.y, on.x + on.w - back.x, back.h});
+    }
+    return out;
+}
+
 namespace {
 // Without a met, living empire the four buttons have no fields in the original (verified 2026-12-23).
 bool knows_somebody(const sim::RacesView& view) {
@@ -473,9 +596,18 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
         out.push_back(held_button(art_->chosen_buttons[b], {kRacesButtons[b].x + state_.places.buttons_x(),
                                                             kRacesButtons[b].y + state_.places.down()}));
     }
+    const std::size_t pages = races_pages(view_.rows.size());
+    for (std::size_t on = 0; pages > 1 && on < 2; ++on) {
+        const render::Rect at = races_page_button(on, state_.places);
+        if (state_.page != (on == 1 ? pages - 1 : 0)) {
+            const auto& held = art_->page_buttons[on][static_cast<std::size_t>(RacesPageLook::held)];
+            out.push_back({.field = at, .picture = held.get(), .at = {at.x, at.y}});
+        }
+    }
     // The spy modes follow the button themselves; named so a press beside them that ends on one chooses it.
-    for (std::size_t k = 0; k < std::min(view_.rows.size(), kPanels.size()); ++k) {
-        for (std::uint8_t m = 0; m < 3 && view_.rows[k].contact && !view_.rows[k].eliminated; ++m) {
+    for (std::size_t k = 0; shown(k) != nullptr; ++k) {
+        const sim::RaceRow& row = *shown(k);
+        for (std::uint8_t m = 0; m < 3 && row.contact && !row.eliminated; ++m) {
             const auto& sprite = art_->mode_buttons[k][m][0];
             const render::Point corner = mode_button_at(k, m, state_.places);
             if (sprite) {
@@ -490,8 +622,8 @@ std::vector<HeldButton> RacesScreen::held_buttons() const {
 // button they count while they are held: the original keeps the mode also when the button is let go beside them
 // (verified 2026-12-23, the mode is still set after the screen was left).
 bool RacesScreen::choose_spy_mode(render::Point at) {
-    for (std::size_t k = 0; spy_handler_ && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
-        sim::RaceRow& row = view_.rows[k];
+    for (std::size_t k = 0; spy_handler_ && shown(k) != nullptr; ++k) {
+        sim::RaceRow& row = *shown(k);
         if (!row.contact || row.eliminated) {
             continue;
         }
@@ -523,8 +655,8 @@ Transition RacesScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
         // The mood slider fields exist for the met, living empires.
         state_.hover = -1;
-        for (std::size_t k = 0; k < std::min(view_.rows.size(), kPanels.size()); ++k) {
-            const sim::RaceRow& row = view_.rows[k];
+        for (std::size_t k = 0; shown(k) != nullptr; ++k) {
+            const sim::RaceRow& row = *shown(k);
             if (row.contact && !row.eliminated &&
                 render::Rect{panel_place(k, state_.places).bar_x - 5, panel_place(k, state_.places).bar_y - 1, 16, 90}
                     .contains(event.pos)) {
@@ -544,6 +676,19 @@ Transition RacesScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    // The pages; a list with one page has nothing to turn.
+    if (event.type == InputEvent::Type::mouse_wheel) {
+        turn_page(event.wheel < 0);
+        return Transition::stay();
+    }
+    if (event.type == InputEvent::Type::key_down) {
+        if (event.key == Key::page_down || event.key == Key::right) {
+            turn_page(true);
+        } else if (event.key == Key::page_up || event.key == Key::left) {
+            turn_page(false);
+        }
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_up) {
         mode_held_ = false;
     } else if (event.type == InputEvent::Type::mouse_move && mode_held_) {
@@ -554,6 +699,12 @@ Transition RacesScreen::handle(const InputEvent& event) {
                 .contains(event.pos)) {
             OPENMOO2_LOG_DEBUG("ui", "races screen: closed by the return button");
             return Transition::pop();
+        }
+        for (std::size_t on = 0; races_pages(view_.rows.size()) > 1 && on < 2; ++on) {
+            if (races_page_button(on, state_.places).contains(event.pos)) {
+                turn_page(on == 1);
+                return Transition::stay();
+            }
         }
         mode_held_ = false;
         mode_held_ = choose_spy_mode(event.pos);
@@ -574,8 +725,8 @@ Transition RacesScreen::handle(const InputEvent& event) {
                                        : state_.mode == RacesMode::declare_war ? war_handler_
                                                                                : ignore_handler_;
         if (state_.mode != RacesMode::none) {
-            for (std::size_t k = 0; handler && k < std::min(view_.rows.size(), kPanels.size()); ++k) {
-                const sim::RaceRow& row = view_.rows[k];
+            for (std::size_t k = 0; handler && shown(k) != nullptr; ++k) {
+                const sim::RaceRow& row = *shown(k);
                 if (row.contact && !row.eliminated && races_portrait_rect(k, state_.places).contains(event.pos)) {
                     OPENMOO2_LOG_DEBUG("ui", "races screen: empire {} picked in mode {}", static_cast<int>(row.empire),
                                        static_cast<int>(state_.mode));
@@ -593,6 +744,7 @@ Transition RacesScreen::tick() {
     if (refresh_) {
         if (auto view = refresh_()) {
             view_ = std::move(*view);
+            state_.page = std::min(state_.page, races_pages(view_.rows.size()) - 1);
         }
     }
     return Transition::stay();

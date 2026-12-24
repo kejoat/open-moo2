@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the diplomacy screen ("race relations", the RACES button of the map) shows (docs/re/diplomacy-screen.md): one
-// panel per listed empire (the ones the viewer has met, then the eliminated ones; at most seven) with the facts of
+// panel per listed empire (the ones the viewer has met, then the eliminated ones; seven on a page) with the facts of
 // its treaties, its mood, the viewer's spies at it and the ignore mark, plus the viewer's own spy values. Plain
 // records with the original's field meanings; the save layer fills them. Read-only.
 #include <array>
@@ -15,13 +15,13 @@
 
 namespace openmoo2::sim {
 
-inline constexpr std::size_t kRacePanels = 7;  // the screen lists at most seven other empires
+inline constexpr std::size_t kRacePanels = 7;  // the screen shows seven other empires at once
 
 // One listed empire.
 struct RaceRow {
     std::uint8_t empire = 0;
     std::uint8_t race = 0;           // 0..13: the portrait is picture 32 + race
-    std::uint8_t colour = 0;         // 0..7: the empire's colour (the portrait frame)
+    std::uint8_t colour = 0;         // 0..12: the empire's colour (the portrait frame)
     bool eliminated = false;         // listed although gone: no treaty lines, a cross over the portrait
     bool contact = false;            // the viewer has met it now
     std::string leader{};            // the empire's leader name, printed under the portrait
@@ -42,7 +42,7 @@ struct RaceRow {
 struct RacesView {
     PlayerId viewer = 0;
     std::uint8_t viewer_race = 0;
-    std::vector<RaceRow> rows{};  // in empire order, at most kRacePanels
+    std::vector<RaceRow> rows{};  // in empire order; more than kRacePanels only in a game for more than 8
     std::int16_t spy_attack = 0;  // the viewer's spy values in percent (the bottom right line)
     std::int16_t spy_defence = 0;
     std::uint8_t difficulty = 0;
