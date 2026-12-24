@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q82",
+			"when": "later",
+			"issue": 759,
+			"title": "Minefield round a star system: give the real numbers in the help?",
+			"asked": "2026-12-24",
+			"about": "You asked which minefield is meant (point 6 of Q60). It is a building of a late field of research: one colony builds it, and it surrounds the whole star system with mines. When an enemy fleet comes to attack there, every ship may run into them before the battle begins; by the help of the game, the chance grows with its size, from about 20 % for the smallest ship to 100 % for the largest. One hardly notices it, because it only works while one is attacked, and nothing is shown but the damage. The point of the question: a ship that is hit takes 160 to 560 points in blows of 20, and its shield weakens every single blow. The help of the game says 100 to 500 points, the manual 150 to 550 and that shields do not help. So three sources say three things.",
+			"options": [
+				{ "key": "a", "name": "Leave the damage, and give the real numbers in our help", "means": "Nothing changes in play. In the Remake the help says what really happens." },
+				{ "key": "b", "name": "Change the damage to what the help says", "means": "100 to 500 points, less the shields. The minefield becomes a little weaker. A gameplay option of its own." },
+				{ "key": "c", "name": "Leave everything", "means": "The help stays wrong as in the original; the issue is deferred." }
+			],
+			"recommend": "a",
+			"why": "The damage itself works well, only the text is wrong."
+		},
+		{
 			"id": "Q81",
 			"when": "later",
 			"issue": 1015,
