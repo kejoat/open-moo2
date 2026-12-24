@@ -528,7 +528,8 @@ void LeadersScreen::show_page(std::size_t page) {
         state_.fleet_icon = view_.fleets.first_own_icon();
         state_.first_row = 0;
     } else {
-        state_.chosen = state_.star;
+        const auto star = static_cast<std::size_t>(state_.star);  // only looked at without an own colony (open_at_star)
+        state_.chosen = star < view_.has_colony.size() && view_.has_colony[star] ? state_.star : std::int16_t{-1};
         state_.first_pass = original_;
     }
 }
