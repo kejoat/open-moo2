@@ -411,8 +411,19 @@ private:
             g_.players.w8_of(a, dip::kWarFlag, b, 1);
             g_.players.w8_of(a, dip::kPending, b, 0xFF);
         }
+        constexpr int kFirstWar = 4;
         if (o.kind == CampaignOrderKind::set_treaty &&
             (o.treaty == TreatyKind::trade || o.treaty == TreatyKind::research)) {
+            // It stands beside a pact, but not beside a war, which ends as with every treaty.
+            if (g_.players.u8_of(o.who, dip::kTreaty, o.whom) >= kFirstWar) {
+                const std::string error = run_diplomacy_routine(g_, r_, [&](Diplomacy& diplomacy) {
+                    diplomacy.make_peace(o.who, o.whom);
+                    diplomacy.set_treaty(o.who, o.whom, 0);
+                });
+                if (!error.empty()) {
+                    return error;
+                }
+            }
             const bool research = o.treaty == TreatyKind::research;
             if (g_.players.u8_of(o.who, research ? dip::kResearch : dip::kTrade, o.whom) == 0) {
                 sign_agreement(g_, r_, o.who, o.whom, research);
@@ -420,7 +431,6 @@ private:
             return {};
         }
         return run_diplomacy_routine(g_, r_, [&](Diplomacy& diplomacy) {
-            constexpr int kFirstWar = 4;
             if (o.kind == CampaignOrderKind::declare_war) {
                 diplomacy.declare_war(o.who, o.whom);
                 return;

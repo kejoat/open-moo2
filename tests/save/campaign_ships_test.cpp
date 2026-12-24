@@ -498,3 +498,21 @@ TEST_CASE("campaign: given races and banners stand, the others are drawn around 
         CHECK(a.players[5].race == b.players[5].race);
     }
 }
+
+TEST_CASE("campaign ships: a trade or research treaty ends a war as every treaty does (#621)", "[save][campaign]") {
+    const sim::Mission m = map_with_ships();
+    for (const sim::TreatyKind kind : {sim::TreatyKind::trade, sim::TreatyKind::research}) {
+        auto game = new_game(77, 3);
+        sim::TurnState& s = *game;
+        sim::MissionState state = sim::start_mission(m, {});
+        const auto order = [&](const CampaignOrder& o) {
+            must(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()));
+        };
+        order({.kind = Order::declare_war, .who = 1, .whom = 0});
+        REQUIRE(s.players.u8_of(0, kTreaty, 1) >= 4);
+        order({.kind = Order::set_treaty, .who = 0, .whom = 1, .treaty = kind});
+        CHECK(s.players.u8_of(0, kTreaty, 1) < 4);
+        CHECK(s.players.u8_of(1, kTreaty, 0) < 4);
+        CHECK(s.players.u8_of(0, kind == sim::TreatyKind::trade ? kTrade : 0x637, 1) == 1);
+    }
+}
