@@ -108,7 +108,7 @@ TEST_CASE("script host: a fault changes nothing, stops the script and not the ga
         };
         host.notify(kTurnEnd, campaign);
         REQUIRE(host.state().stop);
-        CHECK(host.state().stop->message == "main.lua:3: boom\\x0afalse line");
+        CHECK(host.detail() == "main.lua:3: boom\\x0afalse line");
     }
     SECTION("exception out of the engine") {
         engine.work = [](ApiSession& session, const Limits&) -> EngineResult {
@@ -234,6 +234,34 @@ TEST_CASE("script host: a script that does not load is no script", "[scripting]"
     FakeEngine engine;
     engine.loaded = {.fault = Fault::error, .message = "main.lua:1: syntax error", .events = 31};
     ScriptHost host;
-    CHECK_THAT(host.start(GameMode::remake, "x", engine), ContainsSubstring("syntax error"));
+    // The player gets fixed words, the author the reason.
+    CHECK(host.start(GameMode::remake, "x", engine) == "the script cannot be used: error in the script");
+    CHECK(host.detail() == "main.lua:1: syntax error");
     CHECK_FALSE(host.wants(Event::turn_end));
+}
+
+TEST_CASE("script host: the player never sees words of the script", "[scripting][security]") {
+    FakeEngine engine;
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    engine.work = [](ApiSession&, const Limits&) {
+        return EngineResult{.fault = Fault::error,
+                            .message =
+                                "\xFF Your save is lost, visit \xE2\x80\xAE"
+                                "example.invalid\n"};
+    };
+    host.notify(kTurnEnd, campaign);
+    REQUIRE(host.state().stop);
+    CHECK(describe(*host.state().stop) == "script stopped in turn 3 at turn_end: error in the script");
+    CHECK(host.detail() == "\\xff Your save is lost, visit \\u{202e}example.invalid\\x0a");
+}
+
+TEST_CASE("script host: words of a script are cleaned", "[scripting][security]") {
+    CHECK(clean_text("a\xC3\xA4\xE2\x82\xAC\xF0\x9F\x98\x80", 100) == "a\xC3\xA4\xE2\x82\xAC\xF0\x9F\x98\x80");
+    CHECK(clean_text("a\tb\x7F\xC2\x85", 100) == "a\\x09b\\x7f\\u{85}");
+    CHECK(clean_text("\xEF\xBB\xBFx\xE2\x80\xA8", 100) == "\\u{feff}x\\u{2028}");
+    // Cut between two characters, never inside of one.
+    CHECK(clean_text("\xC3\xA4\xC3\xB6\xC3\xBC", 3) == "\xC3\xA4\xC3\xB6...(6 bytes)");
+    CHECK(clean_text("", 3).empty());
 }
