@@ -308,7 +308,8 @@ bool invader_turn(TurnState& ts, const InvaderRules& r, const InvaderPlace& plac
 
 // The design of an invader ship: fixed weapons per size, fixed systems and one device by difficulty.
 std::array<std::uint8_t, 0x63> invader_design(const EmpireLayout& layout, int size, int difficulty,
-                                              const std::string& name, const DesignRules* design) {
+                                              const std::string& name, const DesignRules* design,
+                                              bool bombs_all_round) {
     struct Weapon {
         std::uint8_t id = 0;
         std::uint8_t count = 0;
@@ -343,6 +344,7 @@ std::array<std::uint8_t, 0x63> invader_design(const EmpireLayout& layout, int si
         {0, 9, 0x15, 0x26, 0x26},
         {9, 0x15, 0x26, 0x26, 0x26},
     }};
+    constexpr int kBombs = 0x18;
     constexpr int kDrive = 5, kFullHullSpeed = 13;  // design.drive: column of the speed of hull class 0
     std::array<std::uint8_t, 0x63> d{};
     if (size < 0 || size >= kInvaderDesigns) {
@@ -371,7 +373,7 @@ std::array<std::uint8_t, 0x63> invader_design(const EmpireLayout& layout, int si
         d[at] = w.id;
         d[at + 2] = w.count;
         d[at + 3] = w.count;
-        d[at + 4] = w.arc;
+        d[at + 4] = bombs_all_round && w.id == kBombs ? 0xF : w.arc;
         d[at + 5] = w.mods;
         d[at + 7] = w.ammo;
         at += 8;

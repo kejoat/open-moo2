@@ -62,6 +62,9 @@ struct TurnSmallRules {
     // fix.economy.job_memory: the colony calculation does not remember the job values per race of the last colony it
     // calculated (original-bugs Q12); every calculation starts from the current values.
     bool fix_job_memory = false;
+    // fix.invaders.bomb_arc: the bombs of the invaders' two largest ships fall in every direction, as those of the
+    // others.
+    bool fix_invader_bomb_arc = false;
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<TurnSmallRules, std::string> from_rule_file(const RuleFile& file);

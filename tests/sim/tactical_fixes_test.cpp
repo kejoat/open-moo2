@@ -486,3 +486,22 @@ TEST_CASE("battle repairs: missiles look at a target that jumped (#735)", "[tact
         CHECK(stack_facing_shown(t.file.state, 0) == (id.empty() ? 8 : 14));
     }
 }
+
+TEST_CASE("battle repairs: the invaders' bombs fall in every direction (#740)", "[tactical]") {
+    TurnRules rules;
+    CHECK_FALSE(rules.small.fix_invader_bomb_arc);
+    apply_rule_fixes(rules, std::vector<std::string>{"fix.invaders.bomb_arc"});
+    CHECK(rules.small.fix_invader_bomb_arc);
+    const EmpireLayout& layout = layout_of(RecordTable(kPlayerRecordSize, 8));
+    for (int size = 0; size < 5; ++size) {
+        CAPTURE(size);
+        const auto before = invader_design(layout, size, 2, "X", nullptr);
+        const auto after = invader_design(layout, size, 2, "X", nullptr, true);
+        for (std::size_t at = 0; at < before.size(); ++at) {
+            CAPTURE(at);
+            const bool arc = at >= 0x1C && at < 0x5C && (at - 0x1C) % 8 == 4 && before[at - 4] == 0x18;
+            CHECK(after[at] == (arc ? 0xF : before[at]));
+            CHECK((before[at] == 1 || !arc || size < 3));  // 1.31: only straight ahead for the two largest
+        }
+    }
+}
