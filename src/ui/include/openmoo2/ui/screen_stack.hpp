@@ -3,11 +3,13 @@
 #pragma once
 // The open screens, bottom to top (docs/design/ui-screens.md): input and ticks go to the top screen, drawing starts at
 // the highest opaque screen and goes up, transitions are applied after the handler returns. The app owns one stack.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
@@ -31,6 +33,10 @@ public:
 
     [[nodiscard]] bool empty() const noexcept { return screens_.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return screens_.size(); }
+    // Whether a screen of this name is open, on top or below others.
+    [[nodiscard]] bool has(std::string_view name) const noexcept {
+        return std::ranges::any_of(screens_, [&](const auto& screen) { return screen->name() == name; });
+    }
     [[nodiscard]] Screen* top() noexcept { return screens_.empty() ? nullptr : screens_.back().get(); }
     // True after a screen asked to quit, or when the last screen closed.
     [[nodiscard]] bool finished() const noexcept { return quit_ || screens_.empty(); }

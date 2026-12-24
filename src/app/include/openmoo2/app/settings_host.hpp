@@ -42,9 +42,6 @@ struct SettingsHost {
     ProgramSwitch vsync{};
     ProgramSwitch original_pointer{};
     ui::SettingsScreen::ActionHandler other{};  // "import", "replay"
-    // Alive while a page is open. One at a time: a second one over a page of the first would lose its changes, for each
-    // writes all its values (#664).
-    mutable std::weak_ptr<void> shown{};
 };
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.

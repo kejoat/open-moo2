@@ -231,7 +231,7 @@ std::vector<SettingRow> make_rows() {
     rows.push_back(volume_row("music_volume", {"Music", "Musik"},
         {"How loud the music is. No segment lit = no music.",
          "Lautstärke der Musik. Kein Feld leuchtet = keine Musik."}, &ComfortSettings::music_volume));
-    rows.push_back(volume_row("effects_volume", {"Sound effects and films", "Effekte und Filme"},
+    rows.push_back(volume_row("effects_volume", {"Effects and films", "Effekte und Filme"},
         {"How loud clicks, weapons, other effects and the films are.",
          "Lautstärke von Klicks, Waffen, anderen Effekten und den Filmen."}, &ComfortSettings::effects_volume));
 
