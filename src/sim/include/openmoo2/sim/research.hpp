@@ -74,8 +74,9 @@ public:
     // Turns shown for the current target: -1 never, 0 already done; nullopt when the original would not terminate
     // within `limit` steps.
     [[nodiscard]] std::optional<int> turns_until(int player, std::int64_t limit = 1'000'000) const;
-    // The same estimate for any cost: `acc` points collected, `rp` a turn; -1 = never.
-    [[nodiscard]] static std::optional<int> expected_turns(std::int64_t acc, int cost, int rp,
+    // The same estimate for any cost: `acc` points collected, `rp` a turn; -1 = never. `exact` =
+    // fix.ui.research_turns: the original counts the turn that passes the cost, but not its chance.
+    [[nodiscard]] static std::optional<int> expected_turns(std::int64_t acc, int cost, int rp, bool exact = false,
                                                            std::int64_t limit = 1'000'000) noexcept;
     // Statistic stored at player +0x224: cost of the known techs.
     [[nodiscard]] int known_cost(int player) const;

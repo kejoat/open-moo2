@@ -5132,6 +5132,63 @@
 			]
 		},
 		{
+			"id": "fix.ui.research_turns",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Right number of turns until a breakthrough",
+				"de": "Richtige Rundenzahl bis zum Durchbruch"
+			},
+			"sees": {
+				"en": "The map says 100 % and about 2 turns, but the research is finished in the next turn.",
+				"de": "Die Karte sagt 100 % und etwa 2 Runden, aber die Forschung ist in der nächsten Runde fertig."
+			},
+			"when": {
+				"en": "As long as the points collected are not above the cost of the field.",
+				"de": "Solange die gesammelten Punkte die Kosten des Gebiets nicht übersteigen."
+			},
+			"right": {
+				"en": "100 % means the next turn.",
+				"de": "100 % heißt: in der nächsten Runde."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts the turn that passes the cost once.",
+				"de": "Zählt die Runde, in der die Kosten überschritten werden, nur einmal."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R125"
+			},
+			"issue": 780,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 780
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 780,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.pending_lost_on_load",
 			"state": "open",
 			"group": "other",

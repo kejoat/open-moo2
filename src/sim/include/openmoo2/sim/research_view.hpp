@@ -84,9 +84,10 @@ struct ResearchBoxView {
     const ResearchState& state, int player, const ResearchRules& rules, std::int32_t column, int target);
 
 // The expected turns of every project of the box at the player's present research, by the estimate the original shows
-// for the running one; nullopt = an empty slot, or no research.
+// for the running one (`exact`: fix.ui.research_turns); nullopt = an empty slot, or no research.
 [[nodiscard]] std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
-                                                                              const ResearchBoxView& view);
+                                                                              const ResearchBoxView& view,
+                                                                              bool exact = false);
 
 // True when the original asks the human for a research choice at the start of a turn: no research target, or the target
 // field is already finished (docs/re/research.md 4.1, observed 2026-12-17: the question comes right after the first

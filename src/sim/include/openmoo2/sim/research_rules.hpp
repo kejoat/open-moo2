@@ -42,6 +42,8 @@ struct ResearchRules {
     bool fix_first_turn_points = false;
     // fix.ui.repeat_cost_shown: a repeatable field shows the cost it really has (#779).
     bool fix_repeat_cost_shown = false;
+    // fix.ui.research_turns: the estimate counts the turn that passes the cost once (#780).
+    bool fix_turns_shown = false;
     std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion
     // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};

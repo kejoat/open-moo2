@@ -100,7 +100,7 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
 
 // Turns each slot would take at the empire's research points; nothing where that cannot be told.
 std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
-                                                                const ResearchBoxView& view) {
+                                                                const ResearchBoxView& view, bool exact) {
     constexpr int kOffPoints = 0xAC;
     std::array<std::optional<int>, kResearchColumns> out{};
     if (player < 0 || player >= state.num_players) {
@@ -109,7 +109,8 @@ std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchSt
     const auto collected = static_cast<std::int32_t>(state.players.u32(player, kOffAccumulated));
     for (std::size_t i = 0; i < out.size(); ++i) {
         if (view.slots[i].present) {
-            out[i] = Research::expected_turns(collected, view.slots[i].cost, state.players.i16(player, kOffPoints));
+            out[i] =
+                Research::expected_turns(collected, view.slots[i].cost, state.players.i16(player, kOffPoints), exact);
             if (out[i] && *out[i] < 0) {
                 out[i].reset();
             }

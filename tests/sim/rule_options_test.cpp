@@ -57,6 +57,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.race_selection_custom_button",
                                                      "fix.ui.redraw_bounds_checks",
                                                      "fix.ui.repeat_cost_shown",
+                                                     "fix.ui.research_turns",
                                                      "fix.ui.score_icons"};
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
@@ -108,6 +109,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.race_selection_custom_button",
                                                      "fix.ui.redraw_bounds_checks",
                                                      "fix.ui.repeat_cost_shown",
+                                                     "fix.ui.research_turns",
                                                      "fix.ui.score_icons"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3).
     std::vector<std::string> remake_recommended = implemented_fixes;
