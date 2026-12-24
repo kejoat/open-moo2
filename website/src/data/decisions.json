@@ -28,23 +28,10 @@
 			],
 			"recommend": "a",
 			"why": "It is what a player expects who gives both, and our game is checked against 1.31 only. A first try by hand worked."
-		},
-		{
-			"id": "Q38",
-			"when": "now",
-			"issue": 532,
-			"title": "May the tutorial game add the enemy guard ship shortly before the battle?",
-			"asked": "2026-12-24",
-			"about": "The tutorial ends with a guided battle. A guard ship placed at the start of the game flew away before the player came, in a trial, and then there is no battle at all. If the game adds one weak ship on the last turn of the flight, it stays and fights.",
-			"options": [
-				{ "key": "a", "name": "Add it on the last turn", "means": "The battle always happens. The tutorial game changes the running game once, and only this practice game." },
-				{ "key": "b", "name": "Prepare only the start", "means": "Nothing is changed later, but the tutorial may end without a battle." }
-			],
-			"recommend": "a",
-			"why": "Without the ship there is no battle to show."
 		}
 	],
 	"solved": [
+		{ "id": "S81", "issue": 532, "date": "2026-12-24", "title": "The tutorial becomes a small campaign with its own script", "decision": "The tutorial is built as a small campaign. Its script keeps the enemy ship where it is, so that it cannot fly away or flee; a second weak ship may be added. The player's own ship beats both easily in one turn. The main menu gets a button Campaign above New Game.", "effect": "The guided battle always happens. The base for campaigns and scripts is built now, so the tutorial comes later; its editor and the big story stay behind." },
 		{ "id": "S80", "issue": 532, "date": "2026-12-24", "title": "Tutorial: SKIP STEP does the step for the player", "decision": "Who skips a step of the tutorial sees the guide do it, and goes on with the next one.", "effect": "Skipping never leads to a dead end: every later step finds what it needs." },
 		{ "id": "S79", "issue": 539, "date": "2026-12-24", "title": "Options screen: six buttons and Cancel, Mods moves to the main menu", "decision": "The options screen has six buttons (Graphics, Sound, Gameplay, Controls, Interface, Accessibility) and Cancel at the bottom, as in the original's screen for several players. Mods is no button there; it becomes a button of its own in the list of the main menu. The empty space below the buttons is as small as the one above them.", "effect": "One clear way back and no large empty area. For the options screen this replaces S75; the button Mods in the main menu and in the game menu is dimmed until there are mods. New test pictures come before it is built." },
 		{ "id": "S78", "issue": 532, "date": "2026-12-24", "title": "The tutorial game ends with the tutorial: no saving, no score, no playing on", "decision": "When the last step is done, a message says that the tutorial ends here, and the game goes back to the main menu. The tutorial game cannot be saved, gives no score and cannot be continued as an ordinary game. This completes S77.", "effect": "The tutorial never touches a saved game or the hall of fame. Who leaves it early starts it from the beginning the next time." },
