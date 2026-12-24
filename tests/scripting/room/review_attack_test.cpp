@@ -236,6 +236,69 @@ TEST_CASE("script room review: a turn can have any number of instructions left",
     }
 }
 
+// #947: a script that was over could go on: every refused request of memory looked through all of it, and thousands of
+// variables were still closed.
+TEST_CASE("script room review: a script that is over costs nothing more", "[scripting][room][review]") {
+    // 190 variables in each of 90 calls are closed after the memory is full, by a function that needs memory.
+    std::string variables;
+    for (int i = 0; i < 190; ++i) {
+        variables += "local a <close> = c ";
+    }
+    const std::string closing = R"lua(
+        local pcall, sub, big = pcall, string.sub, ('x'):rep(60000)
+        local c = setmetatable({}, {__close = string.upper})
+        local t = table.create(150000) for i = 1, 150000 do t[i] = {} end
+        local keep, k = table.create(300), 0
+        local function long(s) k = k + 1 keep[k] = sub(big, 1, s) end
+        local function short() k = k + 1 keep[k] = 'q' .. k end
+        local function full()
+            while pcall(long, 59999) do end
+            local s = 60000
+            while s > 45 do if not pcall(long, s) then s = s // 2 end end
+            while pcall(short) do end
+        end
+        local function deep(d) )lua" +
+                                variables +
+                                R"lua( if d > 0 then deep(d - 1) else full() error('x') end end
+        deep(90))lua";
+    // The same without variables: many texts that are too long.
+    const std::string refused = R"lua(
+        local pcall, big = pcall, ('x'):rep(60000)
+        local t = table.create(150000) for i = 1, 150000 do t[i] = {} end
+        while true do pcall(function() return big .. big end) end)lua";
+    // Errors of variables that are closed, without full memory.
+    const std::string errors = R"lua(
+        local c = setmetatable({}, {__close = error})
+        local function deep(d) )lua" +
+                               variables +
+                               R"lua( if d > 0 then deep(d - 1) else error('x') end end
+        deep(90))lua";
+    for (const std::string& script : {closing, refused, errors}) {
+        Room room(Limits{});
+        const EngineResult result = room.run("main.lua", script);
+        INFO(result.message << ", " << result.instructions << " instructions");
+        CHECK(result.fault != Fault::none);
+        CHECK(room.full_collections() < 6);
+    }
+}
+
+// Nothing of the script runs after its end, also not what it wanted to run at the end (this one held before, too).
+TEST_CASE("script room review: variables are not closed after the end", "[scripting][room][review]") {
+    std::vector<std::string> lines;
+    const auto ended = [&lines](const std::string& last) {
+        lines.clear();
+        Room room(Limits{}, [&lines](std::string_view line) { lines.emplace_back(line); });
+        return room.run("main.lua",
+                        "local c <close> = setmetatable({}, {__close = function() print('closed') end}) " + last);
+    };
+    CHECK(ended("error('x')").fault == Fault::error);
+    CHECK(lines == std::vector<std::string>{"closed"});  // an ordinary error closes it
+    CHECK(ended("while true do end").fault == Fault::instructions);
+    CHECK(lines.empty());
+    CHECK(ended("local s = 'x' while true do s = s .. s end").fault == Fault::memory);
+    CHECK(lines.empty());
+}
+
 // #712: with LeakSanitizer (the Linux run) every room that is not closed is an error.
 TEST_CASE("script room review: a room that cannot be made leaves nothing behind", "[scripting][room][review]") {
     int refused = 0;
