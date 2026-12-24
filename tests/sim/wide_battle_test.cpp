@@ -139,15 +139,15 @@ TEST_CASE("13 empires: the ships of empire 11 stay its own when one of them is d
     const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
     REQUIRE(file.has_value());
     // `taker`: the side the ships fight for, all of them once its own. The first of them blows itself up.
-    const auto left_of = [&file](int taker) {
+    const auto owner_after_loss = [&file](int taker) {
         TacticalState s = file->state;
         CombatState& c = s.combat;
         c.players = RecordTable(wide::kPlayer, wide::kSlots);
         c.attacker_player = taker;
-        c.defender_player = 2;
-        REQUIRE(c.count > 4);
+        c.defender_player = 3;
+        REQUIRE(c.count == 4);
         for (int i = 1; i < c.count; ++i) {
-            const int owner = i <= 3 ? taker : 2;
+            const int owner = i <= 2 ? taker : 3;
             c.ships.w8(i, sf::owner, owner);
             c.ships.w8(i, sf::original_owner, owner);
             c.ships.w8(i, sf::removed, 0);
@@ -156,13 +156,9 @@ TEST_CASE("13 empires: the ships of empire 11 stay its own when one of them is d
         s.effects = 0;
         TacticalBattle b(s, rules().combat, rules().tactical, file->pictures);
         b.combat().hooks.destroy_ship(1, 1);
-        int own = 0;
-        for (int i = 2; i <= 3; ++i) {
-            own += c.ships.u8(i, sf::owner) == taker ? 1 : 0;
-        }
-        return own;
+        return c.ships.u8(2, sf::owner);  // whose the other one is now
     };
-    CHECK(left_of(11) == 2);
-    CHECK(left_of(5) == 2);
-    CHECK(left_of(kLayout13.code(SpecialOwner::monster_2)) == 0);  // what the monster has taken goes back
+    CHECK(owner_after_loss(11) == 11);
+    CHECK(owner_after_loss(5) == 5);
+    CHECK(owner_after_loss(kLayout13.code(SpecialOwner::monster_2)) == 3);  // what the monster has taken goes back
 }
