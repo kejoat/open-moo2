@@ -249,9 +249,9 @@ Per employed leader (employer +0x3A = the empire, state +0x39 below 3, not on a 
 
 Turn step 31 runs, for every living empire (highest first), **before** the income is added: the deficit sale (0xEE0B0),
 then treasury += net income, the empire sums again (0xE2710), the research check and the known-tech cost. Every empire
-runs it, the human one too. *Static* (read from the code 2026-12-17, #192 part 4); *verified* by the AI lockstep of the
-no-contact run (the nine turns with a computer empire in deficit, ships scrapped and buildings sold, are byte-equal with
-the port).
+runs it, the human one too. *Verified (oracle)* 2026-12-24 (#920): 74 whole turns of empires with many ships and little money, every
+difficulty and government; 1,141 ships scrapped (134 of the human) and 374 buildings sold (64 of the human), every table and draw equal in our program. Before: the
+lockstep of the no-contact run (nine turns with a computer empire in deficit).
 
 1. **Research fallback** (player +0x59D set, before the deficit test): every colony of the empire (owner only, any
    +0x06) loses the buildings 35, 19, 30 and 6 (in this order) for half their cost (+ the difficulty level for a
@@ -418,8 +418,9 @@ planner also buys items, which sets the carry before the step, and changes jobs)
 ## Quirks found
 
 - The research breakdown of the colony screen counts the special 10/11 bonus twice in its text; the turn pass does
-  not. Only the text path is affected (static). The food breakdown is right: it works +0xE7 out again and then adds the
-  replicated food (+0x114) once (static, corrected 2026-12-19). The box that shows both is not ported yet.
+  not (*verified (oracle)* 2026-12-24, #651: whole turns give no extra research). The Remake shows the right number
+  (`fix.popup.colony_numbers`). The food breakdown is right: it works +0xE7 out again and then adds the
+  replicated food (+0x114) once (read, corrected 2026-12-19).
 - Three per-race caches (food, industry, research base values) are keyed by colony and empire only; a recalculation of
   the same colony right after a change, without another colony in between, reuses stale per-pop values
   (it happens in some turns: "Job memory" above).
@@ -435,8 +436,10 @@ planner also buys items, which sets the carry before the step, and changes jobs)
 - **1.40b23**: the colony module is byte-identical to 1.31 except one switch hook in the growth code (0xe1b98,
   `/nohousing`, only with that switch; `exediff.py`), and the building table values are equal. The difference is the
   turn order: 1.40b23 adds the income computed at the start of the turn ([`fixes-140b23.md`](fixes-140b23.md) item 12).
-- 1.31 DE and FR: the same routines are in their debug symbols (addresses shifted); not compared byte by byte; the
-  other language builds were not checked.
+- **Other languages of 1.31** (compared 2026-12-24, #920): the French, Italian and Spanish programs are the English one but for 2 or 3 bytes. The
+  German one was compiled again: all 5,542 routines are there under the same names, 5,395 of them have the same instructions once addresses are
+  replaced by what they point to, **every routine of the colony, research, spy, event and turn modules among them**; the other 147 (mostly drawing, libraries,
+  some of battles and designs) use other registers, no other rule was found in them.
 - The community 1.50 line changes economy rules; not checked here.
 
 ## Labels

@@ -13,7 +13,8 @@ After the turn routine the galaxy map's refresh runs a **probe** per human empir
 bit in the mask `reports_done` (save 0x31FC8) is set, and tries these checks in a fixed order. The first one that shows something
 ends the pass; the map refreshes and the probe starts again from the top. When no check has anything, the bit is set. The order of
 checks 4, 8 (with a find), 11 (two empires) and 13 was recorded in the running original in one turn (*verified* 2026-12-19, 1.31
-English, crafted save); the others are *static*.
+English, crafted save); the whole order is *verified (oracle)* 2026-12-24 (#920: the probe asks the 14 checks in this order and stops at the first that has something; only when
+all 14 have nothing the bit is set).
 
 | # | Check (routine) | What it shows | Original | Remake |
 |---|---|---|---|---|
@@ -25,7 +26,7 @@ English, crafted save); the others are *static*.
 | 6 | leader offer (0xFE251, +0x5A1) | the hire popup ([`leaders-screen.md`](leaders-screen.md) "Hire popup") | verified | yes (#247) |
 | 7 | colonise questions (0xFDB01) | [`colonise-question.md`](colonise-question.md) | verified | yes |
 | 8 | arrival report (0xFD95A), last star first | the star popup of an arrival and the box of what was found there ([`colonise-question.md`](colonise-question.md) "The star report") | verified | yes (#257) |
-| 9 | new level of a leader (0x949A7, leader +0x38) | the popup of [section 8](#8-leader-spy-and-conquered-people-notices-269): portrait, skills, full name and one sentence; the same popup tells of a leader found at a star | level verified, found at a star *hypothesis* | yes (#269) |
+| 9 | new level of a leader (0x949A7, leader +0x38) | the popup of [section 8](#8-leader-spy-and-conquered-people-notices-269): portrait, skills, full name and one sentence; the same popup tells of a leader found at a star | verified | yes (#269) |
 | 10 | spy report queue (0xFE359) | the spy results of [`espionage.md`](espionage.md) (50 x 19 byte records at save 0x31C12): own theft = the laboratory scene, the others a notice box (section 8) | verified | yes (#269) |
 | 11 | messages of other empires (0xFE408), lowest empire first | the audience scene with a statement or a request ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements", "An empire asks") | verified | yes (#257, #270) |
 | 12 | **turn summary** (0xFE0EA) | the message list of section 4 when a record qualifies | verified | yes (#225) |
@@ -59,7 +60,7 @@ when its screen is closed does not open a second time in a row.
 Proof: two games of 26 turns in all, played in the original with a save after every turn (6 statements, 3 finished fields, 2 rejected leader offers, a turn
 summary in every turn of the second game). The remake ends each turn from the save before it and gives the orders of the windows: the
 seed, the date and every player, colony, planet, star, ship and leader record are equal to the original's save (`tests/app/turn_draws_data_test.cpp`,
-`OPENMOO2_TURN_DRAW_CASES`). Windows 7, 8, 13 were not recorded with their draws (*hypothesis*: none).
+`OPENMOO2_TURN_DRAW_CASES`). Windows 7, 8 and 13 were recorded later (table: none).
 
 **Before the first window** the original refreshes the owner marks of the stars (star +0x14) once more when the map comes back after the turn
 (0x8B7A5, and again when a game is loaded): step 41 may have changed whom the player has met, and a star shows only the colonies of empires
@@ -213,7 +214,7 @@ byte 1 priority (always 0 in practice; a full queue gives up its lowest priority
 (2 .. 9; the rest is 0). The text of a record is built by 0xEEC98 from the **R strings** (`RSTRING?`, packed block): the message formats
 are R strings 70 .. 149 in a fixed order (own names: `rmsg_N`, N = the R string number).
 
-**When the list opens by itself** (0xFE0EA, static): when a record qualifies: kinds 4, 5 and 7 always; kind 0 with subtype 4
+**When the list opens by itself** (0xFE0EA; *verified (oracle)* 2026-12-24, #920: 6,000 random records, the main switch, the second switch and the current player varied): when a record qualifies: kinds 4, 5 and 7 always; kind 0 with subtype 4
 (shortage) and 9 (rising) always, the other subtypes only while the switch at settings +0xC (0x191BE8) is 0, subtypes 6 .. 8 never;
 kinds 8 and 16 never; kind 9 when the first word is not -1 and the victim byte is set; kind 17 when the first empire differs from the
 viewer and the switch is 0; the others while the switch is 0. The shown mask (save 0x3283E, one bit per empire) is set when the list
@@ -234,7 +235,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | 0 / 6, 7, 8 | 102, 103, 104 | plague, boom, comet continue | event messages (step 48, 0xEF827), to the colony's owner | +2 planet |
 | **0 / 9** | **105 .. 110** | **rising**: own rebels liberated the colony (losses in the fight) or died; a foreign rebel force liberated one of your colonies; you suppressed rebels | ground pass (step 38, 0xED260), once for the colony's owner and once for the rebel empire | +2 planet, +4 rebel empire, +5 rebels, +6 their losses |
 | 0 / 10, 11 | 111, 112 | an android build found no room / replaced a pop | colony step | +2 planet, +4 race of the replaced pop |
-| 1, 2, 5, 12, 13 | 71, 72, 74, 120, 121 | alliance, war, ship lost out of supply range, two more | **no routine of 1.31 sends them** (static: all calls of both add routines) | |
+| 1, 2, 5, 12, 13 | 71, 72, 74, 120, 121 | alliance, war, ship lost out of supply range, two more | **no routine of 1.31 sends them** (*read*: all calls of both add routines; none among the 2,952 recorded records) | |
 | 4 | 73 | treasury below 50 BC with a negative income | player economy (step 31) | +2 treasury, +4 income |
 | 6 | 75, 76 | ship scrapped for money at a star / in flight | money recovery of the colony step | +2 star, +4 BC, +6 ship |
 | 7 | 79 (80) | colony or outpost (R 77 / 78) lost, cause word (R 146 .. 149), the leader died too | colony destruction (0xDCDAC), all steps that destroy colonies | +2 planet, +4 cause, +6 leader or -1, +8 outpost |
@@ -244,7 +245,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | 14 | 122, 123, reason 139 .. 141, 142 | ships (and leaders) lost in a retreat | ship movement | +2 star, +3 reason, +4 ships, +6 leaders |
 | 15 | 126, 127 (124, 125) | a spy was caught: the leader's part only for his own empire; whether someone else was framed | espionage | +2, +3 empires, +4 leader, +5 the empire told in full |
 | 16 | 128 | an anomaly still rages at a star | event messages, all empires | +2 star |
-| 17 | 129 .. 133 | a treaty between two empires changed since the last turn | diplomacy turn start (0x1FEF5), to everyone who knows one of the two, but only when the current player does (*static*) | +2 text 0 .. 3, +3, +4 empires |
+| 17 | 129 .. 133 | a treaty between two empires changed since the last turn | diplomacy turn start (0x1FEF5), to everyone who knows one of the two, but only when the current player does (*verified (oracle)* 2026-12-24: a war of 2 and 3, empire 4 knows 2; with a current player who knows neither nobody is told, else 4, 3, 2 and the current player) | +2 text 0 .. 3, +3, +4 empires |
 | 18, 19 | 134, 135 | a monster was born / has left | monster step, all empires | +2 star |
 | 20 | 136 | technologies found in ancient artifacts | first small step | +2 star, +3, +4 technologies |
 | 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April | event messages, all empires | |
@@ -370,7 +371,7 @@ after the popup (0xC8209). The popup has three modes (word 0x17B1C8): 0 new leve
 star for whom there is no room (E 0x249). All three show the same box, `MAINPUPS.LBX` entry 0x33 (309 x 223, the hire popup without the button row), centred on the
 screen: the portrait at (13, 55), the skill lines of the hire popup (their values 6 pixels further right, as after a turn), the full name in the top row and the
 sentence in the lower one with the leader's rank name. A click or a key closes it. *Verified*: mode 0 for a colony leader and for a ship officer. Modes 1 and 2
-were *hypothesis* (same routine; mode 1 *verified* 2026-12-20 in a crafted save: the popup stands over the arrival report of the star; the remake shows the popup over the arrival report of the star where the leader waited, where it used to show a notice box).
+are described below (*verified* 2026-12-20; the popup stands over the arrival report of the star).
 
 **Check 10, the spy reports** (0xFE359, list at save 0x31C10, [`formats/save.md`](formats/save.md)). Every record is told twice by the turn (once for each side
 of a deed, 0xFD846). A record is shown to the empire in its +1 (s16) once and marked with 0xFFFF; the list is emptied at the start of the next turn. Fields:
@@ -400,7 +401,7 @@ loop treats the leftover click as its own). That is why the original "showed no 
 save, #269 point 2) and why the leader box of a find at the first star never stayed: in both cases a window had flashed up and shut. With a plain arrival report
 ahead (a second star with an arrival mark, as in the cases) the box stays. So there is **no rule** that hides a spy record: the remake's box for it is right.
 
-**Not captured (*hypothesis*):** the order of the three checks among themselves and with the messages (taken from the probe's code: 8, 9, 10, 11); the second
+**Not captured (*hypothesis*):** the second
 picture of a stolen technology's scene (its animation clock continues from the first scene).
 
 ## 9. The results box after a bombing of a human's colony (#278)
@@ -421,7 +422,8 @@ general message popup (`TEXTBOX.LBX` frame with CLOSE; the heading is E string 4
   the code but its test cannot be true (the loop stops at 15 lines), so it never shows. (In Italian the original has own strings; the remake uses the player's E 55.)
 - **Names:** the planet as everywhere (star name and numeral), the attacker the race of an empire or, for monsters, the player's own
   word (E 324 for the amoeba, translated in German data): unlike the combat report the box does **not** use English words in German data (*verified*).
-  The words of the invaders (side 8) and the guardian (9) are *hypothesis* (E 658 / 659 as the report would print them in the player's language).
+  The invaders (side 8) and the guardian (9) have E 658 and 659, the monsters 10 .. 14 E 173, 246, 272, 281 and 324, all in the player's language (0x784A0 with the name
+  table the program fills at its start; the places in the table *verified (oracle)* 2026-12-24, #920, their text numbers *read*).
 - **Look:** the notice frame like the combat report's (box height = 15 pixels a line - 1 + 85, centred), heading in font 5 centred (origin 11 below the box top,
   true black outline after a film), lines in font 3 from 42 below the top. The interior's three-row pattern follows the **screen row** (y mod 3), not
   the box's top: with 3 and 5 lines both rules agree, with 4 lines (box top 168) only the screen row matches the original.

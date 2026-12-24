@@ -167,8 +167,8 @@ kind 1 planet type 7 -> 8 with the food byte +1, kind 6 +777 BC and kind 15 -30 
 the income of the richer planet), kind 3 amount 74 (inside 51 .. 100) with the stock reduced and the research target copied
 into `a`; all six slots in state 5 afterwards. Running kinds 9, 17 and 25 (timers 6, 3, 4): timer + 1 each, state 2 (the
 1-in-20 end roll did not hit). An announced event opens the news screen after TURN, so the harness needs a click to go on
-(a local wrapper does it). A run with a made-up old stardate and last-event stardate (to force a creation) ended the turn,
-but the after-save could not be taken; creation is covered by the oracle check only.
+(a local wrapper does it). The creation itself was seen live on 2026-12-13 (forced turns at stardate 35300 to 35316 started the kinds 0, 2, 8, 11 and
+12, [`rule-tables.md`](rule-tables.md) 2.1f) and in the recorded turn of an event save.
 
 ## C++ port (issue #129)
 
