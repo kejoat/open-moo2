@@ -1149,7 +1149,8 @@ void Events::effect_of(int k) {
         done();
     } else if (k >= 19 && k <= 23) {
         if (st(k) == ev_new_news) {
-            push(EventEffectKind::spawn_monster, {10 + k - 19, target, 1});
+            const int kind = layout_of(w_.players).code(SpecialOwner::monster_1) + k - 19;  // its owner code
+            push(EventEffectKind::spawn_monster, {kind, target, 1});
         } else {
             if (timer(k) > r_.end_after) {
                 done();
