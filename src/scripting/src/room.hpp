@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The closed room: one Lua state with the allowed library, counted instructions and counted memory (adapted from
+// OpenA4's sandbox). A room lives for one event and then goes away with everything in it. The first fault ends it.
+// Internal to this layer: nobody outside sees Lua.
+#include <lua.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+
+#include "openmoo2/scripting/script_host.hpp"
+
+namespace openmoo2::scripting {
+
+// Instructions between two looks at the count; limits are kept to this step.
+inline constexpr int kHookInterval = 1000;
+// Bytes that cost one instruction when C code copies, compares or reads them.
+inline constexpr std::uint64_t kBytesPerInstruction = 16;
+// Texts from this length on are charged when they are made or compared; below it is at most 64 instructions' worth.
+inline constexpr std::size_t kChargedStringBytes = 1024;
+// Lines a script may print into the log per event, and their longest length.
+inline constexpr int kMaxPrintLines = 32;
+inline constexpr std::size_t kMaxPrintBytes = 200;
+
+class Room {
+public:
+    using Block = std::function<void(lua_State* lua)>;
+    using PrintSink = std::function<void(std::string_view line)>;
+
+    // Makes the state and puts the library in. Throws std::runtime_error if that fails, for example because a library
+    // has switched the decimal point of the C library to another character.
+    explicit Room(const Limits& limits, PrintSink print = {});
+    Room(const Room&) = delete;
+    Room& operator=(const Room&) = delete;
+    ~Room();
+
+    // Compiles the text (never compiled code) and runs it. Instructions add up over all calls of a room.
+    EngineResult run(std::string_view chunk_name, std::string_view text);
+    // Runs code of the program inside the room, protected and counted like a script. `block` may raise Lua errors and
+    // throw std::exceptions; both become a fault.
+    EngineResult protect(const Block& block);
+
+    [[nodiscard]] std::size_t memory_used() const noexcept { return used_; }
+
+    // For the functions of the library and the engine, which only have the lua_State.
+    [[nodiscard]] static Room& of(lua_State* lua) noexcept;
+    // Adds work that Lua's own count does not see; raises the end of the script when the limit is reached.
+    void charge(lua_State* lua, std::uint64_t amount);
+    void charge_bytes(lua_State* lua, std::uint64_t bytes) { charge(lua, bytes / kBytesPerInstruction); }
+    [[nodiscard]] const Limits& limits() const noexcept { return limits_; }
+    // Whether the script is being ended because of a limit.
+    [[nodiscard]] bool aborting() const noexcept { return abort_ != Fault::none; }
+    // Writes one printed line, or drops it when there were too many.
+    void print(std::string_view line);
+
+private:
+    static void* allocate(void* user, void* ptr, std::size_t old_size, std::size_t new_size) noexcept;
+    static void count_hook(lua_State* lua, lua_Debug* debug);
+    static int message_handler(lua_State* lua);
+    static int run_block(lua_State* lua);
+    static void match_steps(lua_State* lua, std::size_t steps);
+    static void compare_bytes(std::size_t bytes);
+    [[noreturn]] void raise_abort(lua_State* lua);
+    void add_silently(std::uint64_t amount) noexcept;
+
+    Limits limits_;
+    PrintSink print_;
+    int printed_ = 0;
+    lua_State* lua_ = nullptr;
+
+    std::uint64_t executed_ = 0;
+    Fault abort_ = Fault::none;
+    int abort_message_ref_ = LUA_NOREF;  // made beforehand, so that raising it needs no memory
+    bool failed_ = false;
+    std::string traceback_;
+
+    // Memory. Lua collects its garbage after a refusal and asks again; only the second refusal is final.
+    std::size_t used_ = 0;
+    bool refusal_pending_ = false;
+    void* refused_ptr_ = nullptr;
+    std::size_t refused_old_ = 0;
+    std::size_t refused_new_ = 0;
+    std::size_t refused_string_ = 0;  // length of a text refused because it is too long
+    std::size_t string_header_ = 0;   // bytes of a string object besides its text, measured at the start
+    std::size_t last_string_bytes_ = 0;
+};
+
+// Turns std::exceptions of a C function into Lua errors. Lua is compiled as C++, its own errors are exceptions of
+// another type and pass through. The message is copied first, so that no C++ object is alive when Lua raises.
+int raise_exception(lua_State* lua, const char* what);
+template <int (*Function)(lua_State*)>
+int guarded(lua_State* lua) {
+    char message[256];  // NOLINT(*-avoid-c-arrays)
+    try {
+        return Function(lua);
+    } catch (const std::exception& error) {
+        const std::string_view what = error.what();
+        const std::size_t length = what.copy(message, sizeof(message) - 1);
+        message[length] = '\0';
+    }
+    return raise_exception(lua, message);
+}
+
+// Puts the allowed part of Lua's library into the state (room_library.cpp). Called once, protected.
+void open_room_library(lua_State* lua);
+
+}  // namespace openmoo2::scripting
