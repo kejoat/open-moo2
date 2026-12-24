@@ -75,3 +75,7 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q78-8.webp | Steps 23 to 30: the battle, one round: Step 30: both are gone, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q78-9.webp | Steps 31 and 32: the end: Step 31: invade or bombard, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q78-10.webp | Steps 31 and 32: the end: The closing box, for question Q78 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q80-1.webp | The galaxy map at 1920x1080: automatic, as today, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q80-2.webp | The galaxy map at 1920x1080: the smallest step (a), for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q80-3.webp | What it means for other screens: colony, smallest step, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q80-4.webp | What it means for other screens: battle at 3840x2160, step 3, for question Q80 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |

@@ -2,6 +2,30 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q80",
+			"when": "later",
+			"issue": 454,
+			"title": "Size of the picture: may the player also choose the smallest step?",
+			"asked": "2026-12-24",
+			"about": "Your wish S54. A new line on the page Graphics says how large everything is drawn; every dot stays an exact square. 'Automatic' stays the first value, so nobody sees a difference who does not want one. The question is only about the smallest step, in which one dot of the picture is one dot of the screen.",
+			"pictures": [
+				{ "title": "The galaxy map at 1920x1080", "note": "The same game and moment.", "images": [
+					{ "file": "q80-1.webp", "label": "automatic, as today", "alt": "Galaxy map at the automatic size", "width": 960, "height": 540 },
+					{ "file": "q80-2.webp", "label": "the smallest step (a)", "alt": "Galaxy map at the smallest size, much more of it in sight", "width": 960, "height": 540 }
+				] },
+				{ "title": "What it means for other screens", "note": "Left the colony at the smallest step, right a battle on a 4K screen, one step smaller than automatic.", "images": [
+					{ "file": "q80-3.webp", "label": "colony, smallest step", "alt": "Colony screen in the middle of the picture", "width": 960, "height": 540 },
+					{ "file": "q80-4.webp", "label": "battle at 3840x2160, step 3", "alt": "Battle on a very large screen", "width": 960, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "All steps, also the smallest", "means": "At 1920x1080 it is the only choice beside automatic: much more of the map at once, but small letters, and screens such as the colony stand in the middle with stars around them. This is built." },
+				{ "key": "b", "name": "Without the smallest", "means": "Letters never get tiny, but at 1920x1080 there is nothing to choose; only larger screens have steps." }
+			],
+			"recommend": "a",
+			"why": "Whoever wants more of the map gets it, and everybody else keeps the automatic size."
+		},
+		{
 			"id": "Q79",
 			"when": "later",
 			"issue": 287,
