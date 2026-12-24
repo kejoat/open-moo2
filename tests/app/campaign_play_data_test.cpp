@@ -255,3 +255,47 @@ TEST_CASE("campaign: the example with held ships is won twice in the same way (n
     };
     CHECK(play() == play());
 }
+
+TEST_CASE("campaign: a map with a fixed seed is the same on every level (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // The small example, whose rival is drawn by lot, with some seeds; the levels stand for 0, 1 and 3 of the game.
+    const auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format" / "one-map");
+    REQUIRE(files.has_value());
+    int other = 0, maps = 0;
+    for (const int seed : {5, 77, 1207, 4242, 90001, 123456}) {
+        campaign::PackageFiles own = *files;
+        std::string& json = own.files.front().second;
+        const std::string_view old = "\"seed\": 1207";
+        REQUIRE(json.find(old) != std::string::npos);
+        json.replace(json.find(old), old.size(), "\"seed\": " + std::to_string(seed));
+        const auto package = campaign::open_package(own);
+        REQUIRE(package.has_value());
+        std::vector<std::string> prints;
+        for (const auto level : {campaign::Level::easy, campaign::Level::normal, campaign::Level::hard}) {
+            app::Options options;
+            options.headless = true;
+            options.data_dir = dir;
+            app::Session session;
+            session.program_mode = session.game_mode = save::SidecarMode::modern;
+            auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+            REQUIRE(rules.has_value());
+            session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+            session.language_chosen = true;
+            app::install_campaigns(options, session);
+            const auto started = app::start_campaign(options, session, *package, level);
+            INFO((started ? std::string{} : started.error()));
+            REQUIRE(started.has_value());
+            const auto state = save::to_turn_state(*session.save, "level");
+            REQUIRE(state.has_value());
+            prints.push_back(campaign::map_fingerprint(*state));
+        }
+        ++maps;
+        other += prints[0] != prints[1] || prints[2] != prints[1] ? 1 : 0;
+    }
+    WARN(other << " of " << maps << " maps are not the same on every level");
+    CHECK(other == 0);
+}

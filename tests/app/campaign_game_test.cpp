@@ -445,6 +445,30 @@ TEST_CASE("campaign game: the name of a place stands in the star, also after sav
     }
 }
 
+TEST_CASE("campaign game: the author's galaxy is the same on every level", "[app][campaign]") {
+    int other = 0;
+    for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+        std::vector<std::string> prints;
+        for (std::uint8_t difficulty = 0; difficulty < sim::kDifficultyCount; ++difficulty) {
+            sim::NewGameSettings s;
+            s.players = 3;
+            s.galaxy_size = 0;
+            s.difficulty = difficulty;
+            s.drawn_for = std::uint8_t{1};  // as a campaign with a fixed seed asks for it
+            auto built = save::build_new_game_save(test::make_input(s, seed * 7919U, test::plain_picks()), "level");
+            REQUIRE(built.has_value());
+            const auto state = save::to_turn_state(*built, "level");
+            REQUIRE(state.has_value());
+            prints.push_back(campaign::map_fingerprint(*state));
+        }
+        for (const std::string& p : prints) {
+            other += p != prints[1] ? 1 : 0;
+        }
+    }
+    WARN(other << " of 200 galaxies differ from the one of level 1");
+    CHECK(other == 0);
+}
+
 TEST_CASE("campaign game: after a ruling of the council that does not end the map the empires talk again",
           "[app][campaign]") {
     Game g = running_game("campaign-council", save::SidecarMode::modern);

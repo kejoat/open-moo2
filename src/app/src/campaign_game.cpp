@@ -165,6 +165,9 @@ sim::NewGameSettings settings_of(const Session& session, const campaign::Package
     out.tactical_combat = map.tactical_combat;
     out.random_events = map.random_events;
     out.antarans = map.invaders;
+    if (map.seed) {  // the author's own map: the levels 3 and 4 of the game would draw another one
+        out.drawn_for = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(campaign::Level::normal)]);
+    }
     for (const campaign::Empire& e : map.empires) {
         if (!e.human) {
             out.given.push_back({.race = e.race,

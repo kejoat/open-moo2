@@ -101,7 +101,7 @@ GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<
     g.size = s.galaxy_size;
     g.age = s.galaxy_age;
     g.players = s.players;
-    g.difficulty = s.difficulty;
+    g.difficulty = s.drawn_difficulty();
     g.tech = s.tech_level;
     g.races = traits;
     g.races.resize(s.players);

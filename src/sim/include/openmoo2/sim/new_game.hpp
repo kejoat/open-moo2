@@ -6,6 +6,7 @@
 // integer code, no I/O.
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -58,6 +59,10 @@ struct NewGameSettings {
     // Only a campaign fills it: one entry per empire of the computer, in their order. Then no drawn race or banner is a
     // given one.
     std::vector<GivenEmpire> given{};
+    // Only a campaign fills it, too: the level for which the races of the computer and the galaxy are drawn. So a map
+    // whose author knows its stars is the same on every level; the game itself is played on `difficulty`.
+    std::optional<std::uint8_t> drawn_for{};
+    [[nodiscard]] std::uint8_t drawn_difficulty() const noexcept { return drawn_for.value_or(difficulty); }
 
     bool operator==(const NewGameSettings&) const = default;
 };

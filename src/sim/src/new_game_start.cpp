@@ -387,7 +387,8 @@ NewGameStart new_game_start(const NewGameRules& rules, const NewGameSettings& se
     Rng rng(seed);
     NewGameStart start;
     start.leaders = leader_init_draws(rng, rules);
-    start.players = draw_players(rng, rules, settings.players, humans, settings.difficulty, race_picks, settings.given);
+    start.players =
+        draw_players(rng, rules, settings.players, humans, settings.drawn_difficulty(), race_picks, settings.given);
     ai_init(rng, rules, settings.difficulty, start.players);
     for (std::size_t p = humans.size(); p < start.players.size() && p - humans.size() < settings.given.size(); ++p) {
         if (const int personality = settings.given[p - humans.size()].personality; personality >= 0) {
