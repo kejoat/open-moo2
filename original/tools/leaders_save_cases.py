@@ -13,8 +13,9 @@ the save:
     stage council   council.hold_council with the human abstaining and accepting, then council.end_check
     stage endgame   endgame.ship_icons_update, then the final score of every empire (race cost record all zero)
 
-The options and globals the stages read are taken from the save at (address - 0x15F8A2) of the original's data segment, the
-same offsets the C++ test uses (the event stage's last-event stardate and evaluation counter are not in the save: fixed inputs). Case file lines:
+The options and globals the stages read are taken from the save at the offsets of save_layout.py; the C++ test has the same
+numbers. Not from the save: the winner of the council (it is in no save, a load sets it to "nobody") and, on purpose, the
+stardate of the last event and the evaluation counter (fixed inputs, so that an event is due). Case file lines:
 
     save NAME
     stage NAME
@@ -45,12 +46,11 @@ import events_unit_cases as EU  # noqa: E402
 import leaders as L  # noqa: E402
 import leaders_unit_cases as LU  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
+from save_layout import (COUNCIL_NEXT_TURN, COUNCIL_SESSION, MODE_OFFSET, OPT_EVENTS, OPT_GALAXY, OPT_INVADERS,  # noqa: E402
+                         SEED_OFFSET, STAR_COUNT_OFFSET, STARDATE_OFFSET)
 
-SEED_OFFSET, STARDATE_OFFSET, STAR_COUNT_OFFSET = 0x257, 0x29, 0x17AD1
-BASE = 0x15F8A2          # save offset = address of the original's data - BASE
-SESSION, NEXT_TURN, WINNER, CURRENT, MODE = 0x32840, 0x32842, 0x3283E, 0x320FA, 0x2D
-OPT_EVENTS, OPT_INVADERS = 0x3233C, 0x3240D
-# the stardate of the last event and the evaluation counter are not in the save: fixed inputs of the stage
+NO_WINNER = -1           # the winner of the council after a load
+# the stardate of the last event and the evaluation counter: fixed inputs of the stage, so that an event is due
 LAST_EVENT_AGO, DELAY = 100, 5
 
 
@@ -64,6 +64,13 @@ def s16(d, o):
 
 def u32(d, o):
     return int.from_bytes(d[o:o + 4], "little")
+
+
+def inputs(data) -> dict:
+    """The options and globals of a save the stages read."""
+    return dict(opt_events=data[OPT_EVENTS], opt_invaders=data[OPT_INVADERS], galaxy_size=data[OPT_GALAXY],
+                mode=data[MODE_OFFSET], session=u16(data, COUNCIL_SESSION), next_turn=s16(data, COUNCIL_NEXT_TURN),
+                winner=NO_WINNER)
 
 
 def emit_stage(lines, name, before, after, rng, effects, lst):
@@ -85,7 +92,7 @@ def case(path: Path):
         return None
     seed = u32(data, SEED_OFFSET)
     stardate = u32(data, STARDATE_OFFSET)
-    nstars = u16(data, STAR_COUNT_OFFSET)
+    nstars, opts = u16(data, STAR_COUNT_OFFSET), inputs(data)
     lines = [f"save {path.name}"]
 
     def stage(name, build, body):
@@ -121,8 +128,8 @@ def case(path: Path):
         """The event part of the turn on a save."""
         def __init__(self, g):
             self.g = g
-            self.w = V.Ev(g=g, stardate=stardate, difficulty=g.difficulty, opt_events=data[OPT_EVENTS],
-                          opt_invaders=data[OPT_INVADERS], mode=u16(data, SESSION), last_event=stardate - LAST_EVENT_AGO,
+            self.w = V.Ev(g=g, stardate=stardate, difficulty=g.difficulty, opt_events=opts["opt_events"],
+                          opt_invaders=opts["opt_invaders"], mode=opts["session"], last_event=stardate - LAST_EVENT_AGO,
                           delay=DELAY, num_stars=nstars, rng=Moo2Rng(seed), hooks=EU.FixedHooks(1))
 
         def tables(self):
@@ -142,11 +149,11 @@ def case(path: Path):
             self.g = g
             n = g.num_players
             self.d = D.Dip(t=g.players.data, n=n, rng=Moo2Rng(seed))
-            self.d.mode = u16(data, SESSION)
+            self.d.mode = opts["session"]
             marked = sum(1 for s in range(nstars) if g.stars.u8(s, 0x14) != 0xFF)
             human = next((p for p in range(n) if g.players.u8(p, 0x28) == 100), 0)
-            self.c = C.Council(session=u16(data, SESSION), winner=s16(data, WINNER), next_turn=s16(data, NEXT_TURN),
-                               current=human, difficulty=g.difficulty, mode=data[MODE], star_count=nstars,
+            self.c = C.Council(session=opts["session"], winner=opts["winner"], next_turn=opts["next_turn"],
+                               current=human, difficulty=g.difficulty, mode=opts["mode"], star_count=nstars,
                                marked_stars=marked, stardate=stardate,
                                star_marks=[[g.stars.u8(s, 0x67 + p) for p in range(8)] for s in range(nstars)])
 
@@ -169,7 +176,7 @@ def case(path: Path):
         """The end of the game on a save."""
         def __init__(self, g):
             human = next((p for p in range(g.num_players) if g.players.u8(p, 0x28) == 100), 0)
-            self.w = G.End(g=g, current=human, num_stars=nstars, galaxy_size=data[0x2E + 0xD5] % 5, stardate=stardate,
+            self.w = G.End(g=g, current=human, num_stars=nstars, galaxy_size=opts["galaxy_size"], stardate=stardate,
                            race_costs=bytes(64), spy_hook_may_get=lambda m, t: True)
             self.g = g
 

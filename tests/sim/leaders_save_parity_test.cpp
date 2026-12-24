@@ -234,10 +234,10 @@ TEST_CASE("leaders, events, council and end of the game: the C++ ports reproduce
             start.num_stars = nstars;
             start.stardate = stardate;
             start.difficulty = eco.difficulty;
-            start.opt_events = raw[0x3233C];
-            start.opt_invaders = raw[0x3240D];
+            start.opt_events = raw[0x30];
+            start.opt_invaders = raw[0x101];
             start.mode = u16_at(raw, 0x32840);
-            start.last_event = stardate - 100;  // not in the save: fixed input, as in the case writer
+            start.last_event = stardate - 100;  // a fixed input, as in the case writer: an event is due
             start.delay = 5;
             start.rng = eco.rng;
             test::set_fixed_event_hooks(start, 1);
@@ -258,7 +258,7 @@ TEST_CASE("leaders, events, council and end of the game: the C++ ports reproduce
             start.rng = eco.rng;
             start.dip_mode = u16_at(raw, 0x32840);
             start.session = u16_at(raw, 0x32840);
-            start.winner = s16_at(raw, 0x3283E);
+            start.winner = -1;  // in no save: a load sets it to "nobody"
             start.next_turn = s16_at(raw, 0x32842);
             start.current = human;
             start.difficulty = eco.difficulty;
@@ -314,7 +314,7 @@ TEST_CASE("leaders, events, council and end of the game: the C++ ports reproduce
             start.num_ships = eco.num_ships;
             start.num_stars = nstars;
             start.current = human;
-            start.galaxy_size = raw[0x2E + 0xD5] % 5;
+            start.galaxy_size = raw[0x104];
             start.stardate = stardate;
             start.may_get = [](int, int) { return true; };
             EndgameState s = start;

@@ -42,9 +42,9 @@ import espionage as E  # noqa: E402
 import research as R  # noqa: E402
 import research_rules as RR  # noqa: E402
 from moo2rng import Moo2Rng  # noqa: E402
+from save_layout import (OPT_DIFFICULTY, OPT_GALAXY, OPT_INVADERS, OPT_TACTICAL_OFF, SEED_OFFSET,  # noqa: E402
+                         STARDATE_OFFSET)
 
-SEED_OFFSET, STARDATE_OFFSET = 0x257, 0x29
-OPT_INVADERS, OPT_GALAXY, OPT_DIFFICULTY, OPT_TACTICAL_OFF = 0x101, 0x104, 0x102, 0x106
 REC = D.REC
 
 
