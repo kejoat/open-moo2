@@ -15,6 +15,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
@@ -518,8 +519,8 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
 
     // Picture of the queue head: housing, building, satellite, android, spy or ship.
     const std::int16_t item = view.head.item;
-    const auto ship = [&](std::uint8_t colour, std::uint8_t picture, std::int32_t y) {
-        if (auto raw = load("SHIPS.LBX", refit_ship_entry(colour, picture))) {
+    const auto ship = [&](std::uint8_t picture_block, std::uint8_t picture, std::int32_t y) {
+        if (auto raw = load("SHIPS.LBX", refit_ship_entry(picture_block, picture))) {
             art->product = centred(std::make_shared<const render::Sprite>(ship_icon_sprite(*raw)), {kProductX, y});
         }
     };
@@ -527,7 +528,7 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         art->product_building = load(std::format("BLDG{}.LBX", (id - 1) / 10),
                                      static_cast<std::size_t>((id - 1) % 10) * 36 + kBuildingCellFrame);
     };
-    const std::uint8_t own_colour = view.planets[view.own_slot].owner_colour;
+    const std::uint8_t own_colour = sim::colour_picture(view.planets[view.own_slot].owner_colour);
     if (item == sim::kQueueHousing) {
         building(kHousingPictureId);
     } else if (item >= 1 && item <= 0x30) {
@@ -624,7 +625,12 @@ void draw_colony_system_panel(Surface& surface, const ColonyPanelArt& art) {
             continue;
         }
         const bool settled = p.kind == 3 && p.colony != sim::kNoColony;
-        const Colours& colours = settled ? kEmpire[p.owner_colour % kEmpire.size()] : kRegular;
+        Colours colours = kRegular;
+        if (settled) {
+            const EmpireInk ink(surface.palette(), kColonyEmpires, p.owner_colour);
+            colours = kEmpire[ink.row()];
+            std::ranges::transform(colours, colours.begin(), [&ink](std::uint8_t c) { return ink(c); });
+        }
         if (settled) {
             draw_empire_sign(surface,
                              {kSystemTextX - kSignBox / 2 - 1,

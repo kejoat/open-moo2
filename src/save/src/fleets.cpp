@@ -49,7 +49,7 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
         } else if (star.color == kBrownStar) {
             mark.marker = 8;
         } else if (has_home) {
-            mark.marker = save.players[owner].raw[kPlayerColourOffset];
+            mark.marker = sim::colour_picture(save.players[owner].raw[kPlayerColourOffset]);
         }
         out.push_back(mark);
     }
@@ -181,7 +181,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
             ship.owner = s.owner;
             const std::uint8_t builder = s.raw[kShipBuilderOffset];  // its pictures, in the owner's colours
             ship.colour = builder < save.players.size() && sim::layout_for_slots(save.players.size()).empire(builder)
-                              ? save.players[builder].raw[kPlayerColourOffset]
+                              ? sim::colour_picture(save.players[builder].raw[kPlayerColourOffset])
                               : std::uint8_t{8};
             ship.picture = s.raw[kShipPictureOffset];
             ship.hull = s.raw[kShipHullOffset];

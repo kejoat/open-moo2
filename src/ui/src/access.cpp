@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/blend.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -109,14 +110,20 @@ void draw_empire_sign(Surface& surface, render::Point centre, std::size_t colour
     }
 }
 
+void draw_picture_sign(Surface& surface, render::Point centre, std::size_t picture) {
+    if (const auto colour = sim::picture_colour(static_cast<int>(picture))) {
+        draw_empire_sign(surface, centre, *colour);
+    }
+}
+
 // The owner's sign over a star of a small map.
 void draw_star_sign(Surface& surface, render::Point star, std::size_t marker) {
     const render::ClipRect area = surface.clip() ? *surface.clip() : whole_surface(surface);
-    if (!g_switches.signs || marker >= kSignColours || star.x < area.x1 || star.x > area.x2 || star.y < area.y1 ||
-        star.y > area.y2) {
+    const auto colour = sim::picture_colour(static_cast<int>(marker));
+    if (!g_switches.signs || !colour || star.x < area.x1 || star.x > area.x2 || star.y < area.y1 || star.y > area.y2) {
         return;
     }
-    draw_empire_sign(surface, star, marker, surface.pixels().at(star));
+    draw_empire_sign(surface, star, *colour, surface.pixels().at(star));
 }
 
 // The text style of what the signs add.

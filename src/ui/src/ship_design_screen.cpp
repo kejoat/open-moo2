@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
 
 namespace openmoo2::ui {
@@ -30,6 +31,15 @@ constexpr std::size_t kEntryDullMinus = 18;
 constexpr std::size_t kShipsPerColour = 50;
 constexpr std::size_t kShipPaletteEntry = 49;
 constexpr std::size_t kFontPalette = 4;
+
+// The empire's colour number, and the SHIPS.LBX entry of a picture in it.
+std::size_t colour_of(const sim::ShipDesignView& view) {
+    return static_cast<std::size_t>(std::clamp(view.colour, 0, sim::kEmpireColours - 1));
+}
+std::size_t design_entry(std::size_t colour, int picture) {
+    return ship_block(sim::colour_picture(static_cast<int>(colour))) * kShipsPerColour +
+           static_cast<std::size_t>(picture);
+}
 
 // H string numbers (docs/re/ship-design-screen.md "Texts").
 constexpr std::size_t kHCombatSpeed = 84;
@@ -235,7 +245,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     }
     // Ship pictures and palette of every listed colour.
     for (const sim::ShipDesignView& v : views) {
-        const std::size_t colour = static_cast<std::size_t>(std::clamp(v.colour, 0, 7));
+        const std::size_t colour = colour_of(v);
         // Every picture the arrows and the size list can reach, and the slot's own one (special ships of old saves).
         std::vector<int> pictures{v.picture};
         for (int k = 0; k < sim::kDesignLargestHull * 8; ++k) {
@@ -243,14 +253,14 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
         }
         pictures.push_back(sim::kDesignLargestPicture);
         for (const int picture : pictures) {
-            const std::size_t entry = colour * kShipsPerColour + static_cast<std::size_t>(picture);
+            const std::size_t entry = design_entry(colour, picture);
             if (!art->ships.contains(entry)) {
                 art->ships[entry] = load(kShipArchive, entry);
             }
         }
         if (!art->ship_palettes[colour]) {
-            if (auto p = assets.picture(kShipArchive, colour * kShipsPerColour + kShipPaletteEntry)) {
-                art->ship_palettes[colour] = (*p)->palette;
+            if (auto p = ship_colours(assets, kShipArchive, kShipsPerColour, kShipPaletteEntry, colour)) {
+                art->ship_palettes[colour] = std::move(*p);
             } else {
                 fail(p.error());
             }
@@ -260,7 +270,7 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
         // The palette the screen is drawn with: the warning box is remapped to it.
         Surface screen;
         screen.set_palette(art->base_palette);
-        if (const auto& own = art->ship_palettes[static_cast<std::size_t>(std::clamp(views[0].colour, 0, 7))]) {
+        if (const auto& own = art->ship_palettes[colour_of(views[0])]) {
             screen.apply(*own);
         }
         if (art->background) {
@@ -333,7 +343,7 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     surface.set_blend_colours(art.blend_colours);
     surface.set_palette(art.base_palette);
     surface.set_pointer_images(art.pointer_images);
-    const std::size_t colour = static_cast<std::size_t>(std::clamp(view.colour, 0, 7));
+    const std::size_t colour = colour_of(view);
     if (art.ship_palettes[colour]) {
         surface.apply(*art.ship_palettes[colour]);
     }
@@ -361,7 +371,7 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
         draw_sprite(surface, art.size_buttons[k][chosen ? 1 : 0], {kDesignSizeListX, kDesignSizeListY[k]});
     }
     // The ship picture, centred in its frame.
-    const auto ship = art.ships.find(colour * kShipsPerColour + static_cast<std::size_t>(view.picture));
+    const auto ship = art.ships.find(design_entry(colour, view.picture));
     if (ship != art.ships.end() && ship->second) {
         const render::Size sz = ship->second->size;
         surface.draw(*ship->second, {(54 - sz.w) / 2 + 39, (58 - sz.h) / 2 + 58});

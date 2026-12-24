@@ -17,6 +17,7 @@
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
@@ -245,7 +246,7 @@ void draw_fleets(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyVie
                 sign.x = std::clamp(sign.x, area.x1 + kSignBox / 2, area.x2 - kSignBox / 2);
                 sign.y = std::clamp(sign.y, area.y1 + kSignBox / 2, area.y2 - kSignBox / 2);
             }
-            draw_empire_sign(surface, sign, f.picture);
+            draw_picture_sign(surface, sign, f.picture);
         }
     };
     for (std::size_t i = view.fleets.size(); i-- > 0;) {
@@ -294,12 +295,14 @@ void draw_eta(Surface& surface, const GalaxyMapArt& art, const sim::FleetSight& 
     render::TextStyle style;
     style.font = step > 1 ? 0 : 1;
     style.hspace = kNameSpacing;
-    const std::uint8_t* colours = kNoEmpireText;
-    if (f.picture < 8) {
-        colours = kEmpireText[f.picture];
+    if (const auto colour = sim::picture_colour(f.picture)) {
+        const EmpireInk ink(surface.palette(), kMapEmpires, *colour);
+        style.colours.fill(ink(kEmpireText[ink.row()][1]));
+        style.colours[0] = ink(kEmpireText[ink.row()][0]);
+    } else {
+        style.colours.fill(kNoEmpireText[1]);
+        style.colours[0] = kNoEmpireText[0];
     }
-    style.colours.fill(colours[1]);
-    style.colours[0] = colours[0];
     const std::string text = format_eta(art.eta_format, eta);
     const std::int32_t width = render::text_width(*art.fonts, style, text);
     render::draw_text(surface.pixels(), *art.fonts, style, {corner.x - (width - 1), corner.y}, text, &*surface.clip());
@@ -429,9 +432,14 @@ void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour
     style.outline_style = kNameOutlineStyle;
     style.outline_colour = kNameOutline;
     style.outline_slot0 = kNameOutlineSlot0;
-    const std::uint8_t* colours = colour < 8 ? kEmpireText[colour] : kPlainText;
-    style.colours.fill(colours[1]);
-    style.colours[0] = colours[0];
+    if (colour < kAllColours) {
+        const EmpireInk ink(surface.palette(), kMapEmpires, colour);
+        style.colours.fill(ink(kEmpireText[ink.row()][1]));
+        style.colours[0] = ink(kEmpireText[ink.row()][0]);
+    } else {
+        style.colours.fill(kPlainText[1]);
+        style.colours[0] = kPlainText[0];
+    }
     if (centre) {
         at.x -= render::text_width(*art.fonts, style, text) / 2;
     }
@@ -485,7 +493,8 @@ void draw_overlays(Surface& surface, const GalaxyMapArt& art, const sim::GalaxyV
             const render::Sprite& icon = *art.fleet_icons[f.picture][step];
             if (const auto pos = fleet_icon_pos(art, view, viewport, f, icon)) {
                 // Past the sign that stands right of a primary fleet's icon.
-                const bool sign = access_signs() && f.spot == sim::FleetSpot::star_primary && f.picture < kSignColours;
+                const bool sign = access_signs() && f.spot == sim::FleetSpot::star_primary &&
+                                  sim::picture_colour(f.picture).has_value();
                 overlay_text(surface, art, overlays.data.viewer_colour, small_font,
                              {pos->x + icon.size.w + (sign ? kSignBox - 2 : 1), pos->y - 2},
                              "x" + std::to_string(f.ships), false);
@@ -544,8 +553,9 @@ std::array<render::Point, 8> scan_outline(std::int32_t cx, std::int32_t cy, std:
 
 // BUFFER0 entry of a fleet icon: empires have their sizes backwards, monsters forwards.
 std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept {
-    if (picture < 8) {
-        return 205 + 4 * static_cast<std::size_t>(picture) + (3 - step);
+    if (const auto colour = sim::picture_colour(picture)) {
+        const std::size_t row = is_new_colour(*colour) ? kMapEmpires.like : *colour;
+        return kFirstFleetAnchorEntry + 4 * row + (3 - step);
     }
     if (picture == 8) {
         return 237 + (3 - step);
@@ -690,6 +700,9 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         return Unexpected<std::string>{std::format("galaxy map: {}", palette.error())};
     }
     art->base_palette = (*palette)->colours;
+    if (view.layout.slots > static_cast<int>(kDataColours)) {
+        add_empire_colours(art->base_palette, kMapEmpires);
+    }
     art->pointer_images = *palette;
     auto frame_pic = assets.picture(kBuffer0, kFrameEntry);
     if (!frame_pic) {
@@ -745,7 +758,12 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
             art->black_hole_frames[step] = f + 1;
         }
     }
-    // Icons only for the fleets on the map, with their animation frames.
+    // Icons only for the fleets on the map, with their animation frames; those of a new colour are made from an old
+    // one's.
+    const auto new_colours = map_empire_palette(assets);
+    if (!new_colours) {
+        return Unexpected<std::string>{std::format("galaxy map: {}", new_colours.error())};
+    }
     for (const sim::FleetSight& f : view.fleets) {
         if (f.picture >= kFleetPictures) {
             continue;
@@ -753,12 +771,20 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
         for (std::size_t step = 0; step < kSpriteSteps; ++step) {
             if (!art->fleet_icons[f.picture][step]) {
                 const std::size_t entry = fleet_icon_entry(f.picture, step);
-                art->fleet_icons[f.picture][step] = load(kBuffer0, entry);
+                const auto colour = sim::picture_colour(f.picture);
+                const auto in_colour = [&](std::shared_ptr<const render::Sprite> icon) {
+                    if (!icon || !colour || !is_new_colour(*colour)) {
+                        return icon;
+                    }
+                    return std::make_shared<const render::Sprite>(
+                        EmpireInk(*new_colours, kMapEmpires, *colour).sprite(*icon));
+                };
+                art->fleet_icons[f.picture][step] = in_colour(load(kBuffer0, entry));
                 auto pic = assets.picture(kBuffer0, entry);
                 const std::size_t frames = pic ? std::min<std::size_t>((*pic)->frame_count, kIconFrames) : 0;
                 for (std::size_t frame = 1; frame < frames; ++frame) {
                     if (auto sprite = assets.sprite(kBuffer0, entry, frame)) {
-                        art->fleet_icon_frames[f.picture][step].push_back(*sprite);
+                        art->fleet_icon_frames[f.picture][step].push_back(in_colour(*sprite));
                     }
                 }
             }
@@ -836,8 +862,10 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
 }
 
 // The two text colours of an empire.
-EmpireTextColours empire_text_colours(std::uint8_t colour) noexcept {
-    return {kEmpireText[colour & 7U][0], kEmpireText[colour & 7U][1]};
+EmpireTextColours empire_text_colours(const Surface& surface, std::uint8_t colour) {
+    const EmpireInk ink(surface.palette(), kMapEmpires, colour);
+    const std::uint8_t body = kEmpireText[ink.row()][1];
+    return {ink(kEmpireText[ink.row()][0]), ink(body), {ink(body), ink(body + 1), ink(body + 2), ink(body + 3)}};
 }
 
 // One frame of the map in the original's drawing order; returns the text style of the panel's values.

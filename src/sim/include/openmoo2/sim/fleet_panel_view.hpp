@@ -19,7 +19,7 @@ struct FleetPanelView {
     PlayerId viewer = 0;
     std::uint8_t owner = 0;        // the fleet's empire (8 and up: not an empire)
     EmpireLayout layout{};         // the meaning of `owner`
-    std::uint8_t colour = 0;       // the owner's colour number (an empire's)
+    std::uint8_t colour = 0;       // the owner's picture number (`colour_picture` of an empire's colour)
     std::string race_name{};       // the owner's race name (title "%s Fleet"); empty for owners that are not empires
     std::string head_name{};       // name of the first ship (the title of a monster fleet)
     std::uint16_t star = kNoStar;  // the star the fleet orbits (mode 0 at a star), kNoStar otherwise

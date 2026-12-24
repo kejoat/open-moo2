@@ -23,7 +23,7 @@ namespace openmoo2::ui {
 
 inline constexpr render::Rect kListMapBox{380, 349, 128, 91};
 inline constexpr render::Point kListMapNameAt{444, 431};  // centre column and top of the star name
-inline constexpr std::size_t kListMapPictures = 11;       // sim::ListMapStar::picture
+inline constexpr auto kListMapPictures = static_cast<std::size_t>(sim::kPictureNumbers);  // ListMapStar::picture
 inline constexpr std::size_t kListMapFrames = 8;
 inline constexpr std::size_t kMapStarFrames = 6;  // of the pictures for the galaxy map
 
@@ -33,8 +33,10 @@ struct ListMapArt {
 };
 // The colonies list has pictures for its own palette, a dialog over the galaxy map those of the map.
 enum class ListMapLook : std::uint8_t { colonies_list, galaxy_map };
+// `new_colours`: the screen's palette in a game with more than eight empires, for their stars; null = none.
 [[nodiscard]] Expected<ListMapArt, std::string> load_list_map_art(Assets& assets,
-                                                                  ListMapLook look = ListMapLook::colonies_list);
+                                                                  ListMapLook look = ListMapLook::colonies_list,
+                                                                  const formats::Vga6Palette* new_colours = nullptr);
 
 // The middle of a star's picture. `box` = where the map lies (another dialog uses the same routine).
 [[nodiscard]] render::Point list_map_star_at(const sim::ColoniesListView& view, std::size_t star,

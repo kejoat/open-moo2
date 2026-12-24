@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
@@ -119,18 +120,19 @@ struct StarLine {
     Colours colours = kGrey;
 };
 
-StarLine name_of_star(const FleetsTexts& t, const sim::FleetsView& view, std::size_t star) {
+StarLine name_of_star(const Surface& surface, const FleetsTexts& t, const sim::FleetsView& view, std::size_t star) {
     const sim::PlanetsMapStar& mark = view.stars[star];
     const sim::FleetsStar& facts = view.star_facts[star];
     if (!facts.known) {
         return {t.h_string(kHUnknownStar), kGrey};
     }
     StarLine out{mark.name, kGrey};
-    if (mark.home_colour >= 0 && static_cast<std::size_t>(mark.home_colour) < kEmpireLineBase.size()) {
-        const std::uint8_t base = kEmpireLineBase[static_cast<std::size_t>(mark.home_colour)];
-        out.colours.fill(static_cast<std::uint8_t>(base + 6));
-        out.colours[0] = base;
-        out.colours[2] = static_cast<std::uint8_t>(base + 1);
+    if (mark.home_colour >= 0 && static_cast<std::size_t>(mark.home_colour) < kAllColours) {
+        const EmpireInk ink(surface.palette(), kMapEmpires, static_cast<std::size_t>(mark.home_colour));
+        const std::uint8_t base = kEmpireLineBase[ink.row()];
+        out.colours.fill(ink(base + 6));
+        out.colours[0] = ink(base);
+        out.colours[2] = ink(base + 1);
     }
     if (!facts.leader.empty()) {
         const std::string_view name{mark.name};
@@ -330,7 +332,7 @@ void draw_fleets_star_line(Surface& surface, const FleetsTexts& t, const sim::Fl
     if (star >= view.stars.size() || star >= view.star_facts.size()) {
         return;
     }
-    const StarLine line = plan ? trip_line(t, view, star, *plan) : name_of_star(t, view, star);
+    const StarLine line = plan ? trip_line(t, view, star, *plan) : name_of_star(surface, t, view, star);
     // Font 3, squeezed before the smaller font 2 is taken.
     render::TextStyle style = make_style(3, line.colours, 2);
     for (const auto& [font, spacing] : {std::pair<std::size_t, std::int32_t>{3, 2}, {3, 1}, {2, 2}, {2, 1}}) {

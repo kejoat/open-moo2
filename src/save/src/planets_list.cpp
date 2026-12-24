@@ -261,7 +261,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         } else if (star.color == kBrownStar) {
             mark.marker = 8;
         } else if (has_home) {
-            mark.marker = save.players[owner].raw[kPlayerColourOffset];
+            mark.marker = sim::colour_picture(save.players[owner].raw[kPlayerColourOffset]);
         }
         out.stars.push_back(mark);
     }

@@ -57,7 +57,7 @@ inline constexpr std::int32_t kFleetsTrack = 234;                              /
 inline constexpr render::Rect kFleetsBarField{605, 86, 15, kFleetsTrack + 1};  // its mouse field
 inline constexpr render::Point kFleetsPrevAt{19, 249};
 inline constexpr render::Point kFleetsNextAt{283, 249};
-inline constexpr std::size_t kFleetsSmallPictures = 15;  // fleet icon pictures: colours 0..7, owner 8, monsters 9..14
+inline constexpr auto kFleetsSmallPictures = static_cast<std::size_t>(sim::kPictureNumbers);  // FleetSight::picture
 inline constexpr std::size_t kFleetsSmallFrames = 11;
 
 // Where the small star map sits and how it scales: the fleets screen and the leaders screen's ship page draw the same
@@ -82,17 +82,20 @@ struct FleetsArt {
     std::array<std::shared_ptr<const render::Sprite>, 2> support{}, combat{};  // frames: off, on
     std::shared_ptr<const render::Sprite> scanned_box{}, selected_box{};
     std::shared_ptr<const render::Sprite> thumb{};
-    std::array<std::shared_ptr<const render::Sprite>, 11> map_stars{};  // 5 x 5 markers by class
+    std::array<std::shared_ptr<const render::Sprite>, sim::kPictureNumbers> map_stars{};  // 5 x 5 markers
     // [picture][frame] of the small fleet icons.
     std::array<std::array<std::shared_ptr<const render::Sprite>, kFleetsSmallFrames>, kFleetsSmallPictures>
         small_icons{};
     // Ship pictures by SHIPS.LBX entry (colour block x 50 + picture) and the palette part of each colour block.
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};
-    std::array<std::optional<formats::PalettePart>, 8> ship_palettes{};
+    std::array<std::optional<formats::PalettePart>, sim::kPictureNumbers> ship_palettes{};  // by picture number
+    bool new_colours = false;  // shows an empire beyond the eighth: the palette gets its colours
     std::map<std::uint8_t, std::shared_ptr<const render::Sprite>> portraits{};  // of the ships' officers, by number
     FleetsTexts texts{};
 };
 
+// Whether a star or a fleet of the small map belongs to an empire beyond the eighth.
+[[nodiscard]] bool fleets_show_new_colours(const sim::FleetsView& view) noexcept;
 // Loads the art for `view`. Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const FleetsArt>, std::string> load_fleets_art(Assets& assets,
                                                                                       const sim::FleetsView& view);

@@ -31,7 +31,8 @@ struct ShipWindowView {
     bool planet = false;  // record 0 of a battle: the colony with its defences
     int campaign_ship = -1;
     int picture = 0;            // the ship picture's number in its block
-    int colour = 8;             // the block: the owner's colour, 8 = not an empire's
+    EmpireLayout layout{};      // the meaning of the owner in `record`
+    int colour = 8;             // the block: `colour_picture` of the builder's colour, 8 = not an empire's
     int race_picture = 0;       // the owner's race
     int officer_portrait = -1;  // picture number, -1 = no officer aboard
     int drive_parsecs = 0;

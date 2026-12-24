@@ -11,6 +11,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/battle_portrait.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -28,7 +29,7 @@ using Look = TacticalPanelLine::Look;
 using Sprite = std::shared_ptr<const render::Sprite>;
 
 constexpr std::string_view kArchive = "COMBAT.LBX";
-constexpr std::size_t kEmpireColours = 8, kRadarPlanetSizes = 4;
+constexpr std::size_t kRadarPlanetSizes = 4;
 constexpr std::string_view kMissileArchive = "CMBTMISL.LBX";
 constexpr std::string_view kFighterArchive = "CMBTFGTR.LBX";
 constexpr std::array<std::size_t, kTacticalButtonCount> kEntryButtons{50, 1, 51, 53, 52, 54, 10};
@@ -493,7 +494,7 @@ Expected<std::shared_ptr<const TacticalPanelArt>, std::string> load_tactical_pan
         keep(art->warning[f], tactical_sprite(assets, kArchive, kEntryWarning, f, {}));
     }
     keep(art->warning_word, assets.sprite(kArchive, kEntryWarningWord));
-    for (std::size_t k = 0; k < kEmpireColours * kRadarPlanetSizes; ++k) {  // in the defender's colours
+    for (std::size_t k = 0; k < kDataColours * kRadarPlanetSizes; ++k) {  // in the defender's colours
         constexpr std::size_t kEntry = 0x37;
         constexpr std::int32_t kOwnColours = 0x50;
         TacticalSpriteChange change;
@@ -844,21 +845,23 @@ void draw_panel_stack(Surface& surface, const TacticalPanelArt& art, const Tacti
 // pulses in its own turn.
 void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::TacticalState& state, int pulse) {
     constexpr std::uint8_t kRamp = 0x60, kRampEnd = 0x6F;
-    constexpr int kEmpires = 8, kColour = 0x26, kPlanetSize = 5, kColonyPlanet = 2;
+    constexpr int kPlanetSize = 5, kColonyPlanet = 2;
     const sim::CombatState& c = state.combat;
     if (c.colony_slot < 0 || c.colony_slot >= c.colony_tab.count()) {
         return;
     }
     const int planet = c.colony_tab.u16(c.colony_slot, kColonyPlanet);
     const int side = c.defender_player;
-    const bool empire = side >= 0 && side < kEmpires;
-    const int colour = empire ? c.players.u8(side, kColour) & 7 : 2;
+    const auto side_colour = battle_side_colour(state, side);
+    const bool empire = side_colour.has_value();
+    // The pictures differ in shades of the side's own ramp only: a new colour can take any of them.
+    const std::size_t colour = side_colour && !is_new_colour(*side_colour) ? *side_colour : 2U;
     const int size = !empire ? 2 : (planet < state.planets.count() ? state.planets.u8(planet, kPlanetSize) : 0);
     const render::Point at = radar_at(c.ships.u8(0, sf::grid_x), c.ships.u8(0, sf::grid_y));
     if (size == 0) {
         blip(surface, at.x, at.y, 4, kRamp + pulse);
     } else if (size <= static_cast<int>(kRadarPlanetSizes)) {
-        const std::size_t k = static_cast<std::size_t>(colour) * kRadarPlanetSizes + static_cast<std::size_t>(size) - 1;
+        const std::size_t k = colour * kRadarPlanetSizes + static_cast<std::size_t>(size) - 1;
         if (k < art.radar_planets.size() && art.radar_planets[k]) {
             render::Sprite picture = *art.radar_planets[k];
             for (std::uint8_t& p : picture.bytes) {

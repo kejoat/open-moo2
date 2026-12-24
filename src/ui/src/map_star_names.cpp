@@ -9,6 +9,7 @@
 #include <string>
 
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/map_names.hpp"
 
 namespace openmoo2::ui {
@@ -21,8 +22,10 @@ constexpr unsigned kNameOutlineStyle = 4;
 constexpr std::int32_t kNameSpacing = 1;
 constexpr int kBrightestPlain = 16;      // a glowing plain name ends at this colour
 constexpr int kEmpireShades = 8;         // a glowing name in an empire's colour at most this far above its colour
+constexpr int kNewShades = 3;            // the same for a new colour: the green ramp has only three more
 constexpr std::size_t kWhiteEmpire = 3;  // two empire colours have their own rules
 constexpr std::size_t kPurpleEmpire = 5;
+constexpr int kPromiseBody = 0x78, kPromiseSecond = 0x79;  // the line of an empire with a new colour: made from green
 constexpr std::uint8_t kPromiseLine[8] = {0x80, 0x7B, 0x78, 0x2C, 0x86, 0x9F, 0x83, 0x7E};
 constexpr std::int32_t kGateGap = 4;
 constexpr std::int32_t kMiddle = 4;  // a star's bright middle reaches this far: no sign of another star lies on it
@@ -39,12 +42,15 @@ Colours plain_colours(int shine) {
     return out;
 }
 
-Colours empire_colours(std::size_t colour, int shine) {
+// `darker`: the name of a star with outposts only, of an empire with a new colour (the others are darkened there).
+Colours empire_colours(const Surface& surface, std::size_t colour, int shine, int darker = 0) {
     Colours out;
-    const std::uint8_t* base = kEmpireText[colour & 7U];
+    const EmpireInk ink(surface.palette(), kMapEmpires, colour);
+    const std::uint8_t* base = kEmpireText[ink.row()];
     const int more = colour == kWhiteEmpire ? shine * 7 / 4 : shine * 3 / 2;
-    out.fill(static_cast<std::uint8_t>(std::min(base[1] + more, base[1] + kEmpireShades)));
-    out[0] = base[0];
+    const int most = is_new_colour(colour) ? kNewShades : kEmpireShades;
+    out.fill(ink(std::min(base[1] + more, base[1] + most) - darker));
+    out[0] = ink(base[0]);
     return out;
 }
 
@@ -176,9 +182,13 @@ void draw_shared_name(Surface& surface, const GalaxyMapArt& art, render::TextSty
     std::int32_t from = at.x;
     for (const sim::StarShare& share : s.shares) {
         const std::int32_t to = from + std::min(width, share.colonies * unit);
-        style.colours = empire_colours(share.colour, 0);
-        for (std::uint8_t& c : style.colours) {
-            c = static_cast<std::uint8_t>(c + more);
+        style.colours = empire_colours(surface, share.colour, 0);
+        if (is_new_colour(share.colour)) {
+            style.colours = empire_colours(surface, share.colour, more);
+        } else {
+            for (std::uint8_t& c : style.colours) {
+                c = static_cast<std::uint8_t>(c + more);
+            }
         }
         render::ClipRect part = area;
         part.x1 = std::max(part.x1, from);
@@ -324,7 +334,7 @@ std::vector<StarSigns> layout_map_signs(render::Size screen, const GalaxyMapArt&
             const NamePlace& n = places[i];
             const std::int32_t middle = n.box.y + n.box.h / 2;
             if (promise) {
-                if (s.shares.size() <= 1 && s.promised_to_colour < 8) {
+                if (s.shares.size() <= 1 && s.promised_to_colour < kAllColours) {
                     const std::int32_t after = n.centre.x - n.box.w / 2 + n.box.w + kSignBox / 2 + 1;
                     wish(i, shape_places(n, {after, n.box.y + n.box.h}, 1), true, {s.promised_to_colour});
                 }
@@ -391,8 +401,10 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     render::TextStyle style = name_style(viewport.scale);
     const int bright = shine ? shine->name : 0;
     const bool owned = s.name_tone == sim::NameTone::owner;
-    style.colours = owned ? empire_colours(s.owner_colour, bright) : plain_colours(bright);
-    if (s.outposts_only) {
+    const bool new_colour = owned && is_new_colour(s.owner_colour);
+    style.colours = owned ? empire_colours(surface, s.owner_colour, bright, new_colour && s.outposts_only ? 1 : 0)
+                          : plain_colours(bright);
+    if (s.outposts_only && !new_colour) {
         const int darker = owned || s.foreign_unexplored ? 1 : 2;
         for (std::size_t k = 1; k < style.colours.size(); ++k) {
             style.colours[k] = static_cast<std::uint8_t>(std::max(style.colours[k] - darker, 0));
@@ -417,11 +429,14 @@ void draw_star_name(Surface& surface, const GalaxyMapArt& art, const sim::Galaxy
     style.zero_width_no_advance = place.at_border;
     render::draw_text(surface.pixels(), *art.fonts, style, {left, top}, place.text, &*surface.clip());
     draw_shapes();
-    if (s.promised_to_colour < 8) {
+    if (s.promised_to_colour < kAllColours) {
         // Where the name would stand without the border.
-        const std::uint8_t colour = kPromiseLine[s.promised_to_colour];
+        const EmpireInk ink(surface.palette(), kMapEmpires, s.promised_to_colour);
+        const bool new_line = is_new_colour(s.promised_to_colour);
+        const std::uint8_t colour = new_line ? ink(kPromiseBody) : kPromiseLine[ink.row()];
         const bool lighter_above = s.promised_to_colour == kWhiteEmpire || s.promised_to_colour == kPurpleEmpire;
-        const std::uint8_t second = static_cast<std::uint8_t>(lighter_above ? colour - 3 : colour + 1);
+        const std::uint8_t second =
+            new_line ? ink(kPromiseSecond) : static_cast<std::uint8_t>(lighter_above ? colour - 3 : colour + 1);
         const render::Point from{place.centre.x - width / 2, top + art.fonts->faces[style.font].height};
         const auto line = [&](std::int32_t y, std::uint8_t index) {
             render::LinePattern pattern;

@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
@@ -54,15 +55,18 @@ using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
 // The text colours of a row (docs/re/planets-list.md "Text colours"): `owner` is the colour number of the empire that
 // has a colony on the planet; state 0 normal, 1 pointer on the row, 2 pointer on a row that cannot be reached.
-Colours row_colours(std::optional<std::uint8_t> owner, int state) {
+Colours row_colours(const Surface& surface, std::optional<std::uint8_t> owner, int state, bool new_colours) {
     std::uint8_t a = 0;
     std::uint8_t c = 0;
     std::uint8_t two = 0;
     if (owner) {
-        const auto base = static_cast<std::uint8_t>(0xCF + 6 * *owner);
-        a = base;
-        c = static_cast<std::uint8_t>(base + (state == 0 ? 4 : state == 1 ? 5 : 3));
-        two = static_cast<std::uint8_t>(base + (state == 0 ? 2 : state == 1 ? 3 : 1));
+        const EmpireInk ink(surface.palette(), kPlanetsEmpires, *owner);
+        const int base = 0xCF + 6 * static_cast<int>(ink.row());
+        a = ink(base);
+        c = ink(base + (state == 0 ? 4 : state == 1 ? 5 : 3));
+        // With new colours the second shades of the ramps hold them (kPlanetsSpare): the third one is as good.
+        const int darkest = new_colours ? 2 : 1;
+        two = ink(base + (state == 0 ? 2 : state == 1 ? 3 : darkest));
     } else if (state == 0) {
         a = 0x40;
         c = 0x41;
@@ -230,7 +234,7 @@ void draw_row(Surface& surface, const PlanetsListArt& art, const sim::PlanetsLis
     const std::int32_t y0 = kPlanetRowTop + layout.content_delta(r);
     const std::optional<std::uint8_t> owner =
         p.colony_owner != sim::kNoColonyOwner ? std::optional<std::uint8_t>{p.colony_colour} : std::nullopt;
-    const Colours colours = row_colours(owner, state);
+    const Colours colours = row_colours(surface, owner, state, art.new_colours);
 
     // The planet picture, centred in the cell's 86 x 25 box.
     const std::size_t key = static_cast<std::size_t>(p.climate) * 5 + std::min<std::size_t>(p.size, 4);
@@ -493,7 +497,10 @@ void draw_scan_frame(Surface& surface, const sim::PlanetsListView& view, const P
     const auto star_index = static_cast<std::size_t>(index);
     const sim::PlanetsMapStar& star = view.stars[star_index];
     const auto [cx, cy] = map_star_at(view, star_index, box);
-    const auto colour = static_cast<std::uint8_t>(star.home_colour >= 0 ? star.home_colour * 6 + 0xD4 : 0xE2);
+    const EmpireInk ink(surface.palette(), kPlanetsEmpires,
+                        static_cast<std::size_t>(std::max<int>(star.home_colour, 0)));
+    const std::uint8_t colour =
+        star.home_colour >= 0 ? ink(static_cast<int>(ink.row()) * 6 + 0xD4) : std::uint8_t{0xE2};
     auto& fb = surface.pixels();
     for (std::int32_t d = -4; d <= 4; ++d) {
         fb.put({cx + d, cy - 4}, colour);
@@ -850,8 +857,11 @@ void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& 
     state.scan_by_ship = false;
 }
 
-// The data's text for a monster owner (9..14); empty for others or a missing text.
+// The data's text for a monster owner (9..14, from 25 on with more than 8 empires); empty for others or a missing text.
 std::string monster_name(Assets& assets, int owner) {
+    if (sim::kLayout13.special(owner)) {
+        owner = sim::EmpireLayout{}.special_base + sim::kLayout13.special_index(owner);
+    }
     constexpr std::array<std::size_t, 6> kNames{659, 173, 246, 272, 281, 324};  // E strings of the owners 9..14
     const auto at = static_cast<std::size_t>(owner - 9);
     auto e = assets.e_strings();
@@ -897,6 +907,11 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     } else {
         fail(picture.error());
     }
+    art->new_colours =
+        is_new_colour(view.viewer_colour) ||
+        std::ranges::any_of(view.stars, [](const auto& s) { return s.marker >= sim::kFirstNewPicture; }) ||
+        std::ranges::any_of(view.planets, [](const auto& p) { return is_new_colour(p.colony_colour); });
+    const formats::Vga6Palette colours = empire_palette(art->palette, kPlanetsEmpires);
     if (auto blends = assets.blend_colours()) {
         art->blend_colours = *blends;
     } else {
@@ -928,12 +943,16 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     art->down_pressed = pressed_picture(assets, kPlntsum, kEntryDown);
     art->return_pressed = pressed_picture(assets, kPlntsum, kEntryReturn);
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
-        for (std::size_t f = 0; f < kPlanetsMapStarFrames; ++f) {
-            art->map_stars[i][f] = load(kEntryStars + i, f);
+        for (std::size_t f = 0; has_marker(i, art->new_colours) && f < kPlanetsMapStarFrames; ++f) {
+            auto s = marker_sprite(assets, kPlntsum, kEntryStars, i, f, colours, kPlanetsEmpires);
+            s ? static_cast<void>(art->map_stars[i][f] = *s) : fail(s.error());
         }
     }
     for (std::size_t i = 0; i < art->ship_icons.size(); ++i) {
-        art->ship_icons[i] = load(kEntryShipIcons + i);
+        if (!is_new_colour(i) || art->new_colours) {
+            auto s = empire_sprite(assets, kPlntsum, kEntryShipIcons, 1, i, 0, colours, kPlanetsEmpires);
+            s ? static_cast<void>(art->ship_icons[i] = *s) : fail(s.error());
+        }
     }
     for (const sim::PlanetsListPlanet& p : view.planets) {
         const std::size_t key = static_cast<std::size_t>(p.climate) * 5 + std::min<std::size_t>(p.size, 4);
@@ -983,6 +1002,9 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
     surface.set_blend_colours(art.blend_colours);
     if (art.palette) {
         surface.apply(*art.palette);
+    }
+    if (art.new_colours) {
+        add_empire_colours(surface, kPlanetsEmpires);
     }
     if (wide.background != nullptr) {
         surface.pixels().blit(*wide.background, {0, 0});

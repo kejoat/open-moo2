@@ -175,7 +175,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                                  .picture = s.spectral == sim::StarClass::black_hole ? sim::kMapStarBlackHole
                                             : s.spectral == sim::StarClass::brown || s.name_tone != sim::NameTone::owner
                                                 ? sim::kMapStarNoOwner
-                                                : s.owner_colour,
+                                                : sim::colour_picture(s.owner_colour),
                                  .colony = map_star_colony(save, save.stars[i], viewer)});
         }
     }

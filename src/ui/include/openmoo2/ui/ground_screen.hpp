@@ -73,7 +73,7 @@ struct GroundLine {
 
 // What a side's pictures depend on.
 struct GroundSideArt {
-    std::uint8_t colour = 0;    // the empire's colour number 0..7
+    std::uint8_t colour = 0;    // the empire's colour number 0..12
     std::uint8_t race = 0;      // picture race (player byte +0x25) of the troop icons
     bool alt_armour = false;    // player byte +0x12F is 3: the other armour pictures and icon
     bool alt_infantry = false;  // player byte +0x1A7 is 3: the other infantry icon
@@ -102,7 +102,8 @@ struct GroundArt {
     BuildingSprites buildings{};
     std::array<ColonyScreenArt::EdgePart, 2> edge_buildings{};
     std::array<std::uint8_t, 2> colour{};
-    bool alt_armour = false;  // the defender's
+    bool new_colours = false;  // an empire beyond the eighth fights: the palette gets its colours
+    bool alt_armour = false;   // the defender's
 };
 
 // Loads them for one colony and two sides.

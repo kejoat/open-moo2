@@ -87,7 +87,7 @@ struct ShipDesignArt {
     std::shared_ptr<const WarningBoxArt> warning{};
     std::shared_ptr<const NoticeBoxArt> notice{};
     std::map<std::size_t, std::shared_ptr<const render::Sprite>> ships{};  // by SHIPS.LBX entry
-    std::array<std::optional<formats::PalettePart>, 8> ship_palettes{};
+    std::array<std::optional<formats::PalettePart>, sim::kEmpireColours> ship_palettes{};
     std::shared_ptr<const render::FontSet> fonts{};
     ShipDesignTexts texts{};
 };

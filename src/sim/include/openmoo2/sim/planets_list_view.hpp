@@ -49,7 +49,7 @@ struct PlanetsListPlanet {
 struct PlanetsMapStar {
     std::uint16_t x = 0;
     std::uint16_t y = 0;
-    std::uint8_t marker = 8;       // 0..7 = empire colour (a home star), 8 = plain, 10 = black hole
+    std::uint8_t marker = 8;       // an empire's colour (`colour_picture`), 8 = plain, 10 = black hole
     std::string name{};            // the star's name
     std::int8_t home_colour = -1;  // colour number of the empire whose home star it is, -1 none (frames its box)
     bool explored = false;         // the viewer has explored it (or sees everything)

@@ -11,6 +11,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -340,6 +341,10 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     surface.fill(0);
     if (art.palette) {
         surface.apply(*art.palette);
+    }
+    if (std::ranges::any_of(view.stat_empires, [](const auto& e) { return is_new_colour(e.colour); }) ||
+        std::ranges::any_of(view.graph_empires, [](const auto& e) { return is_new_colour(e.colour); })) {
+        add_empire_colours(surface, kInfoEmpires);
     }
     surface.set_pointer_images(art.pointer_images);
     const InfoPlaces& places = state.places;

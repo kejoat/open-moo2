@@ -62,7 +62,7 @@ struct ShipTravel {
 struct FleetsShip {
     std::uint16_t slot = 0;     // the ship's slot in the ship table (what a move order names)
     std::uint8_t owner = 0;     // empire number
-    std::uint8_t colour = 0;    // picture block: the colour number 0..7 of the empire that built it, 8 for others
+    std::uint8_t colour = 0;    // picture block: `colour_picture` of the empire that built it, 8 for others
     std::uint8_t picture = 0;   // the ship's picture number inside the colour's block (ship byte +0x5C)
     std::uint8_t hull = 0;      // hull class (ship byte +0x10)
     std::uint8_t kind = 0;      // ship byte +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost ship

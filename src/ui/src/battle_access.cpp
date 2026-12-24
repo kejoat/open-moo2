@@ -9,12 +9,12 @@
 #include <vector>
 
 #include "openmoo2/render/blend.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
-constexpr int kEmpires = 8;
 constexpr int kColourByte = 0x26;  // player record, as the battle's pictures
 
 // One row per line, bit 4 = the left column: triangle to the right, ring, diagonal cross.
@@ -37,10 +37,10 @@ void put_clipped(Surface& surface, render::Point at, std::uint8_t colour) {
 // The empire colour of a side; none for monsters.
 std::optional<std::size_t> battle_side_colour(const sim::TacticalState& state, int side) {
     const sim::RecordTable& players = state.combat.players;
-    if (side < 0 || side >= kEmpires || side >= players.count()) {
+    if (side < 0 || side >= players.count() || sim::layout_of(players).special(side)) {
         return std::nullopt;
     }
-    return static_cast<std::size_t>(players.u8(side, kColourByte) & 7);
+    return std::size_t{sim::empire_colour(players.u8(side, kColourByte))};
 }
 
 // With `signs`: the colour's shape, in a square or beside a picture's lower left pixel.

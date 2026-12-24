@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -64,10 +65,23 @@ public:
         }
         return *s;
     }
-    void base(MultiplayerArt& art) {
+    // A banner of a row of eight; base() was called before.
+    std::shared_ptr<const render::Sprite> banner(std::size_t first, std::size_t colour) {
+        auto s = empire_sprite(*assets_, kArchive, first, 1, colour, 0, palette_, kSeatEmpires);
+        if (!s) {
+            note(s.error());
+            return nullptr;
+        }
+        return *s;
+    }
+    void base(MultiplayerArt& art, bool new_colours = false) {
         if (auto pal = assets_->font_palette(kPalette)) {
             art.palette = (*pal)->colours;
             art.pointer_images = *pal;
+            if (new_colours) {
+                add_empire_colours(art.palette, kSeatEmpires);
+            }
+            palette_ = art.palette;
         } else {
             note(pal.error());
         }
@@ -89,6 +103,7 @@ public:
 private:
     Assets* assets_;
     std::string_view screen_;
+    formats::Vga6Palette palette_{};
     std::string error_;
 };
 
@@ -445,12 +460,12 @@ Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art
     constexpr std::size_t kFirstBanner = 46, kBannerColours = 8;
     auto art = std::make_shared<NextPlayerArt>();
     Loader l(assets, "next player");
-    l.base(art->base);
+    l.base(art->base, std::ranges::any_of(rows, [](const SeatRow& row) { return is_new_colour(row.banner); }));
     art->top = l.sprite(19);
     art->row = l.sprite(20);
     art->bottom = l.sprite(21);
     for (const SeatRow& row : rows) {
-        art->banners.push_back(l.sprite(kFirstBanner + kBannerColours * row.race + row.banner));
+        art->banners.push_back(l.banner(kFirstBanner + kBannerColours * row.race, row.banner));
     }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
@@ -459,10 +474,10 @@ Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art
 }
 
 // Loads the hand-over screen.
-Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets) {
+Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets, std::uint8_t banner) {
     MultiplayerArt art;
     Loader l(assets, "hand-over");
-    l.base(art);
+    l.base(art, is_new_colour(banner));
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
     }
@@ -490,8 +505,9 @@ void HandOverScreen::draw(Surface& surface) {
         render::draw_text(surface.pixels(), *art_.fonts, style, {(render::kClassicSize.w - width) / 2, y}, text,
                           nullptr);
     };
-    const auto base = static_cast<std::uint8_t>(kSeatColours + 6 * banner_);
-    centred(ruler_, 210, base, static_cast<std::uint8_t>(base + kSeatOpen));
+    const EmpireInk ink(surface.palette(), kSeatEmpires, banner_);
+    const int base = kSeatColours + 6 * static_cast<int>(ink.row());
+    centred(ruler_, 210, ink(base), ink(base + kSeatOpen));
     centred(line_, 234, kNumberShade, kNumberHuman);
 }
 
@@ -576,7 +592,8 @@ void NextPlayerScreen::draw(Surface& surface) {
             draw_empire_sign(surface, {kSeatBannerX - kSignBox, kSeatBannerDown + down + art_->banners[r]->size.h / 2},
                              row.banner);
         }
-        const int base = kSeatColours + 6 * row.banner;
+        const EmpireInk ink(surface.palette(), kSeatEmpires, row.banner);
+        const int base = kSeatColours + 6 * static_cast<int>(ink.row());
         const bool hovered = hover_ == r && !row.done;
         const int limit = base + (hovered ? kSeatHover : (row.done ? kSeatDone : kSeatOpen));
         render::TextStyle style;
@@ -584,10 +601,9 @@ void NextPlayerScreen::draw(Surface& surface) {
         style.hspace = 1;
         for (std::size_t k = 1; k < style.colours.size(); ++k) {
             const int colour = k == 2 ? limit - 1 : limit;
-            style.colours[k] =
-                static_cast<std::uint8_t>(hovered ? std::clamp(colour + pulse_, base + 1, base + 5) : colour);
+            style.colours[k] = ink(hovered ? std::clamp(colour + pulse_, base + 1, base + 5) : colour);
         }
-        style.colours[0] = static_cast<std::uint8_t>(base);
+        style.colours[0] = ink(base);
         render::draw_text(surface.pixels(), *art_->base.fonts, style, {kSeatTextX, kSeatTextDown + down}, row.text,
                           nullptr);
     }

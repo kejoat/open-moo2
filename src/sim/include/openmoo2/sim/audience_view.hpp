@@ -56,7 +56,7 @@ struct AudienceOffers {
 };
 
 // One star of the system picker's map (docs/re/diplomacy-actions.md "The map picker"): its place inside the picker's
-// box and the colour number of the empire that holds it (-1: none, drawn white).
+// box and the picture number (`colour_picture`) of the empire that holds it (-1: none, drawn white; 9: a black hole).
 struct AudienceStarDot {
     std::int16_t x = 0;
     std::int16_t y = 0;
@@ -78,7 +78,7 @@ struct AudienceView {
     std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
     std::uint8_t empire = 0;                     // the other empire
     std::uint8_t race = 0;                       // its race: the scene is DIPLOMAT.LBX 13 + 2 race and 14 + 2 race
-    std::uint8_t colour = 0;                     // its colour 0..7: the colour of the header
+    std::uint8_t colour = 0;                     // its colour 0..12: the colour of the header
     std::string leader{};                        // its leader's name (placeholder 0x83 of the greeting)
     std::string race_name{};                     // its race's name in its record (placeholder 0x82, the header)
     std::string viewer_race_name{};              // the viewer's race's name in its record (placeholder 0x81)

@@ -35,7 +35,7 @@ struct StarSight {
     StarClass spectral = StarClass::blue;
     std::string name{};
     NameTone name_tone = NameTone::hidden;
-    std::uint8_t owner_colour = 0;  // empire colour number for NameTone::owner
+    std::uint8_t owner_colour = 0;  // empire colour number 0..12 for NameTone::owner
     bool explored = false;          // the viewer has visited the star (the fleet panel's readouts)
     // The star at the other end of a wormhole whose line the map draws from this star (docs/re/galaxy-map.md
     // "Wormhole lines"): the viewer has explored this star or sees everything. kNoStar = no line.
@@ -66,8 +66,8 @@ inline constexpr std::uint16_t kNoStar = 0xFFFF;
 // One fleet icon: a group of ships of one empire with the same position and state, that the viewer sees.
 struct FleetSight {
     std::uint8_t owner = 0;
-    // Icon picture: the empire's colour number (0..7) for empires 0..7, else the owner number itself (8 and the
-    // monster owners 9..14).
+    // Icon picture: the empire's colour (`colour_picture`: 0..7, 16..20), else 8 for the invaders and 9..14 for the
+    // guardian and the monsters.
     std::uint8_t picture = 0;
     FleetSpot spot = FleetSpot::star_primary;
     std::uint16_t star = kNoStar;  // star table index for the star spots

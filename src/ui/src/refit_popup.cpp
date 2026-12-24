@@ -10,6 +10,7 @@
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/design_info.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -47,7 +48,7 @@ constexpr std::int32_t kRefitStep = 5;  // a click on an arrow scrolls one row o
 }  // namespace
 
 std::size_t refit_ship_entry(std::uint8_t colour, std::uint8_t picture) noexcept {
-    return static_cast<std::size_t>(colour) * kShipsPerColour + picture;
+    return ship_block(colour) * kShipsPerColour + picture;
 }
 
 render::Rect refit_cell_rect(int k) noexcept {

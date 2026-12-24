@@ -203,7 +203,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         } else if (star.color == kBrownStar) {
             out.map.marker = 8;
         } else if (has_home) {
-            out.map.marker = save.players[owner].raw[kPlayerColourOffset];
+            out.map.marker = sim::colour_picture(save.players[owner].raw[kPlayerColourOffset]);
         }
         const std::uint8_t lid = sim::empire_u8(star.raw, kStarLeaderOffset, viewer);
         if (lid < kLeaderRecords) {

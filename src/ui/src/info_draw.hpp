@@ -31,6 +31,8 @@ inline constexpr std::array<Colours, 8> kEmpire{{{178, 198, 167, 195, 196, 197, 
                                                  {178, 238, 235, 235, 236, 237, 238, 239},
                                                  {178, 246, 243, 243, 244, 245, 246, 247},
                                                  {178, 254, 251, 251, 252, 253, 254, 255}}};
+// The row of an empire, also of one beyond the eighth.
+[[nodiscard]] Colours empire_text(const Surface& surface, std::uint8_t colour);
 inline constexpr std::uint8_t kDarkLine = 177;
 inline constexpr std::uint8_t kGreenLine = 185;
 

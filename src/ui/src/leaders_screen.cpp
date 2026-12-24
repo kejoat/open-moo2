@@ -9,6 +9,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
@@ -421,6 +422,10 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
             error = std::format("leaders screen: {}", what);
         }
     };
+    // Whether a star or fleet of the map belongs to an empire beyond the eighth.
+    const bool new_colours = fleets_show_new_colours(view.fleets) || std::ranges::any_of(view.stars, [](const auto& s) {
+                                 return s.map.marker >= sim::kFirstNewPicture;
+                             });
     const auto load = [&](std::size_t entry, std::size_t frame = 0) -> std::shared_ptr<const render::Sprite> {
         auto s = assets.sprite(kOfficer, entry, frame);
         if (!s) {
@@ -432,6 +437,9 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
     if (auto palette = assets.font_palette(0)) {
         art->base_palette = (*palette)->colours;
         art->pointer_images = *palette;
+        if (new_colours) {
+            add_empire_colours(art->base_palette, kMapEmpires);
+        }
     } else {
         fail(palette.error());
     }
@@ -476,7 +484,10 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
         art->skill_icons[i] = load(kEntrySkillIcons + i);
     }
     for (std::size_t i = 0; i < art->map_stars.size(); ++i) {
-        art->map_stars[i] = load(kEntryMapStars + i);
+        if (has_marker(i, new_colours)) {
+            auto s = marker_sprite(assets, kOfficer, kEntryMapStars, i, 0, art->base_palette, kMapEmpires);
+            s ? static_cast<void>(art->map_stars[i] = *s) : fail(s.error());
+        }
     }
     if (auto fleets = load_fleets_art(assets, view.fleets)) {
         // The map's fleet icons are this screen's own pictures: the shapes of the fleets screen in brighter colours.
@@ -487,7 +498,8 @@ Expected<std::shared_ptr<const LeadersArt>, std::string> load_leaders_art(Assets
             }
             own->small_icons[p] = {};
             for (std::size_t frame = 0; frame < kLeadersSmallFrames; ++frame) {
-                if (auto s = assets.sprite(kOfficer, kEntrySmallIcons + p, frame)) {
+                if (auto s =
+                        marker_sprite(assets, kOfficer, kEntrySmallIcons, p, frame, art->base_palette, kMapEmpires)) {
                     own->small_icons[p][frame] = *s;
                 } else if (frame == 0) {
                     fail(s.error());  // the monster icons have seven frames
@@ -690,14 +702,15 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
                 line = colony ? star_text(art, star) : star.map.name;
                 // The star's holder (recomputed from the colonies like the marker colours; the colour of its empire).
                 const bool recomputed = view.fleets.stars.size() == view.stars.size();
+                constexpr std::uint8_t kNoHolder = 0xFF;
                 const int holder = recomputed
-                                       ? (view.fleets.stars[index].marker < 8 ? view.fleets.stars[index].marker : -1)
+                                       ? int{sim::picture_colour(view.fleets.stars[index].marker).value_or(kNoHolder)}
                                        : star.map.home_colour;
-                if (holder >= 0) {
-                    const std::uint8_t base =
-                        kEmpireTextBase[std::min<std::size_t>(static_cast<std::size_t>(holder), 7)];
-                    colours.fill(static_cast<std::uint8_t>(base + 5));
-                    colours[0] = static_cast<std::uint8_t>(base + 1);
+                if (holder >= 0 && holder < kNoHolder) {
+                    const EmpireInk ink(surface.palette(), kMapEmpires, static_cast<std::size_t>(holder));
+                    const std::uint8_t base = kEmpireTextBase[ink.row()];
+                    colours.fill(ink(base + 5));
+                    colours[0] = ink(base + 1);
                 }
             }
             const render::TextStyle style = fitted_style(*art.fonts, colours, line, 3, 2, 203 + right - left, 1, 0);

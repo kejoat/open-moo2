@@ -219,7 +219,8 @@ private:
     std::uint8_t banner_;
     FrameSides sides_;
 };
-[[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets);
+[[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(
+    Assets& assets, std::uint8_t banner = 0);  // the colour number of the player whose name stands there
 
 // The box between two turns where the next human clicks their own line.
 class NextPlayerScreen final : public Screen {

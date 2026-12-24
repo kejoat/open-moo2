@@ -13,6 +13,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
 
 namespace openmoo2::app {
@@ -33,7 +34,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session
     }
     OPENMOO2_LOG_TRACE("app", "monster demand for player {} at star {}", q.human, q.star);
     auto e = session.assets->e_strings();
-    auto art = ui::load_monster_demand_art(*session.assets);
+    auto art = ui::load_monster_demand_art(*session.assets, game.players.size() > ui::kDataColours);
     auto map = save::to_colonies_list_view(game, static_cast<std::uint16_t>(q.human), session.rules->economy);
     if (!e || !art || !map) {
         return Unexpected<std::string>{!e ? e.error() : !art ? art.error() : map.error().message};

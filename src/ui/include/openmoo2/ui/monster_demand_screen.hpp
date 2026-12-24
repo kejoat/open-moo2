@@ -40,7 +40,9 @@ struct MonsterDemandArt {
     std::shared_ptr<const render::FontSet> fonts{};
 };
 // Loads them.
-[[nodiscard]] Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(Assets& assets);
+[[nodiscard]] Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_demand_art(
+    Assets& assets,
+    bool new_colours = false);  // the game has more than eight empires
 
 // A monster asks to be paid: refuse or pay, then perhaps pick a star.
 class MonsterDemandScreen final : public Screen {

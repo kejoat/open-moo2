@@ -106,7 +106,7 @@ TEST_CASE("access: the thirteen signs differ in several pixels and draw only wit
     ui::draw_empire_sign(surface, {100, 100}, 2);
     CHECK(std::ranges::equal(surface.pixels().pixels(), before));  // off: not a pixel
     const Switches on({.signs = true});
-    ui::draw_empire_sign(surface, {100, 100}, 8);  // no empire, no sign
+    ui::draw_empire_sign(surface, {100, 100}, 13);  // no empire, no sign
     CHECK(std::ranges::equal(surface.pixels().pixels(), before));
     ui::draw_empire_sign(surface, {100, 100}, 2);
     CHECK_FALSE(std::ranges::equal(surface.pixels().pixels(), before));

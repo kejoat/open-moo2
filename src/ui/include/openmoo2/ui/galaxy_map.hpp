@@ -62,15 +62,16 @@ inline constexpr std::array<render::Point, kMapButtons> kMapButtonPictureAt{
     {{249, 5}, {544, 441}, {0, 425}, {0, 425}, {0, 425}, {244, 428}, {244, 455}, {306, 425}, {306, 425}, {306, 425}}};
 inline constexpr std::size_t kSpriteSteps = 4;  // star sprite / nebula picture sizes (zoom steps)
 inline constexpr std::size_t kStarfieldLayers = 3;
-inline constexpr std::size_t kFleetPictures = 15;
+inline constexpr auto kFleetPictures = static_cast<std::size_t>(sim::kPictureNumbers);
 inline constexpr std::size_t kBlackHoleFrames = 16;  // frames of a black hole picture; every frame is a whole picture
 // Screen ticks (60 per second) of one black hole frame: the original steps every second timer interrupt, about 9.1
 // frames a second (measured 2026-12-15: one frame every 0.1117 s), so 91 frames per 600 ticks.
 inline constexpr std::uint32_t kBlackHoleFramesPer600Ticks = 91;
-// icon pictures: colours 0..7, owner 8, monster owners 9..14
+// icon pictures: colours 0..7, owner 8, monster owners 9..14, colours 8..12 as 16..20 (sim::colour_picture)
 
 // BUFFER0.LBX entry of a fleet icon: colours 0..7 -> 205 + 4 * colour + (3 - step), owner 8 -> 237 + (3 - step),
-// monster owners 9..14 -> 241 + 4 * (owner - 9) + step (docs/re/galaxy-map.md "Fleets"); `step` = sprite step.
+// monster owners 9..14 -> 241 + 4 * (owner - 9) + step (docs/re/galaxy-map.md "Fleets"); `step` = sprite step. A new
+// colour takes the entry of the old one its picture is made from.
 [[nodiscard]] std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept;
 
 struct StarSigns;  // map_star_names.hpp
@@ -126,8 +127,9 @@ struct MapViewport {
 struct EmpireTextColours {
     std::uint8_t shade = 0;
     std::uint8_t body = 0;
+    std::array<std::uint8_t, 4> frame{};  // the body and the three lighter ones: a raised frame, from dark to light
 };
-[[nodiscard]] EmpireTextColours empire_text_colours(std::uint8_t colour) noexcept;
+[[nodiscard]] EmpireTextColours empire_text_colours(const Surface& surface, std::uint8_t colour);
 
 // Everything the galaxy map draws, loaded once (Assets). Picture numbers: docs/re/galaxy-map.md.
 struct GalaxyMapArt {

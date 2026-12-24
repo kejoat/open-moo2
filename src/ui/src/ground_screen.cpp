@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 
 namespace openmoo2::ui {
@@ -118,22 +119,30 @@ constexpr std::array<std::array<std::uint8_t, 3>, 8> kPlayerTextColours{{
 }};
 
 // The column and heading text style of an empire colour.
-render::TextStyle player_text_style(std::uint8_t colour, std::size_t font) noexcept {
+render::TextStyle player_text_style(const Surface& surface, std::uint8_t colour, std::size_t font) {
     render::TextStyle style = landing_text_style();
     style.font = font;
-    const auto& slots = kPlayerTextColours[colour & 7U];
-    style.colours = {slots[0], slots[1], slots[2], 0, 0, 0, 0, 0};
+    const EmpireInk ink(surface.palette(), kColonyEmpires, colour);
+    const auto& slots = kPlayerTextColours[ink.row()];
+    style.colours = {ink(slots[0]), ink(slots[1]), ink(slots[2]), 0, 0, 0, 0, 0};
     style.outline_style = 1;  // the shadow is black (index 0): it only shows over the stars of the backdrop
     style.outline_colour = 0;
     return style;
 }
 
 // A picture with its colour blocks replaced by the empire's colour.
-render::Sprite recoloured(const render::Sprite& src, std::uint8_t colour) {
+render::Sprite recoloured(const render::Sprite& src, std::uint8_t colour, const formats::Vga6Palette& palette) {
     if (colour == 2) {
         return src;  // the pictures' own colours are the ramp of colour 2
     }
     render::Sprite out = src;
+    if (is_new_colour(colour)) {
+        const EmpireInk ink(palette, kGroundEmpires, colour);
+        for (std::uint8_t& b : out.bytes) {
+            b = (b >= 0xC0 && b <= 0xC7) || (b >= 0xE8 && b <= 0xEB) ? ink(b) : b;
+        }
+        return out;
+    }
     for (std::uint8_t& b : out.bytes) {
         if (b >= 0xC0 && b <= 0xC7) {
             b = kFullRamp[colour & 7U][static_cast<std::size_t>(b - 0xC0)];
@@ -235,6 +244,19 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
     } else {
         fail(frame.error());
     }
+    // The colours on the screen: the colony's, those of the boxes and, for an empire beyond the eighth, its own.
+    art->new_colours = is_new_colour(sides[0].colour) || is_new_colour(sides[1].colour);
+    Surface screen;
+    if (art->colony) {
+        screen.set_palette(art->colony->base_palette);
+    }
+    if (art->frame_palette) {
+        screen.apply(*art->frame_palette);
+    }
+    if (art->new_colours) {
+        add_empire_colours(screen, kGroundEmpires);
+    }
+    const formats::Vga6Palette palette = screen.palette();
     const auto frames = [&](std::string_view archive, std::size_t entry, std::uint8_t colour) {
         std::vector<std::shared_ptr<const render::Sprite>> out;
         auto pic = assets.picture(archive, entry);
@@ -248,7 +270,7 @@ Expected<std::shared_ptr<const GroundArt>, std::string> load_ground_art(Assets& 
                 fail(s.error());
                 return out;
             }
-            out.push_back(std::make_shared<const render::Sprite>(recoloured(**s, colour)));
+            out.push_back(std::make_shared<const render::Sprite>(recoloured(**s, colour, palette)));
         }
         return out;
     };
@@ -345,7 +367,7 @@ void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint
                        const TroopColumn& column, const std::shared_ptr<const render::Sprite>& icon, render::Point at) {
     const sim::ground::Block& block = column.block;
     const std::size_t cls = column.cls;
-    const render::TextStyle style = player_text_style(colour, kColumnFont);
+    const render::TextStyle style = player_text_style(surface, colour, kColumnFont);
     if (icon) {
         surface.draw(*icon, {at.x - icon->size.w / 2, at.y - 1 - icon->size.h});
     }
@@ -372,7 +394,7 @@ void draw_boxes_text(Surface& surface, const GroundArt& art, const GroundTexts& 
                      const std::array<std::vector<GroundLine>, 2>& lines, const ScenePlaces& places) {
     const render::FontSet& fonts = *art.fonts;
     for (std::size_t side = 0; side < 2; ++side) {
-        const render::TextStyle style = player_text_style(art.colour[side], kHeadingFont);
+        const render::TextStyle style = player_text_style(surface, art.colour[side], kHeadingFont);
         const std::int32_t x0 = kGroundBoxX[side] + places.side_x(side);
         const std::int32_t heading = (side == 0 ? 130 : 508) + places.side_x(side);
         const std::int32_t width = centred_text(surface, fonts, style, heading, kGroundHeadingY, texts.heading[side]);
@@ -414,6 +436,9 @@ void draw_ground_scene(Surface& surface, const GroundArt& art, const GroundTexts
     draw_colony_backdrop(surface, *art.colony);
     if (art.frame_palette) {
         surface.apply(*art.frame_palette);
+    }
+    if (art.new_colours) {
+        add_empire_colours(surface, kGroundEmpires);
     }
     for (std::size_t side = 0; side < 2; ++side) {
         const std::int32_t x0 = kGroundBoxX[side] + places.side_x(side);

@@ -15,6 +15,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -324,11 +325,13 @@ PlanetPalette build_planet_palette(const std::vector<PopupPlanet>& planets, form
             list.insert(list.end(), p->picture->palette->colours.begin(), p->picture->palette->colours.end());
         }
     }
-    if (list.size() > kPlanetPaletteCount) {
-        list = median_cut(list, kPlanetPaletteCount);
+    // In a game with more than eight empires the last entries hold their colours, and the planets get fewer.
+    const std::size_t room = map_has_new_colours(palette) ? kMapSpareFirst - kPlanetPaletteFirst : kPlanetPaletteCount;
+    if (list.size() > room) {
+        list = median_cut(list, room);
     }
     out.colours = list;
-    for (std::size_t i = 0; i < kPlanetPaletteCount; ++i) {
+    for (std::size_t i = 0; i < room; ++i) {
         palette[kPlanetPaletteFirst + i] = list.empty() ? formats::Vga6{} : list[std::min(i, list.size() - 1)];
     }
     const ColourFinder finder(palette);
@@ -618,6 +621,7 @@ void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupP
     }
     const render::Sprite& sprite = *art.brackets[frame % art.brackets.size()];
     const std::vector<std::uint8_t> pic = rasterize(sprite);
+    const EmpireInk ink(surface.palette(), kMapEmpires, p.bracket_colour);
     const std::int32_t w = sprite.size.w;
     const std::int32_t h = sprite.size.h;
     const std::int32_t x0 = origin.x + kPopupPlanetBase.x + p.place.dx - w / 2;
@@ -629,7 +633,7 @@ void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupP
                 continue;
             }
             if (v >= kBracketFirstValue && v < kBracketFirstValue + 9) {
-                v = static_cast<std::uint8_t>(p.bracket_base + (v - kBracketFirstValue));
+                v = ink(p.bracket_base + (v - kBracketFirstValue));
             }
             put_clipped(surface.pixels(), clip, x0 + x, y0 + y, v);
         }
@@ -798,6 +802,14 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     art->layout = layout;
     art->ring_cut_now = layout == PopupLayout::leaders || options.ring_cut_now;
     const bool embedded = layout == PopupLayout::leaders;
+    art->new_colours =
+        is_new_colour(view.viewer_colour) ||
+        std::ranges::any_of(view.fleets, [](const auto& f) { return f.picture >= sim::kFirstNewPicture; }) ||
+        std::ranges::any_of(view.slots, [](const auto& s) { return is_new_colour(s.owner_colour); });
+    const auto map_colours = map_empire_palette(assets);
+    if (!map_colours) {
+        return Unexpected<std::string>{map_colours.error()};
+    }
     art->explored = view.explored;
     auto fonts = assets.fonts();
     if (!fonts) {
@@ -914,10 +926,10 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
     {
         // The strip: icon x = 18 + the widths (+3 each) of all earlier fleets of the list; a second fleet of the same
         // owner moves that owner's icon to the later position (the table slot is overwritten).
-        std::array<std::optional<PopupIcon>, 15> slots{};
+        std::array<std::optional<PopupIcon>, 32> slots{};  // by owner code, also of a game with 13 empires
         std::int32_t advance = 0;
         for (const sim::SystemFleet& f : view.fleets) {
-            auto sprite = assets.sprite(kArchive, kShipIconEntry + f.picture);
+            auto sprite = marker_sprite(assets, kArchive, kShipIconEntry, f.picture, 0, *map_colours, kMapEmpires);
             if (!sprite) {
                 return Unexpected<std::string>{sprite.error()};
             }
@@ -926,9 +938,12 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             icon.colour = f.picture;
             icon.sprite = *sprite;
             icon.frames.push_back(*sprite);
-            if (auto pic = assets.picture(kArchive, kShipIconEntry + f.picture)) {
+            const auto empire = sim::picture_colour(f.picture);
+            const std::size_t like = empire ? EmpireInk(*map_colours, kMapEmpires, *empire).row() : f.picture;
+            if (auto pic = assets.picture(kArchive, kShipIconEntry + like)) {
                 for (std::size_t k = 1; k < (*pic)->frame_count; ++k) {
-                    auto icon_frame = assets.sprite(kArchive, kShipIconEntry + f.picture, k);
+                    auto icon_frame =
+                        marker_sprite(assets, kArchive, kShipIconEntry, f.picture, k, *map_colours, kMapEmpires);
                     if (!icon_frame) {
                         return Unexpected<std::string>{icon_frame.error()};
                     }
@@ -942,15 +957,16 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             icon.field = {icon.corner.x, icon.corner.y, (*sprite)->size.w + 1, (*sprite)->size.h + 1};
             advance += (*sprite)->size.w + kShipIconGap;
             PopupTip tip;
-            if (f.owner >= 8) {
+            if (!empire) {
                 tip.kind = PopupTip::Kind::monster;
                 tip.title = f.head_name;
                 tip.colours.fill(kMonsterTextColours[1]);
                 tip.colours[0] = kMonsterTextColours[0];
             } else {
-                const std::uint8_t base = kColourBase[std::min<std::size_t>(f.picture, 7)];
-                tip.colours.fill(static_cast<std::uint8_t>(base + 5));
-                tip.colours[0] = base;
+                const EmpireInk ink(*map_colours, kMapEmpires, *empire);
+                const std::uint8_t base = kColourBase[ink.row()];
+                tip.colours.fill(ink(base + 5));
+                tip.colours[0] = ink(base);
                 auto fmt = h_string(**strings, kHFleetTitle);
                 if (!fmt) {
                     return Unexpected<std::string>{fmt.error()};
@@ -993,7 +1009,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         }
         // The gates: the first kind (star byte +0x3F) names the empires of its bit field by race, the second (+0x40) by
         // leader; the mouse field of a gate sits 12 pixels further left when an earlier gate exists.
-        const std::uint8_t viewer_base = kColourBase[std::min<std::size_t>(view.viewer_colour, 7)];
+        const EmpireInk viewer_ink(*map_colours, kMapEmpires, view.viewer_colour);
+        const std::uint8_t viewer_base = kColourBase[viewer_ink.row()];
         std::int32_t field_right = kGateFieldRight;
         const auto add_gate = [&](bool present, std::size_t entry, std::int32_t dx, std::int32_t dy, std::size_t label,
                                   sim::EmpireMask bits,
@@ -1034,8 +1051,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
             tip.text += joined;
             tip.text.erase(tip.text.size() >= 2 ? tip.text.size() - 2 : 0);
             tip.text += ")";
-            tip.colours.fill(static_cast<std::uint8_t>(viewer_base + 6));
-            tip.colours[0] = viewer_base;
+            tip.colours.fill(viewer_ink(viewer_base + 6));
+            tip.colours[0] = viewer_ink(viewer_base);
             icon.tip = std::move(tip);
             art->gates.push_back(std::move(icon));
             return true;
@@ -1130,14 +1147,13 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         }
         // Colony or outpost marker at the planet's corner.
         if (slot.colony != sim::kNoColony) {
-            const std::size_t marker_entry =
-                (slot.outpost ? kOutpostMarkerEntry : kColonyMarkerEntry) + std::min<std::size_t>(slot.owner_colour, 7);
-            auto marker = assets.sprite(kArchive, marker_entry);
+            auto marker = empire_sprite(assets, kArchive, slot.outpost ? kOutpostMarkerEntry : kColonyMarkerEntry, 1,
+                                        slot.owner_colour, 0, *map_colours, kMapEmpires);
             if (!marker) {
                 return Unexpected<std::string>{marker.error()};
             }
             p.marker = *marker;
-            p.marker_colour = std::min<std::uint8_t>(slot.owner_colour, 7);
+            p.marker_colour = slot.owner_colour;
             std::int32_t mx = p.corner.x;
             std::int32_t my = p.corner.y;
             if (p.kind == 1) {
@@ -1205,7 +1221,8 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 }
             }
             if (slot.colony != sim::kNoColony) {
-                p.bracket_base = kColourBase[std::min<std::size_t>(slot.owner_colour, 7)];
+                p.bracket_base = kColourBase[EmpireInk(*map_colours, kMapEmpires, slot.owner_colour).row()];
+                p.bracket_colour = slot.owner_colour;
             }
         }
         p.own = slot.own && !slot.outpost;
@@ -1301,6 +1318,9 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
     }
     if (art.explored) {
         formats::Vga6Palette palette = surface.palette();
+        if (art.new_colours) {
+            add_empire_colours(palette, kMapEmpires);
+        }
         const PlanetPalette pal = build_planet_palette(art.planets, palette);
         surface.set_palette(palette);
         // Explored: sun, planets, markers, hover boxes, fleet and gate icons.
@@ -1367,7 +1387,7 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
             const render::Sprite& sprite =
                 hot && !icon.frames.empty() ? *icon.frames[hover.icon_frame % icon.frames.size()] : *icon.sprite;
             surface.draw(sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
-            draw_empire_sign(surface, {origin.x + icon.corner.x + 1, origin.y + icon.corner.y + 1}, icon.colour);
+            draw_picture_sign(surface, {origin.x + icon.corner.x + 1, origin.y + icon.corner.y + 1}, icon.colour);
         }
         for (const PopupIcon& icon : art.gates) {
             surface.draw(*icon.sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});

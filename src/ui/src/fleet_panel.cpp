@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 
 namespace openmoo2::ui {
@@ -207,7 +208,7 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
         }
     }
     for (const sim::FleetsShip& ship : view.ships) {
-        const std::size_t entry = static_cast<std::size_t>(ship.colour) * kShipsPerColour + ship.picture;
+        const std::size_t entry = ship_block(ship.colour) * kShipsPerColour + ship.picture;
         if (!art->ships.contains(entry)) {
             art->ships[entry] = load(kShips, entry);
         }
@@ -215,10 +216,9 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
     // The panel loads the colour block of the fleet's owner into the ship colours (192..239): a foreign fleet's
     // pictures are drawn in the owner's colours, not the viewer's (verified 2026-12-18, issue #222). Fleets of
     // owners that are not empires keep the viewer's block.
-    const std::uint8_t palette_colour = view.owner < 8 ? view.colour : viewer_colour;
-    if (auto pic =
-            assets.picture(kShips, static_cast<std::size_t>(palette_colour) * kShipsPerColour + kShipPaletteEntry)) {
-        art->ship_palette = (*pic)->palette;
+    const std::uint8_t palette_colour = sim::picture_colour(view.colour).value_or(viewer_colour);
+    if (auto colours = ship_colours(assets, kShips, kShipsPerColour, kShipPaletteEntry, palette_colour)) {
+        art->ship_palette = std::move(*colours);
     }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
@@ -240,7 +240,7 @@ Expected<std::shared_ptr<const FleetPanelArt>, std::string> load_fleet_panel_art
 
 // The title: the race's fleet, or the head ship's name in capitals for owners that are not empires.
 std::string fleet_panel_title(const FleetPanelArt& art, const sim::FleetPanelView& view) {
-    if (view.owner < 9) {
+    if (!view.layout.from_guardian(view.owner)) {
         return format_h(art, kHFleet, std::array<FormatArg, 1>{std::string_view{view.race_name}});
     }
     std::string name = view.head_name;
@@ -395,7 +395,7 @@ void draw_fleet_panel(Surface& surface, const FleetPanelArt& art, const sim::Fle
             draw_sprite(surface, art.selection, at);
         }
         const sim::FleetsShip& ship = view.ships[index];
-        const auto it = art.ships.find(static_cast<std::size_t>(ship.colour) * kShipsPerColour + ship.picture);
+        const auto it = art.ships.find(ship_block(ship.colour) * kShipsPerColour + ship.picture);
         if (it != art.ships.end() && it->second) {
             const render::Size sz = it->second->size;
             surface.draw(*it->second, {at.x + (large ? 1 : 0) + (54 - sz.w) / 2, at.y + (53 - sz.h) / 2});
