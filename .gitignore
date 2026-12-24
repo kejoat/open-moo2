@@ -71,6 +71,7 @@ dumps/
 snapshots/
 extracted/
 assets-extracted/
+/out/
 
 # machine-local, never committed: tool installs, Ghidra projects (game code), temp files, worktrees
 local/
