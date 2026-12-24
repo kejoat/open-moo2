@@ -107,23 +107,10 @@
 			],
 			"recommend": "a",
 			"why": "All buttons of the main menu stay alike, as in the original. Half buttons do not occur in this menu of the original, and the German word Optionen becomes small there."
-		},
-		{
-			"id": "Q48",
-			"when": "now",
-			"issue": 159,
-			"title": "Scripts: may the build fetch the source code of Lua 5.5.1?",
-			"asked": "2026-12-24",
-			"about": "That scripts are written in Lua 5.5 is decided. To build it, our build has to fetch the source code of Lua once from its makers. What: lua-5.5.1.tar.gz from www.lua.org, the official site. Licence: MIT, which fits ours; the notice goes into our list of foreign licences. Upkeep: Lua is made by the same small team at a university in Brazil since 1993 and is used in very many games. Security: we found no known security hole in 5.5.1 in a search on 2026-12-24; older versions had some, all repaired. The build checks a fixed checksum, so a changed file is refused; it is the same file and the same checksum that your project a4 already uses. The code is fetched on your PC, on the two build machines and in the server checks on GitHub. In the game it runs only in the closed room we build around it: no files, no network, limits on time and memory. Nothing is installed on Windows.",
-			"options": [
-				{ "key": "a", "name": "Yes, fetch it", "means": "The work on scripts and campaigns goes on now. A separate security check of the closed room follows before players can use it." },
-				{ "key": "b", "name": "No, or later", "means": "The agent goes on with plans and tests only. Campaigns can be built from ready blocks, without scripts." }
-			],
-			"recommend": "a",
-			"why": "It is the official source, checked by a fixed checksum, and already in use in your other project. Alternatives such as Luau or an own small language would be more work and are not known to modders of this game."
 		}
 	],
 	"solved": [
+		{ "id": "S84", "issue": 159, "date": "2026-12-24", "title": "Scripts: the build may fetch the source code of Lua 5.5.1", "decision": "Yes. The build fetches Lua 5.5.1 from its official site www.lua.org and checks it against a fixed checksum.", "effect": "The work on scripts goes on. In the game Lua runs only in the closed room, and a separate security check comes before players can use it." },
 		{ "id": "S83", "issue": 584, "date": "2026-12-24", "title": "Import: an older copy together with the official patch becomes version 1.31", "decision": "The import uses the whole official patch, so that an older copy, for example from an unpatched CD, becomes version 1.31. The project does not host the patch and has no link to it, because its files belong to the publisher.", "effect": "Players put in their CD, add the patch file and get the version the game is made for. Their own files are never changed. Tested older versions can still be imported without the patch, with a note." },
 		{ "id": "S82", "issue": 434, "date": "2026-12-24", "title": "13 empires: as many as fit, also in the smallest galaxy", "decision": "The smallest galaxy with 1.5 times the stars allows all 13 empires, about 2.3 stars for each.", "effect": "Whoever wants a very crowded game can have it; fewer empires can always be chosen. With the original's number of stars the smallest galaxy stays at 8." },
 		{ "id": "S81", "issue": 532, "date": "2026-12-24", "title": "The tutorial becomes a small campaign with its own script", "decision": "The tutorial is built as a small campaign. Its script keeps the enemy ship where it is, so that it cannot fly away or flee; a second weak ship may be added. The player's own ship beats both easily in one turn. The main menu gets a button Campaign above New Game.", "effect": "The guided battle always happens. The base for campaigns and scripts is built now, so the tutorial comes later; its editor and the big story stay behind." },
