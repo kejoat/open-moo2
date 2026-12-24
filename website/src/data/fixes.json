@@ -5076,6 +5076,63 @@
 			]
 		},
 		{
+			"id": "fix.ui.repeat_cost_shown",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Right cost of repeatable research",
+				"de": "Richtige Kosten wiederholbarer Forschung"
+			},
+			"sees": {
+				"en": "The research window says 25000 points for the first level of a field that can be repeated, but it is finished with 15000.",
+				"de": "Das Forschungsfenster nennt 25000 Punkte für die erste Stufe eines wiederholbaren Gebiets, aber sie ist mit 15000 fertig."
+			},
+			"when": {
+				"en": "At the end of every branch of research, for each level: always 10000 too many.",
+				"de": "Am Ende jedes Forschungszweigs, bei jeder Stufe: immer 10000 zu viel."
+			},
+			"right": {
+				"en": "The number shown and the number needed should be the same. Which of the two was meant is not known; showing what is needed changes nothing in the game.",
+				"de": "Die gezeigte und die gebrauchte Zahl sollten gleich sein. Welche der beiden gemeint war, ist nicht bekannt; das Gebrauchte zu zeigen ändert nichts am Spiel."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Shows the points that are really needed.",
+				"de": "Zeigt die Punkte, die wirklich gebraucht werden."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R124"
+			},
+			"issue": 779,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 779
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 779,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.pending_lost_on_load",
 			"state": "open",
 			"group": "other",

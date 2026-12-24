@@ -44,6 +44,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.economy.fix_spy_without_room = on("fix.colony.spy_without_room");
     rules.research.fix_first_turn_points = on("fix.research.first_turn_points");
+    rules.research.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

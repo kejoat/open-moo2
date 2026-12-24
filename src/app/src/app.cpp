@@ -3773,7 +3773,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     if (!state) {
         return Unexpected<std::string>{state.error().message};
     }
-    auto view = sim::research_box_view(*state, session.viewer, session.rules->research);
+    const auto rules = session_turn_rules(session);  // with the game's switches
+    auto view = sim::research_box_view(*state, session.viewer, rules->research);
     if (!view) {
         return Unexpected<std::string>{view.error()};
     }

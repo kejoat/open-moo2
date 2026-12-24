@@ -72,7 +72,9 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         std::int32_t cost = rules.field_cost[f];
         if (slot.repeatable) {
             slot.repeat_number = static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + 1U;
-            cost += rules.hyper_step * static_cast<std::int32_t>(slot.repeat_number);
+            // 1.31 counts the level one higher while the box is open, for the cost too: 10000 more than it takes.
+            cost += rules.hyper_step *
+                    (static_cast<std::int32_t>(slot.repeat_number) - (rules.fix_repeat_cost_shown ? 1 : 0));
             slot.lines.push_back({static_cast<std::uint16_t>(field + 0x81), false, false});
         } else {
             for (const std::int32_t app : rules.field_apps[f]) {

@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 95> kRegistry{{
+constexpr std::array<RuleOptionDef, 96> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -456,6 +456,12 @@ constexpr std::array<RuleOptionDef, 95> kRegistry{{
      "remake clips every drawing: no effect beyond the menu.",
      "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
      "werden geprüft. Der Nachbau beschneidet jedes Zeichnen: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
+     "Richtige Kosten wiederholbarer Forschung",
+     "1.31: the research window shows 10000 points too many for every research field that can be repeated: 25000 for "
+     "the first level, which needs 15000. Fix: the window shows what is needed. Only the display.",
+     "1.31: Das Forschungsfenster zeigt für jedes wiederholbare Forschungsgebiet 10000 Punkte zu viel: 25000 für die "
+     "erste Stufe, die 15000 braucht. Fix: Das Fenster zeigt, was gebraucht wird. Nur die Anzeige."},
     {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
      "1.31: an empire with fewer than 16 inhabitants shows one of another colony in the rest of its row, and fewer "
      "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",

@@ -113,7 +113,8 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
     if (!state) {
         return none(state.error().message);
     }
-    auto view = sim::research_box_view(*state, session.viewer, session.rules->research, false);
+    const auto rules = session_turn_rules(session);  // with the game's switches
+    auto view = sim::research_box_view(*state, session.viewer, rules->research, false);
     if (!view) {
         return none(view.error());
     }
