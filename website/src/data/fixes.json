@@ -2403,6 +2403,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.broken_cloak",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "A broken cloak hides no ship",
+				"de": "Defekte Tarnung verbirgt kein Schiff"
+			},
+			"sees": {
+				"en": "A ship whose hiding device is destroyed stays hidden.",
+				"de": "Ein Schiff mit zerstörtem Tarngerät bleibt verborgen."
+			},
+			"when": {
+				"en": "Always; it even hides again after it has fired.",
+				"de": "Immer; es verbirgt sich sogar wieder, nachdem es gefeuert hat."
+			},
+			"right": {
+				"en": "Without its device a ship cannot hide.",
+				"de": "Ohne sein Gerät kann ein Schiff sich nicht verbergen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The ship appears when the device breaks. When the device is repaired, it can hide again after a turn without firing.",
+				"de": "Das Schiff erscheint, wenn das Gerät kaputtgeht. Ist es repariert, kann es sich nach einer Runde ohne Schuss wieder verbergen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D37"
+			},
+			"issue": 752,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 752
+				}
+			]
+		},
+		{
 			"id": "fix.combat.damage_quirks",
 			"state": "switch",
 			"group": "combat",

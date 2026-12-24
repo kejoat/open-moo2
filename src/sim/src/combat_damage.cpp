@@ -469,6 +469,7 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
                     if (n == slot) {
                         OPENMOO2_LOG_DEBUG("sim", "ship {}: special {} is destroyed", i, b);
                         set_bit(S, i, sf::damaged_specials, b);
+                        device_broken(i, b);
                         if (b == sp::shield_hard && s_.nebula == 1) {
                             for (int f = 0; f < 4; ++f) {
                                 S.w16(i, sf::shield_facing + 2 * f, 0);
