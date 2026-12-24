@@ -2,6 +2,36 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q57",
+			"when": "later",
+			"issue": 600,
+			"title": "Seamless zoom of the galaxy map: is it right as it is built?",
+			"asked": "2026-12-24",
+			"about": "The seamless zoom is in your program now, switched off at first: F10, \"Seamless map zoom\", then the mouse wheel on the map. Please try it before you answer; how fast it moves can only be felt in the game. Three things were chosen while building it, and the pictures show each of them beside its other ways: how close one can zoom in, how stars and names change their size on the way, and whether nebulae grow with the map.",
+			"pictures": [
+				{ "title": "1. How close can one zoom in?", "note": "The same place, the pointer on the white star left of the middle. The third picture is built.", "images": [
+					{ "file": "q57-1.webp", "label": "as close as today", "alt": "Galaxy map with about 25 stars", "width": 960, "height": 540 },
+					{ "file": "q57-2.webp", "label": "a little closer", "alt": "Galaxy map with about 15 stars", "width": 960, "height": 540 },
+					{ "file": "q57-3.webp", "label": "twice as close (built)", "alt": "Galaxy map with eight stars and a slightly coarse nebula", "width": 960, "height": 540 },
+					{ "file": "q57-4.webp", "label": "three times as close", "alt": "Galaxy map with four stars, the nebula made of squares", "width": 960, "height": 540 }
+				] },
+				{ "title": "2. How do stars, icons and names change their size?", "note": "Six moments in a row, 1/60 second apart, enlarged. The first picture is built.", "images": [
+					{ "file": "q57-5.webp", "label": "fading into each other (built)", "alt": "Six moments, the new size fades in over the old one", "width": 1212, "height": 608 },
+					{ "file": "q57-6.webp", "label": "at once", "alt": "Six moments, star, ship and name jump to the new size", "width": 1212, "height": 608 }
+				] },
+				{ "title": "3. Do nebulae grow with the map?", "note": "The same place, a third closer than the closest view of today. The first picture is built.", "images": [
+					{ "file": "q57-7.webp", "label": "they grow (built)", "alt": "The two red stars lie inside the nebula", "width": 960, "height": 540 },
+					{ "file": "q57-8.webp", "label": "they keep the original's sizes", "alt": "Two red stars lie outside the nebula", "width": 960, "height": 540 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Yes, all three as built", "means": "Twice as close as today, sizes fade into each other, nebulae grow with the map." },
+				{ "key": "b", "name": "Change something", "means": "Write in the note which picture you like better, or what felt wrong while trying (too fast, too slow, steps too large)." }
+			],
+			"recommend": "a",
+			"why": "Closer than twice the nebulae turn into squares; without the fade the names jump; and only a nebula that grows keeps the stars inside that are slowed down by it."
+		},
+		{
 			"id": "Q56",
 			"when": "now",
 			"issue": 632,
