@@ -691,7 +691,8 @@ maintenance; static 0x8bab9), the freighter box a notice without freighters or t
 wrong way round and the text is wrong when all are in use: original-bugs.md U14), the research box the research choice box. **Values
 (#240):** after loading a save the original shows the **stored** sums of the player record (not recalculated), also when jobs or ship
 sizes in the save were edited; places, fonts, colours, the fit rule, the red pulse (counter 0..8 x 4/7), German MC / FP, the space as
-thousands separator and the stardate comma are in the doc; the TURN picture is BUFFER0.LBX 2 at (544,441); help hot spots are records
+thousands separator and the stardate comma are in the doc; only this panel and the leaders screen ask for the money unit of the language (0x7ABA6), audience offers and
+race traits say BC in every language (*static*, 2026-12-24, #873); the TURN picture is BUFFER0.LBX 2 at (544,441); help hot spots are records
 284-296 (static). **Fleets in flight:** with player +0x172 == 3 (technology 0x5B) orders work everywhere (routine 0xFF6BE; near-star
 bits +0x3C / +0x3B at 5 / 2 parsecs are static). The relocation lines are drawn on the map too (0x85320, green dashed, static). After
 sending all ships the fleet panel stays open, unmarked, with the trip text. **The rest of the map (#242, #254, #263, *verified 2026-12-19*, 1.31 EN, headless DOSBox 0.83.1; details in the galaxy-map, star-system-popup and fleet-panel docs):** F1 and F5 go down their lists, F2 and F6 up; the fleet list is 0x18A248 (order of the first ships), place 0 at the start; with a foreign empire's panel open F1 / F2 walk that empire's fleets (0x82DFF). F4: flag 0x19419C; with two or more relocations a click on a star sends all of them there and a right click cancels, after F4 a click on a screen button does not cancel; Alt+F4 has no setting. F9 measures parsecs between two stars and shows a blocking black hole; F10 saves at once (slot 10); Alt+F1..F8 switch the settings. The star box and the fleet panel that are open at the end of a turn are open again afterwards. The two short-range communication technologies (0xB0 / 0xB4) give orders to ships in flight within 5 / 2 parsecs of a star with a base. **Star names:** only outposts = lower-case first letter, darker shade; several known empires at the star = split colours without outline; unexplored and all-seeing view = brackets; a promise to an empire = underline. Star record +0x67 + n holds the empire that empire n has promised the star to (0xFF = none). The glow of names and the frames of icons are counters of the drawing (one step per marked name / per icon of a picture, pass rate about 18.2 per second). **Star box palette:** an asteroid field adds the 22 colours of picture 92 + 5 x climate + size to the median cut (#263). **Message boxes** freeze the map in the order of the background routine (0x84A95): wormhole and relocation lines lie under the nebulae; F9 draws with 0x8440E; event slot 9 in state 2 / 4 / 6 shows the label with height 224 (0x87CEC). *Not a game bug:* the original crashes at the end of a turn in a crafted save whose colonies got other owners without their other fields.
@@ -707,8 +708,8 @@ edition's GAME.LBX pictures are identical, English lettering). Rows are 17 apart
 Escape or a left click outside leaves). Buttons show orange lettering while held and act on the release. G opens the menu on the map;
 on the menu a right click opens help boxes and never closes it; without saves Continue and Load are grey. The main-menu load list
 is entries 20-25 over MAINMENU.LBX 21 (palette 5). Saving: no overwrite question; a click on a used slot loads at once; the first
-Backspace clears the old name; 30 characters / 200 pixels; an untouched empty slot gets "ruler, race, n colonies". Quit (H 0xBB) writes
-slot 10 and leaves; new game (H 0xBA) does not save. *Static:* the menu slides in 14 steps (step n = height x n / 100); volume =
+Backspace clears the old name; 30 characters / 200 pixels; an untouched empty slot gets "ruler, race, n colonies". The list of saves writes the stardate with a
+point in German too (seen in a picture of the German game, #873). Quit (H 0xBB) writes slot 10 and leaves; new game (H 0xBA) does not save. *Static:* the menu slides in 14 steps (step n = height x n / 100); volume =
 position x 100 / 155, below 6 = off; sound 0x21 when the sound bar is let go; settings byte +9 = news broadcast, +0xC = serious
 reports. **The switches (#259, verified 2026-12-19 unless marked; 1.31 EN, headless):** the block sits at VA 0x191BDC (the save's settings block
 at 0x2E, flags +0..+0xD; in DOSBox linear = data VA + 0x21E000, code VA + 0x224000); page switch 0 and 1 = +0, +1, switches 2..12 =
@@ -732,7 +733,7 @@ not part of the switches: with a hyperspace flux running the original prints two
 (buildings, freighters, ships, spies, tribute, officers); "heard of" +0x58D + empire; omniscience pick +0x8BA, officer ability +0xE75
 (static). The history arrays are 350 bytes each at +0xB9B (population), +0xCF9 (buildings), +0x8DF (ships), +0xA3D (technology), shown
 summed and smoothed 10 times. Texts: INFO.LBX entries, BILLTEXT 5-27, E strings 660-675, HELP entry 15 = topics. Byte 8 in texts is a
-soft hyphen (seen only in German descriptions); technology descriptions wrap at 173 pixels; justified text deals the rest pixels
+soft hyphen (seen only in German texts: descriptions and, *verified* 2026-12-24, help boxes); technology descriptions wrap at 173 pixels; justified text deals the rest pixels
 out one by one in rounds. Palette entry 191 pulses on this screen.
 
 ## Help boxes on a right click (#258, `docs/re/help-areas.md`)
@@ -776,6 +777,10 @@ original opens the colony screen of every colony with an empty queue.
 - Menu lines (audience EN+DE, council vote EN; kind 10): light follows the pointer, the last one stays lit, letting go beside does nothing, release over a line acts. Council vote fields 214,408 / 429 / 450, 181x22, the head line is a field too (387, 181x18).
 - New game options: the value plates below the pictures cycle too; a held switch shows its new value; race buttons go dark while held.
 - GAME menu: letting go beside the panel closes it.
+- **Number pad** (*verified* 2026-12-24, 1.31 EN, #810): the game's handler of interrupt 9 (0x12C4D8) calls the BIOS and moves the 16-bit word into a ring of ten at 0x1B42AC; the
+  character is the low byte. So Num Lock and Shift are the BIOS's work (seen with DOSBox's; a real PC: *hypothesis*). With Num Lock the pad gives digits and the point, without it no
+  character, and its arrows do nothing. Its `/` (0xE02F) is lost in a signed division (0x11CD06), its Enter (0xE00D) is asked for by its own number.
+- **Text fields** (*verified* 2026-12-24, #874): names take the signs above the digits too, but not `_`; the home star's field takes 0x20 to 0x7D (0x11A1A4). Tables of both: `docs/re/input-fields.md`.
 - Keys: races A R D I, planets 1-5 C + -, leaders H P D X S C , . + -, build < > B E, colony < > A B L.
 - Report and audience print the race name of the **empire's record** (+0x15 of the save's player element), not the string table's.
 - Leaders screen: gate icons at (587, 185) and 12 further left, the field of the first at (587, 184) 16x16.
@@ -886,7 +891,7 @@ caught); two live score screens equal the model in every part, percent and total
 fonts, outline, colour slots, positions) are pixel-equal in the remake; the other empires vote one at a time, each vote
 a message waiting for a click, the human's menu comes after them. The message texts fill the vote number, leader and
 race names and the year from text codes of the player's tables. The video player ends every clip by starting random
-background music. A refused ruling hands colonies, ships, officers and technologies to the new owner and eliminates the
+background music. A refused ruling hands colonies, ships, officers and the technologies 1 to 82 (#651) to the new owner and eliminates the
 absorbed empire (remake: ported). **Answer and ceremony (*verified* 2026-12-18, live captures):** a click beside the rows
 of the answer menu does nothing; after a refusal one message says so and, when the human was elected, names the other
 candidate as the winner. When the human was elected and accepts, the other candidate and then every voter comes
@@ -972,7 +977,7 @@ For a player:
 - *verified* New ships count for the fleet and leave to their relocation star after the last message of the turn.
 - *verified* AUTO BUILD fills an empty queue by itself at the end of the turn with a building the computer would choose; housing and trade goods are replaced, too.
 - *verified* "Repeat" behind a building has no effect except for the entry that settles another planet of the star; that one goes on while there is a free planet.
-- *verified (oracle)* With 63 spies at home a finished spy gives 100 BC back, all spies leave the queue, and the next item is lost: do not queue anything behind spies then.
+- *verified (oracle)* With 63 spies at home a finished spy (100 production) gives 101 BC back, all spies leave the queue, and the next item is lost: do not queue anything behind spies then.
 - *verified* Androids with "repeat" stop when the planet is full, and the last one replaces a colonist. The game then opens that colony; RETURN is enough, the next item goes on.
 - *verified* The game warns of missing room for a special colonist and you say NO with REPEAT BUILD on: delete the single "Repeat" before OK, else the colony screen stands still.
 - *verified* The missile warning is on by default and also stops ships in a battle fought with AUTO, so switching it off changes how such battles end.
@@ -1049,7 +1054,7 @@ For a player:
 - *verified* A ship officer with the lore skill shows at once which stars belong to whom, also of empires you have not met.
 - *verified* You lose as soon as the last colony with people is gone; outposts do not count (six outposts were left).
 
-What the screens do not tell a player (#639, #652 to #655, *verified* 2026-12-24):
+What the screens do not tell a player (#639, #651 to #655, *verified* 2026-12-24):
 
 - The box of a star counts all ships of a foreign fleet, also those your scanners do not see.
 - With the officer who knows the galaxy the planets list shows guarded worlds as if they were free: visit the star before you send settlers.
@@ -1059,6 +1064,12 @@ What the screens do not tell a player (#639, #652 to #655, *verified* 2026-12-24
 - "Only serious reports" also hides that ships or buildings were sold for money: look at the turn summary when your income is red.
 - Several humans at one computer: in a battle right after loading the automatic save the right button turns no ship; load a save made on the map instead.
 - German 1.31: do not ask an empire to end its alliance with a third one, the program ends.
+- Choose a research field before you end the first turn, else the points of that turn are lost.
+- The research box shows 10000 points too many for the endless fields; "100 %" beside "2 turns" means the next turn.
+- A spy trained with 63 at home brings 101 BC for 100 production, trade goods only half as much.
+- Two finished colony bases at one star: one YES to giving up gives back all of them.
+- A colony ship and an outpost ship at one star can block each other: send the second one a turn later.
+- An empire that gives itself up leaves its heir ships, colonies and money, but not the later technologies.
 - A conquered world can rise for its old empire. If that empire is blockaded there and the world has no natural food, the next turn may never end: keep more than one save.
 
 ## Random events (#109, [`docs/re/events.md`](../docs/re/events.md))
@@ -1166,8 +1177,8 @@ into +0x837 planet, +0x847 value, +0x857 ratio, else -1 / 0 / 0; step 18 clears 
 0x1A3504, 0x1A350D..F and the eight flags at 0x1A3124; step 24 only marks the memory pool; step 48 (0xEF827) = messages of running
 events; step 49 (0x92C87) changes no byte in 1.31. The war planner's bias of an AI is temper(i, k) (provoked personality 4 -> value 6
 = -70 x 3), not the plain personality. An empire without a (non-outpost) colony leaves the game at the end of step 25 (event slot 29
-= news); an AI that gives up (0xE4D06) serves another AI (event slot 34) and step 23 absorbs it: colonies and outposts, ships,
-technologies, money and spies go to the master; its officers are released (0x933F2), and a governor going back to the pool
+= news); an AI that gives up (0xE4D06) serves another empire (event slot 34; on the levels 0 to 2 the choice 0x27A3D can end at the human, *static*) and step 23
+absorbs it: colonies and outposts, ships, money, spies and only the technologies 1 to 82 (*verified (oracle)* 2026-12-24, #651) go to the master; its officers are released (0x933F2), and a governor going back to the pool
 recalculates his empire (0xE2D72). The recall of ships (step 29) clears the colonise target of colony and outpost ships, as the
 withdrawal after battles does. The retreat pass 0xE6E52 runs once after the battles and once per empire in step 29 (0xED8BF), which removes monsters in orbit too (*verified (oracle)*
 2026-12-24, #652). Conquered people rise in step 38, after both economy passes (30, 34), and only part of the colony's values is worked out again, so a colony can enter the
@@ -1381,6 +1392,10 @@ draw count and every field (data-gated test, case file from `tools/galaxygen_cas
 **New costs are free in their first turn** (#495, *verified* 2026-12-23, played turns of the English 1.31): a new spy's upkeep is charged and given back (a building's
 likewise, static), a new ship over the command points counts from the next turn on. A colony that falls back to trade goods after its build earns them in the same turn.
 
+**Reported faults of colonies, production and research** (#651, 2026-12-24): all rows in [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.10. *Hypothesis* for play, no recorded game comes
+near: settlers beyond a planet's limit, a refund above 32767 BC. *Static:* the planet choice of a colony ship or base accepts a planet with any outpost (0xC8981 tests only the outpost byte), so
+a foreign outpost could be taken over while another place at the star keeps the question open; not run.
+
 *Verified 2026-12-14:* `tools/economy.py` models the whole colony pass (per-colony food, industry, research, BC, upkeep,
 pollution, morale, replicators, tax, food shipping, starvation, growth per race, specialty, empire sums). Routine
 oracle: 32,011 cases byte-equal; 102 of 103 local saves reproduced byte for byte (the other one holds stale sums that
@@ -1471,8 +1486,8 @@ one switches it off; boarding needs an adjacent ship, or with the transporter fo
 retreat happens at the ship's next turn. With Tactical Combat on a bombardment is ten volleys of what is in the weapon slots
 (0x42781; with it off the hull is armed with the best known weapons; loads fall by two per volley, so ten bombs last five volleys, and fighters never fire: *verified (oracle)* 2026-12-24, #652), and defence buildings it destroys stay destroyed, also when
 only the estimate was shown. The computer's side modes (0x191B4C) are never cleared between battles, so a battle can
-depend on the one before. The loop at 0x4B9E1 that gives every ship its speed back has no limit and hangs for a ship without
-combat speed. **Monsters and initiative** (#228, oracle 2026-12-19; [`docs/re/tactical-ai.md`](../docs/re/tactical-ai.md) 18 and 19): the break-up of
+depend on the one before. The loop at 0x4B9E1 that gives the surviving ships their speed back has no limit and hangs for a ship that gets
+none; it leaves out only ships without a drive of the attacker's side (#650), so a defender's ship without a drive freezes the game (*verified* 2026-12-24, DOSBox and oracle). **Monsters and initiative** (#228, oracle 2026-12-19; [`docs/re/tactical-ai.md`](../docs/re/tactical-ai.md) 18 and 19): the break-up of
 a monster (first owner >= 10, 0xaec7b) has no blast and no draw, clears the web damage and removes the unit; the guardian (side 9)
 explodes normally. Side 11 (0x29790): after each shot of its own turn a target of sides 0..8 without marines changes sides and stays
 in the battle. Initiative (byte 0x191be9 -> word 0x175853): one list of both sides through the Watcom qsort, the web step of the first
@@ -1514,6 +1529,25 @@ research booked is 152 (150 with current values). Open: the messages when attack
 - **Boarding** is refused for owners above 8 (monsters, the guardian).
 - **Automatic battle** (0x40148): the minefield (0x3868F, flag 1) runs before the defenders are loaded, and defenders = all records less the attackers left; the result is 0 when both
   sides end empty. The star's minefield mark (+0x3F) is written when building 3 is completed or a colony is founded, not every turn: a prepared save needs both.
+
+### Battles that crash or freeze, minefield, attack without warning (#650, #720, #808, 2026-12-24, 1.31 EN, *verified (oracle)* unless marked; [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) L10, L11)
+- **Drawing outside the page:** the screen draw 0x2f4ee leaves the limits of the drawing off. When beams that hold a ship make it run during a flight, the ship is then drawn without limits;
+  over the top edge it writes into the list of changed rows (0x1B38C0, 480 x 2 words) in front of the page (0x1B390C), and the copy to the display (0x125D4F) trusts these lengths.
+  Seen in 10 of 76 battles on AUTO, not reproduced in DOSBox.
+- **Retreat at the left edge** (DOSBox): in the leftmost column the window of a small attacker's last pictures (0x32D94) has its left side beyond its right one. 0x128AB6 takes that, and
+  0x14861D copies rows of negative length without end.
+- **Endless fire** (DOSBox and oracle): beams, missiles and bombs always use up shots; only special weapon 0x21 can refuse a target the loop has accepted. 0x3A82F looks at the owner of
+  the stack, the choice of the target (0x2AFA9) at the present side of its launcher, so a launcher captured while its missiles fly makes the computer or AUTO fire for ever.
+- **Fighters:** weapon 28 cannot be launched at sides 9 and up (0x389E8). Their hit points (0x3E095) come from the armour of the launcher's present side, 0 for the sides 10 to 14: a division
+  by zero for the next ship on AUTO. *Hypothesis* for play: a monster only takes a ship without marines, and no battle with normal crews got there.
+- **Warships before the first drive** (DOSBox): the build list asks for supply range (+0x324) and parsecs (+0x5A0) only, and the trait for fast ships alone gives 2 parsecs. Such a ship has
+  drive 0 and combat speed 0.
+- **Minefield in automatic battles** (0x3868F, flag 1; #808): each attacker is hit when `rnd(100)` <= the chance of its hull class (words at 0x178EC8), with `rnd(201) + 74` points and its shield
+  set to 0 for the hit; a destroyed one gets state 2 and leaves the count. No estimate of the computer empires reads the minefield.
+- **Attack without warning** (#808, *read*; the call seen in a recorded turn): when a computer empire attacks a human by its secret plan, 0x1AFA0 first opens an audience with message +0x7C9; the
+  "attacked" box comes after it.
+- **Weapons that break after loading** (#720): defensive fire does not strike a ship that comes nearer, but missiles hit it during its own flight. That is how a weapon can be broken after it was
+  loaded for the turn (10 of 12 battles). The speed routine 0x4528F also clears the ship's retreat order, even when only the other side's defence range is worked out (0x37173).
 
 ### Pictures of the tactical battle (#252, recordings of the German 1.31, 2026-12-22; addresses English 1.31)
 
@@ -1582,7 +1616,7 @@ For a player:
 - With AUTO on the radar can show a ship that has just flown twice until its next step; the pulsing dot is right. The lit
   tab may belong to the ship before for one picture when the sides change.
 
-More for a player (#648, #652, #655, 2026-12-24; (o) = the original's code in an emulator, else seen in the running game with changed ship values):
+More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code in an emulator, else seen in the running game with changed ship values):
 
 - Repairs in a battle do not bring back destroyed weapons, special systems or a shield whose generator was destroyed; the complete repair afterwards leaves out lost weapons (o).
 - A ship out of sight cannot be shot at, but it can be boarded if it stands still. A frozen ship can be boarded too.
@@ -1594,6 +1628,11 @@ More for a player (#648, #652, #655, 2026-12-24; (o) = the original's code in an
 - A ship that flies past from far away is hardly hit: the enemy aims as if it still stood where its move began (o).
 - Key Z changes the battle: exploding ships do no harm then (the mode was set in memory, the key was not pressed).
 - In the bombing question bombs count half and fighters nothing; missiles and beams count fully (o).
+- Do not order a small ship to retreat from the leftmost column of the map: the game freezes. One column further right it leaves.
+- A ship captured while its missiles still fly can freeze the battle, when a ship of its old side that can shoot missiles down with rockets is on AUTO or belongs to the computer.
+- With beams that hold ships in a battle AUTO can crash the game: a ship that holds or is held flies out over the top of the picture. Flights you click yourself are safe (o).
+- A race that travels faster by nature can build warships before it knows a drive. They cannot move in a battle, and if one defends and survives, the game freezes at the end.
+- Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).
 
 ## Project state (2026-12-16)
 
