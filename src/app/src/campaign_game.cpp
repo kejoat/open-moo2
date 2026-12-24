@@ -88,7 +88,6 @@ std::string field_text(const Session& session, const campaign::Package& package,
     return render::utf8_to_font_text(package.texts.find(key, session.language == Language::german ? "de" : "en"))
         .substr(0, longest);
 }
-constexpr std::size_t kLongestRuler = 14;  // letters that fit the game's boxes
 
 // The rules of a map; the ships have their names in the player's language.
 sim::Mission rules_of_map(const Session& session, const campaign::Package& package, const campaign::Map& map,
@@ -171,7 +170,7 @@ sim::NewGameSettings settings_of(const Session& session, const campaign::Package
             out.given.push_back({.race = e.race,
                                  .banner = e.banner,
                                  .personality = e.personality,
-                                 .ruler = field_text(session, package, e.ruler, kLongestRuler)});
+                                 .ruler = field_text(session, package, e.ruler, campaign::kRulerLetters)});
         }
     }
     return out;
@@ -217,7 +216,7 @@ Expected<std::string, std::string> ruler_name(const Session& session, const camp
                                               std::uint32_t seed) {
     const campaign::Campaign& c = package.campaign;
     if (!c.ruler.empty()) {
-        return field_text(session, package, c.ruler, kLongestRuler);
+        return field_text(session, package, c.ruler, campaign::kRulerLetters);
     }
     auto data = content::load_new_game_data(*session.files);
     if (!data) {
