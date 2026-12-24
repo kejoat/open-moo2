@@ -189,6 +189,35 @@ TEST_CASE("fleet planner: the invasion target is dropped at war and war is decla
     CHECK(wars.size() == 1);
 }
 
+TEST_CASE("fleet planner: a ship under way to a star with a monster counts with its strength against it (#741)",
+          "[ai][fleets]") {
+    World w(3);
+    w.add_ship(0, 2, 0);  // free, at the staging star 2
+    w.add_ship(0, 2, 0);  // under way to star 0, takes no new order
+    w.s.ships.w8(1, 0x64, 1);
+    w.s.ships.w16(1, 0x65, 500);
+    w.s.ships.w16(1, 0x1C, 3);  // ten beam weapons
+    w.s.ships.w8(1, 0x1C + 3, 10);
+    w.s.players.w8(0, 0x59E, 2);
+    for (int star = 0; star < 2; ++star) {  // stars 0 and 1 want guards and are threatened alike
+        w.s.stars.w8(star, 0x41, 1);
+        w.fd.star_threat[4 * w.fd.rows.at(star, 0)] = 100;
+        const std::size_t c = w.fd.stop_at(2, star, 0);
+        for (std::size_t k = 0; k < 4; ++k) {
+            w.fd.stop_cache[c + k] = static_cast<std::uint8_t>(k % 2 == 0 ? 1 : star);
+        }
+    }
+    w.design_env.tactical_off = 0;
+    Ai ai(w.s, w.r.economy, w.r.ai);
+    ai.set_design_env(&w.design_env);
+    AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
+    std::array<std::uint8_t, 72> monsters{};
+    monsters[0] = 10;
+    f.set_planner_state(0, {}, monsters);
+    f.idle_fleets();
+    CHECK(w.s.ships.i16(0, 0x65) == 1001);  // star 0 has a guard on the way, star 1 none
+}
+
 namespace {
 
 // The named byte blocks of one case.
