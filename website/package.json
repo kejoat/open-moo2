@@ -12,7 +12,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check && node scripts/check-i18n.mjs"
+    "issues": "node scripts/fetch-issues.mjs",
+    "check": "astro check && node scripts/check-i18n.mjs && node scripts/check-plans.mjs && node --test scripts/issues.test.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.2",

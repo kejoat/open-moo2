@@ -4,28 +4,32 @@
 /* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state. */
 import data from '../data/comparison.json';
 import { langOf } from '../data/site';
+import { ISSUES } from '../data/status';
+import { rowState } from '../lib/issue-rules';
 
-interface Row { n: number; see: string; when: string; want: string; kind: string; source: string; state: string; note?: string; issue?: number }
-interface Idea { n: number; what: string; gain: string; kind: string; state: string; issue?: number }
+interface Row { n: number; see: string; when: string; want: string; kind: string; source: string; state: string; note?: string; issue?: number; done?: string; reason?: string }
+interface Idea { n: number; what: string; gain: string; kind: string; state: string; issue?: number; done?: string; reason?: string }
 interface Props { part: 'faults' | 'ideas' }
 const { part } = Astro.props;
 const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
 const REPO = 'https://github.com/kejoat/open-moo2/issues/';
-const groups = data.groups as { title: string; rows: Row[] }[];
-const ideas = data.ideas as Idea[];
+// a row with an issue takes its state from it (#635), the others keep the written one
+const now = <T extends Row | Idea>(r: T): T => ({ ...r, state: rowState(r, ISSUES) });
+const groups = (data.groups as { title: string; rows: Row[] }[]).map((g) => ({ ...g, rows: g.rows.map(now) }));
+const ideas = (data.ideas as Idea[]).map(now);
 const rows = groups.flatMap((g) => g.rows);
 const count = (s: string) => rows.filter((r) => r.state === s).length;
 // the states of a fault, in the order of the summary
 const STATES: [string, string, string][] = de
-	? [['menu', 'wählbar', 'Schalter im Fehlermenü'], ['part', 'teilweise', 'zum Teil gelöst'], ['known', 'bekannt', 'beschrieben, noch kein Schalter'], ['safe', 'betrifft uns nicht', 'kann bei uns nicht auftreten oder ist getestet'], ['open', 'offen', 'noch nicht geprüft']]
-	: [['menu', 'switch', 'a switch in the bug-fix menu'], ['part', 'partly', 'solved in part'], ['known', 'known', 'described, no switch yet'], ['safe', 'not affected', 'cannot happen here, or is tested'], ['open', 'open', 'not checked yet']];
+	? [['menu', 'wählbar', 'Schalter im Fehlermenü'], ['part', 'teilweise', 'zum Teil gelöst'], ['known', 'bekannt', 'beschrieben, noch kein Schalter'], ['safe', 'betrifft uns nicht', 'kann bei uns nicht auftreten oder ist getestet'], ['works', 'in Arbeit', 'wird gerade geprüft oder behoben'], ['planned', 'geplant', 'auf unserer Liste, noch nicht begonnen'], ['waiting', 'wird entschieden', 'eine Entscheidung steht aus'], ['dropped', 'kein Fehler', 'geprüft: kein Fehler, oder so gewollt'], ['open', 'offen', 'noch nicht geprüft']]
+	: [['menu', 'switch', 'a switch in the bug-fix menu'], ['part', 'partly', 'solved in part'], ['known', 'known', 'described, no switch yet'], ['safe', 'not affected', 'cannot happen here, or is tested'], ['works', 'in the works', 'being checked or repaired now'], ['planned', 'planned', 'on our list, not started yet'], ['waiting', 'being decided', 'a decision is still to be made'], ['dropped', 'not a fault', 'checked: no fault, or meant to be so'], ['open', 'open', 'not checked yet']];
 const name = (s: string) => STATES.find((x) => x[0] === s)?.[1] ?? s;
 const KIND: Record<string, string> = de
 	? { original: 'Original', remake: 'Remakes', unclear: 'unklar', comfort: 'Komfort', rules: 'Regeln' }
 	: { original: 'original', remake: 'remakes', unclear: 'unclear', comfort: 'comfort', rules: 'rules' };
 const IDEA: Record<string, string> = de
-	? { have: 'vorhanden', partly: 'teilweise', asked: 'wird entschieden', open: 'offen' }
-	: { have: 'we have it', partly: 'partly', asked: 'being decided', open: 'open' };
+	? { have: 'vorhanden', partly: 'teilweise', asked: 'wird entschieden', open: 'offen', works: 'in Arbeit', planned: 'geplant', waiting: 'wird entschieden', dropped: 'nicht geplant' }
+	: { have: 'we have it', partly: 'partly', asked: 'being decided', open: 'open', works: 'in the works', planned: 'planned', waiting: 'being decided', dropped: 'not planned' };
 ---
 
 <div class="cmp not-content">
@@ -33,7 +37,7 @@ const IDEA: Record<string, string> = de
 		part === 'faults' && (
 			<>
 				<ul class="cmp-sum">
-					{STATES.map(([s, label, text]) => (
+					{STATES.filter(([s]) => count(s) || !['works', 'planned', 'waiting', 'dropped'].includes(s)).map(([s, label, text]) => (
 						<li>
 							<strong>{count(s)}</strong> <span class={`cmp-s cmp-${s}`}>{label}</span> {text}
 						</li>
@@ -55,7 +59,7 @@ const IDEA: Record<string, string> = de
 											<td>{r.n}</td><td><strong>{r.see}</strong><small>When: {r.when}</small><small>Expected: {r.want}</small></td><td>{KIND[r.kind]}<small>{r.source}</small></td>
 											<td>
 												<span class={`cmp-s cmp-${r.state}`}>{name(r.state)}</span>
-												{r.note && <small>{r.note}</small>}
+												{(r.state === 'dropped' ? r.reason : r.note) && <small>{r.state === 'dropped' ? r.reason : r.note}</small>}
 												{r.issue && <a href={`${REPO}${r.issue}`}>#{r.issue}</a>}
 											</td>
 										</tr>
@@ -81,6 +85,7 @@ const IDEA: Record<string, string> = de
 								<td>{i.n}</td><td>{i.what}</td><td>{i.gain}</td><td>{KIND[i.kind]}</td>
 								<td>
 									<span class={`cmp-s cmp-${i.state}`}>{IDEA[i.state]}</span>
+									{i.state === 'dropped' && i.reason && <small>{i.reason}</small>}
 									{i.issue && <a href={`${REPO}${i.issue}`}>#{i.issue}</a>}
 								</td>
 							</tr>
@@ -106,8 +111,8 @@ const IDEA: Record<string, string> = de
 	.cmp tr:target { background: var(--mo-surface2); }
 	.cmp td strong { font-weight: 600; color: var(--mo-text); }
 	.cmp-s { font-weight: 600; color: var(--mo-muted); }
-	.cmp-menu, .cmp-safe, .cmp-have { color: var(--mo-ok); }
-	.cmp-part, .cmp-partly, .cmp-known, .cmp-asked { color: var(--mo-a2); }
+	.cmp-menu, .cmp-safe, .cmp-have, .cmp-dropped { color: var(--mo-ok); }
+	.cmp-part, .cmp-partly, .cmp-known, .cmp-asked, .cmp-works, .cmp-waiting { color: var(--mo-a2); }
 	.cmp small { display: block; color: var(--mo-muted); }
 	.cmp a { display: block; color: var(--mo-a1); }
 </style>

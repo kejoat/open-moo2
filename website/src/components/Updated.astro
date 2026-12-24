@@ -1,0 +1,20 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+/* When the states on this page were last read from our issues, and whether that is an older copy (#635). */
+import { DATA, updated } from '../data/status';
+import { langOf } from '../data/site';
+
+const lang = langOf(Astro.locals.starlightRoute.lang);
+const de = lang === 'de';
+const when = updated(lang);
+---
+
+<p class="mo-updated">
+	{de ? 'Zuletzt aktualisiert:' : 'Last updated:'} <time datetime={DATA.fetched}>{when}</time> {de ? '(Wiener Zeit).' : '(Vienna time).'}
+	{!DATA.live && (de ? 'Neuere Daten waren beim Erstellen dieser Seite nicht erreichbar.' : 'Newer data could not be reached when this page was built.')}
+</p>
+
+<style>
+	.mo-updated { color: var(--mo-muted); font-size: 0.9rem; }
+</style>

@@ -1,14 +1,20 @@
 ---
 title: Remake status
-description: What OpenMOO2 will be, its two game modes, and how far each milestone toward version 1.0 is.
+description: What OpenMOO2 will be, how far each milestone toward version 1.0 is, what is in the works, planned and finished lately.
 sidebar:
   order: 1
 ---
 
 import Milestones from '../../../components/Milestones.astro';
+import Plans from '../../../components/Plans.astro';
+import Updated from '../../../components/Updated.astro';
 
 OpenMOO2 is a new program, written from scratch, that plays Master of Orion II with the data of your own copy. A whole
 game can be played with the development build, but the program is not finished and there is no download yet.
+
+This page updates itself from the project's [task list on GitHub](https://github.com/kejoat/open-moo2/issues).
+
+<Updated />
 
 ## Two modes
 
@@ -21,12 +27,37 @@ tables; Classic uses the values of the official 1.31.
 
 ## Milestones toward 1.0
 
-State of 2026-12-23, from the project's
-[roadmap](https://github.com/kejoat/open-moo2/blob/main/docs/roadmap/README.md):
+The big steps, from the project's [roadmap](https://github.com/kejoat/open-moo2/blob/main/docs/roadmap/README.md):
 
 <Milestones />
 
+## In the works
+
+Somebody is working on these now, or part of it is finished already.
+
+<Plans state="works" />
+
+## Planned
+
+These come later. The order says nothing about when.
+
+<Plans state="planned" />
+
+## Waiting for a decision
+
+Here it is still open how something should look or work. The questions are on the page
+[Decisions](/open-moo2/about/decisions/).
+
+<Plans state="waiting" />
+
+## Finished lately
+
+Finished in the last 14 days. It is in the development build, not in a version to download.
+
+<Plans state="done" />
+
+## The original
+
 The reverse engineering of the original runs alongside: its file formats (data archives, pictures, fonts, texts,
 sounds, videos, saves) are decoded, and most of its rules have been written down, from the economy and research to
-combat, diplomacy and the computer players. Open work is tracked as
-[issues on GitHub](https://github.com/kejoat/open-moo2/issues).
+combat, diplomacy and the computer players.

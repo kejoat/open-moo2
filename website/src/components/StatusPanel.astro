@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /* Project status card beside the map: the remake milestones as a track of dots and a list (src/data/site.ts). */
-import { MILESTONES, STATE_LABEL, STATUS_DATE, type Lang } from '../data/site';
+import { MILESTONES, STATE_LABEL, type Lang } from '../data/site';
+import { DATA, day } from '../data/status';
 import { page } from '../lib/paths';
 
 interface Props {
@@ -16,7 +17,7 @@ const label = (s: keyof typeof STATE_LABEL) => STATE_LABEL[s][lang];
 <section class="mo-tile mo-status" aria-labelledby="mo-st-h">
 	<h2 id="mo-st-h">{de ? 'Projektstand' : 'Project status'}</h2>
 	<p class="st-note">
-		{de ? `Meilensteine des Remakes bis Version 1.0, Stand ${STATUS_DATE}.` : `Remake milestones toward version 1.0, state of ${STATUS_DATE}.`}
+		{de ? `Meilensteine des Remakes bis Version 1.0, Stand ${day(DATA.fetched, lang)}.` : `Remake milestones toward version 1.0, state of ${day(DATA.fetched, lang)}.`}
 	</p>
 	<ol class="st-track" aria-hidden="true">
 		{
