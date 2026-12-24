@@ -158,12 +158,13 @@ inline constexpr auto kEndlessWork = std::to_array<Attack>({
         end)
         while true do local copy = table.move(value, 1, n, 1, {}) table.sort(copy) end)lua",
      End::stopped},
+    // Multiples of 2^n - 1 all belong to the first place of a table with 2^n places.
     {"keys with the same place in the table", R"lua(
-        local t = {} for i = 1, 1e7 do t[i * (2^40 | 0)] = i end)lua",
+        local t = {} for i = 1, 100000 do t[i * 131071] = i end)lua",
      End::stopped},
     {"asking for a key at the end of a long chain", R"lua(
-        local t = {} for i = 1, 3000 do t[(i << 40) - i] = i end
-        while true do local x = t[(5000 << 40) - 5000] end)lua",
+        local t = {} for i = 1, 3000 do t[i * 4095] = i end
+        while true do local x = t[5000 * 4095] end)lua",
      End::instructions},
     {"a class of 60000 letters", R"lua(
         local class = '[' .. string.rep('b', 50000) .. ']'
