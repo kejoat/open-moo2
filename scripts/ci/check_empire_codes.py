@@ -56,9 +56,9 @@ RUN_TIME_RULES = (
 COUNT = re.compile(r"\bconstexpr [^;]*?\b(k\w*(?:Empire|Player)\w*) = (?:7|8|12|13)\b")
 # Numbers of empires with a reason: the original's record table and save, an empty battle, the new-game window.
 COUNTS = {"kPlayerSlotCount", "kPlayerSlots", "kTailEmpires", "kTacticalPlayers", "kMaxPlayersChoice"}
-# Files the run-time rules leave out: the galaxy generator is step 8; the named fields of a save and the others tell the
+# Files the run-time rules leave out: the named fields of a save and the others tell the
 # original's places from the additional ones. Rule tables (`*_rules.hpp`) have rows of eight per government or size.
-RUN_TIME_YET = re.compile(r"^(?:galaxy_generator\.cpp|save\.hpp|ai_rows\.hpp|tactical_text\.cpp|\w+_rules\.hpp)$")
+RUN_TIME_YET = re.compile(r"^(?:save\.hpp|ai_rows\.hpp|tactical_text\.cpp|\w+_rules\.hpp)$")
 LOOP = re.compile(r"\bfor \(")
 
 # The files that read or write the tables of the computer players, and what must not stand there: a product with the
