@@ -89,3 +89,23 @@ TEST_CASE("tool: usage errors exit with 2, JSON errors have a stable shape", "[c
 TEST_CASE("tool: json_quote escapes", "[cli]") {
     CHECK(openmoo2::cli::json_quote("a\"b\\c\n\x01") == "\"a\\\"b\\\\c\\n\\u0001\"");
 }
+
+TEST_CASE("tool: json_quote gives valid UTF-8 whatever the bytes", "[cli]") {
+    using openmoo2::cli::json_quote;
+    const std::string mark = "\xEF\xBF\xBD";                           // U+FFFD, in place of a byte that is no UTF-8
+    CHECK(json_quote("K\xC3\xB6nig \xE2\x82\xAC \xF0\x9F\x98\x80") ==  // two, three and four bytes stay
+          "\"K\xC3\xB6nig \xE2\x82\xAC \xF0\x9F\x98\x80\"");
+    CHECK(json_quote("a\xE4z") == "\"a" + mark + "z\"");                               // Latin-1
+    CHECK(json_quote("a\xC3") == "\"a" + mark + "\"");                                 // cut off
+    CHECK(json_quote("\xC0\xAF") == "\"" + mark + mark + "\"");                        // a slash written too long
+    CHECK(json_quote("\xF8\x90\x80\x80") == "\"" + mark + mark + mark + mark + "\"");  // no first byte
+    CHECK(json_quote("\xED\xA0\x80") == "\"" + mark + mark + mark + "\"");             // half of a pair
+}
+
+TEST_CASE("tool: a switch of import takes no value", "[cli]") {
+    for (const std::string_view a : {"--dry-run=no", "--allow-unknown=no"}) {
+        const Run r = run({"import", "run", "--source", "no-such-folder", a});
+        CHECK(r.code == 2);
+        CHECK(r.err.find("takes no value") != std::string::npos);
+    }
+}

@@ -3,6 +3,8 @@
 #include "openmoo2/cli/tool.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <exception>
 #include <format>
 #include <iostream>
@@ -99,6 +101,24 @@ CommandResult version_result() {
                                   {"name", std::string{version_string()}}}};
 }
 
+// Bytes of the UTF-8 character above ASCII the text begins with; 0 when it is none (cut off, too long, a surrogate).
+std::size_t utf8_length(std::string_view text) {
+    const auto at = [&](std::size_t i) { return static_cast<unsigned char>(text[i]); };
+    const std::size_t length = at(0) >= 0xF0 ? 4 : at(0) >= 0xE0 ? 3 : at(0) >= 0xC0 ? 2 : 0;
+    if (length == 0 || length > text.size() || at(0) > 0xF4) {
+        return 0;
+    }
+    std::uint32_t code = at(0) & (0x7FU >> length);
+    for (std::size_t i = 1; i < length; ++i) {
+        if ((at(i) & 0xC0U) != 0x80) {
+            return 0;
+        }
+        code = (code << 6) | (at(i) & 0x3FU);
+    }
+    constexpr std::array<std::uint32_t, 5> kSmallest{0, 0, 0x80, 0x800, 0x10000};
+    return code < kSmallest[length] || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF) ? 0 : length;
+}
+
 // For the commands that take no argument: anything else is a mistake, not something to ignore.
 CommandResult no_arguments(const CommandContext& ctx, std::string_view command, CommandResult result) {
     if (!ctx.args.empty()) {
@@ -111,11 +131,18 @@ CommandResult no_arguments(const CommandContext& ctx, std::string_view command, 
 
 }  // namespace
 
-// A JSON string with its quotes.
+// A JSON string with its quotes. JSON is UTF-8: a byte that is none (a name in a changed file) becomes U+FFFD.
 std::string json_quote(std::string_view text) {
     std::string out = "\"";
-    for (const char ch : text) {
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char ch = text[i];
         const auto c = static_cast<unsigned char>(ch);
+        if (c >= 0x80) {
+            const std::size_t length = utf8_length(text.substr(i));
+            out += length == 0 ? std::string_view{"\xEF\xBF\xBD"} : text.substr(i, length);
+            i += length == 0 ? 0 : length - 1;
+            continue;
+        }
         switch (ch) {
             case '"':
                 out += "\\\"";
