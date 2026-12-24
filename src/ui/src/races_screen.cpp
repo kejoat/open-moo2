@@ -14,6 +14,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -212,22 +213,13 @@ std::string races_treaty_text(const RacesTexts& texts, const sim::RaceRow& row, 
     const bool german = language == 1;
     if (row.research) {
         const bool negative = row.research_rp < 0;
-        std::string_view unit;
-        switch (language) {
-            case 1:
-                unit = negative ? "MC" : "FP";
-                break;
-            case 4:
-                unit = negative ? "BC" : "PR";
-                break;
-            default:
-                unit = negative ? "BC" : "RP";
-                break;
-        }
+        constexpr unsigned kItalian = 4;  // French and Spanish have the English word here, unlike the map
+        const std::string_view unit =
+            negative ? money_unit(language) : research_unit(german || language == kItalian ? language : 0);
         text += std::format("\r{}{}{}", texts.research, row.research_rp, unit);
     }
     if (row.trade) {
-        text += std::format("\r{}{}{}", texts.trade, row.trade_bc, german ? "MC" : "BC");
+        text += std::format("\r{}{}{}", texts.trade, row.trade_bc, money_unit(language));
     }
     if (row.tribute_paid != 0 || row.tribute_taken != 0) {
         // The message's number code (0x82) takes the percentage: 5 per step of the arrangement.

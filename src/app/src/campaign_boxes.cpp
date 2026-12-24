@@ -98,7 +98,7 @@ struct Words {
                    .language = std::string{language_of(session)},
                    .level = run.level,
                    .date_separator = ui::stardate_separator(unit_language(session)),
-                   .money_unit = ui::money_unit(unit_language(session))};
+                   .money_unit = std::string{ui::money_unit(unit_language(session))}};
     }
     Words(const Words&) = delete;
     Words& operator=(const Words&) = delete;

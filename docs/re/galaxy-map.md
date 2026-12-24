@@ -358,7 +358,7 @@ the display (turns and chance of [`research.md`](research.md)). The app asks aga
 - Only this panel and the leaders screen ask for the money unit of the language (the two callers of 0x7ABA6), the races screen has its own pair of words. The
   offers of an audience (`%d BC`) and the race traits (`0.5 BC`) have one fixed text for every language (*static*, #873).
 - Units are in the program, not in the text files: money `BC`, German `MC`; research `RP`, German `FP` (*verified*), French and Italian `PR`,
-  Spanish `PI` (*static*).
+  Spanish `PI` (*static*). The remake names them in one place, `ui/units.hpp`, by the language of the data (#885).
 - **Font fit** (`font_fit_style`): font 2 with spacing 2; while the text is not narrower than 67 pixels: spacing 1, then the next smaller font with
   spacing 2, and so on down to font 1 (command points: font 0). If nothing fits, the last try stays and the text sticks out of the box.
 - **Colours**: slot 0 = 14, slot 2 = 15, the others 23; outline style 4 in colour 2 (1 for slot 0 pixels). In the fonts 0 and 1 slot 2 is 23 too. The total

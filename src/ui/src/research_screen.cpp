@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -47,14 +48,8 @@ render::TextStyle text_style(std::size_t font, const ResearchColours& colours) {
 }  // namespace
 
 std::string_view research_unit_text(unsigned language) noexcept {
-    switch (language) {
-        case 1:
-            return "FP";
-        case 4:
-            return "PP";
-        default:
-            return "RP";
-    }
+    constexpr unsigned kGerman = 1, kItalian = 4;  // only these two differ from the English words in this box
+    return language == kItalian ? "PP" : research_unit(language == kGerman ? kGerman : 0);
 }
 
 std::string_view research_roman_numeral(std::uint32_t counter) noexcept {

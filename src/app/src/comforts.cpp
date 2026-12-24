@@ -217,7 +217,8 @@ std::string Comforts::tooltip(render::Point at) {
             return ui::fleet_tooltip(map->view().fleets[*icon], session_.viewer, session_.language);
         }
         const auto& values = map->view().values;
-        return values ? ui::map_panel_tooltip(at, picture_, *values, session_.language) : std::string{};
+        return values ? ui::map_panel_tooltip(at, picture_, *values, session_.language, unit_language(session_))
+                      : std::string{};
     }
     if (const auto* log = dynamic_cast<const ui::MessageLogScreen*>(top)) {
         return log->tooltip(at);
@@ -229,10 +230,11 @@ std::string Comforts::tooltip(render::Point at) {
         return start->tooltip(at);
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
-        return ui::colony_tooltip(at, colony->view(), session_.language, colony->places());
+        return ui::colony_tooltip(at, colony->view(), session_.language, unit_language(session_), colony->places());
     }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
-        return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, list->layout());
+        return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, unit_language(session_),
+                                         list->layout());
     }
     return {};
 }
