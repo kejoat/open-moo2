@@ -176,8 +176,13 @@ function show(q, s) {
   });
   const e = q.querySelector('.state');
   e.classList.remove('bad');
-  e.textContent = !s ? '' : s.read ? '\\u2713 read, decision follows' : '\\u2713 saved';
+  const what = !s ? '' : [s.choice && `choice ${s.choice}`, s.note && 'your note'].filter(Boolean).join(' and ');
+  e.textContent = !what ? '' : `\\u2713 saved: ${what}${s.read ? ' (read, decision follows)' : ''}`;
+  q.dataset.note = s ? s.note : '';
+  q.querySelector('.back').hidden = !s || !s.choice;
 }
+// A note that was typed but not saved yet; nothing may throw it away.
+const unsaved = q => q.querySelector('textarea').value.trim() !== (q.dataset.note ?? '');
 function fail(q, text) { const e = q.querySelector('.state'); e.classList.add('bad'); e.textContent = text; }
 async function send(q, choice) {
   const note = q.querySelector('textarea').value.trim();
@@ -190,17 +195,17 @@ async function send(q, choice) {
 }
 const chosen = q => q.querySelector('.o.on')?.dataset.key ?? '';
 document.querySelectorAll('.q').forEach(q => {
-  // A second click on the chosen answer takes it back.
-  q.querySelectorAll('.o').forEach(b => b.addEventListener('click', () =>
-    send(q, b.classList.contains('on') ? '' : b.dataset.key)));
-  q.querySelector('.send').addEventListener('click', () => send(q, chosen(q)));
+  // Every click saves the choice together with the note; only the button below takes a choice back.
+  q.querySelectorAll('.o').forEach(b => b.addEventListener('click', () => send(q, b.dataset.key)));
+  q.querySelector('.back').addEventListener('click', () => send(q, ''));
+  q.querySelector('.send:not(.back)').addEventListener('click', () => send(q, chosen(q)));
 });
 // Shows when the session has read an answer, and loads the page again when the questions changed.
 async function refresh(first) {
   try {
     const s = await (await fetch('/state')).json();
     if (s.version !== document.body.dataset.version) {
-      const typing = [...document.querySelectorAll('textarea')].some(t => t === document.activeElement && t.value);
+      const typing = [...document.querySelectorAll('.q')].some(unsaved);
       if (!typing && !document.querySelector('dialog[open]')) location.reload();
       return;
     }
@@ -261,7 +266,8 @@ def render(store: Store, secret: str, nonce: str) -> str:
                 + "".join(option(q, o) for o in q["options"])
                 + f'<div class="note"><textarea rows="3" maxlength="{MAX_NOTE}" aria-label="Note" '
                   'placeholder="Note or another answer (optional)"></textarea>'
-                  '<button type="button" class="send">Save note</button></div></article>')
+                  '<button type="button" class="send">Save note</button>'
+                  '<button type="button" class="send back" hidden>Take choice back</button></div></article>')
 
     def solved(s: dict) -> str:
         link = f'<a href="{ISSUES}{int(s["issue"])}" target="_blank" rel="noreferrer">#{int(s["issue"])}</a>' \
@@ -283,7 +289,7 @@ def render(store: Store, secret: str, nonce: str) -> str:
             f'content="width=device-width,initial-scale=1"><title>OpenMOO2 decisions</title>'
             f'<style nonce="{nonce}">{STYLE}{viewer_style}</style></head><body data-secret="{escape(secret)}" '
             f'data-version="{version_of(store)}"><main><h1>Decisions</h1><p>Click a choice to answer. It is saved at '
-            f'once; another click changes it, a second click on the same choice takes it back. This page runs only on '
+            f'once; another click changes it. The choice and your note are always saved together. This page runs only on '
             f'your computer.</p><p>All questions are about the <strong>Remake</strong>, the default mode. '
             f'<strong>Classic</strong> stays the original game, with nothing but its optional bug fixes.</p>{"".join(parts)}<details{is_open}><summary>Solved <span class="n">'
             f'{len(data["solved"])}</span></summary>{"".join(map(solved, data["solved"]))}</details></main>'
