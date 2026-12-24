@@ -11,7 +11,7 @@
 {"id": "import", "en": "Installing and importing", "de": "Installation und Import"}
 ],
 "reviewed": 636,
-"left_out": [227],
+"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646],
 "plans": [
 {"theme": "campaign", "issues": [287, 620, 621], "en": "Campaigns: linked maps with goals and a final score", "de": "Kampagnen: verbundene Karten mit Zielen und einer Schlusswertung"},
 {"theme": "campaign", "issues": [289], "en": "A first campaign with a story of its own", "de": "Eine erste Kampagne mit eigener Geschichte"},
