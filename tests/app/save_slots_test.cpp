@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 
 #include "../save/synthetic_save.hpp"
@@ -20,9 +21,11 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -235,6 +238,66 @@ TEST_CASE("saves: a damaged file is named as such and leaves the running game al
     CHECK(g.session.game_mode == save::SidecarMode::modern);
 }
 
+TEST_CASE("saves: a save that is refused late leaves everything of the running game (#578)", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-late", save::SidecarMode::modern);
+    app::Session& s = g.session;
+    s.comforts.undo_orders = true;
+    s.comforts.replays = true;
+    REQUIRE(app::end_turn(s).empty());  // the recording for the replay begins
+    s.log.add(TurnEvent{.kind = EventKind::event, .turn = 1, .text = "a message"});
+    s.log.seen_fleets = {{1, 2}};
+    s.notes[0].set({.star = 3, .text = "a note"});
+    s.turn_box = app::TurnBox{.fleet = true, .number = 6};
+    s.run.note_english = "a run";
+    s.news_events = {TurnEvent{.text = "news"}};
+    s.shown_star = 7;
+    s.undo.observe(s);
+    s.scouts = {{.empire = 0, .ship = 4, .name = 5}};
+    s.undo.observe(s);  // a ship sent out to explore can be taken back
+    REQUIRE(s.undo.size() == 1);
+    REQUIRE(s.replay.recording());
+    const std::size_t recorded = s.replay.record()->entries.size();
+    REQUIRE(recorded > 0);
+    const save::Bytes before = state_of(s);
+
+    fs::create_directories(g.root);
+    const fs::path file = g.root / "SAVE3.GAM";
+    REQUIRE(save::write_original_save_file(file, synthetic_game(21, 35040)).has_value());
+    std::optional<fs::path> away;
+    SECTION("the file is not consistent: a map scale no galaxy has") {
+        std::fstream out(file, std::ios::binary | std::ios::in | std::ios::out);
+        out.seekp(static_cast<std::streamoff>(save::kWholeGalaxyScaleOffset));
+        out.put('\x0B');
+        out.put('\0');
+    }
+    SECTION("the map cannot be drawn") {
+        s.assets.reset();  // the pictures are read anew
+        s.files = std::make_unique<content::DataFiles>(g.data);
+        away = g.data / "BUFFER0.LBX";
+        fs::rename(*away, g.data / "away");
+    }
+    REQUIRE(save::load_save_with_sidecar(file).has_value());  // it can be read
+    const auto loaded = app::load_game(g.options, s, file);
+    if (away) {
+        fs::rename(g.data / "away", *away);
+    }
+    REQUIRE_FALSE(loaded.has_value());
+    INFO(loaded.error());
+    CHECK(state_of(s) == before);
+    CHECK(s.log.size() >= 1);
+    CHECK((!s.log.empty() && s.log.events().back().text == "a message"));
+    CHECK(s.log.seen_fleets.size() == 1);
+    CHECK_FALSE(s.notes[0].empty());
+    CHECK(s.scouts.size() == 1);
+    CHECK(s.turn_box.has_value());
+    CHECK(s.run.note_english == "a run");
+    CHECK(s.news_events.size() == 1);
+    CHECK(s.shown_star == 7);
+    CHECK(s.undo.size() == 1);
+    CHECK((s.replay.recording() && s.replay.record()->entries.size() == recorded));
+    CHECK(s.undo.take_back(s).has_value());
+}
+
 TEST_CASE("saves: a folder that cannot be created is an error and the turn goes on", "[app][saves][turn]") {
     Game g = running_game("openmoo2-slots-nofolder", save::SidecarMode::modern, 35004);
     std::ofstream(g.root, std::ios::binary) << "a file where the folder should be";
@@ -441,6 +504,7 @@ TEST_CASE("a script closes the window as the player does: the game goes to slot 
         CHECK(slot.state == app::SlotState::ready);
         CHECK(slot.name == "(Auto Save)");
         CHECK(slot.stardate_x10 == 35001);
+        CHECK(g.session.save->header.stardate_x10 == 35001);
     }
     SECTION("--auto-save-dir takes slot 10") {
         const fs::path other = g.root.parent_path() / "auto";
