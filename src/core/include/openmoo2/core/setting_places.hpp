@@ -93,7 +93,6 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "Helpers", "build_lists"},
     {"gameplay", "Helpers", "build_list", "the player's lists, changed in their own window"},
     {"gameplay", "Helpers", "scouts"},
-    {"gameplay", "Helpers", "design_fill"},
     {"gameplay", "Helpers", "undo_orders"},
     {"gameplay", "Helpers", "game_drop_endless_items"},
 
@@ -105,6 +104,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"controls", "Keys", "keys_idle"},
     {"controls", "Keys", "keys_fleets"},
     {"controls", "Keys", "battle_wait_all"},
+    {"controls", "Keys", "design_fill"},
 
     {"controls", "Mouse", "pointer"},
     {"controls", "Mouse", "wheel_lists"},

@@ -17,7 +17,9 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
@@ -41,6 +43,7 @@ std::shared_ptr<const content::GameRules> load_rules() {
 // The 99 bytes of a design slot.
 std::vector<int> slot_bytes(const app::Session& s, int player, int slot) {
     const auto state = save::to_turn_state(*s.save, "s.gam");
+    INFO((state ? std::string{} : state.error().message));
     REQUIRE(state.has_value());
     std::vector<int> out;
     for (int k = 0; k < kRecord; ++k) {
@@ -53,6 +56,7 @@ std::vector<int> slot_bytes(const app::Session& s, int player, int slot) {
 template <class Change>
 void change(app::Session& s, Change&& what) {
     auto state = save::to_turn_state(*s.save, "s.gam");
+    INFO((state ? std::string{} : state.error().message));
     REQUIRE(state.has_value());
     what(*state);
     auto next = std::make_shared<save::SaveFile>(*s.save);
@@ -65,12 +69,24 @@ void new_game(app::Session& s) {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     REQUIRE(parsed->player_count >= 2);
+    // The made-up save has random bytes: no colony may keep an owner, no switch a wrong value.
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.raw[save::kGameModeOffset] = 0;
+    parsed->header.raw[save::kDifficultyOffset] = 2;
+    parsed->header.raw[save::kTacticalOffOffset] = 0;
+    parsed->header.stardate_x10 = 35000;
+    parsed->header.raw[save::kStardateHighOffset] = 0;
+    parsed->header.raw[save::kStardateHighOffset + 1] = 0;
     s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
     s.rules = load_rules();
     s.comforts = ComfortFeatures{};
     s.origin = std::string{save::kOriginNewGame};
     change(s, [](sim::TurnState& ts) {
-        ts.options.tactical_combat_off = 0;
         for (int p = 0; p < 2; ++p) {
             ts.players.w8(p, 0x24, 0);
             ts.players.w8(p, kHumanMark, 100);
@@ -231,7 +247,9 @@ TEST_CASE("fill designs: nothing happens without the setting, in Classic or when
     s.game_mode = save::SidecarMode::classic;
     untouched(s, Stop::off);
     s.game_mode = save::SidecarMode::modern;
-    change(s, [](sim::TurnState& ts) { ts.options.tactical_combat_off = 1; });
+    auto off = std::make_shared<save::SaveFile>(*s.save);
+    off->header.raw[save::kTacticalOffOffset] = 1;
+    s.save = std::move(off);
     untouched(s, Stop::game_designs);
 }
 

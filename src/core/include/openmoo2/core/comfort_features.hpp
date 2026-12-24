@@ -169,7 +169,7 @@ inline constexpr std::array<ComfortFlag, 42> kComfortFlags{{
      "Flottenfenster und Flottenschirm: E schickt markierte Kriegsschiffe zu unerforschten Sternen."},
     {"design_fill", &ComfortFeatures::design_fill, "Fill free ship designs", "Freie Schiffsentwürfe füllen",
      "Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are.",
-     "Schiffsentwurf: F füllt freie Plätze mit sinnvollen Schiffen; deine eigenen Entwürfe bleiben."},
+     "Schiffsentwurf: F füllt freie Entwürfe mit sinnvollen Schiffen; deine eigenen bleiben."},
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
      "A rough estimate of a battle from what you know, where the attack is chosen and in the fleet panel.",
      "Grobe Schätzung eines Kampfes aus deinem Wissen, bei der Angriffswahl und im Flottenfenster."},

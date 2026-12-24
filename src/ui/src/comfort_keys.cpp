@@ -74,7 +74,7 @@ constexpr std::array<KeyHelp, 41> kHelp{{
     {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / Klasse", &ComfortFeatures::fleet_keys},
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
     {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
-    {"F", "F", "Ship design: fill free slots", "Schiffsentwurf: freie Plätze füllen", &ComfortFeatures::design_fill,
+    {"F", "F", "Ship design: fill free slots", "Schiffsentwurf: freie füllen", &ComfortFeatures::design_fill,
      "design_fill"},
     {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Weite, Volk",
      &ComfortFeatures::screen_keys},

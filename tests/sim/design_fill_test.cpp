@@ -11,6 +11,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/design_editor.hpp"
+#include "openmoo2/sim/log_words.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -44,7 +45,7 @@ const std::vector<std::string>& names() {
     return list;
 }
 
-// Two empires; the first knows every technology up to a tier of research.
+// Two empires; the first knows the technologies of the start and everything up to a tier of research (1 to 18).
 DesignState empire(int tier) {
     DesignState s;
     s.num_players = 2;
@@ -57,7 +58,7 @@ DesignState empire(int tier) {
     const DesignRules& r = rules().design;
     for (std::size_t app = 1; app < r.app_field.size(); ++app) {
         const int field = r.app_field[app];
-        if (field > 0 && field < 0x4B && r.field_tier[static_cast<std::size_t>(field)] <= tier) {
+        if (field >= 0 && field < 0x4B && r.field_tier[static_cast<std::size_t>(field)] <= tier) {
             s.players.w8(0, kTechState + static_cast<int>(app), 3);
             s.players.w8(0, kFieldState + field, 3);
         }
@@ -95,7 +96,7 @@ std::vector<int> hulls(const std::vector<DesignFill>& fills) {
 
 TEST_CASE("design fill: every ship of an early, middle and late game is legal and uses its hull",
           "[sim][design_fill]") {
-    for (const int tier : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
+    for (int tier = 1; tier <= 18; ++tier) {
         INFO("technology up to tier " << tier);
         const DesignState s = empire(tier);
         const auto fills = plan(s);
@@ -204,7 +205,9 @@ TEST_CASE("design fill: the order has its own word and is checked like the playe
                         .order = StoreDesign{.slot = fills[2].slot, .design = fills[2].design, .filled = true}};
     const std::string text = to_text(order);
     CHECK(text.starts_with("design-fill 0 2 "));
-    CHECK(parse_command(text) == order);
+    const auto parsed = parse_command(text);
+    REQUIRE(parsed.has_value());
+    CHECK(*parsed == order);
     CHECK(command_log_text(order).starts_with("design-fill by 0, slot 2"));
     CHECK(apply_command(ts, rules(), order).ok());
     // Only the 99 bytes of that slot differ.
