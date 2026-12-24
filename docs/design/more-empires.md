@@ -246,6 +246,9 @@ empires, and every loop over them ends at the game's own number.
 - An order names an empire up to 12; a game with eight refuses 8 to 12 as "not one of this game".
 - `check_empire_codes.py` reads `src/app` too and refuses arrays of 8, loops to 8 over an empire, constants with a number of
   empires, `kLayout8` by name and masks cut to a byte. In the code before this step it finds 83 lines.
+- It reads `src/ui` and `src/render` as well and refuses an empire compared with a constant from 7 to 15 (#788: the colonies list
+  and the score took the people of the empires 8 and 9 for androids and natives by such constants). Arrays of eight are allowed
+  in these two folders: a letter has eight colours, and the eight old empire colours have tables that `EmpireInk` reads.
 
 **Checked (2026-12-24):** the tests of `wide_sight_test.cpp` and `wide_turn_test.cpp`: 40 generated maps, each seen by eight
 empires in both layouts, with the last one as number 12; the small turn steps and the battle search on the 30 generated games, with

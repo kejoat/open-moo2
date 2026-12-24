@@ -864,8 +864,8 @@ void radar_planet(Surface& surface, const TacticalPanelArt& art, const sim::Tact
         const std::size_t k = colour * kRadarPlanetSizes + static_cast<std::size_t>(size) - 1;
         if (k < art.radar_planets.size() && art.radar_planets[k]) {
             render::Sprite picture = *art.radar_planets[k];
-            for (std::uint8_t& p : picture.bytes) {
-                p = p >= kRamp && p <= kRampEnd ? static_cast<std::uint8_t>(std::max(p - pulse, int{kRamp})) : p;
+            for (std::uint8_t& v : picture.bytes) {
+                v = v >= kRamp && v <= kRampEnd ? static_cast<std::uint8_t>(std::max(v - pulse, int{kRamp})) : v;
             }
             surface.draw(picture, {at.x - 7 + size, at.y - 7 + size});
         }

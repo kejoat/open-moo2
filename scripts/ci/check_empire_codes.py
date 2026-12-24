@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-"""CI check against raw empire numbers in src/sim, src/save and src/app (docs/design/more-empires.md, #434).
+"""CI check against raw empire numbers in src/sim, src/save, src/app, src/ui and src/render (docs/design/more-empires.md, #434).
 
 A game may later have 13 empires, then 8 is an empire and no longer the invaders. So the code asks
 `layout_of(players)` (openmoo2/sim/empire_layout.hpp) and never compares an owner, a side or a kind of people with a
-number from 7 to 15, neither keeps such a number in a constant (`kControlSide = 11`) nor writes it into a record, nor cuts an empire's number with `& 7`. The check goes by the names of the variables. What the
+number from 7 to 15 or with a constant of such a value (`pop.empire == kNatives`), neither keeps such a number in a constant (`kControlSide = 11`) nor writes it into a record, nor cuts an empire's number with `& 7`. The check goes by the names of the variables. What the
 program keeps per empire while it runs is a `PerEmpire<T>` or an `EmpireMask`, and a loop over it ends at the game's own
 number: arrays of eight, loops of eight over an empire, constants with the number of empires and the layout of eight
 empires by name are refused. Fields with an entry or a bit per empire (the lists in
@@ -12,7 +12,8 @@ openmoo2/sim/empire_fields.hpp) are read and written with `u8_of`, `mask` and so
 empires from 8 on have their entries elsewhere. The tables of the computer players have a row or an entry per empire;
 only `AiRows` (openmoo2/sim/ai_rows.hpp) knows their length, so the row lengths of 8 empires are refused in the files
 that use these tables. The bit of an empire is never cut to 8 bits. A line that means something else ends with
-`// not an empire`.
+`// not an empire`. In src/ui and src/render an array of eight is no fault: there are eight colours of a letter, and the
+eight colours of the player's data have tables of their own (ui/empire_look.hpp).
 Run: python3 -I scripts/ci/check_empire_codes.py [--verbose]. Exit code 1 lists every line.
 """
 import argparse
@@ -23,7 +24,8 @@ from pathlib import Path
 
 log = logging.getLogger("empire-codes")
 
-FOLDERS = ("src/sim", "src/save", "src/app")
+FOLDERS = ("src/sim", "src/save", "src/app", "src/ui", "src/render")
+DRAWING = ("src/ui", "src/render")  # folders whose arrays of eight are colours
 SOURCE_SUFFIXES = {".cpp", ".hpp"}
 MARKER = "// not an empire"
 # Variables that hold an empire's number, an owner code, a side of a battle or a kind of people.
@@ -44,14 +46,20 @@ RULES = (
         rf"\bconstexpr [^;(]*\bk\w*(?:Side|Owner|Monster|Guardian|Invader|Antaran)s? = {NUMBER}")),
     ("an empire's number cut to three bits", re.compile(rf"\b(?:{NAMES}|{FIELDS}) & 7U?\b")),
 )
+# An empire, an owner or a side beside a constant, on either side; not a race: there are 13 of them in every game.
+COMPARED = NAMES.replace("|race", "")
+WITH_CONSTANT = re.compile(rf"(?:\b{COMPARED}|\b{FIELDS}\)?) {OPERATOR} (?:\w+::)*(k[A-Z]\w*)\b"
+                           rf"|\b(k[A-Z]\w*) {OPERATOR} (?:\w+(?:\.|->))*{COMPARED}\b")
+NUMBERED = re.compile(rf"\b(k[A-Z]\w*)(?: = |\{{){NUMBER}(?= ?[,;}}])")
 CUT_BIT = re.compile(r"(?:1U? << (?![^;]*special_index)[^;]*& 0xFFU?\b"
                      r"|static_cast<std::uint8_t>\([^;]*1U? << \(?(?:owner|o|p|foe|empire)\b)")
 
+EIGHT_PLACES = "an array with eight places"
 # What lives only while the program runs. `k` is left out of the loops: it counts weapons, picks and bits as well.
 RUN_TIME_RULES = (
     ("a loop over the empires with a fixed end",
      re.compile(r"\bfor \([^;]*; [^;]*\b(?:p|q|e|o|empire|player|owner|viewer) (?:<|<=) (?:7|8|12|13)U?\b")),
-    ("an array with eight places", re.compile(
+    (EIGHT_PLACES, re.compile(
         r"std::array<(?:bool|int|I|std::u?int(?:8|16|32|64)_t|std::string|std::vector<[^;]*>|SeatView|MapNotes), 8>")),
     ("a list with eight entries", re.compile(r"std::vector<[^;(]*> \w+\((?:7|8), ")),
     ("a mask of empires cut to 8 bits", re.compile(r"static_cast<std::uint8_t>\((?:sim::)?empire_mask\(")),
@@ -159,18 +167,36 @@ def check_text(text: str) -> list[tuple[int, str, str]]:
     return found
 
 
+def numbered(text: str) -> set[str]:
+    """The constants with a value from 7 to 15."""
+    return {name for line in text.splitlines() for name in NUMBERED.findall(line.split("//", 1)[0])}
+
+
+def check_constants(text: str, known: set[str]) -> list[tuple[int, str, str]]:
+    """(line number, what is wrong, the line) of every empire compared with a constant from 7 to 15."""
+    names = known | numbered(text)
+    found = []
+    for number, line in enumerate(text.splitlines(), 1):
+        code = line.split("//", 1)[0]
+        if MARKER in line or LOOP.search(code):
+            continue
+        if any(names & set(match) for match in WITH_CONSTANT.findall(code)):
+            found.append((number, "an owner or side compared with a constant for a number", line.strip()))
+    return found
+
+
 def check_bits(text: str) -> list[tuple[int, str, str]]:
     """(line number, what is wrong, the line) of every bit of an empire in a mask cut to 8 bits."""
     return [(number, "an empire's bit cut to 8 bits", line.strip()) for number, line in enumerate(text.splitlines(), 1)
             if CUT_BIT.search(line.split("//", 1)[0]) and MARKER not in line]
 
 
-def check_run_time(text: str) -> list[tuple[int, str, str]]:
-    """(line number, what is wrong, the line) of every array, loop and count of eight empires."""
+def check_run_time(text: str, arrays: bool = True) -> list[tuple[int, str, str]]:
+    """(line number, what is wrong, the line) of every array (unless left out), loop and count of eight empires."""
     found = []
     for number, line in enumerate(text.splitlines(), 1):
         code = line.split("//", 1)[0]
-        what = next((w for w, pattern in RUN_TIME_RULES if pattern.search(code)), None)
+        what = next((w for w, pattern in RUN_TIME_RULES if pattern.search(code) and (arrays or w != EIGHT_PLACES)), None)
         count = COUNT.search(code)
         if count and count.group(1) not in COUNTS:
             what = "a number of empires of its own"
@@ -195,18 +221,22 @@ def check(root: Path) -> list[str]:
     problems = []
     fields = field_offsets((root / FIELD_LISTS).read_text(encoding="utf-8"))
     known: dict[str, int] = {}
+    numbers: set[str] = set()
     for folder in FOLDERS:
         for path in sorted((root / folder).rglob("*.hpp")):
-            known.update(constants(path.read_text(encoding="utf-8"), {}))
+            header = path.read_text(encoding="utf-8")
+            known.update(constants(header, {}))
+            numbers |= numbered(header)
     for folder in FOLDERS:
         for path in sorted((root / folder).rglob("*")):
             if path.suffix in SOURCE_SUFFIXES and path.name not in ("empire_layout.hpp", "empire_fields.hpp"):
                 text = path.read_text(encoding="utf-8")
                 tables = TABLE_FILES.match(path.name) and path.name != ROWS_HEADER
-                for number, what, line in check_text(text) + check_fields(text, fields, known) + (
+                for number, what, line in check_text(text) + check_constants(text, numbers) + check_fields(
+                        text, fields, known) + (
                         check_tables(text) if tables else []) + (
                         check_bits(text)) + (
-                        [] if RUN_TIME_YET.match(path.name) else check_run_time(text)):
+                        [] if RUN_TIME_YET.match(path.name) else check_run_time(text, folder not in DRAWING)):
                     problems.append(f"{path.relative_to(root).as_posix()}:{number}: {what}: {line}")
     return problems
 

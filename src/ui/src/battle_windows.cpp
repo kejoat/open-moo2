@@ -300,7 +300,7 @@ private:
 
     // Labels at the left, values at the right; short forms where the long ones do not fit.
     void rows(const Place& p, const std::vector<BattleRow>& list) {
-        constexpr std::int32_t kSide = 7, kApart = 4;
+        constexpr std::int32_t kSide = 7, kApart = 4;  // not an empire: pixels
         clip(p.from + 4, p.to - 4);
         const render::TextStyle s = blue(kListFont);
         const std::int32_t room = p.width() - 2 * kSide - kApart;

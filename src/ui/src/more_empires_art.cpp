@@ -156,7 +156,8 @@ Pixels stone_one(const Pixels& four) {
 
 // The nought: the arch and the foot of the eight, between them the two sides of its lower half.
 Pixels stone_nought(const Pixels& eight) {
-    constexpr std::int32_t kArchFirst = 2, kArchLast = 22, kSidesFirst = 37, kSides = 7, kFootFirst = 44;
+    constexpr std::int32_t kArchFirst = 2, kArchLast = 22, kSidesFirst = 37, kFootFirst = 44;
+    constexpr std::int32_t kSides = 7;    // not an empire: rows
     constexpr std::int32_t kFootAt = 44;  // the foot stays where it is
     Pixels out(kSquare);
     for (std::int32_t y = kArchFirst; y < kSide; ++y) {

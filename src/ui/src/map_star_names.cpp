@@ -20,8 +20,9 @@ constexpr std::uint8_t kNameOutline = 2;
 constexpr std::uint8_t kNameOutlineSlot0 = 1;  // outline of the text's colour-slot-0 pixels
 constexpr unsigned kNameOutlineStyle = 4;
 constexpr std::int32_t kNameSpacing = 1;
-constexpr int kBrightestPlain = 16;      // a glowing plain name ends at this colour
-constexpr int kEmpireShades = 8;         // a glowing name in an empire's colour at most this far above its colour
+constexpr int kBrightestPlain = 16;  // a glowing plain name ends at this colour
+// A glowing name in an empire's colour is at most this far above its colour.
+constexpr int kEmpireShades = 8;         // not an empire: shades
 constexpr int kNewShades = 3;            // the same for a new colour: the green ramp has only three more
 constexpr std::size_t kWhiteEmpire = 3;  // two empire colours have their own rules
 constexpr std::size_t kPurpleEmpire = 5;
