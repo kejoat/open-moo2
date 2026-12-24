@@ -425,8 +425,8 @@ general message popup (`TEXTBOX.LBX` frame with CLOSE; the heading is E string 4
 - **Look:** the notice frame like the combat report's (box height = 15 pixels a line - 1 + 85, centred), heading in font 5 centred (origin 11 below the box top,
   true black outline after a film), lines in font 3 from 42 below the top. The interior's three-row pattern follows the **screen row** (y mod 3), not
   the box's top: with 3 and 5 lines both rules agree, with 4 lines (box top 168) only the screen row matches the original.
-  The outline of the heading is the palette's nearest black: 000000 after a film, 040000 on the plain map (the remake's palette has no such entry; the cases
-  without a film ignore the heading).
+  The outline of the heading is the nearest black of the screen's colours but the first: true black after a film, else a nearly black one of the map, which depends on
+  what the windows before left there (*verified* 2026-12-24 after an attack by the invaders: 000C00; #564). The remake takes black after a monster's film and searches otherwise.
 - **Closing:** Enter, Escape and the left button anywhere close it; a letter key and the space bar do not (*verified*). (A right click was not tried.)
 - Cases of the reference suite (`pending-278.txt` of `ui-turn-windows`): monster, 1 pop; monster, infantry + building; empire with biological weapons;
   empire with colony destroyed; empire with an audience after it; German monster case.
