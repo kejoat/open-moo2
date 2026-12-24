@@ -200,11 +200,12 @@ void remake_info(const save::RemakeSave& rs, const std::string& fit_error, Comma
             tables_json.empty() ? "" : ", ", json_quote(t.name), t.layout, t.record_size, t.slots(), t.count);
     }
     if (!fit_error.empty()) {
-        // a larger Remake galaxy (#163) loads in the program; anything else that does not fit cannot be played yet
+        // a larger galaxy (#163) or more empires (#434) load in the program; anything else that does not fit cannot be
+        // played yet
         const bool playable = save::to_game_save(rs).has_value();
         r.text += std::format("Does not fit the original's save (no export{}): {}\n",
                               !playable         ? ", the program cannot load it"
-                              : rs.turn.empty() ? "; a larger Remake galaxy, the program plays it"
+                              : rs.turn.empty() ? "; a larger game of the Remake, the program plays it"
                                                 : "; the program plays it",
                               fit_error);
     }

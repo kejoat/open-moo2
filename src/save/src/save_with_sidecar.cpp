@@ -13,7 +13,12 @@ namespace openmoo2::save {
 namespace {
 
 SaveError remake_error(const RemakeError& e) {
-    return {.code = SaveErrorCode::remake_save, .file = e.file, .offset = e.offset, .message = e.message};
+    const bool newer = e.code == RemakeErrorCode::newer_format || e.code == RemakeErrorCode::newer_layout ||
+                       e.code == RemakeErrorCode::unknown_section;
+    return {.code = newer ? SaveErrorCode::newer_program : SaveErrorCode::remake_save,
+            .file = e.file,
+            .offset = e.offset,
+            .message = e.message};
 }
 
 // A Remake save: its game and settings, with a warning when a newer program wrote it.
@@ -22,7 +27,7 @@ Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::files
     if (!remake) {
         return Unexpected{remake_error(remake.error())};
     }
-    // The tables of the original's size, or larger star and planet tables (a larger Remake galaxy, #163).
+    // The tables of the original's size, larger star and planet tables (#163) or the records for 13 empires (#434).
     auto state = to_game_save(*remake, path.string());
     if (!state) {
         return Unexpected{remake_error(state.error())};

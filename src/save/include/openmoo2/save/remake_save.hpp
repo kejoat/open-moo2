@@ -95,6 +95,10 @@ struct RemakeMeta {
     friend bool operator==(const RemakeMeta&, const RemakeMeta&) = default;
 };
 
+// The highest record layout this program knows: 2 for the star, player, colony and ship tables (records for 13 empires,
+// docs/design/more-empires.md), 1 for the others.
+inline constexpr std::uint16_t kWideRecordLayout = 2;
+
 // One record table: slot count = records.size() / record_size.
 struct RemakeTable {
     std::string name{};
@@ -143,6 +147,7 @@ struct RemakeSave {
     std::vector<std::string> scouts{};       // `xplr`: the exploring ships (#301), a line per ship
     std::vector<std::string> windows{};      // `wind`: the windows after the turn that still wait (#554)
     std::vector<std::string> turn{};         // `TURN`: the turn that waits in the middle (#439), a line per step of it
+    Bytes wide_tail{};                       // `EMPS`: a game for 13 empires, the rest of SaveFile::wide_tail
     Bytes replay{};                          // `rply`: what the game keeps to be watched again (#300), opaque here
     std::vector<RemakeSection> unknown_sections{};
     bool from_newer = false;  // minor version above the reader's: the caller warns
@@ -182,8 +187,9 @@ struct RemakeReadOptions {
 [[nodiscard]] Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save,
                                                                std::string_view name = "<save>");
 // The game a Remake save holds, as the program plays it: as to_original_save, but the star and planet tables may have
-// more slots (a larger Remake galaxy, #163; at most kMaxGameStarSlots stars and five planets per star slot). Such a
-// SaveFile exists in memory only: check_original_layout() refuses it.
+// more slots (a larger Remake galaxy, #163; at most kMaxGameStarSlots stars and five planets per star slot), and the
+// star, player, colony and ship tables may have record layout 2 (13 empires, #434; all four of them, with the section
+// EMPS). Such a SaveFile exists in memory only: check_original_layout() refuses it.
 [[nodiscard]] Expected<SaveFile, RemakeError> to_game_save(const RemakeSave& save, std::string_view name = "<save>");
 // The sidecar that carries a Remake game's settings next to an exported original file (mode modern; save_sha256 is set
 // when it is written).

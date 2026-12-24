@@ -15,6 +15,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/wide_save.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -42,26 +43,32 @@ constexpr std::size_t kEventSlots = 36;
 constexpr std::size_t kEventEnd = kEventOffset + kEventSize * kEventSlots;
 
 // Where each table of version 1 sits in a 1.31 file. count_at = offset of its u16 count field (0 = none: count =
-// slots).
+// slots). wide_size = the record size of layout 2 (13 empires), 0 = there is only layout 1; the ship's keeps its size
+// and differs in the codes of the owners that are no empire.
 struct OriginalTable {
     std::string_view name;
     std::size_t record_size;
     std::size_t slots;
     std::size_t offset;
     std::size_t count_at;
+    std::size_t wide_size = 0;
+    // The record size of a layout; 0 = this program does not know the layout.
+    [[nodiscard]] constexpr std::size_t size_of(std::uint16_t layout) const noexcept {
+        return layout == 1 ? record_size : layout == kWideRecordLayout ? wide_size : 0;
+    }
 };
 constexpr std::array<OriginalTable, 7> kOriginalTables{{
-    {"colony", kColonySize, kColonySlots, kColonyOffset, kColonyCountOffset},
+    {"colony", kColonySize, kColonySlots, kColonyOffset, kColonyCountOffset, sim::wide::kColony},
     {"planet", kPlanetSize, kPlanetSlots, kPlanetOffset, kPlanetCountOffset},
-    {"star", kStarSize, kStarSlots, kStarOffset, kStarCountOffset},
+    {"star", kStarSize, kStarSlots, kStarOffset, kStarCountOffset, sim::wide::kStar},
     {"leader", kLeaderSize, kLeaderSlots, kLeaderOffset, 0},
-    {"player", kPlayerSize, kPlayerSlots, kPlayerOffset, kPlayerCountOffset},
-    {"ship", kShipSize, kShipSlots, kShipOffset, kShipCountOffset},
+    {"player", kPlayerSize, kPlayerSlots, kPlayerOffset, kPlayerCountOffset, sim::wide::kPlayer},
+    {"ship", kShipSize, kShipSlots, kShipOffset, kShipCountOffset, kShipSize},
     {"event", kEventSize, kEventSlots, kEventOffset, 0},
 }};
 static_assert(kRemakeTableNames.size() == kOriginalTables.size());
 
-// Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the others never.
+// Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the player table with 13 empires.
 std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     if (t.name == "star") {
         return layout.star_slots;
@@ -69,7 +76,15 @@ std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     if (t.name == "planet") {
         return layout.planet_slots;
     }
+    if (t.name == "player") {
+        return layout.player_slots();
+    }
     return t.slots;
+}
+
+// The record layout of a table in a game's layout.
+std::uint16_t record_layout(const OriginalTable& t, const SaveLayout& layout) {
+    return layout.wide && t.wide_size != 0 ? kWideRecordLayout : std::uint16_t{1};
 }
 
 // The table of that name; nullptr = not part of this format.
@@ -504,6 +519,13 @@ private:
             }
             return windows(s);
         }
+        if (tag == "EMPS") {
+            if (auto e = once(s, seen_emps_)) {
+                return e;
+            }
+            out_.wide_tail.assign(s.payload.begin(), s.payload.end());
+            return std::nullopt;
+        }
         if (tag == "TURN") {
             if (auto e = once(s, seen_turn_)) {
                 return e;
@@ -740,15 +762,16 @@ private:
             return err(RemakeErrorCode::bad_value, s.at,
                        std::format("table {}: record layout 0 does not exist", t.name));
         }
-        if (t.layout > 1) {
+        const std::size_t size = known->size_of(t.layout);
+        if (size == 0) {
             return err(RemakeErrorCode::newer_layout, s.at,
-                       std::format("table {}: record layout {} is newer than this program's (1): update OpenMOO2",
-                                   t.name, t.layout));
+                       std::format("table {}: record layout {} is newer than this program's ({}): update OpenMOO2",
+                                   t.name, t.layout, known->wide_size != 0 ? kWideRecordLayout : 1));
         }
-        if (t.record_size != known->record_size) {
+        if (t.record_size != size) {
             return err(RemakeErrorCode::bad_value, s.at,
-                       std::format("table {} layout 1: record size {} (0x{:X}), the layout has {} (0x{:X})", t.name,
-                                   t.record_size, t.record_size, known->record_size, known->record_size));
+                       std::format("table {} layout {}: record size {} (0x{:X}), the layout has {} (0x{:X})", t.name,
+                                   t.layout, t.record_size, t.record_size, size, size));
         }
         if (t.record_size > kRemakeMaxRecordSize || slots > kRemakeMaxSlots) {
             return err(RemakeErrorCode::too_large, s.at,
@@ -980,7 +1003,7 @@ private:
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
-         seen_wind_ = false;
+         seen_wind_ = false, seen_emps_ = false;
 };
 
 // ---- writing ----
@@ -1229,9 +1252,12 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
             return bad("appears twice");
         }
         names.push_back(t.name);
-        if (t.layout != 1 || t.record_size != known->record_size) {
-            return bad(std::format("layout {} record size {}: this program writes layout 1 with record size {}",
-                                   t.layout, t.record_size, known->record_size));
+        if (t.record_size == 0 || t.record_size != known->size_of(t.layout)) {
+            return bad(std::format("layout {} record size {}: this program writes layout 1 with record size {}{}",
+                                   t.layout, t.record_size, known->record_size,
+                                   known->wide_size != 0
+                                       ? std::format(" and layout {} with {}", kWideRecordLayout, known->wide_size)
+                                       : std::string{}));
         }
         if (t.records.size() % t.record_size != 0 || t.slots() > kRemakeMaxSlots || t.count > t.slots()) {
             return bad(
@@ -1264,6 +1290,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         payload.insert(payload.end(), b.name.begin(), b.name.end());
         payload.insert(payload.end(), b.bytes.begin(), b.bytes.end());
         w.section(out, "BLOB", payload);
+    }
+    if (!save.wide_tail.empty()) {
+        w.section(out, "EMPS", save.wide_tail);
     }
     if (!save.turn.empty()) {
         std::string turn;
@@ -1417,7 +1446,8 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     for (const OriginalTable& t : kOriginalTables) {
         RemakeTable table;
         table.name = t.name;
-        table.record_size = static_cast<std::uint32_t>(t.record_size);
+        table.layout = record_layout(t, layout);
+        table.record_size = static_cast<std::uint32_t>(t.size_of(table.layout));
         const std::size_t slots = table_slots(t, layout);
         const std::size_t count_at = t.count_at == 0 ? 0 : layout.at(t.count_at);
         table.count = t.count_at == 0 ? static_cast<std::uint32_t>(slots) : get16(b, count_at);
@@ -1427,12 +1457,12 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
                            std::format("table {}: count {} is larger than its {} slots", t.name, table.count, slots))};
         }
         const auto first = b.begin() + static_cast<std::ptrdiff_t>(layout.at(t.offset));
-        table.records.assign(first, first + static_cast<std::ptrdiff_t>(t.record_size * slots));
+        table.records.assign(first, first + static_cast<std::ptrdiff_t>(std::size_t{table.record_size} * slots));
         out.tables.push_back(std::move(table));
     }
-    const auto tail_at = static_cast<std::ptrdiff_t>(layout.tail_offset());
     out.blobs.push_back({.name = std::string{kBlobOriginalHeader}, .bytes = Bytes(b.begin(), b.begin() + kHeaderSize)});
-    out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = Bytes(b.begin() + tail_at, b.end())});
+    out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = save.tail});
+    out.wide_tail = save.wide_tail;
     OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the original layout taken over, origin {}, rule set {}, sidecar {}",
                        log::untrusted(name), b.size(), log::untrusted(out.meta.origin),
                        log::untrusted(out.meta.ruleset), settings.has_value());
@@ -1450,15 +1480,18 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
             make_error(RemakeErrorCode::does_not_fit, name, 0,
                        std::format("does not fit the {}: {}", larger ? "game's tables" : "original's save", detail))};
     };
-    // A larger galaxy: the image grows with the slots of its star and planet tables.
+    // A larger galaxy: the image grows with the slots of its star and planet tables. A game for 13 empires: with the
+    // player table, every other table of layout 2 and the section EMPS has to belong to it (checked below).
     SaveLayout layout;
     if (larger) {
+        const RemakeTable* players = save.table("player");
+        layout.wide = players != nullptr && players->layout == kWideRecordLayout;
         const RemakeTable* planets = save.table("planet");
         const RemakeTable* stars = save.table("star");
         if (planets != nullptr && planets->record_size == kPlanetSize && planets->slots() > kPlanetSlots) {
             layout.planet_slots = planets->slots();
         }
-        if (stars != nullptr && stars->record_size == kStarSize && stars->slots() > kStarSlots) {
+        if (stars != nullptr && stars->record_size == layout.star_size() && stars->slots() > kStarSlots) {
             layout.star_slots = stars->slots();
         }
         if (layout.star_slots > kMaxGameStarSlots || layout.planet_slots > kMaxGameStarSlots * 5) {
@@ -1484,6 +1517,10 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
                         tail == nullptr ? std::string{"is missing"} : std::format("has {} bytes", tail->bytes.size()),
                         kEventEnd - kTailOffset));
     }
+    if (save.wide_tail.size() != layout.wide_tail_size()) {
+        return unfit(std::format("section EMPS has {} bytes, a game with {} player slots has {}", save.wide_tail.size(),
+                                 layout.player_slots(), layout.wide_tail_size()));
+    }
     // The description back to the original's Latin-1 text field.
     std::string latin1;
     const auto cps = decode_utf8(save.description);
@@ -1500,7 +1537,8 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
         latin1 += static_cast<char>(cp);
     }
     // The image: header and tail, the named values over them, then the tables with their counts.
-    Bytes b(layout.tail_offset() + tail->bytes.size(), 0);
+    Bytes b(layout.tail_offset() + tail->bytes.size() + save.wide_tail.size(), 0);
+    std::ranges::copy(save.wide_tail, b.end() - static_cast<std::ptrdiff_t>(save.wide_tail.size()));
     std::ranges::copy(header->bytes, b.begin());
     std::ranges::copy(tail->bytes, b.begin() + static_cast<std::ptrdiff_t>(layout.tail_offset()));
     put32(b, kStardateOffset, save.stardate_x10);
@@ -1523,9 +1561,12 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
         if (table == nullptr) {
             return unfit(std::format("table {} is missing", t.name));
         }
-        if (table->layout != 1 || table->record_size != t.record_size) {
-            return unfit(std::format("table {} has layout {} with {}-byte records, the original has {}-byte records",
-                                     t.name, table->layout, table->record_size, t.record_size));
+        if (const std::uint16_t want = record_layout(t, layout);
+            table->layout != want || table->record_size != t.size_of(want)) {
+            return unfit(std::format(
+                "table {} has layout {} with {}-byte records, the {} has layout {} with {}-byte "
+                "records",
+                t.name, table->layout, table->record_size, larger ? "game" : "original", want, t.size_of(want)));
         }
         const std::size_t slots = table_slots(t, layout);
         if (table->slots() != slots) {
@@ -1557,6 +1598,10 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
                                      "does not fit the original's save: it was saved in the middle of a turn, during a "
                                      "battle; load it in OpenMOO2, finish the turn and save again")};
+    }
+    if (const RemakeTable* players = save.table("player"); players != nullptr && players->layout == kWideRecordLayout) {
+        return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
+                                     std::format("does not fit the original's save: {}", kTooManyEmpires))};
     }
     return to_save_file(save, name, false);
 }

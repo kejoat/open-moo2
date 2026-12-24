@@ -9,6 +9,7 @@ from pathlib import Path
 
 MAGIC = b"OPENMOO2-SAVE\r\n\x1a"
 RECORD = {"colony": 0x169, "planet": 0x11, "star": 0x71, "leader": 0x3B, "player": 0xEA9, "ship": 0x81, "event": 9}
+WIDE = {"colony": 0x187, "star": 0xAA, "player": 0x1090, "ship": 0x81}  # record layout 2, for 13 empires
 
 
 def section(tag, payload):
@@ -16,10 +17,11 @@ def section(tag, payload):
     return tag.encode("ascii") + struct.pack("<I", len(payload)) + payload
 
 
-def table(name, slots, count, fill=0x11):
+def table(name, slots, count, fill=0x11, layout=1):
     """A record table section filled with a byte pattern."""
-    head = bytes([len(name)]) + name.encode("ascii") + struct.pack("<HIII", 1, RECORD[name], slots, count)
-    body = bytes((fill + i) & 0xFF for i in range(RECORD[name] * slots))
+    size = WIDE[name] if layout == 2 else RECORD[name]
+    head = bytes([len(name)]) + name.encode("ascii") + struct.pack("<HIII", layout, size, slots, count)
+    body = bytes((fill + i) & 0xFF for i in range(size * slots))
     return section("TABL", head + body)
 
 
@@ -47,6 +49,10 @@ SEEDS = {
                           + table("leader", 1, 1) + table("player", 2, 2) + table("ship", 4, 1) + table("event", 2, 2)
                           + blob("original-header", bytes(range(64))) + blob("original-tail", bytes(32))
                           + section("jrnl", b"35000 buy 0 2\n35001 research 0 3 1\n") + section("xtra", b"kept")),
+    "wide.seed": finish(BASE + table("colony", 1, 1, layout=2) + table("star", 2, 2, layout=2)
+                        + table("player", 13, 13, layout=2) + table("ship", 4, 1, layout=2)
+                        + section("EMPS", bytes(i & 0xFF for i in range(1765)))),
+    "newer-layout.seed": finish(BASE + table("ship", 1, 1, layout=2).replace(b"ship\x02", b"ship\x03")),
     "newer-minor.seed": finish(BASE + section("note", b"ancillary"), minor=3),
     "newer-major.seed": finish(BASE, major=2),
     "bad-sum.seed": finish(BASE)[:-1] + b"\x00",
