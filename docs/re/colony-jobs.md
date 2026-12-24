@@ -54,6 +54,10 @@ A transport is one of 25 four-byte records of the empire (count +0x40, records f
 
 The colony screen sends them through its system panel or its box with the colonies ([`colony-screen.md`](colony-screen.md) "Orders on the screen", #245).
 
+**A quirk (#651):** the job test of colonists put down in another row reads the fields of the colony they *leave*: without fields there they cannot
+become farmers of a world that has some, and the other way round farmers are accepted for a world without fields (*verified* 2026-12-24 for the
+test, routine oracle; *static* for the caller).
+
 In the original the colonists in hand are idle in the game state; the remake keeps them only in the screen (a copy of the game without their work is
 shown) and gives one order when they are put down, so leaving the screen needs no clean-up.
 

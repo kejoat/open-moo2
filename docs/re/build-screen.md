@@ -166,7 +166,8 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   repeat marker and goes on behind the next item; when an endless one is still left before another item, **the question comes
   again** (*verified* 2026-12-23, #235: housing and trade goods before a building ask twice). NO keeps the queue; the queue is
   committed either way (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
-- BUY (`B`) commits the queue and runs the checked buy; the original then stays on the screen, the remake closes it after
+- BUY (`B`) commits the queue and runs the checked buy; a picked line stays picked, so the next click in a list puts its item before the bought one
+  (*verified* live 2026-12-24, [`original-bugs.md`](original-bugs.md) R105). The original then stays on the screen, the remake closes it after
   the box (its view of the colony would be stale), a deliberate difference until the screen can refresh its view.
 - **Other colony** (`<` / `>`, *static*, #196): the hot keys of E strings 0x8B (`<`) and 0x8C (`>`). The search steps from the
   current colony index to the next one (`<`) or the previous one (`>`, from 0 to the first slot past the colonies) until a colony has
