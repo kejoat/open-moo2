@@ -17,7 +17,9 @@ calls the host yet; the campaign (#287) does that.
   value lives on, so a loaded game goes on exactly like one that was never saved. What has to last is a flag or a
   counter of the campaign, and those are in the save.
 - Orders are collected and reach the game only after the script has ended well. A fault changes nothing.
-- The first fault stops the script for the rest of the map, with a clear message. The game goes on.
+- The first fault stops the script for the rest of the map. The player gets a box with fixed words of the game: turn,
+  event and kind of the fault. The words of the script (`error("...")`) go only into the log and to the author's tools,
+  cleaned: valid UTF-8, one line, no invisible characters. They are not in the save. The game goes on.
 - Remake only. In Classic the host refuses before it looks at the text.
 
 ```lua
@@ -50,8 +52,8 @@ is dropped with a line in the log.
 
 `API_VERSION` holds the version. Names of empires, places, goals and variables are the ids that the author gave them in
 the campaign; `who` and `whom` are empires. A question about something that does not exist is an error of the script. An
-order gives `true`, or `false` and the reason when the game would refuse it now. Orders take effect after the function
-has ended, so a question after an order still gives the old value.
+order gives `true`, or `false` and the reason when the game would refuse it now or the turn has had too many of them.
+Orders take effect after the function has ended, so a question after an order still gives the old value.
 
 | Question | Arguments | Answer |
 |---|---|---|
@@ -114,34 +116,60 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 | Longest text a script can build | 64 KiB |
 | Values on the stack of Lua | 20,000 |
 | C calls inside each other | 100 |
-| Orders per event | 64, of these at most 4 messages |
+| Orders per event | 64, of these at most 4 messages; one more is an error |
+| Orders per turn, all events together | 256, of these at most 8 messages; one more gives `false` |
 | A question or an order | costs 200 instructions |
-| Lines of `print` per event | 32 of 200 bytes |
+| Lines of `print` | 32 of 200 bytes per event, 128 per turn |
 | Faults until the script is stopped | 1 |
 
 The limits count work, not time, so a script ends at the same place on every PC. Work that one instruction or one
-function of Lua hides is counted too: every step of a pattern, bytes copied or compared, tables that are built anew,
-comparisons of a sort, long chains of keys that were made to have the same hash, garbage collected at the edge of the
-memory. Lua's own source is changed for this by twelve small patches (`cmake/vcpkg-ports/openmoo2-lua`, the reason of
-each is in `portfile.cmake`).
+function of Lua hides has a price, without a lower limit below which it is free:
 
-Measured on 2026-12-24 with `openmoo2_tests "[measure]"` (optimised Windows build, the owner's PC):
+| Work | Price in instructions |
+|---|---|
+| New memory, copied values, compared texts | 1 per 16 bytes; what is left over is kept for the next piece |
+| Steps of a pattern, elements that `table.insert`, `remove`, `move`, `concat`, `unpack` and `next` touch, comparisons of a sort, steps from one metatable to the next | 1 each |
+| Chains of keys with the same place in a table | 8 for every 8 steps |
+| A fraction written as text, also by `string.format` | 100 |
+| A whole number written as text, a text read as number | 4, and 1 per letter when it is read |
+| An error, caught or not | 200, and the search for names and lines for its message |
+| `%` of fractions, powers | 8, 4 |
+| Compiling | 4 per byte, 1 per word, and the search for names, labels and jumps |
+
+Lua's own source is changed for this by small patches (`cmake/vcpkg-ports/openmoo2-lua`, the reason of each is in
+`portfile.cmake`). The tests compare the prices (`tests/scripting/room/hidden_work.hpp`), not times.
+
+Measured on 2026-12-24 with `openmoo2_tests "[measure]"` (optimised Windows build, the owner's PC while it had other
+work, the best of three runs). The goal was at most 0.5 s for an event and 2.5 s for a turn:
 
 | What | Time |
 |---|---|
-| Slowest of all attacks | 0.28 s (a full table that is built anew for every key) |
-| Slowest text to compile | 0.12 s for 315,000 instructions |
-| One event of a small script | 0.06 ms, 22,000 instructions |
-| One event without a script | below 1 ns |
-| Deepest stack of the test program after all attacks | 270 KB of 1 MB; 570 KB in a debug build |
+| Slowest event | 0.16 s (fractions written as text) |
+| Slowest text to compile | 0.14 s (thousands of declared names) |
+| Slowest turn (five events just below the limit) | 1.0 s (the same) |
+| One event of a small script | 0.1 ms, 22,700 instructions with the price of an event |
+| One event without a script | about 1 ns |
+| Deepest stack of the test program after all attacks | 180 KB of 1 MB |
 
-In a debug build the slowest attack takes about half a second. Before the last three patches, three attacks were not held:
-two took over 150 s, one 10 s (debug build).
+Before the repairs of #657 to #660, eight attacks did not end within 10 seconds (some of them never), and about twenty
+more took 1 to 17 seconds per event.
+
+What ordinary scripts need, with compiling, for an event in which they do something:
+
+| Script | Instructions | Part of the limit of an event |
+|---|---|---|
+| The example of section 1 | 2,900 | 1/680 |
+| 2 KB, 6 steps of a story in a list | 15,500 | 1/130 |
+| 19 KB, 65 steps | 103,000 | 1/19 |
+| 59 KB, 200 steps | 306,000 | 1/6 |
 
 ## 5. Same result everywhere
 
 - Order of `pairs`: fixed seed of the hashes. Tables and functions cannot be keys, because they would be ordered by
   their address. `tostring` shows no address.
+- **The count of instructions** is the same in every run, which matters because it is in the save and decides where a
+  script ends. Lua's compiler and its cache of texts used addresses as keys; they use fixed values now (#708). Checked on
+  2026-12-24: 50 scripts, each in 200 new processes, with MSVC, gcc and clang (30,000 runs): one number for each script.
 - `table.sort` takes no random pivot. No finalizers, no weak tables, no coroutines, no `math.random`.
 - Fractions are allowed inside a script (`+ - * /`, whole powers and `math.sqrt` are exact by IEEE 754; `sin`, `exp`,
   `log` are missing). **Only whole numbers** pass to the game: `3.0` is refused, `7 // 2` is right.
@@ -157,7 +185,9 @@ byte of a save can change.
 
 `CampaignAccess` (`src/scripting/include/openmoo2/scripting/campaign_api.hpp`) has three functions: `ask`, `refusal` and
 `apply`. The campaign fills them with its conditions and effects, calls `ScriptHost::notify` at the five moments, puts
-`ScriptHost::state()` into the save (turn, instructions used, why it was stopped) and shows `state().stop` once.
+`ScriptHost::state()` into the save (turn, what the turn has used of the limits, why the script was stopped) and shows
+`state().stop` once, in its own words and never with `ScriptHost::detail()`. `restore()` brings values of a changed save
+into the limits.
 
 ## 8. What the room does not protect against
 
@@ -166,28 +196,33 @@ byte of a save can change.
 - **Knowledge.** Scripts of campaigns see the whole map, like the campaign's own conditions, not only what the player
   sees. They cannot pass it on except through the campaign's texts and orders. In network play this has to be decided
   again (S17).
-- **Slow turns.** Each turn may use up to 10 million instructions. With the slowest attacks above that is up to about
-  4 seconds per turn, every turn. The script is not stopped for being slow as long as it stays below the limit.
-- **Too many events for an honest script.** Every event compiles the text anew. A script of 2 KB can answer about 300
-  events in a turn, one of 20 KB about 90. A turn with many long battles can pass that when the script listens to
+- **Slow turns.** Each turn may use up to 10 million instructions. With the slowest attacks above that is about
+  one second per turn, every turn, and more on a slower PC. The script is not stopped for being slow as long as it
+  stays below the limit.
+- **Too many events for an honest script.** Every event compiles the text anew. A script of 2 KB can answer about 280
+  events in a turn, one of 19 KB about 80. A turn with many long battles can pass that when the script listens to
   `battle_round`; the script is then stopped like a bad one. The campaign step should look at this with real scripts.
 - **Faults in Lua itself** (a C library) or in the C++ compiler. There is no second wall, such as an own process: who
   finds a fault in the memory handling of Lua could leave the room. Compiled code, the usual way in, is refused twice.
 - **Faults in the game's commands.** The list checks the kind and the range of a value; whether an order is sensible now
   is the job of the command. A command that trusts its caller is a hole.
 - **The rest of the package:** pictures, texts, the archive. Their readers have their own limits (campaign.md, 13).
-- **What the tests cannot see:** the run with sanitizers (clang, Linux) watches our own code around Lua; Lua itself is
-  built without them. The same script gave the same result and the same number of instructions with MSVC, gcc and clang.
-- **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source and by
-  trying. A place that was missed makes a slow script, not an open door: the player would have to end the program.
+- **What the tests cannot see:** the server's run with sanitizers (clang, Linux) watches our own code around Lua; Lua
+  itself is built without them there. The fuzzer (`tests/scripting/review`) watches both, but only when somebody starts it,
+  and random scripts prove nothing about the ones that it did not write.
+- **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source, by the
+  attacks of a review and by a program that tried every function and operator with hard values (about 140,000 scripts,
+  MSVC, gcc and clang: none above 0.5 microseconds per instruction). That is no proof. A place that was missed makes a
+  slow script, not an open door: the player would have to end the program.
 - **A changed program or changed files** on the player's PC.
 - **The limit of memory** counts bytes of Lua's objects. If they differ between two builds, a script that reaches this
   limit can stop on one PC and not on the other. Honest scripts are far away from it.
 
 ## 9. Open
 
-1. An independent security review by another agent, before any player can start a foreign script.
+1. A second independent security review of the repaired room, before any player can start a foreign script. Until then
+   scripts of strangers are not offered.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
-   and German, a fuzz test of the room.
-3. A build of Lua with sanitizers, together with the fuzz test.
+   and German.
+3. The fuzzer in the regular runs of the server.
 4. macOS: the reference script has not been compared there (no build for it yet).
