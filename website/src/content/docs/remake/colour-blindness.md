@@ -10,7 +10,7 @@ possible. The Remake can say the same with shapes, letters and dashes. **Classic
 none of this.
 
 :::note[Development version]
-There is no OpenMOO2 release to download yet (as of 2026-12-23). This page describes the current development version.
+There is no OpenMOO2 release to download yet (as of 2026-12-24). This page describes the current development version.
 :::
 
 ## Switch it on

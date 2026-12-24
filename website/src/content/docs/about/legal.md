@@ -10,8 +10,8 @@ sidebar:
 *Master of Orion* is a trademark of its respective owner. OpenMOO2 is a fan project and is **not affiliated with or
 endorsed by** the rights holders of *Master of Orion II: Battle at Antares* (Simtex / MicroProse, 1996).
 
-The original game is still sold. **You need your own copy** to use OpenMOO2: the program reads the game's graphics,
-sounds, music and texts from your installation when it runs. Neither the project nor this site ships or offers any
+The original game is still sold. **You need your own copy** to use OpenMOO2: the program copies the game's graphics,
+sounds, music and texts from your installation into a folder on your computer, once at the first start. Neither the project nor this site ships or offers any
 part of the game: no data files, programs, saves, extracted pictures, sounds or texts.
 
 Screenshots of the running game, where this site shows them, are always marked with the line:
