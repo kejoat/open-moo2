@@ -47,7 +47,7 @@ when its screen is closed does not open a second time in a row.
 | 1 | invader wave | `rnd(10)`, `rnd(4)` (section 3) | the collection of the reports at the end of the turn |
 | 2 | event announcements | `rnd(4)` per opening line, `rnd(4)` for a story with variants (section 2) | the same |
 | 3, 4 | scene of a finished field, advisor dialog | **none**: the dissolve of the text draws, but puts the state back | - |
-| 6 | leader offer, rejected | none | - |
+| 6 | leader offer | none with a capitol; an empire without one draws `rnd(1)`, `rnd(2)` .. `rnd(n)` for its n colonies when the popup opens (0xC5FB0, *verified* 2026-12-24, #291: every call recorded) | the order `AnswerLeaderOffer` |
 | 9, 10, 14 | leader notice, spy report, colony with conquered people | none beyond the dissolve of the scene (*hypothesis* from the recording of a stolen technology) | - |
 | 11 | statement of an empire | `rnd(3)`, `rnd(w)`, `rnd(w)`; the last one is the wording shown ([`diplomacy-audience.md`](diplomacy-audience.md) "Statements") | the order `ReadReport` of the message |
 | 11 | request of an empire | `rnd(3)` and one wording each for the message, the greeting and the question, one more for a reply ("An empire asks" there) | the order `AnswerEmpire` |

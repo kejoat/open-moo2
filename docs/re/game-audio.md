@@ -63,7 +63,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 |---|---|---|
 | 41 | default field click; also selecting a ship or a star on the galaxy map | *static* |
 | 40 | button field click | *static* |
-| 51 | start of a turn for a human player; also on entering the colony action handler and the combat result popups | *static* role, "new turn" wiring = hypothesis |
+| 51 | *hypothesis* once: start of a turn. **Not played** at the end of a turn, with one, two or three humans, nor when a battle report or a colony screen opens (*verified* 2026-12-24: every call of the play routines recorded); where it is used is open. The Remake plays it at the end of a turn, Classic does not | see left |
 | 53, 54 | the opening of the main menu: 53 while the monitor moves in, 54 when it stops or is skipped ([`new-game.md`](new-game.md)) | *static* |
 | 24, 29, 30 + 43 | a ship breaks up: hull class + rnd(3) - 1 picks one ([tactical-animations](tactical-animations.md)); 24 also the bomb drop and its hits | *verified* (the original's own code, #252) |
 | 62, 63, 64, 65, 66 | a monster of the sides 14, 10, 13, 12 and 11 breaks up | *verified* for 10, 12 and 14, the others *static* (#252) |
@@ -78,7 +78,7 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 | 31 | ship engine start; on the ground combat screen the engine of a walking tank, fades when it stops | *static* |
 | 55 | teleporting ship | *static* |
 | 67 | boarding / capture resolution | *static* |
-| 52 | retreating ship | *static* |
+| 52 | retreating ship, once for each | *verified* 2026-12-24 (#291) |
 | 58, 57 | colony landing screen: 58 the two landers' descent (frames 1 and 2), 57 each touchdown (frames 57, 62; the descent voice fades first) | *static* (#205); `audio::Effect::colony_landing` / `colony_touchdown` |
 | 3, 10, 11, 27, 68 | special combat effects (some different ship specials) | *static*, per-special mapping not worked out |
 
@@ -106,7 +106,7 @@ source exists.
   (`audio` module: `music: cue ... -> track N`, `effect: ... (entry N)`), which is what headless checks read.
 - Screens choose the music by their name (`audio::cue_for_screen`); popups keep the current music; the diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
-  field click (entry 41); ending a turn plays entry 51 (hypothesis for the role).
+  field click (entry 41); ending a turn plays entry 51 in the Remake only.
 - Classic and Remake alike. Not done yet: per-field sounds (only the default click), the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).
