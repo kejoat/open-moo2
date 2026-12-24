@@ -217,6 +217,7 @@ voice_volume = 100
 #    fix.combat.broken_cloak: A broken cloak hides no ship
 #    fix.combat.broken_weapon_fires: Broken weapons do not fire
 #    fix.combat.capture_crew: Crew experience counts in a capture
+#    fix.combat.captured_carrier_fighters: Fighters of a taken ship stay loyal
 #    fix.combat.captured_retreat: A captured ship does not retreat
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws

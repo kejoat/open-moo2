@@ -45,7 +45,7 @@ int Combat::fighter_bomb_weapon(int owner) const {
 std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
-    const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
+    const int owner = stack_side(m);
     const int type = fighter_bomb_weapon(owner);
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
@@ -74,7 +74,7 @@ std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
 std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     RecordTable& K = s_.stacks;
     const int t = K.i16(m, mf::target);
-    const int owner = s_.ships.u8(K.i16(m, mf::ship), sf::owner);
+    const int owner = stack_side(m);
     const int type = fighter_beam_weapon(owner);
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
@@ -86,9 +86,8 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     if (at_missile == 0) {
         base = s16(fighter_attack(owner) - s_.ships.i16(t, sf::beam_defence));
     } else {
-        base = s16(fighter_attack(owner) - hooks.missile_defence(K.i16(t, mf::weapon),
-                                                                 s_.ships.u8(K.i16(t, mf::ship), sf::owner),
-                                                                 K.u16(t, mf::mods)));
+        base =
+            s16(fighter_attack(owner) - hooks.missile_defence(K.i16(t, mf::weapon), stack_side(t), K.u16(t, mf::mods)));
     }
     int tot1 = 0;
     int tot2 = 0;
