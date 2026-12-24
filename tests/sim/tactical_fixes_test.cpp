@@ -379,3 +379,22 @@ TEST_CASE("battle repairs: the crews count in a capture (#728)", "[tactical]") {
         CHECK(elite[1] - green[1] == (id.empty() ? 0 : 15));
     }
 }
+
+TEST_CASE("battle repairs: weapons broken in this turn do not fire (#729)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.broken_weapon_fires")) {
+        CAPTURE(id);
+        Battle t(id);
+        t.arm(1, 0, 9, 5);
+        t.ships().w16(1, sf::beam_attack, 200);
+        t.place(2, 36, 30);
+        t.b->combat().internal_damage(1, 10, 3, 0, 0);  // one of the five is gone
+        CHECK(t.ships().u8(1, sf::weapon(0, sf::w_count)) == 4);
+        CHECK(t.ships().u8(1, sf::weapon(0, sf::w_shots)) == (id.empty() ? 5 : 4));
+        for (int k = 0; k < 4; ++k) {
+            t.b->combat().internal_damage(1, 10, 3, 0, 0);
+        }
+        CHECK(t.ships().u8(1, sf::weapon(0, sf::w_count)) == 0);
+        Access::fire_ship(*t.b, 1, 2);
+        CHECK((t.ships().i16(2, sf::armour) == 5000) == !id.empty());
+    }
+}

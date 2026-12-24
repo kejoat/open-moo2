@@ -400,6 +400,9 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
         const int old = S.u8(i, sf::weapon(slot, sf::w_count));
         S.w8(i, sf::weapon(slot, sf::w_count), tdiv(S.i16(i, sf::weapon_hp + 2 * slot) + unit - 1, unit));
         const int now = S.u8(i, sf::weapon(slot, sf::w_count));
+        if (r_.fix_broken_weapon_fires && now < S.u8(i, sf::weapon(slot, sf::w_shots))) {
+            S.w8(i, sf::weapon(slot, sf::w_shots), now);  // what a broken weapon had loaded is lost
+        }
         const int wid = S.i16(i, sf::weapon(slot, sf::w_id));
         if (wid == kWeaponFreeze && now != old) {
             int left = now;
