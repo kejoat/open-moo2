@@ -103,7 +103,8 @@ the colony table late in a game (the original's refusal applies: no new colony w
   star slots of the game. Until then they stopped at star 71, so nothing of this happened at higher stars.
 - **Planet numbers above a byte**: the original keeps the planet of a colonist under way in 8 bits and that of a colony
   message in one byte. A game with more than 360 planet slots adds the rest of the number in bits 26 to 28 of the
-  colonist's word and in byte 8 of the message; with 360 slots both are written as the original does.
+  colonist's word and in byte 8 of the message and of the spies' report of a sabotage (#676); with 360 slots all are
+  written as the original does.
 - **Lane marks**: the star record has room for 72 bits. Stars from 72 on have none: their lane is tested with the
   generator's own test (`sim::lane_marked`: no black hole at either end and the segment within 45 units of a black
   hole), which gives what the bit would hold, since stars and black holes do not move after the generator. The test

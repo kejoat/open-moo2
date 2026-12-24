@@ -353,7 +353,11 @@ void with_espionage(Ctx& c, Fn fn) {
     if (e.failed()) {
         c.fail("espionage", "a research call the original would not leave");
     }
+    int sabotaged = -1;  // the colony the reports that follow are about
     for (const auto& fx : ts.espionage.effects) {
+        if (fx.kind == EspEffectKind::destroy_building) {
+            sabotaged = static_cast<int>(fx.v[0]);
+        }
         std::vector<std::int64_t> row{static_cast<std::int64_t>(fx.kind)};
         row.insert(row.end(), fx.v.begin(), fx.v.end());
         c.effect("espionage", std::move(row));
@@ -361,6 +365,11 @@ void with_espionage(Ctx& c, Fn fn) {
             auto& record = ts.spy_reports.emplace_back();
             for (std::size_t k = 0; k < std::min(fx.v.size(), record.size()); ++k) {
                 record[k] = static_cast<std::uint8_t>(fx.v[k]);
+            }
+            constexpr int kColonyPlanet = 2;
+            if (record[3] != 0 && sabotaged >= 0 && ts.planets.count() > kPlanetSlotCount) {
+                record[kSpyPlanetHigh] =
+                    static_cast<std::uint8_t>(ts.espionage.colonies.u16(sabotaged, kColonyPlanet) >> 8);
             }
         }
         // Both kinds carry the empire and then the record's bytes.
