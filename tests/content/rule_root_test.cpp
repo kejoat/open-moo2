@@ -40,11 +40,13 @@ TEST_CASE("rules: an explicit folder wins and must hold the classic set", "[rule
 
 TEST_CASE("rules: no rule folder gives an error that lists where it looked", "[rules]") {
     const fs::path nowhere = test::unique_root("openmoo2-rules-none");
-    fs::create_directories(nowhere / "a" / "b");
-    const auto r = content::find_rule_root(nowhere / "a" / "b");
+    // The search goes seven folders up: it must not reach what lies around the test's own folder.
+    const fs::path start = nowhere / "a" / "b" / "c" / "d" / "e" / "f" / "g" / "h";
+    fs::create_directories(start);
+    const auto r = content::find_rule_root(start);
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().find("rule tables not found") != std::string::npos);
-    CHECK(r.error().find((nowhere / "a" / "b" / "data" / "rules").string()) != std::string::npos);
+    CHECK(r.error().find((start / "data" / "rules").string()) != std::string::npos);
 }
 
 TEST_CASE("rules: the classic set gives the galaxy and the economy values", "[rules]") {
