@@ -1,7 +1,7 @@
 # Third-party notices
 
 OpenMOO2 is licensed under AGPL-3.0-only ([LICENSE](LICENSE)). Code adapted from the owner's own OpenA4 project
-(logging, crash handler, SHA-256, build scripts, scaling rules, the platform layer; a4 commit
+(logging, crash handler, SHA-256, build scripts, scaling rules, the platform layer, the closed room for scripts; a4 commit
 `c990b4e16ef4a2e96c7fe3e3b459c06b145bbdee`) is the owner's own work under the same licence; it contains no game data.
 
 Libraries (fetched with vcpkg, not part of this repository; versions pinned by the baseline in `vcpkg.json`;
@@ -17,6 +17,7 @@ before every release they are checked for new ones, [`docs/release.md`](docs/rel
 | [liburing](https://github.com/axboe/liburing) | Linux: file access (brought by SDL3) | MIT or LGPL-2.1 |
 | [Wuffs](https://github.com/google/wuffs) 0.4.0-alpha.13 | the player's own pictures that are no PNG: JPEG, WebP, BMP, TGA, GIF (formats, private); the project's release file, unchanged, with a recipe of our own (`cmake/vcpkg-ports/openmoo2-wuffs`) | MIT (or Apache-2.0), Copyright 2023 The Wuffs Authors |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
+| [Lua](https://www.lua.org/) 5.5.1 | scripts of campaigns (scripting layer, private); prepared, not part of any build yet; compiled with four small changes (`cmake/vcpkg-ports/openmoo2-lua`) | MIT, Copyright © 1994-2025 Lua.org, PUC-Rio |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
 build (folder `licenses`, `<library>.txt`). The folder lists every library that was built for the package, on Linux also

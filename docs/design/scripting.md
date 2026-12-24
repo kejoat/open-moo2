@@ -1,0 +1,137 @@
+# Scripts of campaigns: Lua in a closed room (issue #159)
+
+Status: first stage, 2026-12-24. Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+[ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
+are adapted from OpenA4 and its two security reviews.
+
+**What works today:** the list of functions, the check of every call, the host that starts and stops a script, their
+tests, and all attack scripts as texts. **What is written but has never been compiled or run:** everything that touches
+Lua (`room.cpp`, `room_library.cpp`, `lua_engine.cpp`, the tests in `tests/scripting/room/`, the port), because the
+source of Lua is not in the project yet. It is built only with the CMake option `OPENMOO2_LUA` (off). Every statement
+about the room below is therefore the plan until those tests have passed. Nothing in the game calls the host yet; the
+campaign (#287) does that.
+
+## 1. Idea
+
+- A script is one text of a campaign. It names functions for moments of the game; the game calls them.
+- It can only **ask** questions and give **orders** from one short list. Every order becomes a command of the campaign
+  and goes through the same checks as the campaign's own effects.
+- **Every event starts from nothing:** a new room is made, the text runs, the function runs, the room goes away. No
+  value lives on, so a loaded game goes on exactly like one that was never saved. What has to last is a flag or a
+  counter of the campaign, and those are in the save.
+- Orders are collected and reach the game only after the script has ended well. A fault changes nothing.
+- The first fault stops the script for the rest of the map, with a clear message. The game goes on.
+- Remake only. In Classic the host refuses before it looks at the text.
+
+```lua
+on("turn_end", function(event)
+  if event.turn >= 20 and not game.flag("help_sent") and game.treasury("player") < 100 then
+    act.give_money("player", 250)
+    act.message("story.help")
+    act.set_flag("help_sent", true)
+  end
+end)
+```
+
+## 2. Events
+
+`on(name, function)` stands outside of functions, once per event. The function gets a table; a field without a value is
+missing.
+
+| Event | When | Fields |
+|---|---|---|
+| `turn_start` | before the orders of a turn | `turn` |
+| `turn_end` | after the turn, when the campaign has checked its goals | `turn` |
+| `battle_start` | before a battle | `turn`, `place`, `attacker`, `defender` |
+| `battle_round` | at the start of every round | the same and `round` |
+| `goal_reached` | a goal was reached | `turn`, `goal` |
+
+An event that is caused by an order of the script itself is not reported back at once (it could go round in circles); it
+is dropped with a line in the log.
+
+## 3. Functions, version 1
+
+`API_VERSION` holds the version. Names of empires, places, goals and variables are the ids that the author gave them in
+the campaign; `who` and `whom` are empires. A question about something that does not exist is an error of the script. An
+order gives `true`, or `false` and the reason when the game would refuse it now. Orders take effect after the function
+has ended, so a question after an order still gives the old value.
+
+@@TABLE@@
+
+This table comes from the program (`functions_markdown()`); a test compares the two.
+
+Not in version 1: random numbers (they need the campaign's own random stream), ships and ship groups, orders for
+computer players, monsters and the game's events, allowed and forbidden things.
+
+From Lua itself: `assert error ipairs next pairs pcall xpcall select type tostring tonumber rawequal rawget rawset rawlen
+getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`. `print` writes into the log.
+
+## 4. Limits
+
+| Limit | Value |
+|---|---|
+| Length of the script | 256 KiB, UTF-8 text without zero bytes |
+| Instructions per event | 2,000,000, compiling included |
+| Instructions per turn, all events together | 10,000,000; each event costs 20,000 on top |
+| Memory per event | 16 MiB |
+| Longest text a script can build | 64 KiB |
+| C calls inside each other | 100 |
+| Orders per event | 64, of these at most 4 messages |
+| A question or an order | costs 200 instructions |
+| Lines of `print` per event | 32 of 200 bytes |
+| Faults until the script is stopped | 1 |
+
+The limits count work, not time, so a script ends at the same place on every PC. Work that one instruction or one
+function of Lua hides is counted too: every step of a pattern, bytes copied or compared, tables that are built anew,
+garbage collected at the edge of the memory.
+
+## 5. Same result everywhere
+
+- Order of `pairs`: fixed seed of the hashes. Tables and functions cannot be keys, because they would be ordered by
+  their address. `tostring` shows no address.
+- `table.sort` takes no random pivot. No finalizers, no weak tables, no coroutines, no `math.random`.
+- Fractions are allowed inside a script (`+ - * /`, whole powers and `math.sqrt` are exact by IEEE 754; `sin`, `exp`,
+  `log` are missing). **Only whole numbers** pass to the game: `3.0` is refused, `7 // 2` is right.
+- Letters are ASCII and texts are ordered by bytes, whatever language the system has. If a library has switched the
+  decimal point to a comma, no room is made.
+
+## 6. Cost without a script
+
+`ScriptHost::notify` is one bit test. Without a script nothing is allocated, asked, logged or kept, so no draw and no
+byte of a save can change.
+
+## 7. The seam to the campaign
+
+`CampaignAccess` (`src/scripting/include/openmoo2/scripting/campaign_api.hpp`) has three functions: `ask`, `refusal` and
+`apply`. The campaign fills them with its conditions and effects, calls `ScriptHost::notify` at the five moments, puts
+`ScriptHost::state()` into the save (turn, instructions used, why it was stopped) and shows `state().stop` once.
+
+## 8. What the room does not protect against
+
+- **A bad story.** A script can use every order of the list: take the player's money, start wars, end the map. It can
+  spoil the game that is played, and only that one.
+- **Knowledge.** Scripts of campaigns see the whole map, like the campaign's own conditions, not only what the player
+  sees. They cannot pass it on except through the campaign's texts and orders. In network play this has to be decided
+  again (S17).
+- **Slow turns.** Each turn may use up to 10 million instructions. The time for that has not been measured.
+- **Faults in Lua itself** (a C library) or in the C++ compiler. There is no second wall, such as an own process: who
+  finds a fault in the memory handling of Lua could leave the room. Compiled code, the usual way in, is refused twice.
+- **Faults in the game's commands.** The list checks the kind and the range of a value; whether an order is sensible now
+  is the job of the command. A command that trusts its caller is a hole.
+- **The rest of the package:** pictures, texts, the archive. Their readers have their own limits (campaign.md, 13).
+- **A changed program or changed files** on the player's PC.
+- **The limit of memory** counts bytes of Lua's objects. If they differ between two builds, a script that reaches this
+  limit can stop on one PC and not on the other. Honest scripts are far away from it.
+
+## 9. Open
+
+1. The source of Lua 5.5.1 (question to the owner). After that: add the port to `vcpkg.json`
+   (`"vcpkg-configuration": {"overlay-ports": ["./cmake/vcpkg-ports"]}` and the dependency `openmoo2-lua`), switch
+   `OPENMOO2_LUA` on, record `tests/scripting/data/determinism.expected`.
+2. Five more small changes to Lua's source, which can only be written with the source at hand. Attack tests for each
+   exist and will fail until then: tables and functions as keys are an error (`t[{}] = 1`; `rawset` checks it already);
+   `next` counts the empty places it skips; reading a number from a text counts the bytes (`s | 0`); copying `...` counts
+   the values; a chain of metatables ends after 100 instead of 2000 steps.
+3. Measure the time of the worst scripts and the cost of an event; adjust the limits.
+4. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
+   and German, a fuzz test of the room, and an independent security review.

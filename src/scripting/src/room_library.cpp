@@ -384,9 +384,9 @@ void open_room_library(lua_State* lua) {
     open(lua, LUA_MATHLIBNAME, luaopen_math);
 
     lua_pushglobaltable(lua);
-    keep_only(lua, {"assert", "error", "ipairs", "next", "pairs", "pcall", "xpcall", "select", "type", "tostring",
-                    "tonumber", "rawequal", "rawget", "rawset", "rawlen", "getmetatable", "setmetatable", "print",
-                    "_G", "_VERSION", "string", "table", "utf8", "math"});
+    keep_only(lua, {"assert",       "error",    "ipairs",   "next",     "pairs",  "pcall",  "xpcall", "select",
+                    "type",         "tostring", "tonumber", "rawequal", "rawget", "rawset", "rawlen", "getmetatable",
+                    "setmetatable", "print",    "_G",       "_VERSION", "string", "table",  "utf8",   "math"});
     wrap(lua, "tonumber", guarded<room_tonumber>);
     wrap(lua, "getmetatable", guarded<room_getmetatable>);
     wrap(lua, "setmetatable", guarded<room_setmetatable>);
