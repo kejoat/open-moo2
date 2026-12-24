@@ -54,26 +54,6 @@
 			"why": "These scenes are paintings like the main menu, and a mirror image above and below is easy to notice."
 		},
 		{
-			"id": "Q44",
-			"when": "now",
-			"issue": 538,
-			"title": "German game: are the old words of these menus German too?",
-			"asked": "2026-12-24",
-			"about": "The words painted on the original's buttons are English in every edition. The new buttons need words of our own.",
-			"pictures": [
-				{ "title": "The new game menu in a German game", "note": "Test pictures of the planned menu. Look at the first four buttons and at the last one.", "images": [
-					{ "file": "q44-1.webp", "label": "a: all words German", "alt": "Game menu in which every button is German", "width": 640, "height": 480 },
-					{ "file": "q44-2.webp", "label": "b: only the new buttons German", "alt": "Game menu with English words on the old buttons and German ones on the new buttons", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "All words German", "means": "The old and the new buttons of the game menu, main menu and options screen are German when the language is German." },
-				{ "key": "b", "name": "Only the new buttons German", "means": "The painted English words stay, with German ones between them." }
-			],
-			"recommend": "a",
-			"why": "Two languages side by side look like a mistake."
-		},
-		{
 			"id": "Q43",
 			"when": "now",
 			"issue": 539,
@@ -171,6 +151,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S73", "issue": 538, "date": "2026-12-24", "title": "German game: all words of the new menus are German", "decision": "In the Remake every button of the game menu, the main menu and the options screen is German when the language is German, the old buttons included. Classic keeps the painted English words.", "effect": "Lettering in the style of the original's buttons for the old words too; one language on every menu." },
 		{ "id": "S72", "issue": 495, "date": "2026-12-23", "title": "Rule 'Empire economy before colonies': no money from new buildings and spies", "decision": "The fix stays on by default in the Remake, but its side effect goes: a new building or spy brings in no money in its first turn.", "effect": "The money trick stays closed, and new buildings and spies cost and bring nothing in their first turn, as in the original. The Remake differs here from the fans' version 1.40. Classic without the fix is unchanged (#495)." },
 		{ "id": "S71", "issue": 463, "date": "2026-12-23", "title": "Colours of the empires 9 to 13: light and clear", "decision": "The five additional empires get cyan, lime, lilac, salmon and cream.", "effect": "The most similar two of the 13 colours are clearly easier to tell apart than the most similar two of the original's eight, also for colour-blind players. A screen without a free place for a colour shows the nearest one it has. Classic does not change (#434, #463)." },
 		{ "id": "S70", "issue": 469, "date": "2026-12-23", "title": "Leaders: wider star map with names, and a card where there is room", "decision": "On a wide window the star map uses the whole width and shows the names of your colonies with their leaders; beside the star system stands the list of your colonies: who leads, who is on the way, where nobody is. Where there is enough room, for example on an ultrawide display, a card shows everything about the leader under the pointer.", "effect": "The names on this star map and the card can each be switched off in the settings of the Remake. Full HD shows map and list, a very wide window also the card. Classic and the normal window stay as they are (#469)." },
