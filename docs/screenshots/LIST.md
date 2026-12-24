@@ -83,3 +83,7 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q83-18.webp | Invaders: the speaker, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q83 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q83-19.webp | Council hall, for players without own pictures, ultrawide 3440 x 1440, shown at half size: New: the room goes on, for question Q83 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q83-20.webp | Council hall, for players without own pictures, ultrawide 3440 x 1440, shown at half size: Today: mirror image, for question Q83 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q81-9.webp | Proposal 3 with a damaged ship, 1280 columns: Today (real), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q81-10.webp | Proposal 3 with a damaged ship, 1280 columns: Proposal 3 (drawn), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q81-11.webp | Proposal 3 in German, 1280 columns: Today (real), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q81-12.webp | Proposal 3 in German, 1280 columns: Proposal 3 (drawn), for question Q81 | OpenMOO2 (1.31 data), headless capture or test picture made from it, 2026-12-24 |

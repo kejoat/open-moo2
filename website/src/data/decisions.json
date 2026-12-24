@@ -92,6 +92,14 @@
 					{ "file": "q81-6.webp", "label": "1: everything stays in its place, but one kind of heading, line and margin", "alt": "The panel with even headings", "width": 1720, "height": 130 },
 					{ "file": "q81-7.webp", "label": "2: own ship from the left, target from the right in the same order", "alt": "The panel as a mirror of both ships", "width": 1720, "height": 130 },
 					{ "file": "q81-8.webp", "label": "3: one frame for each ship, with a line in the colour of its empire", "alt": "The panel with two large frames", "width": 1720, "height": 130 }
+				] },
+				{ "title": "Proposal 3 with a damaged ship, 1280 columns", "note": "A damaged part stands in the line it matters for: orange when damaged, for example the drive with 7 of 20 at the speed; red when destroyed, here the shield generator. While everything is whole, nothing of it is there. The figures are from a battle that was really played.", "images": [
+					{ "file": "q81-9.webp", "label": "Today (real)", "alt": "The panel of today with a damaged ship", "width": 1280, "height": 130 },
+					{ "file": "q81-10.webp", "label": "Proposal 3 (drawn)", "alt": "The proposal with a damaged ship", "width": 1280, "height": 130 }
+				] },
+				{ "title": "Proposal 3 in German, 1280 columns", "note": "The longer German words have room, too.", "images": [
+					{ "file": "q81-11.webp", "label": "Today (real)", "alt": "The panel of today in German", "width": 1280, "height": 130 },
+					{ "file": "q81-12.webp", "label": "Proposal 3 (drawn)", "alt": "The proposal in German", "width": 1280, "height": 130 }
 				] }
 			],
 			"options": [
