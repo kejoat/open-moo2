@@ -159,10 +159,11 @@ constexpr bool edits_text(std::uint32_t key) noexcept {
 
 // What stands between a pressed key and the character the system makes of it.
 struct TextKeys {
-    bool on = false;     // a text field is open
-    bool fresh = false;  // a key went down since it was opened
-    bool mute = false;   // the last key counted as a key, or was held when the field opened: its character does not
-    bool extra = false;  // PadKey::extra of the last key
+    bool on = false;       // a text field is open
+    bool refused = false;  // the system has no text input: asked once
+    bool fresh = false;    // a key went down since it was opened
+    bool mute = false;     // the last key counted as a key, or was held when the field opened: its character does not
+    bool extra = false;    // PadKey::extra of the last key
     std::deque<std::string> unseen;  // the characters of test runs: SDL keeps only a pointer
 
     // A key goes down; true when the system's character counts and not the key.
@@ -522,11 +523,15 @@ void Window::resize_unseen(render::Size size) {
 
 // Asked before every round of events; only a change does something.
 void Window::take_text(bool on) {
-    if (on == impl_->text.on) {
+    if (on == impl_->text.on || (on && impl_->text.refused)) {
         return;
     }
     if (!(on ? SDL_StartTextInput(impl_->window.get()) : SDL_StopTextInput(impl_->window.get()))) {
         detail::warn_sdl_error(on ? "SDL_StartTextInput" : "SDL_StopTextInput", "");
+        if (on) {  // the keys go on writing into the fields, as they do without text input
+            impl_->text.refused = true;
+            return;
+        }
     }
     impl_->text.on = on;
     impl_->text.fresh = impl_->text.mute = impl_->text.extra = false;
