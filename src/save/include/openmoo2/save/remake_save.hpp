@@ -196,8 +196,10 @@ struct RemakeReadOptions {
 [[nodiscard]] Sidecar remake_settings_sidecar(const RemakeSave& save);
 
 [[nodiscard]] Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::path& path);
-// Through a temporary file in the same folder that replaces `path` at the end. Returns the bytes written.
+// Through a temporary file in the same folder that replaces `path` at the end. Returns the number of bytes written;
+// `written` (when given) gets them.
 [[nodiscard]] Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path,
-                                                                          const RemakeSave& save);
+                                                                          const RemakeSave& save,
+                                                                          Bytes* written = nullptr);
 
 }  // namespace openmoo2::save

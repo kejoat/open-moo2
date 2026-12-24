@@ -306,7 +306,8 @@ Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::file
     return std::optional<Sidecar>{std::move(*sc)};
 }
 
-std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar) {
+std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar,
+                                               std::string* written) {
     const std::string name = path.string();
     const auto text = serialize_sidecar(sidecar, name);
     if (!text) {
@@ -330,6 +331,9 @@ std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path
     }
     OPENMOO2_LOG_DEBUG("save", "sidecar '{}' written: {} bytes, {} commands", log::path_str(path), text->size(),
                        sidecar.journal.size());
+    if (written != nullptr) {
+        *written = *text;
+    }
     return std::nullopt;
 }
 

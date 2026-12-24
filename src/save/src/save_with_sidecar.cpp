@@ -105,29 +105,34 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     return out;
 }
 
-std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save, Sidecar settings) {
+std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save, Sidecar settings,
+                                    SaveContent* written) {
     log::hide_folder(path.parent_path());
     const auto bytes = serialize_original_save(save, path.string());
     if (!bytes) {
         return bytes.error().message;
     }
-    const auto written = write_original_save_file(path, save);
-    if (!written) {
-        return written.error().message;
+    const auto stored = write_original_save_file(path, save);
+    if (!stored) {
+        return stored.error().message;
     }
     settings.format_version = kSidecarFormatVersion;
     settings.from_newer = false;
     settings.save_sha256 = save_digest(*bytes);
-    if (const auto err = write_sidecar_file(sidecar_path(path), settings)) {
+    std::string sidecar_text;
+    if (const auto err = write_sidecar_file(sidecar_path(path), settings, &sidecar_text)) {
         return err->message;
     }
     OPENMOO2_LOG_DEBUG("save", "'{}' written as an original save with its sidecar, {} bytes", log::path_str(path),
                        bytes->size());
+    if (written != nullptr) {
+        *written = {.save = *bytes, .sidecar = std::move(sidecar_text)};
+    }
     return {};
 }
 
 std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save, const Sidecar& settings,
-                              std::string_view origin, std::string_view origin_sha256) {
+                              std::string_view origin, std::string_view origin_sha256, SaveContent* written) {
     log::hide_folder(path.parent_path());
     std::optional<Sidecar> carried = settings;
     auto remake = from_original_save(save, carried, origin, origin_sha256, path.string());
@@ -137,9 +142,13 @@ std::string write_remake_game(const std::filesystem::path& path, const SaveFile&
     if (!settings.remake_version.empty()) {
         remake->meta.remake_version = settings.remake_version;
     }
-    const auto written = write_remake_save_file(path, *remake);
-    if (!written) {
-        return written.error().message;
+    Bytes bytes;
+    const auto stored = write_remake_save_file(path, *remake, &bytes);
+    if (!stored) {
+        return stored.error().message;
+    }
+    if (written != nullptr) {
+        *written = {.save = std::move(bytes), .sidecar = std::nullopt};
     }
     OPENMOO2_LOG_DEBUG("save", "'{}' written as a Remake game, origin {}", log::path_str(path), log::untrusted(origin));
     return {};

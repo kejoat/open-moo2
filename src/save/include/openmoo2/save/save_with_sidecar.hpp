@@ -43,18 +43,25 @@ struct LoadedSave {
 // major version or larger than the simulation holds; a newer minor version is a warning).
 [[nodiscard]] Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path);
 
+// What a writer put on disk: the bytes of the save and, when it has one, the text of its sidecar.
+struct SaveContent {
+    Bytes save{};
+    std::optional<std::string> sidecar{};
+};
+
 // Writes `path` as write_original_save_file does, then `<path>.openmoo2` from `settings` (its save_sha256 is set from
 // the bytes written, format_version and from_newer are ignored). The sidecar comes second, so a crash in between
-// leaves a stale one, which the load detects. Returns the error text, empty on success.
+// leaves a stale one, which the load detects. Returns the error text, empty on success; then `written` (when given)
+// holds the content of both files as it was written, not read back.
 [[nodiscard]] std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save,
-                                                  Sidecar settings);
+                                                  Sidecar settings, SaveContent* written = nullptr);
 
 // Writes a Remake game (docs/design/remake-save.md): the state of `save`, the settings of `settings` (program version,
 // rule set, overlays, options, rules hash, journal; mode and save_sha256 are not used) and the origin (`origin`,
 // `origin_sha256`: kOriginNewGame and empty for a game started in the remake). Through a temporary file. Returns the
-// error text, empty on success.
+// error text, empty on success, with `written` as above.
 [[nodiscard]] std::string write_remake_game(const std::filesystem::path& path, const SaveFile& save,
                                             const Sidecar& settings, std::string_view origin,
-                                            std::string_view origin_sha256);
+                                            std::string_view origin_sha256, SaveContent* written = nullptr);
 
 }  // namespace openmoo2::save

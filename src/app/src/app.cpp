@@ -739,6 +739,15 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     return sc;
 }
 
+// After a save was written (`error` empty): the session knows its content (#580).
+static std::string written(const Session& session, const save::SaveFile& save, const std::filesystem::path& path,
+                           save::SaveContent content, std::string error) {
+    if (error.empty()) {
+        remember_own_file(session, path, std::move(content), game_identity(save));
+    }
+    return error;
+}
+
 std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
     if (!session.rules) {
         OPENMOO2_LOG_DEBUG("app", "save refused, no rule tables loaded: {}", log::path_str(path));
@@ -746,7 +755,9 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
     }
     // Classic: an original save file with its sidecar. Remake: its own format.
     if (session.game_mode == save::SidecarMode::classic) {
-        return save::write_save_with_sidecar(path, save, make_sidecar(session, &save));
+        save::SaveContent content;
+        std::string error = save::write_save_with_sidecar(path, save, make_sidecar(session, &save), &content);
+        return written(session, save, path, std::move(content), std::move(error));
     }
     std::string ext = path.extension().string();
     std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -790,7 +801,10 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
     OPENMOO2_LOG_DEBUG("app", "writing {} save to {}",
                        session.game_mode == save::SidecarMode::classic ? "Classic" : "Remake", log::path_str(path));
     const std::string origin = session.origin.empty() ? std::string{save::kOriginNewGame} : session.origin;
-    return save::write_remake_game(path, save, make_sidecar(session, &save), origin, session.origin_sha256);
+    save::SaveContent content;
+    std::string error =
+        save::write_remake_game(path, save, make_sidecar(session, &save), origin, session.origin_sha256, &content);
+    return written(session, save, path, std::move(content), std::move(error));
 }
 
 // dir/stem with the suffix of the game's mode: .GAM in Classic, the Remake suffix else.
@@ -804,7 +818,10 @@ std::filesystem::path game_save_path(const Session& session, const std::filesyst
 // the message says what failed.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
-    auto save_read = save::load_save_with_sidecar(content::from_utf8(options.load));
+    const std::filesystem::path load_path = content::from_utf8(options.load);
+    // Read before the loader does: a file that changes in between is not remembered (#580).
+    std::optional<save::SaveContent> loaded_content = read_save_content(load_path);
+    auto save_read = save::load_save_with_sidecar(load_path);
     if (!save_read) {
         if (save_read.error().code == save::SaveErrorCode::newer_program) {
             OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
@@ -825,6 +842,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
+    }
+    GameIdentity loaded_game = game_identity(save_read->save);  // of the file, before any fix-up
+    if (loaded_content && save::save_digest(loaded_content->save) != save_read->file_sha256) {
+        loaded_content.reset();
     }
     if (!save_read->remake) {
         // Fix-ups the original applies when it loads one of its saves.
@@ -882,6 +903,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
     }
     session.forget_game();
+    if (loaded_content) {
+        remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game));
+    }
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();

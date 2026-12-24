@@ -15,6 +15,7 @@
 
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/run_state.hpp"
 #include "openmoo2/app/undo.hpp"
@@ -242,11 +243,14 @@ struct Session {
     std::shared_ptr<SeatMemory> seats{};
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
     int council_winner = -1;
+    // The saves written or loaded for the running game that need no look before they are written over (#580).
+    std::shared_ptr<OwnFiles> own_files = std::make_shared<OwnFiles>();
     // Another game starts (loaded or new): nothing of the last one goes on. Its notices still to show, its orders for
     // the council, its end, its journal and settings are gone; only the invaders' tables stay, as in the original
     // (`invader_prices`).
     void forget_game() {
         report_tab = std::make_shared<std::size_t>(0);
+        own_files = std::make_shared<OwnFiles>();
         undo.reset();
         replay.reset();
         idle_colony_shown.reset();

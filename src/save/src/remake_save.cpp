@@ -1655,7 +1655,8 @@ Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::p
     return parse_remake_save(data, name);
 }
 
-Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path, const RemakeSave& save) {
+Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path, const RemakeSave& save,
+                                                            Bytes* written) {
     const std::string name = path.generic_string();
     const auto bytes = serialize_remake_save(save, name);
     if (!bytes) {
@@ -1683,6 +1684,9 @@ Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesyste
     }
     OPENMOO2_LOG_DEBUG("save", "Remake save '{}' written: {} bytes through a temporary file", log::path_str(path),
                        bytes->size());
+    if (written != nullptr) {
+        *written = *bytes;
+    }
     return static_cast<std::uint64_t>(bytes->size());
 }
 

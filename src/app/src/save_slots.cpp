@@ -6,8 +6,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <ctime>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <span>
 #include <system_error>
 #include <utility>
@@ -122,6 +125,7 @@ struct RunningGame {
         : save(s.save),
           save_name(s.save_name),
           report_tab(s.report_tab),
+          own_files(s.own_files),
           invader_prices(s.invader_prices),
           viewer(s.viewer),
           idle_shown(s.idle_colony_shown),
@@ -164,6 +168,7 @@ struct RunningGame {
         s.save = std::move(save);
         s.save_name = std::move(save_name);
         s.report_tab = std::move(report_tab);
+        s.own_files = std::move(own_files);
         s.invader_prices = invader_prices;
         s.viewer = viewer;
         s.idle_colony_shown = idle_shown;
@@ -207,6 +212,7 @@ struct RunningGame {
     decltype(Session::save) save;
     decltype(Session::save_name) save_name;
     decltype(Session::report_tab) report_tab;
+    decltype(Session::own_files) own_files;
     decltype(Session::invader_prices) invader_prices;
     decltype(Session::viewer) viewer;
     decltype(Session::idle_colony_shown) idle_shown;
@@ -247,18 +253,43 @@ struct RunningGame {
     decltype(Session::shown_star) shown_star;
 };
 
-// Whether two saves belong to one game: what a game keeps from its first turn to its last is where the stars stand and
-// who its empires are. Two games of one seed with the same names count as one.
-bool same_game(const save::SaveFile& a, const save::SaveFile& b) {
-    const auto place = [](const save::Star& x, const save::Star& y) { return x.x == y.x && x.y == y.y; };
-    const auto empire = [](const save::Player& x, const save::Player& y) {
-        return x.leader == y.leader && x.race == y.race;
-    };
-    const auto used = [](const auto& table, std::size_t count) {
-        return std::span{table}.first(std::min(count, table.size()));
-    };
-    return std::ranges::equal(used(a.stars, a.star_count), used(b.stars, b.star_count), place) &&
-           std::ranges::equal(used(a.players, a.player_count), used(b.players, b.player_count), empire);
+// Whether `file` holds exactly `expected` and nothing more; false when it cannot be read.
+bool file_holds(const fs::path& file, std::span<const std::uint8_t> expected) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return false;
+    }
+    std::vector<char> now(expected.size() + 1);  // one more: a longer file shows
+    in.read(now.data(), static_cast<std::streamsize>(now.size()));
+    return !in.bad() && static_cast<std::size_t>(in.gcount()) == expected.size() &&
+           std::memcmp(now.data(), expected.data(), expected.size()) == 0;
+}
+
+// Whether save and sidecar at `file` are still the remembered content; any doubt is a no.
+bool still_holds(const fs::path& file, const save::SaveContent& content) {
+    if (!file_holds(file, content.save)) {
+        return false;
+    }
+    const fs::path sidecar = save::sidecar_path(file);
+    if (!content.sidecar) {
+        std::error_code ec;
+        return !fs::exists(sidecar, ec) && !ec;
+    }
+    return file_holds(sidecar, {reinterpret_cast<const std::uint8_t*>(content.sidecar->data()),  // NOLINT
+                                content.sidecar->size()});
+}
+
+// The whole content of a file; empty when it cannot be read.
+std::optional<std::string> bytes_of_file(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return std::nullopt;
+    }
+    std::string out{std::istreambuf_iterator<char>(in), {}};
+    if (in.bad()) {
+        return std::nullopt;
+    }
+    return out;
 }
 
 // Copies `from` over `to` with its time, through a temporary file; the error text, empty on success.
@@ -607,15 +638,61 @@ std::string write_auto_save(const Session& session) {
                       std::move(copy));
 }
 
+// Two games of one seed with the same names count as one.
+GameIdentity game_identity(const save::SaveFile& save) {
+    GameIdentity out;
+    for (std::size_t i = 0; i < std::min<std::size_t>(save.star_count, save.stars.size()); ++i) {
+        out.stars.emplace_back(save.stars[i].x, save.stars[i].y);
+    }
+    for (std::size_t i = 0; i < std::min<std::size_t>(save.player_count, save.players.size()); ++i) {
+        out.empires.emplace_back(save.players[i].leader, save.players[i].race);
+    }
+    return out;
+}
+
+std::optional<save::SaveContent> read_save_content(const fs::path& file) {
+    const std::optional<std::string> bytes = bytes_of_file(file);
+    if (!bytes) {
+        return std::nullopt;
+    }
+    save::SaveContent out{.save = save::Bytes(bytes->begin(), bytes->end()), .sidecar = std::nullopt};
+    std::error_code ec;
+    if (fs::exists(save::sidecar_path(file), ec)) {
+        out.sidecar = bytes_of_file(save::sidecar_path(file));
+        if (!out.sidecar) {
+            return std::nullopt;
+        }
+    }
+    if (ec) {
+        return std::nullopt;
+    }
+    return out;
+}
+
+void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game) {
+    session.own_files->files.insert_or_assign(file, OwnFile{std::move(content), std::move(game)});
+}
+
 void keep_other_game(const Session& session, const fs::path& file) {
     std::error_code ec;
     if (!session.save || !fs::is_regular_file(file, ec)) {
         return;
     }
+    const GameIdentity running = game_identity(*session.save);
+    // Byte for byte what the session wrote or loaded: nothing to take apart (#580). Anything else, and any doubt,
+    // takes the whole check.
+    const auto known = session.own_files->files.find(file);
+    if (known != session.own_files->files.end() && known->second.game == running &&
+        still_holds(file, known->second.content)) {
+        OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
+        return;
+    }
+    ++session.own_files->full_checks;
+    OPENMOO2_LOG_DEBUG("app", "{} is read to see whose game it holds", log::path_str(file));
     const bool own = [&] {
         const log::Quiet quiet;  // a look at the old file is no loading
         const auto old = save::load_save_with_sidecar(file);
-        return old && same_game(old->save, *session.save);
+        return old && game_identity(old->save) == running;
     }();
     if (own) {
         return;
@@ -657,13 +734,21 @@ void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
         return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
     };
     // True when nothing stands in the way of the next file.
-    const auto move = [](const fs::path& from, const fs::path& to) {
+    const auto move = [&session](const fs::path& from, const fs::path& to) {
+        auto& own = session.own_files->files;
         std::error_code ec;
         if (!fs::exists(from, ec)) {
             fs::remove(to, ec);  // a sidecar must not stay behind beside another save
             return true;
         }
         fs::rename(from, to, ec);
+        if (!ec) {  // what is remembered of the file goes with it; its content is compared again at its next use
+            own.erase(to);
+            if (auto node = own.extract(from)) {
+                node.key() = to;
+                own.insert(std::move(node));
+            }
+        }
         if (ec) {
             OPENMOO2_LOG_WARN("app", "auto-save: cannot rename {} to {}: {}", log::path_str(from), log::path_str(to),
                               ec.message());
