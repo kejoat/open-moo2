@@ -88,7 +88,8 @@ again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1
 
 - **Experience**: +1 per turn for every record with status 0 or 1 and an employer (0x92FDA). Other gains go through the
   same routine (0x97C64, amount in BX): after a **tactical** battle the winner's officers on surviving ships get half the sum of (hull class + 1) of the ships the other side lost, at least 1
-  ([`tactical-ai.md`](tactical-ai.md) 13, oracle 2026-12-18), their ships the same. An automatic battle gives neither of them anything (0x40148 calls nothing of the kind; the routine has only these callers). A 16-bit signed add, values above 30000 become 30000.
+  ([`tactical-ai.md`](tactical-ai.md) 13, oracle 2026-12-18), their ships the same. An automatic battle gives neither of them anything (*static*: 0x40148 writes no
+  experience, and the leaders' routine has no other callers). A 16-bit signed add, values above 30000 become 30000.
 - **Level**: below 60 -> 0, 150 -> 1, 300 -> 2, 500 -> 3, otherwise 4; 5 from 1000 with the empire's pick +0x8BD (record 66
   never). The record's flag `level_changed` (+0x38) is set and, for a colony leader at a star, that star's colonies recalculate.
   The roll routines use the level without the famous flag for pool leaders.

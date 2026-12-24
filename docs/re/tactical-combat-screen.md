@@ -66,17 +66,16 @@ The screen palette is FONTS palette 3 (its pointer pictures too) with, on top: t
 colours 224..255). The palette part of the 1 x 1 picture `COMBAT.LBX` 11 is **not** on the screen: it differs from FONTS palette 3 only in the
 colours 0, 76 (the tip of a missile) and 223 (the shadow of the yellow lines), and all three are those of FONTS palette 3 (*verified* 2026-12-19). Colour 177 is the pointer cell's box, 199 the scan lines of the panel.
 
-## Ships (verified for facings 0..4, *static* for the mirrored ones)
+## Ships (verified for all facings: turns through all 16 in 20 pictures, 2026-12-20, and whole recorded battles, [`tactical-animations.md`](tactical-animations.md) "Verification")
 
 - **Picture:** `CMBTSHP.LBX` entry `colour * 45 + picture`, `colour` = the owner's empire colour (player record +0x26, 0..7; the
   eight colour blocks of 45 entries) and `picture` = the design's picture number (combat record s16 +0xc4); entry 44 of every
-  block is the 1 x 2 picture that carries the block's palette part. Monsters (sides 10..14) use `MONSTER.LBX` instead (*static*,
-  not reproduced). Pictures are 59 x 60 with 20 frames: 5 facing steps x 4 engine frames, key interval 4 (frame 0 of each
+  block is the 1 x 2 picture that carries the block's palette part. Monsters (sides 10..14) use `MONSTER.LBX` instead (a recorded battle
+  with one of side 13, 2026-12-24, [`tactical-animations.md`](tactical-animations.md)). Pictures are 59 x 60 with 20 frames: 5 facing steps x 4 engine frames, key interval 4 (frame 0 of each
   step is the key frame, 1..3 are deltas, composed as the other pictures: `formats::decode_frame`).
 - **Facing** (record byte +0x23, 0..16, steps of 22.5 degrees, 0 = to the right): quarter `q = (facing - 1) / 4` (0 for facing 0);
   q 0: step = facing; q 1: step = 8 - facing, mirrored left-right; q 2: step = facing - 8, mirrored both ways; q 3: step =
-  16 - facing, mirrored top-bottom. The mirroring is the original's two flips (mode 0 and mode 3) of its 98 x 98 work bitmap
-  (*static*: the captures have facings 0 and 2 only; a facing of 8 that the enemy has at the start is off screen).
+  16 - facing, mirrored top-bottom. The mirroring is the original's two flips (mode 0 and mode 3) of its 98 x 98 work bitmap.
 - **Engine frame:** 1, 2, 3, 2 by `(tick / 2 + slot) mod 4` for sides below 10 (sides 10 and up: `(tick / 2) mod 4`). Frame
   = `step * 4 + engine frame`. *Verified* with the two ships of a battle at their different slots.
 - **Place:** the picture's top-left corner is the cell's corner plus (dx, dy): size class `(hull + 1) / 2`: 0 gives -16, 1 gives
@@ -285,5 +284,4 @@ panel's text windows as in the other screen cases.
 - The options panel's slide: 21 pages of 7 pixels without any wait in the routine (0x34c42). Measured with two small stubs at its start and end that
   store the timer word 0x46C (headless DOSBox, three times open and three times closed, 2026-12-20): 1 timer tick each time, so the page flip does not
   wait for the display there and the speed is the machine's. The remake draws one step for each of its 60 pictures a second (0.35 s).
-- The mirrored facings and the monster pictures are checked only by the code.
 - The nebula background (entry 35, not captured).

@@ -231,5 +231,5 @@ compared after every operation) and has negative controls. **Data-gated, all fou
 event creation plus the per-turn effects, of one council meeting plus the end check, and of the star marks plus every empire's final score;
 `OPENMOO2_LEADERS_CASES=FILE MOO2_SAVE_DIR=DIR` runs the C++ ports on the same saves. The options and globals the stages read are taken at
 (address - 0x15F8A2) of the save. That is right only for the session word and the next turn (0x32840, 0x32842); the settings lie at 0x2E + (address - 0x191BDC) and the event table at 0x31FDA
-(*verified* against the load routine's order, `oracle/save_state.py`). So these cases take other bytes for the options than the game does; both sides read the same ones, the comparison holds. The case file
+(the load routine's order, `oracle/save_state.py`). So these cases take other bytes for the options than the game does; both sides read the same ones, the comparison holds. The case file
 holds values derived from the player's saves: keep it under `local/`. Result: see the issue comment.

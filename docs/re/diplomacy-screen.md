@@ -155,7 +155,7 @@ x 101 to 115, any y of the bar) prints the mood word over the knob: the first of
   (static).
 - **REPORT**: the same mode with the portrait click opening the **race report** (a separate screen, the tech review of that
   empire's technologies with its portrait, name, a personality title, the active spies line, the alliances and wars lists and four
-  tabs) *verified (run)*; in the remake since #189 with the left panel pixel-equal and the technology lists still open
+  tabs) *verified (run)*; in the remake since #189 with the left panel pixel-equal and the technology lists since then complete
   ([`diplomacy-report.md`](diplomacy-report.md)).
 - **DECLARE WAR**: the mode and a portrait click ask for confirmation (BILLTEX2 message 0x1A with the leader name: the war starts
   at the next turn change); on yes, and only while the treaty byte is below 4, `war_pending[o]` (+0x897 + o) is set to 0, the war
