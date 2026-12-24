@@ -148,6 +148,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# the recommended ones, an empty value = none of them.",
     "# Values: ids with commas between them.",
     "# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
+    // Until 2026-12-25 (#989).
+    "# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.",
 });
 
 }  // namespace

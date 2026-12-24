@@ -528,7 +528,8 @@ game_drop_endless_items = false
 
 # --- Recording ---
 
-# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.
+# Records the game in its save; V on the map plays it again, only to watch. Off: no new recording begins, one
+# already begun goes on. Your own keys: key_replay.
 # Values: true or false. Default: true. Example: replays = false
 # Only in the Remake.
 replays = true

@@ -95,7 +95,7 @@ It is built from the original's own parts like the settings dialog ([`native-loo
   message.
 - It is a popup of 640x480, so on a wide canvas (up to 1280 columns) it stands in the middle as the settings dialog does.
 - The number of kept messages is limited (`log_keep`, 50 to 2000, default 500; the settings offer 100 to 2000): the oldest
-  go first. A line holds at most 240 bytes of text.
+  go first. A line holds at most 240 bytes of text. With the log switched off, and in the Classic program, nobody has chosen a number: a save that brings more messages keeps them all (#989).
 
 ### Where it is kept
 

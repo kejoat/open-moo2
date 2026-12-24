@@ -177,7 +177,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {
             return;
         }
-        log.set_limit(static_cast<std::size_t>(session.comforts.log_keep));
+        log.set_limit(message_limit(session, log.size()));
         log.add(std::move(event));
         OPENMOO2_LOG_DEBUG("app", "message log: battle line, kind {} for player {}", static_cast<int>(q.kind), reader);
     };
