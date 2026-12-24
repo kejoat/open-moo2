@@ -313,6 +313,49 @@ TEST_CASE("turn small: governments 6 and 7 leave the base of a treaty as it is (
     }
 }
 
+TEST_CASE("turn small: pirates at a star of one partner halve what a trade treaty grows to (#944)", "[sim][turn]") {
+    const TurnRules r = classic_rules();
+    // Empires 0 to 2, each with a colony at the star of its number, trade and research treaties 0-1 and 0-2; the
+    // counters of 40 give the base 20. Returns the targets of the trade treaties 0-1, 1-0 and 0-2 and of the research
+    // treaty 0-1.
+    const auto targets = [&r](int slot, int state, int star, int value_now) {
+        TurnState t = free_ships_state(3);
+        t.num_stars = 4;
+        t.events.w8(slot, 1, state);
+        t.events.w16(slot, 3, static_cast<std::uint16_t>(star));
+        for (int p = 0; p < 3; ++p) {
+            t.stars.set_mask(p, 0x38, 1 << p);
+            t.players.w8(p, 0x89F, 2);
+            t.players.w16(p, 0x5A2, 40);
+            t.players.w16(p, 0x5C4, 40);
+        }
+        for (const auto& [p, q] : {std::pair{0, 1}, std::pair{1, 0}, std::pair{0, 2}, std::pair{2, 0}}) {
+            t.players.w8(p, 0x62F + q, 1);
+            t.players.w8(p, 0x637 + q, 1);
+            t.players.w16(p, 0x5A4 + 2 * q, static_cast<std::uint16_t>(value_now));
+        }
+        treaty_values_step(t, r.small, [](int) { return 0; });
+        if (value_now > 20) {  // a value above the target drops to it at once
+            CHECK(t.players.i16(0, 0x5A4 + 2) == t.players.i16(0, 0x5B4 + 2));
+        }
+        return std::array<int, 4>{t.players.i16(0, 0x5B4 + 2), t.players.i16(1, 0x5B4), t.players.i16(0, 0x5B4 + 4),
+                                  t.players.i16(0, 0x5D6 + 2)};
+    };
+    using Four = std::array<int, 4>;
+    for (int state = 0; state < 8; ++state) {
+        INFO("state " << state);
+        const bool running = state == 2 || state == 4 || state == 6;
+        CHECK(targets(14, state, 0, 0) == (running ? Four{10, 10, 10, 20} : Four{20, 20, 20, 20}));
+        CHECK(targets(14, state, 1, 0) == (running ? Four{10, 10, 20, 20} : Four{20, 20, 20, 20}));
+        CHECK(targets(14, state, 2, 0) == (running ? Four{20, 20, 10, 20} : Four{20, 20, 20, 20}));
+    }
+    CHECK(targets(14, 2, 0, 200) == Four{10, 10, 10, 20});
+    // Another event, a star of nobody or no star: nothing happens.
+    CHECK(targets(13, 2, 0, 0) == Four{20, 20, 20, 20});
+    CHECK(targets(14, 2, 3, 0) == Four{20, 20, 20, 20});
+    CHECK(targets(14, 2, -1, 0) == Four{20, 20, 20, 20});
+}
+
 TEST_CASE("turn small: the artifact special pays its technologies through the callback and joins a colony",
           "[sim][turn]") {
     const TurnRules r = classic_rules();
