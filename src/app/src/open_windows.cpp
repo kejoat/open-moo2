@@ -10,11 +10,12 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::app {
 namespace {
 
-constexpr int kMostKind = 255, kMostLine = 255, kMostEmpire = 7;
+constexpr int kMostKind = 255, kMostLine = 255;
 constexpr std::size_t kMostEntries = 100;    // far more than a turn has
 constexpr std::size_t kLongestText = 1900;   // as written; two of them fit a line of the save (4,096 bytes)
 constexpr std::string_view kEscaped = "%|";  // besides everything that is not printable ASCII
@@ -73,7 +74,7 @@ std::optional<int> number(std::string_view text, int most) {
 bool parse_line(std::string_view line, WaitingWindows& out) {
     const std::string_view word = take(line, ' ');
     if (word == "empire") {
-        const auto n = number(line, kMostEmpire);
+        const auto n = number(line, sim::kMostEmpires - 1);
         out.empire = static_cast<std::uint16_t>(n.value_or(0));
         return n.has_value();
     }

@@ -61,6 +61,7 @@ struct ReplayRecord {
     std::vector<std::string> options{};
     std::uint32_t planet_slots = 0;
     std::uint32_t star_slots = 0;
+    bool wide = false;  // a game for 13 empires (save::SaveLayout)
     std::uint32_t image_size = 0;
     ReplayBytes start{};  // a patch from an empty image
     std::string invader_prices{};

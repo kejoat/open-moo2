@@ -100,7 +100,8 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
 
 // Puts a recorded image into the shadow session.
 bool ReplayPlayer::load(const ReplayBytes& image) {
-    const save::SaveLayout layout{.planet_slots = record_.planet_slots, .star_slots = record_.star_slots};
+    const save::SaveLayout layout{
+        .planet_slots = record_.planet_slots, .star_slots = record_.star_slots, .wide = record_.wide};
     auto parsed = save::parse_save(image, "replay", layout);
     if (!parsed) {
         OPENMOO2_LOG_WARN("app", "replay: {}", parsed.error().message);
