@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 75> kRegistry{{
+constexpr std::array<RuleOptionDef, 76> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -43,6 +43,14 @@ constexpr std::array<RuleOptionDef, 75> kRegistry{{
      "an- und abgeschaltet gleich aus; Raketen zeigen nach einem Sprung ihres Ziels in die falsche Richtung, ebenso "
      "Jäger auf dem Heimweg; ein Offizier ist zu hören, wenn Schiffe ohne Offizier explodieren. Fix: Diese Anzeigen "
      "stimmen. Nur Bild und Ton."},
+    {"fix.combat.black_hole_retreat", F, false, true, "No retreat out of a black hole",
+     "Kein Rückzug aus einem Schwarzen Loch",
+     "1.31: a ship held by an artificial black hole can still leave the battle if it had its order before and the "
+     "attacker has no loaded ordinary beam weapon left. Fix: a ship that cannot move at the start of its turn stays. "
+     "Changes such battles.",
+     "1.31: Ein Schiff in einem künstlichen Schwarzen Loch kann den Kampf noch verlassen, wenn es den Befehl vorher "
+     "bekam und der Angreifer keine geladene gewöhnliche Strahlenwaffe mehr hat. Fix: Ein Schiff, das sich zu Beginn "
+     "seines Zuges nicht bewegen kann, bleibt. Ändert solche Kämpfe."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
      "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
      "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "

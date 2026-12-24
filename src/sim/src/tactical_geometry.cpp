@@ -47,6 +47,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.jump_reach = on("fix.combat.jump_reach");
     o.jump_breaks_beam = on("fix.combat.jump_breaks_beam");
     o.true_signs = on("fix.combat.battle_signs");
+    o.black_hole_retreat = on("fix.combat.black_hole_retreat");
     return o;
 }
 

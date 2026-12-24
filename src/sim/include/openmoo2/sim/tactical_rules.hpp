@@ -79,6 +79,8 @@ struct TacticalOptions {
     // fix.combat.battle_signs: label, weapon colour, missile pictures and the leader's cry fit what happens (picture
     // and sound only).
     bool true_signs = false;
+    // fix.combat.black_hole_retreat: a ship that cannot move at the start of its turn does not leave.
+    bool black_hole_retreat = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

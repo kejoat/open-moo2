@@ -279,3 +279,25 @@ TEST_CASE("battle repairs: the speed for the label follows beams and black holes
     CHECK(now() == 0);
     CHECK(t.ships().i16(2, sf::speed) == 12);  // the stored speed, which the original's label shows, lags behind
 }
+
+TEST_CASE("battle repairs: a ship in a black hole does not retreat (#725)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.black_hole_retreat")) {
+        CAPTURE(id);
+        for (const bool held : {false, true}) {
+            CAPTURE(held);
+            Battle t(id);
+            t.ships().w8(2, sf::retreating, 1);
+            if (held) {
+                t.ships().w8(2, sf::black_hole_by, 1);
+                t.ships().w8(2, sf::vortex_turns, 1);
+            }
+            Access::turn_start(*t.b, 2);
+            const bool stays = held && !id.empty();
+            CHECK((t.ships().u8(2, sf::removed) == 0) == stays);
+            if (stays) {
+                CHECK(t.ships().u8(2, sf::retreating) == 0);
+                CHECK(t.ships().i16(2, sf::moves_left) == 0);
+            }
+        }
+    }
+}
