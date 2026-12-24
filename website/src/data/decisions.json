@@ -1,43 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q81",
-			"when": "later",
-			"issue": 1015,
-			"title": "Battle panel: your own layout as drawings. Shall it be built like this?",
-			"asked": "2026-12-24",
-			"about": "This is the layout that you described (Q76), drawn for seven widths of the window; it takes the place of the three proposals that stood here. Your ship stands at the far left, the target at the far right, everything between them are tiles with the original's blue headings; where there is little room, several share one tile as tabs. The panel takes the first of your arrangements that fits. Both sides grow in turn, first yours, then the target's, so a wider window never takes anything away. At 640 columns the panel is the original's. Everything but that one is drawn; nothing is built. Three things your lists leave open stand below, each with a proposal. Remake only; Classic keeps the original's panel.",
-			"points": [
-				{ "title": "Your own ship's systems", "rows": [{"label": "What is missing", "text": "The original always shows drive, shield, computer, structure, armour and the speed that is left. Your lists have no place for them on your own side."}, {"label": "Proposal", "text": "One more tab, SYSTEMS, on your side (second picture). The tab you opened last stays open. Because one needs the speed left in every turn, it also stands small at the picture of your ship, so it is seen with every tab (not drawn yet)."}] },
-				{ "title": "The letters on the blue", "rows": [{"label": "What is open", "text": "\"Each, Volley, Hits\" now stand on the blue plate, too."}, {"label": "Proposal", "text": "White letters (third picture, above). Below it a light blue-grey, which is harder to read."}] },
-				{ "title": "How it is set up in the options", "rows": [{"label": "What is open", "text": "You want it to be configurable, but did not know how that could look."}, {"label": "Proposal", "text": "The first of the three sketches: one line for each side with \"Automatic\" or one of your arrangements, and a switch for INITIATIVE. The third sketch, where every tile can be moved, can follow later if somebody misses it."}] }
-			],
-			"pictures": [
-				{ "title": "Your layout, from 640 to 1720 columns", "note": "From above: 640 (the original), 854, 960, 1148, 1280 and 1720 columns.", "images": [
-					{ "file": "q81-21.webp", "label": "The first arrangement that fits, at six widths", "alt": "The panel at six widths with tiles and tabs", "width": 1730, "height": 840 },
-					{ "file": "q81-25.webp", "label": "The same in German", "alt": "The panel at six widths in German", "width": 1730, "height": 840 }
-				] },
-				{ "title": "With the proposed tab SYSTEMS, and INITIATIVE as a tab", "note": "At 854, 960, 1148, 1280 and 1720 columns; the new tab is open in each.", "images": [
-					{ "file": "q81-22.webp", "label": "Your own systems as a tab", "alt": "The panel at five widths with the tab for systems open", "width": 1730, "height": 700 }
-				] },
-				{ "title": "The headings, enlarged", "note": "", "images": [
-					{ "file": "q81-23.webp", "label": "Above white (proposed), below light blue-grey", "alt": "Headings with two kinds of letters", "width": 1014, "height": 504 }
-				] },
-				{ "title": "Three sketches for the options", "note": "From left to right: simple (proposed), with ready-made sets, every tile by itself.", "images": [
-					{ "file": "q81-24.webp", "label": "Sketches of the page", "alt": "Three pages of options", "width": 1182, "height": 446 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Yes, build it like this, with the three proposals", "means": "Your layout with the tab SYSTEMS, white letters and the simple line in the options." },
-				{ "key": "b", "name": "Yes, but exactly my lists, without the tab SYSTEMS", "means": "The speed left and the other values of your own ship would then not be seen on a wide window." },
-				{ "key": "c", "name": "Change something first", "means": "Write in the note what should be different." }
-			],
-			"recommend": "a",
-			"why": "It is your layout, it fits every width, and nothing that the original shows gets lost."
-		}
 	],
 	"solved": [
+		{ "id": "S120", "issue": 1015, "date": "2026-12-24", "title": "Battle panel: built after your own layout, every tile can be set", "decision": "The panel is built as drawn: tiles with tabs in the original's blue, your ship at the left, the target at the right, and a tab for your own ship's systems. The words over the numbers are light blue-grey. In the options every tile can be its own tile, a tab or hidden, and its order can be changed.", "effect": "As it comes, the panel takes the first of your arrangements that fits. Whoever likes to try things out can put it together differently." },
 		{ "id": "S119", "issue": 1005, "date": "2026-12-24", "title": "Seamless zoom: a little depth, which can be switched off", "decision": "The zoom starts with the light depth. The option has two values, light and off; the strong kind is not kept.", "effect": "One feels the depth, and one can still see which stars really lie in a nebula. Whoever does not like it switches it off." },
 		{ "id": "S118", "issue": 891, "date": "2026-12-24", "title": "Battle panel: tiles with tabs, as many as the window has room for", "decision": "Your ship stands at the far left, the target at the far right. The other windows are tiles; where there is little room, several share one tile and are switched by tabs in its heading. The panel takes the first arrangement of a fixed list that fits, from every window of its own down to the ship and its weapons. All headings get the blue plate of the original. The arrangement can be changed in the options.", "effect": "Nothing is out of reach any more, on a small window as on a wide one, and one arrangement fits every screen by itself." },
 		{ "id": "S117", "issue": 454, "date": "2026-12-24", "title": "Picture size: down to the smallest, but only where one sees more by it", "decision": "Players may choose the size of the picture down to the smallest step. It counts for the galaxy map, for battles and for lists that show more then. Screens with a fixed picture, such as the colony, keep their size and fill the window as today.", "effect": "Whoever wants to see more of the map gets it, and no screen stands small in the middle of an empty window." },
