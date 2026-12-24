@@ -127,7 +127,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     v.design_buttons = !tactical_off;
     v.titan_known = flag(kPlayerTechTitan);
     v.largest_hull_known = flag(kPlayerTechLargestHull);
-    v.refit_known = flag(kPlayerTechRefitA) && flag(kPlayerTechRefitB);
+    v.refit_known = refit_known(st.players, owner, rules.small.fix_refit_condition);
     if (designs) {
         if (flag(kPlayerTechColonyShip)) {
             add(kQueueColonyShip);

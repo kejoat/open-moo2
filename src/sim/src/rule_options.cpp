@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 83> kRegistry{{
+constexpr std::array<RuleOptionDef, 84> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -118,6 +118,14 @@ constexpr std::array<RuleOptionDef, 83> kRegistry{{
      "the chain ends.",
      "1.31: Ein Schiffsentwurf, der das auf sich selbst verweisende Forschungsfeld verlangt, verlässt die "
      "Miniaturisierungskette nie. Fix: Die Kette endet."},
+    {"fix.design.refit_condition", F, true, true, "Refit as soon as warships can be built",
+     "Umrüsten, sobald Kriegsschiffe gebaut werden können",
+     "1.31: after an early start you can build warships for some time before you may refit one, because that needs a "
+     "second research field that has nothing to do with it. Fix: whoever can build the smallest warship can also "
+     "refit.",
+     "1.31: Nach einem frühen Start kannst du eine Zeit lang Kriegsschiffe bauen, aber keines umrüsten, weil dafür ein "
+     "zweites Forschungsgebiet nötig ist, das nichts damit zu tun hat. Fix: Wer das kleinste Kriegsschiff bauen kann, "
+     "kann auch umrüsten."},
     {"fix.design.tech_of_player_zero", F, false, true, "AI ship design uses the right technologies",
      "KI-Schiffsentwurf mit den richtigen Technologien",
      "1.31: some steps of the AI's ship design always look at the first player's technologies. Fix: at the AI's "

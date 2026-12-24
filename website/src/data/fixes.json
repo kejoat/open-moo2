@@ -3258,6 +3258,63 @@
 			]
 		},
 		{
+			"id": "fix.design.refit_condition",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Refit as soon as warships can be built",
+				"de": "Umrüsten, sobald Kriegsschiffe gebaut werden können"
+			},
+			"sees": {
+				"en": "You can build warships, but the button for refitting says that you lack the technology.",
+				"de": "Du kannst Kriegsschiffe bauen, aber der Knopf zum Umrüsten sagt, dass dir die Technologie fehlt."
+			},
+			"when": {
+				"en": "In a game with an early start, from the first warships until a second research field is finished.",
+				"de": "In einem Spiel mit frühem Start, von den ersten Kriegsschiffen, bis ein zweites Forschungsgebiet abgeschlossen ist."
+			},
+			"right": {
+				"en": "Whoever can build a warship should be able to refit one.",
+				"de": "Wer ein Kriegsschiff bauen kann, sollte auch eines umrüsten können."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Asks for what the smallest warship needs.",
+				"de": "Verlangt das, was das kleinste Kriegsschiff braucht."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R127"
+			},
+			"issue": 782,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 782
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 782,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.council.candidate_unset",
 			"state": "removed",
 			"group": "events",

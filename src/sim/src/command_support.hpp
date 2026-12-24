@@ -87,6 +87,15 @@ inline int free_ship_records(const EconomyState& st, PlayerId player) {
     return n;
 }
 
+// May the empire refit ships? 1.31 wants two technologies; `as_warship` (fix.design.refit_condition) the first of them
+// and what the smallest warship needs: fuel and a drive.
+inline bool refit_known(const RecordTable& players, int player, bool as_warship) {
+    constexpr int kFieldA = 0xDA, kFieldB = 0xDB, kRange = 0x324, kSpeed = 0x5A0, kKnown = 3;
+    return players.u8(player, kFieldA) == kKnown &&
+           (players.u8(player, kFieldB) == kKnown ||
+            (as_warship && players.i16(player, kRange) != 0 && players.u8(player, kSpeed) != 0));
+}
+
 // Planets of the colony's star that building 11 could settle: kind "planet" without a colony, or with an outpost
 // (the build screen offers building 11 while fewer are queued). 1.31 counts foreign outposts too and not the bases of
 // other colonies of the star; `needs_place` (fix.colony.base_needs_place) counts what a base can really get.
