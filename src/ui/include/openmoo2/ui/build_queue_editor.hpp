@@ -87,6 +87,11 @@ private:
     [[nodiscard]] bool ship_record_left() const noexcept;
     [[nodiscard]] bool marker_code(std::int16_t code) const noexcept;
     [[nodiscard]] bool bought_first() const noexcept { return bought_ != 0; }
+    // The bought first item: it cannot be taken out or moved, nor get something before it. With the rule that locks its
+    // repeat marker the marker's slot counts too; 1.31 looks at the first slot only.
+    [[nodiscard]] bool bought_slot(int slot) const noexcept {
+        return (bought_first() && slot == 0) || (repeat_locked_ && slot == 1);
+    }
     void squish(int slot);  // removes the slot, later ones move up
     void defragment();
     BuildNotice add(std::int16_t code);

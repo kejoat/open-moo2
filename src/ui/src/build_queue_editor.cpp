@@ -277,7 +277,7 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         return BuildNotice::none;
     }
     if (picked_ == -1) {
-        if (bought_first() && slot == 0) {
+        if (bought_slot(slot)) {
             return BuildNotice::bought_locked;
         }
         // An empty slot is picked up like any other (0xB2542 does not look at it): the next click only ends that.
@@ -288,7 +288,7 @@ BuildNotice BuildQueueEditor::click_slot(int slot) {
         return BuildNotice::none;
     }
     const int from = picked_;
-    if (bought_first() && (slot == 0 || from == 0)) {
+    if (bought_slot(slot) || bought_slot(from)) {
         picked_ = -1;
         return BuildNotice::bought_locked;
     }
@@ -356,7 +356,7 @@ BuildNotice BuildQueueEditor::add_refit(const sim::RefitOrder& refit) {
 }
 
 int BuildQueueEditor::removal_at(int slot) const noexcept {
-    if (picked_ < 0 || slot < 0 || slot >= sim::kQueueSlots || (bought_first() && (slot == 0 || picked_ == 0))) {
+    if (picked_ < 0 || slot < 0 || slot >= sim::kQueueSlots || bought_slot(slot) || bought_slot(picked_)) {
         return -1;
     }
     const auto marker = [&](int k) {
