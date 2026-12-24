@@ -192,7 +192,8 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
                 add(std::move(f));
             }
             break;
-        // A field catches the stack: its pictures round the point.
+        // A field catches the stack: its pictures round the point. Every draw moves the picture on by one, also from
+        // one catch to the next, so the second catch of a battle does not begin with the first picture.
         case Kind::stack_field: {
             const sim::RecordTable& S = state.combat.ships;
             const auto still = without(state, event.ship);
@@ -209,7 +210,7 @@ void TacticalPlayer::record_stacks(const sim::TacticalEvent& event, const sim::T
                                  .at = {event.x - state.view_x * kTacticalCell - kFieldMiddle,
                                         event.y - state.view_y * kTacticalCell - kFieldMiddle},
                                  .entry = kEffectField,
-                                 .frame = k % pictures(kEffectField)});
+                                 .frame = field_picture_++ % pictures(kEffectField)});
                 add(std::move(f));
             }
             pending_.push_back({.effect = Sound::field_4, .kind = audio::EffectOrder::Kind::fade});

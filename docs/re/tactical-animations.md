@@ -185,7 +185,8 @@ the extra star start black, sixteen without them do not); weapon 0x26 is *static
 - **Flight** (`tactical_move_stacks`, 0x44ea4): the stacks of a side fly together; one full frame for each step in which at least one
   of them is on the screen. *Verified.*
 - **Caught in the field** of special 0x13 (`combat_field_catches`, 0xac472): 15 pictures of `CMBTSFX.LBX` 0 round the ship, one tick each,
-  sound 4 until the end. The picture's own colours replace 144..175 and stay. A stack of which nothing is left is still drawn as one
+  sound 4 until the end. The entry has seven pictures and nobody sets the first one again: the next catch of the battle goes on where the last one
+  stopped (*verified* 2026-12-24, five catches in the battle with the monster of side 13; that a new battle starts at the first picture is seen, too). The picture's own colours replace 144..175 and stay. A stack of which nothing is left is still drawn as one
   unit meanwhile. The view goes to the ship first if it is not on the screen. *Verified* but for the view.
 - **Hit:** when the hit did anything, the shield lights up once where the stack came from and the damage number rises on the right; with
   nothing taken by the shield only the number is shown, nine frames. *Verified.*

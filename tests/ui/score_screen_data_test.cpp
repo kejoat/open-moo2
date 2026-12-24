@@ -139,7 +139,6 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
         std::string message;  // the box that the first click opens
         int place = -1;
         int phase = 0;
-        bool no_file = false;    // `seed` is the state before the original filled in the table of a missing file
         std::uint32_t seed = 0;  // the generator's state when the screen came up: the icon rows are drawn by lot
         std::string word;
         while (words >> word) {
@@ -156,8 +155,6 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
                 place = std::stoi(word.substr(6));
             } else if (word.rfind("phase=", 0) == 0) {
                 phase = std::stoi(word.substr(6));
-            } else if (word == "nofile") {
-                no_file = true;
             } else if (word.rfind("turn_add=", 0) == 0) {
                 turn_add = std::stoi(word.substr(9));
             } else {
@@ -180,9 +177,6 @@ TEST_CASE("score screen and hall of fame: equal DOSBox captures of the original 
             REQUIRE(state);
             state->stardate += turn_add;
             state->rng.set_seed(seed);
-            if (no_file) {
-                (void)sim::HallOfFame::defaults(state->rng, {}, {});
-            }
             std::array<std::uint8_t, 64> costs{};
             auto entry = files.entry("RACESTUF.LBX", 6);
             REQUIRE(entry);
