@@ -1,0 +1,10 @@
+--- a/src/ltm.c
++++ b/src/ltm.c
+@@ -347,6 +347,7 @@
+   }
+   else
+     touse = (nargs > wanted) ? wanted : nargs;
++  openmoo2_lua_compare_bytes(cast_sizet(wanted) * 16);  /* OpenMOO2: copying the values is charged */
+   if (h == NULL) {  /* no vararg table? */
+     for (i = 0; i < touse; i++)  /* get vararg values from the stack */
+       setobjs2s(L, where + i, ci->func.p - nargs + i);

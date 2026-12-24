@@ -1,0 +1,10 @@
+--- a/src/lobject.c
++++ b/src/lobject.c
+@@ -371,6 +371,7 @@
+ size_t luaO_str2num (const char *s, TValue *o) {
+   lua_Integer i; lua_Number n;
+   const char *e;
++  openmoo2_lua_compare_bytes(strlen(s) * 4);  /* OpenMOO2: reading a long text is charged */
+   if ((e = l_str2int(s, &i)) != NULL) {  /* try as an integer */
+     setivalue(o, i);
+   }

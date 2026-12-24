@@ -7,19 +7,15 @@ find_package(Catch2 3 CONFIG REQUIRED)
 include(Catch)
 
 file(GLOB_RECURSE OPENMOO2_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp")
-# The tests of the closed room need Lua (src/scripting/CMakeLists.txt).
-if(NOT OPENMOO2_LUA)
-    list(FILTER OPENMOO2_TEST_SOURCES EXCLUDE REGEX "/scripting/room/")
-endif()
 # quiet_crt_dialogs.cpp: no assertion or abort message boxes from Windows debug builds (tests run unattended).
 add_executable(openmoo2_tests ${OPENMOO2_TEST_SOURCES} quiet_crt_dialogs.cpp stack_report.cpp stack_depth.cpp
                log_reset.cpp)
 # Link every module library that exists (modules register themselves in the global property).
 get_property(OPENMOO2_MODULES GLOBAL PROPERTY OPENMOO2_MODULE_TARGETS)
 target_link_libraries(openmoo2_tests PRIVATE ${OPENMOO2_MODULES} Catch2::Catch2WithMain)
-if(OPENMOO2_LUA)
-    target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
-endif()
+# The tests of the closed room look inside it.
+find_package(openmoo2-lua CONFIG REQUIRED)
+target_link_libraries(openmoo2_tests PRIVATE openmoo2-lua::lua)
 openmoo2_configure_target(openmoo2_tests)
 # The data-gated viewer test reads the reference compositions from docs/.
 target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

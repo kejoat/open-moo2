@@ -26,7 +26,7 @@ struct Limits {
     std::size_t memory = std::size_t{16} * 1024 * 1024;  // per event, bytes
     std::size_t string_length = std::size_t{64} * 1024;  // longest text a script can build, bytes
 };
-inline constexpr std::size_t kMaxScriptBytes = std::size_t{256} * 1024;
+inline constexpr std::size_t kMaxScriptBytes = std::size_t{64} * 1024;
 // What an event costs of the turn's instructions on top of the script's own: making the room anew each time.
 inline constexpr std::uint64_t kEventCost = 20'000;
 

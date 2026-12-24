@@ -3,11 +3,17 @@
 # Lua 5.5 for the closed room of the scripts (ADR 0009, docs/design/scripting.md), adapted from OpenA4's port: compiled
 # as C++ (Lua errors are C++ exceptions, so destructors run), fixed hash seed and sort pivot, strict floating point.
 # The overrides come in through LUA_USER_H (openmoo2_lua_user.h) and one extra source file (openmoo2_lua_det.c). Lua's
-# own sources are changed by four small patches only:
+# own sources are changed by nine small patches only. Taken over from OpenA4:
 #   lstrlib-match-steps   the pattern matcher reports its steps, so backtracking and long scans cost instructions
 #   lvm-compare-bytes     comparisons of strings report the bytes they compare, for the same reason
 #   lobject-float-text    "nan" and "inf" are written the same with every C library
 #   lauxlib-buffer-copy   long results become regular strings, so the allocator sees and limits them
+# New here, each closes a way to hide work from the count, or a result that differs from run to run:
+#   lvm-keys-and-chains   tables and functions cannot be keys (order by address); chains of metatables end after 100
+#   ltable-next-rehash    next() reports the empty places it skips, a table that is built anew reports its size
+#   lobject-number-text   reading a number from a text reports the length of the text
+#   ltm-varargs           copying "..." reports the number of values
+#   ltablib-sort-steps    table.sort reports every comparison
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 
 vcpkg_download_distfile(ARCHIVE
@@ -20,6 +26,11 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     lvm-compare-bytes.patch
     lobject-float-text.patch
     lauxlib-buffer-copy.patch
+    lvm-keys-and-chains.patch
+    ltable-next-rehash.patch
+    lobject-number-text.patch
+    ltm-varargs.patch
+    ltablib-sort-steps.patch
 )
 
 file(COPY
