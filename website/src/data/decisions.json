@@ -55,29 +55,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q64",
-			"when": "later",
-			"issue": 287,
-			"title": "List of campaigns: one entry for the story, or one for each people?",
-			"asked": "2026-12-24",
-			"about": "The first campaign can be played from the side of every people of the game. Inside, each people gets a file of its own, whatever you choose here; this keeps saved games small and lets one people after the other be added. The question is only what the player sees. The pictures are drawn sketches with made-up signs: the real window gets the look of the game, with the portraits and names from the player's own copy.",
-			"pictures": [
-				{ "title": "a: one entry, then the page with the peoples", "note": "Drawn sketches. Left the list, right the page that follows. Peoples that are not finished yet are dimmed.", "images": [
-					{ "file": "q64-1.webp", "label": "a: first the list", "alt": "Sketch: list of campaigns with one entry for the first campaign, the tutorial, an example and a campaign from a friend", "width": 1280, "height": 720 },
-					{ "file": "q64-2.webp", "label": "a: then the page", "alt": "Sketch: page with 13 made-up signs, one for each people, with what has been reached on each", "width": 1280, "height": 720 }
-				] },
-				{ "title": "b: one entry for each people", "note": "Drawn sketch. The list has to be scrolled; the campaigns of others come after the 13 entries.", "images": [
-					{ "file": "q64-3.webp", "label": "b: only the list", "alt": "Sketch: list of campaigns in which the first campaign has one entry for each people", "width": 1280, "height": 720 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "One entry, then a page with all peoples", "means": "The list stays short. After START comes a page with the portraits: who is finished, with which medal, where one is on the way, and who comes later. One click more at the start." },
-				{ "key": "b", "name": "One entry for each people", "means": "No further page. But 13 entries of one story fill the list, and the tutorial and the campaigns of others stand below them." }
-			],
-			"recommend": "a",
-			"why": "The page shows at a glance that it is one story with many sides, and it is an invitation to play the next one."
-		},
-		{
 			"id": "Q63",
 			"when": "later",
 			"issue": 464,
@@ -206,6 +183,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S105", "issue": 287, "date": "2026-12-24", "title": "Campaigns: one entry in the list, and the campaign decides what can be chosen at the start", "decision": "One entry for the story, then a page with all peoples. A campaign sets which races can be played, and what happens may depend on the race chosen. After the start the usual windows of a new game open; the campaign decides for each option, for race and picks whether it is fixed, a small choice or free.", "effect": "The list stays short, and campaigns can be as simple or as rich as their authors like, up to everything a normal new game allows." },
 		{ "id": "S104", "issue": 158, "date": "2026-12-24", "title": "The window Mods: one list without groups", "decision": "One list with a switch in front of each mod, without dividing it into groups, because a mod often changes both the game and its looks.", "effect": "Small signs on each line say what a mod changes (rules, pictures, sounds). Its text says what counts at once and what counts from the next new game on." },
 		{ "id": "S103", "issue": 158, "date": "2026-12-24", "title": "Mods with pictures: the program does not judge them", "decision": "The program does not refuse a mod because of its pictures or sounds, whatever they were made from. What people install or put up elsewhere is their own matter. The project itself hosts no mods of others.", "effect": "No comparison with the pictures of the game and no recipes are built. Safety checks of the files stay, and what the project gives away itself still contains nothing of the original game." },
 		{ "id": "S102", "issue": 158, "date": "2026-12-24", "title": "Nexus Mods and Vortex: we make the files, the owner puts them up", "decision": "The project makes the small extension for the mod manager Vortex and a first example mod. The owner puts both up at Nexus Mods when the first good mods exist.", "effect": "Players of common mod managers get mods with a click. Nothing has to be done before there are mods worth showing; both are marked as made with the help of AI." },
