@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 72> kRegistry{{
+constexpr std::array<RuleOptionDef, 73> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -148,6 +148,15 @@ constexpr std::array<RuleOptionDef, 72> kRegistry{{
      "innerhalb, andere mitten darin nicht. Fix: Ein Stern liegt im Nebel, wenn um ihn herum mindestens die Hälfte der "
      "Karte Wolke ist, und Schiffe werden dort gebremst, wo die Wolke ist. Davon hängt ab, wo Schilde ausfallen. Die "
      "Sterne erhalten ihre Angabe in neuen Spielen."},
+    {"fix.galaxy.neighbour_promise", F, false, true, "A planet to settle near every home",
+     "Ein besiedelbarer Planet nahe jeder Heimat",
+     "1.31: every home world is meant to have a star with a planet nearby, but later steps can put a guard there or "
+     "move the star away. Fix: at least one such star is without a guard and can be reached directly. Galaxies in "
+     "which "
+     "that is so already do not change. Counts for new games.",
+     "1.31: Jede Heimatwelt soll in der Nähe einen Stern mit einem Planeten haben, aber spätere Schritte können dort "
+     "einen Wächter hinstellen oder den Stern wegrücken. Fix: Mindestens ein solcher Stern ist unbewacht und direkt "
+     "erreichbar. Galaxien, in denen das schon so ist, ändern sich nicht. Gilt für neue Spiele."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders' tables in the save",
      "Tabellen der Invasoren im Spielstand",
      "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "

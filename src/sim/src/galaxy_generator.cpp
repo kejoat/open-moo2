@@ -57,6 +57,7 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.fix_advanced_start_lists = on("fix.newgame.advanced_start_lists");
     o.fix_lone_wormhole = on("fix.galaxy.lone_wormhole");
     o.fix_nebula_mark = on("fix.galaxy.nebula_mark");
+    o.fix_neighbour_promise = on("fix.galaxy.neighbour_promise");
     return o;
 }
 
@@ -465,6 +466,9 @@ public:
                                static_cast<int>(cfg_.players), rng_.calls());
         }
         limit_planets(dims_.planet_limit);
+        if (cfg_.options.fix_neighbour_promise) {
+            keep_neighbour_promises();
+        }
         // Black holes count as visited.
         for (int s = 0; s < star_total_; ++s) {
             if (cls(s) == BLACK_HOLE) {
@@ -1856,6 +1860,181 @@ private:
         }
     }
 
+    // ---- fix.galaxy.neighbour_promise
+    // --------------------------------------------------------------------------------
+    bool is_home_star(int s) const { return std::find(home_list_.begin(), home_list_.end(), s) != home_list_.end(); }
+    // Orion and stars marked for a monster: nobody can settle there at first.
+    bool guarded(int s) const {
+        const int special = sget(s, S_SPECIAL);
+        return special == SPECIAL_ORION || special == SPECIAL_MONSTER;
+    }
+
+    // Stars near the home with a planet that can be settled at once, not counting star `without`.
+    int open_neighbours(int home, int without) const {
+        int n = 0;
+        for (int b = 0; b < star_total_; ++b) {
+            if (b != home && b != without && parsecs(home, b) <= R.home_near_planet_parsecs && has_planet(b) &&
+                !guarded(b) && !is_home_star(b) && !blocked(home, b)) {
+                ++n;
+            }
+        }
+        return n;
+    }
+
+    // Some home would lose its last open neighbour with this star.
+    bool last_neighbour(int s) const {
+        return std::ranges::any_of(home_list_, [&](int home) {
+            return parsecs(home, s) <= R.home_near_planet_parsecs && open_neighbours(home, -1) > 0 &&
+                   open_neighbours(home, s) == 0;
+        });
+    }
+
+    // After the homes and the guarded star are placed: every home without an open neighbour gets one. Galaxies in which
+    // the promise holds are not touched and draw nothing here.
+    void keep_neighbour_promises() {
+        block_lanes(R.lane_block_radius);
+        for (const int home : home_list_) {
+            if (open_neighbours(home, -1) > 0) {
+                continue;
+            }
+            const bool kept = settle_near_star(home) || bring_star(home);
+            if (kept && cfg_.options.rich_neighbour_planet) {
+                strengthen_neighbour(home, R.home_near_planet_parsecs);
+            }
+            OPENMOO2_LOG_DEBUG("sim", "galaxy: home star {} had no planet nearby to settle, repaired: {}", home, kept);
+        }
+    }
+
+    // One more planet still fits into the table and under the limit of the colony table.
+    bool room_for_planet() const { return bodies_used_ + 2 < planet_slots_ && bodies_used_ + 2 < dims_.planet_limit; }
+
+    // A planet at star s: in an orbit without a body, else one of its other bodies becomes a planet.
+    bool give_planet(int s) {
+        const bool free = std::ranges::any_of(std::array{0, 1, 2, 3, 4}, [&](int o) { return orbit(s, o) == -1; });
+        if (free && room_for_planet()) {
+            const int o = free_orbit(s);
+            set_orbit(s, o, bodies_used_);
+            pset(bodies_used_, P_KIND, KIND_PLANET);
+            pset(bodies_used_, P_ORBIT, o);
+            fill_planet(s, bodies_used_);
+            ++bodies_used_;
+            return true;
+        }
+        for (int o = 0; o < 5; ++o) {
+            if (orbit(s, o) != -1) {
+                pset(orbit(s, o), P_KIND, KIND_PLANET);
+                fill_planet(s, orbit(s, o));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The nearest open star in reach that only lacks a planet gets one.
+    bool settle_near_star(int home) {
+        int best = -1;
+        for (int b = 0; b < star_total_; ++b) {
+            if (b == home || is_home_star(b) || guarded(b) || cls(b) == BLACK_HOLE || blocked(home, b) ||
+                parsecs(home, b) > R.home_near_planet_parsecs) {
+                continue;
+            }
+            if (best < 0 || dist2(home, b) < dist2(home, best)) {
+                best = b;
+            }
+        }
+        return best >= 0 && give_planet(best);
+    }
+
+    // Else the nearest star that nobody needs where it is moves next to the home, as the original's own step does.
+    bool bring_star(int home) {
+        std::vector<std::pair<std::int64_t, int>> stars;
+        for (int b = 0; b < star_total_; ++b) {
+            if (b != home && !is_home_star(b) && !guarded(b) && cls(b) != BLACK_HOLE && !is_food_world(b) &&
+                !last_neighbour(b)) {
+                stars.emplace_back(dist2(home, b), b);
+            }
+        }
+        std::ranges::sort(stars);
+        for (const auto& [d, b] : stars) {
+            const int old_x = x(b);
+            const int old_y = y(b);
+            if (!find_place(b, home)) {
+                continue;
+            }
+            block_lanes(R.lane_block_radius);
+            if (has_planet(b) || give_planet(b)) {
+                OPENMOO2_LOG_TRACE("sim", "galaxy: star {} moves from ({}, {}) next to home star {}", b, old_x, old_y,
+                                   home);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The free place in reach of the home that is nearest to star s: not over another star, on the map and with no
+    // black hole in between. Moves the star there.
+    bool find_place(int s, int home) {
+        constexpr std::array<Pair, 16> kAround{{{16, 0},
+                                                {15, 6},
+                                                {11, 11},
+                                                {6, 15},
+                                                {0, 16},
+                                                {-6, 15},
+                                                {-11, 11},
+                                                {-15, 6},
+                                                {-16, 0},
+                                                {-15, -6},
+                                                {-11, -11},
+                                                {-6, -15},
+                                                {0, -16},
+                                                {6, -15},
+                                                {11, -11},
+                                                {15, -6}}};
+        const int reach = R.home_near_planet_parsecs * 30 - 6;
+        std::int64_t best = -1;
+        Pair place{};
+        for (const int radius : {reach, reach * 3 / 4, reach / 2}) {
+            for (const auto& [ax, ay] : kAround) {
+                const int nx = x(home) + ax * radius / 16;
+                const int ny = y(home) + ay * radius / 16;
+                if (px(nx) < 24 || px(ny) < 22 || px(nx) > px(ext_x_) - 18 || px(ny) > px(ext_y_) - 26 ||
+                    parsecs_xy(nx, ny, x(home), y(home)) > R.home_near_planet_parsecs || !place_open(s, home, nx, ny)) {
+                    continue;
+                }
+                const std::int64_t d = static_cast<std::int64_t>(nx - x(s)) * (nx - x(s)) +
+                                       static_cast<std::int64_t>(ny - y(s)) * (ny - y(s));
+                if (best < 0 || d < best) {
+                    best = d;
+                    place = {nx, ny};
+                }
+            }
+        }
+        if (best < 0) {
+            return false;
+        }
+        sws(s, S_X, place.first);
+        sws(s, S_Y, place.second);
+        return true;
+    }
+
+    // No other star too close on the map (the original's own smallest distance) and no black hole on the way.
+    bool place_open(int s, int home, int nx, int ny) const {
+        for (int t = 0; t < star_total_; ++t) {
+            if (t == s) {
+                continue;
+            }
+            const std::int64_t dx = px(nx) - px(x(t));
+            const std::int64_t dy = px(ny) - px(y(t));
+            if (dx * dx + dy * dy <= 800) {
+                return false;
+            }
+            if (cls(t) == BLACK_HOLE && lane_near(x(t), y(t), R.lane_block_radius, nx, ny, x(home), y(home))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // Option rich_neighbour_planet: the nearest non-home star with a planet within max_pc parsecs of the home gets its
     // first planet made at least large and mineral rich (no random draws).
     void strengthen_neighbour(int home, int max_pc) {
@@ -2690,6 +2869,9 @@ private:
                         ok = false;
                         break;
                     }
+                }
+                if (ok && cfg_.options.fix_neighbour_promise && last_neighbour(s)) {
+                    ok = false;  // the only planet near a home that can be settled stays open
                 }
                 if (ok) {
                     chosen = s;

@@ -93,13 +93,17 @@ struct GalaxyOptions {
     bool fix_lone_wormhole = false;
     // fix.galaxy.nebula_mark: a star lies in a nebula when at least half of the space around it is cloud on the map.
     bool fix_nebula_mark = false;
+    // fix.galaxy.neighbour_promise: the planet promised near each home can be settled at once: it is not guarded, no
+    // black hole lies in between, and no later step takes it away.
+    bool fix_neighbour_promise = false;
 
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
                rich_neighbour_planet || richer_home_systems || star_cluster || star_step != 0 || wide || planets != 0 ||
                planet_size != 0 || minerals != 0 || climate != 0 || specials != 0 || home_distance != 0 ||
                more_space_monsters || five_planet_homes || home_planet_minimum || distinct_nebula_kinds ||
-               fix_generator_quirks || fix_advanced_start_lists || fix_lone_wormhole || fix_nebula_mark;
+               fix_generator_quirks || fix_advanced_start_lists || fix_lone_wormhole || fix_nebula_mark ||
+               fix_neighbour_promise;
     }
 };
 

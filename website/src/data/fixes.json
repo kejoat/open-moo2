@@ -4821,6 +4821,61 @@
 			]
 		},
 		{
+			"id": "fix.galaxy.neighbour_promise",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "A planet to settle near every home",
+				"de": "Ein besiedelbarer Planet nahe jeder Heimat"
+			},
+			"sees": {
+				"en": "The only star near your home world with a planet has a guard, or there is none at all.",
+				"de": "Der einzige Stern mit einem Planeten nahe deiner Heimatwelt hat einen Wächter, oder es gibt gar keinen."
+			},
+			"when": {
+				"en": "Rarely, when a new galaxy is made: later steps put a guard there or move stars after the check.",
+				"de": "Selten, beim Erzeugen einer neuen Galaxie: Spätere Schritte stellen einen Wächter hin oder verschieben nach der Prüfung Sterne."
+			},
+			"right": {
+				"en": "The program makes sure of such a star for every home, so it should still be there when the galaxy is ready.",
+				"de": "Das Programm sorgt für jede Heimat für einen solchen Stern, also sollte es ihn auch in der fertigen Galaxie geben."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The check is made again at the end: a star nearby gets a planet, or one moves closer, and no guard is put at the only one. Galaxies in which all is well do not change.",
+				"de": "Die Prüfung wird am Ende wiederholt: Ein naher Stern erhält einen Planeten, oder einer rückt näher, und an den einzigen kommt kein Wächter. Galaxien, in denen alles stimmt, ändern sich nicht."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md"
+			},
+			"issue": 882,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 654
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 882
+				}
+			]
+		},
+		{
 			"id": "none.combat.long_raid_report",
 			"state": "kept",
 			"group": "combat",
