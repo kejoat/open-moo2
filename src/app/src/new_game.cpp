@@ -656,7 +656,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     const auto research = std::make_unique<sim::ResearchRules>(session.rules->research);
     sim::apply_rule_fixes(*research, session.new_game_rule_options);
     state->research = research.get();
-    auto built = save::build_new_game_save(*state, "new game");
+    std::uint32_t setup_end = 0;
+    auto built = save::build_new_game_save(*state, "new game", &setup_end);
     if (!built) {
         return Unexpected<std::string>{built.error().message};
     }
@@ -699,6 +700,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
             return Unexpected<std::string>{err};
         }
         OPENMOO2_LOG_INFO("app", "new game written to {}", log::path_str(session.save_to));
+    }
+    // The original writes its automatic save at once, also with automatic saves switched off (docs/re/new-game-state.md
+    // "Autosave of a new game"). In the Remake slot 10 stays the game of before until the first turn.
+    if (session.game_mode == save::SidecarMode::classic &&
+        !(session.auto_save_dir.empty() && session.save_dir.empty())) {
+        if (const std::string err = write_new_game_save(session, setup_end); !err.empty()) {
+            OPENMOO2_LOG_WARN("app", "the automatic save of the new game was not written: {}", err);
+        }
     }
     if (humans.size() > 1) {
         return open_next_player(session, session.save_name);

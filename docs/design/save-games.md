@@ -27,7 +27,7 @@ the data was imported from.
 | File | Written by |
 |---|---|
 | `SAVE1` .. `SAVE9` | the player, in the GAME menu |
-| `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game |
+| `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in Classic also at once when a new game is made, without a name, as the original does (#990) |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn` |
 | `CLOSED` | closing the window, only when `SAVE10` cannot be written ("Closing the window" below) |
@@ -45,12 +45,16 @@ Before the program writes over a file of the table above that belongs to **anoth
 backup per file; the next save of another game replaces it, saves of the running game leave it alone. No list of the game shows it. Classic and
 Remake do the same.
 
+In Classic slot 10 is written as soon as a new game is made, as in the original (#990). Such a first save (no name, first date) has not been played, so it
+never replaces a backup: after several new games in a row the backup is still the game that was played. When the game in slot 10 cannot be kept, the new
+game leaves the slot alone.
+
 **To get it back:** close the game, open the folder of the saves, move the present `SAVE10...` files elsewhere if you want to keep them, and remove
 `.backup` from the end of the names.
 
 Which game a save belongs to is told by what stays the same from the first turn to the last: the places of the stars, and the rulers' and races'
 names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails,
-the log says so and the save goes on.
+the log says so and the save goes on (but for the first save of a new game, see above).
 
 A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
 the whole check. A file replaced in the few milliseconds between that look and the write is written over without a backup.
