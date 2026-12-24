@@ -228,3 +228,48 @@ TEST_CASE("star limits: an offer and the messages name a star above 127", "[sim]
     REQUIRE(shown.parts[0].values.size() == 2);
     CHECK(shown.parts[0].values[1].name == "Far");
 }
+
+TEST_CASE("star limits: the message of a building sold for want of money names a planet above 255 (#715)",
+          "[sim][turn][large]") {
+    constexpr int kTreasury = 0x32, kNet = 0xB2, kBuildings = 0x136, kSold = 22, kEconomyStep = 31;
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    TurnState t;
+    enlarge(t);
+    t.num_stars = kStars;
+    t.num_planets = t.planets.count();
+    t.stardate = 35010;
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        t.leaders.w8(l, 0x3A, 0xFF);
+        t.leaders.w16(l, 0x35, 0xFFFF);
+    }
+    t.players.w8(0, 0x28, 100);
+    t.players.w16(0, 0x29, 0xFFFF);
+    t.players.w16(1, 0x29, 0xFFFF);
+    colony_at(t, 0, 0, kFarPlanet, kFarStar, 1);
+    colony_at(t, 1, 0, kFarPlanet & 0xFF, 40, 1);  // the planet a byte would name
+    t.colonies.w8(0, kBuildings + kSold, 1);
+    t.players.w32(0, kTreasury, -20);
+    t.players.w16(0, kNet, -5);
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        if (s != kEconomyStep) {
+            hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+        }
+    }
+    REQUIRE(run_turn(t, *rules, hooks).ok);
+    CHECK(t.colonies.u8(0, kBuildings + kSold) == 0);
+    int sold = 0;
+    for (const auto& e : t.effects) {
+        const auto sent = message_of(e);
+        if (sent && sent->second.kind == static_cast<int>(MessageKind::colony) && sent->second.u8(3) == 0) {
+            ++sold;
+            CHECK(sent->second.i16(4) == kSold);
+            CHECK(summary_message(t, 0, message_bytes(sent->second), false).colony == 0);
+        }
+    }
+    CHECK(sold == 1);
+}

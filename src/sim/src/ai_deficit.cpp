@@ -282,7 +282,7 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} sells building {} of colony {} for {}", p, pick_id, pick_c,
                                refund);
             colony_calculation(pick_c);
-            message(0, col.u8(pick_c, 2), pick_id, refund);
+            message(0, col.i16(pick_c, 2), pick_id, refund);
         }
     };
     // The passes follow: warships above the command limit first.
