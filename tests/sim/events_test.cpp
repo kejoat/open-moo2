@@ -239,3 +239,40 @@ TEST_CASE("events: a changed rule value is noticed by the cases (negative contro
     CHECK(changed([](EventRules& r) { r.pirate_min += 30000; }) > 0);
     CHECK(changed([](EventRules& r) { r.rich_gain += 1; }) > 0);
 }
+
+TEST_CASE("events: a new monster belongs to the monsters, also with 13 empires", "[events]") {
+    const EventRules rules = classic_event_rules();
+    constexpr int kFirstMonsterSlot = 19, kNew = 1, kStar = 1;
+    for (const EmpireLayout& lay : {kLayout8, kLayout13}) {
+        for (int kind = 0; kind < kMonsterKinds; ++kind) {
+            INFO(lay.slots << " empires, monster " << kind);
+            EventWorld w;
+            if (lay.slots > kLayout8.slots) {
+                w.players = RecordTable(wide::kPlayer, wide::kSlots);
+            }
+            w.num_players = lay.slots;
+            w.num_stars = 2;
+            w.stardate = 35200;
+            w.events.w8(kFirstMonsterSlot + kind, 1, kNew);
+            w.events.w16(kFirstMonsterSlot + kind, 3, kStar);
+            Events(w, rules).turn_effects();
+            REQUIRE(w.effects.size() == 1);
+            CHECK(w.effects[0].kind == EventEffectKind::spawn_monster);
+            CHECK(w.effects[0].v[0] == lay.code(SpecialOwner::monster_1) + kind);
+        }
+    }
+}
+
+TEST_CASE("events: a star mark of no empire in a damaged save does not count as an empire", "[events]") {
+    const EventRules rules = classic_event_rules();
+    EventWorld w;
+    w.players = RecordTable(wide::kPlayer, wide::kSlots);
+    w.stars = RecordTable(wide::kStar, 4);
+    w.num_players = wide::kSlots;
+    w.num_stars = 4;
+    w.num_colonies = 1;
+    w.stars.w8(0, wide::mask_offset(wide::kStar, 0x38), 0x80);  // bit 15
+    w.planets.w16(0, 0, 0);
+    Events(w, rules).domination_tally();
+    CHECK(w.events.u8(30, 1) != 6);
+}
