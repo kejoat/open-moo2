@@ -206,7 +206,8 @@ struct PostsPlaces {
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
 // `wide_background`: the picture of the shown page in the layout's width; null = the original's. `labels`: the names
-// on the star map. `gifts`: the panels and the card name what a leader on offer brings along (#704).
+// on the star map. `gifts`: a sign on the portrait of a leader on offer who brings a technology
+// (#1009), and the card names what he brings along (#704).
 void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersState& state,
                   const LeadersLayout& given = {}, const render::Framebuffer8* wide_background = nullptr,
                   Language language = Language::english, std::span<const LeadersMapLabel> labels = {},
@@ -223,6 +224,8 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
 
 // The skill lines of a panel or of the hire popup: icon, name and value, 17 pixels apart, the first text line at `at`.
 inline constexpr std::int32_t kLeaderSkillPitch = 17;
+// The sign for a new technology in the portrait field of a panel: its left edge and its lower one.
+inline constexpr render::Point kGiftSignAt{8, 89};
 inline constexpr std::array<std::uint8_t, formats::kFontColourSlots> kLeaderTextNormal{0x3D, 0x44, 0x43, 0x44,
                                                                                        0x44, 0x44, 0x44, 0x44};
 void draw_leader_skill_lines(Surface& surface, const render::FontSet& fonts, const LeadersTexts& texts,
@@ -266,6 +269,8 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "leaders"; }
     [[nodiscard]] ScreenHelp help() const override;
+    // The tooltip of a leader on offer at his portrait: the technologies he brings along (UTF-8; #1009). Remake only.
+    [[nodiscard]] std::string tooltip(render::Point at) const;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLeadersLargest; }
     [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }

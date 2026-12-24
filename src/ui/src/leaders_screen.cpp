@@ -198,7 +198,7 @@ std::string format_h(const LeadersTexts& texts, std::size_t number, std::int32_t
 // One panel (docs/re/leaders-screen.md "Panels"): `s` is the panel number, `kind` 0 ship officers, 1 colony leaders.
 void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderRow& row, std::size_t s,
                      std::size_t kind, bool hover, std::string_view unit, const LeadersLayout& layout,
-                     const GiftWords& gifts) {
+                     const std::string& sign) {
     const render::FontSet& fonts = *art.fonts;
     const std::int32_t growth = layout.rows_growth;
     const std::int32_t top = layout.leader_field(s).y;
@@ -282,15 +282,18 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
         line_at(ty + h + 1, 0x81);
     }
 
-    // The skill lines: icon, name and value, 17 pixels apart; closer only where the line of a gift needs the room.
-    const std::int32_t skills_top = y + 16;
-    const std::int32_t room = layout.leader_field(s).h - (skills_top - top) - 2;
-    const GiftPlaces places =
-        place_gifts(fonts, gifts, row_width - 6, room, static_cast<std::int32_t>(row.skills.size()));
-    draw_leader_skill_lines(surface, fonts, art.texts, art.rules, art.skill_icons, row.skills, {kLeft, skills_top},
-                            row_width, later, false, places.skill_pitch);
-    draw_gifts(surface, fonts, places,
-               {kLeft + 3, skills_top + places.skill_pitch * static_cast<std::int32_t>(row.skills.size())}, later);
+    // The Remake's sign for a technology that is new to the empire (#1009): in the lower left corner of the portrait,
+    // where the shoulder is, with a black rim, so that it does not live by its colour.
+    if (!sign.empty()) {
+        const std::size_t font = access_look().large_boxes ? 3 : 2;
+        const render::Rect portrait = layout.portrait_field(s);
+        print(surface, fonts, make_style(font, kHover, 1, 5), portrait.x + kGiftSignAt.x,
+              portrait.y + kGiftSignAt.y - face_height(fonts, font), sign);
+    }
+
+    // The skill lines: icon, name and value, 17 pixels apart.
+    draw_leader_skill_lines(surface, fonts, art.texts, art.rules, art.skill_icons, row.skills, {kLeft, y + 16},
+                            row_width, later);
 }
 
 // A 12 x 12 frame around a star of the small map.
@@ -684,7 +687,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             const bool lit = static_cast<std::int32_t>(s) == state.hover ||
                              static_cast<std::int32_t>(rows[s].record) == state.selected;
             draw_panel_text(surface, art, rows[s], s, page, lit, art.texts.money_unit, layout,
-                            gifts ? gift_words(art.texts, rows[s].gifts, language) : GiftWords{});
+                            gifts ? gift_sign(gift_words(art.texts, rows[s].gifts, language)) : std::string{});
         }
     }
 
@@ -798,6 +801,20 @@ ScreenHelp LeadersScreen::help() const {
         ships = all - std::min(all, static_cast<std::size_t>(state_.first_row * layout_.columns));
     }
     return layout_.help(state_.page == 0, skills, ships);
+}
+
+// What the leader on offer under the pointer brings along, asked for at his portrait.
+std::string LeadersScreen::tooltip(render::Point at) const {
+    if (!extras_.gifts || !art_ || state_.popup_open) {
+        return {};
+    }
+    const auto& rows = view_.rows[page()];
+    for (std::size_t s = 0; s < rows.size(); ++s) {
+        if (layout_.portrait_field(s).contains(at)) {
+            return gift_tooltip(gift_words(art_->texts, rows[s].gifts, extras_.language), extras_.german_data);
+        }
+    }
+    return {};
 }
 
 // A larger canvas stretches the background per page.

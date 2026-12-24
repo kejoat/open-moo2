@@ -39,6 +39,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -235,6 +236,9 @@ std::string Comforts::tooltip(render::Point at) {
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
         return ui::colony_tooltip(at, colony->view(), session_.language, unit_language(session_), colony->places());
+    }
+    if (const auto* leaders = dynamic_cast<const ui::LeadersScreen*>(top)) {
+        return leaders->tooltip(at);
     }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, unit_language(session_),

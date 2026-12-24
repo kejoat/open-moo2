@@ -64,7 +64,7 @@ struct ComfortFeatures {
     // The leaders screen on a wide window (#469).
     bool leader_names = true;  // names of the own colonies and their leaders on its star map
     bool leader_card = true;   // everything about one leader, where the window is very wide
-    bool leader_gifts = true;  // the technologies a leader on offer brings along, on the leaders screen (#704)
+    bool leader_gifts = true;  // the technologies a leader on offer brings along, on the leaders screen (#704, #1009)
     // Figures the original leaves out (S87); on by default.
     bool tax_rate = true;         // the galaxy map shows the tax rate beside the money (#701)
     bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
@@ -292,8 +292,11 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
      "Leaders screen, very wide window: one leader in full, with what every skill does. Also its key K.",
      "Anführerschirm, sehr breites Fenster: ein Anführer mit der Wirkung aller Fähigkeiten. Auch Taste K."},
     {"leaders_gifts", &ComfortFeatures::leader_gifts, "Technology a leader brings", "Mitgebrachte Technologie",
-     "Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
-     "Anführerschirm und Anheuern: welche Technologien ein Anführer mitbringt und welche du schon kennst."},
+     "Leaders on offer: \"+ Tech\" on the portrait for a technology that is new to you; rest the pointer there, or "
+     "open "
+     "the hire box, for the names.",
+     "Anführer zum Anheuern: \"+ Tech\" auf dem Bild für eine Technologie, die dir neu ist; die Namen stehen in der "
+     "Kurzhilfe dort und im Fenster zum Anheuern."},
     {"map_tax_rate", &ComfortFeatures::tax_rate, "Tax rate", "Steuersatz",
      "Galaxy map: the tax rate stands beside the money of your empire.",
      "Sternenkarte: Der Steuersatz steht beim Geld deines Reichs."},

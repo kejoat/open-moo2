@@ -42,12 +42,31 @@ TEST_CASE("leader gifts: known technologies are marked, what has no name is left
     const ui::GiftWords german = ui::gift_words(texts, gifts, Language::german);
     CHECK(german.label == "Bringt");
     CHECK(german.words[1].text == "Beta (bekannt)");
+    // The new ones stand first, whatever the order of the leader's record.
+    const ui::GiftWords mixed =
+        ui::gift_words(texts, {.techs = {{.tech = 7, .known = true}, {.tech = 6}}}, Language::english);
+    CHECK(mixed.words == english.words);
+    CHECK(ui::gift_tooltip(mixed, false) == "Brings Alpha, Beta (known)");
+    CHECK(ui::gift_tooltip({}, false).empty());
     for (const ui::GiftWords& nothing :
          {ui::gift_words(texts, {}, Language::english), ui::gift_words({}, gifts, Language::english),
           ui::gift_words(texts, {.government = std::uint8_t{3}}, Language::english)}) {
         CHECK(nothing.words.empty());
         CHECK(nothing.label.empty());
     }
+}
+
+TEST_CASE("leader gifts: the sign counts what is new to the empire only", "[ui][leaders]") {
+    const ui::LeadersTexts texts = own_texts();
+    const auto sign = [&](std::vector<sim::LeaderGift> techs) {
+        return ui::gift_sign(ui::gift_words(texts, {.techs = std::move(techs)}, Language::german));
+    };
+    CHECK(sign({}).empty());
+    CHECK(sign({{.tech = 6, .known = true}}).empty());  // nothing to gain, no sign
+    CHECK(sign({{.tech = 8}}).empty());                 // without a name
+    CHECK(sign({{.tech = 6}}) == "+ Tech");
+    CHECK(sign({{.tech = 6}, {.tech = 7, .known = true}}) == "+ Tech");
+    CHECK(sign({{.tech = 6}, {.tech = 7}}) == "+ 2 Tech");
 }
 
 TEST_CASE("leader gifts: the setting is on in the Remake and off in Classic", "[ui][leaders][classic]") {
@@ -59,7 +78,7 @@ TEST_CASE("leader gifts: the setting is on in the Remake and off in Classic", "[
     CHECK_FALSE(ui::LeadersExtras{}.gifts);
 }
 
-TEST_CASE("leader gifts: every name fits below the skills of a panel (needs MOO2_LBX_DIR)", "[ui][leaders][data]") {
+TEST_CASE("leader gifts: every name fits into the hire box (needs MOO2_LBX_DIR)", "[ui][leaders][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
@@ -112,7 +131,7 @@ TEST_CASE("leader gifts: every name fits below the skills of a panel (needs MOO2
     CHECK(ui::place_gifts(**fonts, {}, width, room, 5).skill_pitch == ui::kLeaderSkillPitch);
 }
 
-TEST_CASE("leader gifts: off is the screen as before, on changes the panel of the offer only (needs MOO2_LBX_DIR)",
+TEST_CASE("leader gifts: off is the screen as before, on changes the portrait of the offer only (needs MOO2_LBX_DIR)",
           "[ui][leaders][data][classic]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
@@ -142,15 +161,24 @@ TEST_CASE("leader gifts: off is the screen as before, on changes the panel of th
     };
     const std::vector<std::uint8_t> before = drawn(false);
     CHECK(drawn(true) == before);  // nobody brings anything
+    view.rows[1][1].gifts.techs = {{.tech = 7, .known = true}};
+    CHECK(drawn(true) == before);  // nothing new
     view.rows[1][1].gifts.techs = {{.tech = 6}, {.tech = 7, .known = true}};
     CHECK(drawn(false) == before);
     const std::vector<std::uint8_t> after = drawn(true);
     CHECK(after != before);
-    const render::Rect panel = ui::LeadersLayout{}.leader_field(1);
+    const render::Rect panel = ui::LeadersLayout{}.portrait_field(1);
     bool outside = false;
     for (std::int32_t i = 0; i < 640 * 480; ++i) {
         const auto k = static_cast<std::size_t>(i);
         outside = outside || (after[k] != before[k] && !panel.contains({i % 640, i / 640}));
     }
     CHECK_FALSE(outside);
+    // The longest sign stays on the picture, also with larger letters.
+    for (const std::size_t font : {2U, 3U}) {
+        render::TextStyle style;
+        style.font = font;
+        style.hspace = 1;
+        CHECK(ui::kGiftSignAt.x + render::text_width(**fonts, style, "+ 3 Tech") < 80);
+    }
 }
