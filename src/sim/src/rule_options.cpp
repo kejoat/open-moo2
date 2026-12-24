@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 116> kRegistry{{
+constexpr std::array<RuleOptionDef, 117> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -145,6 +145,12 @@ constexpr std::array<RuleOptionDef, 116> kRegistry{{
      "ein solches Schiff still und zählt als Orbitalbasis: Es steht neben dem Planeten und dreht sich auf der Stelle, "
      "und geht es verloren oder greift es an, kann die Kolonie ihre Orbitalbasis verlieren. Fix: Es ist ein Schiff und "
      "bewegt sich mit dem Bonus seiner Rasse. Ändert solche Kämpfe."},
+    {"fix.combat.hidden_ship_untouchable", F, false, true, "Fully hidden ships are out of reach",
+     "Ganz verborgene Schiffe sind unerreichbar",
+     "1.31: a fully hidden ship cannot be shot at, but a player can board it, and area weapons and explosions "
+     "hurt it. Fix: neither is possible. Changes battles.",
+     "1.31: Auf ein ganz verborgenes Schiff kann niemand schießen, aber ein Spieler kann es entern, und "
+     "Flächenwaffen und Explosionen treffen es. Fix: Beides ist nicht möglich. Ändert Kämpfe."},
     {"fix.combat.immobile_ship_end", F, true, true, "Battle end with a ship that cannot move",
      "Kampfende mit einem Schiff ohne Geschwindigkeit",
      "1.31: at the end of a battle the drive of every ship is repaired until it can move; for a ship without combat "

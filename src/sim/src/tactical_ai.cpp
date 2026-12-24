@@ -1094,7 +1094,7 @@ bool TacticalBattle::sphere_safe(int a) const {
     int own = 0;
     int foes = 0;
     for (int i = 1; i < count(); ++i) {
-        if (S.u8(i, sf::removed) != 0 || i == a || c_.in_stasis(i)) {
+        if (S.u8(i, sf::removed) != 0 || i == a || c_.in_stasis(i) || out_of_reach(i)) {
             continue;
         }
         const int r = s16(range_to_ship(a, i));

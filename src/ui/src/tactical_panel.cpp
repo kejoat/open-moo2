@@ -364,6 +364,20 @@ std::string TacticalTexts::name(std::size_t index) const {
     return names && index < names->size() ? (*names)[index] : std::string{};
 }
 
+// The remake's own words for a reason only its bug fixes know, empty for all others.
+std::string_view own_refusal_text(sim::TacticalRefusal refusal, Language language) noexcept {
+    const bool german = language == Language::german;
+    if (refusal == sim::TacticalRefusal::board_hidden) {
+        return german ? "Dieses Schiff ist unsichtbar. Es kann nicht geentert werden."
+                      : "This ship is out of sight. It cannot be boarded.";
+    }
+    if (refusal == sim::TacticalRefusal::board_frozen) {
+        return german ? "Dieses Schiff ist eingefroren. Es kann nicht geentert werden."
+                      : "This ship is frozen. It cannot be boarded.";
+    }
+    return {};
+}
+
 // The message shown for a refused order, -1 for none.
 int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept {
     using R = sim::TacticalRefusal;

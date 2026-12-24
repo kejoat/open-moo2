@@ -1212,6 +1212,14 @@ Transition TacticalScreen::notice(int message) {
 
 // The reasons against a boarding stand in the red-lit warning box (0x45a53, 0x45b99, 0x45bd1), all others in a notice.
 Transition TacticalScreen::refused(sim::TacticalRefusal refusal, bool also_hard) {
+    if (const std::string_view own = own_refusal_text(refusal, run_->language); !own.empty()) {
+        if (!run_->panel) {
+            return Transition::stay();
+        }
+        OPENMOO2_LOG_DEBUG("ui", "battle screen: own notice shown: {}", own);
+        return Transition::push(
+            std::make_unique<NoticeBoxScreen>(run_->panel->notice, run_->panel->fonts, std::string{own}));
+    }
     const int message = tactical_refusal_message(refusal);
     if (message >= tm::board_monster && message <= tm::board_hard_shield && run_->panel && art_ && art_->warning) {
         const TacticalPanelArt& art = *run_->panel;

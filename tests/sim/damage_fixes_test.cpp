@@ -278,6 +278,24 @@ TEST_CASE("damage repairs: a repaired hiding device hides the ship again (#752, 
     CHECK(a.ships().u8(kFoe, sf::cloak_state) == 2);  // as after a shot
 }
 
+TEST_CASE("damage repairs: nobody boards or blasts a fully hidden ship (#753)", "[tactical]") {
+    both("fix.combat.hidden_ship_untouchable", [](const std::string& id, bool repaired) {
+        Arena a(id);
+        a.device(kFoe, 23);
+        a.ships().w8(kFoe, sf::cloak_state, 4);
+        a.ships().w8(kFoe, sf::cloak_state + 1, 10);
+        a.put(kFoe, 34, 30);
+        a.ships().w16(kFoe, sf::structure_max, 30000);
+        Access::blast(a.battle(), kMe, 0, 20);
+        CHECK((a.ships().i16(kFoe, sf::structure_damage) == 0) == repaired);
+
+        a.speed(kFoe, 0);
+        a.my_turn();
+        REQUIRE(give_order(a.battle(), {Order::board_mode}) == Refusal::none);
+        CHECK(a.battle().order_check({Order::capture, kFoe, 5}) == (repaired ? Refusal::board_hidden : Refusal::none));
+    });
+}
+
 TEST_CASE("damage repairs: a device that was broken before the battle stays so (#749)", "[tactical]") {
     both("fix.combat.repaired_parts_work", [](const std::string& id, bool repaired) {
         Arena a(id);

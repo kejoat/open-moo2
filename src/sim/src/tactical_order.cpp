@@ -175,6 +175,9 @@ TacticalRefusal TacticalBattle::check_board(const TacticalOrder& order) const {
     if (rng > reach) {
         return TacticalRefusal::board_range;
     }
+    if (const TacticalRefusal out = check_board_out_of_battle(t); out != TacticalRefusal::none) {
+        return out;
+    }
     if (reach != kTransporterReach && c_.speed_now(t) > 0) {
         return TacticalRefusal::board_moving;
     }

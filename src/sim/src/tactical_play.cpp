@@ -713,7 +713,7 @@ void TacticalBattle::sphere_fx(int a, int x, int y, int kind, int shots) {
     std::vector<Hit> hits;
     // The ships inside the radius, with their ring (stage) for the shaking.
     for (int i = 1; i < count(); ++i) {
-        if (S.u8(i, sf::removed) == 0 && !c_.in_stasis(i) && i != a && S.u8(i, sf::removed) != 5) {
+        if (S.u8(i, sf::removed) == 0 && !c_.in_stasis(i) && i != a && S.u8(i, sf::removed) != 5 && !out_of_reach(i)) {
             const auto [ox2, oy2] = center_offsets(i);
             const int px = s16((S.u8(i, sf::grid_x) - s_.view_x) * 20 + ox2);
             const int py = s16((S.u8(i, sf::grid_y) - s_.view_y) * 20 + oy2);
