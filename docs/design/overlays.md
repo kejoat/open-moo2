@@ -76,7 +76,8 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
   Shipped-in food is not counted: the number says what the colony itself makes.
 - **L3** is the third line of the size column, e.g. "4 pc", counted as the trips of the fleets are (rounded up). Outposts
   are no colonies here. It is hidden while a warning box is open.
-- **L5** uses the present research points and the points already collected. A breakthrough is random once the points
+- **L5** uses the present research points and the points already collected, and the cost the turn compares with (a repeatable field is
+  shown one step dearer, #703). The chance of the next turn is a comfort of its own ([`comfort-features.md`](comfort-features.md)). A breakthrough is random once the points
   exceed the cost, so it is an expectation (*about*), not a promise.
 - **M5** uses the text and font of the original's own "eta" of a moving fleet, 4 pixels further left (the icon waits
   at the upper left of the star). Nothing is planned again: the

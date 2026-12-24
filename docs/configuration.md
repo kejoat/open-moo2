@@ -701,6 +701,11 @@ overlay_order_turns = false
 # Values: true or false. Default: true. Example: game_relocation_lines = false
 game_relocation_lines = true
 
+# Galaxy map: the tax rate stands beside the money of your empire.
+# Values: true or false. Default: true. Example: map_tax_rate = false
+# Only in the Remake.
+map_tax_rate = true
+
 # --- Lists and boxes ---
 
 # Colonies list: population, maximum and growth under every name.
@@ -728,6 +733,11 @@ overlay_fleet_figures = false
 # Only in the Remake.
 overlay_research_turns = false
 
+# Research screen: the chance that a project is finished with the next turn, beside its points.
+# Values: true or false. Default: true. Example: research_chance = false
+# Only in the Remake.
+research_chance = true
+
 # --- Messages ---
 
 # M opens the messages of the last turns, newest first; a click goes to the place.
@@ -747,6 +757,11 @@ game_turn_summary = true
 # The turn summary opens for serious messages only.
 # Values: true or false. Default: false. Example: game_serious_reports = true
 game_serious_reports = false
+
+# The turn summary also lists your colonists on their way and the turn they arrive.
+# Values: true or false. Default: true. Example: summary_settlers = false
+# Only in the Remake.
+summary_settlers = true
 
 # Random events as news; false = only a text box.
 # Values: true or false. Default: true. Example: game_event_news = false

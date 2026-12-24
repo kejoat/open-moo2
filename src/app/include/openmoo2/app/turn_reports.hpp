@@ -12,6 +12,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -36,6 +37,11 @@ ui::Transition next_invader_notice(Session& session);
 // The turn summary when it is pending (a stay otherwise): the records of the session's save; a click on a record about
 // one of the viewer's colonies opens its screen.
 ui::Transition next_turn_summary(Session& session);
+
+// The rows about the viewer's colonists on their way (#702) that follow the messages of the turn summary, in its window
+// and on the information screen; none while the comfort `summary_settlers` is off (always in Classic). They never open
+// the window by themselves.
+[[nodiscard]] std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState& state);
 
 // The next pending report as a notice box over the map, or a stay when none is left (the caller arms the map's prompt
 // again so the next one follows when the box closes).

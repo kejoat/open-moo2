@@ -16,6 +16,7 @@ constexpr std::int32_t kLeft = 548;
 constexpr std::int32_t kBoxWidth = 62;
 constexpr std::int32_t kCentre = kLeft + kBoxWidth / 2;
 constexpr std::int32_t kFitWidth = 67;  // a text must be narrower than this
+constexpr std::int32_t kTaxTop = 51;    // our own line, not the original's
 constexpr std::int32_t kMoneyTop = 97;
 constexpr std::int32_t kCommandTop = 181;
 constexpr std::int32_t kFoodTop = 255;
@@ -163,6 +164,7 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     MapValueTexts out;
     out.money_unit = money_unit(language);
     out.research_unit = std::string{research_unit(language)};
+    out.tax = language == 1 ? "Steuer" : "Tax";  // our own word, in the language of the panel's others
     out.thousands = language == 1 ? ' ' : ',';
     struct Wanted {
         std::size_t number;
@@ -239,6 +241,11 @@ render::TextStyle draw_map_values(Surface& surface, const render::FontSet& fonts
     }
     w.centred(treasury_style, kMoneyTop - 1, treasury);
     w.centred(income_style, kMoneyTop + w.height(income_style.font) - 1, income);
+
+    // The Remake's tax rate (#701): small, in the dark strip above the coins, where nothing else stands.
+    if (v.show_tax_rate) {
+        w.centred(w.style({.font = 1, .spacing = 1}, false), kTaxTop, std::format("{} {}%", texts.tax, v.tax_rate));
+    }
 
     const std::int32_t left = static_cast<std::int16_t>(v.command_points - v.command_used);
     const std::string balance = with_sign(left, std::to_string(left));

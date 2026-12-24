@@ -56,7 +56,11 @@ struct ComfortFeatures {
     bool leader_names = true;  // names of the own colonies and their leaders on its star map
     bool leader_card = true;   // everything about one leader, where the window is very wide
     bool leader_gifts = true;  // the technologies a leader on offer brings along, on the leaders screen (#704)
-    int autosave_slots = 1;    // how many files "auto-save every turn" keeps (1 = the last turn only)
+    // Figures the original leaves out (S87); on by default.
+    bool tax_rate = true;         // the galaxy map shows the tax rate beside the money (#701)
+    bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
+    bool research_chance = true;  // the research screen shows the chance of a breakthrough beside the points (#703)
+    int autosave_slots = 1;       // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
     bool run_turns = true;    // Shift + T ends turns one after the other until something wants the player
@@ -107,6 +111,9 @@ struct ComfortFeatures {
                 .leader_names = false,
                 .leader_card = false,
                 .leader_gifts = false,
+                .tax_rate = false,
+                .settlers = false,
+                .research_chance = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -134,7 +141,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 42> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; F1 shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; F1 zeigt die Liste der Tasten."},
@@ -230,6 +237,15 @@ inline constexpr std::array<ComfortFlag, 42> kComfortFlags{{
     {"leaders_gifts", &ComfortFeatures::leader_gifts, "Technology a leader brings", "Mitgebrachte Technologie",
      "Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
      "Anführerschirm und Anheuern: welche Technologien ein Anführer mitbringt und welche du schon kennst."},
+    {"map_tax_rate", &ComfortFeatures::tax_rate, "Tax rate", "Steuersatz",
+     "Galaxy map: the tax rate stands beside the money of your empire.",
+     "Sternenkarte: Der Steuersatz steht beim Geld deines Reichs."},
+    {"summary_settlers", &ComfortFeatures::settlers, "Settlers in the summary", "Siedler in der Übersicht",
+     "The turn summary also lists your colonists on their way and the turn they arrive.",
+     "Die Übersicht des Spielzugs nennt auch deine Kolonisten unterwegs und den Spielzug ihrer Ankunft."},
+    {"research_chance", &ComfortFeatures::research_chance, "Research: chance", "Forschung: Chance",
+     "Research screen: the chance that a project is finished with the next turn, beside its points.",
+     "Forschungsfenster: die Chance auf den Durchbruch im nächsten Spielzug, neben den Punkten."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "M opens the messages of the last turns, newest first; a click goes to the place.",
      "M öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

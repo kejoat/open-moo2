@@ -21,6 +21,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/log_words.hpp"
+#include "openmoo2/sim/settlers.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -32,6 +33,7 @@
 #include "openmoo2/ui/titled_box.hpp"
 #include "openmoo2/ui/turn_summary_screen.hpp"
 #include "openmoo2/ui/video.hpp"
+#include "openmoo2/ui/units.hpp"
 
 namespace openmoo2::app {
 
@@ -403,6 +405,23 @@ ui::Transition next_invader_notice(Session& session) {
     return ui::Transition::push(std::move(*film));
 }
 
+// Colonists on their way, one row for every planet and turn of arrival.
+std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState& state) {
+    std::vector<ui::SummaryRow> out;
+    if (!session.comforts.settlers || !session.assets) {
+        return out;
+    }
+    const char separator = ui::stardate_separator(session.assets->language());  // as the map writes the date
+    for (const sim::SettlerGroup& group : sim::settlers_under_way(state, session.viewer)) {
+        out.push_back(
+            {.text = ui::settler_row(printed_planet_name(session, group.star, group.planet), group.count, group.turns,
+                                     state.stardate, separator, group.colony >= 0, session.language),
+             .colony = group.colony});
+    }
+    OPENMOO2_LOG_DEBUG("app", "settler_rows: {} rows about colonists under way", out.size());
+    return out;
+}
+
 // The turn summary list; a click on a row about a colony opens it. Showing it marks the messages shown.
 ui::Transition next_turn_summary(Session& session) {
     if (!session.pending_summary || !session.save || !session.assets) {
@@ -435,6 +454,10 @@ ui::Transition next_turn_summary(Session& session) {
             rows.push_back(std::move((*texts)[i]));
             colonies.push_back(messages[i].colony);
         }
+    }
+    for (ui::SummaryRow& row : settler_rows(session, *state)) {
+        rows.push_back(std::move(row.text));
+        colonies.push_back(row.colony);
     }
     session.undo.observe(session);
     auto shown = std::make_shared<save::SaveFile>(*session.save);

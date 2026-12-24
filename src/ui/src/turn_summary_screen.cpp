@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -94,6 +95,23 @@ std::vector<SummaryRowPlace> place_summary_rows(const std::vector<std::size_t>& 
         y += height + kRowGap;
     }
     return out;
+}
+
+// Colonists on their way: how many, where to and when.
+std::string settler_row(const std::string& planet, int count, int turns, std::int64_t stardate, char date_separator,
+                        bool colony_there, Language language) {
+    const std::int64_t there = stardate + turns;
+    const std::string date = std::format("{}{}{}", there / 10, date_separator, there % 10);
+    if (language == Language::german) {
+        const std::string when = turns == 1 ? "im nächsten Spielzug" : std::format("in {} Spielzügen", turns);
+        return std::format(
+            "{} {} {} {}", count, count == 1 ? "Kolonist erreicht" : "Kolonisten erreichen", planet,
+            render::utf8_to_font_text(std::format("{} ({}){}.", when, date,
+                                                  colony_there ? "" : ", aber deine Kolonie dort gibt es nicht mehr")));
+    }
+    const std::string when = turns == 1 ? "next turn" : std::format("in {} turns", turns);
+    return std::format("{} {} {} {} ({}){}.", count, count == 1 ? "colonist reaches" : "colonists reach", planet, when,
+                       date, colony_there ? "" : ", but your colony there is gone");
 }
 
 // The turn summary; `open_row` is called for a clicked row.

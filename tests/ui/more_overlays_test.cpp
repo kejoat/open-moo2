@@ -185,6 +185,36 @@ TEST_CASE("more overlays: research turns only in slots with a figure", "[ui][ove
     CHECK(area.y + area.h <= slot.y + slot.h);
 }
 
+// #703
+TEST_CASE("more overlays: the chance of a breakthrough stands left of the points, only above 0", "[ui][overlay]") {
+    ui::ResearchBoxArt art;
+    art.fonts = std::make_shared<const render::FontSet>(block_font());
+    for (std::size_t p = 0; p < 3; ++p) {
+        art.slots[p].present = true;
+        art.slots[p].cost = "0 RP";
+    }
+    ui::Surface plain;
+    prepare(plain);
+    ui::Surface drawn;
+    prepare(drawn);
+    ui::ResearchChances chances{};
+    chances[1] = 0;
+    chances[5] = 40;  // an empty slot
+    ui::draw_research_chances(drawn, art, {}, chances);
+    CHECK(changed(plain, drawn).w == 0);
+    chances[2] = 100;
+    ui::draw_research_chances(drawn, art, {}, chances);
+    const render::Rect area = changed(plain, drawn);
+    const render::Point slot = ui::kResearchSlotOrigin[2];
+    REQUIRE(area.w > 0);
+    CHECK(area.y >= slot.y + ui::kResearchCostDy);
+    CHECK(area.y + area.h <= slot.y + ui::kResearchTitleDy);  // the row of the points
+    render::TextStyle style;
+    style.font = ui::kResearchTextFont;
+    CHECK(area.x == slot.x + ui::kResearchChanceLeft);  // at the left edge, however few the points are
+    CHECK(area.x + area.w <= slot.x + ui::kResearchCostRight - render::text_width(*art.fonts, style, "0 RP"));
+}
+
 TEST_CASE("more overlays: the range of the ships is one outline around all supply stars", "[ui][overlay]") {
     sim::GalaxyView view;
     view.viewer = 1;

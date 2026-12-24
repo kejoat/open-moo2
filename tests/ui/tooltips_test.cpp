@@ -53,6 +53,11 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
         CHECK(ui::map_panel_tooltip({x, 450}, {width, 480}, e, Language::english, 0).empty());  // TURN
         CHECK(ui::map_panel_tooltip({300, 80}, {width, 480}, e, Language::english, 0).empty());
     }
+    e.show_tax_rate = true;  // #701
+    e.tax_rate = 30;
+    CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, Language::english, 0) ==
+          "Treasury: 200 BC\n-4 BC a turn\nTax rate: 30%\nClick: change the tax rate");
+    CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, Language::german, 1).ends_with("Klick: Steuersatz ändern"));
 }
 
 TEST_CASE("tooltips: money has the unit of the box, whatever the program's language (#885)", "[ui][comforts]") {

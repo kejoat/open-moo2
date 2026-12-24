@@ -25,6 +25,7 @@ inline constexpr std::array<render::Rect, 5> kValueBoxes{
 struct MapValueTexts {
     std::string money_unit{};
     std::string research_unit{};
+    std::string tax = "Tax";  // before the tax rate (#701)
     char thousands = ',';
     // H strings: a field was completed, no target is chosen, one turn left, several turns left (each with one "%d").
     std::string pending{};

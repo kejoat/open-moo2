@@ -14,6 +14,7 @@ namespace {
 
 // Player record fields (docs/re/economy.md "Empire sums and upkeep", docs/re/research.md).
 constexpr int kResearchPending = 0x30;
+constexpr int kTaxRate = 0x31;
 constexpr int kTreasury = 0x32;
 constexpr int kFreighters = 0x36;
 constexpr int kFreightersFree = 0x38;
@@ -44,6 +45,7 @@ Expected<sim::MapValues, SaveError> to_map_values(const SaveFile& save, sim::Pla
     sim::MapValues out;
     out.treasury = static_cast<std::int32_t>(p.u32(viewer, kTreasury));
     out.income = static_cast<std::int16_t>(p.i16(viewer, kNetBc));
+    out.tax_rate = static_cast<std::uint8_t>(p.u8(viewer, kTaxRate));
     out.command_points = static_cast<std::int16_t>(p.i16(viewer, kCommandPoints));
     out.command_used = static_cast<std::int16_t>(p.i16(viewer, kCommandUsed));
     out.food = static_cast<std::int16_t>(p.i16(viewer, kFoodNet));

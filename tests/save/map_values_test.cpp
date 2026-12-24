@@ -26,6 +26,7 @@ save::SaveFile small_save() {
     }
     b[0x102] = 1;  // the difficulty and the colony count of the header
     put16(0x25B, 0);
+    b[p + 0x31] = 30;  // the tax rate
     put16(p + 0x32, 0xFB2E);
     put16(p + 0x34, 0xFFFF);  // treasury -1234
     put16(p + 0x36, 12);
@@ -50,6 +51,8 @@ TEST_CASE("map values: the sums of the player record", "[save][galaxy][values]")
     REQUIRE(v);
     CHECK(v->treasury == -1234);
     CHECK(v->income == 222);
+    CHECK(v->tax_rate == 30);
+    CHECK_FALSE(v->show_tax_rate);  // only the Remake's setting shows it (#701)
     CHECK(v->command_points == 7);
     CHECK(v->command_used == 9);
     CHECK(v->food == -11);

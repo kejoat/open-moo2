@@ -42,6 +42,12 @@ struct InfoListEntry {
     int colony = -1;          // turn summary: the colony a click opens, -1 = none
 };
 
+// A row of the program's own below the messages of the turn summary, and the colony a click opens (-1 = none).
+struct SummaryRow {
+    std::string text{};
+    int colony = -1;
+};
+
 struct InfoSummary {
     std::string heading{};  // with the stardate filled in
     std::string none{};
@@ -101,8 +107,8 @@ struct InfoArt {
     std::size_t body_font = 4;  // of the long texts: smaller in German and French
 };
 
-[[nodiscard]] Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(Assets& assets,
-                                                                                  const sim::InfoView& view);
+[[nodiscard]] Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(
+    Assets& assets, const sim::InfoView& view, std::span<const SummaryRow> own_rows = {});
 
 // What changes while the screen is open: page, graphs, list positions.
 struct InfoState {

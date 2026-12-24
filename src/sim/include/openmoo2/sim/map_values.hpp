@@ -10,7 +10,9 @@ namespace openmoo2::sim {
 // Numbers the map screens show.
 struct MapValues {
     std::int32_t treasury = 0;
-    std::int16_t income = 0;  // net BC per turn
+    std::int16_t income = 0;     // net BC per turn
+    std::uint8_t tax_rate = 0;   // percent
+    bool show_tax_rate = false;  // the original does not print it; the Remake's setting does (#701)
     std::int16_t command_points = 0;
     std::int16_t command_used = 0;
     std::int16_t food = 0;  // balance of the colonies that are not blockaded

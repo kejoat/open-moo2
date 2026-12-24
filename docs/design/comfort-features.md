@@ -53,6 +53,9 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
 | K22 | **Technology a leader brings**, before the hire, on the leaders screen, in its hire box and on the card (#704, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
 | K22 | **One key fills the free ship designs** (key F on the design screen) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
+| K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
+| K23 | **Colonists under way in the turn summary**, with the turn they arrive (#702, below) | medium: the summary named them only on arrival | S | on | **built** (`summary_settlers`) |
+| K24 | **Chance of a breakthrough in the research box** (#703, below) | medium | S | on | **built** (`research_chance`) |
 | K13 | **Keys for the ships of a fleet**: mark all, none, those able to fight, one class; send them to the last destination | medium | M | on | **built** (`keys_fleets`, #296, below) |
 
 **Second list (owner, 2026-12-19),** from a comparison with the sister project and other remakes; each one has its issue:
@@ -223,6 +226,29 @@ pointer is on its way out.
   screen is on top, and while the map is dragged.
 - Classic has no camera and the switch is forced off there.
 
+## Figures the original leaves out (#701, #702, #703)
+
+Three switches of their own, each **on** at first (S87): they show what the player knows or could look up, in places that were
+empty, and change nothing else. Off = the original's picture, pixel for pixel.
+
+| Switch | Shows | Where it comes from |
+|---|---|---|
+| `map_tax_rate` | galaxy map, money box: "Tax 30%" (German data "Steuer 30%") in the dark strip above the coins, font 1. While the tax box is open the figure follows each click, as the income does. The tooltip of the box names it too | the empire's rate (`sim::MapValues::tax_rate`) |
+| `summary_settlers` | turn summary (the window after a turn and the page of the information screen): one row for every planet and turn of arrival, below the messages, the next arrival first: "3 colonists reach (planet) in 2 turns (3502.3)." A click opens the colony | the empire's list of colonists under way (`sim::settlers_under_way`); the date is that of the turn that begins with their arrival |
+| `research_chance` | research box and the choice at the start of a turn: the chance in percent of every project, at the left edge of the dark field in its heading (Q59); the points stay at the right edge | the draw at the end of the turn at today's research (`sim::research_chances`) |
+
+- **The rows never open the summary by themselves.** The window opens for the same messages as before; without one, the page of
+  the information screen (key I) shows the rows. "Run turns" is not stopped by them either.
+- When the colony at the target is lost the row says so: colonists that arrive there are lost with it. Colonists sent inside a star
+  system are there at once and never on the list. Only the viewer's own list is read.
+- **No chance, no figure**, as on the galaxy map, whose research box has always shown the chance of the running project above 0 (the
+  original does). A chance begins when the points collected so far and those of this turn exceed the cost. The points in the box are
+  those still missing *before* this turn's research, so "33%  150 RP" is right.
+- The chance is what the turn draws with, at today's research. What changes until the turn ends (jobs, buildings, leaders) moves it.
+- A repeatable project is shown one step dearer than the turn counts it, in the original too
+  ([`research-screen.md`](../re/research-screen.md)). Chance and expected turns use the turn's cost (#678).
+- Beside thousands of points the figure gets narrower letters, so that the two never touch.
+
 ## Details
 
 - **Idle colony**: the first slot of the build list is empty and the automatic build is off. Outposts never count.
@@ -255,6 +281,7 @@ pointer is on its way out.
 | list of keys (a help box in the original's look, #233), messages and tooltips | `ui/key_help_screen.*`, `ui/comfort_layer.*`, `ui/tooltips.*` |
 | rows of the settings dialog | `ui/settings_screen.cpp` (`make_rows`, from the tables) |
 | marks of a fleet's ships (#296) | `ui/fleet_marks.*`, `FleetPanel::mark` / `send_to`, `FleetsScreen::mark` / `send_to`, `app/src/comforts_fleets.cpp` |
+| figures the original leaves out (#701 to #703) | `ui/map_values.cpp`, `sim/settlers.*` + `ui::settler_row` + `app::settler_rows`, `sim::research_chances` + `ui::draw_research_chances` |
 | actions | `app/comforts.*` (`Comforts`), called from the main loop |
 
 A new switch needs one line in `kComfortFlags`; the settings file and the settings dialog follow from it.

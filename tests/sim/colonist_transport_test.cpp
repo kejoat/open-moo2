@@ -9,6 +9,8 @@
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/settlers.hpp"
+#include "openmoo2/sim/turn_small.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -135,6 +137,42 @@ TEST_CASE("colonists sent to another star travel with the freighters", "[command
     // source colony 0, planet 2, race 0, two turns, job 1
     CHECK(s.players.u32(kPlayer, 0x42) == ((2U << 8) | (2U << 20) | (1U << 24)));
     CHECK(s.players.u32(kPlayer, 0x46) == s.players.u32(kPlayer, 0x42));
+}
+
+// #702: what the Remake's turn summary lists.
+TEST_CASE("colonists under way are grouped by planet and turn, and the turn of arrival is kept", "[sim][transport]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    CHECK(settlers_under_way(s, kPlayer).empty());
+    REQUIRE(apply_command(s, rules, send(0, kFar, 1, 2)).ok());
+    const SettlerGroup far{.planet = 2, .star = 1, .colony = kFar, .count = 2, .turns = 2};
+    CHECK(settlers_under_way(s, kPlayer) == std::vector{far});
+    CHECK(settlers_under_way(s, 1).empty());  // nobody sees the colonists of another empire
+    CHECK(settlers_under_way(s, 9).empty());
+
+    // A third one, sent later but there earlier, comes first; a colony that is lost meanwhile has no screen to open.
+    s.players.w16(kPlayer, 0x40, 3);
+    s.players.w32(kPlayer, 0x4A, (1U << 8) | (1U << 20));
+    s.colonies.w8(kNear, 0, 1);
+    const TurnState before = s;
+    const SettlerGroup near{.planet = 1, .star = 0, .colony = -1, .count = 1, .turns = 1};
+    CHECK(settlers_under_way(s, kPlayer) == std::vector{near, far});
+    CHECK(same_tables(s, before));
+
+    // The figure is the turn end that brings them.
+    int arrived = 0;
+    const auto turn = [&] {
+        arrived = 0;
+        pop_transports_step(
+            s, [](int, int) { return 20; },
+            [&](int, int planet, int count, int, bool) { arrived += planet == 2 ? count : 0; });
+    };
+    turn();
+    CHECK(arrived == 0);
+    CHECK(settlers_under_way(s, kPlayer) == std::vector{SettlerGroup{2, 1, kFar, 2, 1}});
+    turn();
+    CHECK(arrived == 2);
+    CHECK(settlers_under_way(s, kPlayer).empty());
 }
 
 TEST_CASE("colonists sent to a colony of the same star are there at once", "[commands][transport]") {

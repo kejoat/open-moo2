@@ -90,6 +90,11 @@ struct ResearchBoxView {
 [[nodiscard]] std::array<std::optional<int>, kResearchColumns> research_turns(const ResearchState& state, int player,
                                                                               const ResearchBoxView& view);
 
+// The chance in percent that a project is finished at the end of this turn when it is the running one then: the draw of
+// `Research::check_breakthrough` at the empire's present research (#703); nullopt = an empty slot.
+[[nodiscard]] std::array<std::optional<int>, kResearchColumns> research_chances(const ResearchState& state, int player,
+                                                                                const ResearchBoxView& view);
+
 // True when the original asks the human for a research choice at the start of a turn: no research target, or the target
 // field is already finished (docs/re/research.md 4.1, observed 2026-12-17: the question comes right after the first
 // TURN of a new game, whose target is empty).
