@@ -186,7 +186,7 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
                 for (std::size_t at = other ? std::string::npos : line.find('"'); at != std::string::npos;) {
                     std::size_t end = at + 1;
                     while (end < line.size() && line[end] != '"') {
-                        end += line[end] == '\\' ? 2 : 1;
+                        end += line[end] == '\\' ? 2U : 1U;
                     }
                     end = std::min(end, line.size());
                     const std::string text = line.substr(at + 1, end - at - 1);

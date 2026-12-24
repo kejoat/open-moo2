@@ -143,7 +143,8 @@ TEST_CASE("galaxy fixes: 1000 galaxies per size, more stars and 13 empires", "[.
                         s.seed = (i + 1) * 2654435761U;
                         s.size = size;
                         s.age = static_cast<std::uint8_t>(i % 3);
-                        s.players = static_cast<std::uint8_t>(run.most > 0 ? run.most : 2 + i % (size == 0 ? 4 : 7));
+                        s.players = static_cast<std::uint8_t>(run.most > 0 ? static_cast<std::uint32_t>(run.most)
+                                                                           : 2U + i % (size == 0 ? 4U : 7U));
                         s.tech = static_cast<std::uint8_t>((i / 4) % 3);
                         s.difficulty = static_cast<std::uint8_t>(i % 5);
                         std::uint64_t draws = 0;
