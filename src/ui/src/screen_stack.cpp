@@ -72,6 +72,16 @@ std::optional<FilmFrame> ScreenStack::film() const {
     return screens_.empty() || !screens_.back()->opaque() ? std::nullopt : screens_.back()->film();
 }
 
+TrueScene ScreenStack::true_scene(const SceneFrame& frame) {
+    return screens_.empty() ? TrueScene{} : screens_[visible_base()]->true_scene(frame);
+}
+
+void ScreenStack::set_scene_hole(std::uint8_t colour) {
+    if (!screens_.empty()) {
+        screens_[visible_base()]->set_scene_hole(colour);
+    }
+}
+
 void ScreenStack::set_canvas(render::Size canvas) {
     canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
     lay_out();

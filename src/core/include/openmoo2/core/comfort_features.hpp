@@ -69,6 +69,7 @@ struct ComfortFeatures {
     bool tax_rate = true;         // the galaxy map shows the tax rate beside the money (#701)
     bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
     bool research_chance = true;  // the research screen shows the chance of a breakthrough beside the points (#703)
+    bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
     int autosave_slots = 1;       // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
@@ -124,6 +125,7 @@ struct ComfortFeatures {
                 .tax_rate = false,
                 .settlers = false,
                 .research_chance = false,
+                .own_pictures = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -184,7 +186,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 46> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
@@ -303,6 +305,9 @@ inline constexpr std::array<ComfortFlag, 45> kComfortFlags{{
     {"research_chance", &ComfortFeatures::research_chance, "Research: chance", "Forschung: Chance",
      "Research screen: the chance that a project is finished with the next turn, beside its points.",
      "Forschungsfenster: die Chance auf den Durchbruch im nächsten Spielzug, neben den Punkten."},
+    {"own_pictures", &ComfortFeatures::own_pictures, "Own pictures", "Eigene Bilder",
+     "Council: a hall from your own pictures in the folder pictures/council beside the saves, if there are any.",
+     "Rat: eine Halle aus eigenen Bildern im Ordner pictures/council neben den Spielständen, falls vorhanden."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "{messages} opens the messages of the last turns, newest first; a click goes to the place.",
      "{messages} öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

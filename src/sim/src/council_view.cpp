@@ -48,6 +48,7 @@ CouncilView council_view(const CouncilState& s, const CouncilRules& rules) {
     for (std::size_t i = 0; i < s.voters.size(); ++i) {
         CouncilVoterView w;
         w.empire = s.voters[i];
+        w.place = static_cast<int>(i);
         w.race = s.players.u8(w.empire, pRaceId);
         w.votes = i < s.votes.size() ? s.votes[i] : 0;
         w.leader = name_of(s.players, w.empire);

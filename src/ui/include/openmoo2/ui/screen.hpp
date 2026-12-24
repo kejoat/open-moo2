@@ -6,6 +6,7 @@
 // itself at the original's 640x480 coordinates and answers input with a Transition; it never changes the simulation
 // directly (later: player actions become simulation commands, ADR 0005).
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -14,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/frame_rows.hpp"
 #include "openmoo2/ui/help_areas.hpp"
@@ -98,6 +100,24 @@ struct FilmFrame {
     std::span<const std::uint8_t> pixels{};  // size.w * size.h indices; empty = the window is black
     const formats::Palette* palette = nullptr;
     std::uint64_t number = 0;  // another one for every other picture of the same screen
+};
+
+// Where the 640x480 picture of a scene stands on the pixels that are painted for it (#904).
+struct SceneFrame {
+    render::Size area{};  // the painted pixels; empty = nothing is painted, the screen draws everything itself
+    double left = 0;      // the left and top edge of the 640x480 picture on them
+    double top = 0;
+    double scale = 1;  // painted pixels per pixel of the screen
+    friend bool operator==(const SceneFrame&, const SceneFrame&) = default;
+};
+
+// A scene in true colours (Remake): what lies under the texts of a screen, painted with the window's own pixels.
+struct TrueScene {
+    const render::Rgba32Image* picture = nullptr;  // as large as SceneFrame::area; null = none
+    std::uint64_t number = 0;                      // another one for every other picture of the same screen
+    // Two colours of the screen no text of it uses, a dark and a light one: draw() leaves one of them where the scene
+    // is to be seen (Screen::set_scene_hole).
+    std::array<std::uint8_t, 2> holes{};
 };
 
 // The sound of a left click (docs/re/game-audio.md): the original plays one sound for a plain field and another one for
@@ -279,6 +299,11 @@ public:
     [[nodiscard]] virtual bool black_surround() const noexcept { return false; }
     // A film that uses the whole window (Remake): shown in place of what draw() draws, as long as nothing lies over it.
     [[nodiscard]] virtual std::optional<FilmFrame> film() const { return std::nullopt; }
+    // A scene painted in true colours under the texts of a 640x480 screen (#904). Asked before every drawing, also with
+    // an empty frame when none may be shown; the picture lives until the next call. While there is one, draw() fills
+    // the screen with the colour of set_scene_hole() and draws only its texts and menus.
+    [[nodiscard]] virtual TrueScene true_scene(const SceneFrame& /*frame*/) { return {}; }
+    virtual void set_scene_hole(std::uint8_t /*colour*/) {}
     // The size a wide screen draws in; for all others the size of the picture they are part of. Set by the screen
     // stack before anything else is called.
     [[nodiscard]] std::int32_t canvas_width() const noexcept { return canvas_.w; }
