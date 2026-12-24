@@ -236,7 +236,7 @@ selections; the records near 0x32120 are the message queue of the turn summary (
 ## Named 2026-12-13, part 2: designs, BUY, tax, leaders, queue items, tables (issue #44)
 
 Conditions: as above, but a **new game with Tactical Combat ON** (needed for the DESIGN button, see
-[`rule-tables.md`](rule-tables.md) 2.1e), galaxy seed fixed by writing 0x00C0FFEE to data 0x18B27C before the new game
+[`rule-tables.md`](../rule-tables.md) 2.1e), galaxy seed fixed by writing 0x00C0FFEE to data 0x18B27C before the new game
 (`rng.md`), human race 'Humans', 5 players, medium galaxy; start saves are local only. Experiments: one action from the
 same start save with the RNG state pinned to 0x12345678, save right after (before) and one turn later (after), diffed
 against an untouched run; the base run and a design run reproduce each other byte for byte after a turn (a design
