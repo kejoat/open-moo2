@@ -238,9 +238,7 @@ std::uint32_t AiFleets::strength_at(int ship, int star) {  // 0xD7D53 (shared)
     }
     const int monster = monster_at_[static_cast<std::size_t>(star)];
     if (monster != 0) {
-        const auto v = static_cast<std::uint32_t>(
-            (neb ? ai_.strength_by_shield(ship, monster, 0) : ai_.strength_vs_ships(ship, monster)) & 0xFFFF);
-        return std::min(min1, v);
+        return std::min(min1, static_cast<std::uint32_t>(ai_.strength_now(ship, monster, neb)));
     }
     if (cnt > 0) {
         const auto c = static_cast<std::uint32_t>(cnt);
