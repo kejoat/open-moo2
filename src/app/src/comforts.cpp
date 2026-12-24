@@ -11,6 +11,7 @@
 
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -499,6 +500,16 @@ void Comforts::quick_save() {
     message("game saved", "Game saved", "Spiel gespeichert");
 }
 
+// The question with the date as the map writes it (#873).
+std::string quick_load_question(const Session& session, std::int64_t stardate_x10, bool running) {
+    const std::string date = stardate_text(session, stardate_x10);
+    if (session.language == Language::german) {
+        return std::format("Schnellspeicherstand von {} laden?{}", date,
+                           running ? " Was seitdem geschah, geht verloren." : "");
+    }
+    return std::format("Load the quick save of {}?{}", date, running ? " Everything since then is lost." : "");
+}
+
 // Loads the quick save after a question; the load itself runs in the next tick().
 void Comforts::ask_quick_load() {
     const std::filesystem::path path = quick_save_path(options_, session_);
@@ -520,12 +531,7 @@ void Comforts::ask_quick_load() {
         return;
     }
     const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";
-    const std::string date = std::format("{}.{}", state->stardate_x10 / 10, state->stardate_x10 % 10);
-    const std::string text =
-        session_.language == Language::german
-            ? std::format("Schnellspeicherstand von {} laden?{}", date,
-                          running ? " Was seitdem geschah, geht verloren." : "")
-            : std::format("Load the quick save of {}?{}", date, running ? " Everything since then is lost." : "");
+    const std::string text = quick_load_question(session_, state->stardate_x10, running);
     stack_.push(std::make_unique<ui::ConfirmBoxScreen>(
         std::move(*art), fonts(), render::utf8_to_font_text(text),
         [this, path](bool yes) {

@@ -109,6 +109,8 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     } else {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+        // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
+        // #873).
         row.stardate =
             std::format("{}{}.{}", h_text(session, kHStardate), slot.stardate_x10 / 10, slot.stardate_x10 % 10);
         row.icon = std::min<std::uint8_t>(slot.game_mode, 2);

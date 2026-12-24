@@ -416,7 +416,11 @@ private:
                 const bool tenths = r.stat_amount[g][0] != 0;
                 for (std::size_t v = 0; v < 3; ++v) {
                     const std::int32_t a = r.stat_amount[g][v + 1];
-                    const std::string amount = tenths ? std::format("{:+.1f}", a / 10.0) : std::format("{:+}", a);
+                    std::string amount = std::format("{:+}", a);
+                    if (tenths) {  // with the data's own separator, as a date has it
+                        amount = std::format("{:+.1f}", a / 10.0);
+                        std::ranges::replace(amount, '.', ui::stardate_separator(assets_.language()));
+                    }
                     page.facts.push_back({amount + ":", cost_in_picks(r.stat_cost[g][v])});
                 }
             } else if (record < kGovernmentFirst) {

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "game_inputs.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -26,10 +27,6 @@ std::string program_version() {
 
 bool is_turn(const ReplayEntry& e) {
     return e.kind == ReplayEntry::Kind::turn || e.kind == ReplayEntry::Kind::taken;
-}
-
-std::string date(std::uint32_t stardate) {
-    return std::format("{}.{}", stardate / 10, stardate % 10);
 }
 
 }  // namespace
@@ -134,7 +131,7 @@ bool ReplayPlayer::fail(const ReplayEntry& entry, std::uint32_t got) {
                                     to_hex(entry.after).substr(0, 8));
     }
     problem_ = std::format("{} {} ({} {}): {}.", german ? "Abweichung in Zug" : "Difference in turn", turn_ + 1,
-                           german ? "Sternzeit" : "stardate", date(entry.stardate), what);
+                           german ? "Sternzeit" : "stardate", stardate_text(shadow_, entry.stardate), what);
     OPENMOO2_LOG_WARN("app", "replay: {}", problem_);
     return false;
 }

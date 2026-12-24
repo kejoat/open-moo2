@@ -14,6 +14,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
@@ -95,7 +96,9 @@ struct Words {
                    .variables = &variables,
                    .names = &names,
                    .language = std::string{language_of(session)},
-                   .level = run.level};
+                   .level = run.level,
+                   .date_separator = ui::stardate_separator(unit_language(session)),
+                   .money_unit = ui::money_unit(unit_language(session))};
     }
     Words(const Words&) = delete;
     Words& operator=(const Words&) = delete;
