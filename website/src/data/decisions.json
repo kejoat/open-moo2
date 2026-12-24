@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q54",
+			"when": "now",
+			"issue": 631,
+			"title": "13 empires, history graph: what happens to the other curves when you choose one?",
+			"asked": "2026-12-24",
+			"about": "In a game with 13 empires the history graph has 13 curves. A click on a name lights that empire's curve. The other curves can step back, or keep their colours. Only in games with more than eight empires; up to eight nothing changes. You can click other names at any time.",
+			"pictures": [
+				{ "title": "The same game and moment, one curve chosen", "note": "Test game with 13 empires. a is built already.", "images": [
+					{ "file": "q54-1.webp", "label": "a: the others thin and green", "alt": "History graph, one orange curve, the others thin green lines", "width": 640, "height": 480 },
+					{ "file": "q54-2.webp", "label": "b: the others keep their colours", "alt": "History graph, one thicker orange curve among twelve coloured ones", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "The others turn thin and green", "means": "The chosen curve is found at once. A click on the same name shows all colours again." },
+				{ "key": "b", "name": "The others keep their colours", "means": "More to compare, but the chosen curve, only thicker, is lost where the curves lie close together." }
+			],
+			"recommend": "a",
+			"why": "With 13 curves the eye needs help; all colours are one click away."
+		},
+		{
 			"id": "Q53",
 			"when": "later",
 			"issue": 234,

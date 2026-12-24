@@ -71,3 +71,5 @@ At most one per page of the player wiki (issue #64). All are headless captures o
 | decisions/q51-19.webp | Game menu on the whole screen: 640 wide, German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q51-20.webp | Game menu on the whole screen: 854 wide, English, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
 | decisions/q51-21.webp | Options screen with the new German words: German, for question Q51 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q54-1.webp | The same game and moment, one curve chosen: a: the others thin and green, for question Q54 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
+| decisions/q54-2.webp | The same game and moment, one curve chosen: b: the others keep their colours, for question Q54 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-24 |
