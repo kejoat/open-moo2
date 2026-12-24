@@ -1077,11 +1077,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
         }
     }
     // Special buildings are listed only for a viewer who is present in the system.
-    const bool details = view.all_seeing ||
-                         std::any_of(view.slots.begin(), view.slots.end(),
-                                     [](const sim::SystemSlot& s) { return s.present && s.own; }) ||
-                         std::any_of(view.fleets.begin(), view.fleets.end(),
-                                     [&](const sim::SystemFleet& f) { return f.owner == view.viewer; });
+    const bool details = sim::sees_buildings(view);
     std::size_t rank = 0;
     // The original swaps width and height in the sun's centring.
     art->sun_corner = {(kPopupSize.w - (*sun)->size.h) / 2, (kPopupSize.h - (*sun)->size.w) / 2};

@@ -139,4 +139,20 @@ struct StarSystemView {
     std::string wormhole_end_name{};
 };
 
+// Whether the viewer sees the special buildings of the colonies at the star: with a colony or a visible fleet of his
+// own there, or as an all-seeing player. Needs the fleets of the view (fill_system_fleets).
+[[nodiscard]] constexpr bool sees_buildings(const StarSystemView& view) noexcept {
+    for (const SystemSlot& slot : view.slots) {
+        if (slot.present && slot.own) {
+            return true;
+        }
+    }
+    for (const SystemFleet& fleet : view.fleets) {
+        if (fleet.owner == view.viewer) {
+            return true;
+        }
+    }
+    return view.all_seeing;
+}
+
 }  // namespace openmoo2::sim

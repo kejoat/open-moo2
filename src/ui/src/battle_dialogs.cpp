@@ -148,9 +148,13 @@ Transition TargetDialog::tick() {
 
 void TargetDialog::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, kArrivalReportOrigin, art_->running->system, hover_);
-    if (footer_) {
-        footer_(surface);
+    if (footer_.draw) {
+        footer_.draw(surface);
     }
+}
+
+std::string TargetDialog::tooltip(render::Point at) const {
+    return footer_.place && footer_.place->contains(at) ? footer_.tip : std::string{};
 }
 
 // ---- the popup over a beaten colony

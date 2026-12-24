@@ -32,7 +32,9 @@
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/star_colonies.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
+#include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
@@ -233,6 +235,9 @@ std::string Comforts::tooltip(render::Point at) {
     }
     if (const auto* start = dynamic_cast<const ui::NewGameOptionsScreen*>(top)) {
         return start->tooltip(at);
+    }
+    if (const auto* target = dynamic_cast<const ui::TargetDialog*>(top)) {
+        return target->tooltip(at);
     }
     if (const auto* colony = dynamic_cast<const ui::ColonyScreen*>(top)) {
         return ui::colony_tooltip(at, colony->view(), session_.language, unit_language(session_), colony->places());
