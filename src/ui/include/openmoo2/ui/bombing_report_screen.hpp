@@ -18,7 +18,7 @@ namespace openmoo2::ui {
 class BombingReportScreen final : public Screen {
 public:
     BombingReportScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                        std::string title, std::vector<std::string> lines);
+                        std::string title, std::vector<std::string> lines, bool after_film = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "bombing-report"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
@@ -31,6 +31,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::string title_;
     std::vector<std::string> lines_;
+    bool after_film_ = false;  // the title's outline is true black then, else the nearest dark colour of the screen
 };
 
 }  // namespace openmoo2::ui

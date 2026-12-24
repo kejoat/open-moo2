@@ -20,8 +20,12 @@ constexpr std::int32_t kCentre = 320;
 
 BombingReportScreen::BombingReportScreen(std::shared_ptr<const NoticeBoxArt> art,
                                          std::shared_ptr<const render::FontSet> fonts, std::string title,
-                                         std::vector<std::string> lines)
-    : art_(std::move(art)), fonts_(std::move(fonts)), title_(std::move(title)), lines_(std::move(lines)) {}
+                                         std::vector<std::string> lines, bool after_film)
+    : art_(std::move(art)),
+      fonts_(std::move(fonts)),
+      title_(std::move(title)),
+      lines_(std::move(lines)),
+      after_film_(after_film) {}
 
 Transition BombingReportScreen::handle(const InputEvent& event) {
     // Verified in the original: Enter, Escape and the left button close it; a letter and the space bar do not.
@@ -47,8 +51,9 @@ void BombingReportScreen::draw(Surface& surface) {
     title.font = kTitleFont;
     title.hspace = kTitleSpacing;
     title.colours = notice_title_ramp(*art_, surface, kNoticeTextBaseMap);
-    // The heading's outline is true black here (the screen's first colour), where the box frame searches the nearest.
-    title.colours[0] = 0;
+    if (after_film_) {
+        title.colours[0] = 0;  // the film leaves a black among the colours that are searched
+    }
     const std::int32_t title_w = render::text_width(*fonts_, title, title_);
     render::draw_text(surface.pixels(), *fonts_, title, {kCentre - title_w / 2, geo.at.y + kTitleTop}, title_, nullptr);
     std::int32_t y = geo.at.y + kTextTop;
