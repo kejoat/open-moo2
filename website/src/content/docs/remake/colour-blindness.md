@@ -33,7 +33,8 @@ can change the two switches below the choice one by one; the line then says **Ow
 ## What the signs show
 
 Every empire colour has its own shape: red a square, yellow a triangle, green a diamond, white a ring, blue a plus, brown a
-cross, purple a triangle on its tip, orange two bars.
+cross, purple a triangle on its tip, orange two bars. In a game with more than eight empires the others have a triangle
+pointing left, one pointing right, an hourglass, the letter H and four dots.
 
 - **New game:** the shape and the name of the colour stand at each banner.
 - **Galaxy map:** the shape stands beside star names and fleets, a letter at each star names its class, and lines of others

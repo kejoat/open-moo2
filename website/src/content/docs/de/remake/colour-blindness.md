@@ -35,7 +35,8 @@ beiden Schalter unter der Auswahl lassen sich auch einzeln ändern; dann steht d
 ## Was die Zeichen zeigen
 
 Jede Reichsfarbe hat ihre eigene Form: Rot ein Quadrat, Gelb ein Dreieck, Grün eine Raute, Weiß einen Ring, Blau ein Plus,
-Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken.
+Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In einer Partie mit mehr als acht Reichen haben die
+übrigen ein Dreieck nach links, eines nach rechts, eine Sanduhr, den Buchstaben H und vier Punkte.
 
 - **Neues Spiel:** An jedem Banner stehen die Form und der Name der Farbe.
 - **Sternenkarte:** Die Form steht neben Sternnamen und Flotten, ein Buchstabe an jedem Stern nennt seine Klasse, und Linien
