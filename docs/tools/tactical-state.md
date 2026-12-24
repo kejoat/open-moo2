@@ -34,7 +34,8 @@ move, fire and boarding routines (`move_c2`, `step_word`, `saved_cc`, `scan`, `b
 
 **Arrays:** `grid` (81 x 68 words, index x * 68 + y: -1 free, a ship slot, 2000 a legal move), `turn_list` (210 words:
 ship slots, -1, -10 = the end), `side_mode` (15 bytes, per side 0..3 or 255 = retreat), `end_flags` (15),
-`ordnance` (16, damage percent per side), `fighter_bomb`, `fighter_beam` (9 each), `layer` (6 screen layer offsets that
+`ordnance` (16, damage percent per side), `fighter_bomb`, `fighter_beam` (9 each; a battle of a game with 13 empires
+writes 20, 20, 32 and 14 values), `layer` (6 screen layer offsets that
 the view moves; kept only so states compare exactly).
 
 **Tables** (the original's record layouts, combat.hpp): `ships` (0x139 bytes, slot 0 = the planet slot), `stacks`
