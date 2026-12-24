@@ -1010,7 +1010,7 @@
 				"ref": "R122"
 			},
 			"issue": 777,
-			"commit": null,
+			"commit": "f918053af",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1131,7 +1131,7 @@
 				"ref": "R105"
 			},
 			"issue": 766,
-			"commit": null,
+			"commit": "c112c930f",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1188,7 +1188,7 @@
 				"ref": "R111"
 			},
 			"issue": 768,
-			"commit": null,
+			"commit": "4fba6652b",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1268,7 +1268,7 @@
 				"ref": "R115"
 			},
 			"issue": 771,
-			"commit": null,
+			"commit": "8edba57f6",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1325,7 +1325,7 @@
 				"ref": "R117"
 			},
 			"issue": 773,
-			"commit": null,
+			"commit": "8190f69c0",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1390,7 +1390,7 @@
 				"ref": "R119"
 			},
 			"issue": 775,
-			"commit": null,
+			"commit": "b11c3d885",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1447,7 +1447,7 @@
 				"ref": "R130"
 			},
 			"issue": 784,
-			"commit": null,
+			"commit": "242aec710",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1836,7 +1836,7 @@
 				"ref": "R123"
 			},
 			"issue": 778,
-			"commit": null,
+			"commit": "acf7a21b8",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -1893,7 +1893,7 @@
 				"ref": "R126"
 			},
 			"issue": 781,
-			"commit": null,
+			"commit": "c1275dcdb",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -2224,7 +2224,7 @@
 				"ref": "R109"
 			},
 			"issue": 767,
-			"commit": null,
+			"commit": "61958830d",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -3543,7 +3543,7 @@
 				"ref": "R127"
 			},
 			"issue": 782,
-			"commit": null,
+			"commit": "d9b0f57c8",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -3831,7 +3831,7 @@
 				"ref": "R128"
 			},
 			"issue": 783,
-			"commit": null,
+			"commit": "87b342d21",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5416,7 +5416,7 @@
 				"ref": "R118"
 			},
 			"issue": 774,
-			"commit": null,
+			"commit": "19d7288bc",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5473,7 +5473,7 @@
 				"ref": "R120"
 			},
 			"issue": 776,
-			"commit": null,
+			"commit": "587ac63ad",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5530,7 +5530,7 @@
 				"ref": "R124"
 			},
 			"issue": 779,
-			"commit": null,
+			"commit": "cb4cfebb4",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5587,7 +5587,7 @@
 				"ref": "R125"
 			},
 			"issue": 780,
-			"commit": null,
+			"commit": "bc95a702b",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -5644,7 +5644,7 @@
 				"ref": "R10"
 			},
 			"issue": 878,
-			"commit": null,
+			"commit": "011e451a6",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -6898,7 +6898,7 @@
 				"doc": "docs/re/original-bugs.md"
 			},
 			"issue": 880,
-			"commit": null,
+			"commit": "c4b65e4e1",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -6954,7 +6954,7 @@
 				"doc": "docs/re/original-bugs.md"
 			},
 			"issue": 881,
-			"commit": null,
+			"commit": "5c13741d3",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -7009,7 +7009,7 @@
 				"doc": "docs/re/original-bugs.md"
 			},
 			"issue": 882,
-			"commit": null,
+			"commit": "42e83b06d",
 			"built": "2026-12-24",
 			"history": [
 				{
