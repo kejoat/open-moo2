@@ -3,8 +3,9 @@
 // Fuzzer of the closed room (review #636): random scripts from a grammar, random limits, memory that runs out at a
 // random allocation. Every script runs twice and must give the same result. Built apart from the game, together with
 // Lua itself under AddressSanitizer and UndefinedBehaviorSanitizer (tests/scripting/review/CMakeLists.txt).
-//   room_fuzz SEED SECONDS WORKFILE      WORKFILE keeps the script that runs now, so a crash leaves it behind
+//   room_fuzz SEED SECONDS WORKFILE [v]  WORKFILE keeps the script that runs now, so a crash leaves it behind
 //   room_fuzz --alloc FILE...            lets every single allocation of these scripts fail, one after the other
+//   room_fuzz --twice FILE               looks for differences between 40 runs of one script
 //   room_fuzz --run FILE                 one script with the limits of the game
 #include <unistd.h>
 
@@ -32,23 +33,32 @@ std::uint64_t allocations = 0;
 std::uint64_t fail_at = 0;  // 0 = never
 bool fail_on = false;       // all later ones fail too
 bool armed = false;
+std::vector<std::size_t>* sizes = nullptr;  // --twice: every request of the room
 bool refuse() {
-    if (!armed) return false;
+    if (!armed)
+        return false;
     ++allocations;
     return fail_at != 0 && (allocations == fail_at || (fail_on && allocations > fail_at));
 }
 }  // namespace review
 
 void* review_realloc(void* block, std::size_t size) {
+    if (review::armed && review::sizes != nullptr)
+        review::sizes->push_back(size);
     return review::refuse() ? nullptr : std::realloc(block, size);
 }
 void* operator new(std::size_t size) {
     void* block = review::refuse() ? nullptr : std::malloc(size != 0 ? size : 1);
-    if (block == nullptr) throw std::bad_alloc();
+    if (block == nullptr)
+        throw std::bad_alloc();
     return block;
 }
-void operator delete(void* block) noexcept { std::free(block); }
-void operator delete(void* block, std::size_t) noexcept { std::free(block); }
+void operator delete(void* block) noexcept {
+    std::free(block);
+}
+void operator delete(void* block, std::size_t) noexcept {
+    std::free(block);
+}
 
 namespace {
 
@@ -66,37 +76,137 @@ struct Generator {
 
     std::string name() { return pick({"a", "b", "c", "d", "e", "f", "t", "u", "s", "g", "x"}); }
     std::string number() {
-        return pick({"0", "1", "2", "3", "7", "-1", "-2", "10", "31", "63", "64", "100", "255", "1000", "4095", "20000", "65535",
-                     "2^31", "2^53", "1e308", "5e-324", "0/0", "1/0", "-1/0", "-0.0", "0.5", "3.0", "math.maxinteger",
-                     "math.mininteger", "math.maxinteger-1", "0x7fffffff", "0xffffffff", "1e15", "2.5"});
+        return pick({"0",
+                     "1",
+                     "2",
+                     "3",
+                     "7",
+                     "-1",
+                     "-2",
+                     "10",
+                     "31",
+                     "63",
+                     "64",
+                     "100",
+                     "255",
+                     "1000",
+                     "4095",
+                     "20000",
+                     "65535",
+                     "2^31",
+                     "2^53",
+                     "1e308",
+                     "5e-324",
+                     "0/0",
+                     "1/0",
+                     "-1/0",
+                     "-0.0",
+                     "0.5",
+                     "3.0",
+                     "math.maxinteger",
+                     "math.mininteger",
+                     "math.maxinteger-1",
+                     "0x7fffffff",
+                     "0xffffffff",
+                     "1e15",
+                     "2.5"});
     }
     std::string text() {
-        return pick({"''", "'a'", "'%d'", "'%s'", "'%5.2s'", "'%q'", "'%a'", "'%g'", "'%99.99f'", "'%i'", "'%c'", "'%x'", "'(a*)%1'",
-                     "'%b()'", "'%f[%w]'", "'[%a-]'", "'[^%s]*'", "'.-'", "'a-b'", "'()'", "'(()'", "'%'", "'['", "'[a'", "'^a+$'",
-                     "'\\0'", "'\\xff\\xfe'", "'\\xc3\\x80\\x80'", "'\\u{7FFFFFFF}'", "utf8.charpattern", "'0x1p4'", "'1e400'",
-                     "'0x'", "' 12 '", "'nan'", "'inf'", "'__index'", "'n'", "'x'", "'%0%1%2'", "'%%'", "'player'", "'count'",
-                     "string.rep('a',1000)", "string.rep('ab',500,'-')", "string.rep('(',300)", "string.rep('\\0',70)",
-                     "string.rep('a?',30)", "string.rep('x',40)", "string.rep('x',41)"});
+        return pick({"''",
+                     "'a'",
+                     "'%d'",
+                     "'%s'",
+                     "'%5.2s'",
+                     "'%q'",
+                     "'%a'",
+                     "'%g'",
+                     "'%99.99f'",
+                     "'%i'",
+                     "'%c'",
+                     "'%x'",
+                     "'(a*)%1'",
+                     "'%b()'",
+                     "'%f[%w]'",
+                     "'[%a-]'",
+                     "'[^%s]*'",
+                     "'.-'",
+                     "'a-b'",
+                     "'()'",
+                     "'(()'",
+                     "'%'",
+                     "'['",
+                     "'[a'",
+                     "'^a+$'",
+                     "'\\0'",
+                     "'\\xff\\xfe'",
+                     "'\\xc3\\x80\\x80'",
+                     "'\\u{7FFFFFFF}'",
+                     "utf8.charpattern",
+                     "'0x1p4'",
+                     "'1e400'",
+                     "'0x'",
+                     "' 12 '",
+                     "'nan'",
+                     "'inf'",
+                     "'__index'",
+                     "'n'",
+                     "'x'",
+                     "'%0%1%2'",
+                     "'%%'",
+                     "'player'",
+                     "'count'",
+                     "string.rep('a',1000)",
+                     "string.rep('ab',500,'-')",
+                     "string.rep('(',300)",
+                     "string.rep('\\0',70)",
+                     "string.rep('a?',30)",
+                     "string.rep('x',40)",
+                     "string.rep('x',41)"});
     }
     std::string library() {
-        return pick({"assert", "error", "ipairs", "next", "pairs", "pcall", "xpcall", "select", "type", "tostring", "tonumber",
-                     "rawequal", "rawget", "rawset", "rawlen", "getmetatable", "setmetatable", "print", "string.byte",
-                     "string.char", "string.find", "string.format", "string.gmatch", "string.gsub", "string.len", "string.lower",
-                     "string.match", "string.rep", "string.reverse", "string.sub", "string.upper", "table.concat", "table.create",
-                     "table.insert", "table.move", "table.pack", "table.remove", "table.sort", "table.unpack", "utf8.char",
-                     "utf8.codes", "utf8.codepoint", "utf8.len", "utf8.offset", "math.abs", "math.ceil", "math.floor", "math.fmod",
-                     "math.max", "math.min", "math.sqrt", "math.tointeger", "math.type", "math.ult", "game.treasury",
-                     "game.counter", "game.turn", "act.message", "act.add", "act.set_flag", "act.end_map", "on"});
+        return pick({"assert",         "error",
+                     "ipairs",         "next",
+                     "pairs",          "pcall",
+                     "xpcall",         "select",
+                     "type",           "tostring",
+                     "tonumber",       "rawequal",
+                     "rawget",         "rawset",
+                     "rawlen",         "getmetatable",
+                     "setmetatable",   "print",
+                     "string.byte",    "string.char",
+                     "string.find",    "string.format",
+                     "string.gmatch",  "string.gsub",
+                     "string.len",     "string.lower",
+                     "string.match",   "string.rep",
+                     "string.reverse", "string.sub",
+                     "string.upper",   "table.concat",
+                     "table.create",   "table.insert",
+                     "table.move",     "table.pack",
+                     "table.remove",   "table.sort",
+                     "table.unpack",   "utf8.char",
+                     "utf8.codes",     "utf8.codepoint",
+                     "utf8.len",       "utf8.offset",
+                     "math.abs",       "math.ceil",
+                     "math.floor",     "math.fmod",
+                     "math.max",       "math.min",
+                     "math.sqrt",      "math.tointeger",
+                     "math.type",      "math.ult",
+                     "game.treasury",  "game.counter",
+                     "game.turn",      "act.message",
+                     "act.add",        "act.set_flag",
+                     "act.end_map",    "on"});
     }
     std::string metatable() {
         std::string out = "{";
         const auto count = 1 + below(4);
         for (std::uint64_t i = 0; i < count; ++i) {
             const std::string event =
-                pick({"__index", "__newindex", "__call", "__eq", "__lt", "__le", "__concat", "__add", "__unm", "__close", "__tostring",
-                      "__name", "__pairs", "__metatable", "__idiv", "__shl", "__band", "__len", "__gc", "__mode"});
+                pick({"__index", "__newindex", "__call",  "__eq",       "__lt",   "__le",    "__concat",
+                      "__add",   "__unm",      "__close", "__tostring", "__name", "__pairs", "__metatable",
+                      "__idiv",  "__shl",      "__band",  "__len",      "__gc",   "__mode"});
             if (event == "__len") {
-                out += "__len=function() return " + pick({"0", "3", "-1", "1000", "2^40|0", "'x'", "1.5"}) + " end,";  // always the same answer: see fault 1
+                out += "__len=function() return " + pick({"0", "3", "-1", "1000", "2^40|0", "'x'", "1.5"}) +
+                       " end,";  // always the same answer: see fault 1
             } else {
                 out += event + "=" + (chance(50) ? function() : value()) + ",";
             }
@@ -108,29 +218,40 @@ struct Generator {
         const auto count = below(6);
         for (std::uint64_t i = 0; i < count; ++i) {
             switch (below(4)) {
-                case 0: out += "[" + value() + "]=" + value() + ","; break;
-                case 1: out += name() + "=" + value() + ","; break;
-                default: out += value() + ",";
+                case 0:
+                    out += "[" + value() + "]=" + value() + ",";
+                    break;
+                case 1:
+                    out += name() + "=" + value() + ",";
+                    break;
+                default:
+                    out += value() + ",";
             }
         }
-        if (chance(15)) out += "table.unpack({},1," + number() + ")";
+        if (chance(15))
+            out += "table.unpack({},1," + number() + ")";
         return out + "}";
     }
     std::string function() {
         const bool dots = chance(40);
-        const std::string rest = dots ? pick({"...", "a,...", "...t", "a,b,...t"}) : pick({"", "a", "a,b", "a,b,c"});
+        const std::string rest = dots ? pick({"...", "a,...", "...w", "a,b,...w"}) : pick({"", "a", "a,b", "a,b,c"});
         ++depth;
         std::string out = "function(" + rest + ") " + block(3);
-        if (chance(60)) out += " return " + (dots && chance(50) ? std::string("...") : value() + (chance(30) ? "," + value() : ""));
+        if (chance(60))
+            out += " return " + (dots && chance(50) ? pick({"...", "...", "w", "w.n"})
+                                                    : value() + (chance(30) ? "," + value() : ""));
         --depth;
         return out + " end";
     }
     std::string call() {
         std::string callee = chance(75) ? library() : name();
-        std::string out = chance(15) ? "(" + value() + "):" + pick({"rep", "gsub", "find", "upper", "format", "sub", "byte", "x"}) : callee;
+        std::string out =
+            chance(15) ? "(" + value() + "):" + pick({"rep", "gsub", "find", "upper", "format", "sub", "byte", "x"})
+                       : callee;
         out += "(";
         const auto count = below(5);
-        for (std::uint64_t i = 0; i < count; ++i) out += (i != 0 ? "," : "") + value();
+        for (std::uint64_t i = 0; i < count; ++i)
+            out += (i != 0 ? "," : "") + value();
         return out + ")";
     }
     std::string value() {
@@ -140,17 +261,45 @@ struct Generator {
         }
         std::string out;
         switch (below(16)) {
-            case 0: case 1: out = number(); break;
-            case 2: case 3: out = text(); break;
-            case 4: case 5: case 6: out = name(); break;
-            case 7: out = table(); break;
-            case 8: out = function(); break;
-            case 9: out = "setmetatable(" + table() + "," + metatable() + ")"; break;
-            case 10: out = "(" + value() + pick({"+", "-", "*", "/", "//", "%", "^", "..", "<", "<=", "==", "~=", "&", "|", "~", "<<", ">>", " and ", " or "}) + value() + ")"; break;
-            case 11: out = "(" + pick({"-", "not ", "#", "~"}) + value() + ")"; break;
-            case 12: out = name() + "[" + value() + "]"; break;
-            case 13: out = pick({"nil", "true", "false", "_G", "_ENV", "string", "table"}); break;
-            default: out = call();
+            case 0:
+            case 1:
+                out = number();
+                break;
+            case 2:
+            case 3:
+                out = text();
+                break;
+            case 4:
+            case 5:
+            case 6:
+                out = name();
+                break;
+            case 7:
+                out = table();
+                break;
+            case 8:
+                out = function();
+                break;
+            case 9:
+                out = "setmetatable(" + table() + "," + metatable() + ")";
+                break;
+            case 10:
+                out = "(" + value() +
+                      pick({" + ", " - ", "*", "/", "//", "%", "^", " .. ", "<", "<=", "==", "~=", "&", "|", "~", "<<",
+                            ">>", " and ", " or "}) +
+                      value() + ")";
+                break;
+            case 11:
+                out = "(" + pick({"-", "not ", "#", "~"}) + value() + ")";
+                break;
+            case 12:
+                out = name() + "[" + value() + "]";
+                break;
+            case 13:
+                out = pick({"nil", "true", "false", "_G", "_ENV", "string", "table"});
+                break;
+            default:
+                out = call();
         }
         --depth;
         return out;
@@ -162,18 +311,46 @@ struct Generator {
         }
         std::string out;
         switch (below(16)) {
-            case 0: case 1: case 2: out = name() + "=" + value(); break;
-            case 3: out = name() + "[" + value() + "]=" + value(); break;
-            case 4: case 5: case 6: out = "pcall(function() " + block(3) + " end)"; break;
-            case 7: out = "for i=" + number() + "," + number() + "," + number() + " do " + block(2) + " end"; break;
-            case 8: out = "for i=1," + pick({"3", "20", "300"}) + " do " + block(3) + " end"; break;
-            case 9: out = "for k,v in " + pick({"pairs(", "ipairs(", "next,(", "utf8.codes(", "string.gmatch(s,"}) + value() + ") do " + block(2) + " end"; break;
-            case 10: out = "do local z<close> = setmetatable({}," + metatable() + ") " + block(2) + " end"; break;
-            case 11: out = "xpcall(" + function() + "," + function() + ")"; break;
-            case 12: out = "if " + value() + " then " + block(2) + " else " + block(2) + " end"; break;
-            case 13: out = "local " + name() + pick({"", "<const>"}) + "=" + value(); break;
-            case 14: out = "do local n=0 while n<" + pick({"5", "200", "1e9"}) + " do n=n+1 " + block(2) + " end end"; break;
-            default: out = "local _=" + call();
+            case 0:
+            case 1:
+            case 2:
+                out = name() + "=" + value();
+                break;
+            case 3:
+                out = name() + "[" + value() + "]=" + value();
+                break;
+            case 4:
+            case 5:
+            case 6:
+                out = "pcall(function() " + block(3) + " end)";
+                break;
+            case 7:
+                out = "for i=" + number() + "," + number() + "," + number() + " do " + block(2) + " end";
+                break;
+            case 8:
+                out = "for i=1," + pick({"3", "20", "300"}) + " do " + block(3) + " end";
+                break;
+            case 9:
+                out = "for k,v in " + pick({"pairs(", "ipairs(", "next,(", "utf8.codes(", "string.gmatch(s,"}) +
+                      value() + ") do " + block(2) + " end";
+                break;
+            case 10:
+                out = "do local z<close> = setmetatable({}," + metatable() + ") " + block(2) + " end";
+                break;
+            case 11:
+                out = "xpcall(" + function() + "," + function() + ")";
+                break;
+            case 12:
+                out = "if " + value() + " then " + block(2) + " else " + block(2) + " end";
+                break;
+            case 13:
+                out = "local " + (chance(80) ? name() : std::string("q<const> ")) + "=" + value();
+                break;
+            case 14:
+                out = "do local n=0 while n<" + pick({"5", "200", "1e9"}) + " do n=n+1 " + block(2) + " end end";
+                break;
+            default:
+                out = "local _=" + call();
         }
         --depth;
         return out + " ";
@@ -181,16 +358,22 @@ struct Generator {
     std::string block(std::uint64_t most) {
         std::string out;
         const auto count = 1 + below(most);
-        for (std::uint64_t i = 0; i < count; ++i) out += statement();
+        for (std::uint64_t i = 0; i < count; ++i)
+            out += statement();
         return out;
     }
     std::string script() {
-        std::string out = "local a,b,c,d,e,f,s=1,'b',{},3.5,nil,print,'some text (a(b)c) 123' t={1,2,3} u={} g=function(...) return ... end ";
+        std::string out =
+            "local a,b,c,d,e,f,s=1,'b',{},3.5,nil,print,'some text (a(b)c) 123' t={1,2,3} u={} g=function(...) return "
+            "... end ";
         const auto count = 2 + below(12);
-        for (std::uint64_t i = 0; i < count; ++i) out += chance(60) ? "pcall(function() " + statement() + "end) " : statement();
-        if (chance(50)) out += "on('turn_end', function(e) " + block(4) + " end) ";
-        if (chance(5) && out.size() > 10) {  // broken text for the compiler
-            for (int i = 0; i < 3; ++i) out[below(out.size())] = static_cast<char>(33 + below(90));
+        for (std::uint64_t i = 0; i < count; ++i)
+            out += chance(92) ? "pcall(function() " + statement() + "end) " : statement();
+        if (chance(50))
+            out += "on('turn_end', function(e) " + block(4) + " end) ";
+        if (chance(3) && out.size() > 10) {  // broken text for the compiler
+            for (int i = 0; i < 3; ++i)
+                out[below(out.size())] = static_cast<char>(33 + below(90));
         }
         return out;
     }
@@ -248,7 +431,8 @@ int fail_each(ScriptEngine& engine, const char* name) {
     }
     review::fail_at = 0;
     std::printf("%s: %s, %llu allocations, %d ended as a fault, %d as an exception for the host\n", name,
-                std::string(to_string(plain.result.fault)).c_str(), static_cast<unsigned long long>(total), faults, thrown);
+                std::string(to_string(plain.result.fault)).c_str(), static_cast<unsigned long long>(total), faults,
+                thrown);
     return 0;
 }
 
@@ -257,7 +441,8 @@ int fail_each(ScriptEngine& engine, const char* name) {
 int main(int argc, char** argv) {
     const auto engine = make_lua_engine();
     if (argc > 2 && std::string(argv[1]) == "--alloc") {
-        for (int i = 2; i < argc; ++i) fail_each(*engine, argv[i]);
+        for (int i = 2; i < argc; ++i)
+            fail_each(*engine, argv[i]);
         return 0;
     }
     if (argc > 2 && std::string(argv[1]) == "--run") {
@@ -266,7 +451,41 @@ int main(int argc, char** argv) {
                     static_cast<unsigned long long>(out.result.instructions), out.result.message.c_str());
         return 0;
     }
-    if (argc < 4) return 2;
+    if (argc > 2 && std::string(argv[1]) == "--twice") {
+        // The same script many times: names the first request of memory that differs.
+        const std::string text = read_file(argv[2]);
+        std::vector<std::size_t> before;
+        std::uint64_t instructions = 0;
+        std::vector<void*> holes;
+        for (int i = 0; i < 40; ++i) {
+            std::vector<std::size_t> now;
+            now.reserve(1'000'000);
+            review::sizes = &now;
+            const Outcome out = run(*engine, text, Limits{});
+            review::sizes = nullptr;
+            if (i != 0 && out.result.instructions != instructions) {
+                std::size_t at = 0;
+                while (at < now.size() && at < before.size() && now[at] == before[at])
+                    ++at;
+                std::printf(
+                    "run %d: %llu instructions, before %llu; requests %zu and %zu, first difference at %zu: %zu and "
+                    "%zu bytes\n",
+                    i, static_cast<unsigned long long>(out.result.instructions),
+                    static_cast<unsigned long long>(instructions), now.size(), before.size(), at,
+                    at < now.size() ? now[at] : 0, at < before.size() ? before[at] : 0);
+            }
+            instructions = out.result.instructions;
+            before = now;
+            holes.push_back(std::malloc(static_cast<std::size_t>(i) * 104 + 40));  // moves the later addresses
+        }
+        std::printf("last: %llu instructions, %s\n", static_cast<unsigned long long>(instructions),
+                    read_file(argv[2]).substr(0, 60).c_str());
+        for (void* hole : holes)
+            std::free(hole);
+        return 0;
+    }
+    if (argc < 4)
+        return 2;
     const std::uint64_t first = std::strtoull(argv[1], nullptr, 10);
     const double seconds = std::strtod(argv[2], nullptr);
     const auto begin = std::chrono::steady_clock::now();
@@ -278,13 +497,22 @@ int main(int argc, char** argv) {
     for (; std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count() < seconds; ++seed) {
         Generator generator(seed);
         const std::string text = generator.script();
-        if (text.size() > kMaxScriptBytes) continue;
-        { std::ofstream(argv[3], std::ios::binary | std::ios::trunc) << "-- seed " << seed << "\n" << text; }
+        if (text.size() > kMaxScriptBytes)
+            continue;
+        {
+            std::ofstream(argv[3], std::ios::binary | std::ios::trunc) << "-- seed " << seed << "\n" << text;
+        }
         Limits limits;
-        limits.instructions = 20'000 + generator.below(200'000);
-        if (generator.chance(40)) limits.memory = 50'000 + generator.below(400'000);
-        if (generator.chance(20)) limits.string_length = 40 + generator.below(3000);
+        limits.instructions = 10'000 + generator.below(generator.chance(20) ? 200'000 : 40'000);
+        if (generator.chance(40))
+            limits.memory = 50'000 + generator.below(400'000);
+        if (generator.chance(20))
+            limits.string_length = 40 + generator.below(3000);
         alarm(120);
+        if (argc > 4)
+            std::fprintf(stderr, "seed %llu, instructions %llu, memory %zu, text %zu\n",
+                         static_cast<unsigned long long>(seed), static_cast<unsigned long long>(limits.instructions),
+                         limits.memory, limits.string_length);
         review::fail_at = 0;
         review::allocations = 0;
         const auto start = std::chrono::steady_clock::now();
@@ -292,11 +520,16 @@ int main(int argc, char** argv) {
         const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         const std::uint64_t total = review::allocations;
         const Outcome two = run(*engine, text, limits);
+        if (argc > 4)
+            std::fprintf(stderr, "end: %s\n", one.result.message.c_str());
         ++counts[static_cast<std::size_t>(one.result.fault)];
         if (one.result.fault != two.result.fault || one.result.instructions != two.result.instructions ||
             one.result.message != two.result.message || one.commands != two.commands) {
             ++different;
-            std::printf("DIFFERENT RESULT seed %llu: %s / %s\n", static_cast<unsigned long long>(seed), one.result.message.c_str(), two.result.message.c_str());
+            std::printf("DIFFERENT RESULT seed %llu: %d %llu %s / %d %llu %s\n", static_cast<unsigned long long>(seed),
+                        static_cast<int>(one.result.fault), static_cast<unsigned long long>(one.result.instructions),
+                        one.result.message.c_str(), static_cast<int>(two.result.fault),
+                        static_cast<unsigned long long>(two.result.instructions), two.result.message.c_str());
             std::fflush(stdout);
         }
         const double per = took / static_cast<double>(one.result.instructions + 5000);
@@ -308,13 +541,22 @@ int main(int argc, char** argv) {
             review::allocations = 0;
             review::fail_at = 1 + generator.below(total);
             review::fail_on = i == 1;
+            if (argc > 4)
+                std::fprintf(stderr, "seed %llu, instructions %llu, memory %zu, text %zu, refused request %llu%s\n",
+                             static_cast<unsigned long long>(seed),
+                             static_cast<unsigned long long>(limits.instructions), limits.memory, limits.string_length,
+                             static_cast<unsigned long long>(review::fail_at),
+                             review::fail_on ? " and all after it" : "");
             (void)run(*engine, text, limits);
         }
         review::fail_at = 0;
     }
-    std::printf("seeds %llu to %llu: %llu fine, %llu errors, %llu instructions, %llu memory; %llu different; slowest %.0f ns per instruction (seed %llu)\n",
-                static_cast<unsigned long long>(first), static_cast<unsigned long long>(seed), static_cast<unsigned long long>(counts[0]),
-                static_cast<unsigned long long>(counts[1]), static_cast<unsigned long long>(counts[2]), static_cast<unsigned long long>(counts[3]),
-                static_cast<unsigned long long>(different), worst * 1e9, static_cast<unsigned long long>(worst_seed));
+    std::printf(
+        "seeds %llu to %llu: %llu fine, %llu errors, %llu instructions, %llu memory; %llu different; slowest %.0f ns "
+        "per instruction (seed %llu)\n",
+        static_cast<unsigned long long>(first), static_cast<unsigned long long>(seed),
+        static_cast<unsigned long long>(counts[0]), static_cast<unsigned long long>(counts[1]),
+        static_cast<unsigned long long>(counts[2]), static_cast<unsigned long long>(counts[3]),
+        static_cast<unsigned long long>(different), worst * 1e9, static_cast<unsigned long long>(worst_seed));
     return different != 0 ? 1 : 0;
 }
