@@ -7,6 +7,7 @@
 #include <array>
 #include <exception>
 #include <format>
+#include <span>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -55,13 +56,30 @@ std::uint32_t code_point(std::string_view bytes) {
     return code;
 }
 
-// False for characters that end a line, turn the writing or cannot be seen.
-bool is_plain(std::uint32_t code) {
-    const auto within = [code](std::uint32_t first, std::uint32_t last) { return code >= first && code <= last; };
-    return code >= 0x20U && !within(0x7F, 0x9F) && code != 0xADU && code != 0x061CU && !within(0x200B, 0x200F) &&
-           !within(0x2028, 0x202E) && !within(0x2060, 0x206F) && code != 0xFEFFU && !within(0xFFF9, 0xFFFB) &&
-           !within(0xE0000, 0xE007F);
+// First and last number of a group of characters.
+struct Group {
+    std::uint32_t first = 0;
+    std::uint32_t last = 0;
+};
+constexpr bool within(std::span<const Group> groups, std::uint32_t code) {
+    return std::ranges::any_of(groups, [code](Group group) { return code >= group.first && code <= group.last; });
 }
+
+// Characters that turn the direction of the writing: an editor shows such a line in another order than Lua reads it.
+constexpr std::array<Group, 4> kTurning{{{0x061C, 0x061C}, {0x200E, 0x200F}, {0x202A, 0x202E}, {0x2066, 0x2069}}};
+
+// Characters that end a line or cannot be seen: control characters, spaces without width, fillers of Hangul, empty
+// Braille, choices of variants, signs for notes and labels, and numbers that are no characters.
+constexpr std::array<Group, 22> kInvisible{
+    {{0x00, 0x1F},     {0x7F, 0x9F},       {0xAD, 0xAD},       {0x034F, 0x034F},  {0x115F, 0x1160}, {0x17B4, 0x17B5},
+     {0x180B, 0x180F}, {0x200B, 0x200D},   {0x2028, 0x2029},   {0x2060, 0x2065},  {0x206A, 0x206F}, {0x2800, 0x2800},
+     {0x3164, 0x3164}, {0xFDD0, 0xFDEF},   {0xFE00, 0xFE0F},   {0xFEFF, 0xFEFF},  {0xFFA0, 0xFFA0}, {0xFFF0, 0xFFFB},
+     {0xFFFE, 0xFFFF}, {0x1BCA0, 0x1BCA3}, {0x1D173, 0x1D17A}, {0xE0000, 0xE0FFF}}};
+
+// Accents that are drawn over the letter before them; piles of them cover other lines.
+constexpr std::array<Group, 5> kAccents{
+    {{0x0300, 0x036F}, {0x1AB0, 0x1AFF}, {0x1DC0, 0x1DFF}, {0x20D0, 0x20FF}, {0xFE20, 0xFE2F}}};
+constexpr int kMaxAccents = 2;  // on one letter, enough for every language
 
 }  // namespace
 
@@ -94,6 +112,9 @@ std::string check_script_text(std::string_view text) {
         if (length == 0) {
             return std::format("the script is not valid UTF-8 at byte {}", at);
         }
+        if (const std::uint32_t code = code_point(text.substr(at, length)); within(kTurning, code)) {
+            return std::format("the script has a character that turns the writing at byte {} (U+{:04X})", at, code);
+        }
         at += length;
     }
     return {};
@@ -102,6 +123,7 @@ std::string check_script_text(std::string_view text) {
 std::string clean_text(std::string_view text, std::size_t max_bytes) {
     std::string out;
     std::size_t at = 0;
+    int accents = 0;  // since the last letter
     while (at < text.size() && at < max_bytes) {
         const std::size_t length = utf8_length(text, at);
         if (length == 0) {
@@ -110,7 +132,8 @@ std::string clean_text(std::string_view text, std::size_t max_bytes) {
             continue;
         }
         const std::uint32_t code = code_point(text.substr(at, length));
-        if (is_plain(code)) {
+        accents = within(kAccents, code) ? accents + 1 : 0;
+        if (!within(kInvisible, code) && !within(kTurning, code) && accents <= kMaxAccents) {
             out += text.substr(at, length);
         } else {
             out += code < 0x80U ? std::format("\\x{:02x}", code) : std::format("\\u{{{:x}}}", code);
