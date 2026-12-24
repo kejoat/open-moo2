@@ -49,16 +49,16 @@ constexpr int kResearchPerTurn = 0xAC;  // player record: research points per tu
 
 TEST_CASE("rule fixes 2: each id sets its own switch", "[sim][rules][fixes]") {
     const auto flags = [](const TurnRules& r) {
-        return std::vector<bool>{r.ai.fix_colony_worth_flags, r.combat.fix_damage_quirks,
-                                 r.combat.fix_out_of_range_shot, r.design.fix_tech_of_player_zero,
-                                 r.research.fix_ai_quirks};
+        return std::vector<bool>{r.ai.fix_colony_worth_flags,      r.combat.fix_damage_quirks,
+                                 r.combat.fix_out_of_range_shot,   r.design.fix_own_prices,
+                                 r.design.fix_tech_of_player_zero, r.research.fix_ai_quirks};
     };
-    CHECK(flags(*with({})) == std::vector<bool>(5, false));
-    const std::vector<std::string> ids{"fix.ai.colony_worth_flags", "fix.combat.damage_quirks",
-                                       "fix.combat.out_of_range_reads", "fix.design.tech_of_player_zero",
-                                       "fix.research.ai_quirks"};
+    CHECK(flags(*with({})) == std::vector<bool>(6, false));
+    const std::vector<std::string> ids{"fix.ai.colony_worth_flags",      "fix.combat.damage_quirks",
+                                       "fix.combat.out_of_range_reads",  "fix.design.own_prices",
+                                       "fix.design.tech_of_player_zero", "fix.research.ai_quirks"};
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        std::vector<bool> want(5, false);
+        std::vector<bool> want(6, false);
         want[i] = true;
         INFO(ids[i]);
         CHECK(flags(*with({ids[i]})) == want);

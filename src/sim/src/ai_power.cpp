@@ -39,7 +39,7 @@ constexpr std::uint32_t u32c(std::int64_t v) noexcept {
 }  // namespace
 
 // The design routines work on a copy of the tables; these copy it in and back.
-void Ai::sync_design(bool ships_too) {
+void Ai::sync_design(bool ships_too, int designer) {
     dstate_.players = s_.players;
     if (ships_too) {
         dstate_.ships = s_.ships;
@@ -49,7 +49,8 @@ void Ai::sync_design(bool ships_too) {
     if (env_ != nullptr) {
         dstate_.tactical_off = env_->tactical_off;
         dstate_.speed_flag = env_->speed_flag;
-        dstate_.current = env_->current_player;
+        const bool own = designer >= 0 && env_->design != nullptr && env_->design->fix_own_prices;
+        dstate_.current = own ? designer : env_->current_player;
         dstate_.stardate = env_->stardate;
         dstate_.ship_names = env_->ship_names;
     }

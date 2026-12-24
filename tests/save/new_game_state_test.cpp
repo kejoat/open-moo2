@@ -18,6 +18,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
@@ -488,6 +489,42 @@ TEST_CASE("new game state: the guarded star and the home stars are renamed over 
             CHECK(static_cast<char>(built->stars[star].raw[i]) == drawn[i]);
         }
     }
+}
+
+// fix.design.own_prices reaches the very first designs (#938, #976): the government discount of an empire counts for
+// its own ships. Without it all empires pay as the first human.
+TEST_CASE("new game state: the first designs are paid by the empire that makes them (#938)", "[newgame][save][fixes]") {
+    std::vector<sim::PickBlock> picks = plain_picks();
+    for (std::size_t r = 0; r < picks.size(); ++r) {
+        picks[r][0] = static_cast<std::int8_t>(r % 4);  // the governments
+    }
+    sim::DesignRules own = rules().design;
+    sim::apply_rule_fixes(own, std::vector<std::string>{"fix.design.own_prices"});
+    CHECK(own.fix_own_prices);
+    const auto designs = [](const save::SaveFile& game, std::size_t empire) {
+        const auto& raw = game.players.at(empire).raw;
+        return std::vector<std::uint8_t>(raw.begin() + 0x326, raw.begin() + 0x326 + 5 * sim::kDesignBytes);
+    };
+    int changed = 0;
+    for (const bool tactical : {false, true}) {
+        for (std::uint32_t seed = 938; seed < 942; ++seed) {
+            CAPTURE(tactical, seed);
+            sim::NewGameSettings settings;
+            settings.players = 8;
+            settings.tech_level = 2;
+            settings.tactical_combat = tactical;
+            save::NewGameStateInput in = make_input(settings, seed, picks);
+            const auto plain = save::build_new_game_save(in, "test");
+            in.design = &own;
+            const auto fixed = save::build_new_game_save(in, "test");
+            REQUIRE((plain.has_value() && fixed.has_value()));
+            CHECK(designs(*plain, 0) == designs(*fixed, 0));
+            for (std::size_t empire = 1; empire < 8; ++empire) {
+                changed += designs(*plain, empire) != designs(*fixed, empire) ? 1 : 0;
+            }
+        }
+    }
+    CHECK(changed > 0);
 }
 
 TEST_CASE("new game state: free slots wait for the colony ships of an average start", "[newgame][save]") {

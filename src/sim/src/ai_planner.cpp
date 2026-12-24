@@ -517,7 +517,7 @@ int Ai::create_ship(int p, int slot, int c) {
 }
 
 void Ai::refit_target_ship(int p, int ship, int slot) {
-    sync_design(false);
+    sync_design(false, p);
     ShipDesign sd = design_routines();
     const RecordTable design = sd.slot_copy(p, slot);
     const int old_cost = s_.ships.i16(ship, 0x5E);
@@ -539,7 +539,7 @@ void Ai::refit_target_ship(int p, int ship, int slot) {
 void Ai::load_support_design(int p, int kind) {
     auto& pl = s_.players;
     const DesignRules& dr = *env_->design;
-    sync_design(false);
+    sync_design(false, p);
     ShipDesign sd = design_routines();
     std::array<std::uint8_t, kDesignSize> d{};
     const std::string& name = kind == 1   ? env_->colony_ship_name
@@ -596,7 +596,7 @@ void Ai::load_largest_design(int p) {
         !env_->design->fix_largest_class_simple) {
         return;
     }
-    sync_design(false);
+    sync_design(false, p);
     RecordTable rec(kDesignRecord, 1);
     design_routines().strategic_design(rec, p, 5, env_->hull_names);
     for (int i = 0; i < kDesignRecord; ++i) {
@@ -606,7 +606,7 @@ void Ai::load_largest_design(int p) {
 
 // The hull class 5 design on the empire's technology (the AI design routine; it draws), the class name over the name.
 void Ai::top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf) {
-    sync_design(false);
+    sync_design(false, p);
     dstate_.rng = s_.rng;
     ShipDesign sd = design_routines();
     RecordTable rec(kDesignRecord, 1);

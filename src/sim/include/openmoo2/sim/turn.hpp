@@ -264,9 +264,10 @@ struct TurnState {
     TacticalSettings tactical_settings{};
     EffectPictures effect_pictures{};
     TacticalOptions tactical_options{};
-    // Remake, several humans at one computer: a changed treaty is told to all who know one of the two empires. The
-    // original asks first whether the human who ended the turn last does, so the others may hear nothing (#598).
-    bool treaties_told_to_all = false;
+    // Remake, several humans at one computer: nothing in the turn depends on who of them ended it last. A changed
+    // treaty is told to all who know one of the two empires (the original asks first whether that human does, so the
+    // others may hear nothing, #598), and whoever attacks the extra star has his ships on the left (#938).
+    bool people_equal = false;
     // The computer's side modes the last tactical battle ended with: the original never clears them, and the first
     // round of the next battle reads them (docs/re/original-bugs.md Q14). Not in any save, so every turn starts with
     // zero, as the original does after a program start.

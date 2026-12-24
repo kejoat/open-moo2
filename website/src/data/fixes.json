@@ -4067,6 +4067,61 @@
 			]
 		},
 		{
+			"id": "fix.design.own_prices",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "AI ship design pays its own prices",
+				"de": "KI-Schiffsentwurf mit eigenen Preisen"
+			},
+			"sees": {
+				"en": "Computer players design ships as if weapons cost them what they cost you, and needed as much room. With several players at one computer it depends on who ended the turn last.",
+				"de": "Computergegner entwerfen Schiffe, als kosteten Waffen sie so viel wie dich und brauchten so viel Platz. Bei mehreren Spielern an einem Rechner hängt es davon ab, wer den Zug zuletzt beendet hat."
+			},
+			"when": {
+				"en": "In every design by a computer player.",
+				"de": "Bei jedem Entwurf eines Computergegners."
+			},
+			"right": {
+				"en": "What a weapon costs and how small it is follows from the technologies and the government of the empire that builds the ship.",
+				"de": "Was eine Waffe kostet und wie klein sie ist, folgt aus den Technologien und der Regierung des Reichs, das das Schiff baut."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Calculates with the technologies and the government of the computer player himself.",
+				"de": "Rechnet mit den Technologien und der Regierung des Computergegners selbst."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-15",
+				"doc": "docs/re/ship-design.md",
+				"ref": "Q22"
+			},
+			"issue": 938,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 938
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 938
+				}
+			]
+		},
+		{
 			"id": "fix.design.tech_of_player_zero",
 			"state": "switch",
 			"group": "combat",
