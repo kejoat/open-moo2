@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 109> kRegistry{{
+constexpr std::array<RuleOptionDef, 110> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -439,6 +439,12 @@ constexpr std::array<RuleOptionDef, 109> kRegistry{{
      "of the game's language. No effect with English game data.",
      "1.31: Der Bericht eines automatischen Gefechts nennt Monster und Invasoren in jeder Sprache auf Englisch. Fix: "
      "die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung."},
+    {"fix.ui.captured_label", F, true, true, "The word captured in the ship window",
+     "Das Wort gekapert im Schiffsfenster",
+     "1.31: after a captured ship was looked at in a battle, the ship window on the map calls every ship captured."
+     " Fix: the word stands only where it is true.",
+     "1.31: Wurde in einer Schlacht ein gekapertes Schiff angesehen, nennt das Schiffsfenster auf der Karte danach"
+     " jedes Schiff gekapert. Fix: Das Wort steht nur da, wo es stimmt."},
     {"fix.ui.fleet_scroll_bar", F, true, true, "Scroll bar after a change of the fleet",
      "Bildlaufleiste nach einem Wechsel der Flotte",
      "1.31: after the arrows showed another fleet, the scroll bar of the fleet and officer screens stands in a "

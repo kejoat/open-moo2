@@ -260,6 +260,7 @@ voice_volume = 100
 #  * fix.specials.claimed_system_keeps_planets: Claiming a special keeps planet specials
 #    fix.turn.economy_step_first: Empire economy before colonies
 #  * fix.ui.battle_report_names: Monster names in the battle report
+#  * fix.ui.captured_label: The word captured in the ship window
 #  * fix.ui.fleet_scroll_bar: Scroll bar after a change of the fleet
 #  * fix.ui.list_put_back: Colonists put back in the colonies list
 #  * fix.ui.load_list_month: Month in the list of saves for several

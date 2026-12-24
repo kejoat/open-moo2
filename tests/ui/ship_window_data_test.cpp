@@ -4,10 +4,11 @@
 // own data, saves and battle states, owner's PC only; docs/re/ship-window.md). Runs when MOO2_LBX_DIR names the data
 // folder and OPENMOO2_SHIP_WINDOW_CASES a local text file with one case per line:
 //
-//   <save.GAM | battle state.txt> <capture.png> ship=N [on=fleets] [ignore=x,y,w,h]...
+//   <save.GAM | battle state.txt> <capture.png> ship=N [on=fleets] [captured=1] [ignore=x,y,w,h]...
 //
 // Ship N of the save over the galaxy map or the fleets screen (their palettes differ), or record N of the battle state
-// (docs/tools/tactical-state.md; 0 = the planet). Every pixel the window draws is compared.
+// (docs/tools/tactical-state.md; 0 = the planet). captured=1: a captured ship was looked at in a battle before, so the
+// original's window on the map calls every ship captured. Every pixel the window draws is compared.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -26,6 +27,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -51,6 +53,7 @@ struct Case {
     std::string capture;
     int ship = 0;
     bool on_fleets = false;
+    bool captured = false;
     std::vector<render::Rect> ignore;
 };
 
@@ -63,6 +66,8 @@ Case parse_case(const std::string& line) {
             c.ship = std::stoi(word.substr(5));
         } else if (word == "on=fleets") {
             c.on_fleets = true;
+        } else if (word == "captured=1") {
+            c.captured = true;
         } else {
             REQUIRE(word.rfind("ignore=", 0) == 0);
             std::stringstream numbers(word.substr(7));
@@ -130,6 +135,9 @@ Opened open_campaign(const Case& c, ui::Assets& assets, const sim::TurnRules& ru
     auto state = save::to_turn_state(*save, c.source);
     REQUIRE(state);
     auto view = sim::campaign_ship_window(*state, rules, c.ship);
+    if (c.captured) {
+        view.record.w8(0, sim::sf::departed, 1);
+    }
     auto art = ui::load_ship_window_art(assets, view);
     REQUIRE(art.has_value());
     auto window = std::make_unique<ui::ShipWindowScreen>(std::move(view), *art, [](const std::string&) {});
