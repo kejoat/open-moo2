@@ -22,7 +22,7 @@ one empire that is played (`Session::viewer`):
 | an empire speaks / asks | diplomacy | empire | diplomacy / a question |
 | a colony builds nothing, conquered people wait | colonies | colony | a question |
 | a ship waits for the colonise answer | fleets | star | a question |
-| a fleet of another empire is new at a star with a colony | fleets | fleet | other fleets |
+| a fleet of another empire is new at a star with a colony, or on its way to it | fleets | fleet | other fleets |
 | a notice of the program (a failed auto-save), the end of the game | events | none | always |
 
 - The texts are the ones the windows show: the player's own E and R strings with the names filled in, the summary rows
@@ -34,7 +34,8 @@ one empire that is played (`Session::viewer`):
   so what is told never differs from what the windows show. No command, no draw, nothing written to the save.
 - **What the player may not know never enters**: the same state and the same view (`session_galaxy_view`) the screens use;
   a fleet counts only when the viewer sees it. The log belongs to one empire; it is never filled for another one.
-- Fleets of others at a colony are "new" when they were not there after the last turn (kept in memory, not saved). **When a
+- Fleets of others at a colony are "new" when they were not there after the last turn (kept in memory, not saved). A fleet
+  that flies to the colony's star is told as such, and once more when it is there. **When a
   game is loaded** (and when a hot-seat human sits down after a load) the fleets seen at his colonies at that moment count
   as known (`note_known_fleets`), so the first turn after loading tells only fleets that came after.
 - Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it.

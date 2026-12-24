@@ -164,9 +164,16 @@ struct FleetAt {
     std::uint8_t owner = 0;
     std::uint16_t star = 0;
     std::uint16_t first_ship = 0;
+    bool under_way = false;  // it flies there, or is ordered to
+
+    // How the log remembers it: a fleet that arrives is another one than the fleet on its way.
+    [[nodiscard]] std::pair<std::uint8_t, std::uint16_t> key() const {
+        constexpr std::uint16_t kUnderWay = 0x8000;
+        return {owner, static_cast<std::uint16_t>(under_way ? star | kUnderWay : star)};
+    }
 };
 
-// Where ships of others stand at a star with an own colony or outpost.
+// Where ships of others stand at a star with an own colony or outpost, or are on their way to it.
 std::vector<FleetAt> fleets_at_colonies(Session& session) {
     std::vector<FleetAt> out;
     const auto view = session_galaxy_view(session);
@@ -185,9 +192,10 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
             !sim::empire_mask_has(session.save->stars[static_cast<std::size_t>(star)].raw, kStarColoniesByte, viewer)) {
             continue;
         }
-        const auto same = [&](const FleetAt& f) { return f.owner == fleet.owner && f.star == star; };
-        if (std::ranges::none_of(out, same)) {
-            out.push_back({static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star), *slot});
+        const FleetAt found{static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star), *slot,
+                            word >= 500};
+        if (std::ranges::none_of(out, [&](const FleetAt& f) { return f.key() == found.key(); })) {
+            out.push_back(found);
         }
     }
     return out;
@@ -199,7 +207,7 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
 void note_known_fleets(Session& session) {
     session.log.seen_fleets.clear();
     for (const FleetAt& f : fleets_at_colonies(session)) {
-        session.log.seen_fleets.emplace_back(f.owner, f.star);
+        session.log.seen_fleets.push_back(f.key());
     }
 }
 
@@ -300,7 +308,7 @@ CollectedTurn collect_turn_events(Session& session) {
         sink.add(news.kind, news.place, news.number, news.text, StopCause::event);
     }
     for (const std::string& report : session.pending_reports) {
-        sink.add(EventKind::event, EventPlace::none, 0, report, StopCause::notice);
+        sink.add(EventKind::event, EventPlace::none, 0, data_name(session, report), StopCause::notice);
     }
     if (session.game_end) {
         sink.add(EventKind::event, EventPlace::none, 0, tr(session, "The game is over.", "Das Spiel ist zu Ende."),
@@ -472,7 +480,11 @@ CollectedTurn collect_turn_events(Session& session) {
                        ? tr(session, "A spy sabotaged a building.", "Ein Spion hat ein Gebäude sabotiert.")
                        : tr(session, "A spy stole a technology.", "Ein Spion hat eine Technologie gestohlen.");
         }
-        sink.add(EventKind::spy, deed->sabotage ? EventPlace::colony : EventPlace::none, 0, text, StopCause::spy);
+        const int colony = deed->sabotage && deed->planet < session.save->planets.size()
+                               ? static_cast<std::int16_t>(session.save->planets[deed->planet].colony)
+                               : -1;
+        sink.add(EventKind::spy, colony >= 0 ? EventPlace::colony : EventPlace::none, std::max(colony, 0), text,
+                 StopCause::spy);
         if (!read(sim::ReadReport::Kind::spies, deed->record)) {
             break;
         }
@@ -531,11 +543,13 @@ CollectedTurn collect_turn_events(Session& session) {
     }
     // Fleets of others at a star with a colony of the viewer, as far as the viewer sees them.
     for (const FleetAt& fleet : fleets_at_colonies(session)) {
-        const std::pair<std::uint8_t, std::uint16_t> key{fleet.owner, fleet.star};
+        const auto key = fleet.key();
         sink.out.fleets_now.push_back(key);
         if (std::ranges::find(session.log.seen_fleets, key) == session.log.seen_fleets.end()) {
             sink.add(EventKind::fleet, EventPlace::fleet, fleet.first_ship,
-                     fmt(tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
+                     fmt(fleet.under_way
+                             ? tr(session, "A fleet of {} is on its way to {}.", "Eine Flotte von {} fliegt zu {}.")
+                             : tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
                          race_name(session, fleet.owner), star_name(session, fleet.star)),
                      StopCause::fleet);
         }
