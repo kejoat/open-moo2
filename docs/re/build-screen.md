@@ -101,6 +101,9 @@ box moves (*verified* 2026-12-19, #253).
 
 ## The lists (*static*, the contents *verified* for the start colony)
 
+An entry is drawn bright when its code is in the screen's working queue, trade goods and housing too, however the screen was
+reached (0xb04fd, *static*; *verified* 2026-12-24 with an empty queue and with trade goods queued).
+
 - **Building list:** trade goods (-2), housing (-3), then every building id 1..48 except 11 for which the build check
   answers 1, sorted by the building's name (a plain character compare of the name strings, the original's library sort).
 - **Ship list:** building 11 while fewer are queued than the star has free planets and the check does not say 0
@@ -220,7 +223,7 @@ line, the weapon header and one line per used weapon slot (8 slots of 8 bytes fr
 weapon's name, plural when the count is 2 or more, the names of its modifications before or behind it; indented 5 px; **two short
 ones share a line**, the second at the tab stop +124, a long one has its own line; *verified* 2026-12-19), then the specials (39 bits from +0x17) the same way. Font 1 in the light blue of colour set 1, lines
 `height + spacing` apart. A click on a ship checks in this order: special unit -> notice E 0x23F; yard rule -> E 0x23E; captured ->
-E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the leader's name): YES sends the leader to the pool (the ship
+E 0x23D; a ship with a leader (+0x74 not -1) -> the question E 0x212 (the ship officer's rank word, E 776 + level, and name; #509): YES sends the leader to the pool (the ship
 keeps leader -1), NO leaves him aboard, **both continue** with the ship. Only CANCEL leaves (*verified* 2026-12-23, in both popups): it is lit while it is held, not under the pointer, and has
 no key; Escape does nothing and a right click opens a help box everywhere. The arrows have the keys `+` (down) and `-` (up). The ships and
 designs have fields without a picture: they act on the release. In Remake Escape leaves too.
