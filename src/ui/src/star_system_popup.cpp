@@ -184,34 +184,6 @@ std::int32_t round_tenths(std::int32_t v) {
     return v < 0 ? -((5 - v) / 10) : (v + 5) / 10;
 }
 
-// More than eight empires: when the fleets' icons would run into the gates or out of the strip, they stand closer, in
-// the order in which they are drawn, and each answers where it is not covered.
-void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end) {
-    if (ships.size() < 2) {
-        return;
-    }
-    std::int32_t first = ships.front().corner.x;
-    std::int32_t last = 0;
-    for (const PopupIcon& icon : ships) {
-        first = std::min(first, icon.corner.x);
-        last = std::max(last, icon.corner.x + icon.sprite->size.w);
-    }
-    if (last <= end) {
-        return;
-    }
-    const auto gaps = static_cast<std::int32_t>(ships.size() - 1);
-    const std::int32_t way = end - ships.back().sprite->size.w - first;
-    for (std::int32_t k = 0; k <= gaps; ++k) {
-        PopupIcon& icon = ships[static_cast<std::size_t>(k)];
-        icon.corner.x = first + way * k / gaps;
-        icon.field.x = icon.corner.x;
-        if (k < gaps) {
-            icon.field.w = std::min(icon.field.w, first + way * (k + 1) / gaps - icon.corner.x);
-        }
-    }
-    OPENMOO2_LOG_TRACE("ui", "star system box: {} fleet icons stand closer, up to column {}", ships.size(), end);
-}
-
 // The sprite's colour values row by row (0 = transparent).
 std::vector<std::uint8_t> rasterize(const render::Sprite& sprite) {
     render::Framebuffer8 fb(sprite.size, 0);
@@ -1525,6 +1497,32 @@ std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept {
         return std::nullopt;
     }
     return static_cast<std::uint8_t>(nearest - 1);
+}
+
+void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end) {
+    if (ships.size() < 2) {
+        return;
+    }
+    std::int32_t first = ships.front().corner.x;
+    std::int32_t last = 0;
+    for (const PopupIcon& icon : ships) {
+        first = std::min(first, icon.corner.x);
+        last = std::max(last, icon.corner.x + icon.sprite->size.w);
+    }
+    if (last <= end) {
+        return;
+    }
+    const auto gaps = static_cast<std::int32_t>(ships.size() - 1);
+    const std::int32_t way = end - ships.back().sprite->size.w - first;
+    for (std::int32_t k = 0; k <= gaps; ++k) {
+        PopupIcon& icon = ships[static_cast<std::size_t>(k)];
+        icon.corner.x = first + way * k / gaps;
+        icon.field.x = icon.corner.x;
+        if (k < gaps) {
+            icon.field.w = std::min(icon.field.w, first + way * (k + 1) / gaps - icon.corner.x);
+        }
+    }
+    OPENMOO2_LOG_TRACE("ui", "star system box: {} fleet icons stand closer, up to column {}", ships.size(), end);
 }
 
 PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,

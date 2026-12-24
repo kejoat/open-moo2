@@ -77,8 +77,9 @@ struct ReportArt {
     std::string spies{};                   // the active spies line
     std::string allies{};                  // "<label>\r<races>\r\r<label>\r<races>" block at the bottom left
     std::vector<std::string> relations{};  // its lines, when it has so many names that it is a list to scroll
-    std::array<std::vector<ReportListGroup>, kReportTabs> lists{};  // the four tabs' technology lists
-    std::shared_ptr<const render::Sprite> grid{};                   // APP_PICS.LBX 0: the grid behind the pictures
+    std::array<std::shared_ptr<const render::Sprite>, 2> relation_arrows{};  // for it: RACERPRT.LBX 4 and 5
+    std::array<std::vector<ReportListGroup>, kReportTabs> lists{};           // the four tabs' technology lists
+    std::shared_ptr<const render::Sprite> grid{};  // APP_PICS.LBX 0: the grid behind the pictures
 };
 
 // Loads the pictures and texts for the report described by `view`; `viewer_race` is unused for now.

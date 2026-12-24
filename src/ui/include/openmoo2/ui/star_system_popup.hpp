@@ -197,6 +197,10 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
 // Colours 192..255 of `palette` as the box of `art` sets them: those of its planets.
 void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& palette);
 
+// More than eight empires: when the fleets' icons would run into the gates or out of the strip (last column `end`),
+// they stand closer, in the order in which they are drawn, and each answers where it is not covered.
+void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end);
+
 // Which planet, fleet icon or gate icon the pointer is on in a box drawn at `origin` (the original keeps the last
 // matching planet field; fleet and gate fields win over planets, a belt comes last). Keeps the animation phases of
 // `previous`. `belt_shift`: how far the place where a belt answers lies beside its picture (kLeadersBeltShift).
