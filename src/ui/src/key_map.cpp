@@ -203,7 +203,13 @@ std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, 
         }
         return std::string{token};
     };
+    // An action without a key: a dash in a line of several actions (#884). Two keys of one action, or a line with the
+    // minus key in it, leave the key out.
+    const auto leaves_out = [](std::string_view joint) {
+        return joint.size() > 3;
+    };  // "or" and "and", not " / " and ", "
     std::string out;
+    bool any = false;
     std::string_view rest = keys;
     std::string_view joint;
     while (true) {
@@ -215,7 +221,12 @@ std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, 
                 found = s;
             }
         }
-        if (const std::string part = replaced(rest.substr(0, at)); !part.empty()) {
+        std::string part = replaced(rest.substr(0, at));
+        any = any || !part.empty();
+        if (part.empty() && !(joint.empty() && found.empty()) && !leaves_out(joint) && !leaves_out(found)) {
+            part = "-";
+        }
+        if (!part.empty()) {
             out += std::string{out.empty() ? "" : joint} + part;
         }
         if (at == std::string_view::npos) {
@@ -224,7 +235,7 @@ std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, 
         joint = found;
         rest.remove_prefix(at + found.size());
     }
-    return out.empty() ? std::string{"-"} : out;
+    return any ? out : std::string{"-"};
 }
 
 }  // namespace openmoo2::ui

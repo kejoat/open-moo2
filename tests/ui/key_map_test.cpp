@@ -241,6 +241,24 @@ TEST_CASE("keys: the leaders screen's own letters stay in the list of keys (#883
     CHECK(column("Fleet: armed") == "W / F7");
 }
 
+TEST_CASE("keys: an action without a key has a dash in the list of keys (#884)", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("fleet_all")] = {};
+    CHECK(ui::bound_help_keys("A / N", keys, Language::english) == "- / N");
+    CHECK(ui::bound_help_keys("Esc, F5, F9", keys, Language::german) == "Esc, F5, F9");
+    keys.keys[action("quick_save")] = {};
+    CHECK(ui::bound_help_keys("Esc, F5, F9", keys, Language::german) == "Esc, -, F9");
+    keys.keys[action("fleet_none")] = {};
+    CHECK(ui::bound_help_keys("A / N", keys, Language::english) == "-");
+    // Two keys of one action: the other one is enough. Beside the minus key a dash would be a key.
+    keys.keys[action("colonies")] = {KeyChord{}, key_f(2)};
+    CHECK(ui::bound_help_keys("C  or  F2", keys, Language::english) == "F2");
+    CHECK(ui::bound_help_keys("C  oder  F2", keys, Language::german) == "F2");
+    keys.keys[action("map_farther")] = {};
+    CHECK(ui::bound_help_keys("Wheel, + and -", keys, Language::english) == "Wheel, +");
+    CHECK(ui::bound_help_keys("Mausrad, + und -", keys, Language::german) == "Mausrad, +");
+}
+
 TEST_CASE("keys: the page takes a new key, refuses the fixed ones and resets", "[ui][keys]") {
     KeyBindings last;
     int changes = 0;
