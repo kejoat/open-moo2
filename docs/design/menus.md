@@ -126,8 +126,8 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
   tutorial), and a window moved with the mouse or F11 when no line of the window was used. An import of another copy of the game restarts the
   program; the changes made on the page before it are kept, as when the program is closed (#787).
 - The page of the keys has the same three buttons, the Rules window Cancel and Accept. What they keep still belongs to the page below them.
-- Default sets back the shown page only. It leaves alone what is the player's work or belongs elsewhere: the language, the rules, the window
-  (shown as, monitor, resolution), build lists, folders.
+- Default sets back the lines of the shown page only. It leaves alone what is the player's work or belongs elsewhere: the player's own keys (their
+  page has a Default of its own), the language, the rules, the window (shown as, monitor, resolution), build lists, folders.
 - **Rules.** Three lines: the preset, bug fixes and rule changes with "so many of so many". A click opens the Rules window, which keeps its look and
   all its options. Outside a game this is what the next new game starts with (`last_rules_remake`); the window is offered again there. In a running
   game the three lines are dimmed, they show the rules of that game, and the window opens only to read.

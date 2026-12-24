@@ -319,7 +319,6 @@ std::vector<SettingRow> make_rows() {
     rows.push_back(action_row("open:keys", {"Change the keys...", "Tasten ändern..."},
         {"Every action and its keys; click a key and press the new one.",
          "Jede Aktion mit ihren Tasten: eine Taste anklicken und die neue drücken."}));
-    rows.back().reset = [](ComfortSettings& v) { v.keys = {}; };
 
     rows.push_back(switch_row("auto_save_every_turn", {"Save every turn", "Jeden Spielzug speichern"},
         {"Before every end of turn the game is saved in a slot of its own, beside the original's automatic save.",

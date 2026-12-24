@@ -221,6 +221,7 @@ TEST_CASE("settings pages: Defaults sets back the shown page only (#540)", "[ui]
     changed.monitor.set(&MonitorValues::glow, 70);
     changed.overlays.arrivals = true;
     changed.keys.keys[0][0] = {};
+    changed.comforts.wheel_lists = false;
     changed.access.calm = true;
     changed.access.signs = true;
     changed.language = Language::german;
@@ -243,7 +244,7 @@ TEST_CASE("settings pages: Defaults sets back the shown page only (#540)", "[ui]
     expected.game.auto_save = true;
     CHECK(after(ui::SettingsPage::gameplay) == expected);
     expected = changed;
-    expected.keys = {};
+    expected.comforts.wheel_lists = true;  // the player's own keys stay: their page has a Default of its own
     CHECK(after(ui::SettingsPage::controls) == expected);
     expected = changed;
     expected.overlays.arrivals = false;
@@ -252,6 +253,16 @@ TEST_CASE("settings pages: Defaults sets back the shown page only (#540)", "[ui]
     expected = changed;
     expected.access = {};
     CHECK(after(ui::SettingsPage::accessibility) == expected);
+}
+
+TEST_CASE("settings pages: with nothing but own keys changed there is nothing to set back (#902)", "[ui][settings]") {
+    ComfortSettings own;
+    own.keys.keys[0][0] = {};
+    Fixture f(own, nullptr, one_page(ui::SettingsPage::controls));
+    CHECK(f.screen.click_sound(middle(f.at().button(ui::PageButton::standard))) == ui::ClickSound::none);
+    f.click(middle(f.at().button(ui::PageButton::standard)));
+    CHECK(f.changes == 0);
+    CHECK(f.screen.values().keys == own.keys);
 }
 
 TEST_CASE("settings pages: a row that cannot be changed now says why (#540)", "[ui][settings]") {
