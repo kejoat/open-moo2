@@ -155,6 +155,10 @@ margin-top:.9rem;align-items:flex-end}textarea{flex:1;min-height:2.7rem;font:inh
 border:1px solid var(--l1);border-radius:8px;padding:.5rem .7rem;resize:vertical}textarea:focus{outline:none;
 border-color:var(--a1)}.send{font:inherit;color:var(--t);background:var(--s2);border:1px solid var(--l2);
 border-radius:8px;padding:.5rem 1rem;cursor:pointer}.send:hover{border-color:var(--a1);color:var(--a1)}
+.points{margin:1.2rem 0;padding:0;list-style:none;counter-reset:p}.points>li{counter-increment:p;border-top:1px solid var(--l2);
+padding:.9rem 0}.points>li>strong{font-size:1.05rem}.points>li>strong::before{content:'(' counter(p) ') '}.points dl{margin:.5rem 0 0}
+.points dl>div{display:grid;grid-template-columns:11rem 1fr;gap:.2rem 1rem;margin:.35rem 0}.points dt{color:var(--m)}.points dd{margin:0}
+@media(max-width:40rem){.points dl>div{grid-template-columns:1fr}}
 .s{border-top:1px solid var(--l1);padding:1rem 0 .6rem}.done{color:var(--ok)}.eff{color:var(--m)}summary{cursor:pointer}
 h4{font-size:1.05rem;margin:0 0 .2rem}.pics{margin:1.2rem 0}.pics>div{display:flex;flex-wrap:wrap;gap:.75rem}figure{margin:0;
 min-width:0;flex:1 1 240px}figure.w640{flex:640 1 160px}figure.w960{flex:960 1 240px}figure.w1280{flex:1280 1 320px}figure.w1920{flex:1920 1 480px}figure.w2560{flex:2560 1 640px}
@@ -242,12 +246,18 @@ def render(store: Store, secret: str, nonce: str) -> str:
         return out + (f'<p class="credit">A click on a picture fills the window with it: another click zooms in, the arrow '
                       f'keys change the picture, Escape closes. {CREDIT}</p>' if out else "")
 
+    def points(q: dict) -> str:
+        """Several things in one question, numbered, each with its rows."""
+        rows = lambda p: "".join(f'<div><dt>{escape(r["label"])}</dt><dd>{escape(r["text"])}</dd></div>' for r in p["rows"])
+        items = "".join(f'<li><strong>{escape(p["title"])}</strong><dl>{rows(p)}</dl></li>' for p in q.get("points", []))
+        return f'<ol class="points">{items}</ol>' if items else ""
+
     def question(q: dict) -> str:
         return (f'<article class="q" id="{escape(q["id"])}"><p class="meta"><strong>{escape(q["id"])}</strong>'
                 f'<a href="{ISSUES}{int(q["issue"])}" target="_blank" rel="noreferrer">#{int(q["issue"])}</a>'
                 f'<span>asked {escape(q["asked"])}</span><span class="state" role="status"></span></p>'
                 f'<h3>{escape(q["title"])}</h3><p>{escape(q["about"])}</p>'
-                + pictures(q)
+                + points(q) + pictures(q)
                 + "".join(option(q, o) for o in q["options"])
                 + f'<div class="note"><textarea rows="3" maxlength="{MAX_NOTE}" aria-label="Note" '
                   'placeholder="Note or another answer (optional)"></textarea>'

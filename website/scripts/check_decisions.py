@@ -36,6 +36,9 @@ def problems(data: dict) -> list[str]:
                     out.append(f"open {name}: the recommendation '{entry.get('recommend')}' is no option")
                 if re.search(r"\b(your|the|this) chat\b", entry.get("about", "")):
                     out.append(f"open {name}: it points to a chat; everything needed, pictures too, stands in the question")
+                for n, point in enumerate(entry.get("points", []), 1):
+                    if not point.get("title") or not point.get("rows") or not all(r.get("label") and r.get("text") for r in point["rows"]):
+                        out.append(f"open {name}: point {n} needs a title and rows with label and text")
                 if entry.get("when") not in ("now", "later"):
                     out.append(f"open {name}: 'when' must be now or later")
     return out

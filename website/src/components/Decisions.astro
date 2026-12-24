@@ -11,6 +11,7 @@ import { langOf } from '../data/site';
 interface Picture { file: string; label: string; alt: string; width: number; height: number }
 interface Question {
 	id: string; when: string; issue: number; title: string; asked: string; about: string;
+	points?: { title: string; rows: { label: string; text: string }[] }[];
 	pictures?: { title: string; note: string; images: Picture[] }[];
 	options: { key: string; name: string; means: string }[];
 	recommend: string; why: string;
@@ -53,6 +54,23 @@ const groups = [
 						</p>
 						<h3>{q.title}</h3>
 						<p>{q.about}</p>
+						{q.points && (
+							<ol class="dec-points">
+								{q.points.map((p) => (
+									<li>
+										<strong>{p.title}</strong>
+										<dl>
+											{p.rows.map((r) => (
+												<div>
+													<dt>{r.label}</dt>
+													<dd>{r.text}</dd>
+												</div>
+											))}
+										</dl>
+									</li>
+								))}
+							</ol>
+						)}
 						{(q.pictures ?? []).map((g) => (
 							<section class="dec-pics">
 								<h4>{g.title}</h4>
@@ -133,6 +151,15 @@ const groups = [
 	.dec-key { flex: none; width: 1.8rem; height: 1.8rem; line-height: 1.7rem; text-align: center; border: 1px solid var(--mo-line2); border-radius: 50%; font-weight: 600; color: var(--mo-text); }
 	.dec-tag { margin-left: 0.6rem; font-size: 0.85rem; color: var(--mo-ok); }
 	.dec-why { color: var(--mo-muted); }
+	.dec-points { margin: 1.2rem 0; padding: 0; list-style: none; counter-reset: point; }
+	.dec-points > li { counter-increment: point; border-top: 1px solid var(--mo-line2); padding: 0.9rem 0; }
+	.dec-points > li > strong { font-size: 1.05rem; color: var(--mo-text); }
+	.dec-points > li > strong::before { content: '(' counter(point) ') '; }
+	.dec-points dl { margin: 0.5rem 0 0; }
+	.dec-points dl > div { display: grid; grid-template-columns: 11rem 1fr; gap: 0.2rem 1rem; margin: 0.35rem 0; }
+	.dec-points dt { color: var(--mo-muted); }
+	.dec-points dd { margin: 0; }
+	@media (max-width: 40rem) { .dec-points dl > div { grid-template-columns: 1fr; } }
 	.dec-pics { margin: 1.2rem 0; }
 	.dec-pics h4 { font-size: 1.05rem; margin: 0 0 0.2rem; color: var(--mo-text); }
 	.dec-pics div { display: flex; flex-wrap: wrap; gap: 0.75rem; }
