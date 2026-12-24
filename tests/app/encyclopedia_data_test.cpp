@@ -55,6 +55,42 @@ bool cut_well(const std::vector<std::string>& lines, std::string value) {
 
 }  // namespace
 
+// Our page about the breakthrough says what the rules of the running game do with the points above the cost (#706).
+TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for surplus research", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.game_mode = save::SidecarMode::modern;
+    session.sidecar = save::Sidecar{};
+    session.sidecar->mode = save::SidecarMode::modern;
+    const auto page = [&session](Language language) {
+        session.language = language;
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        for (const ui::BookPage& p : (*book)->pages) {
+            if (p.area == ui::BookArea::rules &&
+                p.name.find(language == Language::german ? "Durchbruch" : "breakthrough") != std::string::npos) {
+                return p.text;
+            }
+        }
+        return std::string{};
+    };
+    CHECK(page(Language::english).find("the points are used up, also those above the cost.") != std::string::npos);
+    CHECK(page(Language::german).find("verbraucht, auch die") != std::string::npos);
+    session.sidecar->options = {"opt.research.keep_surplus"};
+    CHECK(page(Language::english).find("the points above it count for the next field") != std::string::npos);
+    CHECK(page(Language::english).find("also those above the cost") == std::string::npos);
+    CHECK(page(Language::german).find("sind nur die Kosten verbraucht") != std::string::npos);
+    CHECK(page(Language::german).find("verbraucht, auch die") == std::string::npos);
+}
+
 TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
