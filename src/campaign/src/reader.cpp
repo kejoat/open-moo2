@@ -140,7 +140,7 @@ public:
 private:
     // ---- problems ----
     void problem(std::uint32_t line, std::string text, bool warning = false) {
-        if (problems_.size() < kMaxProblems) {
+        if (room_for(problems_, warning)) {
             problems_.push_back({.warning = warning,
                                  .file = std::string{file_},
                                  .line = line,
