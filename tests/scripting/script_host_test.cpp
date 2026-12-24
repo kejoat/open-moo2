@@ -211,6 +211,58 @@ TEST_CASE("script host: an event caused by the script's own command does not sta
     CHECK(engine.runs == 2);
 }
 
+TEST_CASE("script host: no order reaches the next map", "[scripting][security]") {
+    // A campaign that goes to the next map while the order is still carried out, which it should not do.
+    class NextMap final : public CampaignAccess {
+    public:
+        ScriptHost* host = nullptr;
+        ScriptEngine* engine = nullptr;
+        std::vector<Function> applied;
+        std::string answer;
+        Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            return Value{std::int64_t{0}};
+        }
+        std::string refusal(const Command&) const override { return {}; }
+        std::string apply(const Command& command) override {
+            applied.push_back(command.function);
+            if (command.function == Function::end_map) {
+                answer = host->start(GameMode::remake, "y", *engine);
+                host->restore({.stop = ScriptStop{}, .turn = 99});
+            }
+            return {};
+        }
+    };
+    FakeEngine engine;
+    std::string why;
+    engine.work = [&why](ApiSession& session, const Limits&) {
+        count_one(session);
+        const auto end_map = [&session] {
+            return session.call(Function::end_map, std::vector<Value>{Value{std::string("won")}}).value() ==
+                   Value{true};
+        };
+        CHECK(end_map());
+        const auto more =
+            session.call(Function::add, std::vector<Value>{Value{std::string("n")}, Value{std::int64_t{1}}});
+        CHECK(more.value() == Value{false});
+        why = session.refused();
+        CHECK_FALSE(end_map());
+        return EngineResult{};
+    };
+    ScriptHost host;
+    NextMap campaign;
+    campaign.host = &host;
+    campaign.engine = &engine;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    host.notify(kTurnEnd, campaign);
+    CHECK(campaign.applied == std::vector<Function>{Function::add, Function::end_map});
+    CHECK_THAT(why, ContainsSubstring("map ends"));
+    CHECK_THAT(campaign.answer, ContainsSubstring("still busy"));
+    CHECK(engine.loads == 1);
+    CHECK(host.state().turn == 3);
+    CHECK_FALSE(host.state().stop);
+    CHECK(host.start(GameMode::remake, "y", engine).empty());  // after notify()
+}
+
 TEST_CASE("script host: what is not a text of a script is refused before anything runs", "[scripting][security]") {
     FakeEngine engine;
     const auto why = [&engine](std::string text) {
