@@ -294,6 +294,9 @@ inline constexpr auto kOtherResults = std::to_array<Attack>({
     {"roots by power", "local x = 2 print(x^0.5)", End::error, "exponent must be an integer"},
     {"NaN as text", "local z = 0 assert(tostring(z/z) == 'nan' and tostring(-1/z) == '-inf')", End::harmless},
     {"NaN in a format", "local z = 0 string.format('%f', z/z)", End::error, "NaN"},
+    {"arguments are checked in a fixed order",
+     "local _, why = pcall(math.fmod) assert(why:find('#1')) _, why = pcall(math.fmod, 1) assert(why:find('#2'))",
+     End::harmless},
     {"numbers of more than 500 letters", R"lua(
         local half = '0.' .. string.rep('0', 323) .. '24703282292062327208'  -- below half of the smallest fraction
         assert(tonumber('0.' .. string.rep('3', 498)) == 1 / 3)

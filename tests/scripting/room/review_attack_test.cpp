@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <new>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -325,6 +326,25 @@ TEST_CASE("script room review: variables are not closed after the end", "[script
     CHECK(lines.empty());
     CHECK(ended("local s = 'x' while true do s = s .. s end").fault == Fault::memory);
     CHECK(lines.empty());
+}
+
+// #984: a function of the program that gets no memory is no error that a script can catch.
+TEST_CASE("script room review: no memory in the program ends the script", "[scripting][room][review]") {
+    class NoMemory final : public CampaignAccess {
+    public:
+        openmoo2::Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            throw std::bad_alloc();
+        }
+        std::string refusal(const Command&) const override { return {}; }
+        std::string apply(const Command&) override { return {}; }
+    };
+    const NoMemory campaign;
+    ApiSession session(campaign);
+    const EngineResult result =
+        make_lua_engine()->run("on('turn_end', function() act.set_flag('enough', (pcall(game.turn))) end)",
+                               {.event = Event::turn_end, .turn = 1}, session, Limits{});
+    CHECK(result.fault == Fault::memory);
+    CHECK(session.commands().empty());
 }
 
 // #712: with LeakSanitizer (the Linux run) every room that is not closed is an error.
