@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
@@ -87,6 +88,22 @@ ui::Transition no_network(Session& session) {
         ui::kNoticeTextBaseMap));
 }
 
+// The original's red box with one of its own texts, over the console.
+ui::Transition red_notice(Session& session, std::string text) {
+    auto base = ui::load_multiplayer_art(*session.assets);
+    if (!base) {
+        OPENMOO2_LOG_WARN("app", "{}", base.error());
+        return ui::Transition::stay();
+    }
+    auto box = ui::load_warning_box_art(*session.assets, base->palette);
+    if (!box) {
+        OPENMOO2_LOG_WARN("app", "{}", box.error());
+        return ui::Transition::stay();
+    }
+    return ui::Transition::push(
+        std::make_unique<ui::WarningBoxScreen>(*box, base->fonts, std::move(text), std::nullopt));
+}
+
 }  // namespace
 
 // Leaves the set-up back to the multiplayer window.
@@ -118,13 +135,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
             if (mode != ui::MultiplayerMode::hotseat || (!start && button != ui::MultiplayerButton::load)) {
                 return no_network(session);
             }
-            auto next = start ? open_new_game_options(options, session, std::make_shared<HotseatHumans>())
-                              : open_load_list(options, session);
+            const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+            if (!start && classic) {
+                if (std::string none = no_multiplayer_save(session); !none.empty()) {
+                    return red_notice(session, std::move(none));
+                }
+            }
+            auto next = start     ? open_new_game_options(options, session, std::make_shared<HotseatHumans>())
+                        : classic ? open_multiplayer_load_list(options, session)
+                                  : open_load_list(options, session, true);
             if (!next) {
                 OPENMOO2_LOG_WARN("app", "{}", next.error());
                 return ui::Transition::stay();
             }
-            return ui::Transition::push(std::move(*next)).fading(start, false);
+            return ui::Transition::push(std::move(*next)).fading(start || classic, false);
         })};
 }
 

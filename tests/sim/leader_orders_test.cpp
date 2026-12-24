@@ -285,6 +285,23 @@ TEST_CASE("leader orders: the answer to an offer after the turn", "[leaders][com
     CHECK(yes.players.u8(0, 0x5A1) == 0xFF);
     CHECK(yes.players.u32(0, 0x32) == 1000U - static_cast<unsigned>(r.bc));
 
+    // The popup draws one number for each colony of an empire without a capitol, none with one (#291).
+    TurnState homeless = s;
+    homeless.num_colonies = 4;
+    for (const int c : {0, 2, 3}) {
+        homeless.colonies.w8(c, 0, 0);
+    }
+    TurnState at_home = homeless;
+    at_home.colonies.w8(3, 0x13F, 1);
+    Rng expected = homeless.rng;
+    REQUIRE(apply_command(at_home, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = false}}).ok());
+    CHECK(at_home.rng.seed() == expected.seed());
+    REQUIRE(apply_command(homeless, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = false}}).ok());
+    for (const std::uint32_t n : {1U, 2U, 3U}) {
+        (void)expected.rnd(n);
+    }
+    CHECK(homeless.rng.seed() == expected.seed());
+
     TurnState poor = s;
     poor.players.w32(0, 0x32, 0);
     CHECK(apply_command(poor, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}}).refusal ==

@@ -15,6 +15,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
@@ -30,6 +31,9 @@ constexpr std::size_t kHLeave = 0xBB;
 constexpr std::size_t kHFirstMonth = 0xBE;
 constexpr std::size_t kHStardate = 0xCA;
 constexpr std::size_t kHUnnamed = 0xCB;
+constexpr std::size_t kHNoneForSeveral = 0xF4;
+constexpr std::size_t kHNotForSeveral = 0xFD;
+constexpr std::size_t kHEmptySlot = 0x184;
 constexpr std::string_view kDamagedMark = "* INVALID *";  // both lines of such a slot
 
 // A string of the data's H table; "" when missing.
@@ -168,15 +172,18 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     return std::move(*game).transition();
 }
 
-// From the main menu into the game: the picture fades out and the game's fades in; a message about a failure does not.
+// From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
+// not.
 ui::Transition into_game(ui::Transition t) {
     const bool game = t.kind != ui::Transition::Kind::push && t.kind != ui::Transition::Kind::stay;
-    return game ? std::move(t).fading(true, true) : std::move(t);
+    // The choice of the next player stands there at once (recorded, docs/re/hotseat.md "Fades and sounds").
+    const bool map = !t.next || t.next->name() != "next-player";
+    return game ? std::move(t).fading(true, map) : std::move(t);
 }
 
 // What the load list can do; the save screen adds to it.
 ui::GameMenuActions load_actions(const Options& options, Session& session,
-                                 const std::shared_ptr<const ui::GameMenuArt>& art) {
+                                 const std::shared_ptr<const ui::GameMenuArt>& art, bool several = false) {
     // The lists as they were drawn: a click means the file the player saw.
     auto shown = std::make_shared<std::vector<SaveList>>();
     ui::GameMenuActions actions;
@@ -193,8 +200,13 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
         return rows;
     };
     actions.last_slot = [&session] { return session.options.last_slot; };
-    actions.load = [&options, &session, shown](std::size_t list, std::size_t row) {
+    actions.load = [&options, &session, shown, several](std::size_t list, std::size_t row) {
         const SaveList& l = (*shown)[list];
+        if (several && l.slots[row].game_mode == 0) {
+            return notice(session,
+                          own_text(session, "This is a game for one player. LOAD GAME in the main menu opens it.",
+                                   "Das ist ein Spiel für eine Person. LOAD GAME im Hauptmenü öffnet es."));
+        }
         return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own);
     };
     actions.not_loadable = [&session, shown, art](std::size_t list, std::size_t row) {
@@ -294,7 +306,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
 }
 
 // The load list of the main menu.
-Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options, Session& session) {
+Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options, Session& session,
+                                                                  bool several) {
     if (!session.assets) {
         return Unexpected<std::string>{"load list: the data is not open"};
     }
@@ -302,12 +315,74 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options&
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    ui::GameMenuActions actions = load_actions(options, session, *art);
+    ui::GameMenuActions actions = load_actions(options, session, *art, several);
     actions.load = [load = std::move(actions.load)](std::size_t list, std::size_t row) {
         return into_game(load(list, row));
     };
     return std::unique_ptr<ui::Screen>{
         std::make_unique<ui::GameMenuScreen>(std::move(*art), ui::GameMenuState{}, std::move(actions))};
+}
+
+namespace {
+
+// A slot the original offers in its list for several: any game that is not for one.
+bool for_several(const SaveSlot& slot) {
+    return (slot.state == SlotState::ready || slot.state == SlotState::network) && slot.game_mode >= 1 &&
+           slot.game_mode <= 3;
+}
+
+}  // namespace
+
+std::string no_multiplayer_save(const Session& session) {
+    const std::vector<SaveList> lists = list_saves(session);
+    return std::ranges::any_of(lists.front().slots, for_several) ? std::string{} : h_text(session, kHNoneForSeveral);
+}
+
+// The original's list of the set-up, with its faults: no month in the dates, and a refused slot is named one too low.
+Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(const Options& options,
+                                                                              Session& session) {
+    if (!session.assets) {
+        return Unexpected<std::string>{"saves for several: the data is not open"};
+    }
+    auto art = ui::load_multiplayer_load_art(*session.assets);
+    auto boxes = ui::load_game_menu_art(*session.assets, true);
+    if (!art || !boxes) {
+        return Unexpected<std::string>{!art ? art.error() : boxes.error()};
+    }
+    auto warning = ui::load_warning_box_art(*session.assets, ui::multiplayer_load_palette((*art)->base));
+    if (!warning) {
+        return Unexpected<std::string>{warning.error()};
+    }
+    const auto slots = std::make_shared<std::array<SaveSlot, kSaveSlots>>(list_saves(session).front().slots);
+    ui::MultiplayerLoadScreen::Rows rows;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const SaveSlot& slot = (*slots)[i];
+        const ui::SaveRow line = row_of(session, slot);
+        const bool empty = slot.state == SlotState::empty;
+        rows[i] = {.loadable = for_several(slot),
+                   .icon = line.icon,
+                   .name = empty ? h_text(session, kHEmptySlot) : line.name,
+                   .stardate = empty ? std::string{kDamagedMark} : line.stardate};
+        if (!empty && slot.time) {
+            rows[i].date = std::format("    {:2}, {:<4}  {:02}:{:02}", slot.time->day, slot.time->year, slot.time->hour,
+                                       slot.time->minute);
+        }
+    }
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::MultiplayerLoadScreen>(
+        std::move(*art), std::move(rows),
+        [&options, &session, slots, fonts = (*art)->base.fonts, warning = *warning,
+         boxes = *boxes](std::size_t row) -> ui::Transition {
+            const SaveSlot& slot = (*slots)[row];
+            if (!for_several(slot)) {
+                return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(
+                    warning, fonts, h_text(session, kHNotForSeveral, static_cast<int>(row)), std::nullopt));
+            }
+            if (slot.state == SlotState::network) {
+                return not_loadable(session, boxes, slot);
+            }
+            return into_game(load_slot(options, session, slot, true));
+        },
+        [] { return ui::Transition::pop().fading(true, true); })};
 }
 
 // Which of "continue" and "load" the main menu offers.

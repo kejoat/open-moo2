@@ -593,7 +593,11 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     if (err.empty() && hotseat_game(session) && !session.game_end) {
         auto seats = open_next_player(session, name);  // the next human picks himself before anything is shown
         if (seats) {
-            return ui::Transition::replace(std::move(*seats));
+            // The original fades the old map out; the choice of the next player then stands there at once, the map of
+            // the last human left fades in (recorded, docs/re/hotseat.md "Fades and sounds").
+            const bool classic = session.game_mode == save::SidecarMode::classic;
+            const bool map = (*seats)->name() == "galaxy-map";
+            return ui::Transition::replace(std::move(*seats)).fading(classic, classic && map);
         }
         OPENMOO2_LOG_ERROR("app", "{}", seats.error());
     }
@@ -634,6 +638,7 @@ public:
           before_(std::move(before)),
           worker_(std::move(worker)),
           private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {
+        session_.battle_choice_palette.reset();        // the map of a new turn has its own palette again
         const auto here = human_at_computer(session);  // after loading: nobody, also when all are done (#570)
         at_computer_ = here ? static_cast<int>(*here) : -1;
         window_for(-1);

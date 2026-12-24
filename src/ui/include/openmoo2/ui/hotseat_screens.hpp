@@ -76,6 +76,63 @@ private:
     FrameSides sides_;
 };
 
+// ---- the saves of games for several (Classic) --------------------------------------------------------------------
+
+inline constexpr std::size_t kMultiplayerSaveRows = 10;
+
+// One row: the texts are ready to draw, in the codes of the game's fonts.
+struct MultiplayerSaveRow {
+    bool loadable = false;  // a game for several; any other row is dark
+    std::uint8_t icon = 0;  // 0 one player or empty, 1 at one computer, 2 network or modem
+    std::string name{};
+    std::string stardate{};
+    std::string date{};
+};
+
+// Its pictures.
+struct MultiplayerLoadArt {
+    MultiplayerArt base{};
+    std::shared_ptr<const render::Sprite> panel{};                 // entry 255
+    std::shared_ptr<const render::Sprite> cancel_held{};           // entry 257, frame 1
+    std::shared_ptr<const render::Sprite> cancel{};                // its frame 0: the field
+    std::array<std::shared_ptr<const render::Sprite>, 3> icons{};  // entries 258..260
+};
+[[nodiscard]] Expected<std::shared_ptr<const MultiplayerLoadArt>, std::string> load_multiplayer_load_art(
+    Assets& assets);
+
+// Its colours: the console's palette with sixteen greens of its own.
+[[nodiscard]] formats::Vga6Palette multiplayer_load_palette(const MultiplayerArt& art);
+
+// The list behind LOAD in the multi-player set-up (docs/re/hotseat.md): one click on a row chooses it.
+class MultiplayerLoadScreen final : public Screen {
+public:
+    using Rows = std::array<MultiplayerSaveRow, kMultiplayerSaveRows>;
+    using Choose = std::function<Transition(std::size_t row)>;  // also for a dark row
+    using Cancel = std::function<Transition()>;
+    MultiplayerLoadScreen(std::shared_ptr<const MultiplayerLoadArt> art, Rows rows, Choose choose, Cancel cancel);
+    [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-load"; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void draw(Surface& surface) override;
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
+
+private:
+    [[nodiscard]] render::Point corner() const noexcept;
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const;
+    [[nodiscard]] bool on_cancel(render::Point p) const;
+    std::shared_ptr<const MultiplayerLoadArt> art_;
+    Rows rows_;
+    Choose choose_;
+    Cancel cancel_;
+    std::optional<std::size_t> hover_{};
+    bool pressed_ = false;
+    int pulse_ = 0;
+    int direction_ = 1;
+    int ticks_ = 0;
+    FrameSides sides_;
+};
+
 // ---- the human players of a new game ---------------------------------------------------------------------------
 
 // Buttons of the human players' box.

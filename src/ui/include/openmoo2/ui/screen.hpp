@@ -53,6 +53,7 @@ struct Transition {
         pop,      // the current screen closes; the one below gets input again (an empty stack ends the program)
         replace,  // the current screen closes and `next` takes its place
         restart,  // every open screen closes and `next` becomes the only one (another game, the main menu)
+        renew,    // the current screen stays and goes on with another scene (Screen::renewed), after a fade-out
         below,    // the screen below gets `event` (a click beside this box); see `pass`
         quit,     // leave the program
     };
@@ -80,6 +81,7 @@ struct Transition {
     [[nodiscard]] static Transition restart(std::unique_ptr<Screen> screen, std::unique_ptr<Screen> over = nullptr) {
         return {Kind::restart, std::move(screen), std::move(over)};
     }
+    [[nodiscard]] static Transition renew() { return {Kind::renew, nullptr}; }
     [[nodiscard]] static Transition quit() { return {Kind::quit, nullptr}; }
     [[nodiscard]] static Transition below(const InputEvent& event, BoxPass pass) {
         Transition t{Kind::below, nullptr};
@@ -230,6 +232,8 @@ public:
     virtual Transition uncovered() { return Transition::stay(); }
     // By the screen stack: a full screen that lay over this one has closed.
     virtual void shown_again() {}
+    // By the screen stack after Transition::renew: the fade-out is over, the next scene of the same screen begins.
+    virtual void renewed() {}
     // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
     // not get the click. Coordinates as in handle().
     [[nodiscard]] virtual ScreenHelp help() const { return {}; }
