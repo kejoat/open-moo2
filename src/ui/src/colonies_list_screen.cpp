@@ -995,8 +995,7 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
         if (!pop || !colonists_.pick_up) {
             break;
         }
-        constexpr std::uint8_t kStaysKind = 9;
-        if (row_at(row)->view.pops[*pop].empire == kStaysKind) {
+        if (row_at(row)->view.pops[*pop].kind == sim::PopKind::native) {
             OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} of colony {} cannot be picked up", *pop, colony);
             return colonists_.notice ? colonists_.notice(kCannotPickUp) : Transition::stay();
         }

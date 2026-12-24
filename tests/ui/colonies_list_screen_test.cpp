@@ -733,8 +733,8 @@ TEST_CASE("colonies list screen: in the Remake the stars of the small map select
 
 TEST_CASE("pop icons: the order of a row and the colonist under the pointer (#251)", "[ui][colonies]") {
     const std::vector<sim::PopSight> pops = {{.race = 3, .job = 0, .conquered = true, .empire = 3},
-                                             {.race = 0, .job = 0, .empire = 8},
-                                             {.race = 0, .job = 0, .empire = 9},
+                                             {.race = 0, .job = 0, .empire = 8, .kind = sim::PopKind::android},
+                                             {.race = 0, .job = 0, .empire = 9, .kind = sim::PopKind::native},
                                              {.race = 2, .job = 0, .empire = 2},
                                              {.race = 1, .job = 0, .empire = 1},
                                              {.race = 1, .job = 1, .empire = 1}};
@@ -750,6 +750,48 @@ TEST_CASE("pop icons: the order of a row and the colonist under the pointer (#25
     CHECK(ui::pop_under(row, 101, 20, 122) == 3);
     CHECK(ui::pop_under(row, 101, 20, 400) == 1);
     CHECK_FALSE(ui::pop_under({}, 101, 20, 101));
+}
+
+TEST_CASE("pop icons: with 13 empires the people of the ninth and tenth are no androids or natives",
+          "[ui][colonies][empires]") {
+    // There the empires 8 and 9 have the numbers that the androids and natives have in a game of eight.
+    const std::vector<sim::PopSight> pops = {{.race = 5, .job = 1, .empire = 8},
+                                             {.race = 6, .job = 2, .empire = 9},
+                                             {.race = 5, .job = 1, .empire = 13, .kind = sim::PopKind::android},
+                                             {.race = 5, .job = 0, .empire = 14, .kind = sim::PopKind::native},
+                                             {.race = 5, .job = 0, .empire = 8}};
+    CHECK(ui::pop_icon_entry(pops[0]) == 5 * 13 + 3);
+    CHECK(ui::pop_icon_entry(pops[1]) == 6 * 13 + 5);
+    CHECK(ui::pop_icon_entry(pops[2]) == 169);
+    CHECK(ui::pop_icon_entry(pops[3]) == 170);
+    CHECK(ui::pops_in_row(pops, 0) == std::vector<std::uint8_t>{4, 3});  // the natives behind the farmers
+}
+
+TEST_CASE("colonies list screen: natives stay, with 13 empires too, and the people of the tenth empire do not",
+          "[ui][colonies][empires]") {
+    for (const bool native : {false, true}) {
+        sim::ColoniesListView view = twelve_colonies();
+        const sim::PopSight who =
+            native ? sim::PopSight{.empire = 14, .kind = sim::PopKind::native} : sim::PopSight{.empire = 9};
+        view.rows[4].view.pops = {who};
+        const auto art = test_art();
+        int noticed = 0;
+        ui::ColoniesListScreen screen(view, art, [](std::uint16_t) { return ui::Transition::pop(); });
+        screen.set_colonist_handlers(
+            {.pick_up = [&](ui::CarriedColonists) -> std::optional<ui::ColoniesListScreen::Update> {
+                 return ui::ColoniesListScreen::Update{.view = view, .art = art};
+             },
+             .drop = {},
+             .notice =
+                 [&](std::size_t) {
+                     ++noticed;
+                     return ui::Transition::stay();
+                 },
+             .leave = {}});
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 105, 110));
+        CHECK(screen.state().carried.has_value() == !native);
+        CHECK(noticed == (native ? 1 : 0));
+    }
 }
 
 TEST_CASE("morale faces: one face per two steps, none for the governments without morale (#251)", "[ui][colonies]") {

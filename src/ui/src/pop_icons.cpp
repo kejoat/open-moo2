@@ -11,11 +11,10 @@ namespace {
 // Picture numbers: one set per race, and two special kinds.
 constexpr std::size_t kRaceStride = 13;
 constexpr std::size_t kConqueredPicture = 12;
-constexpr std::uint8_t kFarmerKind = 9, kFixedKind = 8;
-constexpr std::size_t kFarmerKindEntry = 170, kFixedKindEntry = 169;
+constexpr std::size_t kNativeEntry = 170, kAndroidEntry = 169;
 
 int group_of(const sim::PopSight& p) noexcept {
-    return p.empire == kFarmerKind ? 1 : p.empire == kFixedKind ? 2 : 0;
+    return p.kind == sim::PopKind::native ? 1 : p.kind == sim::PopKind::android ? 2 : 0;
 }
 
 }  // namespace
@@ -25,11 +24,11 @@ std::size_t pop_icon_entry(const sim::PopSight& pop) noexcept {
     if (pop.conquered) {
         return pop.race * kRaceStride + kConqueredPicture;
     }
-    if (pop.empire == kFarmerKind) {
-        return kFarmerKindEntry;
+    if (pop.kind == sim::PopKind::native) {
+        return kNativeEntry;
     }
-    if (pop.empire == kFixedKind) {
-        return kFixedKindEntry;
+    if (pop.kind == sim::PopKind::android) {
+        return kAndroidEntry;
     }
     return pop.race * kRaceStride + static_cast<std::size_t>(2 * pop.job + 1);
 }
