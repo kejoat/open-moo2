@@ -30,6 +30,7 @@ constexpr std::size_t kPurpleEmpire = 5;
 constexpr int kPromiseBody = 0x78, kPromiseSecond = 0x79;  // the line of an empire with a new colour: made from green
 constexpr std::uint8_t kPromiseLine[8] = {0x80, 0x7B, 0x78, 0x2C, 0x86, 0x9F, 0x83, 0x7E};
 constexpr std::int32_t kGateGap = 4;
+constexpr double kHalfPixel = 0.5;   // a place counts from the middle of a pixel, a picture from its corner
 constexpr std::int32_t kMiddle = 4;  // a star's bright middle reaches this far: no sign of another star lies on it
 
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
@@ -92,7 +93,7 @@ std::int32_t below_star(const MapViewport& viewport, const sim::StarSight& s) no
         return viewport.to_screen(s.x, s.y).y + shown_star_side(viewport, s.size) / 2;
     }
     return static_cast<std::int32_t>(
-        std::floor(viewport.to_screen_exactly(s.x, s.y).y + exact_star_side(viewport, s.size) / 2.0));
+        std::floor(growing_place(viewport, s.x, s.y).y + exact_star_side(viewport, s.size) / 2.0 - kHalfPixel));
 }
 
 NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::StarSight& s,
@@ -533,7 +534,7 @@ void draw_gate_marks(Surface& surface, render::SmoothPainter* painter, const Gal
         }
         const double growth = map_growth(viewport);
         const auto way = [&](double a, double b) { return grown(a, b * kClosestGrowth, growth); };
-        const FinePoint c = viewport.to_screen_exactly(s.x, s.y);
+        const FinePoint c = growing_place(viewport, s.x, s.y);
         const auto from = original(whole_step(viewport));
         const auto to = original(0);
         for (std::size_t k = 0; k < from.size(); ++k) {
@@ -543,7 +544,8 @@ void draw_gate_marks(Surface& surface, render::SmoothPainter* painter, const Gal
                 continue;
             }
             painter->picture(surface.pixels(), *surface.clip(), *small, large, detail_share(growth),
-                             {c.x + way(from[k].at.x, to[k].at.x), c.y + way(from[k].at.y, to[k].at.y),
+                             {c.x + way(from[k].at.x - kHalfPixel, to[k].at.x - kHalfPixel),
+                              c.y + way(from[k].at.y - kHalfPixel, to[k].at.y - kHalfPixel),
                               way(small->size.w, large->size.w), way(small->size.h, large->size.h)});
         }
     }
