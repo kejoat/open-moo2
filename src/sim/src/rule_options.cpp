@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 68> kRegistry{{
+constexpr std::array<RuleOptionDef, 70> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -219,6 +219,18 @@ constexpr std::array<RuleOptionDef, 68> kRegistry{{
      "1.31: Wer die Kolonieliste mit Kolonisten in der Hand verlässt, sieht bis zur nächsten Berechnung die Zahlen der "
      "Kolonie und des Reiches ohne deren Arbeit. Fix: Die Zahlen werden sofort neu berechnet. Ohne ihn fehlt "
      "ihre Arbeit auch der Runde, die gleich danach beendet wird."},
+    {"fix.ui.load_list_month", F, true, true, "Month in the list of saves for several",
+     "Monat in der Liste für mehrere Spieler",
+     "1.31: LOAD for several players lists the saves with dates that have no month. Fix: the month is shown. The list "
+     "stands before a game: the choice of your last new Classic game counts.",
+     "1.31: LADEN für mehrere Spieler zeigt die Spielstände mit Daten ohne Monat. Fix: Der Monat steht dabei. Die "
+     "Liste steht vor einem Spiel: Es gilt die Wahl deines letzten neuen Classic-Spiels."},
+    {"fix.ui.load_slot_number", F, true, true, "Slot number in the refusal for several",
+     "Nummer des Platzes in der Absage",
+     "1.31: in that list, the notice for a slot that cannot be opened names the number one lower. Fix: the slot's own "
+     "number. The choice of your last new Classic game counts.",
+     "1.31: In dieser Liste nennt die Meldung zu einem Platz, der sich nicht öffnen lässt, eine um eins kleinere "
+     "Nummer. Fix: die eigene Nummer. Es gilt die Wahl deines letzten neuen Classic-Spiels."},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "

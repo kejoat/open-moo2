@@ -33,7 +33,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words as in [`../re/original-bugs.md`](../re/original-bugs.md) section 4 (the source of the
-`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 63 entries today,
+`fix.*` list and the proposed Recommended flags; the flags stay proposals until the owner decides). 70 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -181,6 +181,8 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.ui.list_put_back` | colonies list left with colonists in hand: they work again, but the colony's and the empire's numbers stay without their work until the next calculation | the numbers are calculated at once. Recommended: a turn ended right then counts their work as missing, which nobody wants | verified (original-bugs B15, #235) |
 | `fix.ui.battle_report_names` | the report of an automatic battle names monsters and invaders in English in every language | the names of the data's language; no effect with English data. Recommended: display only | verified (B12) |
 | `fix.ui.queue_moves` | build screen: moving an item with a repeat marker deletes the item behind the pair; an item moved onto a repeated one takes its marker over; building 11 stays in the ship list after the last free planet is taken, a click on it then adds the next entry ([`../re/build-screen.md`](../re/build-screen.md) "Editing") | item and marker move as one, nothing is lost; the list follows the queue. Recommended: a lost order is never wanted | verified (original-bugs B16, #235) |
+| `fix.ui.load_list_month` | LOAD for several players (Classic): the dates of the list have no month | the month stands before the day, as in the main menu's list. The list stands before a game, so the choice of the last new Classic game counts (`last_rules_classic`); none yet = the original. No effect in the Remake, whose list is its own. Recommended: display only | verified (hotseat.md, #604) |
+| `fix.ui.load_slot_number` | the same list: the notice for a slot that cannot be opened names the number one too low | the slot's own number; chosen as above | verified (hotseat.md, #604) |
 | `fix.ui.no_transport_text` | the fleet panel's transport button without a marked transport prints the text of another box | the text that belongs there. Recommended: display only | verified (B11) |
 | `fix.fleets.consumed_ship_revive`, `fix.fleets.chain_bounds`, `fix.ui.redraw_bounds_checks`, `fix.ui.no_false_vesa_message`, `fix.ui.modem_info_button_disabled`, `fix.ui.no_last_race_button_multiplayer`, `fix.ui.race_selection_custom_button` | defects of the original's code or screens (stale fleet list, unchecked walks and redraws, VESA test, modem button, race selection extras) | the remake has no such code path: move orders read the real ship state (a used ship is refused as `bad_ship`), list walks and drawing are bounds-checked, there is no VESA test, modem play, last-race button or picture slip. The ids are registered as implemented (structural, no code switch) so the menu and the presets are complete; enabling them changes nothing | static (1.40b23 items 3, 6, 10) |
 
