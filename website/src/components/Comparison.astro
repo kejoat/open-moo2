@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 /* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state,
-   in the language of the page: the German texts stand in the field `de` beside the English ones (#713).
+   and a short summary counted from them (#887); in the language of the page: the German texts stand in the field `de` beside the English ones (#713).
    Where a table has less room than it needs, each row becomes a block with our state right under the text (#656); the roles keep it a
    table for screen readers there. */
 import data from '../data/comparison.json';
@@ -13,7 +13,7 @@ import { page } from '../lib/paths';
 
 interface Row { n: number; see: string; when: string; want: string; de: { see: string; when: string; want: string; note?: string; reason?: string }; kind: string; source: string; state: string; note?: string; issue?: number; done?: string; reason?: string; fixes?: string[] }
 interface Idea { n: number; what: string; gain: string; de: { what: string; gain: string; reason?: string }; kind: string; state: string; issue?: number; done?: string; reason?: string }
-interface Props { part: 'faults' | 'ideas' }
+interface Props { part: 'summary' | 'faults' | 'ideas' }
 const { part } = Astro.props;
 const de = langOf(Astro.locals.starlightRoute.lang) === 'de';
 const REPO = 'https://github.com/kejoat/open-moo2/issues/';
@@ -25,8 +25,14 @@ const rows = groups.flatMap((g) => g.rows);
 const count = (s: string) => rows.filter((r) => r.state === s).length;
 // the states of a fault, in the order of the summary
 const STATES: [string, string, string][] = de
-	? [['menu', 'wählbar', 'Schalter im Fehlermenü'], ['part', 'teilweise', 'zum Teil gelöst'], ['known', 'bekannt', 'beschrieben, noch kein Schalter'], ['safe', 'betrifft uns nicht', 'kann bei uns nicht auftreten oder ist getestet'], ['works', 'in Arbeit', 'wird gerade geprüft oder behoben'], ['planned', 'geplant', 'auf unserer Liste, noch nicht begonnen'], ['waiting', 'wird entschieden', 'eine Entscheidung steht aus'], ['dropped', 'kein Fehler', 'geprüft: kein Fehler, oder so gewollt'], ['open', 'offen', 'noch nicht geprüft']]
-	: [['menu', 'switch', 'a switch in the bug-fix menu'], ['part', 'partly', 'solved in part'], ['known', 'known', 'described, no switch yet'], ['safe', 'not affected', 'cannot happen here, or is tested'], ['works', 'in the works', 'being checked or repaired now'], ['planned', 'planned', 'on our list, not started yet'], ['waiting', 'being decided', 'a decision is still to be made'], ['dropped', 'not a fault', 'checked: no fault, or meant to be so'], ['open', 'open', 'not checked yet']];
+	? [['menu', 'wählbar', 'Schalter im Fehlermenü'], ['part', 'teilweise', 'zum Teil gelöst'], ['known', 'bekannt', 'beschrieben, bleibt vorerst so'], ['confirmed-works', 'bestätigt, Behebung in Arbeit', 'das Original hat den Fehler, unsere Behebung entsteht gerade'], ['confirmed-planned', 'bestätigt, Behebung geplant', 'das Original hat den Fehler, unsere Behebung kommt noch'], ['confirmed', 'bestätigt', 'das Original hat den Fehler'], ['safe', 'betrifft uns nicht', 'kann bei uns nicht auftreten oder ist getestet'], ['works', 'in Arbeit', 'wird gerade geprüft oder behoben'], ['planned', 'geplant', 'auf unserer Liste, noch nicht begonnen'], ['waiting', 'wird entschieden', 'eine Entscheidung steht aus'], ['dropped', 'kein Fehler', 'geprüft: kein Fehler, oder so gewollt'], ['open', 'offen', 'bisher nicht aufgetreten oder noch nicht prüfbar']]
+	: [['menu', 'switch', 'a switch in the bug-fix menu'], ['part', 'partly', 'solved in part'], ['known', 'known', 'described, stays as it is for now'], ['confirmed-works', 'confirmed, repair in the works', 'the original has the fault, our repair is being made'], ['confirmed-planned', 'confirmed, repair planned', 'the original has the fault, our repair is still to come'], ['confirmed', 'confirmed', 'the original has the fault'], ['safe', 'not affected', 'cannot happen here, or is tested'], ['works', 'in the works', 'being checked or repaired now'], ['planned', 'planned', 'on our list, not started yet'], ['waiting', 'being decided', 'a decision is still to be made'], ['dropped', 'not a fault', 'checked: no fault, or meant to be so'], ['open', 'open', 'not seen so far, or not possible to check yet']];
+// the summary: every row counts in exactly one line; lines without rows are left out
+const sum = (...s: string[]) => s.reduce((n, x) => n + count(x), 0);
+const works = sum('confirmed-works', 'works');
+const SHORT: [number, string][] = (de
+	? [[sum('menu', 'part'), 'sind mit einem Schalter oder zum Teil schon behoben'], [sum('confirmed', 'confirmed-works', 'confirmed-planned', 'works', 'planned', 'waiting'), `bekommen eine eigene Behebung${works ? `, an ${works} davon wird gerade gearbeitet` : ''}`], [sum('safe'), 'betreffen OpenMOO2 nicht'], [sum('dropped'), 'haben sich als kein Fehler herausgestellt'], [sum('known'), 'sind beschrieben und bleiben vorerst so'], [sum('open'), 'sind offen']]
+	: [[sum('menu', 'part'), 'are repaired already, by a switch or in part'], [sum('confirmed', 'confirmed-works', 'confirmed-planned', 'works', 'planned', 'waiting'), `get a repair of our own${works ? `, ${works} of them are in the works now` : ''}`], [sum('safe'), 'do not affect OpenMOO2'], [sum('dropped'), 'turned out to be no fault'], [sum('known'), 'are described and stay as they are for now'], [sum('open'), 'are open']]) as [number, string][];
 const name = (s: string) => STATES.find((x) => x[0] === s)?.[1] ?? s;
 const KIND: Record<string, string> = de
 	? { original: 'Original', remake: 'Remakes', unclear: 'unklar', comfort: 'Komfort', rules: 'Regeln' }
@@ -43,10 +49,18 @@ const source = (s: string) => (de ? s.replace('fan patch', 'Fan-Patch') : s);
 
 <div class="cmp not-content">
 	{
+		part === 'summary' && (
+			<>
+				<p>{de ? <>Von <strong>{rows.length}</strong> gemeldeten Fehlern</> : <>Of <strong>{rows.length}</strong> reported faults</>}</p>
+				<ul class="cmp-sum">{SHORT.filter(([n]) => n).map(([n, text]) => <li><strong>{n}</strong> {text}</li>)}</ul>
+			</>
+		)
+	}
+	{
 		part === 'faults' && (
 			<>
 				<ul class="cmp-sum">
-					{STATES.filter(([s]) => count(s) || !['works', 'planned', 'waiting', 'dropped'].includes(s)).map(([s, label, text]) => (
+					{STATES.filter(([s]) => count(s) || ['menu', 'part', 'known', 'safe', 'open'].includes(s)).map(([s, label, text]) => (
 						<li>
 							<strong>{count(s)}</strong> <span class={`cmp-s cmp-${s}`}>{label}</span> {text}
 						</li>
@@ -123,7 +137,7 @@ const source = (s: string) => (de ? s.replace('fan patch', 'Fan-Patch') : s);
 	.cmp td strong { font-weight: 600; color: var(--mo-text); }
 	.cmp-s { font-weight: 600; color: var(--mo-muted); }
 	.cmp-menu, .cmp-safe, .cmp-have, .cmp-dropped { color: var(--mo-ok); }
-	.cmp-part, .cmp-partly, .cmp-known, .cmp-asked, .cmp-works, .cmp-waiting { color: var(--mo-a2); }
+	.cmp-part, .cmp-partly, .cmp-known, .cmp-asked, .cmp-works, .cmp-confirmed, .cmp-confirmed-works, .cmp-confirmed-planned, .cmp-waiting { color: var(--mo-a2); }
 	.cmp small { display: block; color: var(--mo-muted); }
 	.cmp a { display: block; color: var(--mo-a1); }
 	/* less room than the smallest width of the table: nothing may need moving sideways (#656) */

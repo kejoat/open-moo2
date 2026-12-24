@@ -9,7 +9,7 @@ import { withoutText } from '../src/lib/issue-rules.ts';
 import { readIssues } from './issue-source.mjs';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../src/data/${name}`, import.meta.url), 'utf8'));
-const FAULT = ['menu', 'part', 'known', 'safe', 'open'];
+const FAULT = ['menu', 'part', 'known', 'safe', 'confirmed', 'dropped', 'open'];
 const IDEA = ['have', 'partly', 'asked', 'open'];
 const number = (n) => Number.isInteger(n) && n > 0;
 const rowsOf = (comparison) => [...comparison.groups.flatMap((g) => g.rows), ...comparison.ideas];
@@ -54,9 +54,12 @@ export function problems(plans, comparison) {
 		const name = `comparison.json, ${states === IDEA ? 'idea' : 'row'} ${r.n}`;
 		if (!states.includes(r.state)) out.push(`${name}: the state '${r.state}' does not exist`);
 		out.push(...untranslated(name, r, states === IDEA ? TEXTS.idea : TEXTS.row));
+		// a confirmed fault waits for its repair, so it names the issue; what is no fault says why (#887)
+		if (r.state === 'confirmed' && r.issue === undefined) out.push(`${name}: 'confirmed' needs the issue of its repair; a fault that stays is 'known'`);
+		if (r.state === 'dropped' && !r.reason?.trim()) out.push(`${name}: 'dropped' needs a 'reason'`);
 		if (r.issue === undefined) continue;
 		if (!number(r.issue)) out.push(`${name}: 'issue' must be a number`);
-		if (!states.includes(r.done)) out.push(`${name}: has issue #${r.issue}, so 'done' must name its state after the work (${states.join(', ')})`);
+		if (!states.includes(r.done) || r.done === 'confirmed') out.push(`${name}: has issue #${r.issue}, so 'done' must name its state after the work (${states.filter((s) => s !== 'confirmed').join(', ')})`);
 	}
 	return out;
 }
@@ -73,7 +76,7 @@ if (import.meta.main) {
 		console.log(`${mark}plans: #${n} has no text for players yet (website/src/data/plans.json, or its 'left_out')`);
 	const dropped = new Set(file.issues.filter((i) => i.state === 'dropped').map((i) => i.n));
 	for (const r of rowsOf(comparison))
-		if (dropped.has(r.issue) && !r.reason) console.log(`${mark}comparison: #${r.issue} was closed as not planned; number ${r.n} needs a short 'reason' and 'de.reason'`);
+		if (dropped.has(r.issue) && !r.reason && r.done !== 'open') console.log(`${mark}comparison: #${r.issue} was closed as not planned; number ${r.n} needs a short 'reason' and 'de.reason'`);
 	if (bad.length) process.exit(1);
 	const texts = comparison.groups.length + rowsOf(comparison).reduce((n, r) => n + Object.keys(r.de).length, 0);
 	console.log(`plans ok: ${plans.plans.length} lines for players, ${texts} texts of the comparison page in German too, state of the issues ${file.fetched}`);
