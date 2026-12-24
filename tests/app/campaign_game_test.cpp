@@ -17,6 +17,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -283,6 +284,9 @@ TEST_CASE("campaign game: a campaign that must not be saved leaves no file", "[a
     CHECK_FALSE(app::write_game_save(g.session, *g.session.save, g.session.save_to).empty());
     CHECK(app::leave_program(g.options, g.session).kind == ui::Transition::Kind::quit);
     CHECK(app::close_program(g.options, g.session, true) == nullptr);  // the X: no second place, no question
+    // Another copy of the game data restarts the program: the question must not promise a save (#908).
+    CHECK(contains(app::reimport_question(g.session), "is lost"));
+    CHECK_FALSE(contains(app::reimport_question(g.session), "saved first"));
     CHECK((!fs::exists(g.session.save_dir) || fs::is_empty(g.session.save_dir)));
     CHECK(std::ranges::none_of(g.session.pending_reports,
                                [](const std::string& r) { return contains(r, "auto-save") || contains(r, "Auto"); }));

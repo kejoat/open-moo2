@@ -3,6 +3,8 @@
 #include "openmoo2/app/reimport.hpp"
 
 #include <format>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/app/campaign_game.hpp"
@@ -77,6 +79,32 @@ std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Wi
     return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart));
 }
 
+std::string reimport_question(const Session& session) {
+    const bool de = session.language == Language::german;
+    const std::string_view end = de ? "Brichst du auf dem nächsten Bildschirm ab, ändert sich nichts."
+                                    : "If you cancel on the next screen, nothing changes.";
+    if (!session.in_game) {
+        return std::format("{} {}",
+                           de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu."
+                              : "Choose another copy of the game data? The program restarts after the import.",
+                           end);
+    }
+    if (campaign_forbids_saving(session)) {
+        return std::format(
+            "{} {} {}", de ? "Eine andere Kopie der Spieldaten wählen?" : "Choose another copy of the game data?",
+            campaign_saving_text(session),
+            de ? "Nach dem Import startet das Programm neu, das laufende Spiel ist dann verloren. " + std::string{end}
+               : "After the import the program restarts, and the running game is lost. " + std::string{end});
+    }
+    return std::format(
+        "{} {}",
+        de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher gespeichert (Platz für den "
+             "automatischen Spielstand), nach dem Import startet das Programm neu."
+           : "Choose another copy of the game data? The running game is saved first (auto-save slot) and the program "
+             "restarts after the import.",
+        end);
+}
+
 // Asks whether to import another copy of the game; saves a running game first.
 ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
                             std::function<void()> restart) {
@@ -93,18 +121,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     FlowConfig config;
     config.data_dir = first_start_data_dir(options);
     config.language = session.language;
-    const std::string text = render::utf8_to_font_text(
-        session.in_game
-            ? (de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher gespeichert (Platz für "
-                    "den automatischen Spielstand), nach dem Import startet das Programm neu. Brichst du auf dem "
-                    "nächsten Bildschirm ab, ändert sich nichts."
-                  : "Choose another copy of the game data? The running game is saved first (auto-save slot) and the "
-                    "program restarts after the import. If you cancel on the next screen, nothing changes.")
-            : (de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu. Brichst du "
-                    "auf "
-                    "dem nächsten Bildschirm ab, ändert sich nichts."
-                  : "Choose another copy of the game data? The program restarts after the import. If you cancel on the "
-                    "next screen, nothing changes."));
+    const std::string text = render::utf8_to_font_text(reimport_question(session));
     auto open = [config, restart, &window]() mutable {
         return ui::Transition::push(make_reimport_screen(std::move(config), &window, std::move(restart)));
     };
