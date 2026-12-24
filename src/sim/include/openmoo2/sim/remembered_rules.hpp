@@ -41,7 +41,9 @@ struct RememberedRules {
 
 // Reads them back: the enabled ids, and with their minus those that the registry does not know, which a newer program
 // has off (they go back into the save). A switch of that kind that the save does not know is on: the game goes on as it
-// was begun, whatever the program learned since.
+// was begun, whatever the program learned since. A part of a switch that became a
+// switch of its own and is off now (fix.colony.foreign_outpost_safe, #1062) is on only when the player had ticked the
+// old switch himself, that is when the list has fewer than half of the quiet repairs that every preset but "None" has.
 [[nodiscard]] std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
                                                           const std::vector<std::string>& saved);
 

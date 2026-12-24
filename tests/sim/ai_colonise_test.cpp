@@ -63,6 +63,29 @@ TEST_CASE("colonise pass: a colony ship founds a colony and leaves service", "[a
     CHECK((s.stars.u8(0, 0x38) & 2) != 0);
 }
 
+// Computer players settle only where nothing stands, so nothing they plan counts on fix.colony.foreign_outpost_safe,
+// whether it is on or off (#1062): another empire's outpost stays, and so does an own one.
+TEST_CASE("colonise pass: an outpost is no place for a computer player, whoever owns it", "[ai][turn]") {
+    for (const int owner : {0, 1}) {
+        CAPTURE(owner);
+        EconomyState s = world();
+        s.ships.w8(0, 0x11, 1);  // a colony ship in orbit
+        s.ships.w8(0, 0x63, 1);
+        s.ships.w8(0, 0x64, 0);
+        s.ships.w16(0, 0x65, 0);
+        s.colonies.w8(0, 0, static_cast<std::uint32_t>(owner));  // the outpost on the only planet
+        s.colonies.w16(0, 2, 0);
+        s.colonies.w8(0, 6, 1);
+        s.planets.w16(0, 0, 0);
+        const EconomyRules econ = classic_economy_rules();
+        const AiRules rules = classic_ai_rules();
+        CHECK(Ai(s, econ, rules).colonise_pass(1).empty());
+        CHECK(s.colonies.i8(0, 0) == owner);
+        CHECK(s.colonies.u8(0, 6) == 1);
+        CHECK(s.ships.u8(0, 0x64) == 0);  // the ship waits
+    }
+}
+
 TEST_CASE("colonise pass: an id-11 building founds a colony, a spent star refunds it", "[ai][turn]") {
     EconomyState s = world();
     s.num_ships = 0;

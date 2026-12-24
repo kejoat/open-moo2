@@ -178,7 +178,7 @@ ColoniseQuestion question_of(const TurnState& ts, const Waiting& w) {
 
 // What the box says about a clicked planet: a colony needs a planet without a colony (an outpost may stand there), an
 // outpost any body where nothing stands. 1.31 does not ask whose outpost it is, so the colony takes it over;
-// `own_only` (fix.colony.base_needs_place, #897) = an outpost of another empire is no place.
+// `own_only` (fix.colony.foreign_outpost_safe, #897) = an outpost of another empire is no place.
 CommandResult check_target(const TurnState& ts, PlayerId player, int star, int planet, bool outpost, bool own_only) {
     bool at_star = false;
     for (int k = 0; k < 5; ++k) {
@@ -264,7 +264,7 @@ void sums_after_landing(EconomyState& st, const TurnRules& rules, int player) {
 CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player, const Waiting& w, int planet) {
     const bool outpost = w.founds_outpost();
     if (planet >= 0) {
-        if (auto r = check_target(ts, player, w.star, planet, outpost, rules.small.fix_base_needs_place); !r.ok()) {
+        if (auto r = check_target(ts, player, w.star, planet, outpost, rules.small.fix_foreign_outpost_safe); !r.ok()) {
             return r;
         }
     }
@@ -393,7 +393,7 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
         return refuse(CommandRefusal::bad_star, std::format("empire {} may not settle at star {} now", player, star));
     }
     const bool outpost = kind == kOutpostShip;
-    if (auto r = check_target(ts, player, star, o.planet, outpost, rules.small.fix_base_needs_place); !r.ok()) {
+    if (auto r = check_target(ts, player, star, o.planet, outpost, rules.small.fix_foreign_outpost_safe); !r.ok()) {
         return r;
     }
     cmd::EconomyLoan loan(ts);

@@ -15,14 +15,14 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   starts with the 1.31 behaviour, then says what the option changes).
   - `recommended` (fixes): Classic "Recommended" contains the implemented fixes that do not change the gameplay. In
     Remake, "Recommended" is every implemented fix without the ones held back (`kHeldBack` in `rule_options.cpp`, each with its
-    reason; now one: `fix.colony.garrison_limit`) plus the options with the flag.
+    reason; now two: `fix.colony.foreign_outpost_safe` and `fix.colony.garrison_limit`) plus the options with the flag.
   - `implemented = false` marks a **stub**: listed (greyed, "not yet implemented") but it cannot be enabled,
     `validate_rule_options` rejects it and no preset contains it. Set it to true only when the Classic behaviour it
     changes is verified in the running original and the rule is written (ADR 0006).
   - `remake_always` (#1030): the Remake did what the switch does before the switch existed; it was made because Classic got the
     original's way. See "Running games" below.
 - **Presets:** Classic None / All / Recommended (default Recommended); Remake None / Recommended (default) / Custom
-  ("All" is not offered: it differs from Recommended only by a fix held back, which can be switched on by itself). Custom = any other set.
+  ("All" is not offered: it differs from Recommended only by the fixes held back, which can be switched on by itself). Custom = any other set.
   `detect_preset` names the preset a set equals.
 - **Chosen only before a game starts** (open-decisions A5): the Rules window is a step of the new-game flow
   (options screen -> Rules window -> race selection). The set is stored as `option` lines in the save sidecar
@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 132 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 133 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -220,6 +220,12 @@ only between two orders it did not until #718), `fix.combat.fast_ships_without_d
 and research (the Remake had copied the original before), and the switches of the generator and of the windows before a new game.
 In a battle of the Remake the right button works with every choice of rules: only the Remake has saves from the middle of a battle.
 
+**A switch taken apart (#1062):** the refusal of another empire's outpost was a part of `fix.colony.base_needs_place` for some hours (batches 137 to 139) and is
+`fix.colony.foreign_outpost_safe` now, off. A game begun with the old switch loses that part, unless the player had ticked the old switch himself. A list of ids does
+not say who ticked it, so `sim/remembered_rules.cpp` looks at the rest: every preset but "None" has the quiet repairs, so a Remake game that has fewer than
+half of them began with nothing and was ticked by hand; there the new switch is on. A save or an own choice of such a list that has it off says so
+(`option -fix.colony.foreign_outpost_safe`). Classic files hold only `fix.*` lines (an older program would drop the whole file), so there the part is simply off.
+
 **From the settings (#540, Remake):** the page Gameplay opens the same window. Outside a game it changes `last_rules_remake`, so what the next new
 game is offered first; in a running game it shows that game's rules and switches nothing (`RulesUse`, `open_rules_of_settings`).
 
@@ -240,7 +246,8 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.colony.refit_taken_back` | the ship of a refit changes at the choice, so taking the refit out of the queue again, or leaving the build screen with CANCEL, Escape or a right click, loses it (#996) | nothing is sent before OK: a refit of this visit that is taken back is forgotten, the ship stays in every byte, there is no question, and it stands in the refit list again (`BuildScreenView::refit_kept`); BUY orders only the first item's refit, and that with the YES to the price, the others go on waiting; putting a build list on the colony (Q) and going to another colony send the edits as OK does; an order that names such a ship does nothing to it (`SetBuildQueue`). A refit ordered on an earlier visit is lost with its ship as before. Not in Classic "Recommended" (S112), on in the Remake | verified (live, original-bugs R134) |
 | `fix.colony.bought_item_locked` | the build screen stays open after BUY and keeps the picked line; picked in slot 0 the next item goes before the bought one and gets its production (#719) | the purchase puts that line down (`BuildScreenView::bought_locked`), and a build queue order with another first item is refused as `bought_item_locked`. Recommended | verified (live, original-bugs R105) |
 | `fix.fleets.settlers_together` | the turn notes only the kind of the first settler it meets at a star (highest ship record), so the other kind has no right to settle when only its own places are left (`controller_pass`) | every kind that waits counts; a ship without a place left does not ask in front of the others (`next_star`). Computer empires settle with both too. Recommended | verified (oracle and live, original-bugs R109) |
-| `fix.colony.base_needs_place` | building 11 is offered for every planet without a colony or with any outpost, bases of the star's other colonies are not counted; a finished base without a free planet or own outpost is paid back at once; after a founding that fills the star the other bases are paid back without a message; one YES to the give-up question pays back all; a base or colony ship may settle a planet with another empire's outpost and takes it over (#897) | `free_planets_at_star` counts free planets and own outposts less the bases ordered or finished in the star's other own colonies (what is in the queue already may stay); a report box names the bases paid back; YES gives back the base that asked, the next one asks for itself; `check_target` and the planet choice refuse another empire's outpost. Computer empires only ever order for a planet without a colony: unchanged. Recommended | verified (oracle, original-bugs R111 to R113) |
+| `fix.colony.base_needs_place` | building 11 is offered for every planet without a colony or with any outpost, bases of the star's other colonies are not counted; a finished base without a free planet or own outpost is paid back at once; after a founding that fills the star the other bases are paid back without a message; one YES to the give-up question pays back all | `free_planets_at_star` counts free planets and own outposts less the bases ordered or finished in the star's other own colonies (what is in the queue already may stay); a report box names the bases paid back; YES gives back the base that asked, the next one asks for itself. Computer empires only ever order for a planet without a colony: unchanged. Recommended | verified (oracle, original-bugs R111 to R113) |
+| `fix.colony.foreign_outpost_safe` | a base or colony ship may settle a planet with another empire's outpost and takes it over, without a fight or a word (#897) | `check_target` and the planet choice refuse it. **Not recommended, off in both modes** (owner, 2026-12-25: "Make that switch default = off, because it changes the game", #1062). Computer empires settle only on planets where nothing stands (`Ai::colonise_pass`), with the switch and without: nothing of their planning counts on it | verified (live, original-bugs R133) |
 | `fix.colony.settler_job_check` | the job check of colonists sent to another colony reads the fields and rows of the colony they leave | the fields and rows of the target count, with the colonists of the same order that are on their way (`check_new_job`). Recommended | verified (oracle on a played save, original-bugs R115) |
 | `fix.colony.garrison_limit` | buildings 22 and 2 train up to a limit by population, but above a second limit by planet size one unit a turn is disbanded: with more people than the size value the number goes up and down for ever | a unit is disbanded only above both limits (`EconomyRules`). **Not recommended, off in both modes for now:** over 24 pairs of games with 300 turns the computer players ended with about three colonies fewer (28.9 to 25.8, uncertainty 1.7) with this switch alone, almost all of it in one of the three starts (-9.4, the others +0.9 and -0.8); whether it is general and why is not measured yet | verified (oracle and recorded games, original-bugs R117) |
 | `fix.ui.points_after_landing` | after a founding the empire's sums still hold the ship that was used up (they are made before it is removed, for an outpost not at all) | the sums are made again without the ship (`sums_after_landing`). Recommended: the turn itself makes them anew | verified (oracle and recorded games, original-bugs R118) |

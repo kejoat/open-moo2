@@ -57,6 +57,11 @@ TEST_CASE("rule fixes: no option on leaves every switch off, each id sets its ow
     CHECK(with({"fix.fleets.settlers_together"})->small.fix_settlers_together);
     CHECK_FALSE(none->small.fix_base_needs_place);
     CHECK(with({"fix.colony.base_needs_place"})->small.fix_base_needs_place);
+    // Two switches: neither brings the other (#1062).
+    CHECK_FALSE(none->small.fix_foreign_outpost_safe);
+    CHECK(with({"fix.colony.foreign_outpost_safe"})->small.fix_foreign_outpost_safe);
+    CHECK_FALSE(with({"fix.colony.foreign_outpost_safe"})->small.fix_base_needs_place);
+    CHECK_FALSE(with({"fix.colony.base_needs_place"})->small.fix_foreign_outpost_safe);
     CHECK_FALSE(none->small.fix_settler_job_check);
     CHECK(with({"fix.colony.settler_job_check"})->small.fix_settler_job_check);
     CHECK_FALSE(none->small.fix_refit_taken_back);
