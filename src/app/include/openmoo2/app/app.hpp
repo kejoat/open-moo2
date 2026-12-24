@@ -50,6 +50,7 @@
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/map_zoom.hpp"
+#include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/news_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen.hpp"

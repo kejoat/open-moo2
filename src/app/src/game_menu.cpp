@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/menus.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -292,7 +293,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     if (!session.assets || !session.save) {
         return Unexpected<std::string>{"game menu: no game is running"};
     }
-    auto art = ui::load_game_menu_art(*session.assets, false);
+    const auto language = menu_language(session);
+    auto art = ui::load_game_menu_art(*session.assets, false, language);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -334,8 +336,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         start.more_settings = own_text(session, "Remake settings", "Remake-Einstellungen");
         actions.more_settings = std::move(host.remake_settings);
     }
-    return std::unique_ptr<ui::Screen>{
-        std::make_unique<ui::GameMenuScreen>(std::move(*art), std::move(start), std::move(actions))};
+    if (language) {
+        actions.page = [&session](ui::MenuWord page) { return open_menu_page(session, page); };
+        actions.explain = [&session](ui::MenuWord word) { return explain_menu_word(session, word); };
+    }
+    auto menu = std::make_unique<ui::GameMenuScreen>(std::move(*art), std::move(start), std::move(actions));
+    if (language) {
+        menu->set_art_source([&session]() -> std::shared_ptr<const ui::GameMenuArt> {
+            auto again = ui::load_game_menu_art(*session.assets, false, session.language);
+            return again ? std::move(*again) : nullptr;
+        });
+    }
+    return std::unique_ptr<ui::Screen>{std::move(menu)};
 }
 
 // The load list of the main menu.

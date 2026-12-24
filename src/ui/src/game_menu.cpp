@@ -71,6 +71,17 @@ struct Painter {
     }
 };
 
+// The Remake's first page: what stands otherwise than in the panel's picture is drawn over it.
+void draw_remake_page(const Painter& p, const GameMenuState& s) {
+    for (std::size_t b = 0; b < kGameMenuWords.size(); ++b) {
+        const bool dimmed = game_menu_dimmed(s, b);
+        const MenuLook look = dimmed ? MenuLook::dimmed : s.active == b ? MenuLook::active : MenuLook::plain;
+        if (look != MenuLook::plain) {
+            p.picture(p.art.remake->buttons[b][static_cast<std::size_t>(look)], game_menu_button_at(b));
+        }
+    }
+}
+
 // The main page: pressed button and volume bars.
 void draw_main_page(const Painter& p, const GameMenuState& s) {
     for (std::size_t b = 0; b < kMainButtons.size(); ++b) {
@@ -191,8 +202,17 @@ render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, 
     return bright ? text_style(font, 0x59, 0x7E, 0x5B) : text_style(font, 0x56, 0x5B, 0x59);
 }
 
+bool game_menu_dimmed(const GameMenuState& state, std::size_t button) noexcept {
+    constexpr std::size_t kGameButtons = 4;  // save, load, new game, quit
+    return kGameMenuWords.at(button) == MenuWord::mods || (state.only_pages && button < kGameButtons);
+}
+
 // The panel's place: over the map or centred in the main menu.
 render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page) {
+    if (art.remake && page == GameMenuPage::main) {  // wider to both sides
+        const render::Size size = art.remake->panel->size;
+        return {kGameMenuAt.x - kGameMenuWider / 2, kGameMenuAt.y, size.w, size.h};
+    }
     const auto& panel = art.panels[static_cast<std::size_t>(page)];
     const render::Size size = panel ? panel->size : render::Size{279, 378};
     if (!art.main_menu) {
@@ -201,8 +221,53 @@ render::Rect game_menu_panel(const GameMenuArt& art, GameMenuPage page) {
     return {(kScreenSize.w - size.w) / 2, (kScreenSize.h - size.h) / 2, size.w, size.h};
 }
 
+namespace {
+
+// The Remake's first page from the player's pictures; null when one has another size than those the cuts were measured
+// on (a mod): then the original's page stays.
+std::shared_ptr<const RemakeGameMenu> make_remake_page(const GameMenuArt& art, Assets& assets, Language language) {
+    constexpr render::Size kPanelSize{279, 378};
+    constexpr std::array<std::size_t, 2> kDimmedEntry{27, 28};
+    constexpr std::int32_t kButtonWidth = 91, kLeastHeight = 27;
+    GameMenuSource source;
+    const auto fits = [](const PixelImage& i) { return i.size.w == kButtonWidth && i.size.h >= kLeastHeight; };
+    bool known = true;
+    source.panel = to_pixels(*art.panels[0]);
+    known = source.panel.size == kPanelSize;
+    for (std::size_t b = 0; b < source.buttons.size(); ++b) {
+        for (std::size_t f = 0; f < 2; ++f) {
+            source.buttons.at(b).at(f) = to_pixels(*art.main_buttons[b][f]);
+            known = known && fits(source.buttons.at(b).at(f));
+        }
+    }
+    for (std::size_t k = 0; k < kDimmedEntry.size(); ++k) {
+        const auto sprite = assets.sprite(kArchive, kDimmedEntry.at(k), 0);
+        if (sprite) {
+            source.dimmed.at(k) = to_pixels(**sprite);
+        }
+        known = known && fits(source.dimmed.at(k));
+    }
+    if (!known) {
+        OPENMOO2_LOG_INFO("ui", "game menu: pictures of another size, the original's first page is kept");
+        return nullptr;
+    }
+    const GameMenuPictures pictures = make_game_menu_pictures(source, art.made_for.value_or(art.palette), language);
+    auto out = std::make_shared<RemakeGameMenu>();
+    out->language = language;
+    out->panel = to_sprite(pictures.panel);
+    for (std::size_t b = 0; b < pictures.buttons.size(); ++b) {
+        for (std::size_t look = 0; look < kMenuLooks; ++look) {
+            out->buttons.at(b).at(look) = to_sprite(pictures.buttons.at(b).at(look));
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 // Loads the pictures and texts of the menu; the first failure is the error.
-Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets, bool main_menu) {
+Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Assets& assets, bool main_menu,
+                                                                             std::optional<Language> remake) {
     auto art = std::make_shared<GameMenuArt>();
     art->main_menu = main_menu;
     std::string error;
@@ -289,6 +354,9 @@ Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(Ass
         OPENMOO2_LOG_WARN("ui", "game menu: not loaded: {}", error);
         return Unexpected<std::string>{std::format("game menu: {}", error)};
     }
+    if (remake && !main_menu) {
+        art->remake = make_remake_page(*art, assets, *remake);
+    }
     return std::shared_ptr<const GameMenuArt>{std::move(art)};
 }
 
@@ -332,10 +400,15 @@ void draw_game_menu(Surface& surface, const GameMenuArt& art, const GameMenuStat
         p.at.y += out - panel.h - 4;
         surface.set_clip(*p.clip);
     }
-    p.picture(art.panels[static_cast<std::size_t>(state.page)], {0, 0});
+    const bool remake_page = art.remake && state.page == GameMenuPage::main;
+    p.picture(remake_page ? art.remake->panel : art.panels[static_cast<std::size_t>(state.page)], {0, 0});
     switch (state.page) {
         case GameMenuPage::main:
-            draw_main_page(p, state);
+            if (remake_page) {
+                draw_remake_page(p, state);
+            } else {
+                draw_main_page(p, state);
+            }
             break;
         case GameMenuPage::settings:
             draw_settings_page(p, state);

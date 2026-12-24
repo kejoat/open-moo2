@@ -40,6 +40,7 @@ openmoo2_add_module(app
         src/turn_box.cpp
         src/campaign_game.cpp
         src/campaign_boxes.cpp
+        src/menus.cpp
         src/new_game.cpp
         src/planet_facts.cpp
         src/open_windows.cpp
