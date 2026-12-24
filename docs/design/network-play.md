@@ -49,6 +49,15 @@ per turn, a save-sized state for joining or resuming), latency is irrelevant, on
 So **no real-time netcode library is needed**; a reliable stream over UDP (or TCP where direct works) is enough.
 Tactical combat between humans is the only latency-sensitive part (still turn-based; timeouts needed).
 
+**What went wrong in the original's network game** (#655, 2026-12-24; read in its code unless marked, [`../re/original-bugs.md`](../re/original-bugs.md) section 2.9). Points for our design:
+
+- Battles were calculated on both computers, and not everything they need was sent (the race's picks, the state of the random numbers at the start). With one computer that decides this cannot happen.
+- Players sent whole records instead of orders; what the message forgot was lost (a found system special, the level of a dismissed leader).
+- Both sides wait for a "done" of the other after every order; an order that comes to nothing (no marine arrives) was not sent, but waited for (*verified* in the oracle). So: every order gets an answer, also
+  one without effect, and every wait has an end.
+- One state per kind of monster for all battles of a turn: every battle needs a number of its own.
+- A player who leaves must be taken out of every list the host waits for; the host must not depend on the first place of the game. Only version, rules and mods have to agree, never display settings (S51).
+
 ## 3. Options
 
 | # | Option | How it works | Server needed? Who runs it | Cost | Licence / AGPL fit | Effort | Main risks | Strangers meeting? |

@@ -314,6 +314,28 @@ Reports from fan patch lists, each checked in the original 1.31. "Played" = the 
 | no planet near the home world | the promise is made before the guarded star changes places and before the steps of later homes | verified (one new game: only the guarded star is near); none at all: model only | `fix.galaxy.neighbour_promise` |
 | home worlds moved on very full maps | with 250 bodies the table is packed (0x8BC39) and the home colony keeps its old planet number | static; refuted for 1.31, no map gets there (at most 173 in 814 model galaxies) | - |
 
+### 2.9 Reported faults: several players (#655)
+
+Reports of players and fan patches (the numbers P... are the lines of the website's comparison), checked 2026-12-24. *verified (oracle)* = the original's own code in the routine oracle; *verified (DOSBox)* = seen in the
+running game; *read* = only in the code. **No network game was run**, that needs two linked instances. OpenMOO2 has no network play yet and will let one computer decide, so the network rows need no switch; they are
+notes for its design.
+
+| ID | Where | Original does | Mark | Classic | Fix option (proposal) |
+|---|---|---|---|---|---|
+| P80 | network battle, both computers calculate it | before a battle the host sends star, ships, leaders, colony and the 212 technology states of both sides (0xF88D8, 0xF8F98), not the race's picks: after a mutation in the same turn the opponent calculates with the old ones | read | - | - |
+| P81 | network, several battles at once (0xEAAA1) | one state entry per owner number, a kind of monster is one owner: two battles against the same kind share it | read | - | - |
+| P83 | network battle, mine field (0x3868F) | the damage is rolled at the set-up, the state of the random numbers comes only with the first order | read | - | - |
+| P84 | a dismissed leader | 0x933F2 raises him to the next level, 0xF83B7 (the host, for a leader who is missing in a player's orders) does not | verified (oracle), the way through the network read | - | - |
+| P86, P91 | network battle, boarding by hand (0x459E7) and on AUTO (0x2BF73) | when no marine arrives (slider at 0; special 0x23 against special 7, which lets a third through) the order is not sent, but the routine waits for the other computer (0x3FBFE): both wait for ever | verified (oracle, 48 cases), the waiting of the other side read | - | - |
+| P88 | network, B1 | the mark of a found system special is not part of what a player sends, so the host always runs into B1 | read | - | `fix.specials.claimed_system_keeps_planets` (exists) |
+| P90 | several humans at one computer, automatic save | loaded with everybody done, the turn runs before any map has opened; the right button still means "cancel" (word 0x17C4B0 = 0), so a ship in a battle cannot be turned | verified (DOSBox) | the button works, the same in the Remake | `fix.ui.right_button_after_load` (y) |
+| P93 | surrender to another human | **refuted**: colonies, ships and money are handed over at the end of the turn (0xE4DC9) | verified (DOSBox, oracle) | same | none |
+| P94 | exchange of two humans (0x27094) | a technology the value routine rates 0 for the receiver is missing: an older one of seven kinds when he knows a better one | verified (oracle, recorded late turns: 1 of 28) | same | `fix.diplomacy.human_exchange_list` (n) |
+| P95 | leaders screen, several humans | opens on the page the human before has left ([`hotseat.md`](hotseat.md)) | verified (DOSBox) | same | none needed (the Remake keeps it per human) |
+| P205 | ground fight with nobody on one side | **refuted**: a side without troops is beaten before the first round, no count goes below zero | verified (oracle, 400 fights) | same | none |
+| P206 | colonies list, stars of the small map | **refuted**: they take no click. The routine behind them (0xC47C1) would never end with fewer than ten colonies | verified (DOSBox) | same | none |
+| P207 | build queue, androids with repeat (0xE36DF, 0xBAA3B) | **refuted** for a player: when the android replaces a colonist on a full planet, item and marker are emptied, but the queue closes up by one place only: [-4, -10, 1, 2] becomes [-1, 1, 2]. Window 13 of the turn opens that colony by itself and RETURN closes the gap, so no turn is lost. Without the window (the oracle's turns) nothing is built any more | verified (DOSBox, oracle) | same | none |
+
 ## 3. The plural colony ship line (issue #167)
 
 **Mechanism (verified).** The tooltip routine formats every line into one 200-byte buffer that sits at the lowest
