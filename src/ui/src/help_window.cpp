@@ -234,7 +234,8 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
         if (page.title.starts_with(kNoTitle)) {
             page.title.clear();
         }
-        page.text = text_at(raw, kTextAt, kRecordSize - kTextAt);
+        auto own = assets.own_help(record);
+        page.text = own ? std::move(*own) : text_at(raw, kTextAt, kRecordSize - kTextAt);
         load_picture(assets, raw, page);
         pages.push_back(std::move(page));
         std::uint32_t next = 0;
