@@ -75,8 +75,13 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             continue;  // only questions
         }
         // To the first battle, then: another game, the menu, a damaged record, Classic.
-        const auto to_battle = [&](save::SidecarMode mode, const std::string& from = {}, bool to_question = false) {
+        const auto to_battle = [&](save::SidecarMode mode, const std::string& from = {}, bool to_question = false,
+                                   const std::vector<std::string>& fixes = {}) {
             auto g = open(c.save, from.empty() ? data : from, mode, rules, folder);
+            if (!fixes.empty()) {
+                REQUIRE(g->session.sidecar);
+                g->session.sidecar->options = fixes;
+            }
             g->session.in_game = true;
             g->session.game_menu = [game = g.get()] {
                 auto menu = app::open_game_menu(game->options, game->session, {});
@@ -103,6 +108,16 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             REQUIRE(g->shown() == "tactical");
             return g;
         };
+        {
+            // The battle the player fights himself follows the fixes of his game, like one the program fights.
+            const std::vector<std::string> fixes{"fix.combat.damage_quirks", "fix.combat.out_of_range_reads"};
+            for (const bool on : {true, false}) {
+                auto g = to_battle(save::SidecarMode::modern, {}, false, on ? fixes : std::vector<std::string>{});
+                const auto* run = dynamic_cast<const ui::TacticalScreen&>(*g->stack.top()).run();
+                CHECK(run->combat->fix_damage_quirks == on);
+                CHECK(run->combat->fix_out_of_range_shot == on);
+            }
+        }
         {
             // Loading another game drops the turn: the loaded game is not touched by it.
             auto g = to_battle(save::SidecarMode::modern);

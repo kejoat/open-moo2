@@ -58,15 +58,15 @@ struct TurnLeft {
     std::string lost{};  // a loaded turn: why it does not come to the place it was saved at
 };
 
-// A battle of the turn as its screen gets it, without pictures.
-std::unique_ptr<ui::TacticalRun> battle_run(const Session& session, const sim::TurnState& ts,
+// A battle of the turn as its screen gets it, without pictures. `rules` are the turn's, with the fixes of the game.
+std::unique_ptr<ui::TacticalRun> battle_run(const sim::TurnRules& rules, const sim::TurnState& ts,
                                             const sim::TacticalSetup& setup) {
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = setup.state;
     run->pictures = ts.effect_pictures;
-    run->combat = &session.rules->combat;
-    run->rules = &session.rules->tactical;
-    run->design = &session.rules->design;
+    run->combat = &rules.combat;
+    run->rules = &rules.tactical;
+    run->design = &rules.design;
     run->options = ts.tactical_options;
     run->legal_boxes = ts.tactical_settings.legal_boxes != 0;
     run->grid = ts.tactical_settings.grid != 0;
@@ -108,6 +108,9 @@ public:
 
     // The turn starts with the first wait(). A loaded game brings the record of the turn it was saved in.
     explicit TurnWorker(Session& session) : session_(session) {
+        if (session.rules) {
+            rules_ = session_turn_rules(session);
+        }
         if (session.turn && session.turn->again) {
             record_ = session.turn;
         } else {
@@ -164,6 +167,8 @@ public:
         }
         return state_;
     }
+    // The rules of the turn's battles; they last as long as the worker, which every battle's screen holds.
+    [[nodiscard]] const sim::TurnRules& rules() const { return *rules_; }
     // The waiting battle and the turn's state (valid while wait() says `battle`).
     [[nodiscard]] const sim::TacticalSetup& battle() const { return *setup_; }
     [[nodiscard]] const sim::TurnState& turn() const { return *turn_; }
@@ -419,7 +424,7 @@ private:
 
     // A battle of the record: its end, or nothing and `run_` when it goes on.
     std::optional<int> battle_again(sim::TurnState& ts, sim::TacticalSetup& setup, const TurnStep& step) {
-        auto run = battle_run(session_, ts, setup);
+        auto run = battle_run(*rules_, ts, setup);
         run->battle =
             std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures, run->options);
         run->battle->on_colony_hits(run->colony_hits);
@@ -451,7 +456,7 @@ private:
         if (cancel_) {
             throw TurnLeft{};
         }
-        if (!session_.rules) {
+        if (!rules_) {
             return std::nullopt;
         }
         if (const TurnStep* step = next_step()) {
@@ -524,6 +529,7 @@ private:
     }
 
     Session& session_;
+    std::unique_ptr<const sim::TurnRules> rules_{};  // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
     State state_ = State::running;
@@ -878,7 +884,7 @@ private:
         }
         auto run = worker_->take_run();
         if (!run) {
-            run = battle_run(session_, ts, setup);
+            run = battle_run(worker_->rules(), ts, setup);
         }
         run->moves = worker_->moves();
         if (session_.comforts.save_in_battle && session_.game_mode == save::SidecarMode::modern) {
