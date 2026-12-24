@@ -8,7 +8,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <string_view>
 
+#include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/platform/window.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
 
@@ -154,6 +156,32 @@ TEST_CASE("keys: a second key added by the player, swapped keys", "[ui][keys]") 
     keys.keys[action("planets")] = {key_of('c'), key_f(3)};
     CHECK(ui::apply_key_bindings("galaxy-map", letter('p'), keys)->character == 'c');
     CHECK(ui::apply_key_bindings("galaxy-map", letter('c'), keys)->character == 'p');
+}
+
+TEST_CASE("keys: the number pad is the same key as the one above the letters (#810)", "[ui][keys]") {
+    namespace k = platform::keys;
+    // A press on the pad with Num Lock, as the program hands it to the player's own keys.
+    const auto pad = [](std::uint32_t key) { return app::key_event(platform::pad_key(key, true, false).key, 0); };
+    // A settings file from before the pad worked: read without a warning, and the same action on both keys.
+    const ComfortParse old = parse_comfort_settings("key_colonies = 4, F2\nkey_planets = ., none\n");
+    CHECK(old.warnings.empty());
+    const KeyBindings keys = old.settings.keys;
+    CHECK(ui::apply_key_bindings("galaxy-map", pad(k::keypad_1 + 3), keys)->character == 'c');
+    CHECK(ui::apply_key_bindings("galaxy-map", pad(k::keypad_point), keys)->character == 'p');
+    CHECK(ui::apply_key_bindings("galaxy-map", pad(k::keypad_plus), keys)->character == '+');
+    // The page takes a key of the pad and writes it as the digit.
+    KeyBindings last;
+    ui::KeyPageScreen page(nullptr, KeyBindings{}, Language::english, [&](const KeyBindings& b) { last = b; });
+    const std::size_t row = action("colonies");
+    const render::Rect cell = ui::key_page_cell_rect(row, 0);
+    (void)page.handle(click({cell.x + 2, cell.y + 2}));
+    (void)page.handle(pad(k::keypad_1 + 6));
+    CHECK(last.keys[row][0] == key_of('7'));
+    // The pad's * has no name in the settings file: the page goes on waiting.
+    (void)page.handle(click({cell.x + 2, cell.y + 2}));
+    (void)page.handle(pad(k::keypad_multiply));
+    CHECK(page.waiting().has_value());
+    CHECK(last.keys[row][0] == key_of('7'));
 }
 
 TEST_CASE("keys: a key used twice names both actions", "[ui][keys]") {

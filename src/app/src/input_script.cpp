@@ -12,6 +12,7 @@
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 
 namespace openmoo2::app {
@@ -120,8 +121,50 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
             return {};
         }
     }
-    return std::format("unknown key '{}' (a named key, f1..f12, a lower-case letter, a digit, +, - or an umlaut)",
-                       text);
+    return std::format(
+        "unknown key '{}' (a named key, a pad_ key, f1..f12, a lower-case letter, a digit, +, - or an umlaut)", text);
+}
+
+// The keys of the number pad by their names in a script; 0 = none of them.
+std::uint32_t pad_key_named(std::string_view name) {
+    namespace k = platform::keys;
+    if (!name.starts_with("pad_")) {
+        return 0;
+    }
+    name.remove_prefix(4);
+    if (name.size() == 1 && name[0] >= '0' && name[0] <= '9') {
+        return name[0] == '0' ? k::keypad_0 : k::keypad_1 + static_cast<std::uint32_t>(name[0] - '1');
+    }
+    static constexpr std::pair<std::string_view, std::uint32_t> kNames[] = {
+        {"point", k::keypad_point}, {"enter", k::keypad_enter},   {"plus", k::keypad_plus},
+        {"minus", k::keypad_minus}, {"divide", k::keypad_divide}, {"multiply", k::keypad_multiply}};
+    for (const auto& [text, key] : kNames) {
+        if (name == text) {
+            return key;
+        }
+    }
+    return 0;
+}
+
+// Makes `se` the press of a key of the number pad when `text` names one, with its modifier prefixes.
+bool parse_pad_key(std::string_view text, ScriptedEvent& se) {
+    std::string_view name = text;
+    std::uint8_t mods = 0;
+    for (bool more = true; more;) {
+        more = false;
+        for (const auto& [prefix, bit] : {std::pair{std::string_view{"shift+"}, platform::kModShift},
+                                          {std::string_view{"ctrl+"}, platform::kModCtrl},
+                                          {std::string_view{"alt+"}, platform::kModAlt}}) {
+            if (name.starts_with(prefix)) {
+                mods = static_cast<std::uint8_t>(mods | bit);
+                name.remove_prefix(prefix.size());
+                more = true;
+            }
+        }
+    }
+    se.pad_key = pad_key_named(name);
+    se.pad_modifiers = mods;
+    return se.pad_key != 0;
 }
 
 // A point inside the screen.
@@ -153,6 +196,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
                                                       render::Size area) {
     InputScript script;
     std::size_t line_no = 0;
+    bool num_lock = true;
     std::size_t pos = 0;
     while (pos <= text.size()) {
         const std::size_t eol = std::min(text.find('\n', pos), text.size());
@@ -182,7 +226,16 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             if (w.size() != 4) {
                 return fail("'key' takes one key name");
             }
-            err = parse_key(w[3], se.event);
+            se.num_lock = num_lock;
+            if (!parse_pad_key(w[3], se)) {
+                err = parse_key(w[3], se.event);
+            }
+        } else if (cmd == "numlock") {
+            if (w.size() != 4 || (w[3] != "on" && w[3] != "off")) {
+                return fail("'numlock' takes on or off");
+            }
+            num_lock = w[3] == "on";
+            continue;
         } else if (cmd == "click" || cmd == "press" || cmd == "release" || cmd == "move") {
             const bool with_button = cmd != "move";
             if (w.size() != 5 && !(with_button && w.size() == 6)) {
@@ -234,8 +287,8 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             }
             se.window = {static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)};
         } else {
-            return fail(
-                std::format("unknown command '{}' (key, click, press, release, move, wheel, close, window)", cmd));
+            return fail(std::format(
+                "unknown command '{}' (key, numlock, click, press, release, move, wheel, close, window)", cmd));
         }
         if (!err.empty()) {
             return fail(err);

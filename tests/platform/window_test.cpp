@@ -187,7 +187,7 @@ TEST_CASE("the number pad: digits with Num Lock, cursor keys without, as SDL rep
         CHECK(press(SDLK_KP_PLUS, num).character == '+');
         CHECK(press(SDLK_KP_MINUS, num).character == '-');
         CHECK(press(SDLK_KP_DIVIDE, num).character == '/');
-        CHECK(press(SDLK_KP_MULTIPLY, num).key == ui::Key::other);  // no key of any screen
+        CHECK(press(SDLK_KP_MULTIPLY, num).character == '*');
     }
     // The block of cursor keys of its own stays what it is, whatever Num Lock says.
     CHECK(press(SDLK_LEFT, SDL_KMOD_NUM).key == ui::Key::left);

@@ -132,6 +132,34 @@ Rectangles as x, y, width x height.
 - **the window of a scanned ship** closes when the left button is let go, or by Enter; not by Escape, other keys or the right button;
 - boarding refused: one field over the whole screen, Escape and Enter close it.
 
+## The number pad
+
+*Verified* 2026-12-24 (English 1.31, headless DOSBox, #810) unless marked. The game reads the 16-bit words of the BIOS keyboard buffer (its own
+handler of interrupt 9 at 0x12C4D8 calls the BIOS and takes the word); the low byte is the character. **What a key of the pad is with and without Num Lock is
+the BIOS's doing, here that of DOSBox**; that a real PC's BIOS gives the same words is *hypothesis*, what the game does with a word is a fact about the game.
+
+| Key | Num Lock on | Num Lock off | The keys beside the letters |
+|---|---|---|---|
+| 0 to 9 | the digit (0x5230, 0x4F31 ..) | no character (0x5200, 0x4F00 ..; 5: 0x4CF0) | digits 0x0231 ..; cursor keys 0x4BE0 .. |
+| point | `.` (0x532E) | no character (0x5300) | Delete 0x53E0 |
+| `*` `-` `+` | the character (0x372A, 0x4A2D, 0x4E2B) | the same | the character |
+| `/` | 0xE02F: the game divides the word with its sign, so no character comes out | the same | 0x352F, `/` |
+| Enter | 0xE00D, taken as Enter in the text fields, the notices and for the click at the pointer (0x11D21E, *static*) | the same | 0x1C0D |
+
+Shift turns Num Lock round (Shift + 4: 0x4B00; without Num Lock Shift + 3: `3`).
+
+| Place | Num Lock on | Num Lock off |
+|---|---|---|
+| map | nothing: no key of the map is a digit, `+`, `-` or `.` | nothing |
+| battle, its options panel open or not | nothing; Enter closes the notice before it | nothing |
+| colonies list | `+` and `-` scroll like the keys beside the letters, digits nothing | `+` and `-` the same, the others nothing |
+| planets list | 1 to 5 switch the restrictions like the digits above the letters (every pixel equal) | nothing |
+| fleets screen | the point is the key of the next fleet (*static*; tried with one fleet only) | nothing (*static*) |
+| name field (home star) | digits, `.`, `*`, `-`, `+` are typed, `/` is not; Enter takes the name | digits and point type nothing and move nothing |
+
+The cursor keys of their own do nothing on the map and in these lists either. Some text fields (ruler, save, ship name) know Left, Right and Delete of the cursor
+block (0x4BE0, 0x4DE0, 0x53E0; *static*, 0x1162CC), never those of the pad.
+
 ## In the remake
 
 Colonists in hand hang over a lit button (*verified* on the colony screen, the colonies list and the box that sends them; `Screen::draw_over_held`).

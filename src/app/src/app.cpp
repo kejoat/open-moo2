@@ -588,7 +588,7 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept
         e.key = ui::Key::function;
         e.number = static_cast<std::uint8_t>(keycode - k::f1 + 1);
     } else if ((keycode >= 'a' && keycode <= 'z') || (keycode >= '0' && keycode <= '9') || keycode == '-' ||
-               keycode == '.' || keycode == '/' || keycode == ',' || keycode == '+') {
+               keycode == '.' || keycode == '/' || keycode == ',' || keycode == '+' || keycode == '*') {
         e.key = ui::Key::character;
         e.character = static_cast<char>(keycode);
     } else if (keycode == k::keypad_plus || (keycode == '=' && e.shift)) {  // + of a US keyboard
@@ -4271,8 +4271,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     }
     if (frame_limit == 0 && (!script.events.empty() || !options.snap_at.empty() || !options.window_shot.empty())) {
-        // A scripted run without --frames ends one frame after its last event or screenshot.
-        std::int64_t last = script.events.empty() ? 0 : script.events.back().tick;
+        // A scripted run without --frames ends one frame after its last event or screenshot; a key of the number pad
+        // arrives one frame after its line.
+        std::int64_t last =
+            script.events.empty() ? 0 : script.events.back().tick + (script.events.back().pad_key != 0 ? 1 : 0);
         for (const auto& s : options.snap_at) {
             last = std::max(last, s.first);
         }
@@ -4954,6 +4956,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     }
                     break;
                 case platform::EventType::key_down:
+                    // Without Num Lock the original does nothing with the number pad, not even in a text field, and
+                    // never with its / (#810).
+                    if (e.pad_extra && session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+                        break;
+                    }
                     deliver_key(key_event(e.key, e.modifiers));
                     break;
                 case platform::EventType::mouse_move:
@@ -5016,6 +5023,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             if (next.window.w > 0) {
                 window.resize_unseen(next.window);
                 p = lay_out();  // the next places of the script are those of the new picture
+                continue;
+            }
+            if (next.pad_key != 0) {  // as a press on the keyboard: SDL reports it in the next frame
+                window.press_unseen(next.pad_key, next.pad_modifiers, next.num_lock);
                 continue;
             }
             ui::InputEvent scripted = next.event;

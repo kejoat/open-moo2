@@ -10,6 +10,28 @@ right click on a line gives the action the program's own keys back; "Reset all" 
 actions use on the same screen is marked with "!" and another colour, and the text below the list names the other
 action. F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
 
+## The number pad
+
+A key of the number pad is the same key as the one it stands for (#810), so it needs no line of its own on the page and
+none in the settings file; files written before go on as they are. A press on the pad in the page writes the digit.
+
+| Keys | Num Lock on | Num Lock off |
+|---|---|---|
+| 0 to 9 | the digits | Home, Up, Page Up, Left, Right, End, Down, Page Down as printed on them; 5 and 0 nothing |
+| the point | `.` | Delete |
+| `/`, `+`, `-`, Enter | the same key beside the letters | the same |
+| `*` | `*` in a text field; cannot be chosen as an own key | the same |
+
+Shift turns Num Lock round, as the BIOS of the PC does. So an own key "Shift+4" is pressed above the letters. Alt+Enter
+works with the pad's Enter.
+
+**Classic** does what the original does ([`../re/input-fields.md`](../re/input-fields.md) "The number pad"): the same with
+Num Lock except `/`, which does nothing there, and nothing at all without it.
+
+`platform::pad_key` translates a press before the program sees it, for the game, the first start and the viewer. SDL
+could do that itself (`SDL_HINT_KEYCODE_OPTIONS`, "hide_numpad"), but then nobody could tell a cursor key of the pad from
+the others, which Classic needs, and Shift would not count.
+
 ## How it works
 
 The screens and the comforts know only the program's own keys. `ui::apply_key_bindings` turns a pressed key into the

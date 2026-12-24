@@ -136,8 +136,8 @@ NAMED = {'ESC': 1, 'BKSP': 14, 'TAB': 15, 'ENTER': 28, 'CTRL': 29, 'SHIFT': 42, 
          **{f'F{i}': 58 + i for i in range(1, 11)}, 'F11': 87, 'F12': 88, 'HOME': 102, 'UP': 103, 'PGUP': 104,
          'LEFT': 105, 'RIGHT': 106, 'END': 107, 'DOWN': 108, 'PGDN': 109, 'INS': 110, 'DEL': 111,
          # the number pad (#810): the game gets a digit or an arrow by the state of Num Lock
-         'NUMLOCK': 69, 'KP*': 55, 'KP7': 71, 'KP8': 72, 'KP9': 73, 'KP-': 74, 'KP4': 75, 'KP5': 76, 'KP6': 77, 'KP+': 78,
-         'KP1': 79, 'KP2': 80, 'KP3': 81, 'KP0': 82, 'KP.': 83, 'KPENTER': 96, 'KP/': 98}
+         'NUMLOCK': 69, 'KPSTAR': 55, 'KP7': 71, 'KP8': 72, 'KP9': 73, 'KPMINUS': 74, 'KP4': 75, 'KP5': 76, 'KP6': 77, 'KPPLUS': 78,
+         'KP1': 79, 'KP2': 80, 'KP3': 81, 'KP0': 82, 'KPDOT': 83, 'KPENTER': 96, 'KPSLASH': 98}
 SHIFT = 42
 KEY_PRESS, KEY_RELEASE, BUTTON_PRESS, BUTTON_RELEASE, MOTION = 2, 3, 4, 5, 6
 
