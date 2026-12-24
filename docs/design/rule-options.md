@@ -33,7 +33,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 70 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 71 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -178,6 +178,7 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.design.tech_of_player_zero` | four steps of the AI ship design read empire 0's technologies | those of the empire the step asks about (the rival or the AI itself; `DesignRules`) | verified (oracle, Q3) |
 | `fix.galaxy.generator_quirks` | one list of food-poor bodies for all homes; the planet limit tests another body than the one it removes; monster distance in pixels | a list per home, the body itself, distance in units (`GalaxyOptions`) | verified (Q5) |
 | `fix.galaxy.nebula_kind_repeat` | two nebulae can have the same picture | a kind that is taken is drawn again (`GalaxyOptions`) | static (U7) |
+| `fix.galaxy.lone_wormhole` | a wormhole without a partner gets partner 0, the guarded star, one way | such a star has no wormhole; cleared after all wormholes are drawn, so nothing else changes (`GalaxyOptions`) | verified (original-bugs 2.8) |
 | `fix.newgame.advanced_start_lists` | stale records in the planet lists, and a round that not every empire can finish is taken back at the wrong planets, so empires start with different numbers of colonies | lists per empire, the round is taken back completely: every empire has the same number (`GalaxyOptions`) | verified (Q4) |
 | `fix.research.ai_quirks` | the AI compares the weight of a tier with a rival's tier and guesses research time with empire 0's points | tier with tier, its own points (`ResearchRules`) | verified (oracle, Q3) |
 | `fix.ui.panel_after_order` | after a move the fleet panel often shows the ships that were just sent instead of the ones that stay (a grid place used as a rank in the ship table) | it shows the ships that stay, or the ordered ones when none stays. Recommended: display only | verified (original-bugs B10) |
@@ -208,7 +209,7 @@ Every fix of this section is `recommended` (no gameplay change in a game played 
 `fix.turn.economy_step_first` and `fix.galaxy.home_planet_minimum` (open-decisions 0.1 items 7 and 8): those change the
 results of every game, so in Classic they are only in "All"; in Remake "Recommended" they are on. The same holds for the
 eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_generator_test.cpp`) except
-`fix.combat.out_of_range_reads`.
+`fix.combat.out_of_range_reads`, and for `fix.galaxy.lone_wormhole` (#880), which changes new galaxies.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
 bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
 ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.

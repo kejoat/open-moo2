@@ -161,7 +161,7 @@ ultra rich, normal gravity, zone 2.
   black hole, not empty; partner candidates: up to 19 stars more than `size + 3` parsecs away with the same
   conditions; they are shuffled with `5 * count / 3` swaps of `rnd(count)` pairs (1-based values used as 0-based
   indices: the first never moves, a quirk) and picked with the same running pick as the home group. Without a partner
-  the star's wormhole byte becomes 0, which is star 0: a one-way wormhole to the guarded star (*verified* in a save of the original, 2026-12-24, #654).
+  the star's wormhole byte becomes 0, which is star 0: a one-way wormhole to the guarded star (*verified* in a save of the original, 2026-12-24, #654; repair: `fix.galaxy.lone_wormhole`).
 - **Stranded leaders:** each star with special 8 takes a free leader `rnd(38) - 1` (up to 100 tries, leader state
   becomes 5 with the star as location); without one the special is removed.
 - Lane marks again (radius 45), "in a nebula" byte (+0x6F) per star, and the final reseed with the galaxy seed.

@@ -55,6 +55,7 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.distinct_nebula_kinds = on("fix.galaxy.nebula_kind_repeat");
     o.fix_generator_quirks = on("fix.galaxy.generator_quirks");
     o.fix_advanced_start_lists = on("fix.newgame.advanced_start_lists");
+    o.fix_lone_wormhole = on("fix.galaxy.lone_wormhole");
     return o;
 }
 
@@ -475,6 +476,9 @@ public:
         place_monsters();
         monsters_into_ships();
         wormholes();
+        if (cfg_.options.fix_lone_wormhole) {
+            clear_lone_wormholes();
+        }
         // The leaders offered at an advanced start are drawn here.
         if (cfg_.leader_offers) {
             offers_ = cfg_.leader_offers(rng_);
@@ -2812,6 +2816,17 @@ private:
             OPENMOO2_LOG_TRACE("sim", "galaxy: wormhole end at star {} after {} tries (-1 none)", a, tries);
             if (a != -1) {
                 link_wormhole(a, homes);
+            }
+        }
+    }
+
+    // fix.galaxy.lone_wormhole: a star that found no partner has none. Done after all wormholes are drawn, so that no
+    // draw changes.
+    void clear_lone_wormholes() {
+        for (int s = 1; s < star_total_; ++s) {
+            if (wormhole_of(s) == 0 && wormhole_of(0) != s) {
+                sset(s, S_WORMHOLE, 0xFF);
+                OPENMOO2_LOG_TRACE("sim", "galaxy: star {} loses its wormhole without a partner", s);
             }
         }
     }

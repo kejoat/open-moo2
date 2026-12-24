@@ -12,6 +12,7 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <tuple>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -595,6 +596,54 @@ TEST_CASE("galaxy fixes: every empire of an advanced start gets the same number 
     CHECK(uneven[0] > 0);
     CHECK(uneven[1] == 0);
     CHECK(failed[1] == 0);
+}
+
+// The stars, planets and draws are the same; `skip` clears what may differ.
+template <class Skip>
+bool same_but(sim::GeneratedGalaxy a, sim::GeneratedGalaxy b, Skip skip) {
+    for (auto* g : {&a, &b}) {
+        for (auto& s : g->stars) {
+            skip(s);
+        }
+    }
+    const auto star = [](const sim::GeneratedStar& s) {
+        return std::tuple{s.name_index, s.x,        s.y,      s.size,          s.owner,   s.picture,  s.spectral,
+                          s.special,    s.wormhole, s.orbits, s.blocked_lanes, s.visited, s.in_nebula};
+    };
+    const auto planet = [](const sim::GeneratedPlanet& p) {
+        return std::tuple{p.colony,  p.star,    p.orbit,    p.kind, p.size,  p.gravity, p.zone,
+                          p.climate, p.picture, p.minerals, p.food, p.farms, p.special};
+    };
+    return a.draws == b.draws && a.rng_after == b.rng_after && a.home_planets == b.home_planets &&
+           a.monster_list == b.monster_list && a.colonies == b.colonies &&
+           std::ranges::equal(a.stars, b.stars, {}, star, star) &&
+           std::ranges::equal(a.planets, b.planets, {}, planet, planet);
+}
+
+TEST_CASE("galaxy fixes: no wormhole without a partner (#880)", "[galaxy][fixes]") {
+    CHECK(sim::galaxy_options_from({"fix.galaxy.lone_wormhole"}).fix_lone_wormhole);
+    CHECK_FALSE(sim::galaxy_options_from({}).fix_lone_wormhole);
+    sim::GalaxyOptions o;
+    o.fix_lone_wormhole = true;
+    CHECK(o.any());
+    // Stars whose wormhole goes one way: only the mark 0 of 1.31 does.
+    const auto one_way = [](const sim::GeneratedGalaxy& g) {
+        int n = 0;
+        for (std::size_t s = 0; s < g.stars.size(); ++s) {
+            const int to = g.stars[s].wormhole;
+            n += to >= 0 && g.stars[static_cast<std::size_t>(to)].wormhole != static_cast<int>(s) ? 1 : 0;
+        }
+        return n;
+    };
+    int before = 0;
+    for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+        const auto off = make(seed, {}, 0, 2);
+        const auto on = make(seed, o, 0, 2);
+        before += one_way(off);
+        CHECK(one_way(on) == 0);
+        CHECK(same_but(off, on, [](sim::GeneratedStar& s) { s.wormhole = std::max<std::int16_t>(s.wormhole, 0); }));
+    }
+    CHECK(before > 0);
 }
 
 TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map", "[galaxy][options]") {

@@ -4708,6 +4708,157 @@
 					"issue": 166
 				}
 			]
+		},
+		{
+			"id": "fix.galaxy.lone_wormhole",
+			"state": "switch",
+			"group": "galaxy",
+			"title": {
+				"en": "No wormhole without a partner",
+				"de": "Kein Wurmloch ohne Gegenstück"
+			},
+			"sees": {
+				"en": "A wormhole leads to the guarded star of the galaxy, and there is none that leads back.",
+				"de": "Ein Wurmloch führt zum bewachten Stern der Galaxie, und von dort führt keines zurück."
+			},
+			"when": {
+				"en": "Rarely, when a new galaxy is made and no other star is far enough away for the second end.",
+				"de": "Selten, wenn beim Erzeugen einer Galaxie kein anderer Stern weit genug für das zweite Ende entfernt ist."
+			},
+			"right": {
+				"en": "A wormhole joins two stars. Without a second star there is none.",
+				"de": "Ein Wurmloch verbindet zwei Sterne. Ohne zweiten Stern gibt es keines."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The star has no wormhole. Everything else in the galaxy stays the same.",
+				"de": "Der Stern hat kein Wurmloch. Alles andere in der Galaxie bleibt gleich."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md"
+			},
+			"issue": 880,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 654
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 880
+				}
+			]
+		},
+		{
+			"id": "none.combat.long_raid_report",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Long report of a raid freezes the game",
+				"de": "Langer Bericht eines Überfalls friert das Spiel ein"
+			},
+			"sees": {
+				"en": "The game stops for good when the report of a raid on a ship appears.",
+				"de": "Das Spiel bleibt für immer stehen, wenn der Bericht über einen Überfall auf ein Schiff erscheint."
+			},
+			"when": {
+				"en": "When the raiders damage very many different parts of one ship, about 16 kinds: only a late design with eight weapons and eight devices has that many.",
+				"de": "Wenn die Angreifer sehr viele verschiedene Teile eines Schiffs beschädigen, etwa 16 Arten: Nur ein später Entwurf mit acht Waffen und acht Geräten hat so viele."
+			},
+			"right": {
+				"en": "The whole report is shown, however long it is.",
+				"de": "Der ganze Bericht erscheint, egal wie lang er ist."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 has no limit for the length of this text and cannot freeze here, in both modes. A switch is not needed.",
+				"de": "OpenMOO2 hat für die Länge dieses Textes keine Grenze und kann hier nicht einfrieren, in beiden Modi. Ein Schalter ist nicht nötig."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md"
+			},
+			"issue": 880,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 654
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 880
+				}
+			]
+		},
+		{
+			"id": "none.diplomacy.long_list_heading",
+			"state": "kept",
+			"group": "other",
+			"title": {
+				"en": "Long heading of a list ends the game",
+				"de": "Lange Überschrift einer Liste beendet das Spiel"
+			},
+			"sees": {
+				"en": "The German game ends with an error when you ask an empire to break its alliance with another one.",
+				"de": "Das deutsche Spiel endet mit einem Fehler, wenn du ein Reich bittest, sein Bündnis mit einem anderen zu beenden."
+			},
+			"when": {
+				"en": "Only in the German version 1.31: the heading of the list has two letters more than the program has room for.",
+				"de": "Nur in der deutschen Version 1.31: Die Überschrift der Liste hat zwei Buchstaben mehr, als das Programm Platz hat."
+			},
+			"right": {
+				"en": "The list appears, as in the other languages.",
+				"de": "Die Liste erscheint, wie in den anderen Sprachen."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "OpenMOO2 has no limit for the length of this text and shows the list, in both modes. A switch is not needed.",
+				"de": "OpenMOO2 hat für die Länge dieses Textes keine Grenze und zeigt die Liste, in beiden Modi. Ein Schalter ist nicht nötig."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md"
+			},
+			"issue": 880,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 654
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 880
+				}
+			]
 		}
 	]
 }

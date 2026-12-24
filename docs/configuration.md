@@ -218,6 +218,7 @@ voice_volume = 100
 #  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
 #    fix.galaxy.generator_quirks: Galaxy generator slips
 #    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
+#    fix.galaxy.lone_wormhole: No wormhole without a partner
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
