@@ -245,24 +245,7 @@ void Combat::resolve_missile(int m, int x, int y) {
     const int t = K.i16(m, mf::target);
     if (K.i16(m, mf::ship) == t && K.u8(m, mf::target_is_stack) == 0) {
         // reload: a stack aimed at its own launcher gives its units back
-        int units = static_cast<int>(K.i16(m, mf::count) / 4);
-        int k = 0;
-        while (units != 0 && k < 8) {
-            const int sh = K.i16(m, mf::ship);
-            if (S.i16(sh, sf::weapon(k, sf::w_id)) == K.i16(m, mf::weapon) &&
-                S.i16(sh, sf::weapon(k, sf::w_ammo)) == 0) {
-                S.w16(sh, sf::weapon(k, sf::w_ammo), 1);
-                S.w8(sh, sf::weapon(k, sf::w_shots), 0);
-                if (units < S.u8(sh, sf::weapon(k, sf::w_count))) {
-                    S.w8(sh, sf::weapon(k, sf::w_count), units);
-                    units = 0;
-                } else {
-                    units = s16(units - S.u8(sh, sf::weapon(k, sf::w_count)));
-                }
-            }
-            ++k;
-        }
-        OPENMOO2_LOG_DEBUG("sim", "missile stack {} returns to its launcher, ship {}", m, K.i16(m, mf::ship));
+        fighters_home(m);
         hooks.kill_missile(m);
         return;
     }

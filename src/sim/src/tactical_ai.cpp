@@ -431,6 +431,9 @@ int TacticalBattle::expected_slot_damage(int a, int k, int t, int is_stack, int 
                 units = S.u8(a, slot_off(k, sf::w_shots));
             }
         }
+        if (kind == 4 && r_.fixes.fighters_reload && units > 0) {  // bays that are not full
+            units = std::min(units, (c_.fighters_aboard(a, k) + 3) / 4);
+        }
         if (s16(units) > 0) {
             if (kind == 1 || kind == 4 || kind == 2) {
                 total = static_cast<std::uint32_t>(s16(expected_stack_damage(t, w, units, mods, S.u8(a, sf::owner))));
