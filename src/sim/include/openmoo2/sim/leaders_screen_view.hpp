@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,9 +56,10 @@ struct LeadersStar {
 // The leader that offers to join after a turn, for the hire popup.
 struct LeaderOfferView {
     LeaderRow row{};
-    std::size_t kind = 0;               // 0 ship officer, 1 colony leader
-    std::int32_t treasury = 0;          // BC
-    std::vector<std::uint8_t> gifts{};  // technology numbers of the record the leader brings along
+    std::size_t kind = 0;                      // 0 ship officer, 1 colony leader
+    std::int32_t treasury = 0;                 // BC
+    std::vector<std::uint8_t> gifts{};         // technology numbers of the record the leader brings along
+    std::optional<std::uint8_t> government{};  // the next government the leader brings along (record 0x2F only)
 };
 
 // The data of the leaders screen.

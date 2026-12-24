@@ -32,8 +32,9 @@ struct ParagraphStyle {
     std::array<std::array<std::uint8_t, formats::kFontColourSlots>, kParagraphColourSets> colours{};
     unsigned outline_style = 1;  // formats::style_passes; 0 = none
     std::uint8_t outline_colour = 0x50;
-    std::optional<std::int32_t> hspace{};  // replaces the font's horizontal spacing
-    std::vector<std::int32_t> tabs{};      // the tab stops, from the left edge
+    std::optional<std::int32_t> hspace{};       // replaces the font's horizontal spacing
+    std::optional<std::int32_t> space_width{};  // replaces the width of the blank
+    std::vector<std::int32_t> tabs{};           // the tab stops, from the left edge
 };
 
 // One piece of a line in one colour set; `right` pieces end at the right edge of the box, `x` is the offset from the
@@ -76,8 +77,10 @@ struct ParagraphLayout {
 
 // The squeeze printer's choice: the layout in `width` x `max_height`; while the paragraph is taller than that it
 // reduces the horizontal spacing down to 2 and then takes the next smaller font (outline off, that font's own spacing).
+// `narrow_blanks`: the blank gets narrower before all that (0x102FD8, seen in the offer of a leader).
 [[nodiscard]] ParagraphLayout squeeze_paragraph(const FontSet& fonts, const ParagraphStyle& style,
-                                                std::string_view text, std::int32_t width, std::int32_t max_height);
+                                                std::string_view text, std::int32_t width, std::int32_t max_height,
+                                                bool narrow_blanks = false);
 
 // Draws a layout with the top-left corner of the first line at `origin`.
 void draw_paragraph(Framebuffer8& fb, const FontSet& fonts, const ParagraphLayout& layout, Point origin,

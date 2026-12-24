@@ -32,6 +32,7 @@ constexpr int kAssignedOffset = 0x35;
 constexpr int kPlayerTreasuryOffset = 0x32;
 constexpr int kPlayerOfferOffset = 0x5A1;
 constexpr int kGiftOffset = 0x2E;
+constexpr int kGovernmentLeader = 0x2F;  // brings the next government instead of a technology
 constexpr std::size_t kTitleOffset = 0x0F;
 constexpr std::size_t kTitleLength = 20;
 constexpr int kCommonSkillsOffset = 0x26;
@@ -148,7 +149,13 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         }
         view.records.push_back(static_cast<std::uint8_t>(lid));
         const int kind = leaders.u8(lid, kKindOffset);
-        if (kind > 1 || view.rows[static_cast<std::size_t>(kind)].size() >= sim::kLeaderPanels) {
+        if (kind > 1) {
+            continue;
+        }
+        // HIRE is lit for every offer of the kind, also one that finds no panel (0x9427B).
+        view.offer_waiting[static_cast<std::size_t>(kind)] =
+            view.offer_waiting[static_cast<std::size_t>(kind)] || status == 4;
+        if (view.rows[static_cast<std::size_t>(kind)].size() >= sim::kLeaderPanels) {
             continue;
         }
         sim::LeaderRow row = leader_row(economy, leaders, leader_rules_view, leader_rules, me, lid);
@@ -162,13 +169,6 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
             }
         }
         view.rows[static_cast<std::size_t>(kind)].push_back(std::move(row));
-    }
-    for (std::size_t k = 0; k < 2; ++k) {
-        for (const auto& row : view.rows[k]) {
-            if (row.status == 4) {
-                view.offer_waiting[k] = true;
-            }
-        }
     }
 
     // Treasury, capital and the small star map.
@@ -304,6 +304,11 @@ sim::LeaderOfferView offer_view(sim::EconomyState& state, const sim::EconomyRule
         if (const int tech = state.leaders.u8(lid, kGiftOffset + k); tech != 0) {
             offer.gifts.push_back(static_cast<std::uint8_t>(tech));
         }
+    }
+    // One leader brings the second stage of the empire's government, while it has the first (even numbers; 0xC768B).
+    if (const int government = state.players.i8(me, static_cast<int>(kPlayerGovernmentOffset));
+        lid == kGovernmentLeader && government >= 0 && government % 2 == 0) {
+        offer.government = static_cast<std::uint8_t>(government + 1);
     }
     return offer;
 }

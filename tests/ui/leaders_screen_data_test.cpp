@@ -255,11 +255,11 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 return render::Rect{0, 0, 640, 480};
             }
             ui::draw_leader_offer(target, *offer_art, offer_view->row, offer_view->kind,
-                                  ui::LeaderOfferMode::after_turn, *offer,
-                                  ui::leader_gift_text(assets, offer_view->gifts));
+                                  ui::LeaderOfferMode::after_turn, *offer, ui::leader_gift_text(assets, *offer_view));
             const render::Size box = offer_art->box->size;
             return render::Rect{320 - box.w / 2, 240 - box.h / 2, box.w, box.h};
         };
+        screen.end_first_pass();
         for (const ui::InputEvent& e : steps) {
             stack.handle(e);
             // Only the slider keeps the button down: over a box the recording let it go.
@@ -270,6 +270,9 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
                 stack.handle(up);
             }
             REQUIRE_FALSE(stack.finished());
+            if (stack.top() == &screen) {
+                screen.end_first_pass();  // under a box the first picture of a system stays
+            }
         }
         std::ifstream cap(content::from_utf8(capture_path), std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(cap), {}};
