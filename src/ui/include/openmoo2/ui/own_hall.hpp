@@ -31,6 +31,7 @@ struct OwnHalls {
         std::string name{};  // for the log
         render::Size size{};
         std::vector<render::PictureWindow> windows{};  // in the order of the seats
+        std::int32_t apart = 0;                        // how much further apart the candidates stand
     };
     std::vector<Hall> halls{};
     // Reads the picture of a hall; null = it cannot be used (the reader has logged why).

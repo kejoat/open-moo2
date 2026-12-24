@@ -156,13 +156,16 @@ struct CouncilState {
 void animate_council(const CouncilArt& art, const sim::CouncilView& view, CouncilState& state);
 
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state);
-// Its texts and menus alone, for a hall with this many seats.
+// Its texts and menus alone, for a hall with this many seats. In a hall of the player's own the menus have an outline
+// as the other texts, because they can lie on something light there.
 void draw_council_texts(Surface& surface, const CouncilArt& art, const sim::CouncilView& view,
-                        const CouncilState& state, std::size_t seats = kCouncilSeats);
+                        const CouncilState& state, std::size_t seats = kCouncilSeats, bool own_hall = false);
 // The heads and figures of this moment for a hall of the player's own; `left_side` says on which side a seat is. When
-// every voter has a seat, they sit in the original's order; else in rounds, in list order.
+// every voter has a seat, they sit in the original's order; else in rounds, in list order. The candidates stand `apart`
+// columns further to their side than in the original's hall.
 [[nodiscard]] HallShow council_hall_show(const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state,
-                                         std::size_t seats, const std::function<bool(std::size_t seat)>& left_side);
+                                         std::size_t seats, const std::function<bool(std::size_t seat)>& left_side,
+                                         std::int32_t apart = 0);
 
 // Rows of the menu in the stage (texts of the player's data and the candidates' names).
 [[nodiscard]] std::vector<std::string> council_menu_rows(const CouncilArt& art, const sim::CouncilView& view,
@@ -212,6 +215,7 @@ private:
     std::unique_ptr<HallPainter> hall_painter_{};  // null = the original's hall
     std::shared_ptr<const formats::RgbImage> hall_picture_{};
     std::optional<std::size_t> hall_{};  // whose picture that is
+    std::int32_t apart_ = 0;             // of its candidates
     std::array<std::uint8_t, 2> holes_{};
     std::uint8_t hole_ = 0;
 };

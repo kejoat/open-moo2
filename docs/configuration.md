@@ -177,6 +177,13 @@ monitor_corners = 20
 # Values: a whole number 0 to 100. Default: 0. Example: monitor_curve = 50
 monitor_curve = 0
 
+# --- Pictures ---
+
+# Council: a hall from your own pictures in the folder pictures/council beside the saves, if there are any.
+# Values: true or false. Default: true. Example: own_pictures = false
+# Only in the Remake.
+own_pictures = true
+
 [sound]
 # Volumes in percent, 0 = silent.
 

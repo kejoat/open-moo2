@@ -92,7 +92,7 @@ sim::CouncilView meeting(std::size_t voters, std::size_t human) {
 std::shared_ptr<ui::OwnHalls> halls(render::Size size, const std::vector<render::PictureWindow>& windows,
                                     int* opened = nullptr) {
     auto out = std::make_shared<ui::OwnHalls>();
-    out->halls.push_back({"made-up", size, windows});
+    out->halls.push_back({"made-up", size, windows, 45});
     out->open = [size, windows, opened](std::size_t) {
         if (opened != nullptr) {
             ++*opened;
