@@ -450,6 +450,16 @@
    }
   },
   {
+   "id": "turn-steps-first-turns",
+   "why": "the first five turns of 12 new games, every map size and start level, from the generator state a new game begins with (#946)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/first-turns"
+   }
+  },
+  {
    "id": "turn-steps-human-parity-c",
    "why": "single turns of recorded games with a human who plays: orders of every kind, repeated buildings, AUTO BUILD, spies without room",
    "tests": [
