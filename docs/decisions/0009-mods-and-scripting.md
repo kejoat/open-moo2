@@ -28,8 +28,9 @@ Modern/Remake mode; Classic (1.31 only) loads none (ADR 0006).
 1. **Rule options** built in (ADR 0006).
 2. **Data mods:** a `.zip` (players) or folder (authors) with `mod.json` (id, semver version, author, licence,
    dependencies, conflicts, contents); rule patches in JSON validated against a published schema; replaced or added
-   pictures, sounds and texts; map generator settings. Mods never contain original game files (validator checks known
-   hashes). Mod browser in the original's style; changed rules count from the next new game, looks at once.
+   pictures, sounds and texts; map generator settings. The program checks whether a mod is safe, not whose pictures
+   are in it (decided 2026-12-24, Q66); our own mods hold nothing of the game. Mod browser in the original's style;
+   changed rules count from the next new game, looks at once.
 3. **Sandboxed Lua 5.5** (a4's port: fixed hash seed, no `io`/`os`/`debug`/`load`, instruction budget per call,
    memory cap) at fixed hook points (candidates: before race selection, after galaxy generation, turn start/end,
    colony production, research completed, combat start/round, reports and UI panels in a separate UI context that may
