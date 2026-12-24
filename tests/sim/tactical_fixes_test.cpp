@@ -324,3 +324,20 @@ TEST_CASE("battle repairs: a ship taken while it turns to leave stays (#726)", "
         CHECK(S.u8(1, sf::retreating) == (id.empty() ? 2 : 0));
     }
 }
+
+TEST_CASE("battle repairs: a device breaks when its last point is gone (#727)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.system_exact_damage")) {
+        CAPTURE(id);
+        for (const auto& [damage, left, works] :
+             {std::tuple{7, 1, true}, std::tuple{8, 0, id.empty()}, std::tuple{9, 0, false}}) {
+            CAPTURE(damage);
+            Battle t(id);
+            t.special(1, 7);
+            t.ships().w16(1, sf::special_hp, 8);
+            const int over = t.b->combat().internal_damage(1, damage, 9, 0, 0);
+            CHECK(over == std::max(damage - 8, 0));
+            CHECK(t.ships().i16(1, sf::special_hp) == left);
+            CHECK((t.b->combat().has_special(1, 7) != 0) == works);
+        }
+    }
+}

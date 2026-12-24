@@ -456,7 +456,8 @@ int Combat::internal_part(int i, int dmg, int kind, int slot) {
     if (kind == kSpecial) {
         const int off = sf::special_hp + 2 * slot;
         S.w16(i, off, S.i16(i, off) - dmg);
-        if (S.i16(i, off) < 0) {
+        const int broken = r_.fix_system_exact_damage ? 0 : -1;  // 1.31: with 0 points left it goes on working
+        if (S.i16(i, off) <= broken) {
             dmg = std::abs(S.i16(i, off));
             S.w16(i, off, 0);
             int n = 0;
