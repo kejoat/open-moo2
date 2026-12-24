@@ -10,6 +10,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/platform/window.hpp"
 
 using namespace openmoo2;
 
