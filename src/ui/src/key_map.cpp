@@ -181,13 +181,15 @@ std::string shown_key(const KeyChord& chord, Language language) {
 }
 
 // A help line's keys with the player's own bindings put in.
-std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language) {
+std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language,
+                            std::string_view action_id) {
     constexpr std::array<std::string_view, 6> kSeparators{"  or  ", "  oder  ", " / ", " and ", " und ", ", "};
     const auto replaced = [&](std::string_view token) -> std::string {
         for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
             const KeyAction& action = kKeyActions[i];
             for (std::size_t slot = 0; slot < 2; ++slot) {
-                if (action.keys[slot].none() || shown_key(action.keys[slot], language) != token) {
+                if (action.keys[slot].none() || (!action_id.empty() && action.id != action_id) ||
+                    shown_key(action.keys[slot], language) != token) {
                     continue;
                 }
                 std::string out = bindings.keys[i][slot].none() ? "" : shown_key(bindings.keys[i][slot], language);
