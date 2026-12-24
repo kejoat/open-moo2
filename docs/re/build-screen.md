@@ -147,6 +147,10 @@ buttons equal); *static*: the field rectangles (the remake's clicks were checked
   a click on the picked slot removes it (a click on the other half of an item and its marker, too); deleting the marker deletes
   the item. With an item picked, a click on a list entry inserts the new item before the picked slot. A click on a slot also ends REPEAT
   BUILD, and with it the pick (*static*).
+- **A picked slot is only a number** (0xB2542): a click in the building list on an item that stands before the picked one takes that item
+  out, the others move up and the number stays, so the next item is the picked one. *Verified* 2026-12-24 in the running game (#695): freighters
+  in slot 2 picked, housing in slot 1 taken out through the list, a click on slot 2 threw the spy behind the freighters out. With
+  `fix.ui.queue_moves` the pick stays with its item.
 - **Bought item:** 1.31 locks slot 0 only (*static*); the repeat marker in slot 1 answers clicks like any other slot. With
   `fix.colony.repeat_cancel_after_purchase` slot 1 is locked too while it holds that marker, and OK neither asks about it nor deletes it (#693, #694).
 - **Moves with a repeat marker** (0xB230D; *verified* 2026-12-23, #235: the routine run for all 1,362 moves in queues of up to

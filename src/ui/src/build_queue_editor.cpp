@@ -152,10 +152,14 @@ BuildNotice BuildQueueEditor::click_building(std::int16_t code) {
         OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: slot 0 is bought, item {} stays", colony_, code);
         return BuildNotice::bought_locked;
     }
+    const auto behind = static_cast<std::size_t>(slot) + 1;
+    const int taken = behind < queue_.size() && queue_[behind] == sim::kQueueRepeat ? 2 : 1;  // with its marker
     remove_slot(slot);
     OPENMOO2_LOG_TRACE("ui", "build queue of colony {}: item {} of slot {} removed", colony_, code, slot);
-    if (picked_ == slot) {
+    if (picked_ == slot || (whole_moves_ && picked_ > slot && picked_ < slot + taken)) {
         picked_ = -1;
+    } else if (whole_moves_ && picked_ > slot) {
+        picked_ -= taken;  // the picked item moved up
     }
     return BuildNotice::none;
 }
