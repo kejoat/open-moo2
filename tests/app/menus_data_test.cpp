@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's menus in the running program (#538, #539), with the player's data (MOO2_LBX_DIR): from the main menu to
+// the campaigns, the options screen and a page and back; what F10 opens; and nothing of it in Classic.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/options_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+ui::InputEvent press(ui::Key k, char c = '\0') {
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = k;
+    e.character = c;
+    return e;
+}
+
+// A session on the player's data with the menus' host, in one of the two modes.
+struct Program {
+    app::Options options{};
+    app::Session session{};
+    app::GameMenuHost game{};
+    app::SettingsHost settings{};
+    ui::ScreenStack stack{};
+
+    Program(const std::string& dir, bool classic) {
+        options.headless = true;
+        options.data_dir = dir;
+        const fs::path root = test::unique_root("menus");
+        fs::create_directories(root);
+        fs::copy(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/one-map", root / "one-map",
+                 fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        options.campaign_dir = content::to_utf8(root);
+        session.program_mode = session.game_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        session.language_chosen = true;
+        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        app::install_settings_pages(session, settings, game, classic);
+        app::install_campaigns(options, session);
+        session.game_menu = [this] {
+            auto menu = app::open_game_menu(options, session, game);
+            REQUIRE(menu.has_value());
+            return ui::Transition::push(std::move(*menu));
+        };
+        stack.set_fade_speed(0);
+        auto menu = app::open_main_menu(options, session);
+        INFO((menu ? std::string{} : menu.error()));
+        REQUIRE(menu.has_value());
+        stack.push(std::move(*menu));
+    }
+    void key(char c) { stack.handle(press(ui::Key::character, c)); }
+    void escape() { stack.handle(press(ui::Key::escape)); }
+    std::string top() { return std::string{stack.top()->name()}; }
+};
+
+}  // namespace
+
+TEST_CASE("menus: from the main menu to a page and back (needs MOO2_LBX_DIR)", "[app][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, false);
+    p.key('a');
+    CHECK(p.top() == "campaign-list");
+    p.escape();
+    REQUIRE(p.top() == "main-menu");
+    p.key('o');
+    REQUIRE(p.top() == "options");
+    for (const char c : {'g', 'u', 'p', 'c', 'i', 'a'}) {
+        INFO(c);
+        p.key(c);
+        REQUIRE(p.top() == "settings");
+        ui::Surface surface;
+        p.stack.draw(surface);
+        p.escape();
+        REQUIRE(p.top() == "options");
+    }
+    p.escape();
+    REQUIRE(p.top() == "main-menu");
+    // F10 opens the same screen, and does nothing of its own on it.
+    CHECK_FALSE(app::is_menu_of_settings(*p.stack.top()));
+    p.stack.request(app::open_menu_of_settings(p.session, *p.stack.top()));
+    REQUIRE(p.top() == "options");
+    CHECK(app::is_menu_of_settings(*p.stack.top()));
+    // Another language of the windows: the words follow with the next picture.
+    p.session.language = Language::german;
+    ui::set_access_look({}, Language::german);
+    ui::Surface german;
+    p.stack.draw(german);
+    p.session.language = Language::english;
+    ui::set_access_look({}, Language::english);
+    ui::Surface english;
+    p.stack.draw(english);
+    CHECK_FALSE(std::ranges::equal(german.pixels().pixels(), english.pixels().pixels()));
+    p.escape();
+    // The help box of a button without a text in the player's data.
+    CHECK(app::explain_menu_word(p.session, ui::MenuWord::mods).kind == ui::Transition::Kind::push);
+    CHECK(app::explain_menu_word(p.session, ui::MenuWord::quit_game).kind == ui::Transition::Kind::stay);
+}
+
+TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, false);
+    p.key('a');
+    p.stack.handle(press(ui::Key::enter));
+    REQUIRE(p.top() == "galaxy-map");
+    REQUIRE(p.session.in_game);
+    p.session.options.animations = false;
+    p.stack.request(app::open_menu_of_settings(p.session, *p.stack.top()));
+    REQUIRE(p.top() == "game-menu");
+    auto* menu = dynamic_cast<ui::GameMenuScreen*>(p.stack.top());
+    REQUIRE(menu != nullptr);
+    CHECK(menu->has_pages());
+    CHECK_FALSE(menu->state().only_pages);
+    p.key('u');
+    REQUIRE(p.top() == "settings");
+    p.escape();
+    REQUIRE(p.top() == "game-menu");
+    p.escape();
+    REQUIRE(p.top() == "galaxy-map");
+    // Over another screen of the game: only the pages.
+    auto options = app::open_options_screen(p.session);
+    REQUIRE(options);
+    const ui::Transition away = app::open_menu_of_settings(p.session, **options);
+    const auto* over = dynamic_cast<const ui::GameMenuScreen*>(away.next.get());
+    REQUIRE(over != nullptr);
+    CHECK(over->state().only_pages);
+}
+
+TEST_CASE("menus: Classic has the original's and nothing of ours (needs MOO2_LBX_DIR)", "[app][menus][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p(dir, true);
+    CHECK_FALSE(app::menu_language(p.session));
+    // The same picture as the original's menu, and none of the new keys.
+    const auto art = ui::load_main_menu_art(*p.session.assets);
+    REQUIRE(art);
+    ui::Surface shown;
+    p.stack.draw(shown);
+    ui::Surface original;
+    ui::MainMenuScreen plain(*art, nullptr);
+    const app::MainMenuSaves saves = app::main_menu_saves(p.session);
+    plain.set_enabled(ui::MenuButton::continue_game, saves.can_continue);
+    plain.set_enabled(ui::MenuButton::load_game, saves.can_load);
+    plain.draw(original);
+    CHECK(std::ranges::equal(shown.pixels().pixels(), original.pixels().pixels()));
+    p.key('o');
+    p.key('a');
+    CHECK(p.top() == "main-menu");
+    CHECK(app::open_menu_of_settings(p.session, *p.stack.top()).kind == ui::Transition::Kind::stay);
+    CHECK_FALSE(app::open_options_screen(p.session));
+    CHECK(app::menu_tooltip(*p.stack.top(), {450, 260}, Language::english).empty());
+    auto list = app::open_load_list(p.options, p.session);
+    REQUIRE(list);
+}

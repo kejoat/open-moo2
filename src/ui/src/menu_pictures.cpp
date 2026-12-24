@@ -481,18 +481,22 @@ OpeningBlock opening_block(std::size_t picture) noexcept {
     return {left, left + kBlockWidth, 1730, 1730, 3060, 3060};
 }
 
-// The colour a button's plain face has in this column of the painted block: the light on the glass runs down it.
-std::int16_t face_in_column(const render::Framebuffer8& picture, const Paints& paints, std::int32_t x) {
+// The light on the painted buttons at this column: the mean colour of their plain faces in a few columns, as the light
+// on the glass runs down it. `before` = what the column at the left had, for places without enough of a face.
+Tone light_at(const render::Framebuffer8& picture, const Paints& paints, std::int32_t x, const Tone& before) {
     constexpr std::int32_t kFaceGreen = 68;  // the glass and the letters are darker
-    constexpr std::int32_t kTop = 175, kBottom = 306, kEnough = 12;
-    std::vector<std::int16_t> seen;
-    for (std::int32_t y = kTop; y < kBottom; ++y) {
-        const std::int16_t v = picture.at({x, y});
-        if (paints.tone(v).g >= kFaceGreen) {
-            seen.push_back(v);
+    constexpr std::int32_t kTop = 175, kBottom = 306, kBeside = 4, kEnough = 40;
+    Tone sum;
+    std::int32_t n = 0;
+    for (std::int32_t c = std::max(x - kBeside, 0); c <= std::min(x + kBeside, kScreenSize.w - 1); ++c) {
+        for (std::int32_t y = kTop; y < kBottom; ++y) {
+            if (const Tone t = paints.tone(picture.at({c, y})); t.g >= kFaceGreen) {
+                sum = {sum.r + t.r, sum.g + t.g, sum.b + t.b};
+                ++n;
+            }
         }
     }
-    return seen.size() >= static_cast<std::size_t>(kEnough) ? most_common(seen) : PixelImage::kClear;
+    return n < kEnough ? before : Tone{(sum.r + n / 2) / n, (sum.g + n / 2) / n, (sum.b + n / 2) / n};
 }
 
 }  // namespace
@@ -528,8 +532,8 @@ void put_monitor_buttons(render::Framebuffer8& grown, const render::Framebuffer8
     };
     Tone light = plain;
     for (std::int32_t x = at.left; x < std::min(at.right, kScreenSize.w); ++x) {
-        if (const std::int16_t face = face_in_column(before, paints, x); face >= 0) {
-            light = paints.tone(face);
+        if (opening < kFirstBlock + kTurning.size()) {  // later the monitor is flat and evenly lit
+            light = light_at(before, paints, x, light);
         }
         // Rows of the block's faces in this column, in 2560ths.
         const auto between = [&](std::int32_t left, std::int32_t right) {
