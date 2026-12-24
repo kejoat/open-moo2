@@ -12,7 +12,7 @@ Rechteinhabern von** *Master of Orion II: Battle at Antares* (Simtex / MicroPros
 unterstützt**.
 
 Das Originalspiel wird weiterhin verkauft. **Du brauchst deine eigene Kopie**, um OpenMOO2 zu nutzen: Das Programm
-liest Grafik, Klang, Musik und Texte des Spiels beim Start aus deiner Installation. Weder das Projekt noch diese Seite
+kopiert Grafik, Klang, Musik und Texte des Spiels einmal, beim ersten Start, aus deiner Installation in einen Ordner auf deinem Rechner. Weder das Projekt noch diese Seite
 liefert oder bietet irgendeinen Teil des Spiels an: keine Datendateien, Programme, Spielstände, herausgelösten Bilder,
 Klänge oder Texte.
 
