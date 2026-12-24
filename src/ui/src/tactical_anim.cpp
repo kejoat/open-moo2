@@ -407,7 +407,7 @@ TacticalBeamShip TacticalPlayer::beam_ship(const TacticalScene& scene, int slot)
         if (s.slot == slot) {
             out = {.size = kShieldSize.at(static_cast<std::size_t>(std::clamp(s.hull, 0, 5))),
                    .hull = s.hull,
-                   .owner = s.owner,
+                   .owner = s.owner < scene.setup.others_from ? std::min(s.owner, 7) : 8,
                    .colour = scene.setup.sides.contains(s.owner) ? scene.setup.sides.at(s.owner) : 0,
                    .picture = s.picture,
                    .facing = s.facing};

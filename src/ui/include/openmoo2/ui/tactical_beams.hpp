@@ -85,7 +85,7 @@ struct TacticalBeamFrame {
 struct TacticalBeamShip {
     int size = 0;  // shield size 0..7: the hull's, or the planet's
     int hull = 0;
-    int owner = 0;    // side; from 8 on no empire
+    int owner = 0;    // the side, at most 7 for an empire and 8 for any other
     int colour = 0;   // the owner's colour (the fire points' table)
     int picture = 0;  // design picture number
     int facing = 0;

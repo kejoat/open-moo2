@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ship_window.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
@@ -570,10 +571,9 @@ std::vector<BattleRow> battle_system_rows(const sim::TacticalState& state, const
     if (!known(state, ship)) {
         return out;
     }
-    constexpr int kFirstMonster = 10;
     const sim::RecordTable& S = state.combat.ships;
     const bool planet = ship == 0;
-    const bool monster = !planet && S.u8(ship, sf::original_owner) >= kFirstMonster;
+    const bool monster = !planet && sim::layout_of(state.combat.players).from_monsters(S.u8(ship, sf::original_owner));
     const int full_shield = S.i16(ship, sf::shield_max);
     if (full_shield <= 0) {
         out.push_back(row_of(kShields, language, std::string{kNobody.in(language)}));

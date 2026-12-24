@@ -9,6 +9,7 @@
 #include <tuple>
 #include <utility>
 
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "tactical_formations.hpp"
 
@@ -24,7 +25,6 @@ constexpr int kFacing = 0x23;  // combat ship record byte
 constexpr int kTick = 1;       // a frame of these animations stays for one timer tick
 constexpr int kFieldFrames = 15;
 constexpr int kFieldMiddle = 0x24;
-constexpr int kMonsterOwner = 10;  // the sides from here on break up in their own way
 constexpr int kMonsterFrames = 16;
 constexpr int kNumberFrames = 9;
 constexpr int kAnyCount = 12;  // pictures of an explosion in a test without the player's data
@@ -63,15 +63,15 @@ struct MonsterBreakUp {
     Sound sound = Sound::monster_62;
 };
 // Picture and sound of a monster's break-up, by its side 10..14.
-MonsterBreakUp monster_break_up(int owner) {
-    switch (owner) {
-        case 11:
+MonsterBreakUp monster_break_up(int kind) {
+    switch (kind) {
+        case 1:
             return {0x49, Sound::monster_66};
-        case 12:
+        case 2:
             return {0x45, Sound::monster_65};
-        case 13:
+        case 3:
             return {0x4B, Sound::monster_64};
-        case 14:
+        case 4:
             return {0x4D, Sound::monster_62};
         default:
             return {0x47, Sound::monster_63};
@@ -297,7 +297,8 @@ void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim:
     sim::TacticalState after = state;
     after.combat.ships.w8(event.ship, sf::removed, kGone);
     const auto gone = whole(after);
-    const bool monster = owner >= kMonsterOwner;
+    const sim::EmpireLayout& layout = sim::layout_of(state.combat.players);
+    const bool monster = layout.from_monsters(owner);
     // The whole screen has been drawn just before, the panel as well.
     const auto shown = monster ? gone : without(state, event.ship);
     const auto earlier = before_fire_ ? before_fire_ : whole(state);
@@ -307,11 +308,11 @@ void TacticalPlayer::record_break_up(const sim::TacticalEvent& event, const sim:
     Op op;
     op.ship = event.ship;
     if (monster) {
-        const MonsterBreakUp look = monster_break_up(owner);
+        const MonsterBreakUp look = monster_break_up(layout.monster_kind(owner));
         op.kind = Op::Kind::monster;
         op.entry = look.entry + (hull == 2 ? 1 : 0);
         op.at = cell;
-        if (owner <= kMonsterOwner + 4) {
+        if (layout.monster(owner)) {
             pending_.push_back({.effect = look.sound});
         }
     } else {
