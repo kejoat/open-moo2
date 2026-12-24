@@ -282,6 +282,41 @@ TEST_CASE("faults: finished bases without a planet, and one given up (#769, #770
     }
 }
 
+TEST_CASE("faults: a base or colony ship on another empire's outpost (#897)", "[sim][faults]") {
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.colony.base_needs_place"});
+    for (const bool ship : {false, true}) {
+        for (const PlayerId owner : {kOther, kPlayer}) {
+            CAPTURE(ship, owner);
+            TurnState s = one_star({3, 3, 3});  // planet 2 stays free: the empire may settle here
+            put_colony(s, 0, 0, kPlayer, false);
+            put_colony(s, 1, 1, owner, true);
+            reserve(s);
+            if (ship) {
+                put_ship(s, 1, kColonyShip);
+            } else {
+                s.colonies.w8(0, kBaseReady, 1);
+            }
+            const auto land = [&](TurnState& state, const TurnRules& rules) {
+                return ship ? apply_command(state, rules,
+                                            Command{.player = kPlayer, .order = FoundByShip{.ship = 1, .planet = 1}})
+                            : settle(state, rules, 1);
+            };
+            TurnState classic = s;  // the outpost's record changes hands without a word
+            CHECK(land(classic, *none).ok());
+            CHECK(classic.colonies.i8(1, 0) == kPlayer);
+            CHECK(classic.colonies.u8(1, 6) == 0);
+            const CommandResult r = land(s, *fixed);
+            CHECK((r.refusal == CommandRefusal::bad_planet) == (owner == kOther));
+            CHECK(s.colonies.i8(1, 0) == (owner == kOther ? kOther : kPlayer));
+            CHECK(s.colonies.u8(1, 6) == (owner == kOther ? 1 : 0));
+            if (owner == kOther) {  // the free planet of the star still can be settled
+                CHECK(settle(s, *fixed, 2).ok());
+            }
+        }
+    }
+}
+
 TEST_CASE("faults: the ship that founded a colony no longer counts (#774)", "[sim][faults]") {
     constexpr int kPointsUsed = 0x3C;
     for (const bool outpost : {false, true}) {
