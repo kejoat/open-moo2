@@ -542,6 +542,26 @@ TEST_CASE("planets list: the click that closes a warning box scans the star unde
     CHECK(screen.state().scanned_star == 7);
 }
 
+TEST_CASE("planets list: the sort order and the restrictions are kept only for who asks for it (#291)",
+          "[ui][planets]") {
+    const auto kept = std::make_shared<ui::PlanetsListChoices>();
+    {
+        ui::PlanetsListScreen screen(crowd(12), std::make_shared<ui::PlanetsListArt>());
+        screen.keep_choices(kept);
+        CHECK(screen.state().filters.in_range);
+        screen.handle(key(ui::Key::character, '5'));
+        screen.handle(key(ui::Key::character, '-'));
+    }
+    CHECK_FALSE(kept->filters.in_range);
+    kept->sort = sim::PlanetsSort::size;
+    ui::PlanetsListScreen again(crowd(12), std::make_shared<ui::PlanetsListArt>());
+    CHECK(again.state().filters.in_range);  // the Remake's way: the start values
+    again.keep_choices(kept);
+    CHECK_FALSE(again.state().filters.in_range);
+    CHECK(again.state().sort == sim::PlanetsSort::size);
+    CHECK(again.state().first == 0);  // the place in the list is not kept
+}
+
 TEST_CASE("planets list: the wheel scrolls by rows and stops at the ends (#234)", "[ui][planets][comforts]") {
     ui::PlanetsListScreen screen(crowd(12), std::make_shared<ui::PlanetsListArt>());
     ui::InputEvent wheel;

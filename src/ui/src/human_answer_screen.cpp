@@ -73,7 +73,7 @@ Transition HumanAnswerScreen::close(int entry) {
         answered_(entry, pointer_);
         OPENMOO2_LOG_DEBUG("ui", "human answer: entry {}", entry);
     }
-    return Transition::pop().fading(true, true);
+    return Transition::pop().fading(true, false);  // as in the original: the first scene stands there at once
 }
 
 // The entry under a point is marked.

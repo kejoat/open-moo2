@@ -28,8 +28,14 @@ struct GameMenuHost {
                                                                                 Session& session, GameMenuHost host);
 
 // The load list of the main menu.
+// `several`: opened by LOAD in the multi-player set-up, a game of one player is refused with a word where to load it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options& options,
-                                                                                Session& session);
+                                                                                Session& session, bool several = false);
+// Classic: the original's own list behind that button (docs/re/hotseat.md, #586).
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(const Options& options,
+                                                                                            Session& session);
+// Classic: what LOAD of the set-up says when no slot holds a game for several; empty = the list opens.
+[[nodiscard]] std::string no_multiplayer_save(const Session& session);
 
 // Which buttons of the main menu have something to load: Continue needs a game in the auto-save slot, Load any save.
 struct MainMenuSaves {

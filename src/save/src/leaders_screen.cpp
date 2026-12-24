@@ -26,6 +26,7 @@ namespace {
 constexpr int kLeaderRecords = 67;
 constexpr int kStatusOffset = 0x39;
 constexpr int kEmployerOffset = 0x3A;
+constexpr int kWaitingAtStar = 5;  // status: nobody has found this hero yet; his employer byte is 0
 constexpr int kKindOffset = 0x23;
 constexpr int kTimerOffset = 0x37;
 constexpr int kAssignedOffset = 0x35;
@@ -121,7 +122,7 @@ std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::ui
 Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim::PlayerId viewer,
                                                       const sim::EconomyRules& economy_rules,
                                                       const sim::LeaderRules& leader_rules, std::string_view name,
-                                                      std::int16_t shown_star) {
+                                                      std::int16_t shown_star, WaitingHeroes waiting) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected<SaveError>{state.error()};
@@ -143,7 +144,8 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
     // The viewer's leaders, a row per panel of each tab, with their post's name.
     for (int lid = 0; lid < kLeaderRecords; ++lid) {
         const int status = leaders.i8(lid, kStatusOffset);
-        if (leaders.i8(lid, kEmployerOffset) != me || (status < 0 && status != 4)) {
+        if (leaders.i8(lid, kEmployerOffset) != me || (status < 0 && status != 4) ||
+            (status == kWaitingAtStar && waiting == WaitingHeroes::hidden)) {
             continue;
         }
         view.records.push_back(static_cast<std::uint8_t>(lid));
@@ -252,7 +254,8 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
 Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& opened, sim::PlayerId viewer,
                                                             const sim::TurnRules& rules,
                                                             const std::vector<sim::LeaderStep>& steps,
-                                                            std::string_view name, std::int16_t shown_star) {
+                                                            std::string_view name, std::int16_t shown_star,
+                                                            WaitingHeroes waiting) {
     auto state = to_turn_state(opened, name);
     if (!state) {
         return Unexpected<SaveError>{state.error()};
@@ -270,7 +273,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
             return Unexpected<SaveError>{std::move(*err)};
         }
     }
-    auto view = to_leaders_view(now, viewer, rules.economy, rules.leaders, name, shown_star);
+    auto view = to_leaders_view(now, viewer, rules.economy, rules.leaders, name, shown_star, waiting);
     if (!view) {
         return view;
     }

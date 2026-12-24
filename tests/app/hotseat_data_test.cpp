@@ -5,20 +5,21 @@
 // data folder and OPENMOO2_HOTSEAT_CASES a local text file:
 //
 //   seed <n>                                  the galaxy seed of the games started from here on
-//   case <capture.png> menu|<save.GAM> [step]...
+//   case <capture.png> menu[:<save folder>]|<save.GAM> [step]...
 //
-// `menu` starts at the main menu, a save where the program is after loading it. Steps: `click:x,y`, `down:x,y` (the
-// button stays down), `move:x,y`, `k:X` a key (a character, or esc enter back del left right), `text:ABC` types over
-// the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the capture's pointer), `phase:N` (the
-// hologram of an audience runs on a clock of the original that a capture cannot be started with: up to N more ticks are
-// tried at the end, every third one, because a picture of the hologram stays for six at least, and the case holds when
-// the picture equals the capture at one of them), `skip:N` the game's
-// generator makes N steps (what the original drew before by itself; the wording of an answer depends on it).
-// `save:<file.GAM>` at the end compares the game with a save the original wrote at that moment, every byte but those of
-// save_differences.hpp and of `free:0xFROM[-0xTO]`; the capture may then be `-` (no picture).
+// `menu` starts at the main menu (the lists show the saves of the folder), a save where the program is after loading
+// it. Steps: `click:x,y`, `down:x,y` (the button stays down), `move:x,y`, `k:X` a key (a character, or esc enter back
+// del left right), `text:ABC` types over the name of the ruler, `tick:N`, `region:x,y,w,h`, `ignore:x,y,w,h` (the
+// capture's pointer), `phase:N` (the hologram of an audience runs on a clock of the original that a capture cannot be
+// started with: up to N more ticks are tried at the end, every third one, because a picture of the hologram stays for
+// six at least, and the case holds when the picture equals the capture at one of them), `skip:N` the game's generator
+// makes N steps (what the original drew before by itself; the wording of an answer depends on it). `save:<file.GAM>` at
+// the end compares the game with a save the original wrote at that moment, every byte but those of save_differences.hpp
+// and of `free:0xFROM[-0xTO]`; the capture may then be `-` (no picture).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -29,12 +30,16 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/rng.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "save_differences.hpp"
 
@@ -160,11 +165,13 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         session.game_mode = save::SidecarMode::classic;
         session.program_mode = save::SidecarMode::classic;
         session.last_rules_classic = std::vector<std::string>{};
-        if (start != "menu") {
+        const bool menu = start.starts_with("menu");
+        if (!menu) {
             options.load = start;
+        } else if (start.size() > 5) {
+            session.save_dir = content::from_utf8(start.substr(5));  // only read: no case saves a game
         }
-        auto first_screen =
-            start == "menu" ? app::open_main_menu(options, session) : app::open_galaxy_map(options, session);
+        auto first_screen = menu ? app::open_main_menu(options, session) : app::open_galaxy_map(options, session);
         INFO((first_screen ? std::string{} : first_screen.error()));
         REQUIRE(first_screen.has_value());
         ui::ScreenStack stack;
@@ -349,6 +356,123 @@ TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of
 }
 
 // The battle asks for a target, but the pictures of the dialog are not there: nobody decides for the player (#541).
+TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both modes (#586, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (dir.empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    // Slot 1: a game of two; slot 2: the same as a game for one; slot 3 is empty.
+    const fs::path folder = test::unique_root("set-up-load", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    fs::create_directories(folder);
+    auto game = save::read_save_file(content::from_utf8(save));
+    REQUIRE(game.has_value());
+    REQUIRE(save::write_original_save_file(folder / "SAVE1.GAM", *game).has_value());
+    save::set_game_mode(*game, save::GameMode::single);
+    REQUIRE(save::write_original_save_file(folder / "SAVE2.GAM", *game).has_value());
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "Classic" : "Remake"));
+        app::Options options;
+        options.data_dir = dir;
+        app::Session session;
+        session.rules = shared_rules;
+        session.game_mode = mode;
+        session.program_mode = mode;
+        session.save_dir = folder;
+        const auto list = [&] {
+            auto menu = app::open_main_menu(options, session);  // opens the data
+            REQUIRE(menu.has_value());
+            auto setup = app::open_multiplayer_setup(options, session);
+            REQUIRE(setup.has_value());
+            auto stack = std::make_unique<ui::ScreenStack>();
+            stack->push(std::move(*menu));
+            stack->push(std::move(*setup));
+            run_step(*stack, "click:425,208");
+            CHECK(stack->top()->name() == (classic ? "multiplayer-load" : "load-list"));
+            return stack;
+        };
+        // Chooses a slot and says which screen is on top then.
+        const auto after = [&](int slot) {
+            const auto stack = list();
+            run_step(*stack, std::format("click:250,{}", classic ? 122 + 27 * (slot - 1) : 85 + 31 * (slot - 1)));
+            if (stack->top()->name() == "load-list") {
+                run_step(*stack, "click:255,398");  // the Remake's LOAD button
+            }
+            return std::string{stack->top()->name()};
+        };
+        CHECK(after(1) == (classic ? "next-player" : "rules"));  // the Remake asks for the rules of such a game first
+        CHECK(after(2) == (classic ? "warning-box" : "notice-box"));
+        CHECK(after(3) == "warning-box");
+    }
+}
+
+TEST_CASE("hotseat: only Classic opens the planets list and the leaders as they were left (needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (dir.empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "Classic" : "Remake"));
+        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        app::Options options;
+        options.data_dir = dir;
+        options.load = save;
+        app::Session session;
+        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        session.game_mode = mode;
+        session.program_mode = mode;
+        auto screen = app::open_galaxy_map(options, session);
+        REQUIRE(screen.has_value());
+        ui::ScreenStack stack;
+        stack.push(std::move(*screen));
+        run_step(stack, "click:250,222");
+        run_step(stack, "click:117,447");
+        run_step(stack, "k:5");  // the restriction to planets in range goes off
+        run_step(stack, "k:esc");
+        run_step(stack, "click:350,447");
+        // The hero who waits at a star names the first empire: only Classic lists him, as the original (#595).
+        const auto* first = dynamic_cast<const ui::LeadersScreen*>(stack.top());
+        REQUIRE(first != nullptr);
+        const auto& listed = first->view().rows[1];
+        CHECK(std::ranges::any_of(listed, [](const sim::LeaderRow& row) { return row.status == 5; }) == classic);
+        run_step(stack, "k:s");  // the ship officers
+        run_step(stack, "k:esc");
+        run_step(stack, "click:576,455");
+        run_step(stack, "click:250,258");  // the next human
+        CHECK(session.viewer == 1);
+        run_step(stack, "click:117,447");
+        const auto* planets = dynamic_cast<const ui::PlanetsListScreen*>(stack.top());
+        REQUIRE(planets != nullptr);
+        CHECK(planets->state().filters.in_range != classic);
+        run_step(stack, "k:esc");
+        run_step(stack, "click:350,447");
+        const auto* leaders = dynamic_cast<const ui::LeadersScreen*>(stack.top());
+        REQUIRE(leaders != nullptr);
+        CHECK(leaders->state().page == (classic ? 0U : 1U));
+        // The last human ends the turn: in Classic his map fades out before anything of the turn shows.
+        run_step(stack, "k:esc");
+        REQUIRE(stack.fade_level() == ui::ScreenStack::kFadeSteps);
+        ui::InputEvent e;
+        e.pos = {576, 455};
+        e.button = ui::MouseButton::left;
+        for (const auto type :
+             {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            stack.handle(e);
+        }
+        CHECK((stack.fade_level() < ui::ScreenStack::kFadeSteps) == classic);
+    }
+}
+
 TEST_CASE("hotseat: the Remake gives a turn up whose question cannot be shown (needs MOO2_LBX_DIR)",
           "[app][hotseat][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");

@@ -27,6 +27,8 @@ public:
     HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art, std::string message,
                       render::Point pointer, HumanAnswer answered, bool picker = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
+    // Something of the program that lives as long as this screen (who sits at the computer, #596).
+    void hold(std::shared_ptr<void> kept) { held_ = std::move(kept); }
     [[nodiscard]] int music_theme() const noexcept override { return view_.race < 13 ? view_.race + 1 : 0; }
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.
@@ -44,6 +46,7 @@ private:
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
     HumanAnswer answered_;
+    std::shared_ptr<void> held_{};
     render::Point pointer_{};
     mutable render::Framebuffer8 side_{kScreenSize};
     std::int32_t ticks_ = 0;
