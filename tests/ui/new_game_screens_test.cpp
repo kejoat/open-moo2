@@ -376,9 +376,7 @@ TEST_CASE("ruler name: the accept button acts on release over it, the cursor bli
 
 TEST_CASE("banner screen: a click on a banner picks its colour", "[ui][newgame]") {
     auto art = std::make_shared<ui::BannerArt>();
-    for (auto& b : art->banners) {
-        b = block(84, 94);
-    }
+    art->banners.assign(sim::kBannerCount, block(84, 94));
     std::vector<int> chosen;
     ui::BannerScreen screen(art, [&](std::uint8_t colour) {
         chosen.push_back(colour);

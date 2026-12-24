@@ -197,7 +197,8 @@ pointer is on its way out.
   stays on the map. Colonies that were reported can be reached with Tab.
 - **Mouse wheel**: one notch moves one row (planets, colonies: the selection as the arrow keys do). In the fleets
   screen the wheel scrolls the ships of a fleet with more than 20 ships; the original's arrows there are not made yet.
-  In the ship design screen it scrolls the weapon and the special systems box.
+  In the ship design screen it scrolls the weapon and the special systems box, in the race report the list of allies and
+  enemies when it is longer than its box (only with more than eight empires).
 - **Tooltips** appear after half a second of rest and go away with the next move, click or key. They are drawn over the
   finished picture with the game's small font in the closest colours of the screen's palette.
 - Messages ("Game saved") stay for two and a half seconds above the button bar.
