@@ -192,6 +192,7 @@ bool ReplayPlayer::step() {
         }
         case ReplayEntry::Kind::turn: {
             unpack_game_options(entry.options, shadow_.options);
+            shadow_.news_drawn_as_shown = ((entry.options >> kPackedNewsDrawn) & 1U) == 0;
             shadow_.council_winner = entry.council_winner;
             if (const std::string error = end_turn(shadow_); !error.empty()) {
                 OPENMOO2_LOG_WARN("app", "replay: {}", error);

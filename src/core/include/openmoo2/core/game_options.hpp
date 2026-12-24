@@ -102,6 +102,8 @@ inline constexpr std::array<GameOptionField, kGameOptionCount> kGameOptionFields
 // then the two battle switches that count in a turn. The missile warning is stored turned round: numbers from before it
 // was kept say "on", as those turns ran.
 inline constexpr unsigned kPackedBattleFast = 13, kPackedNoWarning = 14;
+// Only in a recorded turn: its news were drawn whether they were shown or not (#939). Turns from before do not have it.
+inline constexpr unsigned kPackedNewsDrawn = 15;
 [[nodiscard]] constexpr std::uint16_t pack_game_options(const GameOptions& options) noexcept {
     std::uint16_t bits = 0;
     for (std::size_t i = 0; i < kGameOptionFields.size(); ++i) {
