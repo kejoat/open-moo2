@@ -1,0 +1,62 @@
+--- a/src/ltable.c
++++ b/src/ltable.c
+@@ -290,6 +290,7 @@
+ */
+ static const TValue *getgeneric (Table *t, const TValue *key, int deadok) {
+   Node *n = mainpositionTV(t, key);
++  size_t walked = 0;  /* OpenMOO2: long chains of keys with the same place are charged */
+   for (;;) {  /* check whether 'key' is somewhere in the chain */
+     if (equalkey(key, n, deadok))
+       return gval(n);  /* that's it */
+@@ -297,6 +298,7 @@
+       int nx = gnext(n);
+       if (nx == 0)
+         return &absentkey;  /* not found */
++      if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
+       n += nx;
+     }
+   }
+@@ -872,8 +874,11 @@
+     othern = mainpositionfromnode(t, mp);
+     if (othern != mp) {  /* is colliding node out of its main position? */
+       /* yes; move colliding node into free position */
+-      while (othern + gnext(othern) != mp)  /* find previous */
++      size_t walked = 0;  /* OpenMOO2: as in 'getgeneric' */
++      while (othern + gnext(othern) != mp) {  /* find previous */
++        if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
+         othern += gnext(othern);
++      }
+       gnext(othern) = cast_int(f - othern);  /* rechain to point to 'f' */
+       *f = *mp;  /* copy colliding node into free pos. (mp->next also goes) */
+       if (gnext(mp) != 0) {
+@@ -934,12 +939,14 @@
+ static const TValue *getintfromhash (Table *t, lua_Integer key) {
+   Node *n = hashint(t, key);
+   lua_assert(!ikeyinarray(t, key));
++  size_t walked = 0;  /* OpenMOO2: long chains of keys with the same place are charged */
+   for (;;) {  /* check whether 'key' is somewhere in the chain */
+     if (keyisinteger(n) && keyival(n) == key)
+       return gval(n);  /* that's it */
+     else {
+       int nx = gnext(n);
+       if (nx == 0) break;
++      if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
+       n += nx;
+     }
+   }
+@@ -980,6 +987,7 @@
+ const TValue *luaH_Hgetshortstr (Table *t, TString *key) {
+   Node *n = hashstr(t, key);
+   lua_assert(strisshr(key));
++  size_t walked = 0;  /* OpenMOO2: long chains of keys with the same place are charged */
+   for (;;) {  /* check whether 'key' is somewhere in the chain */
+     if (keyisshrstr(n) && eqshrstr(keystrval(n), key))
+       return gval(n);  /* that's it */
+@@ -987,6 +995,7 @@
+       int nx = gnext(n);
+       if (nx == 0)
+         return &absentkey;  /* not found */
++      if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
+       n += nx;
+     }
+   }

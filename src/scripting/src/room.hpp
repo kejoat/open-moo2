@@ -80,6 +80,7 @@ private:
     std::uint64_t executed_ = 0;
     Fault abort_ = Fault::none;
     int abort_message_ref_ = LUA_NOREF;  // made beforehand, so that raising it needs no memory
+    bool hurried_ = false;               // the limit was reached inside one instruction
     bool failed_ = false;
     std::string traceback_;
 
