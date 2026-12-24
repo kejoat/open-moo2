@@ -244,7 +244,7 @@ frame of the original's own boxes, corner by corner, the plain part repeated.
   shows the leader under the pointer, else the selected one, the one the pointer was on last, the one of the shown star, the first one. The
   sentences (`ui/leader_words.*`) take their numbers from the rules that use the skill, which differ from the printed value for a few
   skills ([`../re/leaders.md`](../re/leaders.md) section 9); a skill that works at a post only says so while the leader has none.
-  For a leader on offer the technologies stand above the skills (#704, setting `leaders_gifts`, [`comfort-features.md`](comfort-features.md)).
+  For a leader on offer the technologies stand above the skills, the new ones first (#704, #1009, setting `leaders_gifts`, [`comfort-features.md`](comfort-features.md)).
 - HIRE, POOL and DISMISS stay together, because the original covers them with one picture while a leader is hired.
   RETURN stands at the right; the same picture's empty line fills the gap between them.
 

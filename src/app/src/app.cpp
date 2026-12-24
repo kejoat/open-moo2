@@ -3048,7 +3048,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
                                  .card = session.comforts.leader_card,
                                  .keys = session.comforts.screen_keys && session.remember_comforts != nullptr,
                                  .gifts = session.comforts.leader_gifts,
-                                 .language = session.language};
+                                 .language = session.language,
+                                 .german_data = session.assets->language() == 1};
     };
     host.keep_extras = [&session](const ui::LeadersExtras& extras) {
         ComfortFeatures comforts = session.comforts;

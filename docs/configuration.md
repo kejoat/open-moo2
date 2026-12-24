@@ -816,7 +816,8 @@ game_event_news = true
 
 # --- Leaders ---
 
-# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.
+# Leaders on offer: "+ Tech" on the portrait for a technology that is new to you; rest the pointer there, or
+# open the hire box, for the names.
 # Values: true or false. Default: true. Example: leaders_gifts = false
 # Only in the Remake.
 leaders_gifts = true
