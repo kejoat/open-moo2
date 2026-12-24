@@ -55,26 +55,6 @@
 			"why": "You feel that you come closer, and the map stays clear in every size of galaxy."
 		},
 		{
-			"id": "Q70",
-			"when": "later",
-			"issue": 288,
-			"title": "Campaign editor: which of the two frames?",
-			"asked": "2026-12-24",
-			"about": "How the editor looks is decided (S30); only the frame round it is open. On 19 December you saw second drafts with two frames, and nobody noted an answer. The pictures here are drawn sketches that show the difference. The real drafts are on your PC only, because they are made from your own copy of the game: open local/campaign-mockups/v2/index.html, page 1 (first frame) and page 5 (second frame).",
-			"pictures": [
-				{ "title": "The same page in both frames", "note": "Drawn sketches, nothing of the game in them.", "images": [
-					{ "file": "q70-1.webp", "label": "a: frame of the main screen", "alt": "Sketch: editor with thick pipes, a title plate and a row of large slanted keys", "width": 960, "height": 540 },
-					{ "file": "q70-2.webp", "label": "b: flat frame", "alt": "Sketch: editor with thin straight rails and small single buttons", "width": 960, "height": 540 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "The frame of the main screen", "means": "Thick pipes, the title on a plate at the top, and one row of large keys that belongs to the frame. It looks like the screen a player knows best." },
-				{ "key": "b", "name": "A flat, straight frame", "means": "Thin rails without a plate, and small single buttons. Quieter, with a little more room for the chart, but more like a tool than like the game." }
-			],
-			"recommend": "a",
-			"why": "The editor then feels like a part of the game, and its keys are larger. The plan already counts on it."
-		},
-		{
 			"id": "Q69",
 			"when": "later",
 			"issue": 288,
@@ -327,6 +307,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S99", "issue": 288, "date": "2026-12-24", "title": "Campaign editor: the frame of the main screen", "decision": "The campaign editor gets the thick frame of the main screen, with the title on a plate at the top and one row of large keys at the bottom.", "effect": "It looks as if it had always belonged to the game. The words on the large keys get brighter than in the draft, so that they are easy to read." },
 		{ "id": "S98", "issue": 23, "date": "2026-12-24", "title": "Network play: at once or one after the other, the group chooses", "decision": "Before the game the group chooses whether all give their orders at the same time or one after the other. All at once is preset.", "effect": "Quick games need no waiting, and who wants no races for leaders and planets plays one after the other. The first version for two people has one after the other, because it is almost ready." },
 		{ "id": "S97", "issue": 23, "date": "2026-12-24", "title": "Network play: a time for each turn that the group sets, or none", "decision": "The group sets a time before the game, or none. When it is over, the turn runs with the orders given so far. After three such turns in a row the computer plays for that person until they are back; the host can give more time with one click.", "effect": "Nobody can hold up the others for good, and a short break of the connection costs nothing. The computer gives only everyday orders in that time." },
 		{ "id": "S96", "issue": 23, "date": "2026-12-24", "title": "Network play: people negotiate by letter", "decision": "Two people in a network game talk about peace, trade and exchange with a letter. The other one answers it when they have time.", "effect": "Nobody has to wait for an answer, and it also works when both do not play at the same time." },
