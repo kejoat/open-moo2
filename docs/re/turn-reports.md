@@ -253,7 +253,8 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 
 Quirks: the text for an expired peace never appears, because its test (0x4DD2B) compares the address of the counter instead of the counter with 0, so a peace does not
 end there either (*read* again 2026-12-24; the routine equals the model in the oracle, [`diplomacy.md`](diplomacy.md));
-an artifact find of two technologies of which the second finds nothing left sends no record at all.
+an artifact find of two technologies of which the second finds nothing left sends no record at all, though the first technology is gained (*verified (oracle)*
+2026-12-24, #920: with one technology to be had 16 of 60 finds rolled two and sent nothing, 44 sent the record).
 
 Order inside the turn: records are appended when their step runs (step 22 colony step before 33 before 38 before 48), so the list
 shows the colony step's records first.
@@ -321,8 +322,9 @@ supernova's outcome), so the numbers shown are the step's, equal in both program
 The story text puts the word " the " (with its leading space) behind the story's own space, so the picture shows two spaces
 ("for  the ..."): the original does not trim it. A kind that the original does not announce after the step (the injected comet
 and monster slots in state 4 or 5, the supernova and others when the step ended them) is not announced by the remake either:
-same stories, same order, in all five saves compared. An injected pirate slot (kind 14, state 6, a star as target) makes the original's program end during the turn (no
-game creates such a slot this way; not investigated); the remake shows the story of the ended pirates there.
+same stories, same order, in all five saves compared. An injected pirate slot (kind 14, state 6, a star as target) with the strength 0 makes the original's program end during the
+turn: it divides by the first strength (slot word +7; *verified (oracle)* 2026-12-24, 0x20D0B; with a strength above 0 it goes on). A game never gets there, it makes no
+pirates below 5; the remake shows the story of the ended pirates.
 
 
 ## 7. A human defender: the attack popup and the combat report (#226)

@@ -249,7 +249,7 @@ C division, a negative count draws nothing). **Slots** are drawn left to right, 
 3. **One empty slot, always.**
 4. **Net part** `|n|` (not for industry): if `n > 0` (food shipped in): the shipped-in pictures of kind `k`, then
    `max(0, u - (n + g))` shortage icons (the shipped-in picture with a one pixel outline of colour 0xED in a 30 x 30
-   bitmap, picture at (1,1): **hypothesis, not seen in a capture**); otherwise `|n|` ordinary icons of kind `k`.
+   bitmap, picture at (1,1); *seen* 2026-12-24, #920, in two colonies whose empire has too little food); otherwise `|n|` ordinary icons of kind `k`.
 
 **Squeeze:** `pitch = min(20, max(1, 167 / count))` with 167 = 301 - 128 - 20 / 3 and `count` = all tens and units of the
 four counts (incl. the net and shortage ones) + 1 when `n != 0` (not industry) + 1 when there are extra icons; the empty

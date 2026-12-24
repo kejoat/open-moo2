@@ -509,7 +509,7 @@ That is the community entry "tech #123 upkeep 5 BC becomes 0": the record's tech
 
 The byte at +35 is the leader's **kind** (0 ship officer, 1 colony leader, [`formats/lbx-text.md`](formats/lbx-text.md)): 1.30 made these ten
 colony leaders ship officers, 1.31 took that back. **The German 1.31 plays with 1 as well:** a new game copies the file of the game's language
-(0x1307F, *static*), and `HERODATG` holds the values of 1.31; only its unused `HERODATA` is the one of 1.30. The remake read `HERODATA`
+(0x1307F; *verified (oracle)* 2026-12-24: the name routine ends in A for English, G German, F French, S Spanish, I Italian), and `HERODATG` holds the values of 1.31; only its unused `HERODATA` is the one of 1.30. The remake read `HERODATA`
 in every language until #269 and gave a German new game the ten kinds of 1.30.
 
 ### 4.6 Research (`tech_tier_cost`, `tech_flags`, EXE), 1.1 to 1.30
