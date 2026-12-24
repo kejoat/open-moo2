@@ -62,6 +62,9 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.start = start;
     in.galaxy = galaxy;
     in.human_ruler = humans.front().ruler_name;
+    for (const NewGameChoices& human : humans) {
+        in.custom_race_names.push_back(human.custom_picks ? std::optional{human.custom_name} : std::nullopt);
+    }
     for (const NewGameChoices& human : humans.subspan(1)) {
         in.more_rulers.push_back(human.ruler_name);
     }
@@ -131,6 +134,12 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
+// What the screen of the custom race gives: its picks and the name typed for it.
+struct CustomChoice {
+    std::array<std::int8_t, sim::kPickBytes> picks{};
+    std::string name{};
+};
+
 using Humans = std::shared_ptr<HotseatHumans>;  // the humans chosen so far, null = a game of one
 
 // What the other humans at the computer have chosen already, and Escape: back to the list of them.
@@ -150,8 +159,7 @@ std::function<ui::Transition()> back_to_humans(const Options& options, Session& 
 
 // Race -> ruler name -> banner; each screen leads to the next, the last one starts the game.
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
-                            const Humans& humans, std::uint8_t race,
-                            const std::optional<std::array<std::int8_t, sim::kPickBytes>>& custom_picks);
+                            const Humans& humans, std::uint8_t race, const std::optional<CustomChoice>& custom);
 
 // The custom race: the race pictures first, then the custom race screen with the picks of the picture's race.
 ui::Transition choose_custom_picture(const Options& options, Session& session, const sim::NewGameSettings& settings,
@@ -174,8 +182,8 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
             return ui::Transition::replace(std::make_unique<ui::CustomRaceScreen>(
                 std::move(*art), sim::CustomRace::from_picks(data->picks[picture % sim::kRaceCount]),
                 [&options, &session, settings, humans, picture](const std::array<std::int8_t, sim::kPickBytes>& picks,
-                                                                const std::string&) -> ui::Transition {
-                    return choose_ruler(options, session, settings, humans, picture, picks);
+                                                                const std::string& name) -> ui::Transition {
+                    return choose_ruler(options, session, settings, humans, picture, CustomChoice{picks, name});
                 }));
         },
         true);
@@ -189,10 +197,9 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
 // The ruler name screen of a race, then the banner screen, then the galaxy. The default name is one of the race's
 // name list, drawn at random (hypothesis).
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
-                            const Humans& humans, std::uint8_t race,
-                            const std::optional<std::array<std::int8_t, sim::kPickBytes>>& custom_picks) {
-    OPENMOO2_LOG_DEBUG("app", "new game: race {} chosen, custom picks {}", race, custom_picks.has_value());
-    auto art = ui::load_ruler_name_art(*session.assets, race, custom_picks.has_value());
+                            const Humans& humans, std::uint8_t race, const std::optional<CustomChoice>& custom) {
+    OPENMOO2_LOG_DEBUG("app", "new game: race {} chosen, custom picks {}", race, custom.has_value());
+    auto art = ui::load_ruler_name_art(*session.assets, race, custom.has_value());
     auto data = content::load_new_game_data(*session.files);
     if (!art || !data) {
         OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
@@ -203,24 +210,27 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     std::string name = index < data->ruler_names.size() ? data->ruler_names[index] : std::string{};
     return ui::Transition::replace(std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(name),
-        [&options, &session, settings, humans, race, custom_picks](const std::string& ruler) -> ui::Transition {
+        [&options, &session, settings, humans, race, custom](const std::string& ruler) -> ui::Transition {
             const std::size_t banner_count = sim::banner_count(settings.players);
-            auto banners = ui::load_banner_art(*session.assets, race, custom_picks.has_value(), banner_count);
+            auto banners = ui::load_banner_art(*session.assets, race, custom.has_value(), banner_count);
             if (!banners) {
                 OPENMOO2_LOG_WARN("app", "{}", banners.error());
                 return ui::Transition::stay();
             }
             auto screen = std::make_unique<ui::BannerScreen>(
                 std::move(*banners),
-                [&options, &session, settings, humans, race, ruler,
-                 custom_picks](std::uint8_t banner) -> ui::Transition {
+                [&options, &session, settings, humans, race, ruler, custom](std::uint8_t banner) -> ui::Transition {
                     OPENMOO2_LOG_DEBUG("app", "new game: race {} with banner {}", race, banner);
+                    NewGameChoices chosen{.race = race, .ruler_name = ruler, .banner = banner};
+                    if (custom) {
+                        chosen.custom_picks = custom->picks;
+                        chosen.custom_name = custom->name;
+                    }
                     if (humans) {
-                        humans->chosen.push_back({race, ruler, banner, custom_picks});
+                        humans->chosen.push_back(chosen);
                         return hotseat_players(options, session, humans);
                     }
-                    auto map =
-                        start_new_game(options, session, settings, NewGameChoices{race, ruler, banner, custom_picks});
+                    auto map = start_new_game(options, session, settings, chosen);
                     if (!map) {
                         OPENMOO2_LOG_WARN("app", "{}", map.error());
                         tell_data_stop(session, DataStop::start, map.error());
@@ -233,8 +243,8 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                 for (const NewGameChoices& human : humans->chosen) {
                     taken.at(human.banner % banner_count) = true;
                 }
-                screen->set_seat(taken, [&options, &session, settings, humans, race, custom_picks] {
-                    return choose_ruler(options, session, settings, humans, race, custom_picks);
+                screen->set_seat(taken, [&options, &session, settings, humans, race, custom] {
+                    return choose_ruler(options, session, settings, humans, race, custom);
                 });
             }
             return ui::Transition::replace(std::move(screen));

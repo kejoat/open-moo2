@@ -41,6 +41,7 @@ constexpr int kPName = 1, kPRaceName = 0x15, kPEliminated = 0x24, kPRace = 0x25,
               kPCitizensAll = 0x5C4, kPAllSeeing = 0x8BA;
 constexpr int kDesignSize = static_cast<int>(sim::kDesignBytes);  // bytes of one design slot
 constexpr int kNameField = 20;  // text fields of the player record: 20 bytes, at most 19 characters
+constexpr int kRaceNameField = kPEliminated - kPRaceName;  // the name of the race: at most 14 characters
 constexpr std::int32_t kStartTreasury = 50;
 constexpr std::int64_t kColonyShipCost = 500;
 
@@ -382,7 +383,7 @@ private:
         for (int p = 0; p < players(); ++p) {
             const sim::PlayerSetup& s = in_.start.players[static_cast<std::size_t>(p)];
             put_text(pl, p, kPName, p == 0 ? in_.human_ruler : ruler_name(s, p), kNameField);
-            put_text(pl, p, kPRaceName, race_name(s.race), kNameField);
+            put_text(pl, p, kPRaceName, race_name(p), kRaceNameField);
             pl.w8(p, kPEliminated, 0);
             pl.w8(p, kPRace, s.race);
             pl.w8(p, kPColour, s.banner);
@@ -436,7 +437,14 @@ private:
             static_cast<std::size_t>(std::max<int>(s.name_index, 0));
         return index < in_.ruler_names.size() ? in_.ruler_names[index] : std::string{};
     }
-    [[nodiscard]] std::string race_name(std::uint8_t race) const {
+    // The name of an empire's race: a human's custom race has the name typed for it, an empty one too, as in the
+    // original (docs/re/new-game.md).
+    [[nodiscard]] std::string race_name(int p) const {
+        const auto k = static_cast<std::size_t>(p);
+        if (human(p) && k < in_.custom_race_names.size() && in_.custom_race_names[k]) {
+            return *in_.custom_race_names[k];
+        }
+        const std::uint8_t race = in_.start.players[k].race;
         return race < in_.race_names.size() ? in_.race_names[race] : std::string{};
     }
     [[nodiscard]] std::int32_t treasury(const sim::PlayerSetup& s) const {
@@ -902,7 +910,7 @@ private:
             own += es_.colonies.u8(c, kCOwner) == 0 ? 1 : 0;
         }
         const std::string_view noun = own == 1 ? "colony" : "colonies";
-        return std::format("{}, {}, {} {}", in_.human_ruler, race_name(in_.start.players[0].race), own, noun);
+        return std::format("{}, {}, {} {}", in_.human_ruler, race_name(0), own, noun);
     }
 
     // The part behind the ship table as a fresh game has it.
