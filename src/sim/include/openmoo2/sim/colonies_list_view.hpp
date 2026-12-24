@@ -66,7 +66,7 @@ struct ColoniesListRow {
 };
 
 // A star of the small map in the bottom bar (docs/re/colonies-list.md "Star map box").
-inline constexpr std::uint8_t kMapStarNoOwner = 8;
+inline constexpr std::uint8_t kMapStarNoOwner = 8;  // not an empire: a picture number
 inline constexpr std::uint8_t kMapStarBlackHole = 10;
 inline constexpr std::int32_t kMapStarKeepsColony = -2;
 struct ListMapStar {

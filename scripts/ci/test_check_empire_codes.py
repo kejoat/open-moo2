@@ -19,14 +19,19 @@ class CheckEmpireCodesTest(unittest.TestCase):
         for line in ("if (owner < 8) {", "if (o >= 0 && o < 8) {", "if (attacker == 0xA) {", "return p < 15 ? 0 : 1;",
                      "if (s_.defender_player > 8) {", "if (S.u8(i, sf::owner) > 9) {", "if (sh.i8(i, kShOwner) >= 8) {",
                      "if ((w & 0xF) == 9) {", "side = 8;", "if ((w & kPopRace) < 8) {", "v |= 1 << (owner & 7);",
-                     "arr[p & 7U]"):
+                     "arr[p & 7U]", "S.w8(i, sf::owner, 8);", "S.w8(0, sf::original_owner, 8);", "Q.w8(slot, qf::owner, 9);",
+                     "sh.w16(s, kShOwner, 0xA);", "constexpr int kControlSide = 11;", "    constexpr int kSide = 8;",
+                     "constexpr int kFirst = 3, kGuardian = 9;", "constexpr std::int32_t kMonsterOwner = 10;"):
             with self.subTest(line):
                 self.assertTrue(self.found(line))
 
     def test_other_numbers_pass(self):
         for line in ("if (lay.special(owner)) {", "for (int p = 0; p < 8; ++p) {", "if (turns < 10) {",
                      "if (owner == 3) {", "if (owner < 80) {", "x = bits >> (star & 7);", "// owner < 8 is an empire",
-                     "if (race == 7) {  // not an empire: a menu row"):
+                     "if (race == 7) {  // not an empire: a menu row", "S.w8(i, sf::owner, side);",
+                     "S.w8(i, sf::owner, 80);", "S.w8(i, sf::marines, 8);", "constexpr int kShOwner = 0x63;",
+                     "constexpr int kInvaderSizes = 9;", "constexpr int kSides = kMostSides;",
+                     "constexpr SpecialOwner kControlSide = SpecialOwner::monster_2;"):
             with self.subTest(line):
                 self.assertFalse(self.found(line))
 
