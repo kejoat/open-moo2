@@ -241,6 +241,7 @@ voice_volume = 100
 #  * fix.fleets.settlers_together: Colony and outpost ships do not block each other
 #    fix.galaxy.generator_quirks: Galaxy generator slips
 #    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
+#    fix.galaxy.lone_wormhole: No wormhole without a partner
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.invaders.tables_in_save: Invaders' tables in the save

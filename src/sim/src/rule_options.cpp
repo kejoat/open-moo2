@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 102> kRegistry{{
+constexpr std::array<RuleOptionDef, 103> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -298,6 +298,13 @@ constexpr std::array<RuleOptionDef, 102> kRegistry{{
      "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: Die Versuche "
      "gehen nach "
      "dem dritten weiter, bis es mindestens 2 sind. Ändert nur Galaxien, in denen 1.31 unter 2 bleibt."},
+    {"fix.galaxy.lone_wormhole", F, false, true, "No wormhole without a partner", "Kein Wurmloch ohne Gegenstück",
+     "1.31: a wormhole that finds no partner star leads one way to the guarded star of the galaxy. This is rare and "
+     "happens mostly on small maps. Fix: there is no wormhole at that star. Everything else in the galaxy stays the "
+     "same. Counts for new games.",
+     "1.31: Ein Wurmloch, das keinen Partnerstern findet, führt in einer Richtung zum bewachten Stern der Galaxie. Das "
+     "ist selten und kommt vor allem auf kleinen Karten vor. Fix: An diesem Stern gibt es kein Wurmloch. Alles andere "
+     "in der Galaxie bleibt gleich. Gilt für neue Spiele."},
     {"fix.galaxy.nebula_kind_repeat", F, false, true, "Every nebula looks different", "Jeder Nebel sieht anders aus",
      "1.31: two nebulae of a galaxy can have the same picture, the check against it never works. Fix: it works. "
      "Changes galaxies.",

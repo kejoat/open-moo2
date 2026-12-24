@@ -178,6 +178,17 @@
    }
   },
   {
+   "id": "galaxy-generator-seeds",
+   "why": "100 invented new games of every map size against the model: the repairs of the galaxy change nothing while they are off (#880)",
+   "tests": [
+    "galaxy generator: parity*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_GALAXY_CASES": "refs:galaxy-sim/seeds.txt"
+   }
+  },
+  {
    "id": "newgame-setup",
    "why": "",
    "tests": [
