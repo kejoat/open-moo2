@@ -7,6 +7,7 @@
 //   room_fuzz --alloc FILE...            lets every single allocation of these scripts fail, one after the other
 //   room_fuzz --twice FILE               looks for differences between 40 runs of one script
 //   room_fuzz --run FILE                 one script with the limits of the game
+//   room_fuzz --script SEED              writes the script of this number, for a comparison of several builds
 #include <unistd.h>
 
 #include <chrono>
@@ -205,8 +206,10 @@ struct Generator {
                       "__add",   "__unm",      "__close", "__tostring", "__name", "__pairs", "__metatable",
                       "__idiv",  "__shl",      "__band",  "__len",      "__gc",   "__mode"});
             if (event == "__len") {
-                out += "__len=function() return " + pick({"0", "3", "-1", "1000", "2^40|0", "'x'", "1.5"}) +
-                       " end,";  // always the same answer: see fault 1
+                const std::string answer = pick({"0", "3", "-1", "1000", "2^40|0", "'x'", "1.5"});
+                // Sometimes another answer every second time.
+                out += "__len=function() " +
+                       (chance(50) ? "return " + answer : "x=x==1 and " + answer + " or 1 return x") + " end,";
             } else {
                 out += event + "=" + (chance(50) ? function() : value()) + ",";
             }
@@ -445,6 +448,10 @@ int main(int argc, char** argv) {
             fail_each(*engine, argv[i]);
         return 0;
     }
+    if (argc > 2 && std::string(argv[1]) == "--script") {
+        std::puts(Generator(std::strtoull(argv[2], nullptr, 10)).script().c_str());
+        return 0;
+    }
     if (argc > 2 && std::string(argv[1]) == "--run") {
         const Outcome out = run(*engine, read_file(argv[2]), Limits{});
         std::printf("%s, %llu instructions, %s\n", std::string(to_string(out.result.fault)).c_str(),
@@ -537,8 +544,7 @@ int main(int argc, char** argv) {
             worst = per;
             worst_seed = seed;
         }
-        // Only now and then: a room whose setup fails leaves its memory behind (fault 9), which adds up here.
-        const bool refuse = generator.chance(20);
+        const bool refuse = generator.chance(50);
         for (int i = 0; i < 2 && total != 0 && refuse; ++i) {  // memory of the system runs out somewhere
             review::allocations = 0;
             review::fail_at = 1 + generator.below(total);
