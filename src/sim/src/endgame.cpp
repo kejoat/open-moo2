@@ -360,7 +360,7 @@ void Endgame::star_handover(int star, int e, int new_owner) {
         }
     }
     int m = st.mask(star, starMask) & ~(1 << (e & 31));
-    m |= (1 << (new_owner & 31)) & 0xFF;
+    m |= 1 << (new_owner & 31);  // `set_mask` cuts what is no empire
     st.set_mask(star, starMask, m);
     st.add_to_mask(star, starPresent, 1 << (new_owner & 31));
     push(EndEffectKind::star_refresh, {star});

@@ -74,7 +74,7 @@ bool Movement::in_nebula(int x, int y) const {
 // Whether a ship near the destination star enters a zone other empires hold there.
 bool Movement::in_zone(int owner, int x, int y, int star) const {
     const std::uint32_t mask = static_cast<std::uint32_t>(s_.stars.mask(star, kStZoneMask));
-    if ((mask & ~(1U << (static_cast<unsigned>(owner) & 31U)) & 0xFFU) == 0) {
+    if ((mask & ~(1U << (static_cast<unsigned>(owner) & 31U))) == 0) {
         return false;
     }
     const std::int64_t dx = s16(x) - s16(s_.stars.u16(star, kStX));
