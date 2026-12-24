@@ -224,10 +224,12 @@ std::string check_report_data(const Session& session) {
     const auto error_of = [&](const auto& result) { return result ? std::string{} : counted(session, result.error()); };
     ui::Assets& assets = *session.assets;
     // The stories and their words, the strings of the reports and the log, the cost record of the score.
-    for (std::string error : {error_of(session.files->archive(event_archive(assets.language()))),
-                              error_of(session.files->archive("JIMTEXT2.LBX")), error_of(assets.tech_names()),
-                              error_of(assets.e_strings()), error_of(assets.h_strings()), error_of(assets.r_strings()),
-                              error_of(session.files->entry("RACESTUF.LBX", 6))}) {
+    for (std::string error :
+         {error_of(session.files->archive(event_archive(assets.language()))),
+          error_of(session.files->archive("JIMTEXT2.LBX")), error_of(assets.tech_names()), error_of(assets.e_strings()),
+          error_of(assets.h_strings()), error_of(assets.r_strings()),
+          error_of(session.files->archive("KENTEXT1.LBX")),  // the summary has no line without it (#575)
+          error_of(session.files->entry("RACESTUF.LBX", 6))}) {
         if (!error.empty()) {
             return error;
         }

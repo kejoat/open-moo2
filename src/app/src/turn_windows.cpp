@@ -261,18 +261,18 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
     }
     auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
                                             session.rules->leaders, session.save_name);
-    auto art = view ? ui::load_leader_offer_art(*session.assets, view->row, session.rules->leaders,
-                                                ui::LeaderOfferMode::notice)
-                    : Unexpected<std::string>{view.error().message};
+    // Only the texts of the window: the log has the sentence also while a file with its pictures is missing (#575).
     auto e = session.assets->e_strings();
-    if (!art || !e) {
+    if (!view || !e) {
         return {};
     }
+    ui::LeadersTexts texts;
+    texts.e = *e;
     auto format = (*e)->at(kEStringLeaderLevel);
     if (!format) {
         return {};
     }
-    const std::string rank = ui::leader_rank_name((*art)->texts, view->row, view->kind);
+    const std::string rank = ui::leader_rank_name(texts, view->row, view->kind);
     return format_game_text(std::string{*format}, std::array<FormatArg, 1>{std::string_view{rank}});
 }
 

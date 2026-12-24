@@ -11,6 +11,7 @@
 
 #include "../../src/app/src/game_inputs.hpp"
 #include "../../src/app/src/turn_run.hpp"
+#include "../../src/app/src/turn_windows.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -171,6 +172,31 @@ TEST_CASE("app: a turn does not run without a file it reads, and runs when it is
             CHECK((bytes_of_game(g.session) == expected));
         }
     }
+}
+
+TEST_CASE("app: the log's line about a leader needs the texts only, no pictures (#575)", "[app][reports]") {
+    Game g;
+    setup(g, "openmoo2-leader-line");
+    std::vector<std::string> strings(800, "RANK");  // the ranks stand from 776 on
+    strings[1] = "%s is better.";  // the sentence of the window
+    test::write_galaxy_file(g.data / "ESTRINGS.LBX", test::make_lbx({test::string_table(strings)}));
+    load(g);
+    REQUIRE_FALSE(fs::exists(g.data / "OFFICER.LBX"));   // the portraits and signs
+    REQUIRE_FALSE(fs::exists(g.data / "MAINPUPS.LBX"));  // the frame
+    const std::string line = app::leader_level_sentence(g.session, 3);
+    INFO(line);
+    CHECK(line.starts_with("RANK "));
+    CHECK(line.ends_with(" is better."));
+}
+
+TEST_CASE("app: the reports of a seat wait for every text of the summary (#575)", "[app][reports]") {
+    Game g;
+    setup(g, "openmoo2-summary-file");
+    load(g);
+    CHECK(app::check_report_data(g.session).empty());
+    const Hidden away(g.data / "KENTEXT1.LBX");
+    open_again(g);
+    CHECK(app::data_file_of(app::check_report_data(g.session)) == "KENTEXT1.LBX");
 }
 
 TEST_CASE("app: an order is not carried out without the names it may write (#541)", "[app][commands]") {
