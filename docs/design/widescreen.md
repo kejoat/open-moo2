@@ -586,6 +586,9 @@ It is made from the bare painting of the moment (`Screen::side_picture`), withou
 flickering light and fades go on at the sides. The news studio's wall screen is cut off by the painting's edge; its mirror image would be a
 second half screen, so the side picture first closes the screen with its own left end and carries the wall on (`ui::prepare_news_side`). It is dark before the figures in the painting's middle would come back.
 
+**A picture of the player's own** (#904, a trial): the council can stand in a painting the player puts into a folder, in true colours over the whole window, 32:9 included.
+It needs no wider canvas: [`own-pictures.md`](own-pictures.md).
+
 Looked at in full size at 854 and 1280 columns and not taken:
 
 | Way | Why not |

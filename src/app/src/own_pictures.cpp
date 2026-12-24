@@ -75,8 +75,14 @@ void refused(const fs::path& path, const std::string& why) {
 }  // namespace
 
 fs::path council_pictures_folder(const fs::path& save_dir) {
-    return save_dir.empty() ? fs::path{}
-                            : fs::absolute(save_dir).lexically_normal().parent_path() / "pictures" / "council";
+    if (save_dir.empty()) {
+        return {};
+    }
+    fs::path saves = fs::absolute(save_dir).lexically_normal();
+    if (!saves.has_filename()) {  // written with a slash at its end
+        saves = saves.parent_path();
+    }
+    return saves.parent_path() / "pictures" / "council";
 }
 
 std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {

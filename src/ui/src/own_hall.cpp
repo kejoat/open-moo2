@@ -16,6 +16,8 @@ namespace {
 
 // The layers kept for the next pictures: the ten pictures of a speaking head at 4K need about 25 MB.
 constexpr std::size_t kMostLayerBytes = std::size_t{128} * 1024 * 1024;
+// How much larger than its window a head is made.
+constexpr double kHeadLarger = 1.03;
 // The mirror image at the sides of a picture that is too narrow is black from here on (pixels of the 640x480 screen).
 constexpr double kMirrorReach = 240;
 // The figures were painted over the old floor and hold parts of it. From the first row on they fade where they equal
@@ -351,9 +353,11 @@ HallPainter::Layer HallPainter::make_head(const render::Sprite& head, const rend
     const Spread from = spread_of(p);
     const Spread to = spread_of(window);
     Matrix onto = product(root_of(to), inverse(root_of(from)));
-    const double even = std::sqrt(to.xx / from.xx);
+    // Large enough for both directions, so the head reaches the window's edge all round; a little more hides its own
+    // rim.
+    const double even = std::sqrt(std::max(to.xx / from.xx, to.yy / from.yy));
     for (std::size_t k = 0; k < 4; ++k) {
-        onto[k] = (onto[k] + (k == 0 || k == 3 ? even : 0)) / 2;
+        onto[k] = kHeadLarger * (onto[k] + (k == 0 || k == 3 ? even : 0)) / 2;
     }
     const Matrix back = inverse(onto);
     const Matrix circle = inverse(root_of(to));

@@ -211,6 +211,16 @@ The intro and ending clips (Smacker 2, extension `.LBX`). Page: [`video.md`](vid
 [--track T] [--force] [--dry-run]`. `data`: `EXPORT` without `what`. A whole clip is many large files: use `--every`
 or a range.
 
+## picture
+
+Files for pictures of the player's own. Page: [`picture.md`](picture.md). Error codes: `file-not-found`, `too-large`, `io`, `bad-picture`,
+`no-windows`, `output-exists`.
+
+### picture windows
+
+`openmoo2-tool --json picture windows HALL.png [--out HALL.txt] [--force] [--dark N] [--light N] [--grey N]`. `data` (strings): `picture`,
+`size`, `windows` (how many), with `--out` also `written`. Without `--json` and `--out` the text file is printed.
+
 ## import
 
 Finds the player's game, recognises its edition and copies the data files into the data folder of OpenMOO2.

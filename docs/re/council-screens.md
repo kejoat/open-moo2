@@ -40,6 +40,9 @@ player's data, named by number.
   when his message appears.
 
 ## 1. Pictures (COUNCIL.LBX, verified with section 5)
+In the Remake a player can put a painting of his own behind the meeting, with a seat for every voter: [`../design/own-pictures.md`](../design/own-pictures.md).
+
+## 1. Pictures (COUNCIL.LBX, static)
 
 Entry 0 = palette (24 x 24), entry 1 = the chamber (640 x 480, 10 frames). Per race r (0 .. 12) and seat k (0 .. 5):
 the speaking head `r * 6 + 2 + k` (77 x 94, 10 frames), the idle head `r * 6 + 0x50 + k` (77 x 94). Per candidate

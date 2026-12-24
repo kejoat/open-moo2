@@ -1,0 +1,76 @@
+# Pictures of the player's own (issue #904)
+
+Status 2026-12-24: a trial, built for one scene, the council. Remake only; Classic never looks for such pictures.
+
+A player may put his own painting of the council hall behind the meeting. It is shown in true colours with the window's own pixels, as wide as
+the window, and may have up to 32 round windows for the voters. Everything else is the player's data as before: the leaders' heads, the
+candidates, the texts and the menus. **The program contains and ships no such picture**, and nobody needs one: without it every pixel is as before.
+
+## For players
+
+1. Folder `pictures/council` beside the folder of the save games (Windows `%APPDATA%\OpenMOO2\pictures\council`, Linux
+   `~/.local/share/OpenMOO2/pictures/council`; with a save folder of your own beside that one).
+2. One picture for each shape of window you use, as an ordinary PNG file (8 bits, not interlaced), with any name: `16x9.png`, `21x9.png`, `32x9.png`.
+3. Beside each a text file with the same name, `16x9.txt`: where its windows are. `openmoo2-tool picture windows 16x9.png --out 16x9.txt` makes
+   it ([`../tools/picture.md`](../tools/picture.md)).
+4. The setting `own_pictures` (options, page Graphics, on by default) switches them off without removing the files. The setting `widescreen` must
+   be on, because the picture fills the window.
+
+The folder is read when a council meets, so a new picture shows at the next meeting.
+
+## Which picture, and where
+
+| Question | Rule | Code |
+|---|---|---|
+| Which picture? | the narrowest one that covers the window; one up to 5 % too narrow counts as covering (a 21:9 screen is 2.39 wide, a 21:9 picture 2.33); if none covers it, the widest | `ui::choose_hall` |
+| How large? | its own proportions, as large as needed to cover the window, cut evenly at both sides (in the 5 % a hair above and below) | `ui::place_hall` |
+| A window much wider than every picture | full height, at the sides its mirror image, which gets dark as beside the original's scenes | `HallPainter` |
+| Which windows are seats? | those wholly seen, if they are enough for all voters; else also those seen by four fifths | `ui::seen_windows` |
+| Fewer than six seats | the usual hall and a line in the log | `CouncilScreen` |
+
+## The voters
+
+- **The vote does not change.** The rules, the order of the votes, the count and the random numbers are those of the simulation, which knows
+  nothing of the picture. The screen's stages, clicks and keys are the same (test "the vote is the same with and without").
+- **Order of the seats:** the lines of the text file, and the tool writes them from outside to inside, left and right in turn. The voter with the
+  most votes takes the first, as in the original's hall.
+- **More than six voters** (only with more than eight empires) sit there all at once when there are seats for them. The original's six seats need
+  rounds, in which the human comes last because he votes last (S60). Here he sits at his place by votes
+  (`CouncilVoterView::place`) and still votes last. With fewer seats than voters there are rounds as before.
+- **Heads:** each empire's largest picture, of the left side or the right one, fitted into the ellipse: half way between stretching it onto the window
+  and keeping the face's proportions. The speaking head moves at the original's pace.
+- **Candidates and the figures of the ceremony** were painted over the old floor and hold parts of it. From row 345 to 425 they fade where they equal the
+  original's hall, and there their cut lower edge fades over 26 rows, so no edge of the old floor is seen.
+- The painting itself stands still: the flicker of the original's lights belongs to its own picture.
+
+## How it is drawn
+
+1. `CouncilScreen::true_scene` paints picture, heads and figures as large as the window (`ui/own_hall.*`, `render/true_colour.*`). Layers are kept, and
+   it is painted again only when something moves.
+2. The 640x480 screen draws only texts and menus and leaves the rest open in a colour no text uses. It is drawn twice, with a dark and a light such colour;
+   `app::SceneStage` sees from the difference where the scene shows through, wholly or in part. So boxes of every kind lie
+   over it, and one that darkens what is below darkens the scene.
+3. Texts and boxes are enlarged with sharp edges as in every other window; pointer and fades go over all.
+
+It does not use the canvas (640 to 1280 columns), so **32:9 costs no wider canvas**: only this scene is painted that wide.
+
+## Files from outside
+
+A picture may come from anywhere. Before it is used:
+
+| Check | Limit |
+|---|---|
+| ordinary file, size | 64 MB; the text file 16 KB |
+| kind | PNG by its first bytes, whatever its name; chunks with their check sums; the decoder is our own (`formats::decode_png`) |
+| dimensions | from the header, before anything is unpacked: 8192 on a side, 20 million pixels |
+| unpacked data | exactly as much as the dimensions say |
+| text file | every number is whole and fits the picture, at most 32 windows, the size line equals the picture's size |
+| folder | the first 16 PNG files |
+
+What fails gives the usual hall and **one line in the log** with the file and the reason. A picture that changed between the look at the folder and the
+meeting is checked again.
+
+## Limits of the trial
+
+- PNG only, because the program reads nothing else. A JPEG has to be saved as PNG first; reading it would need another library.
+- One scene. The others (audience, news, invaders' room) have moving parts in their paintings.
