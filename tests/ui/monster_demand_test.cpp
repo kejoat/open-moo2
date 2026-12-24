@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "openmoo2/ui/monster_demand_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -90,4 +91,37 @@ TEST_CASE("monster demand: a refusal is possible in every state, without the mon
     escape.key = ui::Key::escape;
     CHECK(rich.screen.handle(escape).kind == ui::Transition::Kind::pop);
     CHECK(rich.answer == -1);
+}
+
+// Seen in the original (2026-12-24): the pressed picture follows the pointer, a star or button counts at the release.
+TEST_CASE("monster demand: buttons and stars count where the button is let go (#235)", "[ui][battle]") {
+    ui::ScreenStack stack;
+    std::optional<int> answer;
+    ui::MonsterDemandScreen::Model m;
+    m.can_pay = true;
+    m.star = 1;
+    m.map.map_scale = 10;
+    m.map.stars = {{.name = "a", .x = 100, .y = 100}, {.name = "b", .x = 300, .y = 200}};
+    m.answer = [&answer](int star) { answer = star; };
+    auto owned = std::make_unique<ui::MonsterDemandScreen>(std::make_shared<ui::MonsterDemandArt>(), std::move(m));
+    const ui::MonsterDemandScreen& screen = *owned;
+    stack.push(std::move(owned));
+    using Type = ui::InputEvent::Type;
+    using State = ui::MonsterDemandScreen::State;
+    const auto drag = [&stack](render::Point from, render::Point to) {
+        stack.handle(mouse(Type::mouse_down, from));
+        stack.handle(mouse(Type::mouse_move, to));
+        stack.handle(mouse(Type::mouse_up, to));
+    };
+    stack.handle(mouse(Type::mouse_down, kPay));
+    CHECK(screen.state() == State::demand);  // held, not yet clicked
+    stack.handle(mouse(Type::mouse_move, {300, 100}));
+    stack.handle(mouse(Type::mouse_up, {300, 100}));
+    CHECK(screen.state() == State::demand);  // let go beside it
+    drag({300, 100}, kPay);
+    CHECK(screen.state() == State::choose_star);
+    stack.handle(mouse(Type::mouse_down, kStarA));
+    CHECK_FALSE(answer.has_value());
+    stack.handle(mouse(Type::mouse_up, kStarA));
+    CHECK(answer == 0);
 }

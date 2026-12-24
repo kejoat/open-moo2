@@ -42,6 +42,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "research-help"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // A click counts where and when the button is let go, as in the original.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     void draw(Surface& surface) override;
     [[nodiscard]] std::uint16_t app() const noexcept { return app_; }
     [[nodiscard]] std::int32_t cost() const noexcept { return cost_; }

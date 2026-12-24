@@ -54,11 +54,23 @@ Expected<std::shared_ptr<const MonsterDemandArt>, std::string> load_monster_dema
 }
 
 MonsterDemandScreen::MonsterDemandScreen(std::shared_ptr<const MonsterDemandArt> art, Model model)
-    : art_(std::move(art)),
-      model_(std::move(model)),
-      buttons_(std::vector<render::Rect>(kMonsterDemandButtons.begin(), kMonsterDemandButtons.end())) {
+    : art_(std::move(art)), model_(std::move(model)) {
     redraw();
 }
+
+namespace {
+
+// The button at a place: 0 refuses, 1 pays.
+std::optional<std::size_t> button_at(render::Point at) {
+    for (std::size_t b = 0; b < kMonsterDemandButtons.size(); ++b) {
+        if (kMonsterDemandButtons.at(b).contains(at)) {
+            return b;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
 
 // Takes the next picture of every map star.
 void MonsterDemandScreen::redraw() {
@@ -74,7 +86,17 @@ void MonsterDemandScreen::redraw() {
 }
 
 ClickSound MonsterDemandScreen::click_sound(render::Point at) const {
-    return buttons_.at(at) ? ClickSound::button : ClickSound::none;
+    return button_at(at) ? ClickSound::button : ClickSound::none;
+}
+
+std::vector<HeldButton> MonsterDemandScreen::held_buttons() const {
+    std::vector<HeldButton> out;
+    for (std::size_t b = 0; art_ && b < kMonsterDemandButtons.size(); ++b) {
+        const render::Rect& field = kMonsterDemandButtons.at(b);
+        out.push_back({.field = field, .picture = art_->buttons.at(b).at(1).get(), .at = {field.x, field.y}});
+    }
+    out.push_back(held_everywhere());
+    return out;
 }
 
 std::optional<std::size_t> MonsterDemandScreen::star_at(render::Point at) const {
@@ -122,11 +144,13 @@ Transition MonsterDemandScreen::handle(const InputEvent& event) {
             redraw();
         }
     }
-    if (const auto button = buttons_.handle(event)) {
+    if (event.type != InputEvent::Type::mouse_down || event.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (const auto button = button_at(event.pos)) {
         return *button == 0 ? close(-1) : pay();
     }
-    if (state_ == State::choose_star && event.type == InputEvent::Type::mouse_down &&
-        event.button == MouseButton::left) {
+    if (state_ == State::choose_star) {
         const auto star = star_at(event.pos);
         if (star && *star == model_.star) {
             return Transition::push(
@@ -172,7 +196,7 @@ void MonsterDemandScreen::draw(Surface& surface) {
         }
     }
     for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
-        if (const auto& sprite = art_->buttons.at(b).at(buttons_.held() == b ? 1 : 0)) {
+        if (const auto& sprite = art_->buttons.at(b).at(0)) {
             surface.draw(*sprite, {kMonsterDemandButtons.at(b).x, kMonsterDemandButtons.at(b).y});
         }
     }

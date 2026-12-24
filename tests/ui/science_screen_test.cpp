@@ -121,6 +121,59 @@ TEST_CASE("arrival report: the box of the find goes first, then the report", "[u
     CHECK(nothing.handle(escape).kind == ui::Transition::Kind::pop);
 }
 
+// Seen in the original (2026-12-24): any left click closes the report; Escape and a right click anywhere ask about the
+// planet drawn last; a find's box ignores Escape.
+TEST_CASE("arrival report: every click closes it, Classic's Escape asks about the last planet (#235)",
+          "[ui][reports]") {
+    auto popup = std::make_shared<ui::StarSystemPopupArt>();
+    const auto planet = [&popup](std::uint8_t orbit, std::uint8_t kind) {
+        ui::PopupPlanet p;
+        p.orbit = orbit;
+        p.kind = kind;
+        popup->planets.push_back(std::move(p));
+    };
+    planet(3, 3);
+    planet(1, 3);
+    planet(2, 1);  // an asteroid field has no field of its own
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    ui::InputEvent beside = click();
+    beside.pos = {560, 420};
+    ui::InputEvent right = beside;
+    right.button = ui::MouseButton::right;
+    int asked = -1;
+    const auto facts = [&asked](std::uint8_t orbit) {
+        asked = orbit;
+        return ui::Transition::stay();
+    };
+    ui::ArrivalReportScreen classic(popup, nullptr, nullptr);
+    classic.set_original(true);
+    classic.set_planet_facts(facts);
+    CHECK(classic.handle(escape).kind == ui::Transition::Kind::stay);
+    CHECK(asked == 1);
+    asked = -1;
+    CHECK(classic.handle(right).kind == ui::Transition::Kind::stay);
+    CHECK(asked == 1);
+    CHECK(classic.handle(beside).kind == ui::Transition::Kind::pop);
+
+    ui::ArrivalReportScreen remake(popup, nullptr, nullptr);
+    remake.set_planet_facts(facts);
+    asked = -1;
+    CHECK(remake.handle(right).kind == ui::Transition::Kind::stay);
+    CHECK(asked == -1);  // no planet under the pointer
+    CHECK(remake.handle(beside).kind == ui::Transition::Kind::pop);
+    CHECK(remake.handle(escape).kind == ui::Transition::Kind::pop);
+
+    ui::ArrivalReportScreen find(popup, std::make_shared<ui::FindBoxArt>(), nullptr);
+    find.set_original(true);
+    CHECK(find.handle(escape).kind == ui::Transition::Kind::stay);
+    CHECK(find.handle(escape).kind == ui::Transition::Kind::stay);  // still the box: no facts asked for
+    CHECK(asked == -1);
+    REQUIRE(find.held_buttons().size() == 1);
+    CHECK(find.held_buttons().front().field.contains({0, 0}));
+}
+
 TEST_CASE("science scene: a draw never moves anything, the picture follows the screen clock (#277)",
           "[ui][reports][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::ScienceScreen>(art(2), true); });

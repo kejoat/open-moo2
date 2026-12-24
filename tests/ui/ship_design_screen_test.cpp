@@ -148,6 +148,33 @@ TEST_CASE("ship design screen: the field under the pointer counts when the butto
     CHECK(s.design().spec().picture != picture);
 }
 
+// Seen in the original (2026-12-24): plus counts at the press; slid on, the button under the pointer lights and counts.
+TEST_CASE("ship design screen: a press on a count button let go on another one clicks that one (#235)",
+          "[ui][ship_design]") {
+    auto s = make();
+    const auto send = [&s](ui::InputEvent::Type type, std::int32_t x, std::int32_t y) {
+        ui::InputEvent e;
+        e.pos = {x, y};
+        e.button = ui::MouseButton::left;
+        e.type = type;
+        return s.handle(e).kind;
+    };
+    using Type = ui::InputEvent::Type;
+    const int picture = s.design().spec().picture;
+    const int count = s.design().spec().weapons[0].count;
+    send(Type::mouse_down, 24, 173);
+    CHECK(s.design().spec().weapons[0].count == count + 1);
+    send(Type::mouse_move, 25, 174);  // still on it: nothing new
+    send(Type::mouse_move, 100, 88);
+    CHECK(s.design().spec().picture == picture);
+    send(Type::mouse_up, 100, 88);
+    CHECK(s.design().spec().picture != picture);
+    CHECK(s.design().spec().weapons[0].count == count + 1);
+    send(Type::mouse_down, 24, 173);
+    send(Type::mouse_up, 24, 173);
+    CHECK(s.design().spec().weapons[0].count == count + 2);
+}
+
 TEST_CASE("ship design screen: a held plus button repeats", "[ui][ship_design]") {
     auto s = make();
     click(s, 170, 140);

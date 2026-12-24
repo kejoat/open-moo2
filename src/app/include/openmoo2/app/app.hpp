@@ -194,6 +194,8 @@ struct Session {
     // The hall of fame file (the original's HOF.M2, 452 bytes); empty = kept in memory only. The program keeps it
     // in the user's folder (Options::keep_dir).
     std::filesystem::path hall_file{};
+    // Classic without that file: the table the original fills in, kept until a score is written.
+    std::optional<sim::HallOfFame> default_hall{};
     // The cache of the edition check, in the same folder; empty = the temporary folder (headless runs, tests).
     std::filesystem::path edition_cache{};
     // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).

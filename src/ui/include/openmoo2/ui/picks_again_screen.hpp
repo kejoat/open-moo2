@@ -41,6 +41,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "picks-again"; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
     Transition handle(const InputEvent& event) override;
+    // The introduction and a warning go when the button is let go, wherever; the sheet follows the button itself.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        return introduction_ || !warning_.empty() ? std::vector{held_everywhere()} : std::vector<HeldButton>{};
+    }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

@@ -70,6 +70,42 @@ Expected<HallOfFame, std::string> HallOfFame::parse(std::span<const std::uint8_t
     return h;
 }
 
+// The default table of a missing file, draw for draw.
+HallOfFame HallOfFame::defaults(Rng& rng, std::span<const std::string> race_names,
+                                std::span<const std::string> leaders) {
+    constexpr std::size_t kRaces = 13;
+    constexpr std::size_t kFirstRace = 5;  // the race of the first two rows, whatever was drawn
+    std::array<std::size_t, kRaces> races{};
+    std::iota(races.begin(), races.end(), std::size_t{0});
+    for (std::size_t k = 0; k < kHallEntries; ++k) {
+        const std::size_t a = rng.rnd(11) + 1;
+        const std::size_t b = rng.rnd(11) + 1;
+        std::swap(races.at(a), races.at(b));
+    }
+    for (int k = 0; k < 16; ++k) {  // the original shuffles its own names here
+        (void)rng.rnd(8);
+    }
+    HallOfFame h;
+    for (std::size_t i = 0; i < kHallEntries; ++i) {
+        HallEntry& e = h.entries.at(i);
+        const auto left = static_cast<std::uint32_t>(kHallEntries - i);
+        const std::uint32_t extra = 15 * (rng.rnd(left + 1) - 1);
+        const std::uint32_t tens = 10 * rng.rnd(5);
+        e.score = static_cast<std::int16_t>(250 + 125 * left + extra + tens);
+        e.difficulty = static_cast<std::uint8_t>(i % 5);
+        const std::size_t race = i < 2 ? kFirstRace : races.at(i);  // the race number stays 0 in the original
+        if (race < race_names.size()) {
+            e.race_name = race_names[race].substr(0, kHallNameBytes - 1);
+        }
+        if (const std::size_t at = race * kLeadersPerRace + i % kLeadersPerRace; at < leaders.size()) {
+            e.leader = leaders[at].substr(0, kHallNameBytes - 1);
+        }
+    }
+    OPENMOO2_LOG_DEBUG("sim", "hall of fame: default table, scores {} to {}", h.entries.back().score,
+                       h.entries.front().score);
+    return h;
+}
+
 // Writes the file.
 std::vector<std::uint8_t> HallOfFame::serialize() const {
     std::vector<std::uint8_t> out(kHallFileBytes, 0);
@@ -102,10 +138,11 @@ std::int16_t HallOfFame::best_score() const {
 // Puts a score in its place, dropping the lowest; a cheated game gets only the message.
 HallOfFame::Outcome HallOfFame::insert(const HallEntry& entry, bool cheated) {
     Outcome out;
-    // The last entry in ascending order whose score is at most the new one.
+    // The entry with the highest score that is at most the new one; the last one of equals.
     int place = -1;
     for (std::size_t i = 0; i < kHallEntries; ++i) {
-        if (entries[i].score <= entry.score) {
+        if (entries[i].score <= entry.score &&
+            (place < 0 || entries[i].score >= entries[static_cast<std::size_t>(place)].score)) {
             place = static_cast<int>(i);
         }
     }
@@ -122,7 +159,14 @@ HallOfFame::Outcome HallOfFame::insert(const HallEntry& entry, bool cheated) {
     }
     entries[static_cast<std::size_t>(place)] = entry;
     out.inserted = true;
-    out.place = static_cast<std::size_t>(place);
+    // A table that was in rank order stays so; a new default table is put in order by the next load.
+    std::array<std::size_t, kHallEntries> order{};
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::stable_sort(order.begin(), order.end(),
+                     [this](std::size_t a, std::size_t b) { return entries[a].score < entries[b].score; });
+    out.place = static_cast<std::size_t>(std::find(order.begin(), order.end(), static_cast<std::size_t>(place)) -
+                                         order.begin());
+    normalise();
     OPENMOO2_LOG_DEBUG("sim", "hall of fame: score {} entered at place {}", entry.score, place);
     return out;
 }

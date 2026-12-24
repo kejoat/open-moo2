@@ -63,6 +63,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
+    // The two buttons with their pressed pictures; a star counts where the button is let go.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] State state() const noexcept { return state_; }
 
@@ -72,7 +74,6 @@ private:
     void redraw();
     std::shared_ptr<const MonsterDemandArt> art_;
     Model model_;
-    ButtonRow buttons_;
     State state_ = State::demand;
     std::optional<std::size_t> hovered_{};
     // The original draws the stars anew only when the state or the named star changes. Every star drawn moves its
