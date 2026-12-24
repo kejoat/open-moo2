@@ -3192,6 +3192,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     int want_result = 0;
     int want_rounds = 0;
     bool in_end = false;
+    std::vector<std::string> switches;
     std::istringstream lines(text);
     for (std::string line; std::getline(lines, line);) {
         if (!line.empty() && line.back() == '\r') {
@@ -3203,9 +3204,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
             want_result = case_number(line, 14);
         } else if (line.rfind("expect rounds ", 0) == 0) {
             want_rounds = case_number(line, 14);
+        } else if (line.rfind("option ", 0) == 0) {  // a switch of the rules window
+            switches.push_back(line.substr(7));
         } else {
             (in_end ? end : start) += line + "\n";
         }
+    }
+    if (const auto known = sim::validate_rule_options(sim::rule_option_registry(), sim::RuleMode::remake, switches);
+        !known) {
+        return Unexpected<std::string>{std::format("{}: {}", options.tactical, known.error())};
     }
     // Start state and, for a test case, the original's end state.
     auto file = sim::parse_tactical_state(start);
@@ -3223,7 +3230,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = std::move(file->state);
     run->pictures = file->pictures;
-    run->combat = &session.rules->combat;
+    const auto combat = std::make_shared<sim::CombatRules>(session.rules->combat);
+    sim::apply_rule_fixes(*combat, switches);
+    run->combat = combat.get();  // kept by on_end below
+    run->options = sim::tactical_options_from(switches);
     run->rules = &session.rules->tactical;
     run->design = &session.rules->design;
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
@@ -3238,8 +3248,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->panel = std::move(*panel);
     auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     const std::string dump = options.tactical_dump;
-    run->on_end = [dump, expected, want_result, want_rounds](const ui::TacticalRun& r, int result, int rounds,
-                                                             std::string_view unsupported) {
+    run->on_end = [dump, expected, combat, want_result, want_rounds](const ui::TacticalRun& r, int result, int rounds,
+                                                                     std::string_view unsupported) {
         OPENMOO2_LOG_INFO("app", "tactical battle ended: result {} after {} rounds{}{}", result, rounds,
                           unsupported.empty() ? "" : ", stopped: ", unsupported);
         if (expected) {
