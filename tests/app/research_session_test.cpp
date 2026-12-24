@@ -32,7 +32,7 @@ app::Options research_options(const std::string& name) {
             std::filesystem::copy_file(file.path(), target);
         }
     }
-    save::Bytes bytes = test::synthetic_galaxy_save_bytes();
+    save::Bytes bytes = test::loadable_galaxy_save_bytes();
     const std::size_t p = save::kPlayerOffset;
     for (std::size_t i = kFieldStateOffset; i < kFreeResearchOffset + 1; ++i) {
         bytes[p + i] = 0;

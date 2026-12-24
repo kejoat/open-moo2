@@ -30,7 +30,7 @@ struct Battle {
     sim::EconomyState tables;
 
     explicit Battle(bool hotseat = false) {
-        auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+        auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
         REQUIRE(parsed.has_value());
         save = std::make_shared<save::SaveFile>(std::move(*parsed));
         save->header.stardate_x10 = 35012;

@@ -79,7 +79,7 @@ TEST_CASE("app: a window that waits alone is asked for after a turn and after lo
     app::Options options;
     const auto data = test::make_galaxy_data("openmoo2-turn-windows");
     const auto file = data / "SAVE1.GAM";
-    test::write_galaxy_file(file, test::synthetic_galaxy_save_bytes());
+    test::write_galaxy_file(file, test::loadable_galaxy_save_bytes());
     options.load = file.string();
     options.data_dir = data.string();
     app::Session session;

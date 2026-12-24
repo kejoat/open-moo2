@@ -29,7 +29,7 @@ struct Game {
 void setup(Game& g, const std::string& name) {
     const auto data = test::make_galaxy_data(name + "-data");
     g.path = data / "SAVE1.GAM";
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     // The synthetic bytes are random: no colony may keep a random owner (the turn code indexes tables by it).

@@ -104,7 +104,7 @@ TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay
 }
 
 TEST_CASE("replay: a damaged, cut or foreign recording never stops a game from loading", "[app][replay]") {
-    auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(), "s.gam");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     app::Session s;
     s.rules = load_rules();
@@ -128,7 +128,7 @@ TEST_CASE("replay: a damaged, cut or foreign recording never stops a game from l
     settings.replay = noise;
     settings.remake_version = "0.1.0";
     settings.rules_hash = std::string(64, 'a');
-    auto game = save::parse_save(test::synthetic_galaxy_save_bytes(3), "s.gam");  // as remake_save_log_test builds one
+    auto game = save::parse_save(test::loadable_galaxy_save_bytes(3), "s.gam");  // as remake_save_log_test builds one
     REQUIRE(game.has_value());
     game->header.header_u32_0 = save::kFormatVersion;
     for (save::Colony& c : game->colonies) {
