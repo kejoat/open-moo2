@@ -72,6 +72,8 @@ struct TacticalOptions {
     bool sphere_reach = false;
     // fix.combat.planet_range: the distance to the planet is that to its nearest square, not to its upper left part.
     bool planet_range = false;
+    // fix.combat.jump_reach: a jump goes 20 squares at most, whatever the ship's speed; farther away the ship flies.
+    bool jump_reach = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

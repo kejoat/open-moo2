@@ -44,6 +44,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.auto_may_retreat = on("opt.combat.auto_may_retreat");
     o.sphere_reach = on("fix.combat.sphere_reach");
     o.planet_range = on("fix.combat.planet_range");
+    o.jump_reach = on("fix.combat.jump_reach");
     return o;
 }
 

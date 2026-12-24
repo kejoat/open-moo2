@@ -1137,7 +1137,7 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     const int saved_cc = s_.saved_cc;
     int ex = s16(x * 20);
     int ey = s16(y * 20);
-    if ((c_.has_special(i, 0x21) != 0 || c_.has_special(i, 0x16) != 0) && flag48(i, 0) == 0) {
+    if ((c_.has_special(i, 0x21) != 0 || c_.has_special(i, 0x16) != 0) && flag48(i, 0) == 0 && jump_reaches(i, x, y)) {
         // The ship appears at the target cell and pays nothing. From farther away than the device reaches (only
         // special 0x16 shows such cells) it still gets there and the device stays unused, as in the original.
         if (range_to_xy(i, ex, ey) < 0x15) {

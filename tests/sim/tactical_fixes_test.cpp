@@ -219,3 +219,27 @@ TEST_CASE("battle repairs: a planet is as far away on every side (#721)", "[tact
         }
     }
 }
+
+TEST_CASE("battle repairs: a jump goes 20 squares at most (#722)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.jump_reach")) {
+        CAPTURE(id);
+        for (const int speed : {10, 30}) {
+            CAPTURE(speed);
+            Battle t(id);
+            t.special(1, 0x21);
+            t.speed(1, speed);
+            t.file.state.current = 1;
+            t.b->fill_grid(1);
+            CHECK(t.b->grid(50, 50) == kGridLegal);  // both axes 20 away
+            // Straight ahead a fast ship also flies there; sideways it would have to turn and cannot pay for it.
+            CHECK((t.b->grid(30, 59) == kGridLegal) == (id.empty() && speed == 30));
+            CHECK((t.b->grid(55, 30) == kGridLegal) == (speed == 30));
+            if (speed == 30) {
+                const int paid = Access::move_ship(*t.b, 1, 55, 30);
+                CHECK(t.ships().u8(1, sf::grid_x) == 55);
+                CHECK(paid == (id.empty() ? 0 : 25));  // jumped, or flown and paid for
+                CHECK((t.ships().u8(1, sf::flag_48) & 1) == (id.empty() ? 1 : 0));
+            }
+        }
+    }
+}

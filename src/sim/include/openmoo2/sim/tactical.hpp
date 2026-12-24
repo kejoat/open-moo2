@@ -357,6 +357,7 @@ private:
     // Repairs of movement and boarding (tactical_fixes.cpp), each behind its own option.
     [[nodiscard]] std::optional<bool> blast_reaches(int w, int i, int t, bool is_stack) const;
     [[nodiscard]] int planet_cells() const;
+    [[nodiscard]] bool jump_reaches(int i, int x, int y) const;
     // rule switches: the effects as the rules see them (Q9) and as the screen sees them
     [[nodiscard]] bool effects_on() const;
     [[nodiscard]] bool rules_effects() const;
