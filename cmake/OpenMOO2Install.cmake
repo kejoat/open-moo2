@@ -6,6 +6,7 @@
 #   bin/openmoo2[.exe], bin/openmoo2-tool[.exe]   the game and the tool for fans (import, lbx, save ...)
 #   bin/*.dll                                      Windows: the MSVC runtime, app-local
 #   data/rules/                                    the rule tables (the program looks for data/rules above its folder)
+#   data/campaigns/                                the campaigns that come with the program (the tutorial)
 #   share/doc/OpenMOO2/                            LICENSE, COMMERCIAL.md, THIRD_PARTY_NOTICES.md, README.txt
 #   share/doc/OpenMOO2/licenses/<port>.txt         the licence of every vcpkg library in the build
 #   share/applications/openmoo2.desktop            Linux: desktop entry with the Classic action
@@ -17,6 +18,7 @@ include(GNUInstallDirs)
 
 install(TARGETS openmoo2 openmoo2-tool RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY data/rules DESTINATION data)
+install(DIRECTORY data/campaigns DESTINATION data)
 # The readme of a package is its own short text: the repository's README links into folders a package does not have.
 install(FILES LICENSE COMMERCIAL.md THIRD_PARTY_NOTICES.md packaging/README.txt DESTINATION ${CMAKE_INSTALL_DOCDIR})
 

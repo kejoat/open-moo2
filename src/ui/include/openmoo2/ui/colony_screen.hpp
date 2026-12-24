@@ -205,6 +205,7 @@ public:
     [[nodiscard]] std::vector<render::Rect> colonist_places() const;  // of everyone who works, within the rows
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return frame_.carrying; }
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     void draw_over_held(Surface& surface) override;
 
     [[nodiscard]] const sim::ColonyView& view() const noexcept { return view_; }

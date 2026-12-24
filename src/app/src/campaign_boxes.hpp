@@ -26,6 +26,11 @@ struct CampaignBox {
 // Two texts of the program, the one in the session's language.
 [[nodiscard]] std::string campaign_words(const Session& session, std::string_view english, std::string_view german);
 
+// A text of the campaign in the session's language, with its placeholders filled in; also before the map is made.
+[[nodiscard]] std::string campaign_say(const Session& session, const campaign::Package& package,
+                                       const campaign::Run& run, const std::vector<std::int64_t>& variables,
+                                       std::string_view key);
+
 // Briefing of the map and its goals; `news` = what the map told at its start, shown behind them.
 [[nodiscard]] std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game,
                                                       const std::vector<sim::MissionNews>& news = {});

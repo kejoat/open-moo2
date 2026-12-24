@@ -101,7 +101,9 @@ ScreenHelp GameMenuScreen::help() const {
         const render::Point p = game_menu_button_at(b);
         const render::Size size = art_->remake->buttons.at(b).front()->size;
         const render::Rect r{o.x + p.x, o.y + p.y, size.w, size.h};
-        if (b < kRecords.size()) {
+        if (state_.save_shut && kGameMenuWords.at(b) == MenuWord::save) {
+            out.own.push_back(r);  // a dimmed SAVE says itself why
+        } else if (b < kRecords.size()) {
             out.areas.push_back(area(kRecords.at(b), r));
         } else if (kGameMenuWords.at(b) == MenuWord::back) {
             out.areas.push_back(area(kReturnRecord, r));
@@ -117,12 +119,12 @@ ScreenHelp GameMenuScreen::help() const {
     return out;
 }
 
-// What a button of the first page does; a dimmed one nothing.
+// What a button of the first page does; a dimmed one nothing, only SAVE of a game that cannot be saved says why.
 Transition GameMenuScreen::press_remake(std::size_t button) {
-    if (!usable(button)) {
+    const MenuWord word = kGameMenuWords.at(button);
+    if (!usable(button) && !(state_.save_shut && word == MenuWord::save)) {
         return Transition::stay();
     }
-    const MenuWord word = kGameMenuWords.at(button);
     switch (word) {
         case MenuWord::save:
             return act(GameMenuButton::save);
@@ -375,6 +377,9 @@ Transition GameMenuScreen::act(GameMenuButton button) {
                        kWords[static_cast<std::size_t>(button)]);
     switch (button) {
         case GameMenuButton::save:
+            if (state_.save_shut) {
+                return call(actions_.no_save);
+            }
             open_page(GameMenuPage::save);
             break;
         case GameMenuButton::load:
@@ -587,6 +592,10 @@ Transition GameMenuScreen::release(render::Point at) {
     if (const auto remake = std::exchange(state_.active, std::nullopt)) {
         return press_remake(*remake);
     }
+    if (state_.save_shut && word_at(at) == MenuWord::save) {
+        slider_.reset();
+        return act(GameMenuButton::save);
+    }
     if (slider_) {
         OPENMOO2_LOG_DEBUG("ui", "game menu: slider {} released", *slider_);
         drag(at, true);
@@ -616,6 +625,10 @@ Transition GameMenuScreen::release(render::Point at) {
 
 // Input; nothing while the panel moves.
 Transition GameMenuScreen::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && state_.save_shut &&
+        !closing_ && word_at(event.pos) == MenuWord::save) {
+        return actions_.no_save ? actions_.no_save() : Transition::stay();
+    }
     if (closing_ || state_.slide) {
         return Transition::stay();  // while the panel moves
     }

@@ -226,6 +226,14 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--campaigns") {
             o.campaigns = true;
+        } else if (a == "--guide-play" || a == "--guide-choice") {
+            const std::string v{value()};
+            int number = -1;
+            const auto [end, bad] = std::from_chars(v.data(), v.data() + v.size(), number);
+            if (result.error.empty() && (bad != std::errc{} || end != v.data() + v.size() || number < 0)) {
+                result.error = std::format("{} needs a whole number from 0, got '{}'", a, v);
+            }
+            (a == "--guide-play" ? o.guide_play : o.guide_choice) = number;
         } else if (a == "--colonies") {
             o.colonies = true;
         } else if (a == "--research") {

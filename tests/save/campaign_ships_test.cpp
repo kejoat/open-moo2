@@ -345,6 +345,23 @@ TEST_CASE("campaign ships: the orders check first and change nothing when refuse
     CHECK(sim::holds(s, m, state, gone));
     gone.index = 1;
     CHECK_FALSE(sim::holds(s, m, state, gone));  // it never was
+    // The ships of the new game go, those of a group stay, and nobody else's go.
+    must(order(ships(1, empty, 1, 0, true, 2)));
+    const auto count_of = [&s](int who) {
+        int n = 0;
+        for (int i = 0; i < s.num_ships; ++i) {
+            n += s.ships.i8(i, kOwner) == who && s.ships.u8(i, kMode) < 5 ? 1 : 0;
+        }
+        return n;
+    };
+    const int others = count_of(0);
+    REQUIRE(count_of(1) > 2);
+    must(order({.kind = Order::remove_ships, .who = 1}));
+    CHECK(count_of(1) == 2);
+    CHECK(count_of(0) == others);
+    must(order({.kind = Order::remove_ships, .who = 1}));  // nothing left to take
+    CHECK_FALSE(order({.kind = Order::remove_ships, .who = 9}).empty());
+    must(order({.kind = Order::remove_group, .index = 0}));
 
     constexpr int kTechState = 0x117, kBuildings = 0x136;
     must(order({.kind = Order::give_technology, .who = 1, .number = 100}));

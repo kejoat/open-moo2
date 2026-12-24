@@ -203,6 +203,38 @@ private:
         }
     }
 
+    // The names in the steps of the guide.
+    void guide(const Map& m) {
+        once(m.guide.steps, "step of the guide");
+        for (const GuideStep& s : m.guide.steps) {
+            for (const GuidePlace& p : s.way) {
+                if (!p.place.empty()) {
+                    place(m, p.place, p.line);
+                }
+                if (!p.group.empty()) {
+                    ship_group(p.group, p.line);
+                }
+                if (!p.who.empty()) {
+                    empire(m, p.who, p.line);
+                }
+            }
+            for (const std::string& at : {s.place, s.look_at}) {
+                if (!at.empty()) {
+                    place(m, at, s.line);
+                }
+            }
+            if (!s.group.empty()) {
+                ship_group(s.group, s.line);
+            }
+            if (!s.who.empty()) {
+                empire(m, s.who, s.line);
+            }
+            for (const Condition& c : s.when) {
+                condition(m, c);
+            }
+        }
+    }
+
     // ---- a map and its links ----
     void map(const Station& s) {
         const Map& m = s.map;
@@ -242,6 +274,7 @@ private:
             condition(m, t.when);
             effects(m, t.then);
         }
+        guide(m);
         const bool required = std::ranges::any_of(m.goals, &Goal::required);
         if (!required && !m.usual_victory_wins && !ends_well_) {
             problem(s.line,
@@ -354,7 +387,6 @@ public:
         return out;
     }
 
-private:
     sim::MissionCondition condition(const Condition& c) const {
         sim::MissionCondition out;
         out.kind = c.kind;
@@ -376,6 +408,8 @@ private:
         }
         return out;
     }
+
+private:
     std::vector<sim::CampaignOrder> orders(const std::vector<Effect>& list) const {
         std::vector<sim::CampaignOrder> out;
         for (const Effect& e : list) {
@@ -468,6 +502,14 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
         for (const Trigger& t : m.triggers) {
             of_effects(t.then);
         }
+        for (const GuideStep& step : m.guide.steps) {
+            for (const std::string& page : step.pages) {
+                use(page, step.line);
+            }
+            for (const GuidePlace& p : step.way) {
+                use(p.text, p.line);
+            }
+        }
         for (const std::string& page : s.ending.epilogue) {
             use(page, s.line);
         }
@@ -530,6 +572,11 @@ const Effect* group_maker(const Map& map, std::string_view group) noexcept {
 
 sim::Mission make_mission(const Campaign& campaign, const Map& map, Level level) {
     return Resolver{campaign, map, level}.mission();
+}
+
+sim::MissionCondition resolve_condition(const Campaign& campaign, const Map& map, Level level,
+                                        const Condition& condition) {
+    return Resolver{campaign, map, level}.condition(condition);
 }
 
 std::string check_places(const Map& map, int stars) {

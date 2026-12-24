@@ -26,6 +26,8 @@
 namespace openmoo2::ui {
 
 class FrameSides;
+struct GuideAsk;
+struct GuideAnswer;
 
 class Screen;
 
@@ -275,6 +277,9 @@ public:
     virtual void shown_again() {}
     // By the screen stack after Transition::renew: the fade-out is over, the next scene of the same screen begins.
     virtual void renewed() {}
+    // The part of the screen that the guide of a campaign asks for (ui/guide_places.hpp), in the coordinates of
+    // handle(). A screen without it leaves the answer as it is.
+    virtual void guide_place(const GuideAsk& /*ask*/, GuideAnswer& /*answer*/) const {}
     // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
     // not get the click. Coordinates as in handle().
     [[nodiscard]] virtual ScreenHelp help() const { return {}; }
@@ -349,6 +354,13 @@ public:
         const FrameRows rows = frame_rows();
         const bool parted = rows.top > 0 || rows.bottom < kScreenSize.h;
         return {at.x - frame_x(), parted ? rows.in_screen(at.y, picture_.h) : at.y - frame_y()};
+    }
+
+    // The other way: a pixel of this screen in the picture.
+    [[nodiscard]] render::Point in_picture(render::Point at) const noexcept {
+        const FrameRows rows = frame_rows();
+        const bool parted = rows.top > 0 || rows.bottom < kScreenSize.h;
+        return {at.x + frame_x(), parted ? rows.in_picture(at.y, picture_.h) : at.y + frame_y()};
     }
 
 protected:

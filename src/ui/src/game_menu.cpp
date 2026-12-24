@@ -4,6 +4,7 @@
 #include "openmoo2/ui/game_menu.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <utility>
 
@@ -204,7 +205,9 @@ render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, 
 
 bool game_menu_dimmed(const GameMenuState& state, std::size_t button) noexcept {
     constexpr std::size_t kGameButtons = 4;  // save, load, new game, quit
-    return kGameMenuWords.at(button) == MenuWord::mods || (state.only_pages && button < kGameButtons);
+    const MenuWord word = kGameMenuWords.at(button);
+    return word == MenuWord::mods || (state.only_pages && button < kGameButtons) ||
+           (state.save_shut && word == MenuWord::save);
 }
 
 // The panel's place: over the map or centred in the main menu.

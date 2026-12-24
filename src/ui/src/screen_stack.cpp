@@ -452,8 +452,8 @@ void ScreenStack::draw(Surface& surface) {
         if (s.place_taken() && !s.opaque()) {
             continue;  // a page of settings stands in the place of this menu
         }
-        if (i + 1 == screens_.size() && i > 0 && access_look().large_boxes && !s.opaque() && !s.wide() &&
-            is_zoomable_box(s.name())) {
+        if (i + 1 == screens_.size() && i > 0 && access_look().large_boxes && !plain_boxes_ && !s.opaque() &&
+            !s.wide() && is_zoomable_box(s.name())) {
             zoom_ = draw_zoomed_box(surface, [&](Surface& target) { draw_one(s, target); });
             zoomed_ = &s;
             continue;
@@ -504,7 +504,7 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
 
 // A place over an enlarged box, in the box's own pixels.
 render::Point ScreenStack::unzoomed(render::Point at) const noexcept {
-    return zoom_ && !screens_.empty() && zoomed_ == screens_.back().get() && access_look().large_boxes
+    return zoom_ && !screens_.empty() && zoomed_ == screens_.back().get() && access_look().large_boxes && !plain_boxes_
                ? zoom_source(*zoom_, at)
                : at;
 }

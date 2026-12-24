@@ -1,0 +1,352 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "openmoo2.tutorial",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{"name": "OpenMOO2 project", "role": "author"}],
+    "licence": "AGPL-3.0-only",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "lesson",
+  "saving": "never",
+  "player": { "race": 5, "banner": 2, "screens": "new_game" },
+  "difficulty": { "game_levels": {"easy": 0, "normal": 0, "hard": 0} },
+  "rules": { "preset": "recommended" },
+  "nodes": [
+    {
+      "id": "lesson",
+      "kind": "map",
+      "title": "lesson.title",
+      "galaxy": {
+        "source": "generated",
+        "seed": 1505,
+        "size": 0,
+        "age": 1,
+        "tech_level": 1,
+        "fingerprint": "59e57345e2e702d716a93be28902ff654c94d350bf71d055c0e3fe7c688d6db8"
+      },
+      "game": { "tactical_combat": true, "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "player", "control": "human" },
+        { "id": "rival", "control": "computer", "race": 8, "banner": 0 },
+        { "id": "other", "control": "computer", "race": 3, "banner": 4 }
+      ],
+      "places": [{"id": "home", "star": 4}, {"id": "colony", "star": 6}, {"id": "target", "star": 10}],
+      "designs": [
+        {
+          "id": "escort",
+          "name": "ship.escort",
+          "hull": 0,
+          "picture": 3,
+          "armour": 3,
+          "shield": 3,
+          "computer": 5,
+          "drive": 6,
+          "specials": [2],
+          "weapons": [{"number": 5, "count": 8, "arc": "all"}, {"number": 21, "count": 10, "arc": "all"}]
+        },
+        { "id": "scout", "name": "ship.scout", "hull": 0 },
+        { "id": "carrier", "kind": "transport" },
+        { "id": "settler", "kind": "colony_ship" },
+        {
+          "id": "sentry",
+          "name": "ship.sentry",
+          "hull": 0,
+          "drive": 1,
+          "armour": 1,
+          "shield": 0,
+          "computer": 0,
+          "weapons": [{"number": 3, "count": 1}]
+        },
+        { "id": "picket", "name": "ship.picket", "hull": 0, "drive": 1, "armour": 1, "shield": 0, "computer": 0 }
+      ],
+      "at_start": [
+        { "do": "remove_ships", "who": "player" },
+        { "do": "remove_ships", "who": "rival" },
+        { "do": "create_ships", "who": "player", "place": "home", "design": "scout", "group": "scout" },
+        { "do": "create_colony", "who": "rival", "place": "target", "orbit": 1, "count": 1 },
+        { "do": "create_ships", "who": "rival", "place": "target", "design": "sentry", "group": "sentry", "hold": true },
+        { "do": "create_ships", "who": "rival", "place": "target", "design": "picket", "group": "picket", "hold": true }
+      ],
+      "goals": [{"id": "target_done", "need": "required", "hidden": true, "when": {"not": {"is": "owns_star", "who": "rival", "place": "target"}}}],
+      "triggers": [
+        {
+          "id": "colony_ship",
+          "when": { "is": "turn_reached", "turn": 2 },
+          "then": [{"do": "create_ships", "who": "player", "place": "home", "design": "settler", "group": "settlers"}]
+        },
+        {
+          "id": "shipyard",
+          "when": { "is": "turn_reached", "turn": 5 },
+          "then": [
+            { "do": "create_ships", "who": "player", "place": "home", "design": "escort", "count": 2, "group": "strike" },
+            { "do": "create_ships", "who": "player", "place": "home", "design": "carrier", "count": 2, "group": "strike" }
+          ]
+        },
+        {
+          "id": "no_peace",
+          "when": { "is": "war", "who": "player", "whom": "rival" },
+          "then": [{"do": "lock_treaty", "who": "rival", "whom": "player", "turns": 30}]
+        }
+      ],
+      "guide": {
+        "steps": [
+          {
+            "id": "options",
+            "pages": [{"text": "step.options.1"}, {"text": "step.options.2"}],
+            "way": [{"on": "new-game-options", "mark": "button", "button": "accept"}],
+            "until": { "is": "screen", "screen": "rules" }
+          },
+          {
+            "id": "rules",
+            "pages": [{"text": "step.rules.1"}],
+            "way": [{"on": "rules", "mark": "button", "button": "accept"}],
+            "until": { "is": "screen", "screen": "race-select" }
+          },
+          {
+            "id": "race",
+            "pages": [{"text": "step.race.1"}],
+            "way": [{"on": "race-select", "mark": "line", "number": 5}],
+            "until": { "is": "screen", "screen": "ruler-name" }
+          },
+          {
+            "id": "ruler",
+            "pages": [{"text": "step.ruler.1"}],
+            "way": [{"on": "ruler-name", "mark": "button", "button": "accept"}],
+            "until": { "is": "screen", "screen": "banner-select" }
+          },
+          {
+            "id": "banner",
+            "pages": [{"text": "step.banner.1"}],
+            "way": [{"on": "banner-select", "mark": "line", "number": 2}],
+            "until": { "is": "left", "screen": "banner-select" }
+          },
+          {
+            "id": "star_name",
+            "pages": [{"text": "step.star_name.1"}],
+            "way": [{"on": "home-star-prompt", "mark": "button", "button": "accept"}],
+            "until": { "is": "left", "screen": "home-star-prompt" }
+          },
+          {
+            "id": "look",
+            "pages": [{"text": "step.look.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "star", "place": "home" },
+              { "on": "star-system-popup", "mark": "button", "button": "back", "text": "note.look" },
+              { "on": "colony", "mark": "button", "button": "back", "text": "note.look_colony" }
+            ],
+            "look_at": "home",
+            "until": { "is": "left", "screen": "star-system-popup", "instead": "colony" }
+          },
+          {
+            "id": "research",
+            "pages": [{"text": "step.research.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "button", "button": "research" },
+              { "on": "research-box", "mark": "line", "number": 155, "text": "note.research" }
+            ],
+            "until": { "is": "researching", "number": 155 }
+          },
+          {
+            "id": "build",
+            "pages": [{"text": "step.build.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "button", "button": "colonies" },
+              { "on": "colonies-list", "mark": "line", "place": "home", "text": "note.open_home" },
+              { "on": "colony", "mark": "button", "button": "change", "text": "note.change" },
+              { "on": "build", "mark": "line", "number": -15, "text": "note.freighters" },
+              { "on": "build", "mark": "button", "button": "accept", "text": "note.build_ok" },
+              { "on": "confirm-box", "mark": "button", "button": "yes", "text": "note.build_first" }
+            ],
+            "until": { "is": "building_first", "place": "home", "number": -15 }
+          },
+          {
+            "id": "people",
+            "pages": [{"text": "step.people.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "button", "button": "colonies" },
+              { "on": "colonies-list", "mark": "line", "place": "home", "text": "note.open_home" },
+              { "on": "colony", "mark": "colonist", "job": "worker" },
+              { "on": "colony", "mark": "job", "job": "scientist", "text": "note.job" }
+            ],
+            "until": { "is": "works", "place": "home", "job": "scientist", "count": 3 }
+          },
+          {
+            "id": "scout",
+            "pages": [{"text": "step.scout.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "fleet", "group": "scout" },
+              { "on": "fleet-panel", "mark": "ships", "group": "scout", "text": "note.scout_ship" },
+              { "on": "fleet-panel", "mark": "star", "place": "colony", "text": "note.send_scout" }
+            ],
+            "until": { "is": "sent", "group": "scout", "place": "colony" }
+          },
+          {
+            "id": "turns_1",
+            "pages": [{"text": "step.turns_1.1"}],
+            "way": [{"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "until": { "is": "turn_reached", "turn": 2 }
+          },
+          {
+            "id": "settle",
+            "pages": [{"text": "step.settle.1"}],
+            "way": [
+              { "on": "arrival-report", "mark": "button", "button": "back", "text": "note.arrived" },
+              { "on": "planet-choice", "mark": "button", "button": "back", "text": "note.not_here" },
+              { "on": "galaxy-map", "mark": "button", "button": "planets" },
+              { "on": "planets-list", "mark": "button", "button": "send_colony", "text": "note.send_colony" },
+              { "on": "planets-list", "mark": "planet", "place": "colony", "orbit": 3, "text": "note.best" },
+              { "on": "confirm-box", "mark": "button", "button": "yes", "text": "note.yes" }
+            ],
+            "until": { "is": "sent", "group": "settlers", "place": "colony" }
+          },
+          {
+            "id": "turns_2",
+            "pages": [{"text": "step.turns_2.1"}],
+            "way": [{"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "until": { "is": "turn_reached", "turn": 4 }
+          },
+          {
+            "id": "found",
+            "pages": [{"text": "step.found.1"}],
+            "way": [{"on": "confirm-box", "mark": "button", "button": "yes"}, {"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "until": { "is": "colonies", "who": "player", "count": 2 }
+          },
+          {
+            "id": "landed",
+            "pages": [{"text": "step.landed.1"}],
+            "way": [
+              { "on": "landing", "mark": "anywhere", "text": "note.landing" },
+              { "on": "home-star-prompt", "mark": "button", "button": "accept", "text": "note.star_2" },
+              { "on": "notice-box", "mark": "anywhere", "text": "note.orders" },
+              { "on": "colony", "mark": "button", "button": "back", "text": "note.small" },
+              { "on": "galaxy-map" }
+            ],
+            "until": { "is": "screen", "screen": "galaxy-map" }
+          },
+          {
+            "id": "turn_3",
+            "pages": [{"text": "step.turn_3.1"}],
+            "way": [{"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "until": { "all": [{"is": "turn_reached", "turn": 5}, {"is": "contact", "who": "player", "whom": "rival"}] }
+          },
+          {
+            "id": "greeting",
+            "pages": [{"text": "step.greeting.1"}],
+            "way": [{"on": "audience", "mark": "anywhere"}, {"on": "galaxy-map"}],
+            "until": { "is": "screen", "screen": "galaxy-map" }
+          },
+          {
+            "id": "audience",
+            "pages": [{"text": "step.audience.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "button", "button": "races" },
+              { "on": "races", "mark": "button", "button": "audience", "text": "note.ask_audience" },
+              { "on": "races", "mark": "empire", "who": "rival", "text": "note.who" },
+              { "on": "audience", "mark": "button", "button": "leave", "text": "note.talk" }
+            ],
+            "until": { "is": "left", "screen": "audience" }
+          },
+          {
+            "id": "war",
+            "pages": [{"text": "step.war.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "button", "button": "races" },
+              { "on": "races", "mark": "button", "button": "declare_war", "text": "note.declare" },
+              { "on": "races", "mark": "empire", "who": "rival", "text": "note.who" },
+              { "on": "confirm-box", "mark": "button", "button": "yes", "text": "note.war_yes" }
+            ],
+            "until": { "is": "war_declared", "who": "rival" }
+          },
+          {
+            "id": "fleet",
+            "pages": [{"text": "step.fleet.1"}],
+            "way": [
+              { "on": "galaxy-map", "mark": "fleet", "group": "strike" },
+              { "on": "fleet-panel", "mark": "ships", "group": "strike", "text": "note.strike" },
+              { "on": "fleet-panel", "mark": "star", "place": "target", "text": "note.target" }
+            ],
+            "until": { "is": "sent", "group": "strike", "place": "target" }
+          },
+          {
+            "id": "turns_4",
+            "pages": [{"text": "step.turns_4.1"}],
+            "way": [{"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "until": { "is": "screen", "screen": "battle-target" }
+          },
+          {
+            "id": "target",
+            "pages": [{"text": "step.target.1"}],
+            "way": [{"on": "battle-target", "mark": "planet", "place": "target", "orbit": 1}, {"on": "galaxy-map", "mark": "button", "button": "turn"}],
+            "until": { "is": "screen", "screen": "tactical" }
+          },
+          { "id": "battle", "pages": [{"text": "step.battle.1"}, {"text": "step.battle.2"}], "way": [{"on": "tactical", "mark": "current"}] },
+          {
+            "id": "near",
+            "pages": [{"text": "step.near.1"}],
+            "way": [{"on": "tactical", "mark": "radar", "group": "sentry", "text": "note.radar"}, {"on": "tactical", "mark": "near_ship", "group": "sentry"}],
+            "until": { "is": "moved" }
+          },
+          {
+            "id": "fire",
+            "pages": [{"text": "step.fire.1"}],
+            "way": [{"on": "tactical", "mark": "ship", "group": "sentry"}],
+            "until": { "is": "beaten", "group": "sentry" }
+          },
+          {
+            "id": "done",
+            "pages": [{"text": "step.done.1"}],
+            "way": [{"on": "tactical", "mark": "button", "button": "done"}],
+            "until": { "is": "moved" }
+          },
+          {
+            "id": "near_2",
+            "pages": [{"text": "step.near_2.1"}],
+            "way": [{"on": "tactical", "mark": "radar", "group": "picket", "text": "note.radar"}, {"on": "tactical", "mark": "near_ship", "group": "picket"}],
+            "until": { "is": "moved" }
+          },
+          {
+            "id": "fire_2",
+            "pages": [{"text": "step.fire_2.1"}],
+            "way": [{"on": "tactical", "mark": "ship", "group": "picket"}],
+            "until": { "is": "beaten", "group": "picket" }
+          },
+          {
+            "id": "over",
+            "pages": [{"text": "step.over.1"}],
+            "way": [{"on": "tactical", "mark": "button", "button": "done"}],
+            "until": { "is": "screen", "screen": "colony-popup" }
+          },
+          {
+            "id": "choice",
+            "pages": [{"text": "step.choice.1"}, {"text": "step.choice.2"}],
+            "way": [
+              { "on": "colony-popup", "mark": "button", "button": ["invade", "bombard"] },
+              { "on": "battle-target", "mark": "planet", "place": "target", "orbit": 1 },
+              { "on": "galaxy-map", "mark": "button", "button": "turn" }
+            ],
+            "until": { "is": "chosen" }
+          },
+          {
+            "id": "result",
+            "pages": [{"text": "step.result.1"}],
+            "way": [
+              { "on": "ground-combat", "mark": "anywhere", "text": "note.ground" },
+              { "on": "colony-popup", "mark": "button", "button": ["invade", "bombard"], "text": "note.again" },
+              { "on": "bombing-report", "mark": "anywhere" },
+              { "on": "battle-target", "mark": "planet", "place": "target", "orbit": 1, "text": "note.again_2" },
+              { "on": "galaxy-map", "mark": "button", "button": "turn", "text": "note.still" }
+            ],
+            "until": { "not": {"is": "owns_star", "who": "rival", "place": "target"} }
+          }
+        ]
+      },
+      "links": [{"on": "won", "to": "end"}]
+    },
+    { "id": "end", "kind": "ending", "title": "end.title", "result": "victory", "epilogue": [{"text": "end.text"}] }
+  ]
+}

@@ -169,6 +169,30 @@ TEST_CASE("tutorial box: in its corner it has the same distance to both edges of
     CHECK(gaps.high == ui::kTutorialGap);
 }
 
+TEST_CASE("tutorial box: a guide's box never vanishes, however full the screen is (#532)", "[ui][tutorial]") {
+    ui::TutorialLayer layer;
+    ui::TutorialBox box;
+    box.title = "1/2";
+    box.text = "Words";
+    box.buttons = {"Skip step", "End guide"};
+    box.keep.inside = {0, 0, 640, 480};
+    box.keep.box = {{0, 0, 640, 400}};  // a window over nearly all of it
+    box.mark = ui::TutorialMark{.kind = ui::TutorialMarkKind::button, .place = {20, 380, 100, 20}};
+    layer.show(box, {640, 480});
+    CHECK_FALSE(layer.layout());  // the first tour rather goes on without a box
+    box.close_fit = true;
+    layer.show(box, {640, 480});
+    const auto at = layer.layout();
+    REQUIRE(at);
+    CHECK(layer.crowded());
+    CHECK(render::intersect(at->box, box.mark->place).empty());
+    CHECK(at->buttons.size() == 2);
+    box.keep.box.clear();
+    layer.show(box, {640, 480});
+    CHECK(layer.layout());
+    CHECK_FALSE(layer.crowded());
+}
+
 TEST_CASE("tutorial box: on the race relations it stands within one column of plates (#557)", "[ui][tutorial]") {
     for (const render::Size picture : {render::Size{640, 480}, {700, 480}, {854, 480}, {960, 540}, {1280, 720}}) {
         // The plates' outer edges; at 640 columns the pipe between them takes 312 to 327.

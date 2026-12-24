@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A condition of a campaign as its author wrote it, and the numbers that may differ by level (docs/design/campaign.md).
+// Goals, events, links and the steps of a guide use it. `line` = the line in campaign.json.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/sim/mission.hpp"
+
+namespace openmoo2::campaign {
+
+// How hard the player wants it.
+enum class Level : std::uint8_t { easy, normal, hard };
+inline constexpr std::size_t kLevels = 3;
+[[nodiscard]] std::string_view to_string(Level level) noexcept;
+[[nodiscard]] std::optional<Level> parse_level(std::string_view name) noexcept;
+
+// A number, or one per level.
+struct Number {
+    std::array<std::int64_t, kLevels> values{};
+    [[nodiscard]] std::int64_t at(Level level) const noexcept { return values[static_cast<std::size_t>(level)]; }
+};
+[[nodiscard]] constexpr Number same_number(std::int64_t value) noexcept {
+    return {{value, value, value}};
+}
+
+// A condition with the author's ids; the kinds are the simulation's.
+struct Condition {
+    sim::ConditionKind kind = sim::ConditionKind::all;
+    std::string who{}, whom{}, place{};
+    std::string ref{};  // the variable, the goal or the ship group
+    int number = -1;
+    int hull = -1;
+    Number amount = same_number(1);
+    sim::GoalState state = sim::GoalState::reached;
+    sim::TreatyKind treaty = sim::TreatyKind::non_aggression;
+    std::vector<Condition> parts{};
+    std::uint32_t line = 0;
+};
+
+}  // namespace openmoo2::campaign

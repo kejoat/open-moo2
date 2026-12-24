@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The tutorial that comes with the program, played by its own guide with the player's data (#532): from the screens of
+// a new game to both endings, what reacts meanwhile, and that nothing is ever written. Needs MOO2_LBX_DIR.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/campaign_guide.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kMostTicks = 60'000;
+
+// The program around the tutorial as run() makes it, without a window.
+struct Play {
+    app::Options options;
+    app::Session session;
+    ui::ScreenStack stack;
+    ui::Surface surface;
+    std::unique_ptr<app::CampaignGuide> guide;
+    int ticks = 0;
+
+    Play(const std::string& dir, const fs::path& root, int choice, int every) {
+        options.headless = true;
+        options.data_dir = dir;
+        options.campaign = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        session.save_dir = root / "saves";
+        session.turn_save_dir = session.save_dir;
+        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        session.language_chosen = true;
+        session.main_menu = [this]() -> ui::Transition {
+            auto menu = app::open_main_menu(options, session);
+            REQUIRE(menu.has_value());
+            return ui::Transition::restart(std::move(*menu));
+        };
+        app::install_campaigns(options, session);
+        stack.set_fade_speed(0);
+        guide = std::make_unique<app::CampaignGuide>(
+            session, stack, [this](const ui::InputEvent& e) { stack.handle(e); }, every, choice);
+        auto start = app::start_campaign_folder(options, session);
+        INFO((start ? std::string{} : start.error()));
+        REQUIRE(start.has_value());
+        auto menu = app::open_main_menu(options, session);
+        REQUIRE(menu.has_value());
+        stack.push(std::move(*menu));
+        stack.request(std::move(*start));
+    }
+    void step() {
+        stack.tick();
+        guide->tick();
+        if (++ticks % 4 == 0) {
+            stack.draw(surface);
+            guide->draw(surface);
+        }
+    }
+    [[nodiscard]] bool over() {
+        return stack.top()->name() == "main-menu" && !session.campaign && !session.campaign_start;
+    }
+};
+
+ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = at;
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("tutorial: the guide plays it to both endings and leaves no trace (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const int choice : {0, 1}) {
+        INFO("way " << choice);
+        const fs::path root = test::unique_root("tutorial-play");
+        fs::create_directories(root / "saves");
+        std::vector<std::vector<std::uint8_t>> ends;
+        for (int again = 0; again < 2; ++again) {
+            Play play(dir, root, choice, 40);
+            play.session.language = choice == 0 ? Language::english : Language::german;  // each once
+            std::string crowded;
+            std::shared_ptr<const save::SaveFile> last;
+            std::uint32_t turns = 0;
+            bool won = false;
+            while (!play.over() && play.ticks < kMostTicks) {
+                play.step();
+                if (play.guide->layer().crowded()) {
+                    crowded +=
+                        std::to_string(play.guide->step() + 1) + " " + std::string{play.stack.top()->name()} + "; ";
+                }
+                if (!play.guide->running() && play.stack.top()->name() == "titled-box") {
+                    ui::InputEvent enter;  // the last box is the player's
+                    enter.type = ui::InputEvent::Type::key_down;
+                    enter.key = ui::Key::enter;
+                    play.stack.handle(enter);
+                }
+                if (play.session.campaign && play.session.in_game) {
+                    last = play.session.save;
+                    turns = last->header.stardate_x10 - 35000U;
+                    won = won || play.session.campaign->state.result == "won";
+                }
+            }
+            INFO("stopped at '" << play.stack.top()->name() << "', step " << play.guide->step() + 1 << ", turn "
+                                << turns);
+            REQUIRE(play.over());
+            CHECK(crowded.empty());  // the words are short enough: the box covers nothing it speaks of
+            CHECK(won);
+            CHECK(turns == 8);
+            REQUIRE(last);
+            // Invaded, the planet is the player's; bombed, nobody lives there any more.
+            const auto state = save::to_turn_state(*last, "end");
+            REQUIRE(state.has_value());
+            constexpr int kTarget = 10;
+            CHECK(sim::owns_star(*state, 0, kTarget) == (choice == 0));
+            CHECK_FALSE(sim::owns_star(*state, 1, kTarget));
+            auto bytes = save::serialize_save(*last, "end");
+            REQUIRE(bytes.has_value());
+            ends.emplace_back(bytes->begin(), bytes->end());
+        }
+        CHECK(ends[0] == ends[1]);
+        CHECK(fs::is_empty(root / "saves"));
+    }
+}
+
+TEST_CASE("tutorial: a ship that has flown all its way does not hold up the battle (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("tutorial-stranded");
+    Play play(dir, root, 0, 40);
+    constexpr std::size_t kBattle = 24;                    // the first step of the battle
+    constexpr std::array<std::uint16_t, 2> kGuards{6, 7};  // their places among the ships of the map
+    bool stranded = false;
+    while (!play.over() && play.ticks < kMostTicks) {
+        play.step();
+        const auto* battle = dynamic_cast<const ui::TacticalScreen*>(play.stack.top());
+        if (!stranded && battle != nullptr && battle->run() != nullptr && battle->waiting() &&
+            play.guide->step() + 1 >= kBattle) {
+            const auto& grid = battle->run()->state.grid;
+            stranded = std::ranges::none_of(grid, [](auto cell) { return cell == sim::kGridLegal; });
+            // Past the guide: the ship flies to and fro until nothing of its way is left.
+            ui::GuideAnswer to;
+            battle->guide_place({.part = ui::GuidePart::near_ship, .ships = kGuards}, to);
+            if (!stranded && to.mark) {
+                for (const auto type : {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down,
+                                        ui::InputEvent::Type::mouse_up}) {
+                    play.stack.handle(mouse(type, to.click));
+                }
+            }
+        }
+        if (!play.guide->running() && play.stack.top()->name() == "titled-box") {
+            ui::InputEvent enter;
+            enter.type = ui::InputEvent::Type::key_down;
+            enter.key = ui::Key::enter;
+            play.stack.handle(enter);
+        }
+    }
+    INFO("stopped at '" << play.stack.top()->name() << "', step " << play.guide->step() + 1);
+    CHECK(stranded);
+    CHECK(play.over());
+}
+
+TEST_CASE("tutorial: a click on a star that opens the colony does not hold it up (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("tutorial-colony-click");
+    Play play(dir, root, 0, 40);
+    play.session.options.auto_select_colony = true;  // a setting of the player
+    constexpr std::size_t kLook = 6;                 // the step that shows the home star
+    bool colony = false;
+    while (play.guide->step() <= kLook && play.ticks < 4000) {
+        play.step();
+        colony = colony || (play.guide->step() == kLook && play.stack.top()->name() == "colony");
+    }
+    INFO("stopped at '" << play.stack.top()->name() << "', step " << play.guide->step() + 1);
+    CHECK(colony);
+    CHECK(play.guide->step() == kLook + 1);
+}
+
+TEST_CASE("tutorial: the map first shows the home star, and any input ends that (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    constexpr std::size_t kLook = 6;  // the step that shows the home star
+    constexpr std::uint16_t kHome = 4;
+    // 0: nobody touches it, 1: a click where SKIP STEP will be, 2: a key, 3: the right button, 4: calm pictures
+    std::vector<std::vector<std::uint8_t>> ends;
+    for (int way = 0; way < 5; ++way) {
+        INFO("way " << way);
+        AccessSettings look;
+        look.calm = way == 4;
+        const fs::path root = test::unique_root("tutorial-look");
+        Play play(dir, root, 0, 40);
+        ui::set_access_look(look);
+        const auto map = [&] { return dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.top()); };
+        int seen = 0;
+        while (!(play.guide->step() == kLook && play.guide->layer().shown()) && play.ticks < 4000) {
+            play.step();
+            if (map() == nullptr || !map()->visiting()) {
+                continue;
+            }
+            ++seen;
+            CHECK_FALSE(play.guide->layer().shown());
+            if (seen != 50 || way == 0) {
+                continue;
+            }
+            const render::Point star =
+                map()->viewport().to_screen(map()->view().stars[kHome].x, map()->view().stars[kHome].y);
+            if (way == 2) {
+                ui::InputEvent key;
+                key.type = ui::InputEvent::Type::key_down;
+                key.key = ui::Key::character;
+                key.character = 't';  // would end the turn
+                CHECK(play.guide->key(key));
+            } else {
+                for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                    ui::InputEvent e = mouse(type, star);
+                    e.button = way == 3 ? ui::MouseButton::right : ui::MouseButton::left;
+                    if (!play.guide->mouse(e)) {
+                        play.stack.handle(e);
+                    }
+                }
+            }
+            REQUIRE(map() != nullptr);  // the click opened nothing
+            CHECK_FALSE(map()->visiting());
+        }
+        REQUIRE(play.guide->step() == kLook);
+        REQUIRE(map() != nullptr);
+        CHECK((way == 4 ? seen == 0 : way == 0 ? (seen > 150 && seen < 240) : seen == 50));
+        CHECK(play.session.map_camera == ui::MapCamera{});
+        CHECK(play.session.save->header.stardate_x10 == 35000);
+        auto bytes = save::serialize_save(*play.session.save, "look");
+        REQUIRE(bytes.has_value());
+        ends.emplace_back(bytes->begin(), bytes->end());
+        // SKIP STEP goes on from here, and the look does not come again.
+        for (int i = 0; i < 1500 && play.guide->step() == kLook; ++i) {
+            play.step();
+            CHECK((map() == nullptr || !map()->visiting()));
+        }
+        CHECK(play.guide->step() == kLook + 1);
+        ui::set_access_look({});
+    }
+    for (const auto& end : ends) {
+        CHECK(end == ends.front());
+    }
+}
+
+TEST_CASE("tutorial: only the marked place reacts, the game menu always does (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("tutorial-lock");
+    Play play(dir, root, 0, 0);
+    const auto click = [&](render::Point at) {  // as the program hands it on
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e = mouse(type, at);
+            if (!play.guide->mouse(e)) {
+                play.stack.handle(e);
+            }
+        }
+        for (int i = 0; i < 8; ++i) {
+            play.step();
+        }
+    };
+    for (int i = 0; i < 8; ++i) {
+        play.step();
+    }
+    REQUIRE(play.stack.top()->name() == "new-game-options");
+    REQUIRE(play.guide->layer().layout());
+    click({168, 156});  // the picture of the difficulty: nothing opens and nothing changes
+    CHECK(play.stack.top()->name() == "new-game-options");
+    click({480, 403});  // ACCEPT waits until both pages were read
+    CHECK(play.stack.top()->name() == "new-game-options");
+    const auto button = [&](std::size_t n) {
+        const render::Rect r = play.guide->layer().layout()->buttons.at(n);
+        return render::Point{r.x + r.w / 2, r.y + r.h / 2};
+    };
+    click(button(0));  // NEXT
+    click({480, 403});
+    CHECK(play.stack.top()->name() == "rules");
+    // Every step until the map is done by SKIP STEP.
+    for (int i = 0; i < 4000 && !(play.stack.top()->name() == "galaxy-map" && play.guide->layer().shown()); ++i) {
+        if (i % 30 == 0 && play.guide->layer().layout()) {
+            click(button(0));
+        }
+        play.step();
+    }
+    REQUIRE(play.stack.top()->name() == "galaxy-map");
+    const auto revision = play.session.revision;
+    click({576, 454});  // TURN
+    click({48, 453});   // COLONIES
+    CHECK(play.stack.top()->name() == "galaxy-map");
+    CHECK(play.session.revision == revision);
+    CHECK(play.session.save->header.stardate_x10 == 35000);
+    ui::InputEvent key;
+    key.type = ui::InputEvent::Type::key_down;
+    key.key = ui::Key::character;
+    key.character = 'p';
+    CHECK(play.guide->key(key));
+    key.key = ui::Key::function;
+    key.number = 10;
+    CHECK_FALSE(play.guide->key(key));
+    // GAME always reaches the map (the menu behind it is the program's).
+    ui::InputEvent game = mouse(ui::InputEvent::Type::mouse_down, {278, 13});
+    CHECK_FALSE(play.guide->mouse(game));
+    ui::InputEvent turn = mouse(ui::InputEvent::Type::mouse_down, {576, 454});
+    CHECK(play.guide->mouse(turn));
+}

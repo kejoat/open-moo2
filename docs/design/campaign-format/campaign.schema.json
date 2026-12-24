@@ -21,7 +21,11 @@
       "properties": {
         "race": { "oneOf": [{ "$ref": "#/$defs/race" }, { "const": "ask" }] },
         "banner": { "$ref": "#/$defs/banner" },
-        "ruler": { "type": "string", "pattern": "^(ask|[a-z0-9_]+(\\.[a-z0-9_]+)+)$" }
+        "ruler": { "type": "string", "pattern": "^(ask|[a-z0-9_]+(\\.[a-z0-9_]+)+)$" },
+        "screens": {
+          "enum": ["none", "new_game"],
+          "description": "new_game: the first map begins with the screens of a new game, set as this file says."
+        }
       }
     },
     "difficulty": {
@@ -216,6 +220,70 @@
         "percent": { "type": "integer", "minimum": 1, "maximum": 100 }
       }
     },
+    "screen": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "guideButton": {
+      "enum": [
+        "research", "colonies", "planets", "races", "turn", "back", "accept", "change", "send_colony", "audience",
+        "declare_war", "leave", "yes", "done", "wait", "auto", "invade", "bombard"
+      ]
+    },
+    "guideJob": { "enum": ["farmer", "worker", "scientist"] },
+    "guideStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pages", "way"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": { "text": { "$ref": "#/$defs/textKey" } }
+          }
+        },
+        "way": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on"],
+            "properties": {
+              "on": { "$ref": "#/$defs/screen" },
+              "text": { "$ref": "#/$defs/textKey" },
+              "mark": {
+                "enum": [
+                  "none", "button", "star", "fleet", "ships", "line", "planet", "empire", "colonist", "job", "ship",
+                  "near_ship", "current", "radar", "anywhere"
+                ]
+              },
+              "button": {
+                "oneOf": [
+                  { "$ref": "#/$defs/guideButton" },
+                  { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/guideButton" } }
+                ]
+              },
+              "place": { "$ref": "#/$defs/id" },
+              "group": { "$ref": "#/$defs/id" },
+              "who": { "$ref": "#/$defs/id" },
+              "number": { "type": "integer", "minimum": -200, "maximum": 300 },
+              "orbit": { "type": "integer", "minimum": 0, "maximum": 4 },
+              "job": { "$ref": "#/$defs/guideJob" }
+            }
+          }
+        },
+        "look_at": { "$ref": "#/$defs/id" },
+        "until": {
+          "description": "An end of the guide's own (read, screen, left, chosen, sent, researching, building_first, works, war_declared, beaten, moved) or a condition. `left` may name with `instead` the window a setting opens in the place of `screen`.",
+          "type": "object"
+        }
+      }
+    },
     "effects": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/effect" } },
     "effect": {
       "type": "object",
@@ -225,7 +293,7 @@
         "do": {
           "enum": [
             "message", "scene", "show_goal", "end_goal", "set_flag", "add", "give_money", "give_technology",
-            "give_leader", "give_building", "create_ships", "remove_group", "create_colony", "hand_over_star",
+            "give_leader", "give_building", "create_ships", "remove_group", "remove_ships", "create_colony", "hand_over_star",
             "reveal_star", "set_treaty", "lock_treaty", "declare_war", "change_relation", "order", "spawn_monster",
             "game_event", "allow", "forbid", "end_map"
           ]
@@ -575,6 +643,15 @@
         "goals": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/$defs/goal" } },
         "failures": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/failure" } },
         "triggers": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/trigger" } },
+        "guide": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["steps"],
+          "properties": {
+            "only_marked": { "type": "boolean", "default": true },
+            "steps": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/guideStep" } }
+          }
+        },
         "usual_victory": { "enum": ["off", "wins_map"] },
         "medals": {
           "type": "object",

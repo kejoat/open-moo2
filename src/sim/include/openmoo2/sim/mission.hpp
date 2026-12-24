@@ -91,6 +91,7 @@ enum class CampaignOrderKind : std::uint8_t {
     declare_war,      // `who` declares war on `whom`; the same
     lock_treaty,      // nobody ends the treaty or war between `who` and `whom` for `amount` turns
     change_relation,  // what `who` and `whom` think of each other: + `amount`
+    remove_ships,     // every ship of `who` that belongs to no group leaves the game (the normal start ships)
 };
 
 struct CampaignOrder {
