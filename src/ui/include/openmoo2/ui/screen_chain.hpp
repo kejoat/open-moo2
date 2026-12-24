@@ -40,9 +40,7 @@ public:
     [[nodiscard]] FrameRows frame_rows() const noexcept override {
         return current_ ? current_->frame_rows() : FrameRows{};
     }
-    [[nodiscard]] const render::Framebuffer8* side_picture() const override {
-        return current_ ? current_->side_picture() : nullptr;
-    }
+    [[nodiscard]] bool framed() const noexcept override { return current_ && current_->framed(); }
     [[nodiscard]] std::optional<FilmFrame> film() const override { return current_ ? current_->film() : std::nullopt; }
     [[nodiscard]] bool fills_height() const noexcept override { return current_ && current_->fills_height(); }
 

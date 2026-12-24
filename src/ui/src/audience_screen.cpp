@@ -1855,11 +1855,6 @@ void AudienceScreen::track_message() {
     }
 }
 
-const render::Framebuffer8* AudienceScreen::side_picture() const {
-    draw_audience_room(side_, *art_, state_);
-    return &side_;
-}
-
 void AudienceScreen::draw(Surface& surface) {
     track_message();
     draw_audience(surface, *art_, view_, state_);

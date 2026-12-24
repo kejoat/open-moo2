@@ -34,7 +34,7 @@ bool fills_canvas(const Screen& s) {
 
 // A painting that is shown at a scale of its own (the main menu has one too, but fades as in the original).
 bool painted_scene(const Screen& s) {
-    return s.fills_height() && s.side_picture() != nullptr;
+    return s.fills_height() && s.framed();
 }
 
 }  // namespace
@@ -64,8 +64,8 @@ bool ScreenStack::fills_height() const noexcept {
     return !screens_.empty() && screens_[visible_base()]->fills_height();
 }
 
-const render::Framebuffer8* ScreenStack::side_picture() const {
-    return screens_.empty() ? nullptr : screens_[visible_base()]->side_picture();
+bool ScreenStack::framed() const noexcept {
+    return !screens_.empty() && screens_[visible_base()]->framed();
 }
 
 std::optional<FilmFrame> ScreenStack::film() const {

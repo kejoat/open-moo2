@@ -37,7 +37,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
-    [[nodiscard]] const render::Framebuffer8* side_picture() const override;
+    [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
 
 private:
@@ -51,7 +51,6 @@ private:
     HumanAnswer answered_;
     std::shared_ptr<void> held_{};
     render::Point pointer_{};
-    mutable render::Framebuffer8 side_{kScreenSize};
     std::int32_t ticks_ = 0;
     bool told_ = false;
     bool picker_ = false;

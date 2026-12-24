@@ -846,12 +846,6 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     return go ? advance() : Transition::stay();
 }
 
-// The chamber alone, for the sides of a wide canvas.
-const render::Framebuffer8* CouncilScreen::side_picture() const {
-    draw_chamber(side_, *art_, state_);
-    return &side_;
-}
-
 // Chooses the picture for the window and makes its painter; without one the original's hall is drawn.
 void CouncilScreen::open_own_hall(const SceneFrame& frame) {
     hall_painter_.reset();

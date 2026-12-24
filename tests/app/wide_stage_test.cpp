@@ -3,8 +3,13 @@
 // Which runs use the width of the window and what the window's picture is made of (docs/design/widescreen.md).
 #include "../../src/app/src/wide_stage.hpp"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
+#include <filesystem>
 #include <memory>
+#include <numeric>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -269,65 +274,84 @@ TEST_CASE("backdrop: darkest beside the screen", "[ui][wide]") {
     CHECK(ui::backdrop_brightness(500) < 100);
 }
 
-TEST_CASE("widescreen: a painting is surrounded by its mirror image, which gets dark", "[app][wide]") {
-    ui::Surface surface;
-    formats::Vga6Palette grey{};
-    for (std::size_t i = 0; i < 64; ++i) {
-        grey[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i)};
+TEST_CASE("widescreen: the rail of a painted scene has its ornament once and no step (#618)", "[ui][wide]") {
+    std::array<int, 480> shown{};
+    std::int32_t before = ui::rail_row(0, 480);
+    for (std::int32_t y = 0; y < 480; ++y) {
+        const std::int32_t row = ui::rail_row(y, 480);
+        REQUIRE(row >= 66);  // never a corner of the map's frame
+        REQUIRE(row <= 405);
+        REQUIRE(std::abs(row - before) <= 1);
+        before = row;
+        ++shown[static_cast<std::size_t>(row)];
     }
-    surface.set_palette(grey);
-    render::Framebuffer8 painting({640, 480}, 63);
-    painting.fill_rect({10, 0, 1, 480}, 0);  // a dark line in column 10, and one ten columns from the right edge
-    painting.fill_rect({629, 0, 1, 480}, 0);
-    app::WideStage stage;
-    const render::Rgba32Image& p = stage.compose(surface, {1280, 480}, nullptr, 10, std::nullopt, &painting);
-    const auto red = [&p](std::int32_t x) { return int{p.bytes[static_cast<std::size_t>(x) * 4]}; };
-    CHECK(red(400) == 0);    // the surface itself, not the painting
-    CHECK(red(319) == 255);  // full light beside the painting
-    CHECK(red(960) == 255);
-    CHECK(red(309) == 0);  // the mirrored lines
-    CHECK(red(970) == 0);
-    CHECK(red(200) == red(1079));
-    CHECK(red(200) < red(300));
-    CHECK(red(200) > 0);
-    CHECK(red(79) == 0);  // dark after 240 pixels
-    CHECK(app::mirror_brightness(1) == 100);
-    CHECK(app::mirror_brightness(241) == 0);
-    CHECK(app::mirror_brightness(5000) == 0);
+    CHECK(ui::rail_row(240, 480) == 210);
+    CHECK(std::all_of(shown.begin() + 118, shown.begin() + 303, [](int n) { return n == 1; }));
 }
 
-TEST_CASE("widescreen: a painting is never repeated above or below (#617)", "[app][wide][tall]") {
-    ui::Surface surface;
-    formats::Vga6Palette grey{};
-    for (std::size_t i = 0; i < 64; ++i) {
-        grey[i] = {static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(i)};
+TEST_CASE("widescreen: a painted scene stands in a frame before the star field (#618)", "[app][wide][tall]") {
+    // The map's frame with a rail whose columns have the colours 20 .. 41.
+    const std::filesystem::path dir = test::make_galaxy_data("openmoo2-wide-stage-rails");
+    test::RleFrame rail(0);
+    test::Bytes columns(22);
+    std::iota(columns.begin(), columns.end(), std::uint8_t{20});
+    for (int row = 0; row < 480; ++row) {
+        rail.run(0, columns);
+        if (row < 479) {
+            rail.down(1);
+        }
     }
-    surface.set_palette(grey);
-    const render::Framebuffer8 painting({640, 480}, 63);
-    content::DataFiles files(test::make_galaxy_data("openmoo2-wide-stage-rows"));
+    test::write_galaxy_file(dir / "BUFFER0.LBX", test::make_lbx({test::make_picture(640, 480, {rail.done()})}));
+    content::DataFiles files(dir);
     ui::Assets assets(files);
     ui::Backdrop backdrop;
     backdrop.load(assets);
-    // Only a window higher than 4:3 (or --canvas-height) has more than 480 rows: the star field, darker at the
-    // painting.
+    ui::Surface surface;
+    formats::Vga6Palette white{};
+    white.fill({63, 63, 63});
+    surface.set_palette(white);
     app::WideStage stage;
-    const render::Rgba32Image& p = stage.compose(surface, {960, 600}, &backdrop, 10, std::nullopt, &painting);
-    const auto red = [&p](std::int32_t x, std::int32_t y) {
+    const auto red = [](const render::Rgba32Image& p, std::int32_t x, std::int32_t y) {
         return int{p.bytes[static_cast<std::size_t>(y) * p.pitch() + static_cast<std::size_t>(x) * 4]};
     };
-    CHECK(red(159, 60) == 255);  // the mirror image begins and ends with the painting's rows
-    CHECK(red(159, 539) == 255);
-    CHECK(red(160, 60) == 0);  // the surface is dark
+    const auto light = [](int colour) { return colour * 255 / 63; };
+    {
+        const render::Rgba32Image& p = stage.compose(surface, {854, 480}, &backdrop, 10, std::nullopt, true);
+        for (const std::int32_t y : {0, 77, 240, 479}) {
+            CAPTURE(y);
+            CHECK(red(p, 107, y) == 255);  // the scene
+            CHECK(red(p, 746, y) == 255);
+            for (std::int32_t k = 0; k < ui::kRailWidth; ++k) {  // both rails in full light, mirrored
+                CAPTURE(k);
+                CHECK(std::abs(red(p, 106 - k, y) - light(41 - k)) <= 1);
+                CHECK(red(p, 747 + k, y) == red(p, 106 - k, y));
+            }
+            CHECK(red(p, 84, y) == 0);
+            CHECK(red(p, 769, y) == 0);
+        }
+        CHECK(red(p, 30, 30) > 0);  // a star of the field
+        CHECK(red(p, 30, 30) < 40);
+    }
+    // The frame fades with the scene.
+    CHECK(std::abs(red(stage.compose(surface, {854, 480}, &backdrop, 5, std::nullopt, true), 106, 9) - light(41) / 2) <=
+          1);
+    CHECK(red(stage.compose(surface, {854, 480}, &backdrop, 0, std::nullopt, true), 106, 9) == 0);
+    // Every other screen stands before the star field alone, at 4:3 nothing is around the scene, and without the
+    // game's pictures it is black.
+    CHECK(red(stage.compose(surface, {854, 480}, &backdrop, 10, std::nullopt), 106, 9) == 0);
+    CHECK(stage.compose(surface, {640, 480}, &backdrop, 10, std::nullopt, true).size == render::Size{640, 480});
+    CHECK(red(stage.compose(surface, {854, 480}, nullptr, 10, std::nullopt, true), 106, 9) == 0);
+    // Less room than a rail: its inner columns.
+    CHECK(std::abs(red(stage.compose(surface, {660, 480}, &backdrop, 10, std::nullopt, true), 0, 9) - light(32)) <= 1);
+    // A window higher than 4:3 (#617): nothing of the scene or its frame above and below.
+    const render::Rgba32Image& tall = stage.compose(surface, {960, 600}, &backdrop, 10, std::nullopt, true);
+    CHECK(red(tall, 159, 60) > 0);
+    CHECK(red(tall, 159, 539) > 0);
     for (const std::int32_t x : {159, 400, 800}) {
         CAPTURE(x);
-        CHECK(red(x, 59) < 40);
-        CHECK(red(x, 540) < 40);
+        CHECK(red(tall, x, 59) < 40);
+        CHECK(red(tall, x, 540) < 40);
     }
-    // Without a star field: black.
-    app::WideStage plain;
-    const render::Rgba32Image& q = plain.compose(surface, {960, 600}, nullptr, 10, std::nullopt, &painting);
-    CHECK(int{q.bytes[static_cast<std::size_t>(59) * q.pitch() + 159 * 4]} == 0);
-    CHECK(int{q.bytes[static_cast<std::size_t>(60) * q.pitch() + 159 * 4]} == 255);
 }
 
 namespace {
@@ -359,7 +383,7 @@ TEST_CASE("widescreen: the painted scenes fill the height of every window (#617)
         ui::ScreenStack stack;
         stack.push(std::move(scene));
         REQUIRE(stack.fills_height());
-        REQUIRE(stack.side_picture() != nullptr);
+        REQUIRE(stack.framed());
         for (const render::Size window :
              {render::Size{854, 480}, render::Size{1280, 720}, render::Size{1366, 768}, render::Size{1920, 1080},
               render::Size{1920, 1200}, render::Size{1680, 1050}, render::Size{2560, 1440}, render::Size{3440, 1440},
@@ -397,7 +421,7 @@ TEST_CASE("widescreen: the painted scenes fill the height of every window (#617)
     ui::ScreenStack chain;
     chain.push(std::make_unique<ui::ScreenChain>(std::move(stages)));
     CHECK(chain.fills_height());
-    CHECK(chain.side_picture() != nullptr);
+    CHECK(chain.framed());
 }
 
 TEST_CASE("widescreen: where the scale changes, the way in and out of a scene is black (#617)", "[app][wide][tall]") {

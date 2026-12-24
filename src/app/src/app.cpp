@@ -5027,7 +5027,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
-                                  wide_run() ? stack.side_picture() : nullptr);
+                                  stack.framed());
     };
     // The window's picture of a scene in true colours.
     const auto compose_scene = [&](bool with_pointer) {

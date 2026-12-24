@@ -67,7 +67,7 @@ public:
     // between two looks is lost, a seen one counts when the button is let go. Off (Remake): every press counts at once.
     void set_original_clicks(bool on) noexcept { original_clicks_ = on; }
     void draw(Surface& surface) override;
-    [[nodiscard]] const render::Framebuffer8* side_picture() const override { return &side_; }
+    [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
 
     [[nodiscard]] const NewsState& state() const noexcept { return state_; }
@@ -85,14 +85,8 @@ private:
     Press press_ = Press::none;
     NewsState state_{};
     render::Framebuffer8 picture_{kScreenSize};
-    render::Framebuffer8 side_{kScreenSize};  // the picture whose mirror image stands beside the studio
     std::int32_t clock_ = 0;
 };
-
-// The studio as its mirror image on a wide canvas needs it (issue #164): the picture's right edge cuts off a screen on
-// the wall, and a plain mirror image would make one screen of double width with two halves of a picture from it. Here
-// only the screen's last columns are left beside the edge, then comes the bare wall between the two screens.
-void prepare_news_side(render::Framebuffer8& studio);
 
 // The page over the studio's picture (the surface holds it already): the monitor picture and the text.
 void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page);
