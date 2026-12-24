@@ -1,0 +1,18 @@
+--- a/src/lstring.c
++++ b/src/lstring.c
+@@ -219,6 +219,7 @@
+   stringtable *tb = &g->strt;
+   unsigned int h = luaS_hash(str, l, g->seed);
+   TString **list = &tb->hash[lmod(h, tb->size)];
++  size_t walked = 0;  /* OpenMOO2: texts made to have the same hash are charged */
+   lua_assert(str != NULL);  /* otherwise 'memcmp'/'memcpy' are undefined */
+   for (ts = *list; ts != NULL; ts = ts->u.hnext) {
+     if (l == cast_uint(ts->shrlen) &&
+@@ -228,6 +229,7 @@
+         changewhite(ts);  /* resurrect it */
+       return ts;
+     }
++    if (++walked % 64 == 0) openmoo2_lua_compare_bytes(1024);
+   }
+   /* else must create a new string */
+   if (tb->nuse >= tb->size) {  /* need to grow string table? */
