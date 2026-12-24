@@ -161,7 +161,6 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 | Issue | Setting | Where |
 |---|---|---|
 | #698 | area each empire controls | Interface, Galaxy map, after the range of the ships |
-| #705 | random number of opponents | no setting: a choice of the new game's own screen |
 | #454 | size of the picture | Graphics, Window, after the use of a wide window |
 
 ## Keys
@@ -225,8 +224,8 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
-|  | 2 | bug fixes: opens the list, 37 today | (opens a window) | R |
-|  | 3 | rule changes: opens the list, 32 today, with the galaxy window | (opens a window) | R |
+|  | 2 | bug fixes: opens the list, 72 today | (opens a window) | R |
+|  | 3 | rule changes: opens the list, 34 today, with the galaxy window | (opens a window) | R |
 | Battles | 4 | ships of both sides act by initiative | `ship_initiative` | O |
 |  | 5 | fast animations; like the lines above and below it, it can change a battle | `battle_fast` | B |
 |  | 6 | ships stop before a missile hits | `battle_missile_warning` | B |
@@ -351,7 +350,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `build_list` | the player's lists, changed with their own window |
 | `game_last_slot`, `last_rules_classic`, `tutorial_offered`, `tutorial_step` | the program's memory |
 
-The rule options themselves (37 fixes, 32 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (72 fixes, 34 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Open

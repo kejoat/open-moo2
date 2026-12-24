@@ -259,7 +259,8 @@
    "id": "wide-game",
    "why": "games for 13 empires: the same game in both records, 40 turns with saving and loading, a battle with empire 12, Classic refuses (#573)",
    "tests": [
-    "wide game: 13 empires play*"
+    "wide game: 13 empires play*",
+    "new game: a random number of empires is a game like any other*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

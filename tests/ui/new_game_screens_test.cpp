@@ -229,13 +229,18 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     screen.handle(click_down(size));  // a galaxy with room again: the wish comes back
     CHECK(screen.state().settings.players == 13);
     CHECK(screen.state().note.empty());
-    screen.handle(click_down(players));  // round at the end
+    screen.handle(click_down(players));  // after the last number the random one (#705), then round
+    CHECK(screen.state().settings.random_players);
+    screen.handle(click_down(players));
+    CHECK_FALSE(screen.state().settings.random_players);
     CHECK(screen.state().settings.players == 2);
     // The wheel goes both ways and stops at the ends.
     auto wheel = mouse(ui::InputEvent::Type::mouse_wheel, players, ui::MouseButton::middle);
     wheel.wheel = -1;
-    screen.handle(wheel);
-    CHECK(screen.state().settings.players == 2);
+    for (int i = 0; i < 3; ++i) {
+        screen.handle(wheel);
+        CHECK(screen.state().settings.random_players);
+    }
     wheel.wheel = 1;
     for (int i = 0; i < 20; ++i) {
         screen.handle(wheel);
@@ -257,6 +262,46 @@ TEST_CASE("options screen: the Remake offers as many empires as the galaxy holds
     const auto box = screen.handle(mouse(ui::InputEvent::Type::mouse_down, players, ui::MouseButton::right));
     REQUIRE(box.kind == ui::Transition::Kind::push);
     CHECK(box.next->name() == "help-box");
+}
+
+TEST_CASE("options screen: a random number of empires tells the limits, not the number (#705)", "[ui][newgame]") {
+    std::optional<sim::NewGameSettings> accepted;
+    ui::NewGameOptionsScreen screen(options_art(), [&](const sim::NewGameSettings& s) {
+        accepted = s;
+        return ui::Transition::stay();
+    });
+    const auto room = std::make_shared<sim::EmpireRoom>();
+    screen.offer_more_empires(room, sim::GalaxyOptions{}, Language::english);
+    const render::Point players{168, 300}, size{325, 155};
+    for (int i = 0; i < 9; ++i) {
+        CHECK_FALSE(screen.state().settings.random_players);
+        screen.handle(click_down(players));
+    }
+    CHECK(screen.state().settings.random_players);
+    CHECK(room->random);
+    CHECK(screen.state().note == "From 2 to 13 empires. The number stays secret.");
+    CHECK(screen.tooltip(players).starts_with("A random number: 2 to 13 empires, you included."));
+    for (int i = 0; i < 3; ++i) {
+        screen.handle(click_down(size));
+    }
+    CHECK(screen.state().note == "From 2 to 8 empires. The number stays secret.");  // the smallest galaxy
+    CHECK(ui::OptionTexts{}.value_text(screen.state().settings, sim::OptionKind::players).empty());
+    screen.handle(click_down({480, 403}));
+    REQUIRE(accepted);
+    CHECK(accepted->random_players);
+    CHECK(accepted->players == 8);  // the most it can be
+}
+
+// Classic is never given the room for empires (open_new_game_options): its number goes round as in the original.
+TEST_CASE("options screen: the original offers no random number of empires (#705)", "[ui][newgame][classic]") {
+    ui::NewGameOptionsScreen screen(options_art(), nullptr);
+    std::vector<int> seen;
+    for (int i = 0; i < 8; ++i) {
+        screen.handle(click_down({168, 300}));
+        CHECK_FALSE(screen.state().settings.random_players);
+        seen.push_back(screen.state().settings.players);
+    }
+    CHECK(seen == std::vector<int>{6, 7, 8, 2, 3, 4, 5, 6});
 }
 
 TEST_CASE("options screen: the last choice of stars counts for the room (#647)", "[ui][newgame]") {

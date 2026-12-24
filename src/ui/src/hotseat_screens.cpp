@@ -399,10 +399,11 @@ Expected<std::shared_ptr<const HotseatSetupArt>, std::string> load_hotseat_setup
 
 // See the header.
 HotseatSetupScreen::HotseatSetupScreen(std::shared_ptr<const HotseatSetupArt> art, int humans, int players,
-                                       Action action)
+                                       Action action, bool random)
     : art_(std::move(art)),
       humans_(humans),
       players_(players),
+      random_(random),
       action_(std::move(action)),
       sides_(pipe_frame_sides(art_->base.console)) {}
 
@@ -450,13 +451,14 @@ void HotseatSetupScreen::draw(Surface& surface) {
     style.font = 1;
     style.outline_style = 1;
     style.outline_colour = 0;
-    for (int p = 0; p < players_; ++p) {
+    const int lines = random_ ? humans_ + 1 : players_;
+    for (int p = 0; p < lines; ++p) {
         style.colours.fill(p < humans_ ? kNumberHuman : kNumberComputer);
         style.colours[0] = kNumberShade;
-        const int rows = players_ > kNumberRows ? kNumberRowsOfTwo : kNumberRows;
+        const int rows = lines > kNumberRows ? kNumberRowsOfTwo : kNumberRows;
         render::draw_text(surface.pixels(), *art_->base.fonts, style,
                           {kNumberX + kNumberColumn * (p / rows), kNumberY + kNumberPitch * (p % rows)},
-                          std::to_string(p + 1), nullptr);
+                          random_ && p == humans_ ? std::string{"?"} : std::to_string(p + 1), nullptr);
     }
 }
 
