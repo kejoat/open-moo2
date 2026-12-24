@@ -862,7 +862,7 @@ void CouncilScreen::open_own_hall(const SceneFrame& frame) {
     }
     const OwnHalls::Hall& hall = own_halls_->halls[*chosen];
     const HallPlace place = place_hall(hall.size, frame.area);
-    std::vector<render::PictureWindow> windows = seen_windows(hall.windows, place, frame.area, view_.voters.size());
+    std::vector<render::PictureWindow> windows = seen_windows(hall.windows, place, frame.area);
     if (windows.size() < kFewestHallSeats) {
         OPENMOO2_LOG_INFO("ui", "council: picture {} shows {} of its {} windows in {}x{}, needs {}: the usual hall",
                           log::untrusted(hall.name), windows.size(), hall.windows.size(), frame.area.w, frame.area.h,

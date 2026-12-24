@@ -16,6 +16,8 @@ namespace {
 
 // The layers kept for the next pictures: the ten pictures of a speaking head at 4K need about 25 MB.
 constexpr std::size_t kMostLayerBytes = std::size_t{128} * 1024 * 1024;
+// So much of a window is seen at least, or nobody sits there.
+constexpr double kLeastSeen = 0.8;
 // How much larger than its window a head is made.
 constexpr double kHeadLarger = 1.03;
 // The mirror image at the sides of a picture that is too narrow is black from here on (pixels of the 640x480 screen).
@@ -245,30 +247,25 @@ HallPlace place_hall(render::Size picture, render::Size area) {
 }
 
 std::vector<render::PictureWindow> seen_windows(const std::vector<render::PictureWindow>& windows,
-                                                const HallPlace& place, render::Size area, std::size_t voters) {
+                                                const HallPlace& place, render::Size area) {
     // The part of a length from `middle - half` to `middle + half` that lies between 0 and `end`.
     const auto part = [](double middle, double half, double end) {
         return (std::min(middle + half, end) - std::max(middle - half, 0.0)) / (2 * half);
     };
-    std::vector<render::PictureWindow> whole;
-    std::vector<render::PictureWindow> most;
+    std::vector<render::PictureWindow> out;
     for (const render::PictureWindow& w : windows) {
         const double x = place.left + (w.x * place.scale);
         const double y = place.top + (w.y * place.scale);
         const double seen = std::min(part(x, w.w * place.scale / 2, area.w), part(y, w.h * place.scale / 2, area.h));
-        const render::PictureWindow there{.x = static_cast<std::int32_t>(std::lround(x)),
-                                          .y = static_cast<std::int32_t>(std::lround(y)),
-                                          .w = static_cast<std::int32_t>(std::lround(w.w * place.scale)),
-                                          .h = static_cast<std::int32_t>(std::lround(w.h * place.scale)),
-                                          .lean = w.lean};
-        if (seen >= 0.99) {
-            whole.push_back(there);
-        }
-        if (seen >= 0.8) {
-            most.push_back(there);
+        if (seen >= kLeastSeen) {
+            out.push_back({.x = static_cast<std::int32_t>(std::lround(x)),
+                           .y = static_cast<std::int32_t>(std::lround(y)),
+                           .w = static_cast<std::int32_t>(std::lround(w.w * place.scale)),
+                           .h = static_cast<std::int32_t>(std::lround(w.h * place.scale)),
+                           .lean = w.lean});
         }
     }
-    return whole.size() >= std::max(voters, kFewestHallSeats) ? whole : most;
+    return out;
 }
 
 HallPainter::HallPainter(std::shared_ptr<const formats::RgbImage> picture, std::vector<render::PictureWindow> seats,
