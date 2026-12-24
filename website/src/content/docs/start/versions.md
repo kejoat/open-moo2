@@ -19,10 +19,29 @@ you have.
 | GOG or Steam version, German | `digital-1.31-de` | the official German 1.31 |
 | Box CD 1.31 (copied to a folder or as a disc image) | `cd-1.31` | all text languages; the English texts on this CD are still those of 1.30 (see below) |
 | English 1.31 installation, also with the community 1.50 patch | `installed-1.31-en` | the 1.50 patch adds its own files and changes none of the original data files, so the import reads the original data |
-| Box CD 1.30 or 1.1, installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | imported with a warning: some data files differ from 1.31 |
+| Box CD 1.30 or 1.1, installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | older than 1.31: add the official 1.31 patch and it becomes 1.31 (see below); it also works without |
 
 Disc images can be given directly: ISO, BIN/CUE, IMG/CCD and MDF/MDS. A copy that matches none of these well enough is
 not imported unless you ask for it with `--allow-unknown`.
+
+## Older copies and the official 1.31 patch
+
+OpenMOO2 is made for version 1.31, the last official one. If your copy is older, give the import two things: your copy
+(the CD in the drive, a disc image or a folder) and the official 1.31 patch (its archive or the unpacked folder). The
+import puts the files of the patch in place of the older ones, and your game is version 1.31. You do not have to install
+anything, and your copy itself is never changed.
+
+- **The import screen asks for the patch by itself** when it finds an older copy (button "Patch 1.31..."). On the command
+  line, name both with `--source`, in any order.
+- **The patch comes in English and German.** The English one fits every older copy. The German one is for a copy with
+  German texts; the 1.30 box CD can take both. French, Italian and Spanish texts stay as they are on your copy, since
+  the official patch does not have them.
+- **Without the patch** your copy imports as it is. You can add the patch later: open "Other copy of the game..." in the
+  settings (F10). The CD is not needed again.
+- **Only the unchanged patch is used.** The import checks each of its files. If something is missing or different, or the
+  patch does not fit your copy, it says so and leaves the patch out.
+
+OpenMOO2 does not contain the patch, and this project does not offer it: its files belong to the publisher of the game.
 
 ## Facts about the GOG and Steam versions
 
@@ -40,7 +59,7 @@ Checked by comparing the files of both versions (2026-12-13):
 
 Without a folder given, the import looks for the GOG version (Windows: GOG's registry entry; Linux: the usual Heroic,
 Lutris and Wine places) and the Steam version (Steam's list of libraries on Windows and Linux). Any other copy (a
-folder, a disc image) is given with `--source`. Several sources can be given at once; the first is the main source.
+folder, a disc image) is given with `--source`. Several sources can be given at once; the first game among them is the main source.
 
 ## English 1.31 texts
 
