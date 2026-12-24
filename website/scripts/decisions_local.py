@@ -86,6 +86,14 @@ class Store:
             path.write_text(secrets.token_urlsafe(32), encoding="ascii")
         return path.read_text(encoding="ascii").strip()
 
+    def own(self) -> dict:
+        """Pictures of this computer only, own/pictures.json beside the answers: {"Q1": [{title, note, images}]}. They are never
+        part of the project, so the public page cannot show them."""
+        try:
+            return json.loads((self.folder / "own" / "pictures.json").read_text(encoding="utf-8"))
+        except OSError:
+            return {}
+
     def answer(self, qid: str, choice: str, note: str) -> str | None:
         """Keeps an answer; returns what is wrong with it, or None. No choice and no note takes the answer back."""
         question = next((q for q in self.data()["open"] if q["id"] == qid), None)
@@ -155,7 +163,7 @@ margin-top:.9rem;align-items:flex-end}textarea{flex:1;min-height:2.7rem;font:inh
 border:1px solid var(--l1);border-radius:8px;padding:.5rem .7rem;resize:vertical}textarea:focus{outline:none;
 border-color:var(--a1)}.send{font:inherit;color:var(--t);background:var(--s2);border:1px solid var(--l2);
 border-radius:8px;padding:.5rem 1rem;cursor:pointer}.send:hover{border-color:var(--a1);color:var(--a1)}
-.points{margin:1.2rem 0;padding:0;list-style:none;counter-reset:p}.points>li{counter-increment:p;border-top:1px solid var(--l2);
+.pics h4 .tag{margin-left:.6rem;font-size:.85rem;color:var(--ok)}.points{margin:1.2rem 0;padding:0;list-style:none;counter-reset:p}.points>li{counter-increment:p;border-top:1px solid var(--l2);
 padding:.9rem 0}.points>li>strong{font-size:1.05rem}.points>li>strong::before{content:'(' counter(p) ') '}.points dl{margin:.5rem 0 0}
 .points dl>div{display:grid;grid-template-columns:11rem 1fr;gap:.2rem 1rem;margin:.35rem 0}.points dt{color:var(--m)}.points dd{margin:0}
 @media(max-width:40rem){.points dl>div{grid-template-columns:1fr}}
@@ -239,10 +247,12 @@ def render(store: Store, secret: str, nonce: str) -> str:
     def pictures(q: dict) -> str:
         """The comparisons of a question, side by side."""
         out = ""
-        for g in q.get("pictures", []):
-            out += f'<section class="pics"><h4>{escape(g["title"])}</h4><p>{escape(g.get("note", ""))}</p><div>'
+        groups = [(g, "own") for g in store.own().get(q["id"], [])] + [(g, "pictures") for g in q.get("pictures", [])]
+        for g, where in groups:
+            only = '<span class="tag">only on this PC</span>' if where == "own" else ""
+            out += f'<section class="pics"><h4>{escape(g["title"])}{only}</h4><p>{escape(g.get("note", ""))}</p><div>'
             for i in g["images"]:
-                url = f'/pictures/{escape(i["file"])}'
+                url = f'/{where}/{escape(i["file"])}'
                 out += (f'<figure class="w{int(i["width"])}"><a href="{url}" '
                         f'data-view="{escape(q["id"] + ", " + g["title"] + ": " + i["label"])}"><img src="{url}" '
                         f'alt="{escape(i["alt"])}" width="{int(i["width"])}" height="{int(i["height"])}" loading="lazy">'
@@ -345,6 +355,12 @@ def make_server(store: Store, port: int) -> ThreadingHTTPServer:
             elif self.path.startswith("/pictures/") and self.path[10:] in store.pictures():
                 try:
                     self.reply(200, (PICTURES / self.path[10:]).read_bytes(), "image/webp")
+                except OSError:
+                    self.reply(404, '{"error": "The picture is missing."}')
+            elif self.path.startswith("/own/") and self.path[5:] in {i["file"] for gs in store.own().values() for g in gs for i in g["images"]} \
+                    and re.fullmatch(r"[a-z0-9-]+\.webp", self.path[5:]):
+                try:
+                    self.reply(200, (store.folder / "own" / self.path[5:]).read_bytes(), "image/webp")
                 except OSError:
                     self.reply(404, '{"error": "The picture is missing."}')
             else:

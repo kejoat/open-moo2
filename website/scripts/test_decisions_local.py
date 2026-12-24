@@ -103,6 +103,20 @@ class LocalPage(unittest.TestCase):
         self.assertIsNone(headers["Access-Control-Allow-Origin"])
         self.assertTrue(dl.running(self.port))
 
+    def test_own_pictures(self):
+        """Pictures of this computer only: shown for their question, and nothing else of the folder can be fetched."""
+        own = self.store.folder / "own"
+        own.mkdir(parents=True)
+        image = {"file": "own-1.webp", "label": "l", "alt": "a", "width": 4, "height": 3}
+        (own / "pictures.json").write_text(json.dumps({"Q1": [{"title": "Mine", "note": "", "images": [image]}]}), encoding="utf-8")
+        (own / "own-1.webp").write_bytes(b"x")
+        self.assertEqual(self.ask("GET", "/own/own-1.webp")[0], 200)
+        for other in ("pictures.json", "own-2.webp", "../secret.txt"):
+            self.assertEqual(self.ask("GET", "/own/" + other)[0], 404)
+        page = self.ask("GET", "/")[2]
+        self.assertIn('src="/own/own-1.webp"', page)
+        self.assertIn("only on this PC", page)
+
     def test_pictures(self):
         """Only the pictures of open questions are served, and the page shows them."""
         image = {"file": "x-1.webp", "label": "A <i>", "alt": "b", "width": 640, "height": 480}
