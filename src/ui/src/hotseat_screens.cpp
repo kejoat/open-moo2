@@ -41,6 +41,17 @@ constexpr std::uint8_t kSeatColours = 0x70;  // six palette entries per banner c
 constexpr std::uint8_t kSeatOpen = 4, kSeatDone = 2, kSeatHover = 3;
 constexpr int kPulseLimit = 2, kPulseTicks = 4;
 
+// The list of saves: offsets in its panel (docs/re/hotseat.md "The list of saves behind LOAD").
+constexpr std::int32_t kListPanelTop = 37, kListPanelRoom = 399;  // the panel is centred in these rows
+constexpr render::Rect kListRow{38, 64, 362, 22};                 // the first row's field; the texts stand 2 lower
+constexpr std::int32_t kListPitch = 27, kListTextDown = 2;
+constexpr std::int32_t kListNameX = 38 + 9, kListDateX = 38 + 243, kListIconX = 38 + 380;
+constexpr render::Point kListCancelAt{191, 344};
+constexpr std::uint8_t kListColours = 0x90, kListDark = 0x93, kListBright = 0x97, kListHover = 0x99;
+constexpr int kListPulseLow = -2, kListPulseHigh = 4;
+// The list puts sixteen greens of rising light over the palette from kListColours on: red and blue as they are, green.
+constexpr std::array<std::uint8_t, 16> kListGreen{8, 11, 14, 17, 20, 22, 25, 28, 31, 34, 36, 39, 42, 45, 48, 50};
+
 // Loads pictures of the archive and keeps the first error.
 class Loader {
 public:
@@ -213,6 +224,136 @@ void MultiplayerSetupScreen::draw(Surface& surface) {
     for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
         const bool enabled = multiplayer_button_enabled(mode_, static_cast<MultiplayerButton>(b));
         surface.draw(*art_->buttons[b][!enabled ? 2 : (pressed_ == b ? 1 : 0)], kSetupButtonAt[b]);
+    }
+}
+
+// ---- the saves of games for several (Classic) --------------------------------------------------------------------
+
+Expected<std::shared_ptr<const MultiplayerLoadArt>, std::string> load_multiplayer_load_art(Assets& assets) {
+    auto art = std::make_shared<MultiplayerLoadArt>();
+    Loader l(assets, "saves for several");
+    l.base(art->base);
+    art->panel = l.sprite(255);
+    art->cancel = l.sprite(257);
+    art->cancel_held = l.sprite(257, 1);
+    for (std::size_t k = 0; k < art->icons.size(); ++k) {
+        art->icons[k] = l.sprite(258 + k);
+    }
+    if (!l.error().empty()) {
+        return Unexpected<std::string>{l.error()};
+    }
+    return std::shared_ptr<const MultiplayerLoadArt>{std::move(art)};
+}
+
+// The console's palette with the greens of the list.
+formats::Vga6Palette multiplayer_load_palette(const MultiplayerArt& art) {
+    formats::Vga6Palette palette = art.palette;
+    for (std::size_t k = 0; k < kListGreen.size(); ++k) {
+        const auto tint = [&k](std::size_t a, std::size_t b, std::size_t c) {
+            return static_cast<std::uint8_t>(1 + (k >= a) + (k >= b) + (k >= c));
+        };
+        palette[kListColours + k] = {static_cast<std::uint8_t>(k < 2 ? 4 : 5), kListGreen[k], tint(1, 6, 11)};
+    }
+    return palette;
+}
+
+MultiplayerLoadScreen::MultiplayerLoadScreen(std::shared_ptr<const MultiplayerLoadArt> art, Rows rows, Choose choose,
+                                             Cancel cancel)
+    : art_(std::move(art)),
+      rows_(std::move(rows)),
+      choose_(std::move(choose)),
+      cancel_(std::move(cancel)),
+      sides_(pipe_frame_sides(art_->base.console)) {}
+
+// The panel's corner.
+render::Point MultiplayerLoadScreen::corner() const noexcept {
+    return {(640 - art_->panel->size.w) / 2, (kListPanelRoom - art_->panel->size.h) / 2 + kListPanelTop};
+}
+
+// The row under a point, dark ones too.
+std::optional<std::size_t> MultiplayerLoadScreen::row_at(render::Point p) const {
+    const render::Point at = corner();
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        const std::int32_t down = kListPitch * static_cast<std::int32_t>(r);
+        if (render::Rect{at.x + kListRow.x, at.y + kListRow.y + down, kListRow.w, kListRow.h}.contains(p)) {
+            return r;
+        }
+    }
+    return std::nullopt;
+}
+
+bool MultiplayerLoadScreen::on_cancel(render::Point p) const {
+    return hit(art_->cancel, {corner().x + kListCancelAt.x, corner().y + kListCancelAt.y}, p);
+}
+
+// A click on a row acts at once, the button when it is let go; Escape is the button.
+Transition MultiplayerLoadScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return e.key == Key::escape ? cancel_() : Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_move) {
+        const auto row = row_at(e.pos);
+        if (row && row != hover_) {
+            pulse_ = 0;
+            direction_ = 1;
+        }
+        hover_ = row;
+        return Transition::stay();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down) {
+        pressed_ = on_cancel(e.pos);
+        if (const auto row = row_at(e.pos)) {
+            OPENMOO2_LOG_DEBUG("ui", "saves for several: row {}, loadable {}", *row + 1, rows_[*row].loadable);
+            return choose_(*row);
+        }
+    } else if (e.type == InputEvent::Type::mouse_up && std::exchange(pressed_, false) && on_cancel(e.pos)) {
+        return cancel_();
+    }
+    return Transition::stay();
+}
+
+// The row under the pointer pulses.
+Transition MultiplayerLoadScreen::tick() {
+    if (!access_look().calm && hover_ && rows_[*hover_].loadable && ++ticks_ % kPulseTicks == 0) {
+        pulse_ += direction_;
+        if (pulse_ >= kListPulseHigh || pulse_ <= kListPulseLow) {
+            direction_ = -direction_;
+        }
+    }
+    return Transition::stay();
+}
+
+void MultiplayerLoadScreen::draw(Surface& surface) {
+    start_screen(surface, art_->base, sides_);
+    surface.set_palette(multiplayer_load_palette(art_->base));
+    const render::Point at = corner();
+    surface.draw(*art_->panel, at);
+    if (pressed_) {
+        surface.draw(*art_->cancel_held, {at.x + kListCancelAt.x, at.y + kListCancelAt.y});
+    }
+    const render::FontSet& fonts = *art_->base.fonts;
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        const MultiplayerSaveRow& row = rows_[r];
+        const bool hovered = row.loadable && hover_ == r;
+        const int light = !row.loadable ? kListDark : hovered ? kListHover : kListBright;
+        render::TextStyle style;
+        style.colours[0] = kListColours;
+        const std::int32_t y = at.y + kListRow.y + kListTextDown + kListPitch * static_cast<std::int32_t>(r);
+        const auto text = [&](std::uint8_t font, std::int32_t x, std::int32_t top, const std::string& t) {
+            // Only the name of the row under the pointer pulses.
+            const int shown = light + (hovered && font == 2 ? pulse_ : 0);
+            std::fill(style.colours.begin() + 1, style.colours.end(), static_cast<std::uint8_t>(shown));
+            style.font = font;
+            render::draw_text(surface.pixels(), fonts, style, {at.x + x, top}, t, nullptr);
+        };
+        text(2, kListNameX, y + (kListRow.h - fonts.faces[2].height) / 2, row.name);
+        text(1, kListDateX, y, row.stardate);
+        const std::int32_t second = y + fonts.faces[1].height + 2;
+        text(1, kListDateX, second, row.date);
+        surface.draw(*art_->icons[std::min<std::size_t>(row.icon, 2)], {at.x + kListIconX, second});
     }
 }
 

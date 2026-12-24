@@ -703,8 +703,10 @@ void planets_list_resize(PlanetsListState& state, std::int32_t visible, std::int
     with_bar(state, [&](ScrollBar& bar) { bar.follow(total, first); });
 }
 
-PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view) {
+PlanetsListState planets_list_initial_state(const sim::PlanetsListView& view, const PlanetsListChoices& choices) {
     PlanetsListState s;
+    s.filters = choices.filters;
+    s.sort = choices.sort;
     s.list.refilter(view, s.filters, s.sort);
     s.thumb = s.track - planets_thumb_height(s.list.order.size()) / 2;
     planets_list_bar_frame(s);
@@ -1042,6 +1044,21 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
 PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art)
     : view_(std::move(view)), art_(std::move(art)), state_(planets_list_initial_state(view_)) {}
 
+// The choices of the last visit; called before the screen is shown for the first time.
+void PlanetsListScreen::keep_choices(std::shared_ptr<PlanetsListChoices> kept) {
+    kept_ = std::move(kept);
+    if (kept_) {
+        state_ = planets_list_initial_state(view_, *kept_);
+        OPENMOO2_LOG_DEBUG("ui", "planets list: opened with the last sort order {}", static_cast<int>(kept_->sort));
+    }
+}
+
+void PlanetsListScreen::store_choices() const {
+    if (kept_) {
+        *kept_ = {.filters = state_.filters, .sort = state_.sort};
+    }
+}
+
 std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
     if (state_.warning_open) {
         return {};
@@ -1170,6 +1187,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         if (event.key == Key::character && event.character >= '1' && event.character <= '5') {
             planets_list_toggle_filter(state_, view_,
                                        static_cast<PlanetsFilter>(static_cast<std::size_t>(event.character - '1')));
+            store_choices();
         }
         if (event.key == Key::character && (event.character == '-' || event.character == '+')) {
             planets_list_scroll(state_, event.character == '+' ? 1 : -1);
@@ -1272,11 +1290,13 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
             if (rect_of(art_->sort_normal[i], {kPlanetSortX[i] + dx, kPlanetSortY + down}).contains(event.pos)) {
                 planets_list_set_sort(state_, view_, static_cast<sim::PlanetsSort>(i));
+                store_choices();
             }
         }
         for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
             if (rect_of(art_->filter_off[i], {kPlanetFilterX + dx, kPlanetFilterY[i] + down}).contains(event.pos)) {
                 planets_list_toggle_filter(state_, view_, static_cast<PlanetsFilter>(i));
+                store_choices();
             }
         }
     }

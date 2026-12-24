@@ -1403,6 +1403,13 @@ void AudienceScreen::leave_pick() {
     state_.system.reset();
 }
 
+// The old scene has faded out: the question about the system opens, without a fade-in.
+void AudienceScreen::renewed() {
+    if (const auto offer = std::exchange(system_offer_, std::nullopt)) {
+        ask_system(*offer);
+    }
+}
+
 // He offers nothing more: the other human's refusal, without another change of sides.
 void AudienceScreen::decline_better() {
     OPENMOO2_LOG_DEBUG("ui", "audience: nothing added to the offer, it is refused");
@@ -1438,11 +1445,12 @@ void AudienceScreen::finish_better(std::int32_t value) {
     order.pay_kind = pick_kind_ == 4 ? 1 : (pick_kind_ == 3 ? 2 : 4);
     order.pay_value = static_cast<std::uint16_t>(value);
     OPENMOO2_LOG_DEBUG("ui", "audience: better offer adds kind {} value {}", order.pay_kind, order.pay_value);
-    leave_pick();
     if (order.pay_kind == 2 && handlers_.describe_system) {
-        ask_system(proposal);
+        other_answers_ = handlers_.other_answers ? handlers_.other_answers() : nullptr;
+        system_offer_ = proposal;  // asked after the fade-out (`renewed`); the picture stays as it is until then
         return;
     }
+    leave_pick();
     if (!ask_human_entry(proposal, {}, [this, proposal](int entry) {
             sim::Command answered = proposal;
             answered.consent = entry == 0;
@@ -1636,6 +1644,7 @@ void AudienceScreen::choose(std::size_t entry) {
                 sim::Command command = *std::exchange(better_, std::nullopt);
                 command.consent = entry == 0;
                 leave_pick();
+                other_answers_.reset();
                 send_and_show(command, false);
             }
             break;
@@ -1655,7 +1664,11 @@ void AudienceScreen::choose(std::size_t entry) {
 Transition AudienceScreen::handle(const InputEvent& event) {
     Transition result = react(event);
     if (other_side_) {
-        return Transition::push(std::move(other_side_)).fading(true, true);
+        // The original fades the scene out; the other side's stands there at once (#291, recorded).
+        return Transition::push(std::move(other_side_)).fading(true, false);
+    }
+    if (system_offer_) {
+        return Transition::renew().fading(true, false);
     }
     result.fade_out = result.kind == Transition::Kind::pop;  // the original fades the scene out when it ends
     return result;

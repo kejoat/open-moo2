@@ -214,3 +214,27 @@ TEST_CASE("leaders screen view: the colony page's system displays cover the capi
     }
     CHECK(v.fleets.stars.size() == v.stars.size());
 }
+
+TEST_CASE("leaders view: a hero nobody has found yet is listed only on request (#595)", "[save][leaders]") {
+    // Records 3 .. 7: the hero stands before the fourth own leader and takes a panel where he is listed.
+    const save::Bytes bytes =
+        crafted_save({{.record = 2, .kind = 1, .status = 0, .employer = 0},
+                      {.record = 3, .kind = 1, .status = 5, .employer = 0, .timer = 14, .assigned = 1},
+                      {.record = 4, .kind = 1, .status = 0, .employer = 0},
+                      {.record = 5, .kind = 1, .status = 0, .employer = 0},
+                      {.record = 6, .kind = 1, .status = 0, .employer = 0}});
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const Rules rules = classic_rules();
+    const auto records = [&](save::WaitingHeroes waiting) {
+        const auto view = save::to_leaders_view(*file, 0, rules.economy, rules.leaders, "crafted", -1, waiting);
+        REQUIRE(view);
+        std::vector<int> out;
+        for (const auto& row : view->rows[1]) {
+            out.push_back(row.record);
+        }
+        return out;
+    };
+    CHECK(records(save::WaitingHeroes::listed) == std::vector<int>{2, 3, 4, 5});
+    CHECK(records(save::WaitingHeroes::hidden) == std::vector<int>{2, 4, 5, 6});
+}

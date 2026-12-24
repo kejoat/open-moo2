@@ -60,6 +60,19 @@ TEST_CASE("leaders screen: opens on the colony page and the keys s and c switch 
     CHECK(screen.state().page == 1);
 }
 
+TEST_CASE("leaders screen: the page shown last is kept only for who asks for it (#291)", "[ui][leaders]") {
+    const auto kept = std::make_shared<std::size_t>(1);
+    ui::LeadersScreen first = make_screen();
+    first.keep_page(kept);
+    CHECK(first.state().page == 1);
+    first.handle(key('s'));
+    CHECK(*kept == 0);
+    ui::LeadersScreen second = make_screen();
+    CHECK(second.state().page == 1);  // the Remake's way
+    second.keep_page(kept);
+    CHECK(second.state().page == 0);
+}
+
 TEST_CASE("leaders screen: the pointer on a panel scans it, only listed leaders have a panel", "[ui][leaders]") {
     ui::LeadersScreen screen = make_screen();  // the colony page lists three leaders
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, 100, 60));

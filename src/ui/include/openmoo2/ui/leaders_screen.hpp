@@ -251,6 +251,9 @@ public:
     // Opens on the colony page with the system of `star` (the LEADERS button of the colony screen).
     void open_at_star(std::int16_t star);
     [[nodiscard]] const std::vector<sim::LeaderStep>& steps() const noexcept { return steps_; }
+    // Classic: opens on the page shown last and writes every change of the page back (0 ship officers, 1 colony
+    // leaders).
+    void keep_page(std::shared_ptr<std::size_t> kept);
     // The game changed while the screen was open (a ship got a new name in its window): the same steps on the new
     // state.
     void refresh();
@@ -338,6 +341,7 @@ private:
     LeadersState state_{};
     BarHold bar_hold_{};
     LeadersHost host_{};
+    std::shared_ptr<std::size_t> kept_page_{};  // null: every visit starts on the colony page
     std::vector<sim::LeaderStep> steps_{};
     LeadersLayout layout_{};
     std::array<render::Framebuffer8, 2> wide_backgrounds_{};  // by page, empty = to be made

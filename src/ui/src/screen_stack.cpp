@@ -568,6 +568,9 @@ void ScreenStack::apply(Transition t) {
             }
             return;
         }
+        case Transition::Kind::renew:
+            screens_.back()->renewed();
+            return;
         case Transition::Kind::below:
             pass_below(t);
             return;
