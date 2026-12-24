@@ -47,7 +47,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 38> kHelp{{
+constexpr std::array<KeyHelp, 40> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -89,6 +89,8 @@ constexpr std::array<KeyHelp, 38> kHelp{{
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},
     {"Arrow keys", "Pfeiltasten", "Scroll the zoomed map", "Vergrößerte Karte verschieben", nullptr},
+    {"Number pad", "Ziffernblock", "Digits; without Num Lock arrows", "Ziffern; ohne Num Lock Pfeile", nullptr},
+    {"Text fields", "Textfelder", "Take every character you type", "Nehmen jedes getippte Zeichen", nullptr},
     {"F5 / F9", "F5 / F9", "Quick save / quick load", "Sofort speichern / laden", &ComfortFeatures::quick_save},
     {"G U P C I A", "G U P C I A", "Menus: pages of the settings", "Menüs: Seiten der Einstellungen", nullptr},
     {"O / A", "O / A", "Main menu: options / campaign", "Hauptmenü: Optionen / Kampagne", nullptr},
