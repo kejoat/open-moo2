@@ -25,6 +25,7 @@ side (a network game) takes another path (not modelled: the command is refused a
 | `Surrender{other}` | `surrender P O` | the audience entry after its question; ends the audience |
 | `ToggleIgnore{other}` | `ignore P O` | the screen's IGNORE mode |
 | `SetSpyMode{other, mode}` | `spy-mode P O M` | the three spy buttons of a panel (0 espionage, 1 sabotage, 2 hide) |
+| `SendSpies{from, to, count}` | `spies P FROM TO N` | spies carried from one row of icons to another; the player's own number means at home. Refused as `bad_spies`: none, more than there are, more than fit (63 at one place), or to where they are; `no_contact` and `unknown_player` as for the others |
 | `Demand{other, kind, target}` | `demand P O K T` | the audience's demand, kinds in the menu's order, see "Demand" |
 | `OfferGift{other, kind, amount}` | `gift P O K A` | the audience's gift: 0 tribute 5%, 1 tribute 10%, 2 technology, 3 system, 4 money, see "Gift" |
 | `ExchangeTech{other, give, take}` | `exchange P O G T` | the audience's exchange of technology after the player agreed: `take` is the empire's technology the player gets, `give` the one the empire wants for it (0: it is not interested), see "Exchange technology" |

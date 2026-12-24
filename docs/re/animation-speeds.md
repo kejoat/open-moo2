@@ -27,7 +27,7 @@ the game's time). *static* = read in the code only.
 | leaders | 1 (257 in 257) | measured | 18.2 a second |
 | colonies list | 1 (226 in 227) | measured | 18.2 a second (done, #277) |
 | planets list | none: 5.7 passes a tick at these cycles | measured | list 18.2 a second (our choice: the original does not wait), its warning box 9.1 a second (done, #277) |
-| races | 2 (138 in 277; again 3 x 91 in 182 ticks, 2026-12-19) | measured | nothing in the remake moves there; the original steps a colour (three palette words) once a pass, which entry it colours is *open* |
+| races | 2 (138 in 277; again 3 x 91 in 182 ticks, 2026-12-19) | measured | palette entry 255 swings, 12 steps a round, one a pass: 1.3 s (done, #935) |
 | info | 2 (136 in 272) | measured | colour pulse 8 steps a round, one step a pass: 0.88 s (done, #277) |
 | GAME menu | **no wait** (2026-12-19, 3 runs: the pass mark does not move; the map's line pattern behind the main page steps 2.2 times a timer tick at 100000 cycles); the save page moves nothing at all (0 steps in 145 ticks, twice); the earlier "1 tick" was the map | measured | the map behind the main page 18.2 a second (our choice, as the planets list) |
 | warning box lights | 2 | measured (#276) | race picks, score screen, attack notice, the box of the GAME menu's warning screen: 9.1 a second (done, #277) |
