@@ -93,7 +93,8 @@ void AiFleets::add32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_
 }
 
 // ---- 0xFFBD6: travel turns of empire p from star a to star b (-1 none) ----
-int AiFleets::travel_turns(const Movement& mv, int p, int a, int b) {
+// `lane` keeps the mark of the lane from a to b for the next empire (-1 = not tested yet).
+int AiFleets::travel_turns(const Movement& mv, int p, int a, int b, int& lane) {
     if (a == b) {
         return 0;
     }
@@ -111,7 +112,10 @@ int AiFleets::travel_turns(const Movement& mv, int p, int a, int b) {
     if (both) {
         speed += 3;
     }
-    if ((!both && mov::lane_blocked(sr, env_.num_stars, a, b, mr_.black_hole_radius) != 0) || (speed & 0xFFFF) == 0) {
+    if (!both && lane < 0) {
+        lane = mov::lane_blocked(sr, env_.num_stars, a, b, mr_.black_hole_radius);
+    }
+    if ((!both && lane != 0) || (speed & 0xFFFF) == 0) {
         return -1;
     }
     int x = sr.i16(a, kSX);
@@ -909,7 +913,9 @@ void AiFleets::data_tables() {
         const auto rx = ai_.data().range_ext;
         Scope scope(st(), ms_);
         const Movement mv(ms_, mr_, lr_);
+        std::vector<int> lanes(static_cast<std::size_t>(ns));  // the lanes from star a, the same for every empire
         for (int a = ns - 1; a >= 0; --a) {
+            std::ranges::fill(lanes, -1);
             for (int p = npl - 1; p >= 0; --p) {
                 if (((rx[static_cast<std::size_t>(a)] >> p) & 1) == 0) {
                     continue;
@@ -917,7 +923,7 @@ void AiFleets::data_tables() {
                 for (int b = ns - 1; b >= 0; --b) {
                     if (((rx[static_cast<std::size_t>(b)] >> p) & 1) != 0) {
                         fd_.turns[static_cast<std::size_t>(a * fd_.turns_row() + b * 8 + p)] =
-                            static_cast<std::uint8_t>(travel_turns(mv, p, a, b));
+                            static_cast<std::uint8_t>(travel_turns(mv, p, a, b, lanes[static_cast<std::size_t>(b)]));
                     }
                 }
             }

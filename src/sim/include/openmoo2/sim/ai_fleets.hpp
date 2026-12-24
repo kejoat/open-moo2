@@ -241,10 +241,10 @@ private:
     // ---- data pass part (ai_fleet_data.cpp) ----
     [[nodiscard]] static std::uint16_t u16_at(const std::vector<std::uint8_t>& t, std::size_t off);
     static void add32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_t v);
-    [[nodiscard]] int travel_turns(const Movement& mv, int p, int a, int b);  // 0xFFBD6, -1 none
-    [[nodiscard]] int turns_with_stop(int p, int a, int b, bool any_star);    // 0xD3576
-    [[nodiscard]] bool range_ok(int star, int p, int range);                  // 0xFF5F8
-    void stage_points(int p);                                                 // 0xDBE84
+    [[nodiscard]] int travel_turns(const Movement& mv, int p, int a, int b, int& lane);  // 0xFFBD6, -1 none
+    [[nodiscard]] int turns_with_stop(int p, int a, int b, bool any_star);               // 0xD3576
+    [[nodiscard]] bool range_ok(int star, int p, int range);                             // 0xFF5F8
+    void stage_points(int p);                                                            // 0xDBE84
     [[nodiscard]] int weapon_class(int wid) const;
     [[nodiscard]] int refit_gain(int ship) const;     // 0xD33D1
     [[nodiscard]] int cmp_ships(int a, int b) const;  // 0xD3318

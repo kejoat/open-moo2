@@ -659,14 +659,10 @@ TEST_CASE("more stars: the largest wide galaxy runs 20 turns and survives the sa
 }
 
 // Computer empires at war with each other for 100 turns: the battles and blockades of the turn reach the stars above
-// the original's 72 (#475, #476).
+// the original's 72 (#475, #476). How many battles one game has is chance (1 to 27 over 24 seeds), so three games
+// count.
 TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the high stars too (#475)",
           "[galaxy][large][save]") {
-    auto in = make_input(8, 3, 0x2468ACE0, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
-    auto built = save::build_new_game_save(in, "war");
-    REQUIRE(built.has_value());
-    auto state = save::to_turn_state(*built, "war");
-    REQUIRE(state.has_value());
     const auto file =
         content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
     REQUIRE(file.has_value());
@@ -675,7 +671,6 @@ TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the 
     const sim::TurnRules& tr = *all_rules;
     constexpr int kControl = 0x28, kContact = 0x584, kTreaty = 0x627, kWar = 5, kBlocked = 0x2A, kOriginalStars = 72;
     constexpr int kBattle = 1;  // kind of an effect of source "battles": attacker, defender, star, colony, result
-    state->players.w8(0, kControl, 0);  // no human
     // Every tenth turn the raiders appear before the computer players look at the map, and no fleet gets orders.
     sim::TurnHooks raids;
     raids.replace[sim::kStepTurnProgressSlices] = [](sim::TurnState& s) {
@@ -687,33 +682,42 @@ TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the 
     raids.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};  // they are far from home
     const sim::TurnHooks none;
     int low_battles = 0, high_battles = 0, high_blockades = 0;
-    for (int turn = 0; turn < 100; ++turn) {
-        for (int p = 0; p < 8; ++p) {
-            for (int q = 0; q < 8; ++q) {
-                if (p != q) {
-                    state->players.w8(p, kContact + q, 1);
-                    state->players.w8(p, kTreaty + q, kWar);
+    for (const std::uint32_t seed : {0x2468ACE0U, 0x01234567U, 0x02468ACEU}) {
+        INFO("seed " << seed);
+        auto in = make_input(8, 3, seed, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+        auto built = save::build_new_game_save(in, "war");
+        REQUIRE(built.has_value());
+        auto state = save::to_turn_state(*built, "war");
+        REQUIRE(state.has_value());
+        state->players.w8(0, kControl, 0);  // no human
+        for (int turn = 0; turn < 100; ++turn) {
+            for (int p = 0; p < 8; ++p) {
+                for (int q = 0; q < 8; ++q) {
+                    if (p != q) {
+                        state->players.w8(p, kContact + q, 1);
+                        state->players.w8(p, kTreaty + q, kWar);
+                    }
                 }
             }
-        }
-        const sim::TurnReport report = sim::run_turn(*state, tr, turn % 10 == 5 ? raids : none);
-        INFO("turn " << turn << ": " << report.error);
-        REQUIRE(report.ok);
-        for (const sim::TurnEffect& e : state->effects) {
-            if (e.source == "battles" && e.v.at(0) == kBattle) {
-                ++(e.v.at(3) < kOriginalStars ? low_battles : high_battles);
+            const sim::TurnReport report = sim::run_turn(*state, tr, turn % 10 == 5 ? raids : none);
+            INFO("turn " << turn << ": " << report.error);
+            REQUIRE(report.ok);
+            for (const sim::TurnEffect& e : state->effects) {
+                if (e.source == "battles" && e.v.at(0) == kBattle) {
+                    ++(e.v.at(3) < kOriginalStars ? low_battles : high_battles);
+                }
+            }
+            state->effects.clear();
+            for (int star = kOriginalStars; star < state->num_stars; ++star) {
+                high_blockades += state->stars.u8(star, kBlocked) != 0 ? 1 : 0;
             }
         }
-        state->effects.clear();
-        for (int star = kOriginalStars; star < state->num_stars; ++star) {
-            high_blockades += state->stars.u8(star, kBlocked) != 0 ? 1 : 0;
-        }
+        CHECK(state->stars.faults() == 0);
+        CHECK(state->planets.faults() == 0);
     }
     CAPTURE(low_battles, high_battles, high_blockades);
     CHECK(high_battles > 10);
     CHECK(high_blockades > 10);
-    CHECK(state->stars.faults() == 0);
-    CHECK(state->planets.faults() == 0);
 }
 
 TEST_CASE("more stars: every size, step and shape can be opened, played and loaded again (#496)",
