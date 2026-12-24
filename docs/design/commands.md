@@ -24,6 +24,13 @@ Rules of the layer:
   when applied, warning with the refusal code and message when refused).
 - **All or nothing:** every check runs before the first write; a refused command leaves the state byte for byte
   unchanged (tested).
+- **Never without a file of the game data (#541):** names, the nebulae and the explosions' sizes come from the player's
+  archives while an order, a turn or a new game runs (`src/app/src/game_inputs.hpp`). When one of them cannot be read,
+  nothing happens: the error names the file, the game stays byte for byte the same, the player gets a notice and can try
+  again (a turn: TURN once more; a file that has come back is found). The reader tries a file that another program holds
+  a second time after 150 ms. A battle, the council or a question in the middle of a turn that cannot be shown gives the
+  turn up (a turn from a save keeps its record, [`battle-save.md`](battle-save.md)); a question after the turn waits until TURN is pressed. Data of versions before 1.3 never had some text files
+  (`ESTRINGS`, `HESTRNGS`, `KENTEXT1`, `JIMTEXT2`, `RSTRING0`, `BILLTEX2`): without all of them the game plays on.
 - **The original's validation, not the screen's:** the sim accepts exactly what the original's screens can produce
   (the build screen offers only buildable items, so the sim checks the same build rule) and refuses the rest with a
   stable code (`CommandRefusal`, `to_string` for logs). Notices and confirmations of the original stay in the UI: the

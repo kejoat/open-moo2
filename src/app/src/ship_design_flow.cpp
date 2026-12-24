@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
@@ -28,13 +29,16 @@ Expected<std::shared_ptr<const DesignSource>, std::string> design_source(Session
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"ship design screen: no save, data or rule tables are loaded"};
     }
+    look_for_missing_file(session);
     auto source = std::make_shared<DesignSource>();
     source->rules = session_turn_rules(session);
     if (session.files) {
         if (auto names = content::load_ship_names(*session.files)) {
             source->ship_names = std::move(*names);
         } else {
-            OPENMOO2_LOG_WARN("app", "ship design: no default names: {}", names.error());
+            // A design would be stored without a name (#541).
+            tell_data_stop(session, DataStop::start, names.error());
+            return Unexpected<std::string>{std::format("ship design: no default names: {}", names.error())};
         }
     }
     return std::shared_ptr<const DesignSource>{std::move(source)};

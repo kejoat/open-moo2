@@ -30,6 +30,9 @@ void store_turn_messages(Session& session, save::SaveFile& next, const sim::Turn
 // The announcement of an invader wave when one is pending (a stay otherwise).
 ui::Transition next_invader_notice(Session& session);
 
+// The archive with the stories of the events in a language of the data.
+[[nodiscard]] std::string event_archive(unsigned language);
+
 // The turn summary when it is pending (a stay otherwise): the records of the session's save; a click on a record about
 // one of the viewer's colonies opens its screen.
 ui::Transition next_turn_summary(Session& session);

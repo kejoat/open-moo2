@@ -57,7 +57,9 @@ struct SeatMemory {
 
 // Remake: the human `empire` has to come to the computer while the turn runs; null with a log line when the pictures
 // are missing. An `empire` of -1 gives the console alone, which stands behind what everybody may see.
-[[nodiscard]] std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire);
+[[nodiscard]] std::unique_ptr<ui::Screen> hand_over_screen(
+    Session& session, int empire, std::string_view english = "A battle needs your decision.",
+    std::string_view german = "Eine Schlacht braucht deine Entscheidung.");
 
 // The banners of those whose turn is over, for the map's upper frame.
 void show_done_banners(Session& session, ui::GalaxyMapScreen& map);

@@ -5,6 +5,7 @@
 #include <format>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -36,6 +37,7 @@ ui::Transition open_map_or_seats(const Options& options, Session& session, const
     auto game = start_new_game(options, session, humans.settings, humans.chosen);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "{}", game.error());
+        tell_data_stop(session, DataStop::start, game.error());
         return ui::Transition::stay();
     }
     return ui::Transition::restart(std::move(*game)).fading(true, false);

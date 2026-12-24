@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The game's inputs from the player's data, each with an error when its file cannot be read, and the notice about it.
+#include "game_inputs.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstddef>
+#include <format>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/assets.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::string_view kExtension = ".LBX";
+// The text files that came with version 1.3: older data have none of them, newer data have all.
+constexpr std::array<std::string_view, 6> kLaterTexts{"ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX",
+                                                      "JIMTEXT2.LBX", "RSTRING0.LBX", "BILLTEX2.LBX"};
+// The files of a language: its letters and one text file show that the data have it, the other one decides it.
+struct LanguageFiles {
+    std::string_view fonts, texts, decides;
+};
+constexpr std::array<LanguageFiles, 4> kLanguageFiles{{{"FONTSG.LBX", "HGSTRNGS.LBX", "ESTRGERM.LBX"},
+                                                       {"FONTSF.LBX", "HFSTRNGS.LBX", "ESTRFREN.LBX"},
+                                                       {"FONTSS.LBX", "HSSTRNGS.LBX", "ESTRSPAN.LBX"},
+                                                       {"FONTSI.LBX", "HISTRNGS.LBX", "ESTRITAL.LBX"}}};
+
+bool name_char(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
+}
+
+// Whether the data are of an edition that never had this file.
+bool left_out_by_edition(const content::DataFiles& files, std::string_view name) {
+    return std::ranges::find(kLaterTexts, name) != kLaterTexts.end() &&
+           std::ranges::none_of(kLaterTexts, [&files](std::string_view n) { return files.file_path(n).has_value(); });
+}
+
+// An error that counts: "" for a file the edition never had.
+std::string counted(const Session& session, const std::string& error) {
+    if (left_out_by_edition(*session.files, data_file_of(error))) {
+        OPENMOO2_LOG_DEBUG("app", "this edition of the data never had it: {}", error);
+        return {};
+    }
+    return error;
+}
+
+// The file that decides the language is gone: the game would go on in another language.
+std::string language_fault(const content::DataFiles& files) {
+    for (const LanguageFiles& l : kLanguageFiles) {
+        if (files.file_path(l.fonts) && files.file_path(l.texts) && !files.file_path(l.decides)) {
+            return std::format("archive '{}' is not in the data folder '{}'", l.decides, content::to_utf8(files.dir()));
+        }
+    }
+    return {};
+}
+
+}  // namespace
+
+std::string data_file_of(std::string_view error) {
+    std::string upper{error};
+    std::ranges::transform(upper, upper.begin(),
+                           [](char c) { return static_cast<char>(std::toupper(static_cast<unsigned char>(c))); });
+    for (std::size_t at = upper.find(kExtension); at != std::string::npos; at = upper.find(kExtension, at + 1)) {
+        const std::size_t end = at + kExtension.size();
+        std::size_t begin = at;
+        while (begin > 0 && name_char(upper[begin - 1])) {
+            --begin;
+        }
+        if (begin < at && (end == upper.size() || (!name_char(upper[end]) && upper[end] != '.'))) {
+            return upper.substr(begin, end - begin);
+        }
+    }
+    return {};
+}
+
+bool stops_the_game(const Session& session, std::string_view error) {
+    const std::string file = data_file_of(error);
+    return !file.empty() && session.files && !left_out_by_edition(*session.files, file);
+}
+
+// The texts the design routines copy into ship records come from the player's own data: the six hull class names (the
+// strategic design update names slot 5 after the sixth, verified on a live technology gift 2026-12-17) and the names of
+// the colony ship, the outpost ship and the transport.
+std::string fill_ship_texts(const Session& session, sim::TurnState& state) {
+    if (!session.files || !session.assets) {
+        return {};
+    }
+    if (std::string gone = language_fault(*session.files); !gone.empty()) {
+        return gone;
+    }
+    const auto tech = session.assets->tech_names();
+    if (!tech) {
+        return tech.error();
+    }
+    constexpr std::size_t kLastName = 550;  // the largest number asked for, also by the battle's texts
+    if ((*tech)->size() <= kLastName) {
+        return std::format("{} has {} names, the game needs {}", ui::kTechNameArchive, (*tech)->size(), kLastName + 1);
+    }
+    state.hull_names.clear();
+    // Entries of the technology name table: the six hull classes, then colony ship, outpost ship, transport.
+    for (const std::size_t k : {542U, 543U, 544U, 545U, 546U, 547U}) {
+        state.hull_names.push_back((**tech)[k]);
+    }
+    state.colony_ship_name = (**tech)[124];
+    state.outpost_ship_name = (**tech)[192];
+    state.transport_name = (**tech)[272];
+    constexpr std::size_t kScoutNameMessage = 4;
+    if (auto scout = session.assets->language_message("KENTEXT1.LBX", kScoutNameMessage)) {
+        state.scout_name = std::move(*scout);
+    } else if (std::string error = counted(session, scout.error()); !error.empty()) {
+        return error;
+    }
+    const auto e = session.assets->e_strings();
+    if (!e) {
+        return counted(session, e.error());
+    }
+    std::string missing;
+    const auto format = [&](std::size_t k) {
+        const auto s = (*e)->at(k);
+        if (!s) {
+            missing = std::format("{}: {}", ui::kEStringArchive, s.error().message);
+        }
+        return s ? std::string{*s} : std::string{};
+    };
+    // The monsters of owners 10..14: the breeding monster's young and the monsters random events bring.
+    constexpr std::array<std::size_t, 5> kMonsterNames{173, 246, 272, 281, 324};
+    for (std::size_t k = 0; k < kMonsterNames.size(); ++k) {
+        state.monster_names[k] = format(kMonsterNames[k]);
+    }
+    state.ship_name_format = format(0x2A);
+    state.ship_name_format_short = format(0x48);
+    return missing;
+}
+
+std::string fill_ship_names(const Session& session, sim::TurnState& state) {
+    if (!session.files) {
+        return {};
+    }
+    auto names = content::load_ship_names(*session.files);
+    if (!names) {
+        return names.error();
+    }
+    state.ship_names = std::move(*names);
+    // The invaders' ships are named after entries of the same list, eight names per hull size.
+    constexpr std::size_t kFirstInvaderName = 624, kNamesPerSize = 8;
+    for (std::size_t k = 0; k < state.invader_names.size(); ++k) {
+        if (const std::size_t at = kFirstInvaderName + kNamesPerSize * k; at < state.ship_names.size()) {
+            state.invader_names[k] = state.ship_names[at];
+        }
+    }
+    if (const std::size_t at = kFirstInvaderName + kNamesPerSize * state.invader_names.size();
+        at < state.ship_names.size()) {
+        state.prize_ship_name = state.ship_names[at];  // the list goes on with the ship of the special star's guardian
+    }
+    return {};
+}
+
+std::string fill_nebulae(const Session& session, sim::TurnState& state) {
+    if (!session.files || !session.save) {
+        return {};
+    }
+    const auto galaxy = save::to_game_state(*session.save, session.save_name);
+    if (!galaxy) {
+        return galaxy.error().message;
+    }
+    auto nebulae = load_movement_nebulae(*session.files, *galaxy);
+    if (!nebulae) {
+        return nebulae.error();
+    }
+    state.movement_shell.nebulae = std::move(*nebulae);
+    return {};
+}
+
+std::string fill_effect_pictures(const Session& session, sim::TurnState& state) {
+    if (!session.files) {
+        return {};
+    }
+    // Explosion kind -> archive and entry (the pictures the original's explosion animation loads).
+    struct Source {
+        std::string_view archive;
+        std::size_t entry;
+    };
+    static constexpr std::array<Source, 5> kSources{
+        {{"CMBTSFX.LBX", 0x34}, {"CMBTSFX.LBX", 0x34}, {"CMBTSFX.LBX", 6}, {"SPHERSFX.LBX", 0}, {"SPHERSFX.LBX", 1}}};
+    for (std::size_t k = 0; k < kSources.size(); ++k) {
+        const auto e = session.files->entry(kSources[k].archive, kSources[k].entry);
+        if (!e) {
+            return e.error();
+        }
+        if (e->size() < 8) {
+            return std::format("{} entry {} has {} bytes, a picture needs 8 for its size", kSources[k].archive,
+                               kSources[k].entry, e->size());
+        }
+        const auto s16 = [&e](std::size_t at) {
+            return static_cast<int>(
+                static_cast<std::int16_t>(static_cast<std::uint16_t>((*e)[at] | ((*e)[at + 1] << 8))));
+        };
+        state.effect_pictures[k] = {s16(0), s16(6)};
+    }
+    return {};
+}
+
+std::string check_report_data(const Session& session) {
+    if (!session.files || !session.assets) {
+        return {};
+    }
+    if (std::string gone = language_fault(*session.files); !gone.empty()) {
+        return gone;
+    }
+    const auto error_of = [&](const auto& result) { return result ? std::string{} : counted(session, result.error()); };
+    ui::Assets& assets = *session.assets;
+    // The stories and their words, the strings of the reports and the log, the cost record of the score.
+    for (std::string error : {error_of(session.files->archive(event_archive(assets.language()))),
+                              error_of(session.files->archive("JIMTEXT2.LBX")), error_of(assets.tech_names()),
+                              error_of(assets.e_strings()), error_of(assets.h_strings()), error_of(assets.r_strings()),
+                              error_of(session.files->entry("RACESTUF.LBX", 6))}) {
+        if (!error.empty()) {
+            return error;
+        }
+    }
+    return {};
+}
+
+void look_for_missing_file(Session& session) {
+    const std::string file = std::exchange(session.data_missing, {});
+    // A file that decides the language is not taken back while the texts of another one are in use.
+    if (!file.empty() && session.files &&
+        std::ranges::none_of(kLanguageFiles, [&file](const LanguageFiles& l) { return l.decides == file; })) {
+        (void)session.files->look_again(file);
+    }
+}
+
+bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
+    if (!stops_the_game(session, error)) {
+        return false;
+    }
+    const std::string file = data_file_of(error);
+    session.data_missing = file;
+    struct Words {
+        std::string_view english, english_end, german, german_end;
+    };
+    const Words w = [what]() -> Words {
+        switch (what) {
+            case DataStop::turn:
+                return {"The turn did not run", "Press TURN to try again.", "Der Spielzug ist nicht gelaufen",
+                        "Beende den Spielzug noch einmal, um es zu versuchen."};
+            case DataStop::order:
+                return {"The order was not carried out", "Please give it again.", "Der Befehl wurde nicht ausgeführt",
+                        "Bitte gib ihn noch einmal."};
+            case DataStop::question:
+                return {"A question of the game cannot be shown", "Press TURN to see it again.",
+                        "Eine Frage des Spiels lässt sich nicht zeigen",
+                        "Beende den Spielzug, dann kommt sie noch einmal."};
+            case DataStop::start:
+                break;
+        }
+        return {"This does not work now", "Please try again.", "Das geht gerade nicht",
+                "Bitte versuche es noch einmal."};
+    }();
+    session.data_notice = render::utf8_to_font_text(
+        session.language == Language::german
+            ? std::format("{}: Die Datei {} der Spieldaten ist nicht lesbar. Dein Spiel ist unverändert. {}", w.german,
+                          file, w.german_end)
+            : std::format("{}: the file {} of the game data cannot be read. Your game is unchanged. {}", w.english,
+                          file, w.english_end));
+    OPENMOO2_LOG_WARN("app", "a notice about the data file {} is shown: {}", file, error);
+    return true;
+}
+
+void tell_turn_failed(Session& session, std::string_view error, bool ran) {
+    if (!ran && tell_data_stop(session, DataStop::turn, error)) {
+        return;
+    }
+    const bool german = session.language == Language::german;
+    const std::string_view what =
+        ran ? (german ? "Nach dem Spielzug ging etwas schief" : "Something failed after the turn")
+            : (german ? "Der Spielzug ist nicht gelaufen" : "The turn did not run");
+    session.data_notice = render::utf8_to_font_text(std::format("{}: {}", what, error));
+}
+
+bool hold_question(Session& session, std::string_view error) {
+    if (!tell_data_stop(session, DataStop::question, error)) {
+        return false;
+    }
+    session.windows_held = true;
+    return true;
+}
+
+}  // namespace openmoo2::app

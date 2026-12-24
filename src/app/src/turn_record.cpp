@@ -44,8 +44,11 @@ std::optional<std::array<int, N>> numbers(std::string_view text) {
 }  // namespace
 
 std::vector<std::string> turn_record_lines(const Session& session) {
-    if (!session.turn || !session.turn->waits || session.game_mode != save::SidecarMode::modern ||
-        !session.comforts.save_in_battle) {
+    if (!session.turn || session.game_mode != save::SidecarMode::modern) {
+        return {};
+    }
+    // What came out of a save goes into the next one, whatever the switch says now.
+    if (!session.turn->kept && (!session.turn->waits || !session.comforts.save_in_battle)) {
         return {};
     }
     return format_turn_record(*session.turn);
@@ -94,7 +97,7 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
     if (r.told) {
         out.emplace_back("told");
     }
-    if (const std::string check = r.check ? r.check() : r.saved_check; !check.empty()) {
+    if (const std::string check = r.check && !r.kept ? r.check() : r.saved_check; !check.empty()) {
         out.push_back("check " + check);
     }
     OPENMOO2_LOG_DEBUG("app", "waiting turn: {} steps, {} lines", r.steps.size(), out.size());

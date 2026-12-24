@@ -52,6 +52,8 @@ struct TurnRecord {
     bool again = false;
     std::string saved_check{};
     bool broken = false;  // the lines are no record of a turn
+    // It waits on the map for a file of the game data (#541): saves hold it, no order changes the game, TURN goes on.
+    bool kept = false;
 };
 
 // The lines of the section TURN; empty when no turn waits or the game does not save it (Classic, the switch is off).

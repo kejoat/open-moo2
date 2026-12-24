@@ -7,6 +7,7 @@
 #include <mutex>
 #include <set>
 #include <system_error>
+#include <thread>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
@@ -27,6 +28,11 @@ void report_missing(const fs::path& dir, const std::string& name) {
                           log::untrusted(name));
     }
 }
+
+// How long to wait before a file that could not be read is tried once more (a virus scanner or a copy program holds it
+// for a moment), and for how long after that the same file is not waited for again: the pictures ask at every drawing.
+constexpr std::chrono::milliseconds kSecondTryAfter{150};
+constexpr std::chrono::seconds kNoWaitFor{5};
 
 }  // namespace
 
@@ -78,6 +84,12 @@ Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::arc
             error_.empty() ? std::format("archive '{}' is not in the data folder '{}'", up, to_utf8(dir_)) : error_};
     }
     auto file = formats::read_lbx_file(path->second);
+    if (!file && file.error().code == formats::LbxErrorCode::io && may_wait(up)) {
+        OPENMOO2_LOG_INFO("content", "archive {} cannot be read, one more try: {}", log::untrusted(up),
+                          log::untrusted(file.error().message));
+        std::this_thread::sleep_for(kSecondTryAfter);
+        file = formats::read_lbx_file(path->second);
+    }
     if (!file) {
         OPENMOO2_LOG_WARN("content", "archive {} refused: {}", log::untrusted(up),
                           log::untrusted(file.error().message));
@@ -90,6 +102,35 @@ Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::arc
     OPENMOO2_LOG_DEBUG("content", "opened {} ({} entries)", up, shared->count());
     open_.emplace(up, shared);
     return shared;
+}
+
+// Whether a second try of this archive may wait; notes the time.
+bool DataFiles::may_wait(const std::string& name) {
+    const auto now = std::chrono::steady_clock::now();
+    const auto [at, first] = waited_.try_emplace(name, now);
+    if (!first && now - at->second < kNoWaitFor) {
+        return false;
+    }
+    at->second = now;
+    return true;
+}
+
+// Looks in the folder for an archive that was not there when it was opened.
+bool DataFiles::look_again(std::string_view name) {
+    const std::string up = to_upper_ascii(name);
+    if (paths_.contains(up)) {
+        return true;
+    }
+    std::error_code ec;
+    for (fs::directory_iterator it(dir_, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code ec2;
+        if (it->is_regular_file(ec2) && to_upper_ascii(to_utf8(it->path().filename())) == up) {
+            OPENMOO2_LOG_INFO("content", "archive {} is in the data folder now", log::untrusted(up));
+            paths_.emplace(up, it->path());
+            return true;
+        }
+    }
+    return false;
 }
 
 Expected<std::span<const std::uint8_t>, std::string> DataFiles::entry(std::string_view archive_name,

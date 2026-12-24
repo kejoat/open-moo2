@@ -8,6 +8,7 @@
 #include <optional>
 #include <variant>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -87,12 +88,10 @@ void send(Session& session, ScoutReport& report) {
         OPENMOO2_LOG_WARN("app", "scouts: the game cannot be read, no order given");
         return;
     }
-    if (session.files) {  // the trip planner reads the nebula pictures, which are not in a save
-        if (auto galaxy = save::to_game_state(*session.save, session.save_name)) {
-            if (auto nebulae = load_movement_nebulae(*session.files, *galaxy)) {
-                state->movement_shell.nebulae = std::move(*nebulae);
-            }
-        }
+    // The trip planner reads the nebula pictures, which are not in a save.
+    if (const std::string error = fill_nebulae(session, *state); !error.empty()) {
+        OPENMOO2_LOG_WARN("app", "scouts: no order given: {}", error);
+        return;
     }
     const auto rules = session_turn_rules(session);
     std::array<bool, 8> war_owner{};

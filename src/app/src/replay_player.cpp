@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
@@ -148,7 +149,13 @@ bool ReplayPlayer::step() {
         case ReplayEntry::Kind::order: {
             const std::string text(entry.data.begin(), entry.data.end());
             auto command = sim::parse_command(text);
-            if (!command || !issue_command(shadow_, *command).ok() || shadow_.save->header.rng_seed != entry.rng) {
+            shadow_.data_notice.clear();
+            const auto done = command ? issue_command(shadow_, *command) : sim::CommandResult{};
+            if (!shadow_.data_notice.empty()) {
+                problem_ = done.message;  // a file of the data is missing, the recording is not to blame (#541)
+                return false;
+            }
+            if (!command || !done.ok() || shadow_.save->header.rng_seed != entry.rng) {
                 return fail(entry, shadow_.save->header.rng_seed);
             }
             break;
@@ -158,6 +165,10 @@ bool ReplayPlayer::step() {
             shadow_.council_winner = entry.council_winner;
             if (const std::string error = end_turn(shadow_); !error.empty()) {
                 OPENMOO2_LOG_WARN("app", "replay: {}", error);
+                if (stops_the_game(shadow_, error)) {
+                    problem_ = error;
+                    return false;
+                }
                 return fail(entry, shadow_.save->header.rng_seed);
             }
             shadow_.pending_reports.clear();

@@ -113,14 +113,8 @@ Expected<std::vector<std::array<std::uint8_t, kLeaderPoolRecord>>, std::string> 
                                                                                                  unsigned language) {
     constexpr std::array<std::string_view, 5> kFiles{"HERODATA.LBX", "HERODATG.LBX", "HERODATF.LBX", "HERODATS.LBX",
                                                      "HERODATI.LBX"};
-    std::string_view file = kFiles[language < kFiles.size() ? language : 0];
-    auto table = read_table(data, file, 0);
-    if (!table && file != kFiles[0]) {
-        OPENMOO2_LOG_WARN("content", "leader records of {} not readable, English file instead: {}", file,
-                          log::untrusted(table.error()));
-        file = kFiles[0];
-        table = read_table(data, file, 0);
-    }
+    const std::string_view file = kFiles[language < kFiles.size() ? language : 0];
+    const auto table = read_table(data, file, 0);
     if (!table) {
         return Unexpected{table.error()};
     }

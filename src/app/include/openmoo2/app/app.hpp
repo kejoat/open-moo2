@@ -221,6 +221,11 @@ struct Session {
     // (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
     std::vector<ui::NewsStory> pending_news{};
     std::vector<std::string> pending_reports{};
+    // A notice about a file of the game data that could not be read (game_inputs.hpp, #541): the main loop shows it
+    // over the screen and clears it. `windows_held`: a window after the turn waits for that file; TURN shows it.
+    std::string data_notice{};
+    std::string data_missing{};  // the file it names, looked for at the next try
+    bool windows_held = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
     // The announcement of an invader wave, shown before the news: their room or the clip.
@@ -248,6 +253,9 @@ struct Session {
         pending_news.clear();
         pending_summary = false;
         pending_invaders.reset();
+        data_notice.clear();
+        data_missing.clear();
+        windows_held = false;
         council_winner = -1;
         pending_effects.clear();
         game_end.reset();
@@ -361,7 +369,8 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // `session.save`, writes the result back into a copy of the save and makes that the session's save (the next screen
 // opened shows it). With `session.save_to` the game is also written there (save + sidecar). Logs one line per step
 // that ran. Errors (a port that reports the original would not have finished, a count that does not fit, a write
-// failure) name the step or field and leave `session.save` unchanged.
+// failure) name the step or field and leave `session.save` unchanged. Without a file of the player's data that the turn
+// needs it does not start: the error names the file (#541).
 // `hooks` are handed to run_turn (the TURN button sets the tactical play hook, turn_run.hpp).
 [[nodiscard]] std::string end_turn(Session& session, const sim::TurnHooks& hooks = {});
 

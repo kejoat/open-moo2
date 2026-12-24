@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -23,6 +24,7 @@
 #include "battle_log.hpp"
 #include "battle_questions.hpp"
 #include "fleet_handlers.hpp"
+#include "game_inputs.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -45,32 +47,6 @@
 #include "turn_box.hpp"
 
 namespace openmoo2::app {
-
-// Width and frames of the explosion pictures of the player's data.
-sim::EffectPictures load_effect_pictures(content::DataFiles& files) {
-    // Explosion kind -> archive and entry (the pictures the original's explosion animation loads).
-    struct Source {
-        std::string_view archive;
-        std::size_t entry;
-    };
-    static constexpr std::array<Source, 5> kSources{
-        {{"CMBTSFX.LBX", 0x34}, {"CMBTSFX.LBX", 0x34}, {"CMBTSFX.LBX", 6}, {"SPHERSFX.LBX", 0}, {"SPHERSFX.LBX", 1}}};
-    sim::EffectPictures out{};
-    for (std::size_t k = 0; k < kSources.size(); ++k) {
-        auto lbx = files.archive(kSources[k].archive);
-        if (!lbx || kSources[k].entry >= (*lbx)->count() || (*lbx)->entries[kSources[k].entry].size() < 8) {
-            OPENMOO2_LOG_WARN("app", "explosion picture {} entry {} not readable: the tactical battle uses 0 x 0",
-                              kSources[k].archive, kSources[k].entry);
-            continue;
-        }
-        const auto& e = (*lbx)->entries[kSources[k].entry];
-        const auto s16 = [&e](std::size_t at) {
-            return static_cast<int>(static_cast<std::int16_t>(static_cast<std::uint16_t>(e[at] | (e[at + 1] << 8))));
-        };
-        out[k] = {s16(0), s16(6)};
-    }
-    return out;
-}
 
 namespace {
 
@@ -168,11 +144,13 @@ public:
     // screen, or the turn is over.
     State wait() {
         if (!thread_.joinable()) {
+            record_->kept = false;  // from here on it is the running turn's
             thread_ = std::thread([this] { run(); });
         }
         std::unique_lock lock(m_);
         if (answered_ && waiting()) {
-            if (state_ == State::question) {  // only now: until its window is closed a save opens with it again
+            if (state_ == State::question &&
+                given_up_.empty()) {  // only now: until its window is closed a save opens with it again
                 record_->told = false;
                 record_->steps.push_back({.question = static_cast<int>(question_.kind), .answer = reply_});
             }
@@ -230,7 +208,31 @@ public:
             answered_ = true;
         }
     }
+    // A file of the data is missing for what the turn waits for (#541): the turn is given up, the game stays as it was.
+    // `run`: the battle that was on its way to its screen. A turn from a save keeps its record up to this place.
+    void give_up(std::string why, std::unique_ptr<ui::TacticalRun> run) {
+        const std::lock_guard lock(m_);
+        if (!waiting()) {
+            return;
+        }
+        if (run) {
+            run_ = std::move(run);
+        }
+        if (record_->again) {
+            const std::vector<std::string> lines = format_turn_record(*record_);
+            if (auto record = parse_turn_record(lines)) {
+                kept_ = std::make_shared<TurnRecord>(std::move(*record));
+            } else {
+                OPENMOO2_LOG_ERROR("app", "the record of the turn is lost: {}", record.error());
+            }
+        }
+        given_up_ = std::move(why);
+        answered_ = true;
+        reply_ = kNoBattleAnswer;
+    }
     [[nodiscard]] const std::string& error() const noexcept { return error_; }  // after `done`
+    // After `done`: the record of a loaded turn that could not go on for want of a file; null = there is none.
+    [[nodiscard]] std::shared_ptr<TurnRecord> kept() const { return kept_; }
 
 private:
     [[nodiscard]] bool waiting() const noexcept { return state_ != State::running && state_ != State::done; }
@@ -314,22 +316,31 @@ private:
         }
         {
             const std::lock_guard lock(m_);
+            if (record_->again && !record_->broken && !kept_ && !paused_ && stops_the_game(session_, err)) {
+                kept_ = std::make_shared<TurnRecord>(*record_);  // the turn has not even begun
+                kept_->check = {};
+            }
             error_ = std::move(err);
             state_ = State::done;
         }
         cv_.notify_all();
     }
 
-    // Blocks until the screen thread has answered (or the program quits).
+    // Blocks until the screen thread has answered (or the program quits). A turn that is given up leaves end_turn by an
+    // exception: only its own copy of the game has changed so far.
     void pause(std::unique_lock<std::mutex>& lock, State state) {
         answered_ = false;
         state_ = state;
         record_->waits = true;
+        paused_ = true;
         cv_.notify_all();
         cv_.wait(lock, [this] { return state_ == State::running; });
         record_->waits = false;
         if (cancel_) {
             throw TurnLeft{};
+        }
+        if (!given_up_.empty()) {
+            throw std::runtime_error(given_up_);
         }
     }
 
@@ -523,16 +534,49 @@ private:
     std::unique_ptr<ui::TacticalRun> run_{};  // a loaded battle on its way to its screen
     std::string lost_{};
     std::string error_;
-    std::thread thread_;  // last: starts after every other member exists
+    std::string given_up_;                // why the turn cannot go on
+    bool paused_ = false;                 // the player was asked something
+    std::shared_ptr<TurnRecord> kept_{};  // see kept()
+    std::thread thread_;                  // last: starts after every other member exists
 };
 
-// The next galaxy map after the turn (or the unchanged game's map after an error).
+// What a turn that fails gives back.
+struct BeforeTurn {
+    std::shared_ptr<const save::SaveFile> save;
+    MessageLog log;
+    std::uint16_t viewer = 0;  // the picture behind a question shows another human's map
+};
+
+// A turn that did not end: the notice, and the game as it was before. `kept`: the record of a turn from a save.
+void take_back(Session& session, const std::string& err, const BeforeTurn& before, std::shared_ptr<TurnRecord> kept) {
+    OPENMOO2_LOG_ERROR("app", "{}", err);
+    const bool ran = session.save != before.save;  // only something after the turn failed
+    tell_turn_failed(session, err, ran);
+    (void)run_after_turn(session, false);
+    if (ran) {
+        return;
+    }
+    session.viewer = before.viewer;
+    if (kept) {
+        // It stays the game that was saved in its turn: nothing changes it, every save holds the record (issue_command,
+        // turn_record_lines), and TURN goes on. The message log is the one of the place the turn stands at.
+        kept->kept = true;
+        session.turn = std::move(kept);
+        return;
+    }
+    session.log = before.log;  // the battles of the turn that did not happen
+    if (hotseat_game(session)) {
+        // The last human goes on with his turn and can end it again.
+        auto same = std::make_shared<save::SaveFile>(*session.save);
+        save::set_turn_done(*same, session.viewer, false);
+        session.save = std::move(same);
+    }
+}
+
+// The next galaxy map after the turn (or the unchanged game's map after an error, which take_back() has told).
 ui::Transition next_map(Session& session, const std::string& name, const std::string& err, bool replace) {
-    if (!err.empty()) {
-        OPENMOO2_LOG_ERROR("app", "{}", err);
-        if (!replace) {
-            return ui::Transition::stay();
-        }
+    if (!err.empty() && !replace) {
+        return ui::Transition::stay();
     }
     if (err.empty() && hotseat_game(session) && !session.game_end) {
         auto seats = open_next_player(session, name);  // the next human picks himself before anything is shown
@@ -572,9 +616,10 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
 // pauses for, then the next map.
 class TurnBattlesScreen final : public ui::Screen {
 public:
-    TurnBattlesScreen(Session& session, std::string name, std::shared_ptr<TurnWorker> worker)
+    TurnBattlesScreen(Session& session, std::string name, BeforeTurn before, std::shared_ptr<TurnWorker> worker)
         : session_(session),
           name_(std::move(name)),
+          before_(std::move(before)),
           worker_(std::move(worker)),
           at_computer_(worker_->from_save() ? -1 : static_cast<int>(session.viewer)),  // after loading: anybody
           private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {}
@@ -600,6 +645,9 @@ public:
             if (auto screen = battle_screen()) {
                 return ui::Transition::push(std::move(screen));
             }
+            if (cannot_ask_) {
+                return ui::Transition::stay();
+            }
             worker_->answer(std::nullopt, nullptr);  // the auto-resolve fights it
             return ui::Transition::stay();
         }
@@ -609,8 +657,23 @@ public:
         }
         const std::string err = worker_->error();
         const std::string lost = worker_->lost();
+        auto kept = worker_->kept();
         worker_.reset();
-        return lost.empty() ? next_map(session_, name_, err, true) : before_turn(lost);
+        if (!lost.empty()) {
+            return before_turn(lost);
+        }
+        if (err.empty()) {
+            return next_map(session_, name_, err, true);
+        }
+        take_back(session_, err, before_, std::move(kept));
+        auto next = next_map(session_, name_, err, true);
+        if (private_seats_ && at_computer_ != static_cast<int>(session_.viewer) && next.next) {
+            // Another human was called to the computer meanwhile, or a game was loaded: his map is not for everybody.
+            if (auto call = hand_over_screen(session_, session_.viewer, "It is your turn.", "Du bist am Zug.")) {
+                return ui::Transition::restart(std::move(next.next), std::move(call));
+            }
+        }
+        return next;
     }
     // The map behind a dialog follows the size of the canvas, like the map of the turn.
     [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
@@ -665,6 +728,15 @@ private:
         return hand_over_screen(session_, empire);
     }
 
+    // The turn waits for a decision that cannot be shown: when a file of the data is missing, the turn is given up.
+    bool give_up(const std::string& error, std::unique_ptr<ui::TacticalRun> run = nullptr) {
+        cannot_ask_ = stops_the_game(session_, error);
+        if (cannot_ask_) {
+            worker_->give_up(error, std::move(run));
+        }
+        return cannot_ask_;
+    }
+
     // The chamber of the waiting council. A human who is out of the game (the last colony fell in this turn's battles)
     // or a chamber that cannot be shown: nobody answers.
     ui::Transition council_screen() {
@@ -677,6 +749,9 @@ private:
                                               [w = worker_](sim::CouncilPlan plan) { w->vote(plan); });
             if (screen) {
                 return ui::Transition::push(std::move(*screen));
+            }
+            if (give_up(screen.error())) {
+                return ui::Transition::stay();
             }
             OPENMOO2_LOG_WARN("app", "{}; nobody votes for the player", screen.error());
         }
@@ -714,6 +789,13 @@ private:
                                               [w = worker_](BattleAnswer a) { w->reply(a); })
                      : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
         if (!screen) {
+            // The windows that only tell something may be left out; a decision of the player may not (#541).
+            using Kind = BattleQuestion::Kind;
+            const bool decides =
+                q.kind == Kind::target || q.kind == Kind::choice || q.kind == Kind::bombing || q.kind == Kind::monster;
+            if (decides && give_up(screen.error())) {
+                return ui::Transition::stay();
+            }
             OPENMOO2_LOG_WARN("app", "battle step: {}; the question gets no answer", screen.error());
             worker_->reply(kNoBattleAnswer);
             return ui::Transition::stay();
@@ -760,11 +842,17 @@ private:
         view.screen_before = std::exchange(session_.battle_choice_palette, nullptr);
         auto art = ui::load_tactical_art(*session_.assets, view);
         if (!art) {
+            if (give_up(art.error(), std::move(run))) {
+                return nullptr;
+            }
             OPENMOO2_LOG_WARN("app", "tactical battle: {}; the auto-resolve fights it", art.error());
             return nullptr;
         }
         auto panel = ui::load_tactical_panel_art(*session_.assets);
         if (!panel) {
+            if (give_up(panel.error(), std::move(run))) {
+                return nullptr;
+            }
             OPENMOO2_LOG_WARN("app", "tactical battle: {}; the auto-resolve fights it", panel.error());
             return nullptr;
         }
@@ -807,6 +895,8 @@ private:
 
     Session& session_;
     std::string name_;
+    BeforeTurn before_;
+    bool cannot_ask_ = false;  // the turn was given up
     std::shared_ptr<TurnWorker> worker_;
     int at_computer_;     // the human who answered last
     bool private_seats_;  // nothing of one human's game may be seen by another (Remake)
@@ -818,18 +908,29 @@ private:
 
 // turn_screen() and turn_button(): see turn_run.hpp.
 std::unique_ptr<ui::Screen> turn_screen(Session& session, const std::string& name) {
-    return std::make_unique<TurnBattlesScreen>(session, name, std::make_shared<TurnWorker>(session));
+    BeforeTurn before{session.save, session.log, session.viewer};
+    return std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::make_shared<TurnWorker>(session));
 }
 
 ui::Transition turn_button(Session& session, const std::string& name) {
+    BeforeTurn before{session.save, session.log, session.viewer};
     auto worker = std::make_shared<TurnWorker>(session);
+    if (worker->from_save()) {
+        // A turn that waited for a file goes on: its screen also knows what to do when it does not come out as it was.
+        return ui::Transition::replace(
+            std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::move(worker)));
+    }
     if (worker->wait() == TurnWorker::State::done) {
         OPENMOO2_LOG_DEBUG("app", "turn button: turn thread started for '{}'", log::path_str(content::from_utf8(name)));
         const std::string err = worker->error();
         worker.reset();
+        if (!err.empty()) {
+            take_back(session, err, before, nullptr);
+        }
         return next_map(session, name, err, false);
     }
-    return ui::Transition::replace(std::make_unique<TurnBattlesScreen>(session, name, std::move(worker)));
+    return ui::Transition::replace(
+        std::make_unique<TurnBattlesScreen>(session, name, std::move(before), std::move(worker)));
 }
 
 }  // namespace openmoo2::app

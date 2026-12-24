@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 
+#include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -76,9 +77,11 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
         auto n = (*estr)->at(kMonsterNameString[k]);
         in.monster_names[k] = n ? std::string{*n} : std::string{};
     }
-    if (auto names = content::load_ship_names(*session.files)) {
-        in.ship_names = std::move(*names);
+    auto names = content::load_ship_names(*session.files);
+    if (!names) {
+        return Unexpected<std::string>{names.error()};
     }
+    in.ship_names = std::move(*names);
     auto tech = session.assets->tech_names();
     if (!tech) {
         return Unexpected<std::string>{tech.error()};
@@ -208,6 +211,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                         start_new_game(options, session, settings, NewGameChoices{race, ruler, banner, custom_picks});
                     if (!map) {
                         OPENMOO2_LOG_WARN("app", "{}", map.error());
+                        tell_data_stop(session, DataStop::start, map.error());
                         return ui::Transition::stay();
                     }
                     return ui::Transition::replace(std::move(*map)).fading(true, false);
@@ -275,6 +279,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!session.files || !session.assets || !session.rules) {
         return Unexpected<std::string>{"new game: the data folder or the rule tables are not open"};
     }
+    look_for_missing_file(session);
     auto data = content::load_new_game_data(*session.files);
     if (!data) {
         return Unexpected<std::string>{std::format("new game: {}", data.error())};
@@ -282,6 +287,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     auto inputs = content::load_galaxy_inputs(*session.files);
     if (!inputs) {
         return Unexpected<std::string>{std::format("new game: {}", inputs.error())};
+    }
+    if (const std::string error = check_report_data(session); !error.empty()) {
+        return Unexpected<std::string>{std::format("new game: {}", error)};
     }
     const std::uint32_t seed = options.seed.value_or(clock_seed());
     // The computer players' races come from the start-up stream like the original's (docs/re/new-game-sim.md); a

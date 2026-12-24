@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
@@ -32,6 +33,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     auto art = ui::load_leader_offer_art(*session.assets, view.row, rules.leaders, ui::LeaderOfferMode::after_turn);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
+        (void)hold_question(session, art.error());
         return std::nullopt;
     }
     auto answer = [&session, answered = std::move(answered)](bool hire) {

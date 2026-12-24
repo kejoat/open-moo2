@@ -55,12 +55,6 @@ bool first_of_april() {
     return ok && local.tm_mon == 3 && local.tm_mday == 1;
 }
 
-// The event story archive of the data's language.
-std::string event_archive(unsigned language) {
-    constexpr std::array<char, 6> letters{'E', 'G', 'F', 'S', 'I', 'E'};
-    return std::format("EVENTMS{}.LBX", letters[language < letters.size() ? language : 0]);
-}
-
 // One story text of an archive; empty with a warning when unreadable.
 std::string message_entry(content::DataFiles& files, std::string_view archive, std::size_t entry) {
     auto bytes = files.entry(archive, entry);
@@ -110,6 +104,12 @@ std::string capitalised(std::string text) {
 }
 
 }  // namespace
+
+// The event story archive of the data's language.
+std::string event_archive(unsigned language) {
+    constexpr std::array<char, 6> letters{'E', 'G', 'F', 'S', 'I', 'E'};
+    return std::format("EVENTMS{}.LBX", letters[language < letters.size() ? language : 0]);
+}
 
 // Fills the codes 0x80..0x92 of a story text with the values; missing_code names the first one without a value.
 ExpandedStory expand_story(std::string_view text, const StoryValues& v) {
