@@ -237,8 +237,10 @@ of `end_map` starts the next script afterwards.
 ## 9. Open
 
 1. Two independent security reviews are done and their finds are repaired (#945 to #984). A third look at these repairs by
-   somebody else (#1023, `tests/scripting/room/third_look_test.cpp`) found no way out of the room and nothing that runs
-   after the end of a script. What it found (#1041 to #1043) comes before scripts of strangers are offered.
+   somebody else (#1023, `tests/scripting/room/third_look_test.cpp`) confirms them except for rests of #984 and #981 (#1041 to
+   #1043). In the test build with Lua's own checks one check failed when a limit was reached while variables were being
+   closed. That is repaired and looked at again before the room is used, and all of them before scripts of strangers are
+   offered.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
    and German.
 3. The fuzzer in the regular runs of the server.
