@@ -3,6 +3,7 @@
 // Data-gated (#305): the book made from the player's own data has every area, every page a name and a text, links that
 // lead somewhere, and every page can be drawn at 640 columns and wider. Runs when MOO2_LBX_DIR names the data folder;
 // with OPENMOO2_BOOK_DUMP set, chosen pages are written there as pictures (git-ignored folders only).
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -13,6 +14,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
+#include "openmoo2/ui/text_input.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -42,6 +44,13 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(b.in_area(ui::BookArea::abilities).size() == 35);
         CHECK(b.in_area(ui::BookArea::how_to).size() == 16);
         CHECK(b.in_area(ui::BookArea::rules).size() == 6);
+        if (language == Language::german) {  // our own pages are found by their umlauts too
+            CHECK(std::ranges::any_of(b.pages, [](const ui::BookPage& p) {
+                return ui::text_matches(p.key,
+                                        "Gr\xC3\xB6\xC3\x9F"
+                                        "te Bev");
+            }));
+        }
         auto art = ui::load_metal_art(*session.assets);
         REQUIRE(art.has_value());
         ui::EncyclopediaScreen screen(*art, *book, language);

@@ -55,13 +55,18 @@ constexpr std::size_t kBranchNameMessage = 64;  // BILLTEXT.LBX: + the branch 1.
 constexpr int kKnownFromStart = 0;
 
 // The data's text in the fonts' codes as UTF-8 for searching and sorting: the German fonts keep their own letters on
-// ASCII symbols (docs/re/formats/lbx-text.md "Letters beyond ASCII").
+// ASCII symbols (docs/re/formats/lbx-text.md "Letters beyond ASCII"), our own words have the Latin-1 codes.
 std::string key_of(std::string_view text, bool german_data) {
     constexpr std::array<std::pair<char, std::string_view>, 7> kGerman{
         {{']', "Ä"}, {'{', "Ö"}, {'$', "Ü"}, {'[', "ä"}, {'}', "ö"}, {'#', "ü"}, {'|', "ß"}}};
     std::string out;
     for (const char c : text) {
         const auto u = static_cast<unsigned char>(c);
+        if (const std::string letter = u >= 0x80 ? render::font_text_to_utf8({&c, 1}, false) : std::string{};
+            letter.size() > 1) {
+            out += letter;
+            continue;
+        }
         if (u < 0x20 || u >= 0x80) {
             continue;  // soft hyphens and colour codes have no letter
         }
