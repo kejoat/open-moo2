@@ -498,6 +498,12 @@ private:
             }
             return scouts(s);
         }
+        if (tag == "wind") {
+            if (auto e = once(s, seen_wind_)) {
+                return e;
+            }
+            return windows(s);
+        }
         if (tag == "TURN") {
             if (auto e = once(s, seen_turn_)) {
                 return e;
@@ -918,6 +924,31 @@ private:
         return std::nullopt;
     }
 
+    // The windows after a turn that still wait (#554): printable ASCII lines; what a line means is the reader's
+    // (app/open_windows.hpp).
+    std::optional<RemakeError> windows(const Section& s) {
+        if (s.payload.size() > kRemakeMaxTextSection) {
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("waiting windows of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
+                                    s.payload.size());
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            const std::size_t eol = std::min(text.find('\n', pos), text.size());
+            const std::string_view line = text.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (line.empty()) {
+                continue;
+            }
+            if (!is_wait_line(line)) {
+                return err(RemakeErrorCode::bad_value, s.at, "waiting windows: a line is not printable ASCII");
+            }
+            out_.windows.emplace_back(line);
+        }
+        return std::nullopt;
+    }
+
     // The turn that waits (#439): printable ASCII lines; what a line means is the reader's (app/turn_record.hpp).
     std::optional<RemakeError> waiting_turn(const Section& s) {
         if (s.payload.size() > kRemakeMaxTextSection) {
@@ -948,7 +979,8 @@ private:
     std::vector<Section> sections_{};
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
-         seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false;
+         seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
+         seen_wind_ = false;
 };
 
 // ---- writing ----
@@ -1108,6 +1140,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     }
     for (const std::string& line : save.scouts) {
         e = e ? e : check(is_wait_line(line), name, "a line of exploring ships is not printable ASCII");
+    }
+    for (const std::string& line : save.windows) {
+        e = e ? e : check(is_wait_line(line), name, "a line of the waiting windows is not printable ASCII");
     }
     for (const std::string& line : save.turn) {
         e = e ? e : check(is_wait_line(line), name, "a line of the waiting turn is not printable ASCII");
@@ -1298,13 +1333,21 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         w.section(out, "xplr", scouts);
     }
+    if (!save.windows.empty()) {
+        std::string windows;
+        for (const std::string& line : save.windows) {
+            windows += line;
+            windows += '\n';
+        }
+        w.section(out, "wind", windows);
+    }
     if (!save.replay.empty()) {
         w.section(out, "rply", save.replay);
     }
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
-            tag == "bwai" || tag == "note" || tag == "xplr" || tag == "rply") {
+            tag == "bwai" || tag == "note" || tag == "xplr" || tag == "wind" || tag == "rply") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1359,6 +1402,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.map_notes = settings->map_notes;
         out.build_waits = settings->build_waits;
         out.scouts = settings->scouts;
+        out.windows = settings->windows;
         out.turn = settings->turn;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
@@ -1534,6 +1578,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.map_notes = save.map_notes;
     sc.build_waits = save.build_waits;
     sc.scouts = save.scouts;
+    sc.windows = save.windows;
     sc.turn = save.turn;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;

@@ -39,6 +39,7 @@ openmoo2_add_module(app
         src/turn_box.cpp
         src/new_game.cpp
         src/planet_facts.cpp
+        src/open_windows.cpp
         src/options.cpp
         src/planets_undo.cpp
         src/send_here.cpp

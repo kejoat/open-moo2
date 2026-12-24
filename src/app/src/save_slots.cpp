@@ -129,6 +129,8 @@ struct RunningGame {
           news(s.pending_news),
           summary(s.pending_summary),
           invaders(s.pending_invaders),
+          open_window(s.open_window),
+          loaded_windows(s.loaded_windows),
           council_winner(s.council_winner),
           effects(s.pending_effects),
           game_end(s.game_end),
@@ -158,6 +160,8 @@ struct RunningGame {
         s.pending_news = std::move(news);
         s.pending_summary = summary;
         s.pending_invaders = invaders;
+        s.open_window = std::move(open_window);
+        s.loaded_windows = std::move(loaded_windows);
         s.council_winner = council_winner;
         s.pending_effects = std::move(effects);
         s.game_end = std::move(game_end);
@@ -188,6 +192,8 @@ struct RunningGame {
     decltype(Session::pending_news) news;
     bool summary;
     decltype(Session::pending_invaders) invaders;
+    decltype(Session::open_window) open_window;
+    decltype(Session::loaded_windows) loaded_windows;
     int council_winner;
     decltype(Session::pending_effects) effects;
     decltype(Session::game_end) game_end;
@@ -486,7 +492,7 @@ std::string save_to_slot(Session& session, int number, std::string_view name) {
     if (number < 1 || number > kSaveSlots) {
         return std::format("save slot {} does not exist, the slots are 1 to {}", number, kSaveSlots);
     }
-    save::SaveFile copy = *session.save;
+    save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = name.empty() ? default_save_name(session) : std::string{name.substr(0, kNameLength)};
     std::string err = write_slot(session, session.save_dir, number, std::move(copy));
     if (err.empty()) {
@@ -510,8 +516,8 @@ std::string write_auto_save(const Session& session) {
     if (!session.save) {
         return "no game is running";
     }
-    save::SaveFile copy = *session.save;
-    copy.header.description = "(Auto Save)";  // as the original names it
+    save::SaveFile copy = *game_to_save(session);  // #554
+    copy.header.description = "(Auto Save)";       // as the original names it
     return write_slot(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir, kAutoSaveSlot,
                       std::move(copy));
 }
@@ -596,7 +602,7 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     if (std::string problem = prepare_folder(path.parent_path()); !problem.empty()) {
         return problem;
     }
-    save::SaveFile copy = *session.save;
+    save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = session.language == Language::german ? "Schnellspeicherung" : "Quick save";
     keep_other_game(session, path);
     std::string err = write_game_save(session, copy, path);

@@ -91,6 +91,7 @@ void show_view(Session& session, const SeatView& view) {
     session.pending_reports.clear();
     session.pending_summary = false;
     session.pending_invaders.reset();
+    session.open_window.reset();
 }
 
 // The rows of the "next player" screen.
@@ -202,6 +203,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     if (auto err = begin_seat(session, *next)) {
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
+    restore_waiting_windows(session);
     if (!seats.notice.empty()) {
         OPENMOO2_LOG_DEBUG("app", "a report box with the hot seat's notice is queued");
         session.pending_reports.push_back(std::exchange(seats.notice, {}));

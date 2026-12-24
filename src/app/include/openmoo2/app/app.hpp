@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/run_state.hpp"
@@ -230,6 +231,10 @@ struct Session {
     bool pending_summary = false;
     // The announcement of an invader wave, shown before the news: their room or the clip.
     std::optional<sim::InvaderNotice> pending_invaders{};
+    // The window after the turn that is open and only tells something: a save goes back behind it (#554). And what a
+    // loaded save says still waits, until its empire's human is at the screen.
+    std::optional<OpenWindow> open_window{};
+    std::optional<WaitingWindows> loaded_windows{};
     // Several humans at one computer (docs/re/hotseat.md): per empire what the screens keep from turn to turn.
     std::shared_ptr<SeatMemory> seats{};
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
@@ -253,6 +258,8 @@ struct Session {
         pending_news.clear();
         pending_summary = false;
         pending_invaders.reset();
+        open_window.reset();
+        loaded_windows.reset();
         data_notice.clear();
         data_missing.clear();
         windows_held = false;
