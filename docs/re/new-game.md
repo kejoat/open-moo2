@@ -48,9 +48,9 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
   and the window. Colours (palette indices, body / shade): 220 / 213, but darker for the row that comes in at the bottom and for the one that leaves at the
   top (0x81147; *verified* 2026-12-24 in the running 1.31 EN, nine pictures with the roll's place read from memory; and the program's own routine for 520 steps in the oracle, 7,352 rows, none different from this rule). At the bottom, d = 422 - top, 0 to 12: body 213 + 2 x (d / 4),
   shade 211, so 213 for the tops 422 and 420, 215 for 418 and 416, 217 for 414 and 412, 219 for 410. At the top, e = 179 - top, 1 to 13: body 217 - 2 x (e / 3), shade 212. **The roll loops** (issue #171, verified 2026-12-16 with 110 grabs one second apart and a fit of the step against the time:
-  the rate is 6.06 to 6.07 steps a second): the last row has left the window at step about 461, the window then stays empty and the
+  the rate is 6.06 to 6.07 steps a second): the last row has left the window with step 521, the window then stays empty and the
   roll starts again at step 0 **87.59 s after the previous start** (531.6 steps; the remake restarts after 532 steps, so the
-  blank phase lasts about 11.8 s). Whether the 1.8 s of the first start is part of the cycle is not separable: the cycle length
+  blank phase lasts about 1.8 s, ten passes of the menu). Whether the 1.8 s of the first start is part of the cycle is not separable: the cycle length
   (not 1.8 s plus the scroll) is what was measured. **Every return to the menu starts the roll
   anew** (*verified* 2026-12-23 after options and hall of fame: its first row comes in about 2 s after the menu is back). Frames of this roll made it look as if the title picture behind moved: that was a mismatch of the step, not an
   animation.

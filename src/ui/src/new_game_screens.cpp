@@ -214,21 +214,24 @@ namespace {
 
 constexpr std::size_t kCreditFont = 3;
 constexpr std::int32_t kCreditHSpace = 1;
-// Palette indices of the orange of the roll as body / shade (glyph colour slots 2 / 1), by the top of the row: full up
-// to 410, then fading to darker oranges as the row comes in at the bottom (verified for the rows at 404, 406, 418, 420;
-// the steps in between 412..416 are *hypothesis*, taken from the colours seen there).
-// The row's two orange shades by its top.
-std::array<std::uint8_t, 2> credit_colours(std::int32_t top) {
-    if (top <= 410) {
-        return {220, 213};
+constexpr std::int32_t kCreditFullColoursTop = 300;  // a row in the middle of the window
+// The colours of a row of the roll by its top, for the glyph slots 0, 1, 2 and 3 to 7 (docs/re/new-game.md "Main
+// menu"): darker while the row comes in at the lower edge of the window and while it leaves at the upper one.
+std::array<std::uint8_t, 8> credit_colours(std::int32_t top) {
+    const auto shades = [](std::int32_t shade, std::int32_t body, std::int32_t second) {
+        const auto b = static_cast<std::uint8_t>(body);
+        return std::array<std::uint8_t, 8>{
+            static_cast<std::uint8_t>(shade), b, static_cast<std::uint8_t>(second), b, b, b, b, b};
+    };
+    if (const std::int32_t in = kCreditClip.y2 - top; in < kCreditRowPitch) {
+        const std::int32_t lighter = 2 * (in / 4);
+        return shades(211, 213 + lighter, 212 + lighter);
     }
-    if (top <= 412) {
-        return {219, 211};
+    if (const std::int32_t out = kCreditClip.y1 - top; out >= 0) {
+        const std::int32_t darker = 2 * (out / 3);
+        return shades(212, 217 - darker, 215 - darker);
     }
-    if (top <= 416) {
-        return {217, 211};
-    }
-    return top <= 418 ? std::array<std::uint8_t, 2>{215, 211} : std::array<std::uint8_t, 2>{213, 211};
+    return shades(213, 220, 218);
 }
 
 // The first row of a column that the lower rail or its device takes: from there down the picture is metal, grey and not
@@ -285,14 +288,17 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
     }
     // After its last row the window stays empty until the cycle is over, as in the original (docs/re/new-game.md).
     const std::int32_t start = behind ? kCreditHiddenTop : kCreditFirstRowTop;
-    const std::int32_t s = step % kCreditCycleSteps;
+    const std::int32_t s = step % credit_cycle_steps(behind);
+    if (s == 0) {
+        return;  // the original's first picture is that of step 1; the Remake's first row is still hidden
+    }
     const render::ClipRect window{kCreditClip.x1 + left_edge, kCreditClip.y1, kCreditClip.x2 + left_edge,
                                   behind ? kCreditHiddenTop + kCreditRowPitch : kCreditClip.y2};
     const render::Framebuffer8 before = behind ? surface.pixels() : render::Framebuffer8{};
     surface.set_clip(window);
     for (std::int32_t j = 0; j < rows; ++j) {
         const std::int32_t top = start + kCreditRowPitch * j - 2 * s;
-        if (top > (behind ? kCreditHiddenTop : kCreditClip.y2) || top + 14 < kCreditClip.y1) {
+        if (top > window.y2 || top + kCreditRowPitch <= window.y1) {
             continue;
         }
         render::TextStyle style;
@@ -300,10 +306,10 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
         style.hspace = kCreditHSpace;
         style.outline_style = 4;
         style.outline_colour = 0;
-        const std::array<std::uint8_t, 2> c = credit_colours(behind ? 0 : top);
-        style.colours = {c[1], c[0], c[0], c[0], c[0], c[0], c[0], c[0]};
-        // Each text is clipped to its own top: the outline never rises above the row the text starts on (verified).
-        const render::ClipRect clip{window.x1, std::max(window.y1, top), window.x2, window.y2};
+        style.colours = credit_colours(behind ? kCreditFullColoursTop : top);
+        // Each row is drawn into a strip of its own height: an outline never leaves it.
+        const render::ClipRect clip{window.x1, std::max(window.y1, top), window.x2,
+                                    std::min(window.y2, top + kCreditRowPitch - 1)};
         const auto& [left, right] = art.credit_rows[static_cast<std::size_t>(j)];
         const auto put = [&](render::Point at, const std::string& text) {
             render::draw_text(surface.pixels(), *art.fonts, style, {at.x + left_edge, at.y}, text, &clip);
@@ -555,12 +561,12 @@ Transition MainMenuScreen::tick() {
         return Transition::stay();
     }
     ++ticks_;
-    // The roll loops: after kCreditCycleSteps steps (the last row has long left the window) it starts again.
+    // The roll loops: after a cycle (the last row has left the window) it starts again.
     state_.credit_step = ticks_ < kCreditStartTicks
                              ? -1
                              : static_cast<std::int32_t>(static_cast<std::int64_t>(ticks_ - kCreditStartTicks) *
                                                          kCreditStepsPer60000Ticks / 60000) %
-                                   kCreditCycleSteps;
+                                   credit_cycle_steps(state_.credits_behind);
     return Transition::stay();
 }
 
