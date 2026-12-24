@@ -4999,6 +4999,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.refused_boarding_list",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Weapon list under a refused boarding",
+				"de": "Waffenliste unter einem verweigerten Entern"
+			},
+			"sees": {
+				"en": "In a battle, weapons light up in the list while the message about a refused boarding is open, though nobody aims.",
+				"de": "In einem Kampf leuchten Waffen in der Liste auf, solange die Meldung über ein verweigertes Entern offen ist, obwohl niemand zielt."
+			},
+			"when": {
+				"en": "When the tip of the pointer stands on the ship and the weapons could fire at it. A few pixels to the side the list stays dark.",
+				"de": "Wenn die Spitze des Zeigers auf dem Schiff steht und die Waffen darauf feuern könnten. Ein paar Pixel daneben bleibt die Liste dunkel."
+			},
+			"right": {
+				"en": "The list stays as it was: before and after the message it is dark, too.",
+				"de": "Die Liste bleibt, wie sie war: Vor und nach der Meldung ist sie auch dunkel."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Leaves the list alone while the message is open.",
+				"de": "Lässt die Liste in Ruhe, solange die Meldung offen ist."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/tactical-boarding.md",
+				"ref": "B18"
+			},
+			"issue": 615,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 252
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 615
+				}
+			]
+		},
+		{
 			"id": "fix.ui.score_icons",
 			"state": "switch",
 			"group": "screens",

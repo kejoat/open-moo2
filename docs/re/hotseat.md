@@ -49,6 +49,24 @@ are dark. **One click on a bright row loads it** and leads to the choice of the 
 whose number is one too low, and the dates have no month: two faults of the original, kept in Classic unless the bug-fix menu mends them (`fix.ui.load_list_month`,
 `fix.ui.load_slot_number`, #604). No save for several at all: notice H 0xF4 instead of the list (*verified* 2026-12-24). Escape or cancel (`MULTIGM.LBX` 257 at (191, 344)) goes back to the kind of game.
 
+**A game played over a network or a line** (modes 2 and 3) goes on with all its humans at one computer (*verified* 2026-12-24, #605). Nothing is asked: the
+list remembers the mode of the set-up over the load and writes it back (0xF489A, 0xF48B8), so the game has mode 1 from then on; and it sets +0x2B, the number of
+the human's computer in the network, to -1 for every empire, in a game that was at one computer all along too. Nothing else of the save changes. The
+choice of the next player follows:
+
+- Every living human has a row, open for a click, whoever saved the game: a network game never sets the mark of a turn that is over (+0x2D; 0x83443 sets it in
+  mode 1 only).
+- **Who had left the game is no human any more** (the host gives his empire to the computer, +0x28 and +0x2B; *static*, 0xFC1ED, 0xFA7C8), so he has no row and his
+  empire is played by the computer. Seen with four humans of whom one had left.
+- With one human left there is no choice: the mode becomes 0 and his map opens at once.
+
+How an ordinary game gets such a save (*static*): SAVE in the GAME menu, which stays lit in a network game while LOAD and NEW are dark; and the automatic save, which
+every computer writes into slot 10 each turn after its human's reports (0xFE8A5; every fourth turn in modes 0 and 1). The computer that saves is the one whose human is
+the current one. The saves for the experiment were recorded games of two and four humans with the mode, the numbers +0x2B, +0x2D and the current human set by these rules;
+**not known** is whether a real network game leaves other bytes different, above all the bits of the reports that are through.
+
+The other ways refuse such a save: the lists of the main menu and the GAME menu with H 0xB4, and *continue* is dark (*verified*).
+
 **The galaxy.** The humans are the first players of the list, in the order in which they chose. The computer players draw their races and colours after
 them as in a game of one; a taken one is drawn again. *Verified*: from the same seed the remake makes the same map for both humans.
 
@@ -265,7 +283,8 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 - the name a save gets by itself is the turn and the stardate, not ruler, race and number of colonies;
 - quick load, like every load, leads to the choice of the next player;
 - while the other human answers in a talk he is the one who sits there (`AnswersInTalk`), until the talk goes back or is broken off;
-- LOAD in the kind of game opens the list of the main menu, which refuses a game of one human there.
+- LOAD in the kind of game opens the list of the main menu, which refuses a game of one human there; a network game goes on as in the original, and
+  the main menu's own list says where to open it (#605).
 
 ## Verification
 
@@ -283,8 +302,6 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 
 ## Open
 
-- A saved network or modem game is bright in the list of saves and goes on at one computer in the original (*static*); the remake answers that such
-  games are not possible yet.
 - Closing the window of the program has no counterpart in the original.
 - Sounds: the remake plays the click of a plain field (41) where the original plays that of a button (40), as on all its screens
   ([`game-audio.md`](game-audio.md)).

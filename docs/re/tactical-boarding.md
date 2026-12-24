@@ -61,6 +61,14 @@ The checks stand in this order: a monster, the planet, an own ship (taken in thi
 0x23), no marines, and with special 0x23 at a distance or against a ship under way the facing shield and special 0xD. The facing shield does not end
 them: a target with both gets **two boxes**, one after the other (0x45BA3, *verified* 2026-12-24).
 
+**The weapon list under the warning box** (*verified* 2026-12-24, English 1.31, #615). Before the box is drawn, its start (0x77961) switches to the plain pointer and
+has the screen drawn once more. That drawing (0x2F869) lights the weapon lines that bear on the ship under the pointer when the pointer's picture is 1 or 12:
+in board mode it never is, with the box's pointer it is. And the plain pointer's hot point is its corner, 12 pixels up and left of the one that chose the ship.
+So the list is bright when the pointer's corner stands on a ship the weapons bear on (seen: a monster, the planet, a foreign ship), and dark when only its
+middle does. One ship refused twice for the same reason, the pointer about 20 pixels apart: once bright, once dark. The target window does not follow (it is
+drawn on the page behind), a stack under the corner would show its own (*static*). After the box the whole screen is made again, dark.
+Classic does the same; `fix.ui.refused_boarding_list` keeps the list as it was.
+
 The pointer in board mode has its hot point at (12, 12) of its picture: with the pointer's corner in the lower right part of a ship the click
 already means the next cell. There is no ship, so nothing happens and no box opens, in the original as in the remake (*verified* 2026-12-22, a
 click in the middle of the 20 x 20 pixels of a small ship).
