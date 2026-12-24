@@ -1,7 +1,9 @@
 ---
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-/* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state. */
+/* Lists of the page "OpenMOO2 and orion2re" (src/data/comparison.json): reported faults and ideas, each with our state.
+   Where a table has less room than it needs, each row becomes a block with our state right under the text (#656); the roles keep it a
+   table for screen readers there. */
 import data from '../data/comparison.json';
 import { langOf } from '../data/site';
 import { ISSUES } from '../data/status';
@@ -50,15 +52,15 @@ const IDEA: Record<string, string> = de
 							{g.title} <span class="cmp-n">{g.rows.length}</span>
 						</summary>
 						<div class="cmp-t" lang="en">
-							<table>
-								<thead>
-									<tr><th>#</th><th>What the player sees, when, and what would be expected</th><th>Fault of, source</th><th>OpenMOO2</th></tr>
+							<table role="table">
+								<thead role="rowgroup">
+									<tr role="row"><th role="columnheader">#</th><th role="columnheader">What the player sees, when, and what would be expected</th><th role="columnheader">Fault of, source</th><th role="columnheader">OpenMOO2</th></tr>
 								</thead>
-								<tbody>
+								<tbody role="rowgroup">
 									{g.rows.map((r) => (
-										<tr id={`f${r.n}`}>
-											<td>{r.n}</td><td><strong>{r.see}</strong><small>When: {r.when}</small><small>Expected: {r.want}</small></td><td>{KIND[r.kind]}<small>{r.source}</small></td>
-											<td>
+										<tr role="row" id={`f${r.n}`}>
+											<td role="cell">{r.n}</td><td role="cell"><strong>{r.see}</strong><small>When: {r.when}</small><small>Expected: {r.want}</small></td><td role="cell" class="cmp-k" data-label="Fault of:">{KIND[r.kind]}<small>{r.source}</small></td>
+											<td role="cell" class="cmp-us">
 												<span class={`cmp-s cmp-${r.state}`}>{name(r.state)}</span>
 												{(r.state === 'dropped' ? r.reason : r.note) && <small>{r.state === 'dropped' ? r.reason : r.note}</small>}
 												{r.issue && <a href={`${REPO}${r.issue}`}>#{r.issue}</a>}
@@ -78,15 +80,15 @@ const IDEA: Record<string, string> = de
 	{
 		part === 'ideas' && (
 			<div class="cmp-t" lang="en">
-				<table>
-					<thead>
-						<tr><th>#</th><th>Idea</th><th>What the player gains</th><th>Kind</th><th>OpenMOO2</th></tr>
+				<table role="table">
+					<thead role="rowgroup">
+						<tr role="row"><th role="columnheader">#</th><th role="columnheader">Idea</th><th role="columnheader">What the player gains</th><th role="columnheader">Kind</th><th role="columnheader">OpenMOO2</th></tr>
 					</thead>
-					<tbody>
+					<tbody role="rowgroup">
 						{ideas.map((i) => (
-							<tr id={`i${i.n}`}>
-								<td>{i.n}</td><td>{i.what}</td><td>{i.gain}</td><td>{KIND[i.kind]}</td>
-								<td>
+							<tr role="row" id={`i${i.n}`}>
+								<td role="cell">{i.n}</td><td role="cell">{i.what}</td><td role="cell">{i.gain}</td><td role="cell" class="cmp-k" data-label="Kind:">{KIND[i.kind]}</td>
+								<td role="cell" class="cmp-us">
 									<span class={`cmp-s cmp-${i.state}`}>{IDEA[i.state]}</span>
 									{i.state === 'dropped' && i.reason && <small>{i.reason}</small>}
 									{i.issue && <a href={`${REPO}${i.issue}`}>#{i.issue}</a>}
@@ -107,7 +109,7 @@ const IDEA: Record<string, string> = de
 	.cmp details { border-top: 1px solid var(--mo-line); padding: 0.6rem 0; }
 	.cmp summary { cursor: pointer; font-weight: 600; color: var(--mo-text); }
 	.cmp-n { font-weight: 400; color: var(--mo-muted); }
-	.cmp-t { overflow-x: auto; margin-top: 0.6rem; }
+	.cmp-t { container-type: inline-size; overflow-x: auto; margin-top: 0.6rem; }
 	.cmp table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: 0.88rem; }
 	.cmp th, .cmp td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--mo-line); }
 	.cmp th { color: var(--mo-muted); font-weight: 600; }
@@ -118,4 +120,22 @@ const IDEA: Record<string, string> = de
 	.cmp-part, .cmp-partly, .cmp-known, .cmp-asked, .cmp-works, .cmp-waiting { color: var(--mo-a2); }
 	.cmp small { display: block; color: var(--mo-muted); }
 	.cmp a { display: block; color: var(--mo-a1); }
+	/* less room than the smallest width of the table: nothing may need moving sideways (#656) */
+	@container (max-width: 33.99rem) {
+		.cmp table { display: block; min-width: 0; }
+		.cmp tbody { display: block; }
+		.cmp thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+		.cmp tbody tr { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr); gap: 0.25rem 0.4rem; padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--mo-line); }
+		.cmp td { grid-column: 2; order: 2; padding: 0; border: 0; overflow-wrap: anywhere; }
+		.cmp td:first-child { grid-column: 1; order: 0; color: var(--mo-muted); }
+		.cmp td:nth-child(2) { order: 0; font-weight: 600; color: var(--mo-text); }
+		.cmp td small { font-weight: 400; }
+		.cmp td.cmp-us { order: 1; display: flex; flex-wrap: wrap; gap: 0 0.8rem; }
+		.cmp-us small { flex-basis: 100%; }
+		/* the column titles are out of sight here, so this line names itself */
+		.cmp td.cmp-k { order: 3; font-size: 0.8rem; color: var(--mo-muted); }
+		.cmp-k::before { content: attr(data-label) ' '; }
+		.cmp-k small { display: inline; font-size: inherit; }
+		.cmp-k small::before { content: '\B7\20'; margin-left: 0.3rem; }
+	}
 </style>
