@@ -8,7 +8,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 
 #include "openmoo2/core/expected.hpp"
@@ -48,8 +47,9 @@ struct LeaderOfferArt {
 // Where the offer stands: asked, answered or too dear.
 enum class LeaderOfferState : std::uint8_t { question, rejected, too_expensive, hired };
 
-// The sentence about the technologies the leader brings along, as the original builds it into the offer ("" = none).
-[[nodiscard]] std::string leader_gift_text(Assets& assets, std::span<const std::uint8_t> gifts);
+// The sentence about the technologies and the government the leader brings along, as the original builds it into the
+// offer ("" = none).
+[[nodiscard]] std::string leader_gift_text(Assets& assets, const sim::LeaderOfferView& offer);
 
 // `kind` 0 ship officer, 1 colony leader; `gifts` the sentence about the technologies the leader brings ("" = none).
 void draw_leader_offer(Surface& surface, const LeaderOfferArt& art, const sim::LeaderRow& row, std::size_t kind,

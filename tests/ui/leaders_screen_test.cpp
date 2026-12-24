@@ -331,3 +331,23 @@ TEST_CASE("leaders screen: what was scanned in the system display stays until so
     (void)screen.handle(mouse(Type::mouse_move, 570, 152));
     CHECK(scanned() == 1);
 }
+
+// Seen in the original (2026-12-24): a system is drawn once without its planets after it was loaded.
+TEST_CASE("leaders screen: only Classic shows another star without planets for one pass (#235)", "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    view.stars.resize(4);
+    view.has_colony = {true, false, false, true};
+    view.capital_star = 0;
+    for (const bool classic : {false, true}) {
+        ui::LeadersScreen screen(view, std::make_shared<ui::LeadersArt>());
+        screen.set_original(classic);
+        screen.end_first_pass();
+        (void)screen.handle(key('.'));
+        CHECK(screen.state().star == 3);
+        CHECK(screen.state().first_pass == classic);
+        for (int k = 0; k < 60; ++k) {
+            (void)screen.tick();
+        }
+        CHECK_FALSE(screen.state().first_pass);
+    }
+}

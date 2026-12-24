@@ -48,7 +48,8 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
 
 - A **leader record** is listed on the page of its kind (record byte +0x23: 0 ship officer, 1 colony leader) when its **employer**
   (+0x3A) is the viewer and its status (+0x39) is 0, 1, 2, 3 or 4 (not the pool 0xFF, not dead 0xFE). The first **four** in record order
-  fill the panels, so a fifth leader of a kind is not shown.
+  fill the panels, so a fifth leader of a kind is not shown (*verified* 2026-12-24 with prepared saves of five and six; a game never has more than four, see
+  [`leaders.md`](leaders.md) section 4). HIRE is lit for every offer of the kind, also for one that found no panel (0x9427B).
 - Status words under the portrait (H string numbers, see "Texts"): 0 idle, 2 on the move on the screen, 1 the ship's or star's name,
   4 "for hire (N)" with N = 30 - the offer's age (+0x37), in red. A leader of status 4 or with a positive timer (+0x37) is drawn
   with the **darkened** portrait.
@@ -154,6 +155,11 @@ free input).
   Font 1, colour slot 0 = 0x6E and slots 1..7 = 0x73 (no outline), right edge x 624 (`left = x + 1 - width`), top y 187 on this screen
   (the popup: x = box + 329, bottom = box + 230 - (font height + 1) - 2, static). *Verified*: every pixel of the line equal in the
   capture of a wormhole star.
+- **The first pass** (*verified* 2026-12-24, the picture read before it was shown: opening the screen, arrows, tab and notice): loading a system (0xA3FE6) sets a mark,
+  and the first picture drawn after it has the sun, the marks of the colonies and the star line, but **neither orbits nor planets** (0xA3643). So every
+  other star appears half drawn for one pass. When a right click on a portrait moves the display, its green notice opens over that first pass and it
+  stays until the notice is closed; the fleet strip is then still the one of the star before, and on the ship page the grid still shows
+  the ships of the fleet before (the small map already has the new star or fleet). Classic does the same; the Remake draws everything at once.
 - **Not drawn by the remake:** the monster-sighting variant (a star the viewer cannot view but with a monster it sighted shows the
   special-system picture in the box: static).
 
@@ -314,10 +320,12 @@ break and for the centring (*verified*, #235: seven offers pixel equal; a line a
 
 **After a turn** the same popup asks when a leader offers to join (player +0x5A1 = the record), after the research report and choice:
 text E 2 (rank and name, cost, upkeep, gift sentence). The gift sentence: E 0xD0, then per technology E 7 with its name, ", " between
-them; record 0x2F adds E 0xCF with the next government's name when the empire has the first stage of one (even number in +0x89F). The answer
+them; record 0x2F adds E 0xCF with the next government's name (E 636 + number) when the empire has the first stage of one (even number in +0x89F). Every
+technology of the record is named, also one the empire knows. A text that is higher than its box gets narrower blanks, pixel by pixel, before anything else (0x102FD8; other boxes that use this printer were not looked at). The answer
 shows E 4 (hired) or E 6 (rejected), and the next click closes; with a treasury below the cost only E 5 is shown. HIRE is dull
 with E 5 and E 6: it is not drawn, the box picture holds the dull button. Rejected = on offer for
-30 turns. +0x5A1 becomes 0xFF (*verified*: hired for both kinds, rejected, too expensive; the gift sentence is static).
+30 turns. +0x5A1 becomes 0xFF (*verified*: hired for both kinds, rejected, too expensive; the gift sentence with one
+and three technologies and with the government, 2026-12-24).
 
 **Keys of the offer after a turn** (*verified* 2026-12-20, 1.31 English, #227/#269): while the question stands Escape, Enter and the space bar do nothing; **R**
 rejects (the answer text shows, the popup stays); **H** hires (*hypothesis*: its result was not seen, it follows from the same table of keys). After the answer
@@ -339,10 +347,8 @@ then holds them. The remake does the same in both modes (`save::set_leader_title
 
 ## Open
 
-- Under the notice of a right click on a portrait the original shows the new star's system half drawn (sun and markers, no orbits and
-  planets), on the ship page still the old fleet, until the notice is closed; the remake shows the new display at once.
 - The planet rotation counter and the extra cases: one of six stars of the colony page differs in 175 pixels and one in 1 pixel
   (a planet whose frame phase is not the common counter's, hypothesis; to be measured).
 - The monster-sighting variant (no capture).
-- Only read from the code, not seen live: the limit of four leaders per kind, the gift sentence, the message H 0x114.
-- Help texts of a skill (a right click on a skill line). The government name in the gift sentence of record 0x2F is not shown by the remake.
+- Only read from the code, not seen live: the messages H 0x113 and H 0x114.
+- Help texts of a skill (a right click on a skill line).

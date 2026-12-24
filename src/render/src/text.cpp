@@ -256,7 +256,6 @@ std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::strin
 
 TextStyle squeezed_style(const FontSet& fonts, TextStyle style, std::string_view text, std::int32_t width) noexcept {
     // Narrow the blank first, then the letter spacing, then take the next smaller font.
-    constexpr std::array<std::int32_t, formats::kFontCount> kSmallestBlank{0, 1, 1, 1, 2, 3};
     style.font = std::min<std::size_t>(style.font, formats::kFontCount - 1);
     while (text_width(fonts, style, text) > width) {
         const FontFace& face = fonts.faces[style.font];

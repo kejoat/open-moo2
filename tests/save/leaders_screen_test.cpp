@@ -160,6 +160,14 @@ TEST_CASE("leaders screen view: the first four hired or offered leaders of each 
     CHECK(v.rows[0][1].status == 4);
 }
 
+TEST_CASE("leaders screen view: an offer that finds no panel still lights HIRE", "[save][leaders]") {
+    const sim::LeadersView v =
+        view_of(crafted_save({{1, 1, 0, 0}, {2, 1, 0, 0}, {3, 1, 0, 0}, {4, 1, 0, 0}, {5, 1, 4, 0}}));
+    CHECK(v.rows[1].size() == 4);
+    CHECK(v.offer_waiting[1]);
+    CHECK_FALSE(v.offer_waiting[0]);
+}
+
 TEST_CASE("leaders screen view: the level follows the experience and the skill lines list the kind's skills first",
           "[save][leaders]") {
     // Colony leader with the common skill bit 0x100 (wealth, table row 28) and the colony skill bit 0x04 (row 12).

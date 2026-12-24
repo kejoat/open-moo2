@@ -46,14 +46,16 @@ void draw_centred(Surface& surface, const render::FontSet& fonts, std::string_vi
     style.outline_style = 4;
     style.outline_colour = 0;
     style.hspace = 1;
-    const render::ParagraphLayout layout = render::layout_paragraph(fonts, style, text, box.w);
+    // A text that is too high gets narrower blanks first (seen with three technologies, 2026-12-24).
+    const render::ParagraphLayout layout = render::squeeze_paragraph(fonts, style, text, box.w, box.h, true);
     const std::int32_t top = box.y + box.h / 2 - layout.height() / 2;
     render::TextStyle ts;
-    ts.font = style.font;
+    ts.font = layout.style.font;
     ts.colours = style.colours[0];
-    ts.outline_style = style.outline_style;
+    ts.outline_style = layout.style.outline_style;
     ts.outline_colour = style.outline_colour;
-    ts.hspace = style.hspace;
+    ts.hspace = layout.style.hspace;
+    ts.space_width = layout.style.space_width;
     for (std::size_t i = 0; i < layout.lines.size(); ++i) {
         for (const render::ParagraphRun& run : layout.lines[i].runs) {
             const std::int32_t w = render::text_width(fonts, ts, run.text);
@@ -116,26 +118,33 @@ Expected<std::shared_ptr<const LeaderOfferArt>, std::string> load_leader_offer_a
     return std::shared_ptr<const LeaderOfferArt>{std::move(art)};
 }
 
-// The sentence naming the technologies a leader brings along.
-std::string leader_gift_text(Assets& assets, std::span<const std::uint8_t> gifts) {
+// The sentence naming the technologies and the government a leader brings along (0xC760E).
+std::string leader_gift_text(Assets& assets, const sim::LeaderOfferView& offer) {
     constexpr std::size_t kEGiftHeader = 0xD0;   // before the first technology
     constexpr std::size_t kEGift = 7;            // one technology
+    constexpr std::size_t kEGovernment = 0xCF;   // the government
+    constexpr std::size_t kEGovernments = 636;   // + number: their names
     constexpr std::size_t kResearchFields = 83;  // the technology name list starts with the research fields
     auto e = assets.e_strings();
     auto names = assets.tech_names();
-    if (gifts.empty() || !e || !names) {
+    const std::vector<std::uint8_t>& gifts = offer.gifts;
+    if ((gifts.empty() && !offer.government) || !e || !names) {
         return {};
     }
     const auto text = [&](std::size_t number) {
         auto s = (*e)->at(number);
         return s ? std::string{*s} : std::string{};
     };
-    std::string out = text(kEGiftHeader);
+    std::string out = gifts.empty() ? std::string{} : text(kEGiftHeader);
     for (std::size_t i = 0; i < gifts.size(); ++i) {
         const std::size_t n = kResearchFields + gifts[i];
         const std::string name = n < (*names)->size() ? (**names)[n] : std::string{};
         out += i == 0 ? "" : ", ";
         out += format_game_text(text(kEGift), std::array<FormatArg, 1>{std::string_view{name}});
+    }
+    if (offer.government) {
+        const std::string name = text(kEGovernments + *offer.government);
+        out += format_game_text(text(kEGovernment), std::array<FormatArg, 1>{std::string_view{name}});
     }
     return out;
 }

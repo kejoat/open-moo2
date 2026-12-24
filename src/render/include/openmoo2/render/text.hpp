@@ -85,6 +85,9 @@ struct TextStyle {
                                       std::span<const std::uint8_t> text) noexcept;
 [[nodiscard]] std::int32_t text_width(const FontSet& fonts, const TextStyle& style, std::string_view text) noexcept;
 
+// The narrowest blank of each font when a text is squeezed into its place (0x399684).
+inline constexpr std::array<std::int32_t, formats::kFontCount> kSmallestBlank{0, 1, 1, 1, 2, 3};
+
 // The original's one-line printer for a text that must fit into `width` pixels: while the text is wider, the blank
 // shrinks to a smallest width per font, then the letter spacing to 1, then the next smaller font starts again with its
 // own blank and spacing. `style` unchanged when the text fits; the last try when not even font 0 does.

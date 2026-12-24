@@ -189,8 +189,15 @@ inline constexpr render::Point kArrivalReportOrigin{147, 104};
 [[nodiscard]] std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept;
 inline constexpr render::Point kPopupOrbitCentre{171, 134};
 
+// The original's first picture of a system after it was loaded (docs/re/leaders-screen.md "The first pass").
+struct PopupFirstPass {
+    bool no_planets = false;                     // neither planets nor orbits, only the marks of the colonies
+    const StarSystemPopupArt* fleets = nullptr;  // the system whose fleet icons still stand there; null = its own
+};
+
 void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, render::Point origin,
-                            std::uint32_t frame_counter, const PopupHover& hover = {});
+                            std::uint32_t frame_counter, const PopupHover& hover = {},
+                            const PopupFirstPass& first = {});
 
 // Colours 192..255 of `palette` as the box of `art` sets them: those of its planets.
 void popup_planet_colours(const StarSystemPopupArt& art, formats::Vga6Palette& palette);

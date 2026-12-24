@@ -580,8 +580,13 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     if (page == 1 && state.star >= 0) {
         if (const auto found = art.systems.find(static_cast<std::uint16_t>(state.star)); found != art.systems.end()) {
             if (layout.original_size()) {
+                PopupFirstPass first{.no_planets = state.first_pass};
+                if (const auto before = art.systems.find(static_cast<std::uint16_t>(state.fleets_of));
+                    state.fleets_of >= 0 && before != art.systems.end()) {
+                    first.fleets = before->second.get();
+                }
                 draw_star_system_popup(surface, *found->second, kLeadersSystemOrigin, state.system_frame,
-                                       state.system_hover);
+                                       state.system_hover, first);
             } else {  // it knows the original's places only: drawn in a frame of that size
                 Surface frame;
                 frame.take_frame(surface, render::Point{layout.system(), layout.system_down()});
@@ -593,12 +598,13 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     }
 
     // Ship page: the grid of the shown fleet's ships.
-    if (page == 0 && art.fleets && state.fleet_icon >= 0 &&
-        static_cast<std::size_t>(state.fleet_icon) < view.fleets.ships.size() &&
-        view.fleets.icons[static_cast<std::size_t>(state.fleet_icon)].owner == view.viewer) {
-        fleets_apply_ship_palette(surface, *art.fleets, view.fleets, state.fleet_icon);
-        const auto& ships = view.fleets.ships[static_cast<std::size_t>(state.fleet_icon)];
-        const std::size_t first = static_cast<std::size_t>(state.first_row * layout.columns);
+    const std::int32_t grid = state.grid_of >= 0 ? state.grid_of : state.fleet_icon;
+    const std::int32_t first_row = state.grid_of >= 0 ? state.grid_first_row : state.first_row;
+    if (page == 0 && art.fleets && grid >= 0 && static_cast<std::size_t>(grid) < view.fleets.ships.size() &&
+        view.fleets.icons[static_cast<std::size_t>(grid)].owner == view.viewer) {
+        fleets_apply_ship_palette(surface, *art.fleets, view.fleets, grid);
+        const auto& ships = view.fleets.ships[static_cast<std::size_t>(grid)];
+        const std::size_t first = static_cast<std::size_t>(first_row * layout.columns);
         for (std::size_t k = first; k < ships.size() && k < first + static_cast<std::size_t>(layout.ships()); ++k) {
             const render::Point at = layout.cell_at(static_cast<std::int32_t>(k - first));
             if (ships[k].slot == state.selected_ship) {
@@ -610,7 +616,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
         const std::int32_t rows_needed = layout.rows_of(ships.size());
         if (rows_needed > layout.grid_rows()) {
             ScrollBar bar = state.bar;
-            bar.follow(rows_needed, state.first_row);
+            bar.follow(rows_needed, first_row);
             draw_thumb(surface, art, bar, right);
         }
     }
@@ -764,11 +770,18 @@ void LeadersScreen::draw(Surface& surface) {
     draw_leaders(surface, *art_, view_, state_, layout_, wide ? &background : nullptr, extras_.language, labels_);
 }
 
+void LeadersScreen::end_first_pass() noexcept {
+    state_.first_pass = false;
+    state_.fleets_of = -1;
+    state_.grid_of = -1;
+}
+
 // A pass of the screen loop: icons, courses, the system display and the flashing box.
 Transition LeadersScreen::tick() {
     if (!passes_.tick()) {
         return Transition::stay();
     }
+    end_first_pass();
     if (!access_look().calm) {
         ++state_.fleet_flash;
     }
