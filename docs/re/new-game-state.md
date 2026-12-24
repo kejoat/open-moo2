@@ -105,7 +105,7 @@ did not know the exclusions of step 1.)
   technologies for the first landing there were lost (the effect is read from the turn step that tests the mark, not seen in a game).
 - **Nebula records:** the four records of the tail are not cleared when the generator gives a pass up and starts over, so a record of the failed pass can
   lie behind those in use (`GeneratedGalaxy::nebula_slots`); the count says how many are valid.
-- **Autosave of a new game:** the original saves slot 10 at the end of the set-up, before the generator goes back to the seed and with an empty
+- **Autosave of a new game:** the original saves slot 10 at the end of the set-up, without asking for the switch "auto save" (0x12759, *static*; only the save every fourth turn asks for it, 0x13822), before the generator goes back to the seed and with an empty
   description; most recorded saves below are this file.
 - **The first turn starts on the galaxy seed** (#946, *verified* 2026-12-24): the very last step puts the generator back to it, whatever the set-up drew. All 111 recorded saves
   made on the first map hold it, with one or several people at the computer. Until then the remake went on behind the last draw of the set-up, so the luck of every new game was another one than
