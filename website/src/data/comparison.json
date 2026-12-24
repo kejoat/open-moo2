@@ -804,12 +804,12 @@
 						"see": "Das Minenfeld eines Systems macht nicht den Schaden, den die Hilfe nennt",
 						"when": "Flieg oft hindurch und notiere den Schaden",
 						"want": "Wie beschrieben. Im Original noch zu messen",
-						"note": "150 bis 550 Punkte in Treffern zu je 20, und der Schild fängt von jedem Treffer etwas ab. Hilfe und Handbuch sagen etwas anderes"
+						"note": "150 bis 550 Punkte in Treffern zu je 20, und der Schild fängt von jedem Treffer etwas ab. Hilfe und Handbuch sagen etwas anderes; die Hilfe des Remakes nennt die echten Zahlen"
 					},
 					"kind": "original",
 					"source": "orion2re",
 					"state": "confirmed",
-					"note": "150 to 550 points in blows of 20, and shields take their part of every blow. Help and manual name other rules",
+					"note": "150 to 550 points in blows of 20, and shields take their part of every blow. Help and manual name other rules; the help of the Remake says the real numbers",
 					"issue": 759,
 					"done": "known"
 				},

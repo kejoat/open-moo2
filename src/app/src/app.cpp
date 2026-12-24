@@ -111,6 +111,7 @@
 #include "openmoo2/save/ship_design_screen.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/endgame.hpp"
@@ -138,6 +139,7 @@
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/minefield_help.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -2683,6 +2685,36 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
 }
 
+namespace {
+
+// The help the Remake tells in its own words, because the original's says something else than the game does. In the
+// language of the data, like the box around it; Classic keeps the original's text.
+void set_own_help(Session& session) {
+    if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::modern || !session.rules) {
+        session.assets->set_own_help({});
+        return;
+    }
+    constexpr std::size_t kHullNames = 542;  // of the six hull classes in the technology name table
+    std::array<std::string, 6> hulls;
+    if (const auto names = session.assets->tech_names(); names && (*names)->size() >= kHullNames + hulls.size()) {
+        std::copy_n((*names)->begin() + kHullNames, hulls.size(), hulls.begin());
+    } else {
+        OPENMOO2_LOG_WARN("app", "the help of the minefield stays the original's: no names of the hull classes");
+        return;
+    }
+    constexpr unsigned kGermanData = 1;
+    const Language language = session.assets->language() == kGermanData ? Language::german : Language::english;
+    session.assets->set_own_help(
+        [rules = session.rules, hulls = std::move(hulls), language](std::size_t record) -> std::optional<std::string> {
+            if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding]) {
+                return std::nullopt;
+            }
+            return ui::minefield_help(rules->combat, hulls, language);
+        });
+}
+
+}  // namespace
+
 // The ui assets of the open data folder; the language follows the data unless --lang chose one.
 void open_assets(Session& session) {
     constexpr unsigned kGermanData = 1;
@@ -2690,6 +2722,7 @@ void open_assets(Session& session) {
     if (!session.language_chosen) {
         session.language = session.assets->language() == kGermanData ? Language::german : Language::english;
     }
+    set_own_help(session);
     // What the colour signs add (banner names, class letters) speaks the same language, from the first picture on
     // (#522).
     ui::set_access_look(ui::access_look(), session.language);

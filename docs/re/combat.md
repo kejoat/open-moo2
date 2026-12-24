@@ -498,7 +498,8 @@ end-of-combat message. Result: the 16-bit attacker count minus defender count.
   bonuses (0x40034, four values and a per-side counter) and the record loader 0x416cf (arguments: fleet, count, the four
   bonuses); attacker count = records - 1. A defender side below 8 at a star below the star count whose owner passes
   the first net test (0x79cf9) and then the second (0x3868f, flag 1) loses the net: result -1 and **no battle**
-  (all sunk: chance `combat.net_chance` by hull class, `rnd(201) + 74` points without shields; *verified* oracle 2026-12-24, #652; not ported yet.
+  (all sunk: chance `combat.net_chance` by hull class, `rnd(201) + 74` points without shields; *verified* oracle 2026-12-24, #652; ported, #808; measured
+  alone 2026-12-24, #759: 19.8, 29.7, 38.4, 49.3, 78.5 and 100 % of the tries by hull class 0 to 5, 75 to 275 points with a shield of 5 as without; the numbers stand in `sim/minefield.hpp`.
   The defenders are counted as all records less the attackers **left**, so sunk attackers count as defenders and a side without anything left wins after round 50). Otherwise the
   defender is loaded the same way (the Antaran home uses 0x3fef2 instead); defender count = records - attacker count, minus 1
   when the colony flags are 0; the flags are saved for the message. The round loop (section 9) gives the result.
