@@ -39,7 +39,8 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 - `check_rnd.py`: the template for a routine check (below).
 - `save_state.py`: `SaveState(o, save)` puts a 1.31 save into the emulated memory the way the original's load
   routine does (tables on a heap with gap pages, pointer and count globals, the globals after the ship table incl. the
-  event table, the settings bytes the load copies, the economy-relevant load fix-ups); `load(save)` reloads.
+  event table, the settings bytes the load copies, the economy-relevant load fix-ups); `load(save)` reloads. The offsets are in
+  `../save_layout.py`: `save_offset(address)` gives the place of a global in a save (or fails when no save holds it). The recorders and case writers take them from there (#1026).
 - `check_economy.py`: the colony economy (#68) against `../economy.py`. Per save and per random variation it runs the
   original (`--stage colony`: per-colony step; `growth`: + food shipping, growth, specialty; `all`: the whole colony
   pass; `officer`: hire cost, upkeep and famous-hero bonus of every (player, leader) pair; `apply`: the turn
@@ -93,6 +94,8 @@ The EXE defaults to `original/install/1.31-en/ORION2.EXE` of this checkout or a 
 - `check_turn_roles.py` (#172): 6 checks of small turn routines against a model in the script (message space per empire, step 18's clearing, the
   memory pool mark, the messages of running events, the stranded-leader pass, the council speech pick; `-n`, `--seed`, `--control`).
 - `turn_steps_ref.py` (#192, #210, #172): not a check but the recorder of whole turns for `tests/sim/turn_steps_test.cpp`; `--vary N --change WHAT`
-  changes every save at random so that rare steps have something to do (`roles`, `talks`, `spies`, `falls`, `bases`, `small`, `invaders`).
+  changes every save at random so that rare steps have something to do (`roles`, `talks`, `spies`, `falls`, `bases`, `small`, `invaders`). Steps 3 and 46 run
+  under the conditions of the turn routine (`step_runs`), and the question whom to attack is `battle_search_ref.battle_question`, the one stand-in for all tools: the human asked is
+  from then on the one at the computer (#1025; `tests/test_turn_steps_ref.py` checks both against the original's code).
 - `tactical_frames.py` (#252): not a check but the recorder of animation frames: runs a flight, a turn or a shot of a played battle from a memory dump with the drawing code on, and keeps every picture
   as PNG with its waits and sounds (help in the script). The printed `anim` line is a case of `tests/ui/tactical_anim_test.cpp`, see [`docs/re/tactical-animations.md`](../../../docs/re/tactical-animations.md).

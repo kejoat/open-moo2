@@ -26,7 +26,7 @@ STEPS: tuple[Step, ...] = (
     Step(0x136C7, 0x1191CA, 'screen_callback_assign', 'game mode <= 1', '', '', 'installs the progress callback'),
     Step(0x136CC, 0xEEB3A, 'turn_progress_slices', '', 'players ascending', '',
          'hypothesis: share of the progress bar per living empire'),
-    Step(0x136E3, 0x63D92, 'fn_invader_turn', 'race 13 option on and no custom-game flag', '', 'invaders.py'),
+    Step(0x136E3, 0x63D92, 'fn_invader_turn', 'race 13 option on and their stop byte 0x1911B0 is 0', '', 'invaders.py'),
     Step(0x136E8, 0xDCBB0, 'player_picks_restore', '', 'players descending', '',
          'hypothesis: copies the 31 race pick bytes from +0x8BE to +0x89F once (flag +0x8DE)'),
     Step(0x136ED, 0xD3D34, 'ai_compute_data', '', 'colonies, stars, empires', '',
