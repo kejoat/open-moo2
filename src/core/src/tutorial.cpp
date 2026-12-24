@@ -60,8 +60,8 @@ constexpr std::array<TutorialEntry, kTutorialSteps> kSteps{{
         "Drücke den ersten der vier Knöpfe unten rechts und klicke dann das Bild eines Reiches an. Die Audienz "
         "beginnt."}}}},
     {S::end,
-     "That was the tour. F1 lists the keys, and a right click explains most things. Have a good game.",
-     "Das war der Rundgang. F1 zeigt die Tasten, und ein Rechtsklick erklärt das meiste. Viel Freude beim Spielen.",
+     "That was the tour. {help} lists the keys, and a right click explains most things. Have a good game.",
+     "Das war der Rundgang. {help} zeigt die Tasten, und ein Rechtsklick erklärt das meiste. Viel Freude beim Spielen.",
      {{{"galaxy-map", P::none}}}},
 }};
 

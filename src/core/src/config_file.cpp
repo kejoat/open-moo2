@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "config_table.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/core/tutorial.hpp"
@@ -576,6 +577,18 @@ void add_sound_and_log_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.program.log.small_files; }));
 }
 
+// The explanation of a switch as a comment: the keys in it are the program's own, since a comment stays as it was
+// written, and the lines that give the player's own ones are named.
+std::string file_words(const ComfortFlag& flag) {
+    const std::string_view text = flag.help_english;
+    std::string out = with_keys(text, KeyBindings{}, Language::english);
+    const auto actions = actions_in(text);
+    for (std::size_t i = 0; i < actions.size(); ++i) {
+        out += (i == 0 ? " Your own keys: key_" : ", key_") + std::string{actions[i]};
+    }
+    return actions.empty() ? out : out + ".";
+}
+
 void add_remake_keys(std::vector<Key>& t) {
     t.push_back(
         flag_key("auto_save_every_turn",
@@ -609,13 +622,12 @@ void add_remake_keys(std::vector<Key>& t) {
     }
 
     for (const ComfortFlag& f : kComfortFlags) {
-        t.push_back(
-            flag_key(f.key, f.help_english, [m = f.member](auto& c) -> auto& { return c.comfort.comforts.*m; }));
+        t.push_back(flag_key(f.key, file_words(f), [m = f.member](auto& c) -> auto& { return c.comfort.comforts.*m; }));
     }
-    t.push_back(number_key("log_keep", "How many messages the message log (M) keeps.", kLogKeepMin, kLogKeepMax, 1000,
+    t.push_back(number_key("log_keep", "How many messages the message log keeps.", kLogKeepMin, kLogKeepMax, 1000,
                            [](auto& c) -> auto& { return c.comfort.comforts.log_keep; }));
-    t.push_back(number_key("run_limit", "The most turns one run of turns (Shift + T) takes.", kRunLimitMin,
-                           kRunLimitMax, 50, [](auto& c) -> auto& { return c.comfort.comforts.run_limit; }));
+    t.push_back(number_key("run_limit", "The most turns one run of turns takes.", kRunLimitMin, kRunLimitMax, 50,
+                           [](auto& c) -> auto& { return c.comfort.comforts.run_limit; }));
 
     std::array<std::string_view, kColourSights.size()> sights{};
     std::ranges::transform(kColourSights, sights.begin(), &ColourSightChoice::word);

@@ -14,6 +14,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -235,14 +236,25 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
     return ui::Transition::push(box_at(*art, *fonts, pages, 0, then));
 }
 
+// Whether O on the map still shows the goals: the player may have given it to another action (#892).
+bool goals_key_free(const KeyBindings& keys) {
+    ui::InputEvent press;
+    press.key = ui::Key::character;
+    press.character = 'o';
+    const auto meant = ui::apply_key_bindings("galaxy-map", press, keys);
+    return meant && meant->key == press.key && meant->character == press.character;
+}
+
 std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game,
                                         const std::vector<sim::MissionNews>& news) {
     const Words words{session, *game.package, game.run, game.state.variables};
     std::vector<CampaignBox> out = briefing_pages(game, words);
-    out.push_back({campaign_words(session, "Goals", "Ziele"),
-                   goals_text(session, game, words) + "\n\n" +
-                       campaign_words(session, "The key O on the map shows this again.",
-                                      "Die Taste O auf der Karte zeigt das wieder.")});
+    std::string goals = goals_text(session, game, words);
+    if (goals_key_free(session.keys)) {
+        goals += "\n\n" + std::string{campaign_words(session, "The key O on the map shows this again.",
+                                                     "Die Taste O auf der Karte zeigt das wieder.")};
+    }
+    out.push_back({campaign_words(session, "Goals", "Ziele"), std::move(goals)});
     for (const sim::MissionNews& n : news) {
         if (n.kind == sim::MissionNews::Kind::message) {
             out.push_back({words.say(game.station().title), message_text(words, n)});

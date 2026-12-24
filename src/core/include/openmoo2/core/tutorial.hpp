@@ -77,7 +77,7 @@ public:
     // The place to mark on `screen`; nullopt = the box does not show there.
     [[nodiscard]] std::optional<TutorialPlace> place_on(std::string_view screen) const noexcept;
 
-    // What the box says on `screen`: the text for it, else the step's.
+    // What the box says on `screen`: the text for it, else the step's. Keys are named by their actions (key_texts.hpp).
     [[nodiscard]] std::string_view text_on(std::string_view screen, bool german) const noexcept;
 
     // The program shows `screen` with these facts. Moves on over every step that is done; true when the step changed.

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "metal_list.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
@@ -67,16 +68,22 @@ void draw_note_words(NativePainter& painter, render::Point near, const render::C
     painter.text(look, {x + 4, y + 3}, words);
 }
 
+std::string note_strip_words(Language language, const KeyBindings& keys) {
+    constexpr Bilingual kMake{"{notes} or a click: write a note for this star",
+                              "{notes} oder Klick: Notiz zu diesem Stern schreiben"};
+    constexpr Bilingual kClick{"A click: write a note for this star", "Klick: Notiz zu diesem Stern schreiben"};
+    const bool key = !key_of_action("notes", keys, language).empty();
+    return with_keys((key ? kMake : kClick).in(language), keys, language, KeyForm::brief);
+}
+
 void draw_note_strip(NativePainter& painter, const MetalArt& art, render::Rect strip, const MapNote* note,
-                     Language language) {
+                     Language language, const KeyBindings& keys) {
     draw_socket(painter, art, strip);
     render::Framebuffer8& pixels = painter.surface().pixels();
     pixels.fill_rect(strip, painter.colour({0, 0, 0}));
     const std::int32_t y = strip.y + (strip.h - 8) / 2;
     if (note == nullptr) {
-        constexpr Bilingual kMake{"B or a click: write a note for this star",
-                                  "B oder Klick: Notiz zu diesem Stern schreiben"};
-        painter.text(metal_list::kDim, {strip.x + strip.w / 2, y}, kMake.in(language), TextPlace::centre);
+        painter.text(metal_list::kDim, {strip.x + strip.w / 2, y}, note_strip_words(language, keys), TextPlace::centre);
         return;
     }
     draw_note_mark(painter, {strip.x + 4, strip.y + (strip.h - kNoteMarkSize.h) / 2}, note->sign, language);

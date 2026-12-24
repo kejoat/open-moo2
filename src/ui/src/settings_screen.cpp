@@ -381,9 +381,8 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         if (art_ && art_->help) {
             const SettingRow& r = list_.rows[*row];
             OPENMOO2_LOG_DEBUG("ui", "settings: help box of row {}", *row);
-            return Transition::push(
-                std::make_unique<HelpBoxScreen>(art_->help, std::string{r.label.in(values_.language)},
-                                                std::string{explanation(*row).in(values_.language)}));
+            return Transition::push(std::make_unique<HelpBoxScreen>(
+                art_->help, std::string{r.label.in(values_.language)}, explained(*row)));
         }
         return Transition::stay();
     }
@@ -504,7 +503,13 @@ void SettingsScreen::draw(Surface& surface) {
         constexpr Bilingual kMenuHint{"Every setting stands on one of these pages.",
                                       "Jede Einstellung steht auf einer dieser Seiten."};
         const Bilingual& hint = list_.menu ? kMenuHint : kHint;
-        const auto lines = painter.wrap(kHelp, (focus_ ? explanation(*focus_) : hint).in(lang), kHelpWidth);
+        const auto wrapped = [&](KeyForm form) {
+            return painter.wrap(kHelp, focus_ ? explained(*focus_, form) : std::string{hint.in(lang)}, kHelpWidth);
+        };
+        auto lines = wrapped(KeyForm::full);
+        if (lines.size() > kHelpLines) {
+            lines = wrapped(KeyForm::brief);  // long keys of the player's own
+        }
         for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
             painter.line(kHelp,
                          {panel.at.x + kHelpLeft, panel.at.y + layout_.rule_down() + kHelpBelowRule +

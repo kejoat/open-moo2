@@ -167,21 +167,6 @@ std::vector<std::size_t> key_conflicts(const KeyBindings& bindings, std::size_t 
     return out;
 }
 
-// A key as the help shows it.
-std::string shown_key(const KeyChord& chord, Language language) {
-    if (chord.none()) {
-        return "-";
-    }
-    const bool de = language == Language::german;
-    KeyChord plain = chord;
-    plain.shift = false;
-    std::string name = key_chord_name(plain);
-    if (de && chord.kind == KeyChord::Kind::space) {
-        name = "Leertaste";
-    }
-    return chord.shift ? std::string{de ? "Umschalt + " : "Shift + "} + name : name;
-}
-
 // A help line's keys with the player's own bindings put in.
 std::string bound_help_keys(std::string_view keys, const KeyBindings& bindings, Language language,
                             std::string_view action_id) {
