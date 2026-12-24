@@ -44,7 +44,10 @@ SlotHistory slot_history(const Session& session) {
 
 sim::DesignSlots free_slots(const Session& session, const sim::RecordTable& players) {
     const SlotHistory history = slot_history(session);
-    const bool ours = session.origin.empty() || session.origin == save::kOriginNewGame;
+    // No order of the player means a design of the program only where none can be missing: the save of a very long game
+    // drops the oldest (#670). In doubt a design is the player's.
+    const bool ours =
+        (session.origin.empty() || session.origin == save::kOriginNewGame) && save::journal_is_whole(session.journal);
     sim::DesignSlots out{};
     for (std::size_t k = 0; k < out.size(); ++k) {
         out[k] = sim::design_slot_empty(players, session.viewer, static_cast<int>(k)) ||

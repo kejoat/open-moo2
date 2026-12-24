@@ -63,8 +63,8 @@ pixel with captures of the original (build-screen.md "Verification").
 ## Journal
 
 The session keeps the journal of the loaded sidecar and appends every applied command with the stardate it was given
-at; every sidecar (or Remake save) written in the session carries the whole journal. Commands are applied to the state at once, so the
-save always holds their result; the journal records how the state came about (replays from an older save of the same
+at; every sidecar written in the session carries the whole journal, a Remake save the newest orders up to 1 MiB (#670; `save::journal_is_whole` tells whether some may be missing). Commands are applied to the state at once, so the
+save always holds their result; the journal records how the state came about (while it is whole: replays from an older save of the same
 game, bug reports, the network log later). Size: about 30 bytes per command, a few kilobytes per hundred turns.
 Classic games keep a journal too (it is not a rule option).
 

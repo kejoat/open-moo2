@@ -39,6 +39,9 @@ inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
 // The message log: 13 people at one computer with the most messages a log keeps, each of the longest kind.
 inline constexpr std::uint32_t kRemakeMaxLogSection = 8U * 1024 * 1024;
 inline constexpr std::size_t kRemakeMaxLine = 4096;
+// A journal that lost its oldest orders in a save is as full as its section allows, short of the one order that found
+// no room (at most kRemakeMaxLine bytes), and it never gets shorter again. This many times larger room proves it whole.
+inline constexpr std::uint32_t kJournalRoom = 16 * kRemakeMaxLine;
 inline constexpr std::uint32_t kRemakeMaxCampaign = 5U * 1024 * 1024;  // the author's files of a campaign
 
 // Origins (META `origin`).
@@ -66,6 +69,11 @@ enum class RemakeErrorCode : std::uint8_t {
     too_large,        // above one of the limits
     does_not_fit,     // converting: the game does not fit the original's (or the simulation's) limits
 };
+// Whether a journal surely still holds every order of its game. A save drops the oldest orders of a very long game and
+// says so nowhere; false therefore means "perhaps not". Who concludes something from an order that is NOT in the
+// journal has to ask here first.
+[[nodiscard]] bool journal_is_whole(const std::vector<std::string>& journal) noexcept;
+
 // Why a Modern save is refused.
 [[nodiscard]] std::string_view to_string(RemakeErrorCode code) noexcept;
 
