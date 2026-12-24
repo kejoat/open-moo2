@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 169> kRegistry{{
+constexpr std::array<RuleOptionDef, 170> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -367,6 +367,13 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "the chain ends.",
      "1.31: Ein Schiffsentwurf, der das auf sich selbst verweisende Forschungsfeld verlangt, verlässt die "
      "Miniaturisierungskette nie. Fix: Die Kette endet."},
+    {"fix.design.own_prices", F, false, true, "AI ship design pays its own prices",
+     "KI-Schiffsentwurf mit eigenen Preisen",
+     "1.31: when the AI designs a ship, its weapons cost and need as much room as for the human at the computer, with "
+     "several humans for the one who ended the turn last. Fix: as for the AI itself. Changes AI designs.",
+     "1.31: Entwirft die KI ein Schiff, kosten die Waffen so viel und brauchen so viel Platz wie für den Spieler am "
+     "Rechner, bei mehreren Spielern für den, der den Zug zuletzt beendet hat. Fix: wie für die KI selbst. Ändert "
+     "KI-Entwürfe."},
     {"fix.design.refit_condition", F, true, true, "Refit as soon as warships can be built",
      "Umrüsten, sobald Kriegsschiffe gebaut werden können",
      "1.31: after an early start you can build warships for some time before you may refit one, because that needs a "

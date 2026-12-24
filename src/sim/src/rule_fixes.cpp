@@ -35,6 +35,7 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     rules.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
     rules.fix_fighter_space = on("fix.ai.fighter_space");
     rules.fix_largest_class_simple = on("fix.design.largest_class_simple");
+    rules.fix_own_prices = on("fix.design.own_prices");
 }
 
 void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled) noexcept {
