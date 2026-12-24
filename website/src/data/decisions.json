@@ -37,39 +37,10 @@
 			],
 			"recommend": "c",
 			"why": "C looks finished, keeps the boxes together as in the original, and keeps the sharp picture and the larger map. B is a good second choice. D only makes sense if larger letters matter more to you than sharp dots."
-		},
-		{
-			"id": "Q85",
-			"when": "later",
-			"issue": 532,
-			"title": "Tutorial: does it look right like this?",
-			"asked": "2026-12-25",
-			"about": "Your 32 steps (S110) are built with their final texts in English and German: from the screens of a new game to both endings, 8 turns, about 15 minutes (estimated, nobody has played it by hand yet). New is your wish: when the star map appears first, the map comes close to the home star, the star blinks three times, and the map goes back to exactly the same view (3.1 seconds; a click ends it at once). The pictures show the running program. An independent tester plays it now. The question is about the look; the choice is how the map moves to the home star.",
-			"points": [
-				{ "title": "Two small things we would do with your yes", "rows": [{"label": "Step 21", "text": "The same movement shows the target of the fleet, because it is new and far away."}, {"label": "First start of the program", "text": "The offer at the first start leads to this tutorial. The old first tour is taken out; it would only double it."}] }
-			],
-			"pictures": [
-				{ "title": "The look at the home star, moment by moment", "note": "Read from left to right, line by line.", "images": [
-					{ "file": "q85-1.webp", "label": "a, built: the star comes to the middle", "alt": "Nine moments: the map comes close, the home star blinks in the middle, the map goes back", "width": 1272, "height": 957 },
-					{ "file": "q85-2.webp", "label": "b: the star stays at its place", "alt": "The same with the star staying near the edge of the map", "width": 1272, "height": 957 }
-				] },
-				{ "title": "Some of the steps", "note": "Four steps on each picture, the running program.", "images": [
-					{ "file": "q85-3.webp", "label": "the beginning", "alt": "Steps at the beginning of the tutorial", "width": 1292, "height": 972 },
-					{ "file": "q85-4.webp", "label": "the second colony", "alt": "Steps about the second colony", "width": 1292, "height": 972 },
-					{ "file": "q85-5.webp", "label": "the battle", "alt": "Steps in the battle", "width": 1292, "height": 972 },
-					{ "file": "q85-6.webp", "label": "the end", "alt": "The last steps", "width": 1292, "height": 972 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Good; the star comes to the middle", "means": "This is built. The star moves to the middle, blinks there almost alone and goes back to its place, so the eye follows it." },
-				{ "key": "b", "name": "Good, but the star stays at its place", "means": "The map grows around the star. It then stands at the edge, and the picture shows mostly empty space." },
-				{ "key": "c", "name": "Change something", "means": "Write the number of the step and what should be different." }
-			],
-			"recommend": "a",
-			"why": "One sees at once where the own planet is, and also where it lies on the map afterwards."
 		}
 	],
 	"solved": [
+		{ "id": "S121", "issue": 532, "date": "2026-12-25", "title": "Tutorial: the look is right, the home star comes to the middle", "decision": "The tutorial looks right as it is built. The map brings the home star to the middle, where it blinks, and goes back. The same movement shows the target of the fleet later. The offer at the first start of the program leads to this tutorial, and the old first tour goes.", "effect": "After the independent tester and the last repairs it comes into the game." },
 		{ "id": "S120", "issue": 1015, "date": "2026-12-24", "title": "Battle panel: built after your own layout, every tile can be set", "decision": "The panel is built as drawn: tiles with tabs in the original's blue, your ship at the left, the target at the right, and a tab for your own ship's systems. The words over the numbers are light blue-grey. In the options every tile can be its own tile, a tab or hidden, and its order can be changed.", "effect": "As it comes, the panel takes the first of your arrangements that fits. Whoever likes to try things out can put it together differently." },
 		{ "id": "S119", "issue": 1005, "date": "2026-12-24", "title": "Seamless zoom: a little depth, which can be switched off", "decision": "The zoom starts with the light depth. The option has two values, light and off; the strong kind is not kept.", "effect": "One feels the depth, and one can still see which stars really lie in a nebula. Whoever does not like it switches it off." },
 		{ "id": "S118", "issue": 891, "date": "2026-12-24", "title": "Battle panel: tiles with tabs, as many as the window has room for", "decision": "Your ship stands at the far left, the target at the far right. The other windows are tiles; where there is little room, several share one tile and are switched by tabs in its heading. The panel takes the first arrangement of a fixed list that fits, from every window of its own down to the ship and its weapons. All headings get the blue plate of the original. The arrangement can be changed in the options.", "effect": "Nothing is out of reach any more, on a small window as on a wide one, and one arrangement fits every screen by itself." },
