@@ -396,6 +396,17 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
     return out;
 }
 
+bool is_original_save(std::span<const std::uint8_t> head) noexcept {
+    if (head.size() < kOriginalHeadSize) {
+        return false;
+    }
+    std::uint32_t version = 0;
+    for (std::size_t i = 0; i < sizeof(version); ++i) {
+        version |= static_cast<std::uint32_t>(head[i]) << (8 * i);
+    }
+    return version == kFormatVersion;
+}
+
 std::optional<SaveError> check_original_layout(const SaveFile& s, std::string_view name) {
     if (const SaveLayout l = SaveLayout::of(s); !l.original()) {
         return make_error(SaveErrorCode::not_original_layout, name, 0,

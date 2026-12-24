@@ -49,6 +49,14 @@ Which game a save belongs to is told by what stays the same from the first turn 
 names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails,
 the log says so and the save goes on.
 
+### Damaged files (#574)
+
+A file that is no save any more (zeros after a power failure, rubbish, cut, empty) is written over like any other, with its backup; a place never
+stays blocked. **A save of the original in a place where the Remake writes its own format is not written over**: the original could not load
+it afterwards. The player is told so in the game's language and moves the file or takes another place. Such a save is known by its beginning
+(`save::is_original_save`): the format number `0xE0`, without which the original loads nothing. Whatever
+else a file holds is unknown and counts as damaged. In Classic the place holds the original's format anyway, so nothing is refused there.
+
 ## What the player sees
 
 - **Classic** shows the original's menu, pixel for pixel.
@@ -76,6 +84,8 @@ compare "load A, play, load B" with loading B directly, and playing on after sav
 | `list_saves`, `read_save_slot` | the lists with name, star date, time, format and state (empty, ready, damaged, network) |
 | `save_to_slot`, `write_auto_save`, `write_quick_save`, `shift_auto_saves` | writing; they return the error text, empty = written |
 | `keep_other_game` | the backup before writing over another game; the writing functions call it |
+| `keep_unknown_file` | the same for a file that is no save, called by `write_game_save` itself, so also for `--save-to` |
+| `script_close_problem` | why the script command `close` is refused (#576) |
 | `load_into_session`, `load_game` | loading; `load_game` adds the rule question of an imported save and closes every screen |
 
 The screens are `ui/game_menu.hpp` (no knowledge of files) and `app/game_menu.hpp` (connects both).

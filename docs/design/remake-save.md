@@ -168,8 +168,9 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 - **Where the first save goes:** into the player's own save folder (the auto-save folder, or the `--save-to` path),
   as `<stem>.omsave`: a different extension, so the original's `SAVEn.GAM` is never replaced. Reason: the original save
   often lies in the game's install folder (read-only, or updated by a store client), and the player may want to go
-  back to it. A Remake save written to a path that holds an original save is refused ("refusing to overwrite an
-  original save"), so `--save-to SAVE1.GAM` cannot destroy it either.
+  back to it. A Remake save written to a path that holds an original save is refused with a
+  message, so `--save-to SAVE1.GAM` cannot destroy it either; a file that is no save at all is kept as `.backup` and written over
+  ([`save-games.md`](save-games.md) "Damaged files").
 - **Community 1.50 saves:** the layout of 1.50.25 and later is not decoded (owner decision C4: the 1.50 line is
   ignored for now), and the bytes carry no version field. The one sign is the **file size**: every 1.31/1.40 save has
   208,000 bytes. In a Remake run a file of another size is **refused with a message** that names the size and the

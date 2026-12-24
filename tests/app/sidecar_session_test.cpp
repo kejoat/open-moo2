@@ -304,7 +304,10 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
 
     // A Remake save over the original's file is refused.
     const std::string err = app::write_game_save(session, *session.save, f.save_path);
-    CHECK(err.find("refusing to overwrite") != std::string::npos);
+    CHECK(err.find("save of the original game") != std::string::npos);
+    session.language = Language::german;
+    CHECK(app::write_game_save(session, *session.save, f.save_path).find("Spielstand des Originals") !=
+          std::string::npos);
     CHECK(save::read_save_file(f.save_path).has_value());
 }
 

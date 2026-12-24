@@ -259,6 +259,10 @@ struct FieldValue {
 // within their tables, a description that fits (not_original_layout / count_out_of_range / value_out_of_range, with
 // the offset and values). parse_save() and serialize_save() accept more (any file from the end of the ship table).
 inline constexpr std::uint32_t kFormatVersion = 0xE0;
+// Whether a file that begins with `head` (its first kOriginalHeadSize bytes, less when it is shorter) is a save of the
+// original: long enough for the version and the name, with the format version its loader insists on.
+inline constexpr std::size_t kOriginalHeadSize = 0x29;
+[[nodiscard]] bool is_original_save(std::span<const std::uint8_t> head) noexcept;
 // An error when the save has more stars or planets than the original's.
 [[nodiscard]] std::optional<SaveError> check_original_layout(const SaveFile& save, std::string_view name = "<memory>");
 // check_original_layout() + serialize_save(): the bytes of a file the original loads.

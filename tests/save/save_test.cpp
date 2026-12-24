@@ -216,3 +216,16 @@ TEST_CASE("tool save: info and dump on a synthetic save", "[cli][save]") {
         CHECK(run({"save", action, "--help"}).out.find("Examples:") != std::string::npos);
     }
 }
+
+TEST_CASE("save: a save of the original is known by its first bytes (#574)", "[save]") {
+    Bytes b = test::synthetic_save_bytes(3);
+    b[0] = 0xE0;
+    b[1] = b[2] = b[3] = 0;
+    CHECK(is_original_save(b));
+    CHECK(is_original_save(std::span{b}.first(kOriginalHeadSize)));
+    CHECK_FALSE(is_original_save(std::span{b}.first(kOriginalHeadSize - 1)));
+    CHECK_FALSE(is_original_save({}));
+    CHECK_FALSE(is_original_save(Bytes(b.size(), 0)));
+    b[2] = 1;  // another version
+    CHECK_FALSE(is_original_save(b));
+}

@@ -582,6 +582,21 @@ void keep_other_game(const Session& session, const fs::path& file) {
     }
 }
 
+void keep_unknown_file(const Session& session, const fs::path& file) {
+    fs::path backup = file;
+    backup += kBackupSuffix;
+    std::error_code ec;
+    const auto kept = [&] {  // the copy has the time of the file (copy_whole)
+        std::error_code e1;
+        std::error_code e2;
+        const bool same = fs::file_size(file, e1) == fs::file_size(backup, e2);
+        return !e1 && !e2 && same && fs::last_write_time(file, e1) == fs::last_write_time(backup, e2) && !e1 && !e2;
+    };
+    if (!fs::exists(backup, ec) || !kept()) {
+        keep_other_game(session, file);
+    }
+}
+
 void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
     const auto file = [&](int slot) {
         return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
