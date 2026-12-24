@@ -89,11 +89,15 @@ extracts to 352 `.LBX` files (English only: no `H?STRNGS.LBX`, no `INSTALL.LBX`)
 **Official 1.31 patch archives as an import source (#63, *verified* 2026-12-13 by hashes):** the English archive holds
 27 LBX plus the English 1.31 EXE, the German one 17 LBX plus the German 1.31 EXE; every LBX hash was already in the
 edition table, compression is deflate only (own inflate, no zlib). The importer takes an archive only next to a full
-source (alone: error `patch-only-source`) and takes the 1.31 English or German texts from it. Classic with only the
-1.30 English texts shows a one-time warning that points to the patch. MDS/MDF disc images are read too. The German
-1.30 box CD already holds the official 1.31 English string table and help file (the only two text files the English
-patch carries), so next to that CD the English archive adds nothing; the importer says so in a note (#83, verified
-2026-12-15).
+source and takes the 1.31 English or German texts from it. Classic with only the 1.30 English texts shows a one-time
+warning that points to the patch. MDS/MDF disc images are read too.
+
+**An older edition with the patch over it (#584, *verified* 2026-12-24 by hashes):** the patch's files copied over the
+own 1.1, 1.2 and 1.30 data give the editions `cd-1.1-patched-en` (27 files from the patch), `installed-1.2-patched-en`
+(26), `cd-1.30-patched-en` (17), `cd-1.30-patched-de` (15) and `cd-1.30-patched-en-de` (20) of the importer's table. The
+12 files that both patches hold are the same in both. The German 1.30 box CD has older English string and help files
+than the English patch (an earlier note here said the opposite). The 1.1 data with the patch differs from the English
+1.31 install in `STREAM.LBX` only: that file of the own 1.1 disc has damaged sectors (table above).
 
 **1.50 patch internals (#66, *verified* live 2026-12-14 unless marked):** the patch loader reads its extension from a
 fixed EXE offset and computes the code/data bases itself; it never reads the bytes it patches (all 1,277 hook sites

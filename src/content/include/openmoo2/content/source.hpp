@@ -16,7 +16,8 @@ inline constexpr std::string_view kGogProductId = "1207661633";
 inline constexpr std::string_view kSteamAppId = "410980";
 
 // Where a source comes from.
-enum class SourceKind { gog, steam, folder, disc_image, patch_archive };
+// `imported`: the program's own data folder with an earlier import (a patch can be laid over it later, issue #584).
+enum class SourceKind { gog, steam, folder, disc_image, patch_archive, imported };
 [[nodiscard]] std::string_view to_string(SourceKind kind) noexcept;
 
 // A game folder that was found.

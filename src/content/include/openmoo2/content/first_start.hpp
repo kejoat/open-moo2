@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/content/edition.hpp"
@@ -52,6 +54,18 @@ struct SourceCheck {
     // image a second time. Null for a source that was not readable. The scratch folder goes when the last copy goes.
     std::shared_ptr<const PreparedSource> prepared{};
     std::vector<std::string> missing{};  // files of the closest edition the source lacks (names, upper case, sorted)
+    // Issue #584: the official patches in this source, and the languages of those that this copy could still use.
+    std::vector<PatchCheck> patches{};
+    std::vector<std::string> wanted_patches{};
+    // A complete official patch for that language.
+    [[nodiscard]] bool has_patch(std::string_view language) const {
+        for (const PatchCheck& p : patches) {
+            if (p.complete() && p.language == language) {
+                return true;
+            }
+        }
+        return false;
+    }
     // Ready on its own: a known edition that is a whole game (not a patch) and no damaged file.
     [[nodiscard]] bool importable() const noexcept {
         return readable && detection.importable() && detection.intact() && !detection.is_patch();
@@ -67,6 +81,10 @@ struct SourceCheck {
 // ImportError("cancelled") to stop. Never throws; errors end up in the result.
 [[nodiscard]] SourceCheck check_source(const Candidate& source, const EditionTable& table,
                                        const PrepareOptions& options = {});
+
+// The game imported earlier, when an official patch can still bring it to (or further towards) 1.31: a source for the
+// import screen (issue #584). Reads the manifest only; nothing for any other data folder.
+[[nodiscard]] std::optional<Candidate> earlier_import(const std::filesystem::path& data_dir, const EditionTable& table);
 
 // The names of the closest edition's files that `detection` lacks.
 [[nodiscard]] std::vector<std::string> missing_files(const EditionTable& table, const Detection& detection);

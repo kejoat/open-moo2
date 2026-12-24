@@ -59,3 +59,12 @@ texts from the player's data files only.
   exact 1.31 texts; whether the remake then refuses, warns or falls back is decided with the Classic mode work.
 - **Older data** (1.1, 1.2, 1.30) is recognised and imported with a warning that lists how far it is from 1.31 (files
   that differ, files missing against an English 1.31 game); it is never refused, since it is the player's own copy.
+
+## Amendment (owner, 2026-12-24, #584, S83): the official patch over an older copy
+
+- An older copy (1.1, 1.2, 1.30) given together with the complete official 1.31 patch is imported as version 1.31: all
+  files of the patch replace the older ones in the imported data. The import screen asks for the patch by itself when it
+  finds an older copy, and the patch can be added after the import.
+- Only patches known by the hashes of all their files are used, and only where the outcome is a 1.31 edition of the
+  table; otherwise the older data is imported as before and the reason is said.
+- The project does not host the patch and has no link to it: its files belong to the publisher.

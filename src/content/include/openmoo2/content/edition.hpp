@@ -27,6 +27,7 @@ struct EditionProfile {
     std::string language_hint{};  // language the box or store sets by default (the text set is chosen by the exe)
     std::string english_texts{};  // patch level of the English text files ("1.1", "1.2", "1.30", "1.31"); "" = unknown
     bool pre_131 = false;         // data older than the official 1.31 (the remake's Classic mode needs 1.31 data)
+    std::string patched_from{};   // id of the older edition this is with the official 1.31 patch laid over it, else ""
 };
 
 // Profile ids the importer refers to.
@@ -157,6 +158,33 @@ using FileFn = std::function<void(std::string_view name)>;
 [[nodiscard]] bool is_german_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
 // is_english_131_text or is_german_131_text.
 [[nodiscard]] bool is_official_131_text(const EditionTable& table, std::string_view name, std::string_view sha256);
+
+// Names the edition a set of files is (issue #584: what an older copy is once the patch's files are in it). Only name,
+// size, hash and damage of `files` are looked at; nothing is read. detect() ends with this.
+[[nodiscard]] Detection identify(const std::filesystem::path& data_root, std::vector<SourceFile> files,
+                                 const EditionTable& table);
+
+// One official patch a source holds, as far as the table knows its files (issue #584).
+struct PatchCheck {
+    std::string id{};                  // profile, e.g. "patch-1.31-en"
+    std::string label{};               // human readable
+    std::string language{};            // "en" or "de": the texts it brings
+    std::vector<std::string> wrong{};  // its files that are missing here or are not the official ones
+    // Every file is there and is the official one: only then it may be laid over an older copy.
+    [[nodiscard]] bool complete() const noexcept { return wrong.empty(); }
+};
+// The official patches in a source: every complete one, else the one the source comes nearest to with at least half of
+// its files. Empty for anything else, also for a whole game (which holds the same files).
+[[nodiscard]] std::vector<PatchCheck> check_patches(const EditionTable& table, const Detection& source);
+
+// The languages of the official patches that would bring this copy to (or further towards) 1.31: the English one
+// always, another one only when the copy has that language. Empty for data that is 1.31 of itself, a patch, an unknown
+// copy.
+[[nodiscard]] std::vector<std::string> wanted_patches(const EditionTable& table, const Detection& game);
+// The edition is an older one, or an older one that was patched to 1.31.
+[[nodiscard]] bool older_origin(const EditionTable& table, const Detection& game);
+// The edition `id` has a file of this name.
+[[nodiscard]] bool edition_has(const EditionTable& table, std::string_view id, std::string_view name);
 
 // SHA-256 (lower-case hex) of a file, streamed. Throws ImportError("io-error").
 [[nodiscard]] std::string hash_file(const std::filesystem::path& path);

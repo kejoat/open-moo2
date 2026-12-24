@@ -96,6 +96,8 @@ Rect button_rect(ImportButton button) noexcept {
             return {kSideX, 186, kSideButton.w, kSideButton.h};
         case ImportButton::remove:
             return {kSideX, 222, kSideButton.w, 24};
+        case ImportButton::patch:
+            return {224, 428, kPatchButton.w, kPatchButton.h};
         case ImportButton::quit:
             return {16, 428, kMainButton.w, kMainButton.h};
         case ImportButton::back:
@@ -158,6 +160,10 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
             add(ImportButton::drive, t.add_drive);
             add(ImportButton::remove, t.remove, !view_.entries.empty());
             add(ImportButton::quit, reopened() ? t.cancel_screen : t.quit);
+            if (view_.selected < view_.entries.size() && view_.entries[view_.selected].importable() &&
+                !upgrade_of(view_.selected).open.empty()) {
+                add(ImportButton::patch, t.add_patch);
+            }
             if (checking()) {
                 add(ImportButton::stop_check, t.stop_check);
             } else {
@@ -181,6 +187,10 @@ std::vector<ImportScreen::ShownButton> ImportScreen::buttons() const {
     return out;
 }
 
+EntryUpgrade ImportScreen::upgrade_of(std::size_t index) const {
+    return index < view_.upgrade.size() ? view_.upgrade[index] : EntryUpgrade{};
+}
+
 // The explanation of the current phase.
 std::string ImportScreen::detail_text() const {
     switch (view_.phase) {
@@ -192,9 +202,10 @@ std::string ImportScreen::detail_text() const {
             if (view_.selected < view_.entries.size()) {
                 const EntryRepair none;
                 const EntryRepair& repair = view_.selected < view_.repair.size() ? view_.repair[view_.selected] : none;
-                out += (out.empty() ? "" : "\n\n") + describe_entry(view_.entries[view_.selected], language_, repair);
+                out += (out.empty() ? "" : "\n\n") +
+                       describe_entry(view_.entries[view_.selected], language_, repair, upgrade_of(view_.selected));
             }
-            if (const std::string note = describe_notice(view_.notice, language_); !note.empty()) {
+            if (const std::string note = describe_notice(view_.notice, language_, view_.earlier_whole); !note.empty()) {
                 out += (out.empty() ? "" : "\n\n") + note;
             }
             return out;
@@ -248,6 +259,7 @@ ui::Transition ImportScreen::press(ImportButton button) {
             }
             break;
         case ImportButton::image:
+        case ImportButton::patch:  // the same dialog: it takes archives too
             if (host_.choose_image) {
                 host_.choose_image();
             }
@@ -371,6 +383,9 @@ ui::Transition ImportScreen::handle(const ui::InputEvent& e) {
                 if (c == t.drive_key) {
                     return press(ImportButton::drive);
                 }
+                if (c == t.patch_key) {
+                    return press_if_enabled(ImportButton::patch);
+                }
             }
             break;
         case FlowPhase::importing:
@@ -449,16 +464,17 @@ void ImportScreen::draw(ui::Surface& surface) {
             const content::SourceCheck& c = view_.entries[index];
             const EntryRepair no_repair;
             const EntryRepair& repair = index < view_.repair.size() ? view_.repair[index] : no_repair;
+            const EntryUpgrade upgrade = upgrade_of(index);
             const Rect row{inner.x, inner.y + static_cast<std::int32_t>(r) * kRowHeight, inner.w, kRowHeight};
             if (index == view_.selected) {
                 fb.fill_rect(row, kSelected);
                 fb.fill_rect({row.x, row.y, 3, row.h}, kAccent);
             }
-            fb.fill_rect({row.x + 10, row.y + 7, 10, 10}, tone_colour(entry_tone(c, repair)));
+            fb.fill_rect({row.x + 10, row.y + 7, 10, 10}, tone_colour(entry_tone(c, repair, upgrade)));
             const std::int32_t room = row.w - 36;
             text({row.x + 28, row.y + 2}, render::plain_ellipsis_middle(c.label, room, kBodyScale), kBodyScale, kText,
                  &row);
-            std::string second = entry_status(c, language_, repair);
+            std::string second = entry_status(c, language_, repair, upgrade);
             if (c.readable && !c.detection.edition_label.empty() && c.detection.match != content::Match::unknown) {
                 second += " - " + c.detection.edition_label;
             }
@@ -562,6 +578,8 @@ void ImportScreen::draw(ui::Surface& surface) {
                 key = t.image_key;
             } else if (b.id == ImportButton::drive) {
                 key = t.drive_key;
+            } else if (b.id == ImportButton::patch) {
+                key = t.patch_key;
             }
             if (key != 0) {
                 const std::size_t at = [&] {
