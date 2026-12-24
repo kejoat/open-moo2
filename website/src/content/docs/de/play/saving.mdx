@@ -43,6 +43,19 @@ bricht ab.
 
 `save_dir` in `openmoo2.ini` nennt einen anderen Ordner. In den Ordner des Originalspiels wird nie geschrieben.
 
+## Wenn etwas schiefgeht
+
+- Wird das Fenster während einer Partie geschlossen, speichert das Spiel auf Platz 10, wie beim Beenden über das Menü.
+  Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
+  Fenster offen und das Spiel fragt.
+- Bevor das Programm den Spielstand **einer anderen Partie** überschreibt, hebt es die alte Datei daneben mit `.backup`
+  am Ende auf. Zum Zurückholen beendest du das Spiel und entfernst `.backup` aus dem Namen.
+- Im Original behält ein Spielstand, der über einen beschädigten Platz gespeichert wird, die Kennzeichnung als
+  beschädigt im Namen, obwohl er in Ordnung ist. Lösche den alten Text, bevor du den neuen Namen tippst; die erste
+  Rücktaste löscht alles.
+- [Mehrere an einem Computer](/open-moo2/de/play/hotseat/) speichern und laden genauso; der Spielstand merkt sich, wer
+  schon gespielt hat.
+
 ## Spielstände des Originals
 
 Die Seiten zum Laden zeigen auch die Spielstände deines Originalspiels. Beide Modi können sie laden.
@@ -81,4 +94,4 @@ wechseln.
 
 Eine Aufzeichnung läuft nur mit der Programmversion, den Regeln und der Sprache, mit denen sie entstand.
 
-<PageNotes checked="Plätze, automatisches Speichern und Namen im Original 1.31 (2026-12-19); Dateien, Zurücknehmen und Aufzeichnung in OpenMOO2 (2026-12-22, 2026-12-23)." words="Spielstand, speichern, laden, automatisch speichern, Autosave, Quicksave, F5, F9, rückgängig, Undo, Platz 10, GAM, omsave, Ordner, Wiederholung, Replay, Aufzeichnung, fortsetzen" />
+<PageNotes checked="Plätze, automatisches Speichern und Namen im Original 1.31 (2026-12-19); Dateien, Zurücknehmen und Aufzeichnung in OpenMOO2 (2026-12-22 bis 2026-12-24)." words="Spielstand, speichern, laden, automatisch speichern, Autosave, Quicksave, F5, F9, rückgängig, Undo, Platz 10, GAM, omsave, Ordner, Wiederholung, Replay, Aufzeichnung, fortsetzen" />

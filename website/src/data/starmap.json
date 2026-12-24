@@ -71,35 +71,35 @@
    "labels": {
     "en": {
      "title": "PLAYER WIKI",
-     "sizeClass": 0,
-     "x": -55.0,
+     "sizeClass": 1,
+     "x": -25.0,
      "y": -109.0,
      "name": [
-      -55.0,
-      -76.0
+      -25.0,
+      -68.4
      ],
      "anchor": "middle",
      "count": [
-      -55.0,
-      -61.0
+      -25.0,
+      -53.4
      ],
-     "clear": 26
+     "clear": 18
     },
     "de": {
      "title": "SPIELER-WIKI",
-     "sizeClass": 0,
-     "x": -49.0,
+     "sizeClass": 1,
+     "x": -25.0,
      "y": -109.0,
      "name": [
-      -49.0,
-      -76.0
+      -25.0,
+      -68.4
      ],
      "anchor": "middle",
      "count": [
-      -49.0,
-      -61.0
+      -25.0,
+      -53.4
      ],
-     "clear": 26
+     "clear": 18
     }
    }
   },
@@ -240,32 +240,32 @@
     "en": {
      "title": "FAN TOOLS",
      "sizeClass": 0,
-     "x": -125.0,
-     "y": 153.0,
+     "x": -143.0,
+     "y": 147.0,
      "name": [
-      -125.0,
-      186.0
+      -143.0,
+      180.0
      ],
      "anchor": "middle",
      "count": [
-      -125.0,
-      201.0
+      -143.0,
+      195.0
      ],
      "clear": 15
     },
     "de": {
      "title": "WERKZEUGE",
      "sizeClass": 0,
-     "x": -125.0,
-     "y": 153.0,
+     "x": -143.0,
+     "y": 147.0,
      "name": [
-      -125.0,
-      186.0
+      -143.0,
+      180.0
      ],
      "anchor": "middle",
      "count": [
-      -125.0,
-      201.0
+      -143.0,
+      195.0
      ],
      "clear": 15
     }

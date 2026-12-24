@@ -15,9 +15,9 @@
     },
     {
       "slot": "pl", "ring": 1,
-      "en": { "title": "Player wiki", "blurb": "Screens, keys, comforts, saving and the settings of a new galaxy." },
-      "de": { "title": "Spieler-Wiki", "blurb": "Bildschirme, Tasten, Komfort, Speichern und die Einstellungen einer neuen Galaxie." },
-      "pages": ["play/screens", "play/comforts", "play/saving", "play/galaxy"]
+      "en": { "title": "Player wiki", "blurb": "Screens, keys, saving, planets, monsters, events, the computer players, tips and questions." },
+      "de": { "title": "Spieler-Wiki", "blurb": "Bildschirme, Tasten, Speichern, Planeten, Monster, Ereignisse, Computerspieler, Tipps und Fragen." },
+      "pages": ["play/screens", "play/comforts", "play/saving", "play/galaxy", "play/planets", "play/hotseat", "play/taking-colonies", "play/monsters", "play/events", "play/computer-players", "play/tips", "play/questions"]
     },
     {
       "slot": "gm", "ring": 1,
