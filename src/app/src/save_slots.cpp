@@ -19,6 +19,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
+#include "openmoo2/app/saved_rules.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/importer.hpp"
@@ -150,6 +151,8 @@ struct RunningGame {
           in_game(s.in_game),
           sidecar(s.sidecar),
           rules_choice(s.rules_choice_pending),
+          rules_notice(s.rules_notice),
+          rules_told(s.rules_told),
           journal(s.journal),
           origin(s.origin),
           origin_sha256(s.origin_sha256),
@@ -195,6 +198,8 @@ struct RunningGame {
         s.in_game = in_game;
         s.sidecar = std::move(sidecar);
         s.rules_choice_pending = rules_choice;
+        s.rules_notice = std::move(rules_notice);
+        s.rules_told = std::move(rules_told);  // the load failed, so its sentence was not shown
         s.journal = std::move(journal);
         s.origin = std::move(origin);
         s.origin_sha256 = std::move(origin_sha256);
@@ -241,6 +246,8 @@ struct RunningGame {
     bool in_game;
     decltype(Session::sidecar) sidecar;
     decltype(Session::rules_choice_pending) rules_choice;
+    decltype(Session::rules_notice) rules_notice;
+    decltype(Session::rules_told) rules_told;
     decltype(Session::journal) journal;
     decltype(Session::origin) origin;
     decltype(Session::origin_sha256) origin_sha256;
@@ -520,6 +527,12 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     }
     slot.game_mode = static_cast<std::uint8_t>(save::game_mode(s));
     slot.state = slot.game_mode > 1 ? SlotState::network : SlotState::ready;
+    if (SavedRules rules = check_saved_rules(*loaded, nullptr, Language::english, false);
+        rules.answer == RulesAnswer::refuse) {
+        slot.state = SlotState::damaged;
+        slot.problem = std::move(rules.log);
+        slot.needs = {std::move(rules.text), check_saved_rules(*loaded, nullptr, Language::german, false).text};
+    }
     OPENMOO2_LOG_TRACE("app", "place {}: {} stardate {} game mode {} remake={}", number, log::path_str(file),
                        slot.stardate_x10, slot.game_mode, slot.remake);
     return slot;

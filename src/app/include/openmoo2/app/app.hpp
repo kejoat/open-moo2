@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -279,6 +280,10 @@ struct Session {
     // over the screen and clears it. `windows_held`: a window after the turn waits for that file; TURN shows it.
     std::string data_notice{};
     std::string data_missing{};  // the file it names, looked for at the next try
+    // What a loaded game says about its rules (saved_rules.hpp, #936), shown by the main loop as the notice above. A
+    // text of its own, since a data notice holds the windows after a turn back.
+    std::array<std::string, 2> rules_notice{};  // UTF-8, by Language: which one is known only when the data are open
+    std::set<std::string> rules_told{};         // SavedRules::once of what was shown since the program started
     bool windows_held = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
@@ -325,6 +330,7 @@ struct Session {
         loaded_windows.reset();
         data_notice.clear();
         data_missing.clear();
+        rules_notice = {};
         windows_held = false;
         council_winner = -1;
         pending_effects.clear();

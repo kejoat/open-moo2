@@ -3,6 +3,7 @@
 // Loading a save of either format (an original one with its sidecar), and writing both kinds.
 #include "openmoo2/save/save_with_sidecar.hpp"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -119,7 +120,9 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
     if (settings.mode == SidecarMode::modern) {
         settings.options = sim::saved_options(sim::rule_option_registry(), settings.options);
     }
-    settings.format_version = kSidecarFormatVersion;
+    // Keys of a newer version can only stand in a file of that version (#936).
+    settings.format_version =
+        settings.unknown.empty() ? kSidecarFormatVersion : std::max(kSidecarFormatVersion, settings.format_version);
     settings.from_newer = false;
     settings.save_sha256 = save_digest(*bytes);
     // Settings that cannot be written are found before the save of before is replaced.
@@ -154,7 +157,17 @@ std::string write_remake_game(const std::filesystem::path& path, const SaveFile&
         remake->meta.remake_version = settings.remake_version;
     }
     Bytes bytes;
-    const auto stored = write_remake_save_file(path, *remake, &bytes);
+    auto stored = write_remake_save_file(path, *remake, &bytes);
+    if (!stored && stored.error().code == RemakeErrorCode::too_large && settings.kept) {
+        // What a newer program left in the file takes the room the game needs: the game comes first.
+        OPENMOO2_LOG_WARN("save", "'{}': the parts of a newer program do not fit any more and are left out: {}",
+                          log::path_str(path), stored.error().message);
+        remake->meta.unknown.clear();
+        remake->game_unknown.clear();
+        remake->rand_unknown.clear();
+        remake->unknown_sections.clear();
+        stored = write_remake_save_file(path, *remake, &bytes);
+    }
     if (!stored) {
         return stored.error().message;
     }

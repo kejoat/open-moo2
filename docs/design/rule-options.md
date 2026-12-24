@@ -176,7 +176,7 @@ original's way. Those have `remake_always` in the registry, 14 today: `fix.colon
 `sim/remembered_rules.hpp`):
 
 - a Remake save lists the enabled ids, and with a minus before them those of the 14 that are off (`option -fix.ui.lone_repeat`).
-  Older programs keep such a line and read nothing from it;
+  Older programs keep such a line and read nothing from it: a switch that is off and unknown changes nothing, and nobody is told (#936);
 - one of the 14 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
   newest id it has tells which switches its program knew (the table of the remembered choice), and one of those that is missing
   was left out on purpose;

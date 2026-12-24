@@ -96,6 +96,11 @@ std::string leave_words(const Session& session, const std::string& err) {
                        render::utf8_to_font_text(err), own_text(session, "Leave anyway?", "Trotzdem beenden?"));
 }
 
+// A whole game that needs a mod or rule set this program does not have (#936). Classic keeps the original's mark.
+bool needs_rules(const Session& session, const SaveSlot& slot) {
+    return !slot.needs[0].empty() && session.program_mode != save::SidecarMode::classic;
+}
+
 // A slot as the list draws it.
 ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     ui::SaveRow row;
@@ -106,6 +111,10 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
         row.state = ui::SaveRow::State::damaged;
         row.name = kDamagedMark;
         row.stardate = kDamagedMark;
+        if (needs_rules(session, slot)) {
+            row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+            row.stardate = own_text(session, "needs other rules", "braucht andere Regeln");
+        }
     } else {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
@@ -150,6 +159,10 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
                                "menu, MULTI PLAYER, HOTSEAT, LOAD GAME.",
                                "Dieses Spiel lief über ein Netzwerk. Alle können an diesem Computer weiterspielen: "
                                "Hauptmenü, MEHRSPIELER, HOTSEAT, LOAD GAME."));
+    }
+    if (needs_rules(session, slot)) {
+        OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
+        return notice(session, render::utf8_to_font_text(slot.needs.at(static_cast<std::size_t>(session.language))));
     }
     const std::size_t number = slot.state == SlotState::empty     ? kHNoFile
                                : slot.state == SlotState::network ? kHNetworkGame
