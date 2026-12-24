@@ -51,8 +51,12 @@ RedList red_list(const formats::Vga6Palette& palette) {
     return out;
 }
 
-// The nearest colour in a growing box round the wanted one; 0 when nothing is near.
+// The nearest colour in a growing box round the wanted one; 0 when nothing is near. A damaged font file or picture can
+// ask for more than 6 bits hold: that counts as the largest value.
 std::uint8_t closest_in(const formats::Vga6Palette& palette, const RedList& list, int r, int g, int b) {
+    r = std::clamp(r, 0, 0x3F);
+    g = std::clamp(g, 0, 0x3F);
+    b = std::clamp(b, 0, 0x3F);
     Box br{r, r};
     Box bg{g, g};
     Box bb{b, b};
@@ -96,9 +100,9 @@ constexpr int kMax6 = 0x3F;
 
 // Palette colour to hue, lightness and saturation and back.
 Hls to_hls(const formats::Vga6& c) {
-    const int r = c.r * kWhole / kMax6;
-    const int g = c.g * kWhole / kMax6;
-    const int b = c.b * kWhole / kMax6;
+    const int r = std::min<int>(c.r, kMax6) * kWhole / kMax6;
+    const int g = std::min<int>(c.g, kMax6) * kWhole / kMax6;
+    const int b = std::min<int>(c.b, kMax6) * kWhole / kMax6;
     const int hi = std::max({r, g, b});
     const int lo = std::min({r, g, b});
     Hls out;

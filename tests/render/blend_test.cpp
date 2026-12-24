@@ -68,6 +68,20 @@ TEST_CASE("blend: class 0 is 50 % black, percent 0 keeps, 100 maps all to one co
     CHECK(t.apply(3, 4) == 1);
 }
 
+TEST_CASE("blend: colours outside 6 bits (a damaged font file or picture) count as the largest", "[render][blend]") {
+    std::array<formats::BlendColour, formats::kFontBlendCount> colours{};
+    colours[1] = {100, 0, 0, 255};
+    colours[2] = {255, 200, 200, 200};
+    CHECK(render::make_blend_table(palette(), colours).apply(1, 2) == 4);  // the brightest blue
+    formats::Vga6Palette wrong = palette();
+    wrong[5] = {200, 0, 0};
+    CHECK(render::make_blend_table(wrong, {}).apply(0, 0) != 0);
+    CHECK(render::closest_colour(palette(), 255, 0, 0) == 3);
+    wrong[5] = {80, 60, 46};  // lightness 1 with a colour: the formula would divide by nothing
+    std::array<int, render::kBlendClasses> percents{};
+    CHECK(render::make_brighten_tables(wrong, percents, palette())[0][3] == 3);
+}
+
 TEST_CASE("sprite: a translucent picture replaces the pixel under it through the blend table", "[render][blend]") {
     std::array<formats::BlendColour, formats::kFontBlendCount> colours{};
     const render::BlendTable t = render::make_blend_table(palette(), colours);  // class 0: 50 % black
