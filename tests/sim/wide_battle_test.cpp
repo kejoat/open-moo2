@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Battles in a game with 13 empires (#434): the number 8 is an empire there, not the invaders.
+// Battles in a game with 13 empires (#434): the numbers 8 and 11 are empires there, not the invaders and the monster
+// that takes over ships.
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -12,6 +13,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "tactical_cases.inc"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -131,4 +133,36 @@ TEST_CASE("13 empires: the invaders defend their star with their own equipment a
     CHECK_FALSE(fallen[0].empty());
     CHECK(results[1] == results[0]);
     CHECK(fallen[1] == fallen[0]);
+}
+
+TEST_CASE("13 empires: the ships of empire 11 stay its own when one of them is destroyed", "[sim][tactical][empires]") {
+    const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    // `taker`: the side the ships fight for, all of them once its own. The first of them blows itself up.
+    const auto left_of = [&file](int taker) {
+        TacticalState s = file->state;
+        CombatState& c = s.combat;
+        c.players = RecordTable(wide::kPlayer, wide::kSlots);
+        c.attacker_player = taker;
+        c.defender_player = 2;
+        REQUIRE(c.count > 4);
+        for (int i = 1; i < c.count; ++i) {
+            const int owner = i <= 3 ? taker : 2;
+            c.ships.w8(i, sf::owner, owner);
+            c.ships.w8(i, sf::original_owner, owner);
+            c.ships.w8(i, sf::removed, 0);
+            c.ships.w8(i, sf::departed, 0);
+        }
+        s.effects = 0;
+        TacticalBattle b(s, rules().combat, rules().tactical, file->pictures);
+        b.combat().hooks.destroy_ship(1, 1);
+        int own = 0;
+        for (int i = 2; i <= 3; ++i) {
+            own += c.ships.u8(i, sf::owner) == taker ? 1 : 0;
+        }
+        return own;
+    };
+    CHECK(left_of(11) == 2);
+    CHECK(left_of(5) == 2);
+    CHECK(left_of(kLayout13.code(SpecialOwner::monster_2)) == 0);  // what the monster has taken goes back
 }
