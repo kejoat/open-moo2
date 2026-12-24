@@ -79,6 +79,8 @@ struct TacticalOptions {
     bool true_signs = false;
     // fix.combat.black_hole_retreat: a ship that cannot move at the start of its turn does not leave.
     bool black_hole_retreat = false;
+    // fix.combat.captured_retreat: a ship that is taken while it turns to leave stays.
+    bool captured_retreat = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 
