@@ -206,11 +206,24 @@ voice_volume = 100
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.colony_worth_flags: AI rates colonies with its own traits
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
+#  * fix.combat.battle_signs: Signs in battle tell the truth
+#    fix.combat.black_hole_retreat: No retreat out of a black hole
+#    fix.combat.broken_weapon_fires: Broken weapons do not fire
+#    fix.combat.capture_crew: Crew experience counts in a capture
+#    fix.combat.captured_retreat: A captured ship does not retreat
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.explosion_draws: Explosions without random draws
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
+#    fix.combat.jump_breaks_beam: A jump ends a holding beam
+#    fix.combat.jump_reach: Jump reaches 20 squares
 #  * fix.combat.out_of_range_reads: Ground battery shots are not lost
+#    fix.combat.planet_range: Same distance to a planet on all sides
+#    fix.combat.raid_last_system: Raids reach the last system
 #    fix.combat.screen_independent_rules: Combat rules independent of the screen
+#    fix.combat.ship_without_shots: Unarmed ships are not passed over
+#    fix.combat.sphere_reach: Aim and blast of sphere weapons
+#    fix.combat.system_exact_damage: Devices break at their last point
+#    fix.combat.turn_missile_warning: Missile warning when turning
 #  * fix.design.miniaturization_loop: Miniaturization chain loop
 #    fix.design.tech_of_player_zero: AI ship design uses the right technologies
 #    fix.economy.job_memory: Colony output without remembered job values
@@ -219,6 +232,7 @@ voice_volume = 100
 #    fix.galaxy.generator_quirks: Galaxy generator slips
 #    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
+#    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
 #  * fix.popup.colony_numbers: Numbers explained on the colony screen
