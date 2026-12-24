@@ -19,9 +19,9 @@ constexpr std::array<std::string_view, 11> kMainScreens{
 constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "help-box",    "key-help",
                                                   "turn-battles", "run-turns", "message-log", "key-page"};
 
-constexpr std::array<std::string_view, 9> kWheelLists{"colonies-list", "planets-list", "fleets",
-                                                      "fleet-panel",   "refit-ships",  "info",
-                                                      "ship-design",   "tactical",     "leaders"};
+constexpr std::array<std::string_view, 10> kWheelLists{"colonies-list", "planets-list", "fleets",      "fleet-panel",
+                                                       "refit-ships",   "info",         "ship-design", "tactical",
+                                                       "leaders",       "report"};
 
 // A letter and what it does.
 struct LetterKey {

@@ -56,6 +56,12 @@ constexpr render::Rect kArrowDown{410, 395, 13, 15};
 constexpr render::Point kPictureAt{433, 115};
 constexpr std::size_t kFirstAppName = 83;  // TECHNAME: application a is string 83 + a
 
+// The list of allies and enemies in the lower left box; its arrows are those of the technology lists.
+constexpr render::Rect kRelationsBox{25, 291, 164, 170};
+constexpr std::int32_t kRelationsCentre = 107, kRelationWidth = 132, kRelationPitch = 14;
+constexpr std::size_t kRelationFont = 3;
+constexpr render::Point kRelationArrow{178, 5};  // column, rows from the edge of the box
+
 using Colours = std::array<std::uint8_t, formats::kFontColourSlots>;
 
 // The three colour tables of the list texts (palette indices per glyph slot).
@@ -401,6 +407,18 @@ Expected<std::shared_ptr<const ReportArt>, std::string> load_report_art(Assets& 
     };
     art->allies = message(kMsgAlliances) + "\r" + races(view.allies, message(kMsgNoAllies)) + "\r\r" +
                   message(kMsgWars) + "\r" + races(view.wars, message(kMsgNoWars));
+    if (view.allies.size() + view.wars.size() > kReportNames) {
+        const auto add = [&](std::size_t label, const std::vector<std::string>& names, std::size_t none) {
+            art->relations.push_back(message(label));
+            art->relations.insert(art->relations.end(), names.begin(), names.end());
+            if (names.empty()) {
+                art->relations.push_back(message(none));
+            }
+        };
+        add(kMsgAlliances, view.allies, kMsgNoAllies);
+        art->relations.emplace_back();
+        add(kMsgWars, view.wars, kMsgNoWars);
+    }
     set_released_tabs(*art, *art->background);
     keep(load_technology_lists(assets, view.tabs, view.viewer_knows, *art));
     if (!error.empty()) {
@@ -629,6 +647,57 @@ void apply_list_pulse(Surface& surface, int step) {
     surface.set_palette(pal);
 }
 
+std::int32_t shown_relations(std::int32_t down) noexcept {
+    return (kRelationsBox.h + down) / kRelationPitch;
+}
+
+std::array<render::Rect, 2> relation_arrows(std::int32_t down) noexcept {
+    const std::int32_t bottom = kRelationsBox.y + kRelationsBox.h + down;
+    return {{{kRelationArrow.x, kRelationsBox.y + kRelationArrow.y, kArrowUp.w, kArrowUp.h},
+             {kRelationArrow.x, bottom - kRelationArrow.y - kArrowDown.h, kArrowDown.w, kArrowDown.h}}};
+}
+
+bool scroll_relations(const ReportArt& art, ReportState& state, std::int32_t lines) {
+    const std::int32_t last =
+        std::max(0, static_cast<std::int32_t>(art.relations.size()) - shown_relations(state.places.down));
+    const std::int32_t to = std::clamp(state.relation + lines, 0, last);
+    if (to == state.relation) {
+        return false;
+    }
+    state.relation = to;
+    OPENMOO2_LOG_DEBUG("ui", "report screen: allies and enemies from line {} of {}", to, art.relations.size());
+    return true;
+}
+
+namespace {
+// The allies and enemies as a list, with arrows when not all lines are in sight.
+void draw_relations(Surface& surface, const ReportArt& art, const ReportState& state) {
+    const render::FontSet& fonts = *art.fonts;
+    const auto count = static_cast<std::int32_t>(art.relations.size());
+    const std::int32_t room = shown_relations(state.places.down);
+    const std::int32_t shown = std::min(room, count);
+    const std::int32_t first = std::clamp(state.relation, 0, count - shown);
+    std::int32_t y = kRelationsBox.y + (kRelationsBox.h + state.places.down - shown * kRelationPitch) / 2;
+    for (std::int32_t k = first; k < first + shown; ++k, y += kRelationPitch) {
+        const std::string& line = art.relations[static_cast<std::size_t>(k)];
+        const render::TextStyle style = render::squeezed_style(fonts, style_of(kRelationFont), line, kRelationWidth);
+        render::draw_squeezed_text(surface.pixels(), fonts, style_of(kRelationFont),
+                                   {kRelationsCentre - render::text_width(fonts, style, line) / 2, y}, line,
+                                   kRelationWidth);
+    }
+    if (shown == count) {
+        return;
+    }
+    const std::array<render::Rect, 2> arrows = relation_arrows(state.places.down);
+    if (first > 0 && art.arrow_up) {  // an arrow stands only where more lines are
+        surface.draw(*art.arrow_up, {arrows[0].x, arrows[0].y});
+    }
+    if (first + shown < count && art.arrow_down) {
+        surface.draw(*art.arrow_down, {arrows[1].x, arrows[1].y});
+    }
+}
+}  // namespace
+
 void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& view, const ReportState& state) {
     surface.clear_clip();
     surface.fill(0);
@@ -662,7 +731,12 @@ void draw_report(Surface& surface, const ReportArt& art, const sim::ReportView& 
     const render::TextStyle spies = render::squeezed_style(fonts, style_of(3), art.spies, kPlateWidth);
     render::draw_squeezed_text(surface.pixels(), fonts, style_of(3),
                                {106 - render::text_width(fonts, spies, art.spies) / 2, 222}, art.spies, kPlateWidth);
-    print_block(surface, fonts, 4, 107, 376 + state.places.down / 2, kPlateWidth, 170 + state.places.down, art.allies);
+    if (art.relations.empty()) {
+        print_block(surface, fonts, 4, 107, 376 + state.places.down / 2, kPlateWidth, 170 + state.places.down,
+                    art.allies);
+    } else {
+        draw_relations(surface, art, state);
+    }
     draw_technology_lists(surface, art, state);
 }
 
@@ -681,6 +755,7 @@ ReportScreen::ReportScreen(sim::ReportView view, std::shared_ptr<const ReportArt
 void ReportScreen::canvas_changed() {
     const bool moved = canvas_height() - kScreenSize.h != state_.places.down;
     place_technology_lists(*art_, state_, frame_size());
+    (void)scroll_relations(*art_, state_, 0);  // a higher box may show the end already
     if (moved && art_->background) {
         auto placed = std::make_shared<ReportArt>(*art_);
         set_released_tabs(*placed, *art_->background, state_.places.down);
@@ -716,6 +791,22 @@ Transition ReportScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
         OPENMOO2_LOG_DEBUG("ui", "report screen: closed by Escape");
         return Transition::pop();
+    }
+    // The list of allies and enemies: arrow keys, the wheel over the left side and its arrows.
+    if (event.type == InputEvent::Type::key_down && (event.key == Key::up || event.key == Key::down)) {
+        (void)scroll_relations(*art_, state_, event.key == Key::up ? -1 : 1);
+    }
+    if (event.type == InputEvent::Type::mouse_wheel && event.pos.x < kRelationsBox.x + kRelationsBox.w) {
+        (void)scroll_relations(*art_, state_, -event.wheel);
+    }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left && !art_->relations.empty()) {
+        const std::array<render::Rect, 2> arrows = relation_arrows(state_.places.down);
+        for (std::size_t a = 0; a < arrows.size(); ++a) {
+            if (arrows.at(a).contains(event.pos)) {
+                const std::int32_t page = shown_relations(state_.places.down) - 1;
+                (void)scroll_relations(*art_, state_, a == 0 ? -page : page);
+            }
+        }
     }
     if (event.type == InputEvent::Type::mouse_move) {
         if (const int hit = entry_at(*art_, state_, event.pos); hit >= 0) {
