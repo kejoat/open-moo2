@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/audio/game_audio.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/paragraph.hpp"
@@ -29,6 +30,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
