@@ -34,7 +34,7 @@
  
  
  l_noret luaD_throw (lua_State *L, TStatus errcode) {
-+  openmoo2_lua_work(200);  /* OpenMOO2: a C++ exception takes some microseconds */
++  openmoo2_lua_work(200 + 20 * getCcalls(L));  /* OpenMOO2: a C++ exception takes time for every function it leaves */
    if (L->errorJmp) {  /* thread has an error handler? */
      L->errorJmp->status = errcode;  /* set status */
      LUAI_THROW(L, L->errorJmp);  /* jump to it */

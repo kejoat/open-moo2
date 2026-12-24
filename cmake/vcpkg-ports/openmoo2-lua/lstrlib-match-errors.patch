@@ -1,0 +1,110 @@
+--- a/src/lstrlib.c
++++ b/src/lstrlib.c
+@@ -381,6 +381,17 @@
+ #endif
+ 
+ 
++/*
++** OpenMOO2: for the errors of 'match' and its helpers. The exception leaves
++** all functions that the pattern has opened, which takes much longer than
++** opening them.
++*/
++static lua_State *errorstate (const MatchState *ms) {
++  openmoo2_lua_match_steps(ms->L, (size_t)(MAXCCALLS - ms->matchdepth) * 5);
++  return ms->L;
++}
++
++
+ #define L_ESC		'%'
+ #define SPECIALS	"^$*+?.([%-"
+ 
+@@ -389,7 +400,7 @@
+   l -= '1';
+   if (l_unlikely(l < 0 || l >= ms->level ||
+                  ms->capture[l].len == CAP_UNFINISHED))
+-    return luaL_error(ms->L, "invalid capture index %%%d", l + 1);
++    return luaL_error(errorstate(ms), "invalid capture index %%%d", l + 1);
+   return l;
+ }
+ 
+@@ -398,7 +409,7 @@
+   int level = ms->level;
+   for (level--; level>=0; level--)
+     if (ms->capture[level].len == CAP_UNFINISHED) return level;
+-  return luaL_error(ms->L, "invalid pattern capture");
++  return luaL_error(errorstate(ms), "invalid pattern capture");
+ }
+ 
+ 
+@@ -406,7 +417,7 @@
+   switch (*p++) {
+     case L_ESC: {
+       if (l_unlikely(p == ms->p_end))
+-        luaL_error(ms->L, "malformed pattern (ends with '%%')");
++        luaL_error(errorstate(ms), "malformed pattern (ends with '%%')");
+       return p+1;
+     }
+     case '[': {
+@@ -414,7 +425,7 @@
+       if (*p == '^') p++;
+       do {  /* look for a ']' */
+         if (l_unlikely(p == ms->p_end))
+-          luaL_error(ms->L, "malformed pattern (missing ']')");
++          luaL_error(errorstate(ms), "malformed pattern (missing ']')");
+         if (*(p++) == L_ESC && p < ms->p_end)
+           p++;  /* skip escapes (e.g. '%]') */
+       } while (*p != ']');
+@@ -492,7 +503,7 @@
+ static const char *matchbalance (MatchState *ms, const char *s,
+                                    const char *p) {
+   if (l_unlikely(p >= ms->p_end - 1))
+-    luaL_error(ms->L, "malformed pattern (missing arguments to '%%b')");
++    luaL_error(errorstate(ms), "malformed pattern (missing arguments to '%%b')");
+   if (*s != *p) return NULL;
+   else {
+     const char *start = s;  /* OpenMOO2: the scan is charged to the sandbox */
+@@ -547,7 +558,7 @@
+                                     const char *p, int what) {
+   const char *res;
+   int level = ms->level;
+-  if (level >= LUA_MAXCAPTURES) luaL_error(ms->L, "too many captures");
++  if (level >= LUA_MAXCAPTURES) luaL_error(errorstate(ms), "too many captures");
+   ms->capture[level].init = s;
+   ms->capture[level].len = what;
+   ms->level = level+1;
+@@ -582,7 +593,7 @@
+ 
+ static const char *match (MatchState *ms, const char *s, const char *p) {
+   if (l_unlikely(ms->matchdepth-- == 0))
+-    luaL_error(ms->L, "pattern too complex");
++    luaL_error(errorstate(ms), "pattern too complex");
+   init: /* using goto to optimize tail recursion */
+   openmoo2_lua_match_steps(ms->L, 1);  /* OpenMOO2: every step is charged (backtracking) */
+   if (p != ms->p_end) {  /* end of pattern? */
+@@ -617,7 +628,7 @@
+             const char *ep; char previous;
+             p += 2;
+             if (l_unlikely(*p != '['))
+-              luaL_error(ms->L, "missing '[' after '%%f' in pattern");
++              luaL_error(errorstate(ms), "missing '[' after '%%f' in pattern");
+             ep = classend(ms, p);  /* points to what is next */
+             previous = (s == ms->src_init) ? '\0' : *(s - 1);
+             if (!matchbracketclass(cast_uchar(previous), p, ep - 1) &&
+@@ -718,7 +729,7 @@
+                               const char *e, const char **cap) {
+   if (i >= ms->level) {
+     if (l_unlikely(i != 0))
+-      luaL_error(ms->L, "invalid capture index %%%d", i + 1);
++      luaL_error(errorstate(ms), "invalid capture index %%%d", i + 1);
+     *cap = s;
+     return (e - s);
+   }
+@@ -726,7 +737,7 @@
+     ptrdiff_t capl = ms->capture[i].len;
+     *cap = ms->capture[i].init;
+     if (l_unlikely(capl == CAP_UNFINISHED))
+-      luaL_error(ms->L, "unfinished capture");
++      luaL_error(errorstate(ms), "unfinished capture");
+     else if (capl == CAP_POSITION)
+       lua_pushinteger(ms->L,
+           ct_diff2S(ms->capture[i].init - ms->src_init) + 1);

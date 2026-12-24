@@ -20,7 +20,9 @@
 #                         table without order reports every key it asks for
 #   lstrlib-class-repl    classes "[...]" and replacements are reported every time they are read
 #   ltablib-element-steps insert, remove, move, concat and unpack report every element and can be ended there
-#   ldebug-errors         an error has a price, and so has looking for names and lines for its message
+#   ldebug-errors         an error has a price, higher inside of other calls of C, and so has looking for names and lines
+#                         for its message
+#   lstrlib-match-errors  an error out of a pattern costs more the deeper the search was
 #   ldo-copied-values     results and arguments that are handed on report their number
 #   lfunc-upvalue-search  a new function reports how long it looked for the variables it shares
 #   lvm-float-rest        '%' of fractions has a price
@@ -62,6 +64,7 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     lapi-message-memory.patch
     lstate-ending.patch
     lgc-removed-texts.patch
+    lstrlib-match-errors.patch
 )
 
 file(COPY
