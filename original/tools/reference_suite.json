@@ -387,6 +387,16 @@
    }
   },
   {
+   "id": "turn-steps-colony-faults",
+   "why": "whole turns with the checked faults of colonies, production and research: Classic without switches does them as the original (#766)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/bugs-651"
+   }
+  },
+  {
    "id": "turn-steps-rising",
    "why": "a conquered colony rises for its old empire, the turn before the endless job loop of the original (#879)",
    "tests": [
