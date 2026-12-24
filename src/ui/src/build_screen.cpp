@@ -933,7 +933,7 @@ Transition BuildScreen::cancel() {
         editor_.drop_pick();
         return Transition::stay();
     }
-    if (editor_.refits_in_queue()) {
+    if (editor_.refits_in_queue() && !view_.refit_kept) {  // else nothing is lost
         OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: asks before cancelling an ordered refit", view_.colony);
         return ask(kRefitCancelQuestion, [this](bool yes) {
             if (yes) {
@@ -1141,21 +1141,49 @@ bool BuildScreen::add_refit(const sim::RefitOrder& order, const std::string& nam
     std::erase_if(view_.queue_ships, [&](const sim::QueueShip& q) { return q.code == code; });
     view_.queue_ships.push_back(
         {.code = code, .picture = record[0x5C], .colour = view_.viewer_colour, .refit = true, .design = record});
-    std::erase_if(view_.refit_ships, [&](const sim::RefitShip& s) { return s.ship == order.ship; });
+    if (const auto at = std::ranges::find(view_.refit_ships, order.ship, &sim::RefitShip::ship);
+        at != view_.refit_ships.end()) {
+        refitted_.push_back(std::move(*at));
+        view_.refit_ships.erase(at);
+    }
     OPENMOO2_LOG_DEBUG("ui", "build screen: refit of ship {} in the queue, price {}", order.ship, price);
     return true;
 }
 
-// See the header.
-void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
-    // Refits the player ordered on this screen are not in the game yet: their names and prices stay.
+// The ships whose refit was taken out of the queue again can be chosen again, as they were.
+void BuildScreen::give_back_refits() {
+    if (!view_.refit_kept) {
+        return;
+    }
+    std::erase_if(refitted_, [&](const sim::RefitShip& s) {
+        const auto code = static_cast<std::int16_t>(-(static_cast<int>(s.ship) + 100));
+        if (editor_.in_queue(code)) {
+            return false;
+        }
+        OPENMOO2_LOG_DEBUG("ui", "build screen: refit of ship {} taken back, the ship stays as it was", s.ship);
+        std::erase_if(view_.queue_ships, [&](const sim::QueueShip& q) { return q.code == code; });
+        view_.refit_ships.insert(std::ranges::lower_bound(view_.refit_ships, s.ship, {}, &sim::RefitShip::ship), s);
+        return true;
+    });
+}
+
+// Puts the refits that wait for OK into a view that was read anew: the game does not know them yet, so their names,
+// prices and pictures come from the view before.
+void BuildScreen::keep_refits(sim::BuildScreenView& view) {
     for (const sim::QueueShip& q : view_.queue_ships) {
         const auto same = [&](const auto& other) { return other.code == q.code; };
         if (std::ranges::any_of(view.queue_ships, same)) {
             continue;
         }
         view.queue_ships.push_back(q);
-        std::erase_if(view.refit_ships, [&](const sim::RefitShip& s) { return s.ship == -(q.code + 100); });
+        std::erase_if(view.refit_ships, [&](const sim::RefitShip& s) {
+            const bool taken = s.ship == -(q.code + 100);
+            if (const auto kept = std::ranges::find(refitted_, s.ship, &sim::RefitShip::ship);
+                taken && kept != refitted_.end()) {
+                *kept = s;  // with the prices of today's designs
+            }
+            return taken;
+        });
         if (const sim::BuildItemFacts* f = view_.find_facts(q.code)) {
             view.facts.push_back(*f);
         }
@@ -1165,6 +1193,11 @@ void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<con
             }
         }
     }
+}
+
+// See the header.
+void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
+    keep_refits(view);
     view_ = std::move(view);
     editor_.set_ships(view_.ships);
     art_ = std::move(art);
@@ -1172,15 +1205,22 @@ void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<con
 }
 
 void BuildScreen::bought(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
+    editor_.after_buy(view);
+    if (view.refit_kept) {  // else BUY has ordered every refit
+        const auto ordered = [&](int ship) { return !editor_.refit_waits(static_cast<std::int16_t>(-(ship + 100))); };
+        std::erase_if(view_.queue_ships, [&](const sim::QueueShip& q) { return ordered(-(q.code + 100)); });
+        std::erase_if(refitted_, [&](const sim::RefitShip& s) { return ordered(s.ship); });
+        keep_refits(view);
+    }
     view_ = std::move(view);
     art_ = std::move(art);
-    editor_.after_buy(view_);
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: read anew after BUY", view_.colony);
 }
 
 void BuildScreen::queue_changed(sim::BuildScreenView view) {
     view_ = std::move(view);
     editor_ = BuildQueueEditor(view_);
+    refitted_.clear();
     state_.hover_code = BuildScreenState::kNoHover;
     state_.queue_slot = -1;
     state_.design_mode = false;
@@ -1408,7 +1448,9 @@ bool BuildScreen::refit_item(std::int16_t code) const noexcept {
 Transition BuildScreen::click_queue(int slot) {
     // Taking a ship that is being refitted out of the queue deletes it: the original asks first.
     const int removed = editor_.removal_at(slot);
-    if (removed >= 0 && refit_item(editor_.queue()[static_cast<std::size_t>(removed)])) {
+    const std::int16_t code = removed >= 0 ? editor_.queue()[static_cast<std::size_t>(removed)] : sim::kQueueEmpty;
+    const bool given_back = view_.refit_kept && editor_.refit_waits(code);
+    if (removed >= 0 && refit_item(code) && !given_back) {
         OPENMOO2_LOG_DEBUG("ui",
                            "build screen: colony {}: asks before taking a refit out of slot {} (the ship is lost)",
                            view_.colony, slot);
@@ -1420,7 +1462,9 @@ Transition BuildScreen::click_queue(int slot) {
             }
         });
     }
-    return notice(editor_.click_slot(slot));
+    const BuildNotice answer = editor_.click_slot(slot);
+    give_back_refits();
+    return notice(answer);
 }
 
 // The buttons and the list and queue lines react on release.
@@ -1521,7 +1565,9 @@ Transition BuildScreen::handle(const InputEvent& event) {
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: click at {},{}: list {}, row {}", view_.colony, event.pos.x,
                        event.pos.y, static_cast<int>(spot.field), spot.row);
     if (spot.field == BuildField::buildings && spot.row < buildings.size() && !state_.design_mode) {
-        return notice(editor_.click_building(buildings[spot.row]));
+        const BuildNotice answer = editor_.click_building(buildings[spot.row]);
+        give_back_refits();
+        return notice(answer);
     }
     if (spot.field == BuildField::ships && spot.row < ships.size()) {
         return click_ship_list(ships[spot.row]);

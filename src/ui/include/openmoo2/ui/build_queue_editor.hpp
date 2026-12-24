@@ -68,8 +68,11 @@ public:
     // slot is put down, and in 1.31 repeat mode still adds its marker, whatever stands before it (0xB1715).
     void decline_add();
     // A refit the popups chose: its item goes into the queue like any other (repeat mode applies). The order goes with
-    // the command even when the item is taken out again: the ship is lost then.
+    // the command even when the item is taken out again: the ship is lost then. With the rule that gives the ship back
+    // (BuildScreenView::refit_kept) such an order is forgotten.
     BuildNotice add_refit(const sim::RefitOrder& refit);
+    // A refit ordered on this visit that the game does not know yet.
+    [[nodiscard]] bool refit_waits(std::int16_t code) const noexcept;
     [[nodiscard]] bool refits_in_queue() const noexcept;  // a refit ordered on this screen is in the queue now
     // The slot a click on `slot` would take out of the queue (the item, when it is the repeat marker's), or -1: the
     // picked slot itself, or the other one of an item and its marker.
@@ -84,9 +87,11 @@ public:
 
     // OK: the edited queue, the AUTO BUILD switch and the ordered refits.
     [[nodiscard]] sim::SetBuildQueue command() const;
-    // BUY: the same, but the AUTO BUILD switch is kept for OK.
+    // BUY: the same, but the AUTO BUILD switch is kept for OK, and with the rule that gives ships back the refits
+    // behind the first item, too: they wait for OK, so that CANCEL still leaves their ships alone.
     [[nodiscard]] sim::SetBuildQueue buy_command() const;
     // CANCEL: nothing to send, or (after a refit was ordered) the queue as it was and the refits, whose ships are lost.
+    // Nothing at all with the rule that gives them back.
     [[nodiscard]] std::optional<sim::SetBuildQueue> cancel_command() const;
 
 private:
@@ -99,6 +104,7 @@ private:
     [[nodiscard]] bool bought_slot(int slot) const noexcept {
         return (bought_first() && slot == 0) || (repeat_locked_ && slot == 1);
     }
+    void forget_refits();   // gives back the ships whose refit is not in the queue any more, if the rule says so
     void squish(int slot);  // removes the slot, later ones move up
     void defragment();
     BuildNotice add(std::int16_t code);
@@ -117,6 +123,7 @@ private:
     std::uint16_t bought_ = 0;
     bool whole_moves_ = true;
     bool lone_repeat_ = true;     // that marker is added (fix.ui.lone_repeat off)
+    bool refit_kept_ = false;     // fix.colony.refit_taken_back
     bool repeat_locked_ = false;  // the marker in slot 1 belongs to the bought item and stays
     int free_ship_records_ = 0;
     int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens

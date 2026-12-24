@@ -137,6 +137,9 @@ struct BuildScreenView {
     // `fix.colony.repeat_cancel_after_purchase`: the repeat marker of the item bought this turn must stay (#693).
     bool repeat_locked = false;
 
+    // `fix.colony.refit_taken_back`: a refit ordered on this visit and taken out again gives the ship back (#996).
+    bool refit_kept = false;
+
     // The facts of a code, nullptr when the view holds none.
     [[nodiscard]] const BuildItemFacts* find_facts(std::int16_t code) const noexcept {
         for (const BuildItemFacts& f : facts) {
