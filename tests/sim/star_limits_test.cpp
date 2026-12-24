@@ -16,6 +16,7 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_small.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -227,4 +228,63 @@ TEST_CASE("star limits: an offer and the messages name a star above 127", "[sim]
     REQUIRE(shown.parts.size() == 1);
     REQUIRE(shown.parts[0].values.size() == 2);
     CHECK(shown.parts[0].values[1].name == "Far");
+}
+
+TEST_CASE("star limits: a deserted colony waits for colonists on their way to a planet above 255", "[economy][large]") {
+    constexpr int kCount = 0x40, kList = 0x42;
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = EconomyRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    const auto given_up = [&rules](int planet) {
+        EconomyState s;
+        enlarge(s);
+        colony_at(s, 0, 0, planet, 40, 0);  // nobody lives there and no building stands
+        s.players.w16(0, kCount, 1);
+        // a colonist for planet 700: the byte in bits 8 to 15, the rest from bit 26 on
+        s.players.w32(0, kList, (static_cast<std::uint32_t>(kFarPlanet & 0xFF) << 8) | (3U << 20) | (2U << 26));
+        bool gone = false;
+        Economy e(s, *rules);
+        e.set_abandoned_colony([](int, int) {}, [&gone](int) { gone = true; });
+        e.apply_all_colony_changes();
+        return gone;
+    };
+    CHECK_FALSE(given_up(kFarPlanet));
+    CHECK(given_up(kFarPlanet & 0xFF));  // the planet the byte alone would name: nobody comes
+}
+
+TEST_CASE("star limits: the spies' report names the colony on a planet above 255", "[espionage][large]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    TurnState t;
+    enlarge(t);
+    t.stardate = 35010;
+    t.num_stars = kStars;
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        t.leaders.w8(l, 0x3A, 0xFF);
+    }
+    colony_at(t, 0, 1, kFarPlanet, kFarStar, 3);
+    t.colonies.w8(0, 0x136 + 20, 1);
+    t.players.w8(0, 0x28, 100);
+    t.players.w8(1, 0x28, 100);
+    t.players.w8(0, 0x8A8, 127);              // the best spies there can be
+    t.players.w8(0, 0xE57 + 1, 63 | 1 << 6);  // sabotage
+    TurnHooks hooks;
+    for (int s = 1; s <= kTurnStepCount; ++s) {
+        if (s != kStepSpyTurn) {
+            hooks.replace[static_cast<std::size_t>(s)] = [](TurnState&) {};
+        }
+    }
+    REQUIRE(run_turn(t, *rules, hooks).ok);
+    for (const PlayerId told : {PlayerId{0}, PlayerId{1}}) {
+        const auto deed = next_spy_deed(t, told);
+        REQUIRE(deed.has_value());
+        CHECK(deed->sabotage);
+        CHECK(deed->building == 20);
+        CHECK(int{deed->planet} == kFarPlanet);
+    }
 }

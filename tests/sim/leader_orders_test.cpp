@@ -314,7 +314,11 @@ TEST_CASE("leader orders: the text form round-trips and names what does not fit"
     CHECK(to_text(c) == "leaders 0 hire 12 pool 3 assign 10 7 dismiss 4");
     const Command offer{.player = 1, .order = AnswerLeaderOffer{.accept = true}};
     CHECK(to_text(offer) == "leader-offer 1 1");
-    for (const Command& k : {c, offer}) {
+    // A game can have 13 empires.
+    Command last = c;
+    last.player = kMostEmpires - 1;
+    const Command last_offer{.player = kMostEmpires - 1, .order = AnswerLeaderOffer{.accept = false}};
+    for (const Command& k : {c, offer, last, last_offer}) {
         const auto back = parse_command(to_text(k));
         REQUIRE(back.has_value());
         CHECK(*back == k);

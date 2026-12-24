@@ -174,6 +174,27 @@ TEST_CASE("research box list: a repeatable field counts one completion more whil
     CHECK_FALSE(advisor->slots[5].target);
 }
 
+TEST_CASE("research box: the turns of a repeatable field are those of its real cost", "[sim][research]") {
+    constexpr int kOffPoints = 0xAC;
+    World w = start_world();
+    for (std::int32_t f = w.t.column_chain_start[0]; f != 0 && f < 75; f = w.t.field_next[static_cast<std::size_t>(f)]) {
+        w.field_state(static_cast<std::size_t>(f), 3);
+    }
+    w.field_state(75, 2);
+    w.target(75, 75 + 0x81);
+    w.s.players.w16(0, kOffPoints, 1000);
+    for (const int completions : {0, 2}) {
+        INFO(completions << " completions");
+        w.completions(75, completions);
+        const auto v = w.view();
+        REQUIRE(v);
+        const auto turns = sim::research_turns(w.s, 0, *v);
+        const auto real = sim::Research(w.s, w.t).turns_until(0);
+        REQUIRE(real);
+        CHECK(turns[5] == real);  // the panel of the map shows the same field with this number
+    }
+}
+
 TEST_CASE("research field list: what a branch's list shows and how", "[sim][research]") {
     using State = sim::ResearchListState;
     World w = start_world();
