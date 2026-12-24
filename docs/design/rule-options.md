@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 115 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 125 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -109,6 +109,32 @@ other two levels.
 popup sets `PopupOptions::colony_ship_stack_leftover` (the original's leftover number in the plural colony ship line);
 on = the real count (`app.cpp`, reads the option from the session sidecar). A stub (none today)
 would be greyed in the window and in no preset. The other optional 1.40b23 start switches (droids, no housing, no reports, no scanning, race points 10-14) are not registered: undecided.
+
+## Repairs of damage and special weapons (#744 to #765)
+
+What 1.31 does and how it was checked: [`../re/original-bugs.md`](../re/original-bugs.md) 2.6. Code: `sim::DamageFixes` (`damage_fixes.hpp`), one flag for each switch, in
+`CombatRules::fixes`; the work is done in `combat_damage_fixes.cpp` (records) and `tactical_damage_fixes.cpp` (map). Tests: `tests/sim/damage_fixes_test.cpp`, each without and with
+the switch. All but `opt.combat.one_shot_each` are on in the Remake's "Recommended" (that one is an option and off there: in 100 battles of one large ship with four trap weapons against two others the side with two won 26 without and 0 with it): for six of them the help, the manual or the original's own code for the same thing elsewhere
+states the rule, for the other five it is our judgement (`basis` in the register says which). None is in Classic's, because
+all change what happens in a battle. Only `fix.combat.missile_field_share` changes how many random numbers a step takes, and `fix.combat.hidden_ship_untouchable` takes none for a ship it
+leaves out; after a repaired result a battle goes on differently, of course.
+
+| Id | With the fix | Computer player |
+|---|---|---|
+| `fix.combat.broken_cloak` | the cloak state goes to 0 when special 6 or 23 breaks and none of the two works any more; the defence value follows at the next round, as after a shot | sees the ship as every other |
+| `fix.combat.captured_carrier_fighters` | targets, weapons, hit points and defence of a stack go by the side of the stack, not by the present owner of its launcher; a stack goes home only to a launcher of its own side and never takes its own launcher as an enemy, because that target means "home" | rates such stacks by the same side |
+| `fix.combat.defence_range_at_moment` | while a ship flies, its record holds the cell where it is during the shots of 0x36ed1, and the old cell afterwards | its own fire uses the same rule; it does not plan its flights by it, as in 1.31 |
+| `fix.combat.fighter_aim_point` | no half hit radius is added to the x of the aim point; the reach of the launch from the right gets one square shorter | the same flight |
+| `fix.combat.fighter_beam_maximum` | min(damage, maximum) after the formula of 0x3ad57, as the beams of ships have it | reckoned with the maximum already in 1.31 |
+| `fix.combat.fighters_reload` | the slot keeps its units; the number of fighters in it is kept beside the record (`Combat::fighters_aboard`) and the next stack has that many. The planet slot gets full bays every tenth round, as before | rates a slot by the fighters in it |
+| `fix.combat.frozen_ship_out` | boarding: refusal `board_frozen`; specials 28, 37 and 38 of a frozen ship are not asked; the units of weapons 32 and 37 are counted over all slots before a victim goes free | never boarded such ships; its retreat and its missiles go by the same devices |
+| `fix.combat.hidden_ship_untouchable` | boarding: refusal `board_hidden`; the blast 0xade18 leaves out ships in cloak state 4, so it also draws no numbers for them | never boarded such ships; it does not count them when it judges an area weapon |
+| `fix.combat.missile_field_share` | one draw `rnd(100) <= 50` for each unit that arrives; 1.31 stops drawing at the shrinking count. This repair takes more draws than 1.31 | did not think about the field in 1.31 and does not now |
+| `opt.combat.one_shot_each` | weapons 37 and 38 take one unit off the loaded shots, as weapon 32 does; 38 does the damage of one unit for each shot. A bombardment fires all units, as nobody aims again there | its loop asks the slot again until its shots are gone, so it takes a new target for each |
+| `fix.combat.repaired_parts_work` | after a repair: units of a slot = points / points of a unit, rounded up, when it got points; the damaged bit goes when all points are there; the full shield strength is worked out again when it was 0. End of battle: the units of the design. A device that was broken before the battle has no points in it: damage and repair skip it when they look for the slot of a device (1.31 counts it and marks the wrong one) | its estimates read the same records |
+
+`fix.combat.screen_independent_rules` also covers the speed setting of the animations since #744: ships, stacks and launches always go in the small steps of the normal speed; at the faster
+speed the screen is told only every sixth step of a flight, every third of a launch and every second picture of a blast, so it looks as fast as before.
 
 ## How to add an option
 
