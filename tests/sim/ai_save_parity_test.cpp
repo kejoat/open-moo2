@@ -116,13 +116,15 @@ TEST_CASE("ai: the C++ data pass, needs and planner reproduce the models on the 
             const AiData& d = ai.data();
             std::vector<std::uint8_t> got;
             const auto put = [&got](const auto& arr, std::size_t n) {
-                got.insert(got.end(), arr.begin(), arr.begin() + static_cast<std::ptrdiff_t>(n));
+                for (std::size_t i = 0; i < n; ++i) {
+                    got.push_back(static_cast<std::uint8_t>(arr[i]));
+                }
             };
             const auto ns = static_cast<std::size_t>(c.stars);
             put(d.colony, static_cast<std::size_t>(s.num_colonies) * kAiColonyInfo);
-            put(d.star, ns * kAiStarInfo);
-            put(d.empire, static_cast<std::size_t>(s.num_players) * kAiEmpireInfo);
-            put(d.enroute, ns * 80);
+            put(d.star, d.rows.star(c.stars));
+            put(d.empire, d.rows.info(s.num_players, 0));
+            put(d.enroute, d.rows.turn(c.stars, 0, 0));
             put(d.enroute_human, ns * 10);
             put(d.range, ns);
             put(d.range_ext, ns);
@@ -134,7 +136,8 @@ TEST_CASE("ai: the C++ data pass, needs and planner reproduce the models on the 
             }
             s.rng.set_seed(seed);
             const AiNeeds nm = ai.compute_empire_needs(strengths);
-            CHECK(test::from_hex(c.needs) == std::vector<std::uint8_t>(nm.m.begin(), nm.m.end()));
+            CHECK(test::from_hex(c.needs) ==
+                  std::vector<std::uint8_t>(nm.m.begin(), nm.m.begin() + (kAiNeedsEnd - kAiNeedsBase)));
             CHECK(s.rng.seed() == c.rng_needs);
         }
         {  // the planner of one turn

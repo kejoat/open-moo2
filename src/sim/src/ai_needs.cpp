@@ -12,12 +12,6 @@
 namespace openmoo2::sim {
 using namespace aiu;
 
-namespace {
-// Addresses of the needs table in the running game (the table keeps the original's layout).
-constexpr int aColonyShips = 0x19F234, aWantedFreight = 0x19F24C, aTransports = 0x19F274, aSpies = 0x19F284,
-              aShip = 0x19F294, aStrength = 0x19F454;
-}  // namespace
-
 // The needs table is bytes at the original's addresses; these read and write it, outside it reads 0.
 int AiNeeds::u8(int a) const {
     const int i = a - kAiNeedsBase;
@@ -68,8 +62,8 @@ int Ai::war_level(int p) const {
 int Ai::mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship) const {
     const auto& pl = s_.players;
     const int owner = s_.ships.i8(ship, 0x63);
-    const auto st = [&](int k) -> std::int64_t {
-        const std::size_t i = static_cast<std::size_t>(ship) * 8 + static_cast<std::size_t>(k);
+    const auto st = [&strengths, ship, rows = AiRows{layout_of(s_.players).slots}](int k) -> std::int64_t {
+        const std::size_t i = rows.at(ship, k);
         return i < strengths.size() ? strengths[i] : 0;
     };
     if (data_.empire_s16(owner, 0xC) == 0) {
@@ -90,7 +84,7 @@ int Ai::mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship
     std::int64_t min_h = 0xFFFFFFFFLL;
     std::int64_t min_a = 0xFFFFFFFFLL;
     for (int k = s_.num_players - 1; k >= 0; --k) {
-        if (k != owner && pl.u8(k, 0x24) == 0 && data_.empire_u8(owner, 0xE + k) != 0) {
+        if (k != owner && pl.u8(k, 0x24) == 0 && data_.knows(owner, k)) {
             const std::int64_t v = st(k);
             if (pl.u8(k, econ::pKind) == 100) {
                 sum_h += v;
@@ -133,26 +127,26 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
         if (k == p) {
             continue;
         }
-        if (!((data_.empire_s16(p, 0xC) == 0 && pl.u8(k, econ::pKind) == 100) || data_.empire_u8(p, 0xE + k) != 0)) {
+        if (!((data_.empire_s16(p, 0xC) == 0 && pl.u8(k, econ::pKind) == 100) || data_.knows(p, k))) {
             continue;
         }
-        const int tr = nm.u8(aTransports + 2 * k);
+        const int tr = nm.u8(AiNeeds::transports(k));
         sum_tr += tr;
         ++count;
         max_tr = std::max<std::int64_t>(max_tr, tr);
-        const int st = nm.i32(aStrength + 12 * k);
+        const int st = nm.i32(AiNeeds::strength(k));
         sum_str += st;
         max_str = std::max<std::int64_t>(max_str, st);
-        max_sp = std::max<std::int64_t>(max_sp, nm.u8(aSpies + 2 * k));
-        max_c8 = std::max<std::int64_t>(max_c8, nm.i32(aShip + 0x38 * k + 0x34));
+        max_sp = std::max<std::int64_t>(max_sp, nm.u8(AiNeeds::spies(k)));
+        max_c8 = std::max<std::int64_t>(max_c8, nm.i32(AiNeeds::ships(k) + 0x34));
         for (int j = 8; j >= 0; --j) {
-            if (nm.i32(aShip + 0x38 * k + 4 * j) != 0 && max_size < j) {
+            if (nm.i32(AiNeeds::ships(k) + 4 * j) != 0 && max_size < j) {
                 max_size = j;
             }
         }
     }
-    const int rec = aShip + 0x38 * p;
-    const int own = aStrength + 12 * p;
+    const int rec = AiNeeds::ships(p);
+    const int own = AiNeeds::strength(p);
     const int info_c = data_.empire_s16(p, 0xC);
     nm.w32(rec + 0x24, max_size + 1);
     if (max_str < nm.i32(own) || info_c == 0) {
@@ -162,12 +156,12 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
         count = 1;
     }
     // Transports, only with a tech that uses them and ships to escort.
-    const int tneed = aTransports + 2 * p + 1;
+    const int tneed = AiNeeds::transports(p) + 1;
     nm.w8(tneed, 0);
     if (pl.u8(p, 0x1D4) == 3 && nm.i32(rec + 0x34) > 1) {
         const std::int64_t q = tdiv(data_.empire_s16(p, 0) + 2, 3);
         const std::int64_t want = tdiv(tdiv(sum_tr, count) + max_tr + 1, 2);
-        const std::int64_t mine = nm.u8(aTransports + 2 * p);
+        const std::int64_t mine = nm.u8(AiNeeds::transports(p));
         if (mine < want) {
             nm.w8(tneed, want - mine);
         }
@@ -227,12 +221,12 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
         nm.w32(need, tdiv(nm.i32(need) * max_c8, nm.i32(rec + 0x34)));
     }
     // Spies: match the others, more by the spy pick and chance, within the room left.
-    const int sneed = aSpies + 2 * p + 1;
+    const int sneed = AiNeeds::spies(p) + 1;
     nm.w8(sneed, 0);
     if (nm.i32(own) > 0) {
         const int room = 0x3F - (pl.u8_of(p, 0xE57, p) & 0x3F);
         if (data_.empire_s16(p, 0xA) > 0 && room > 0) {
-            const int mine = nm.u8(aSpies + 2 * p);
+            const int mine = nm.u8(AiNeeds::spies(p));
             if (mine < max_sp) {
                 nm.w8(sneed, max_sp - mine);
             }
@@ -260,16 +254,16 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
         }
     }
     // Colony ships and freighter groups.
-    if (nm.u8(aColonyShips + 3 * p) == 0) {
-        nm.w8(aColonyShips + 3 * p + 1, 1);
+    if (nm.u8(AiNeeds::colony_ships(p)) == 0) {
+        nm.w8(AiNeeds::colony_ships(p) + 1, 1);
     }
-    const int v = s16(pl.i16(p, 0x38) - nm.u8(aColonyShips + 3 * p + 2));
-    nm.w8(aWantedFreight + p, 0);
+    const int v = s16(pl.i16(p, 0x38) - nm.u8(AiNeeds::colony_ships(p) + 2));
+    nm.w8(AiNeeds::wanted_freight(p), 0);
     if (v < 0) {
-        nm.w8(aWantedFreight + p, tdiv(4 - v, 5));
+        nm.w8(AiNeeds::wanted_freight(p), tdiv(4 - v, 5));
     }
     OPENMOO2_LOG_TRACE("sim", "ai needs: empire {}: transports {}, warship strength {}, spies {}, freighters {}", p,
-                       nm.u8(tneed), nm.i32(need), nm.u8(sneed), nm.u8(aWantedFreight + p));
+                       nm.u8(tneed), nm.i32(need), nm.u8(sneed), nm.u8(AiNeeds::wanted_freight(p)));
 }
 
 // Counts every empire's ships and spies, then the needs of each.
@@ -287,29 +281,29 @@ AiNeeds Ai::compute_empire_needs(const std::vector<std::uint16_t>& strengths) {
         const int hull = sh.u8(i, 0x10);
         if (kind == 0) {
             const int s = s16(mean_ship_strength(strengths, i) & 0xFFFF);
-            nm.add32(aStrength + 12 * owner, s);
+            nm.add32(AiNeeds::strength(owner), s);
             if (mode != 6) {
-                nm.add32(aStrength + 12 * owner + 4, s);
+                nm.add32(AiNeeds::strength(owner) + 4, s);
             }
-            nm.add32(aShip + 0x38 * owner + 4 * hull, 1);
-            nm.add32(aShip + 0x38 * owner + 0x34, econ::pick(r_.hull_weight, hull));
-            nm.add32(aShip + 0x38 * owner + 0x2C, hull + 1);
-            nm.add32(aShip + 0x38 * owner + 0x28, 1);
+            nm.add32(AiNeeds::ships(owner) + 4 * hull, 1);
+            nm.add32(AiNeeds::ships(owner) + 0x34, econ::pick(r_.hull_weight, hull));
+            nm.add32(AiNeeds::ships(owner) + 0x2C, hull + 1);
+            nm.add32(AiNeeds::ships(owner) + 0x28, 1);
             if (mode != 6) {
-                nm.add32(aShip + 0x38 * owner + 0x30, hull + 1);
+                nm.add32(AiNeeds::ships(owner) + 0x30, hull + 1);
             }
         } else if (kind < 2) {
-            nm.w8(aColonyShips + 3 * owner, nm.u8(aColonyShips + 3 * owner) + 1);
+            nm.w8(AiNeeds::colony_ships(owner), nm.u8(AiNeeds::colony_ships(owner)) + 1);
             if (mode == 1 || mode == 2) {
-                nm.w8(aColonyShips + 3 * owner + 2, nm.u8(aColonyShips + 3 * owner + 2) + 1);
+                nm.w8(AiNeeds::colony_ships(owner) + 2, nm.u8(AiNeeds::colony_ships(owner) + 2) + 1);
             }
         } else if (kind < 3) {
-            nm.w8(aTransports + 2 * owner, nm.u8(aTransports + 2 * owner) + 1);
+            nm.w8(AiNeeds::transports(owner), nm.u8(AiNeeds::transports(owner)) + 1);
         }
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {
         for (int k = s_.num_players - 1; k >= 0; --k) {
-            nm.w8(aSpies + 2 * p, nm.u8(aSpies + 2 * p) + (pl.u8_of(p, 0xE57, k) & 0x3F));
+            nm.w8(AiNeeds::spies(p), nm.u8(AiNeeds::spies(p)) + (pl.u8_of(p, 0xE57, k) & 0x3F));
         }
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {

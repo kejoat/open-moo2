@@ -26,40 +26,45 @@
 namespace openmoo2::sim {
 
 inline constexpr int kFleetShipSlots = 500;
+inline constexpr std::size_t kRatingRecord = 21;  // bytes per empire of the rating table
 
 // The data pass tables the fleet planner reads (runtime only, never saved), in the original's layout; the names are
 // those of `DATA_TABLES` in original/tools/ai_fleets.py. The default sizes are the original's 72 star and 360 planet
 // slots; a larger Remake galaxy (#163) resizes the star and planet dimensions with size_for (the layout stays: only the
-// dimension grows, so every row stride below is computed from `stars` / `planets`).
+// dimension grows, so every row stride below is computed from `stars` / `planets`). A game with more than eight empires
+// (#434) resizes the empire dimensions the same way; `rows` knows the places.
 struct AiFleetData {
-    int stars = 72;                                                               // star slots of the game
-    int planets = 360;                                                            // planet slots of the game
-    std::vector<std::uint8_t> strength_neb = std::vector<std::uint8_t>(8000);     // [ship][empire] u16, no shields
-    std::vector<std::uint8_t> bomb = std::vector<std::uint8_t>(4000);             // [ship][level 0..3] u16
-    std::vector<std::uint8_t> colony_worth = std::vector<std::uint8_t>(0x1680);   // [planet][owner] u16
-    std::vector<std::uint8_t> star_value = std::vector<std::uint8_t>(0x900);      // [star][empire] i32
-    std::vector<std::uint8_t> star_threat = std::vector<std::uint8_t>(0x900);     // [star][empire] u32
-    std::vector<std::uint8_t> turns = std::vector<std::uint8_t>(0xA200);          // [a][b][empire] u8
-    std::vector<std::uint8_t> stop_cache = std::vector<std::uint8_t>(0x28800);    // [a][b][empire] 4 bytes
-    std::vector<std::uint8_t> ship_turns = std::vector<std::uint8_t>(36000);      // [ship][star] u8
-    std::vector<std::uint8_t> ship_turns2 = std::vector<std::uint8_t>(72000);     // [ship][star] 2 bytes
-    std::vector<std::uint8_t> reach = std::vector<std::uint8_t>(0x2D000);         // [star][empire][foe][turn] u32
-    std::vector<std::uint8_t> at_star = std::vector<std::uint8_t>(0x2D000);       // [star][empire][foe][turn] u32
-    std::vector<std::uint8_t> visible = std::vector<std::uint8_t>(0x240);         // [star][empire] u8
-    std::vector<std::uint8_t> ship_list = std::vector<std::uint8_t>(1000);        // [k] s16
-    std::vector<std::uint8_t> fleet = std::vector<std::uint8_t>(0x490);           // [empire][star 0..72] s16
-    std::vector<std::uint8_t> tech = std::vector<std::uint8_t>(0xA8);             // [empire] 21 bytes
-    std::vector<std::uint8_t> refit_list = std::vector<std::uint8_t>(0x5DD0);     // [empire] 0xBBA bytes
-    std::vector<std::uint8_t> refit_gain = std::vector<std::uint8_t>(2000);       // [ship] u32
-    std::vector<std::uint8_t> base_worth = std::vector<std::uint8_t>(8 * 0x2D0);  // [empire][planet] u16 (0x17B554)
+    int stars = 72;                                                              // star slots of the game
+    int planets = 360;                                                           // planet slots of the game
+    AiRows rows{};                                                               // empire slots of the game
+    std::vector<std::uint8_t> strength_neb = std::vector<std::uint8_t>(8000);    // [ship][empire] u16, no shields
+    std::vector<std::uint8_t> bomb = std::vector<std::uint8_t>(4000);            // [ship][level 0..3] u16
+    std::vector<std::uint8_t> colony_worth = std::vector<std::uint8_t>(0x1680);  // [planet][owner] u16
+    std::vector<std::uint8_t> star_value = std::vector<std::uint8_t>(0x900);     // [star][empire] i32
+    std::vector<std::uint8_t> star_threat = std::vector<std::uint8_t>(0x900);    // [star][empire] u32
+    std::vector<std::uint8_t> turns = std::vector<std::uint8_t>(0xA200);         // [a][b][empire] u8
+    std::vector<std::uint8_t> stop_cache = std::vector<std::uint8_t>(0x28800);   // [a][b][empire] 4 bytes
+    std::vector<std::uint8_t> ship_turns = std::vector<std::uint8_t>(36000);     // [ship][star] u8
+    std::vector<std::uint8_t> ship_turns2 = std::vector<std::uint8_t>(72000);    // [ship][star] 2 bytes
+    std::vector<std::uint8_t> reach = std::vector<std::uint8_t>(0x2D000);        // [star][empire][foe][turn] u32
+    std::vector<std::uint8_t> at_star = std::vector<std::uint8_t>(0x2D000);      // [star][empire][foe][turn] u32
+    std::vector<std::uint8_t> visible = std::vector<std::uint8_t>(0x240);        // [star][empire] u8
+    std::vector<std::uint8_t> ship_list = std::vector<std::uint8_t>(1000);       // [k] s16
+    std::vector<std::uint8_t> fleet = std::vector<std::uint8_t>(0x490);          // [empire][star 0..72] s16
+    std::vector<std::uint8_t> tech = std::vector<std::uint8_t>(0xA8);            // [empire] 21 bytes
+    std::vector<std::uint8_t> refit_list = std::vector<std::uint8_t>(0x5DD0);    // [empire] 0xBBA bytes
+    std::vector<std::uint8_t> refit_gain = std::vector<std::uint8_t>(2000);      // [ship] u32
+    std::vector<std::uint8_t> base_worth = std::vector<std::uint8_t>(0x1680);    // [empire][planet] u16 (0x17B554)
     int ship_list_count = 0;
     friend bool operator==(const AiFleetData&, const AiFleetData&) = default;
 
-    // Resizes the star and planet dimensions (contents cleared) when the slot counts differ.
-    void size_for(int star_slots, int planet_slots);
-    // Row strides (0x900, 0x240, 0x48, 0x90, 0x92 and 0x2D0 in the original).
-    [[nodiscard]] int stop_row() const noexcept { return stars * 0x20; }      // stop_cache [a]
-    [[nodiscard]] int turns_row() const noexcept { return stars * 8; }        // turns [a]
+    // Resizes the star, planet and empire dimensions (contents cleared) when the slot counts differ.
+    void size_for(int star_slots, int planet_slots, int empire_slots);
+    // Bytes of the travel tables: `turns` and the first of four of `stop_cache`, from star a to b for empire p.
+    [[nodiscard]] std::size_t turns_at(int a, int b, int p) const noexcept { return rows.at(pair(a, b), p); }
+    [[nodiscard]] std::size_t stop_at(int a, int b, int p) const noexcept { return 4 * rows.at(pair(a, b), p); }
+    [[nodiscard]] std::int64_t pair(int a, int b) const noexcept { return std::int64_t{a} * stars + b; }
+    // Row strides (0x48, 0x90, 0x92 and 0x2D0 in the original).
     [[nodiscard]] int ship_row() const noexcept { return stars; }             // ship_turns [ship]
     [[nodiscard]] int ship_row2() const noexcept { return stars * 2; }        // ship_turns2 [ship]
     [[nodiscard]] int fleet_row() const noexcept { return (stars + 1) * 2; }  // fleet [empire]
@@ -288,18 +293,18 @@ private:
     // ---- defence part (ai_fleet_defence.cpp) ----
     struct Threat {  // the original's 0x3F-byte record
         int star = 0;
-        int mask = 0;  // bit = threatening empire, bit 8 + k = monster class k
+        std::uint32_t mask = 0;  // bit EmpireLayout::side_index: a threatening empire or monster class
         int first = 0xFF;
         std::array<std::uint32_t, 10> threat{};
-        std::array<std::uint8_t, 8> foe_flag{};
-        std::array<std::uint8_t, 8> foe_turn{};
+        std::array<std::uint8_t, wide::kSlots> foe_flag{};
+        std::array<std::uint8_t, wide::kSlots> foe_turn{};
     };
     using StarIndex = std::vector<std::uint8_t>;  // star -> record (0xFF none), one per star slot
     [[nodiscard]] std::vector<Threat> defence_threats(StarIndex& index);
     [[nodiscard]] std::vector<int> defence_ships(const StarIndex& index);
     void drop_hopeless(std::vector<Threat>& recs, bool weak);
     void assign_defenders(std::vector<Threat>& recs, const StarIndex& index, bool weak);
-    [[nodiscard]] int fleet_strength_at(int ship, int mask, int star);
+    [[nodiscard]] int fleet_strength_at(int ship, std::uint32_t mask, int star);
     [[nodiscard]] std::pair<int, int> turns_and_hop(int owner, int a, int b, bool any_star);
     [[nodiscard]] std::pair<int, int> ship_turns(int ship, int star);
     [[nodiscard]] int ship_destination(int ship) const;

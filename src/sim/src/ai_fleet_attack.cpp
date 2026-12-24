@@ -456,11 +456,11 @@ AiFleets::WarTarget AiFleets::war_target(int empire, int victim, int min_ratio, 
 }
 
 AiFleets::NearTarget AiFleets::near_target(int empire, int rival) {
-    constexpr int kIgnoresFlux = 0x8BC, kStrengthSums = 0x1A, kReachDivisor = 10, kMinRatio = 150;
+    constexpr int kIgnoresFlux = 0x8BC, kReachDivisor = 10, kMinRatio = 150;
     if (st().players.u8(empire, kIgnoresFlux) == 0 && env_.event9_running) {
         return {};
     }
-    const int sum = kStrengthSums + 4 * rival;
+    const int sum = AiRows::strength(rival);
     const std::uint32_t strength = static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum)) |
                                    static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum + 1)) << 8U |
                                    static_cast<std::uint32_t>(ai_.data().empire_u8(empire, sum + 2)) << 16U |

@@ -29,7 +29,7 @@ struct LeaderEffect {
 };
 
 // What the AI's assignment of its idle leaders (end of turn step 11, #211) reads besides the leader state: the colony
-// and planet tables and the AI data pass's tables of step 5 (7 bytes per colony, 0x31 bytes per star).
+// and planet tables and the AI data pass's tables of step 5 (7 bytes per colony, AiRows::star_record() per star).
 struct LeaderAssignTables {
     const RecordTable* colonies = nullptr;
     const RecordTable* planets = nullptr;

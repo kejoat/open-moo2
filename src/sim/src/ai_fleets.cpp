@@ -43,27 +43,31 @@ private:
 
 }  // namespace
 
-// Sizes the per-star and per-planet tables for a larger galaxy; does nothing for the sizes in use.
-void AiFleetData::size_for(int star_slots, int planet_slots) {
-    if (star_slots == stars && planet_slots == planets) {
+// Sizes the tables for a larger galaxy or more empires; does nothing for the sizes in use.
+void AiFleetData::size_for(int star_slots, int planet_slots, int empire_slots) {
+    if (star_slots == stars && planet_slots == planets && empire_slots == rows.slots) {
         return;
     }
     stars = star_slots;
     planets = planet_slots;
+    rows = AiRows{empire_slots};
     const auto s = static_cast<std::size_t>(star_slots);
-    const auto n = static_cast<std::size_t>(planet_slots);
-    colony_worth.assign(n * 16, 0);
-    star_value.assign(s * 0x20, 0);
-    star_threat.assign(s * 0x20, 0);
-    turns.assign(s * s * 8, 0);
-    stop_cache.assign(s * s * 0x20, 0);
+    const auto e = static_cast<std::size_t>(empire_slots);
+    strength_neb.assign(2 * rows.at(kFleetShipSlots, 0), 0);
+    colony_worth.assign(2 * rows.at(planets, 0), 0);
+    star_value.assign(4 * rows.at(stars, 0), 0);
+    star_threat.assign(4 * rows.at(stars, 0), 0);
+    turns.assign(turns_at(stars, 0, 0), 0);
+    stop_cache.assign(stop_at(stars, 0, 0), 0);
     ship_turns.assign(s * kFleetShipSlots, 0);
     ship_turns2.assign(s * kFleetShipSlots * 2, 0);
-    reach.assign(s * 0xA00, 0);
-    at_star.assign(s * 0xA00, 0);
-    visible.assign(s * 8, 0);
-    fleet.assign((s + 1) * 2 * 8, 0);
-    base_worth.assign(n * 2 * 8, 0);
+    reach.assign(4 * rows.foe_turn(stars, 0, 0, 0), 0);
+    at_star.assign(4 * rows.foe_turn(stars, 0, 0, 0), 0);
+    visible.assign(rows.at(stars, 0), 0);
+    fleet.assign(static_cast<std::size_t>(fleet_row()) * e, 0);
+    tech.assign(kRatingRecord * e, 0);
+    refit_list.assign(kRefitBlock * e, 0);
+    base_worth.assign(static_cast<std::size_t>(worth_row()) * e, 0);
 }
 
 // Takes the economy tables, fills the movement shell's stars and clears the planner's marks.
@@ -72,7 +76,10 @@ AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const Lea
     : ai_(ai), ms_(ms), mr_(mr), lr_(lr), fd_(fd), env_(env) {
     ms_.take_stars(ai_.state().stars, true);
     const int star_slots = ai_.state().stars.count();
-    fd_.size_for(star_slots, ai_.state().planets.count());
+    const int planet_slots = ai_.state().planets.count();
+    const int empire_slots = layout_of(ai_.state().players).slots;
+    fd_.size_for(star_slots, planet_slots, empire_slots);
+    ai_.data().size_for(star_slots, planet_slots, empire_slots);  // changes nothing after the data pass
     star_marks_.assign(static_cast<std::size_t>(star_slots) * 10, 0);
     monster_at_.assign(static_cast<std::size_t>(star_slots), 0);
     defence_stale_.assign(static_cast<std::size_t>(star_slots), 0xFF);
@@ -241,13 +248,8 @@ void AiFleets::planner(int p) {
     attack_fleets(2, 0);
     transports();
     idle_fleets();
-    const auto& info = ai_.data().empire;
-    const auto i16 = [&info](int off) {
-        return static_cast<int>(static_cast<std::int16_t>(info[static_cast<std::size_t>(off)] |
-                                                          info[static_cast<std::size_t>(off + 1)] << 8));
-    };
     // Gathering only with every fleet accounted for, or on the easiest level.
-    if (i16(p * kAiEmpireInfo + 0x18) == i16(p * kAiEmpireInfo + 0x0A) || env_.difficulty == 0) {
+    if (ai_.data().empire_s16(p, 0x18) == ai_.data().empire_s16(p, 0x0A) || env_.difficulty == 0) {
         gather_fleets();
     }
     colonisable_.clear();

@@ -353,8 +353,10 @@ int Ai::live_strength(int ship, int foe, bool nebula) {
 
 std::vector<std::uint16_t> Ai::strength_pass() {
     const EmpireLayout& lay = layout_of(s_.players);
-    std::vector<std::uint16_t> out(static_cast<std::size_t>(s_.num_ships) * 8, 0);
-    nebula_.assign(static_cast<std::size_t>(s_.num_ships) * 8, 0);
+    data_.size_for(data_.star_slots, data_.planet_slots, lay.slots);  // changes nothing after the data pass
+    const AiRows rows = data_.rows;
+    std::vector<std::uint16_t> out(rows.at(s_.num_ships, 0), 0);
+    nebula_.assign(rows.at(s_.num_ships, 0), 0);
     bombs_.assign(static_cast<std::size_t>(s_.num_ships) * 4, 0);
     if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {
         return out;
@@ -364,7 +366,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
     auto& pl = s_.players;
     const int npl = s_.num_players;
     for (int p = 0; p < npl; ++p) {
-        for (int k = 0; k < 8; ++k) {
+        for (int k = 0; k < rows.slots; ++k) {
             pl.w32_of(p, 0x5EC, k, 0);
         }
     }
@@ -386,9 +388,9 @@ std::vector<std::uint16_t> Ai::strength_pass() {
                 continue;
             }
             const int v = strength_vs_ships(i, foe) & 0xFFFF;
-            out[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)] = static_cast<std::uint16_t>(v);
+            out[rows.at(i, foe)] = static_cast<std::uint16_t>(v);
             if (lay.empire(owner)) {
-                const std::size_t at = static_cast<std::size_t>(owner * kAiEmpireInfo + 0x1A + 4 * foe);
+                const std::size_t at = rows.info(owner, AiRows::strength(foe));
                 std::uint32_t cur = 0;
                 for (int k = 3; k >= 0; --k) {
                     cur = (cur << 8) | data_.empire[at + static_cast<std::size_t>(k)];
@@ -399,8 +401,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
                 }
             }
             // the original's next two calls for the same ship and foe (the fleet planner's tables)
-            nebula_[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)] =
-                static_cast<std::uint16_t>(strength_by_shield(i, foe, 0) & 0xFFFF);
+            nebula_[rows.at(i, foe)] = static_cast<std::uint16_t>(strength_by_shield(i, foe, 0) & 0xFFFF);
             const auto bomb = strength_vs_planet_shields(i);
             for (std::size_t k = 0; k < 4; ++k) {
                 bombs_[static_cast<std::size_t>(i) * 4 + k] = static_cast<std::uint16_t>(bomb[k] & 0xFFFF);
@@ -415,10 +416,9 @@ std::vector<std::uint16_t> Ai::strength_pass() {
         if (!lay.empire(owner)) {
             continue;
         }
-        for (int foe = 0; foe < npl && foe < 8; ++foe) {
+        for (int foe = 0; foe < npl && foe < rows.slots; ++foe) {
             pl.w32_of(owner, 0x5EC, foe,
-                      static_cast<std::int64_t>(pl.u32_of(owner, 0x5EC, foe)) +
-                          out[static_cast<std::size_t>(i) * 8 + static_cast<std::size_t>(foe)]);
+                      static_cast<std::int64_t>(pl.u32_of(owner, 0x5EC, foe)) + out[rows.at(i, foe)]);
         }
     }
     OPENMOO2_LOG_TRACE("sim", "ai power: strengths of {} ships against {} empires rated", s_.num_ships, npl);

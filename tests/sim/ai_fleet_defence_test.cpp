@@ -34,7 +34,7 @@ struct World {
             s.planets = RecordTable(kPlanetRecord, 5 * slots);
             ms.stars = RecordTable(kStarRecord, slots + 1);
         }
-        fd.size_for(slots, s.planets.count());
+        fd.size_for(slots, s.planets.count(), kLayout8.slots);
         s.num_players = 2;
         s.num_ships = 1;
         s.players.w8(0, 0x28, 100);
@@ -68,7 +68,7 @@ struct World {
     }
     void threat(std::uint32_t at, std::uint32_t reach_value, AiData& d, int from_turn = 1) {
         if (slots != kStarSlotCount) {
-            d.size_for(slots, s.planets.count());
+            d.size_for(slots, s.planets.count(), kLayout8.slots);
         }
         fd.visible[static_cast<std::size_t>(first * 8)] = 1;  // seen at the star (not en route at turn 0)
         for (int t = from_turn; t < 10; ++t) {
@@ -141,8 +141,8 @@ TEST_CASE("defence: a star the empire cannot hold is given up and marked", "[ai]
     Ai ai(w.s, econ, rules);
     ai.strengths().assign(8, 0);
     ai.strengths()[0] = 100;
-    w.threat(500, 50, ai.data(), 0);  // the threat exceeds what the empire can bring in every turn
-    ai.data().empire[static_cast<std::size_t>(1 * kAiEmpireInfo + 6)] = 5;  // not weak
+    w.threat(500, 50, ai.data(), 0);                  // the threat exceeds what the empire can bring in every turn
+    ai.data().empire[ai.data().rows.info(1, 6)] = 5;  // not weak
     AiFleets f(ai, w.ms, w.mr, w.lr, w.fd, w.env);
     f.set_empire(1);
     f.defence();

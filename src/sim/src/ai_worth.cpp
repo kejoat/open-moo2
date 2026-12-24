@@ -224,8 +224,8 @@ void Ai::planet_worth_pass() {
         return;
     }
     const auto& pln = s_.planets;
-    const int npl = std::min(s_.num_players, 8);
-    std::vector<std::uint16_t> base(8 * static_cast<std::size_t>(slots));
+    const int npl = std::min(s_.num_players, data_.rows.slots);
+    std::vector<std::uint16_t> base(data_.planet_worth.size());
     for (int p = npl - 1; p >= 0; --p) {
         for (int k = n - 1; k >= 0; --k) {
             const int star = pln.u8(k, kPlStar);

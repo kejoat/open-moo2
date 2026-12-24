@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/ai_rows.hpp"
 #include "openmoo2/sim/ai_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -22,39 +23,40 @@ namespace openmoo2::sim {
 // The original's star and planet slots; a larger Remake galaxy (#163) sizes the per-star and per-planet tables with its
 // own slot counts (AiData::size_for), so these are only the defaults.
 inline constexpr int kAiStarSlots = 72;
-inline constexpr int kAiColonyInfo = 7, kAiStarInfo = 0x31, kAiStarRec = 6, kAiEmpireInfo = 0x3A;
+inline constexpr int kAiColonyInfo = 7;
 inline constexpr int kAiPlanetSlots = 360;
 inline constexpr int kAiNeedsBase = 0x19F234, kAiNeedsEnd = 0x19F4B4;
 
-// The tables of the data pass (runtime only, never saved): per colony 7 bytes, per star 0x31 bytes (planet count and 6
-// bytes per empire), per empire 0x3A bytes, ships en route per star / empire / turn, star range masks. The per-star and
-// Sizes of the records of the data pass and the address range of the needs table.
-// per-planet tables have one entry per slot of the game's star and planet tables (72 and 360 in the original).
+// The tables of the data pass (runtime only, never saved): per colony 7 bytes, per star the planet count and 6 bytes
+// per empire, a record per empire, ships en route per star / empire / turn, star range masks. The per-star and
+// per-planet tables have one entry per slot of the game's star and planet tables (72 and 360 in the original), those
+// per empire one per empire of the game's layout; `rows` knows the places.
 struct AiData {
     int star_slots = kAiStarSlots;
     int planet_slots = kAiPlanetSlots;
+    AiRows rows{};
     std::array<std::uint8_t, kColonySlotCount * kAiColonyInfo> colony{};
-    std::vector<std::uint8_t> star = std::vector<std::uint8_t>(kAiStarSlots * kAiStarInfo);
-    std::array<std::uint8_t, 8 * kAiEmpireInfo> empire{};
-    std::vector<std::uint8_t> enroute = std::vector<std::uint8_t>(kAiStarSlots * 80);  // [star][empire][turn]
-    std::vector<std::uint8_t> enroute_human = std::vector<std::uint8_t>(kAiStarSlots * 10);
-    std::vector<std::uint8_t> range = std::vector<std::uint8_t>(kAiStarSlots);      // bit = empire, inner range
-    std::vector<std::uint8_t> range_ext = std::vector<std::uint8_t>(kAiStarSlots);  // bit = empire, extended range
+    std::vector<std::uint8_t> star = std::vector<std::uint8_t>(AiRows{}.star(kAiStarSlots));
+    std::vector<std::uint8_t> empire = std::vector<std::uint8_t>(AiRows{}.info(AiRows{}.slots, 0));
+    std::vector<std::uint8_t> enroute = std::vector<std::uint8_t>(AiRows{}.turn(kAiStarSlots, 0, 0));
+    std::vector<std::uint8_t> enroute_human = std::vector<std::uint8_t>(kAiStarSlots * kAiTurns);
+    std::vector<std::uint16_t> range = std::vector<std::uint16_t>(kAiStarSlots);      // bit = empire, inner range
+    std::vector<std::uint16_t> range_ext = std::vector<std::uint16_t>(kAiStarSlots);  // bit = empire, extended range
     // Worth of every planet to every empire after the neighbourhood correction (the table the planners read; u16 per
     // planet, one row of planet_slots per empire; docs/re/ai-colonies.md 6e / 6g). Empty (all 0) when the planet count
     // is unknown.
-    std::vector<std::uint16_t> planet_worth = std::vector<std::uint16_t>(8 * kAiPlanetSlots);
+    std::vector<std::uint16_t> planet_worth = std::vector<std::uint16_t>(AiRows{}.at(kAiPlanetSlots, 0));
     // The base worth before that correction (the original's table 0x17B554; the fleet data pass reads it).
-    std::vector<std::uint16_t> planet_base_worth = std::vector<std::uint16_t>(8 * kAiPlanetSlots);
-    // Sizes the per-star and per-planet tables for a game with these slot counts (cleared when they change).
-    void size_for(int stars, int planets);
+    std::vector<std::uint16_t> planet_base_worth = std::vector<std::uint16_t>(AiRows{}.at(kAiPlanetSlots, 0));
+    // Sizes the tables for a game with these slot counts of stars, planets and empires (cleared when they change).
+    void size_for(int stars, int planets, int empires);
     [[nodiscard]] const std::uint8_t* colony_rec(int c) const;
     // The 6 counters of `player` at `star` (+0..+5 of the record).
     [[nodiscard]] const std::uint8_t* counts(int star, int player) const;
     [[nodiscard]] int empire_s16(int p, int off) const;
-    [[nodiscard]] int empire_u8(int p, int off) const {
-        return empire[static_cast<std::size_t>(p * kAiEmpireInfo + off)];
-    }
+    [[nodiscard]] int empire_u8(int p, int off) const { return empire[rows.info(p, off)]; }
+    // Whether empire p has met `other` or can reach the same star.
+    [[nodiscard]] bool knows(int p, int other) const { return empire[rows.info(p, AiRows::known(other))] != 0; }
     friend bool operator==(const AiData&, const AiData&) = default;
 };
 
@@ -64,15 +66,32 @@ struct AiFreePlanet {
     std::uint32_t worth = 0;
 };
 
-// The needs table (0x19F234..0x19F4B4 of the running game), addressed by those addresses.
+// The needs table (0x19F234..0x19F4B4 of the running game), addressed by those addresses. The empires from 8 on have
+// their entries behind it, in a block each.
 struct AiNeeds {
-    std::array<std::uint8_t, kAiNeedsEnd - kAiNeedsBase> m{};
+    static constexpr int kBlock = 0x4C;
+    std::array<std::uint8_t, kAiNeedsEnd - kAiNeedsBase + (wide::kSlots - wide::kOld) * kBlock> m{};
+    // Where the entries of empire p begin: ship counts (0x38 bytes: by hull, wanted hull, sums), warship strength (12:
+    // all, in service, wanted), transports and spies (2: number, wanted), colony ships (3: number, wanted, under way),
+    // wanted freighter groups (1).
+    [[nodiscard]] static constexpr int ships(int p) noexcept { return place(0x19F294, 0x38, p, 0); }
+    [[nodiscard]] static constexpr int strength(int p) noexcept { return place(0x19F454, 12, p, 0x38); }
+    [[nodiscard]] static constexpr int transports(int p) noexcept { return place(0x19F274, 2, p, 0x44); }
+    [[nodiscard]] static constexpr int spies(int p) noexcept { return place(0x19F284, 2, p, 0x46); }
+    [[nodiscard]] static constexpr int colony_ships(int p) noexcept { return place(0x19F234, 3, p, 0x48); }
+    [[nodiscard]] static constexpr int wanted_freight(int p) noexcept { return place(0x19F24C, 1, p, 0x4B); }
     [[nodiscard]] int u8(int a) const;
     void w8(int a, std::int64_t v);
     [[nodiscard]] int i32(int a) const;
     void w32(int a, std::int64_t v);
     void add32(int a, std::int64_t v) { w32(a, static_cast<std::int64_t>(i32(a)) + v); }
     friend bool operator==(const AiNeeds&, const AiNeeds&) = default;
+
+private:
+    // Entry p of the original's array at `first`, or the bytes from `in_block` on in the block of an empire from 8 on.
+    [[nodiscard]] static constexpr int place(int first, int size, int p, int in_block) noexcept {
+        return p < wide::kOld ? first + size * p : kAiNeedsEnd + (p - wide::kOld) * kBlock + in_block;
+    }
 };
 
 // One colony's working entry of the planner (the original's 13 bytes; the two worth values are signed 16-bit).
@@ -118,7 +137,7 @@ public:
     [[nodiscard]] AiNeeds& needs() { return needs_; }
     [[nodiscard]] std::vector<std::uint16_t>& strengths() { return strengths_; }
     // Filled by strength_pass next to the strength table (the same ships and foes): the strength in a nebula (0x5EF09,
-    // u16 [ship][8]) and the four bomb strengths against planetary shield levels 0..3 (0x5F379, u16 [ship][4]).
+    // u16 [ship][empire]) and the four bomb strengths against planetary shield levels 0..3 (0x5F379, u16 [ship][4]).
     [[nodiscard]] const std::vector<std::uint16_t>& nebula_strengths() const { return nebula_; }
     [[nodiscard]] const std::vector<std::uint16_t>& bomb_strengths() const { return bombs_; }
     void set_design_env(const AiDesignEnv* env) { env_ = env; }
@@ -132,9 +151,9 @@ public:
     void data_pass(int num_stars, int black_hole_radius);
 
     // ---- ship strengths (docs/re/ai-colonies.md 6g; the data pass of the original fills them, turn step 5)
-    // u16 per ship and empire (8 per ship): the strength of every warship in orbit or on the way against every other
-    // living empire; also adds the sums into the empires' info (+0x1A + 4 foe) and the players' power block (+0x5EC +
-    // 4 foe). With Tactical Combat off the strategic equipment update of the ships runs on the way.
+    // u16 per ship and empire (AiRows::at): the strength of every warship in orbit or on the way against every other
+    // living empire; also adds the sums into the empires' info (AiRows::strength) and the players' power block (+0x5EC
+    // + 4 foe). With Tactical Combat off the strategic equipment update of the ships runs on the way.
     [[nodiscard]] std::vector<std::uint16_t> strength_pass();
     [[nodiscard]] int strength_vs_ships(int ship, int foe);
     // A strength outside the strength pass (0x5EF17, or 0x5EF09 without shields with `nebula`) on the current ship
@@ -189,7 +208,7 @@ public:
     // Step 3 of the per-empire sequence: queued warships take the empire's current designs.
     void refresh_queued_designs(int p);
 
-    // ---- empire needs (6b); `strengths` = u16 per ship and empire (8 per ship, from the ship design routines)
+    // ---- empire needs (6b); `strengths` = u16 per ship and empire (AiRows::at, from the ship design routines)
     [[nodiscard]] int mean_ship_strength(const std::vector<std::uint16_t>& strengths, int ship) const;
     void compute_needs(AiNeeds& nm, int p);
     [[nodiscard]] AiNeeds compute_empire_needs(const std::vector<std::uint16_t>& strengths);
@@ -210,8 +229,9 @@ public:
     // ---- the per-empire planner (docs/re/ai-colonies.md 1..5)
     // Colonies the data pass marks to buy first (by colony slot); `freighter_hint` forces the top-up draw.
     std::array<std::uint8_t, kColonySlotCount> priority{};
-    std::array<std::int8_t, 8> freighter_hint{};  // by empire: 0 draw, 1 forced yes, 2 forced no (turn pairs, tests)
-    std::vector<AiEntry> entries{};               // blockaded colonies first
+    std::array<std::int8_t, wide::kSlots>
+        freighter_hint{};            // by empire: 0 draw, 1 forced yes, 2 forced no (turn pairs, tests)
+    std::vector<AiEntry> entries{};  // blockaded colonies first
     int n_block = 0;
     // Collecting, the steps before the jobs, and the parts of the planner (see ai_colonies.cpp).
 
