@@ -759,6 +759,10 @@ void add_remake_keys(std::vector<Key>& t) {
     for (const OverlayFlag& f : kMoreOverlayFlags) {
         layer(f.key, f.member, f.help_english);
     }
+    std::array<std::string_view, kMapAreaStyles.size()> area_styles{};
+    std::ranges::transform(kMapAreaStyles, area_styles.begin(), &MapAreaStyleChoice::word);
+    t.push_back(choice_key("overlay_areas", kMapAreasHelpEnglish, area_styles, "soft",
+                           [](auto& c) -> auto& { return c.comfort.overlays.areas; }));
 
     for (const ComfortFlag& f : kComfortFlags) {
         t.push_back(flag_key(f.key, file_words(f), [m = f.member](auto& c) -> auto& { return c.comfort.comforts.*m; }));

@@ -809,10 +809,10 @@ overlay_scan_range = false
 # Only in the Remake.
 overlay_ship_range = false
 
-# Galaxy map: the area around the stars of every empire, as far as you know them, with a border in its colour.
-# Values: true or false. Default: false. Example: overlay_areas = true
+# Galaxy map: the area around the stars of every empire, as far as you know them, in its colour.
+# Values: off or soft. Default: off. Example: overlay_areas = soft
 # Only in the Remake.
-overlay_areas = false
+overlay_areas = off
 
 # Galaxy map: a question mark at every star you have not explored.
 # Values: true or false. Default: false. Example: overlay_unexplored = true

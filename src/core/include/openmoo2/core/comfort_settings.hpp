@@ -16,6 +16,7 @@
 #include "openmoo2/core/comfort_features.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/core/map_area_style.hpp"
 #include "openmoo2/core/monitor_settings.hpp"
 
 namespace openmoo2 {
@@ -36,13 +37,13 @@ struct OverlaySettings {
     bool research_turns = false;  // research box: the turns until the project is done
     bool order_turns = false;     // galaxy map: the turns of own fleets that are ordered to move but have not left yet
     bool ship_range = false;      // galaxy map: how far the own ships can go
-    bool areas = false;           // galaxy map: the area each empire controls (#698)
-    bool fleet_figures = false;   // fleets screen: speed, range and command points of the shown fleet
+    MapAreaStyle areas = MapAreaStyle::off;  // galaxy map: the area each empire controls, in one of the styles (#698)
+    bool fleet_figures = false;              // fleets screen: speed, range and command points of the shown fleet
 
     // True when a layer of the galaxy map (or the growth line of the list) is on.
     [[nodiscard]] constexpr bool any() const noexcept {
         return scan_range || colony_badges || fleet_ships || arrivals || list_growth || unexplored || colony_state ||
-               production || order_turns || ship_range || areas;
+               production || order_turns || ship_range || areas != MapAreaStyle::off;
     }
     friend bool operator==(const OverlaySettings&, const OverlaySettings&) = default;
 };
@@ -58,7 +59,7 @@ struct OverlayFlag {
 };
 
 // The overlays added by #234 and #170; the first five have their own rows in ui/settings_rows.cpp.
-inline constexpr std::array<OverlayFlag, 10> kMoreOverlayFlags{{
+inline constexpr std::array<OverlayFlag, 9> kMoreOverlayFlags{{
     {"overlay_unexplored", &OverlaySettings::unexplored, "Unexplored stars", "Unerforschte Sterne",
      "Galaxy map: a question mark at every star you have not explored.",
      "Sternenkarte: ein Fragezeichen an jedem unerforschten Stern."},
@@ -77,9 +78,6 @@ inline constexpr std::array<OverlayFlag, 10> kMoreOverlayFlags{{
     {"overlay_ship_range", &OverlaySettings::ship_range, "Range of the ships", "Reichweite der Schiffe",
      "Galaxy map: how far your ships can go from your colonies and those of your allies.",
      "Sternenkarte: wie weit deine Schiffe von deinen Kolonien und denen deiner Verbündeten aus fliegen können."},
-    {"overlay_areas", &OverlaySettings::areas, "Areas of the empires", "Gebiete der Reiche",
-     "Galaxy map: the area around the stars of every empire, as far as you know them, with a border in its colour.",
-     "Sternenkarte: das Gebiet um die Sterne jedes Reichs, soweit du sie kennst, mit einer Grenze in seiner Farbe."},
     {"overlay_fleet_figures", &OverlaySettings::fleet_figures, "Fleets: speed and range",
      "Flotten: Tempo und Reichweite",
      "Fleets screen: speed, range and command points of the shown fleet or of the selected ships.",

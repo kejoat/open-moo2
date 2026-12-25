@@ -281,6 +281,7 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     for (const OverlayFlag& f : kMoreOverlayFlags) {
         s.overlays.*(f.member) = true;
     }
+    s.overlays.areas = MapAreaStyle::soft;
     s.comforts.autosave_slots = 7;
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
     CHECK(p.warnings.empty());

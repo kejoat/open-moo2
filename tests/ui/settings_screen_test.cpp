@@ -469,6 +469,9 @@ TEST_CASE("settings: every switch of the comforts and of the further overlays ha
         CHECK(row_of(flag.key).help.en == flag.help_english);
         CHECK(row_of(flag.key).help.de == flag.help_german);
     }
+    CHECK(fresh.overlays.areas == MapAreaStyle::off);
+    click_row("overlay_areas");
+    CHECK(f.last.overlays.areas == MapAreaStyle::soft);
     click_row("autosave_slots");
     CHECK(f.last.comforts.autosave_slots == fresh.comforts.autosave_slots + 1);
     CHECK(f.screen.values() == f.last);

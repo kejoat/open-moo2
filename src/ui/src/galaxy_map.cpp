@@ -1103,7 +1103,8 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     // Nebulae: top-left corner at their galaxy coordinates.
     const std::size_t step = viewport.sprite_step();
     surface.set_clip(area);
-    const bool areas = overlays != nullptr && overlays->settings.areas;
+    const MapAreaStyle style = overlays != nullptr ? overlays->settings.areas : MapAreaStyle::off;
+    const bool areas = style != MapAreaStyle::off;
     const auto draw_lines = [&] {
         draw_wormhole_lines(surface, painter, view, viewport, areas ? kWormholeOnAreasPattern : kWormholePattern);
         if (viewport.relocation_lines) {
@@ -1123,9 +1124,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
     if (areas) {
         if (viewport.area_painter != nullptr) {
-            viewport.area_painter->draw(surface, view, viewport);
+            viewport.area_painter->draw(surface, view, viewport, style);
         } else {
-            AreaPainter{}.draw(surface, view, viewport);
+            AreaPainter{}.draw(surface, view, viewport, style);
         }
     }
     if (!viewport.lines_below_nebulae || areas) {

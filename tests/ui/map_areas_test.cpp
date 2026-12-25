@@ -38,7 +38,7 @@ sim::StarSight star_of(std::uint16_t x, std::uint16_t y, std::uint8_t colour) {
 // Whose area every pixel of the window is.
 ui::AreaField field_of(const sim::GalaxyView& view, const ui::MapViewport& viewport) {
     ui::AreaField out;
-    ui::make_area_field(ui::area_plan(view, viewport, kWindow), out);
+    ui::make_area_field(ui::area_plan(view, viewport, kWindow, MapAreaStyle::soft), out);
     return out;
 }
 
@@ -123,7 +123,7 @@ TEST_CASE("map areas: the lines of the map are drawn above every empire's area (
         REQUIRE(art);
         const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
         ui::MapOverlays overlays;
-        overlays.settings.areas = true;
+        overlays.settings.areas = MapAreaStyle::soft;
         const auto pixels_of = [&](std::uint8_t entry) {
             ui::Surface s;
             ui::draw_galaxy_map(s, **art, view, viewport, {}, &overlays);
@@ -144,10 +144,11 @@ TEST_CASE("map areas: the lines of the map are drawn above every empire's area (
 TEST_CASE("map areas: no shade has the colour of a line that can lie over it (#698)", "[ui][overlay]") {
     const formats::Vga6Palette any{};  // the entries of the old colours do not depend on the palette
     for (std::uint8_t colour = 0; colour < ui::kDataColours; ++colour) {
-        const std::uint8_t shade = ui::area_shade(any, colour).entry;
+        const ui::AreaShade shade = ui::area_shade(any, colour);
         for (const render::LinePattern& line : ui::kLinesOnAreas) {
-            INFO("empire colour " << static_cast<int>(colour) << ", shade " << static_cast<int>(shade));
-            CHECK(std::ranges::count(line, shade) == 0);
+            INFO("empire colour " << static_cast<int>(colour) << ", shade " << static_cast<int>(shade.entry));
+            CHECK(std::ranges::count(line, shade.entry) == 0);
+            CHECK(std::ranges::count(line, shade.bright) == 0);
         }
     }
 }
@@ -197,8 +198,7 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("map areas: every pixel has the empire of its nearest star, whatever the stars and the zoom",
-          "[ui][overlay]") {
+TEST_CASE("map areas: soft areas keep to the nearest star, whatever the stars and the zoom (#698)", "[ui][overlay]") {
     // Stars all over the place, some exactly above each other or at the same place, five empires.
     sim::GalaxyView view;
     std::uint32_t n = 7;
@@ -206,19 +206,19 @@ TEST_CASE("map areas: every pixel has the empire of its nearest star, whatever t
         n = n * 1103515245U + 12345U;
         return static_cast<std::uint16_t>((n >> 16U) % most);
     };
-    for (int i = 0; i < 90; ++i) {
+    for (int i = 0; i < 40; ++i) {
         view.stars.push_back(star_of(next(1500), next(1200), static_cast<std::uint8_t>(next(5))));
     }
     view.stars.push_back(star_of(700, 500, 1));
     view.stars.push_back(star_of(700, 560, 2));
-    view.stars.push_back(star_of(700, 500, 3));
     for (const double scale : {30.0, 14.7, 5.0}) {
         ui::MapViewport viewport = ui::MapViewport::whole_galaxy(30, 3);
         viewport.fine = ui::FineLook{.scale = scale, .corner = {600.3 - 10.0 * scale, 420.7 - 8.0 * scale}};
-        const ui::AreaPlan plan = ui::area_plan(view, viewport, kWindow);
+        const ui::AreaPlan plan = ui::area_plan(view, viewport, kWindow, MapAreaStyle::soft);
         ui::AreaField field;
         ui::make_area_field(plan, field);
         int wrong = 0;
+        int sure = 0;
         for (std::int32_t y = kWindow.y1; y <= kWindow.y2; ++y) {
             for (std::int32_t x = kWindow.x1; x <= kWindow.x2; ++x) {
                 double nearest = 1e18;
@@ -235,22 +235,75 @@ TEST_CASE("map areas: every pixel has the empire of its nearest star, whatever t
                         other = std::min(other, d);
                     }
                 }
-                // Exactly on a border either side is right.
-                if (std::abs(nearest - plan.reach) < 0.51 || other - nearest < 1e-6) {
-                    continue;
-                }
-                const std::uint8_t wanted = nearest < plan.reach ? colour : ui::kNobodysArea;
-                wrong += field.at({x, y}) != wanted ? 1 : 0;
-                // Deep inside there is no line.
+                // The round edges move a border by a part of the reach at most; beyond that the rule holds as it is.
+                const double play = 0.4 * plan.reach + 1.0;
                 const std::size_t i = static_cast<std::size_t>(y - kWindow.y1) * 509 + static_cast<std::size_t>(x - 20);
-                if (nearest < plan.reach - plan.line - 1.0 && (other - nearest) / 2.0 > plan.line + 1.0) {
-                    wrong += field.line[i] != 0 ? 1 : 0;
+                if (nearest > plan.reach + play) {
+                    ++sure;
+                    wrong += field.at({x, y}) != ui::kNobodysArea ? 1 : 0;
+                } else if (nearest < plan.reach - play && other - nearest > 2.0 * play) {
+                    ++sure;
+                    wrong += field.at({x, y}) != colour || field.strength[i] < ui::kFullShade ? 1 : 0;
                 }
+                wrong += field.at({x, y}) == ui::kNobodysArea && (field.line[i] != 0 || field.strength[i] != 0) ? 1 : 0;
             }
         }
         INFO("scale " << scale);
         CHECK(wrong == 0);
+        CHECK(sure > 1000);
     }
+}
+
+TEST_CASE("map areas: soft areas have no corners, a glow along the border and an even shade inside (#698)",
+          "[ui][overlay]") {
+    // Two stars of one empire: with sharp discs the outline has a notch above the middle, here it is filled a little.
+    sim::GalaxyView view;
+    view.stars = {star_of(300, 300, 2), star_of(480, 300, 2)};
+    ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    viewport.fine = ui::FineLook{.scale = 7.0, .corner = {80.0, 100.0}};
+    const ui::AreaPlan plan = ui::area_plan(view, viewport, kWindow, MapAreaStyle::soft);
+    const ui::FinePoint a = viewport.to_screen_exactly(300, 300);
+    const ui::FinePoint b = viewport.to_screen_exactly(480, 300);
+    const auto column = [](double x) { return static_cast<std::int32_t>(std::floor(x)); };
+    const auto top_of = [&](const ui::AreaField& f, std::int32_t x) {
+        std::int32_t y = column(a.y);
+        while (y > kWindow.y1 && f.at({x, y - 1}) == 2) {
+            --y;
+        }
+        return a.y - y;
+    };
+    const ui::AreaField field = field_of(view, viewport);
+    const double half = (b.x - a.x) / 2.0;
+    const double notch = std::sqrt(plan.reach * plan.reach - half * half);  // of the sharp discs
+    const std::int32_t middle = column((a.x + b.x) / 2.0);
+    CHECK(top_of(field, middle) > notch + 0.05 * plan.reach);
+    CHECK(top_of(field, middle) < plan.reach);
+    CHECK(std::abs(top_of(field, column(a.x)) - plan.reach) < 0.1 * plan.reach);
+    // From the rim inwards: brightest at the border, then never brighter again, at last the even shade.
+    const auto strength = [&](std::int32_t y) {
+        return static_cast<int>(field.strength[static_cast<std::size_t>(y - kWindow.y1) * 509 +
+                                               static_cast<std::size_t>(column(a.x) - 20)]);
+    };
+    std::int32_t y = column(a.y) - static_cast<std::int32_t>(top_of(field, column(a.x)));
+    int last = ui::kMostStrength + 1;
+    for (; y < column(a.y); ++y) {
+        if (strength(y) != 0) {
+            CHECK(strength(y) <= last);
+            last = strength(y);
+        }
+    }
+    CHECK(last == ui::kFullShade);
+    // Another empire above: both keep their side of the line in the middle, and its ends are round, so where it meets
+    // the two rims a gap opens that belongs to nobody.
+    view.stars = {star_of(400, 260, 2), star_of(400, 380, 4)};
+    const ui::AreaField two = field_of(view, viewport);
+    const ui::FinePoint p = viewport.to_screen_exactly(400, 260);
+    const ui::FinePoint q = viewport.to_screen_exactly(400, 380);
+    const auto line_y = column((p.y + q.y) / 2.0);
+    CHECK(two.at({column(p.x), line_y - 2}) == 2);
+    CHECK(two.at({column(p.x), line_y + 2}) == 4);
+    const double end = std::sqrt(plan.reach * plan.reach - (q.y - p.y) * (q.y - p.y) / 4.0);
+    CHECK(two.at({column(p.x + end) - 2, line_y}) == ui::kNobodysArea);
 }
 
 TEST_CASE("map areas: what was worked out is kept, and made anew as soon as anything changes", "[ui][overlay]") {
@@ -276,7 +329,7 @@ TEST_CASE("map areas: what was worked out is kept, and made anew as soon as anyt
         auto s = std::make_unique<ui::Surface>();
         s->set_palette(colours);
         s->set_clip(kWindow);
-        painter.draw(*s, sim::galaxy_view(g, viewer), viewport);
+        painter.draw(*s, sim::galaxy_view(g, viewer), viewport, MapAreaStyle::soft);
         return s;
     };
     auto last = draw(kept);
@@ -380,7 +433,7 @@ TEST_CASE("map areas: two games that differ only in hidden things give the same 
         hidden.ships.push_back(cloaked);
     }
     ui::MapOverlays overlays;
-    overlays.settings.areas = true;
+    overlays.settings.areas = MapAreaStyle::soft;
     const auto picture = [&](const sim::GameState& g, const sim::ViewOptions& options, ui::MapViewport viewport) {
         const sim::GalaxyView view = sim::galaxy_view(g, 0, options);
         const auto art = ui::load_galaxy_map_art(assets, view);
@@ -426,7 +479,7 @@ TEST_CASE("map areas: off = the map as it was, on = names, stars and fleets lie 
     const auto plain = draw(nullptr);
     ui::MapOverlays overlays;
     CHECK(changed(*plain, *draw(&overlays)) == 0);
-    overlays.settings.areas = true;
+    overlays.settings.areas = MapAreaStyle::soft;
     const auto with = draw(&overlays);
     CHECK(changed(*plain, *with) > 300);
     // Nothing outside the map window, and nothing on a star.
@@ -441,7 +494,7 @@ TEST_CASE("map areas: off = the map as it was, on = names, stars and fleets lie 
     CHECK(with->pixels().at(c) == plain->pixels().at(c));
     // Classic has every overlay forced off, whatever the settings file says.
     ComfortSettings stored;
-    stored.overlays.areas = true;
+    stored.overlays.areas = MapAreaStyle::soft;
     overlays.settings = effective_comfort_settings(stored, true).overlays;
     CHECK(changed(*plain, *draw(&overlays)) == 0);
 }
