@@ -1235,6 +1235,11 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
           : check(m.origin_sha256.empty() || is_hash(m.origin_sha256), name,
                   std::format("origin SHA-256 \"{}\" is not a SHA-256", m.origin_sha256));
     for (const std::vector<std::string>* list : {&m.overlays, &m.options}) {
+        if (!e && list->size() > kMostRuleNames) {
+            e = make_error(
+                RemakeErrorCode::too_large, name, 0,
+                std::format("{} overlays or options, a save names at most {}", list->size(), kMostRuleNames));
+        }
         for (const std::string& o : *list) {
             e = e ? e : check(is_name(o), name, std::format("overlay or option \"{}\" is not a name", o));
         }
