@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 141> kRegistry{{
+constexpr std::array<RuleOptionDef, 142> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -719,6 +719,13 @@ constexpr std::array<RuleOptionDef, 141> kRegistry{{
      "Schiff unter dem Zeiger feuern könnten, obwohl niemand zielt. Es hängt an wenigen Pixeln. Fix: Die Liste "
      "bleibt, wie sie war.",
      true},
+    {"fix.ui.relocate_unexplored", F, true, true, "All relocations to an unexplored star",
+     "Alle Verlegungen zu einem unerforschten Stern",
+     "1.31: F5 on the fleet screen and F4 on the map take an unexplored star as the goal of all new ships and tell"
+     " its name, F5 a black hole, too; the normal way refuses them. Fix: refused there, too. Takes away one order.",
+     "1.31: F5 auf der Flottentafel und F4 auf der Karte nehmen einen unerforschten Stern als Ziel aller neuen "
+     "Schiffe und nennen den Namen, F5 auch ein schwarzes Loch; der normale Weg lehnt sie ab. Fix: Auch dort "
+     "abgelehnt. Nimmt einen Befehl weg."},
     {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
      "Richtige Kosten wiederholbarer Forschung",
      "1.31: the research window shows 10000 points too many for every research field that can be repeated: 25000 for "

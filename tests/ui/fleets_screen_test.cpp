@@ -416,6 +416,51 @@ TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]
     CHECK(orders == std::vector<std::string>{"relocate 1 1 2"});
 }
 
+TEST_CASE("fleets screen: F5 refuses an unexplored star only with the repair (#867)", "[ui][fleets]") {
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        ui::FleetsHooks hooks;
+        std::vector<std::string> orders;
+        std::vector<ui::FleetsHooks::Box> boxes;
+        hooks.fix_relocate_all = fixed;
+        hooks.order = [&](const sim::Command& c) {
+            orders.push_back(sim::to_text(c));
+            return sim::CommandResult{};
+        };
+        hooks.relocation_goal = [](int, int to, std::string&) {
+            return to == 1 ? sim::RelocationIssue::unexplored : sim::RelocationIssue::none;
+        };
+        hooks.box = [&](ui::FleetsHooks::Box kind, const std::string&) {
+            boxes.push_back(kind);
+            return ui::Transition::stay();
+        };
+        ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+        const auto star = [&](std::size_t i) {
+            const render::Rect f = ui::fleets_star_field(screen.view(), i);
+            ui::InputEvent e = press_at({f.x, f.y});
+            e.pos = {f.x + 2, f.y + 2};
+            return e;
+        };
+        ui::InputEvent f5;
+        f5.type = ui::InputEvent::Type::key_down;
+        f5.key = ui::Key::function;
+        f5.number = 5;
+        screen.handle(f5);
+        REQUIRE(screen.state().mode == ui::FleetsMode::relocate_all);
+        screen.handle(star(1));
+        REQUIRE(boxes.size() == 1);
+        CHECK(boxes[0] == (fixed ? ui::FleetsHooks::Box::warning : ui::FleetsHooks::Box::notice));
+        CHECK(orders.size() == (fixed ? 0U : 1U));
+        // The player may choose again.
+        CHECK(screen.state().mode == (fixed ? ui::FleetsMode::relocate_all : ui::FleetsMode::orders));
+        if (fixed) {
+            screen.handle(star(2));
+            CHECK(orders.size() == 1);
+            CHECK(boxes.back() == ui::FleetsHooks::Box::notice);
+        }
+    }
+}
+
 TEST_CASE("fleets screen: after a move the place in the list of fleets is kept", "[ui][fleets]") {
     ui::FleetsHooks hooks;
     std::uint64_t revision = 1;

@@ -764,9 +764,19 @@ Transition FleetsScreen::cancel_relocation(int star) {
 
 // Every relocation of the empire at once: a new destination, or -1 for none.
 Transition FleetsScreen::relocate_all(int star) {
+    const FleetsTexts& t = art_->texts;
+    if (star >= 0 && hooks_.fix_relocate_all && hooks_.relocation_goal) {
+        std::string monster;
+        const sim::RelocationIssue issue = hooks_.relocation_goal(-1, star, monster);
+        if (issue == sim::RelocationIssue::unexplored || issue == sim::RelocationIssue::black_hole) {
+            OPENMOO2_LOG_DEBUG("ui", "fleets screen: relocation of all to {} refused: issue {}", star,
+                               static_cast<int>(issue));
+            return box(FleetsHooks::Box::warning,
+                       t.h_string(issue == sim::RelocationIssue::unexplored ? kHRelocateToUnknown : kHRelocateToHole));
+        }
+    }
     set_mode(FleetsMode::orders);
     order_relocation(-1, star);
-    const FleetsTexts& t = art_->texts;
     if (star < 0) {
         return box(FleetsHooks::Box::notice, t.h_string(kHAllCancelled));
     }

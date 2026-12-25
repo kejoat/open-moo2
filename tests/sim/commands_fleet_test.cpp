@@ -309,3 +309,21 @@ TEST_CASE("fleets view: the arrows walk the fleets by their first ship, round th
     CHECK(v.next_fleet(0, -1, own) == 1);
     CHECK(v.next_fleet(0, 1, [](std::size_t) { return false; }) == -1);
 }
+
+TEST_CASE("fleet orders: all relocations at once go to an unexplored star only in the original (#867)",
+          "[commands][fleet-orders]") {
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        TurnRules rules = classic_rules();
+        rules.small.fix_relocate_all = repaired;
+        TurnState s = fleet_state();
+        REQUIRE(apply_command(s, rules, order(RelocateShips{0, 1})).ok());
+        REQUIRE(relocation_goal_issue(s, rules, 0, -1, 3, nullptr) == RelocationIssue::unexplored);
+        CHECK(apply_command(s, rules, order(RelocateShips{-1, 3})).ok() == !repaired);
+        CHECK(relocation_of(s, 0, 0) == (repaired ? 1 : 3));
+        CHECK(apply_command(s, rules, order(RelocateShips{-1, 2})).ok());
+        CHECK(relocation_of(s, 0, 0) == 2);
+        CHECK(apply_command(s, rules, order(RelocateShips{-1, -1})).ok());
+        CHECK(relocation_of(s, 0, 0) == -1);
+    }
+}
