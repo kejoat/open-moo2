@@ -254,10 +254,10 @@ TEST_CASE("settings options: --settings FILE and --settings-screen", "[app][opti
     CHECK(parse({"--settings", "s.ini"}).options.settings_file == "s.ini");
     CHECK(parse({"--settings"}).error.find("needs a value") != std::string::npos);
     CHECK(parse({"--settings-screen"}).options.settings_screen);
-    CHECK(parse({"--classic", "--settings-screen"}).error.find("Modern") != std::string::npos);
+    CHECK(parse({"--classic", "--settings-screen"}).error.find("Remake") != std::string::npos);
     CHECK(parse({"--settings-page", "interface"}).options.settings_page == "interface");
     CHECK(parse({"--settings-page", "mods"}).error.find("got 'mods'") != std::string::npos);
-    CHECK(parse({"--classic", "--settings-page", "sound"}).error.find("Modern") != std::string::npos);
+    CHECK(parse({"--classic", "--settings-page", "sound"}).error.find("Remake") != std::string::npos);
 }
 
 TEST_CASE("the tactical option takes a battle set-up file and is refused without one", "[app][options]") {

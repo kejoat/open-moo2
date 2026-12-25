@@ -535,7 +535,7 @@ TEST_CASE("campaign game: F5 says why a campaign cannot be saved (#925)", "[app]
     g.session.language = Language::german;
     REQUIRE(comforts.key(f5));
     CHECK(comforts.layer().shown_message() ==
-          "Diese Kampagne wird in einem Zug gespielt, sie l\u00E4sst sich nicht speichern.");
+          "Diese Kampagne spielst du ohne Unterbrechung, sie l\u00E4sst sich nicht speichern.");
     CHECK((!fs::exists(g.root / "saves") || fs::is_empty(g.root / "saves")));
     // An ordinary game is saved as ever.
     g.session.campaign.reset();

@@ -32,7 +32,7 @@ constexpr std::array kGerman{
     Template{"bad-manifest", "{0} ist keine Importliste von OpenMOO2 (Format 1)."},
     Template{"unknown-edition",
              "{0} ist keine bekannte Ausgabe des Spiels. Am ähnlichsten ist {1}: {2} Dateien passen, {3} weichen ab, "
-             "{4} fehlen, {5} sind zusätzlich."},
+             "{4} fehlen, {5} sind zusätzlich (Urteil: {6})."},
     Template{"patch-only-source",
              "{0} ist {1}: ein Patch enthält nur einen Teil der Dateien und ist kein Spiel. Wähle zuerst das Spiel "
              "(Disc, Installation, GOG oder Steam) und den Patch als weitere Quelle."},
