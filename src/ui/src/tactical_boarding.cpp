@@ -49,7 +49,11 @@ std::string boarding_result_text(const TacticalTexts& texts, int result) {
 
 // The text of the raid box: what was hit, then who died.
 std::string raid_report_text(const TacticalTexts& texts, const sim::RaidReport& r) {
-    std::string out = texts.message(tm_boarding::defender) + std::to_string(r.bonus_b) + "\n\n";
+    std::string out;
+    if (r.bonus_a) {
+        out = texts.message(tm_boarding::attacker) + std::to_string(*r.bonus_a) + "\n";
+    }
+    out += texts.message(tm_boarding::defender) + std::to_string(r.bonus_b) + "\n\n";
     const auto state = [&](bool gone) { return texts.message(gone ? tm_boarding::destroyed : tm_boarding::damaged); };
     if (r.hits() < 1) {
         out += texts.message(tm_boarding::nothing);
