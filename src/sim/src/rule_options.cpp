@@ -1033,10 +1033,11 @@ constexpr std::array<RuleOptionDef, 174> kRegistry{{
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
     {"opt.galaxy.fit_window", O, false, true, "Galaxy fits my window", "Galaxie passend zum Fenster",
      "1.31: every galaxy has the shape of a 4:3 screen. Option: it gets the shape next to that of your window when the "
-     "game starts: 4:3, 16:9, 21:9 or 32:9 (a small or medium galaxy 21:9 at most). The game keeps that shape.",
+     "game starts: 4:3, 16:9, 21:9 or 32:9 (this one only in a large or huge galaxy with 8 empires or more). The game "
+     "keeps that shape.",
      "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie bekommt die Form, die beim Start des Spiels "
-     "deinem Fenster am nächsten ist: 4:3, 16:9, 21:9 oder 32:9 (eine kleine oder mittlere höchstens 21:9). Das Spiel "
-     "behält diese Form."},
+     "deinem Fenster am nächsten ist: 4:3, 16:9, 21:9 oder 32:9 (diese nur in einer großen oder riesigen ab 8 "
+     "Reichen). Das Spiel behält diese Form."},
     {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
      "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
      "1.31: Ein Heimatsystem kann bei nur 2 Planeten enden. Option: Jedes Heimatsystem hat 5."},

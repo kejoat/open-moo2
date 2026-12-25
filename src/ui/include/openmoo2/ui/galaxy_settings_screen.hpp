@@ -47,9 +47,9 @@ public:
     // As RulesScreen::follow_language.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     [[nodiscard]] Language language() const noexcept { return language_; }
-    // A new game (#1083): the shape "fits my window" gives with the window as it is now; the text about the shape says
-    // it.
-    void follow_window(std::function<sim::GalaxyShape()> now) { shape_now_ = std::move(now); }
+    // A new game (#1083): the shape "fits my window" gives with the window as it is now and so many empires (none = a
+    // random number); the text about the shape says it.
+    void follow_window(sim::ShapeNow now) { shape_now_ = std::move(now); }
     // The sentence about the chosen shape: what the window gives now, or what a 32:9 galaxy is like. Empty = nothing.
     [[nodiscard]] std::string shape_note() const;
 
@@ -74,7 +74,7 @@ private:
     Accept accept_;
     Language language_ = Language::english;
     std::function<Language()> language_now_{};
-    std::function<sim::GalaxyShape()> shape_now_{};
+    sim::ShapeNow shape_now_{};
     std::size_t cursor_ = 0;  // the setting that is explained
     ButtonRow buttons_;       // back, original, accept; with the number of empires its two arrows
     FrameSides sides_;
