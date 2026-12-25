@@ -743,18 +743,20 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      true},
     {"fix.ui.load_list_month", F, true, true, "Saves for several players with their month",
      "Spielstände für mehrere Spieler mit Monat",
-     "1.31: the list of saves for several players shows dates without the month. Fix: the month is shown. The list "
-     "comes before a game, so the choice of your last new Classic game counts.",
-     "1.31: Die Liste der Spielstände für mehrere Spieler zeigt Daten ohne Monat. Fix: Der Monat steht dabei. Die "
-     "Liste kommt vor einem Spiel, daher gilt die Wahl deines letzten neuen Classic-Spiels."},
+     "1.31: the list of saves for several players shows dates without the month. Fix: the month is shown. Only in "
+     "Classic: the Remake has a list of its own. The list comes before a game, so the choice of your last new Classic "
+     "game counts.",
+     "1.31: Die Liste der Spielstände für mehrere Spieler zeigt Daten ohne Monat. Fix: Der Monat steht dabei. Nur in "
+     "Classic: Das Remake hat eine eigene Liste. Die Liste kommt vor einem Spiel, daher gilt die Wahl deines letzten "
+     "neuen Classic-Spiels."},
     {"fix.ui.load_slot_number", F, true, true, "Right slot number for saves of several players",
      "Richtige Platznummer bei mehreren Spielern",
      "1.31: in the list of saves for several players, the notice for a slot that cannot be opened names a number one "
-     "too low. Fix: the right number. The list comes before a game, so the choice of your last new Classic game "
-     "counts.",
+     "too low. Fix: the right number. Only in Classic: the Remake has a list of its own. The list comes before a game, "
+     "so the choice of your last new Classic game counts.",
      "1.31: In der Liste der Spielstände für mehrere Spieler nennt die Meldung zu einem Platz, der sich nicht öffnen "
-     "lässt, eine um eins zu kleine Nummer. Fix: die richtige. Die Liste kommt vor einem Spiel, daher gilt die Wahl "
-     "deines letzten neuen Classic-Spiels."},
+     "lässt, eine um eins zu kleine Nummer. Fix: die richtige. Nur in Classic: Das Remake hat eine eigene Liste. Die "
+     "Liste kommt vor einem Spiel, daher gilt die Wahl deines letzten neuen Classic-Spiels."},
     {"fix.ui.lone_repeat", F, true, true, "No lone repeat in the build queue",
      "Keine einzelne Wiederholung in der Bauliste",
      "1.31: the button for repeating is on, you choose a special colonist for a full planet and answer the question "
@@ -894,11 +896,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "übersteigen, doppelt zählt. Fix: Sie zählt einmal. Nur die Anzeige."},
     {"fix.ui.right_button_after_load", F, true, true, "Right button after loading the automatic save",
      "Rechte Maustaste nach dem Laden",
-     "1.31: with several people at one computer, a battle right after loading the automatic save ignores the right"
-     " mouse button: ships cannot be turned with it. Fix: it works in every battle.",
+     "1.31: with several people at one computer, a battle right after loading the automatic save ignores the right "
+     "mouse button: ships cannot be turned with it. Fix: it works in every battle. Only in Classic: in the Remake it "
+     "always works.",
      "1.31: Bei mehreren Spielern an einem Computer reagiert ein Kampf gleich nach dem Laden des automatischen "
      "Spielstands nicht auf die rechte Maustaste: Schiffe lassen sich nicht damit drehen. Fix: Sie wirkt in jedem "
-     "Kampf.",
+     "Kampf. Nur in Classic: Im Remake wirkt sie immer.",
      true},
     {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
      "1.31: in the score, an empire with fewer than 16 people fills its row with somebody from another colony, and "
