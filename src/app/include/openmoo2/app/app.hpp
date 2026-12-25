@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
@@ -318,6 +319,7 @@ struct Session {
     // Colonies of humans that had more colonists in the loaded file than places (#1183): the Remake tells each human
     // about his own as soon as he sits at the computer.
     std::vector<save::CrowdedColony> surplus_gone{};
+    FileNotices file_notices{};                 // files of the player another program holds, shown by the main loop
     bool windows_held = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
