@@ -997,11 +997,14 @@ bool BuildScreen::send(const sim::SetBuildQueue& order) {
 // #719).
 Transition BuildScreen::buy() {
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: key 'b': BUY, picked slot {}", view_.colony, editor_.picked());
-    if (!send(editor_.buy_command())) {
+    // A refit of this visit in the first place is ordered with the YES only: after NO or a notice CANCEL still gives
+    // the ship back.
+    const bool with_yes = buy_with_ && editor_.first_waits();
+    if (!with_yes && !send(editor_.buy_command())) {
         return Transition::stay();
     }
     refresh_due_ = true;
-    Transition t = placed(buy_(view_.colony));
+    Transition t = placed(with_yes ? buy_with_(editor_.buy_command()) : buy_(view_.colony));
     covered_ = covered_ || t.next != nullptr;
     return t;
 }
@@ -1205,6 +1208,11 @@ void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<con
 }
 
 void BuildScreen::bought(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
+    if (editor_.first_waits() && std::ranges::find(view.queue, editor_.queue().front()) == view.queue.end()) {
+        OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: nothing bought, nothing ordered, the edits stay",
+                           view_.colony);
+        return;
+    }
     editor_.after_buy(view);
     if (view.refit_kept) {  // else BUY has ordered every refit
         const auto ordered = [&](int ship) { return !editor_.refit_waits(static_cast<std::int16_t>(-(ship + 100))); };

@@ -73,6 +73,8 @@ public:
     BuildNotice add_refit(const sim::RefitOrder& refit);
     // A refit ordered on this visit that the game does not know yet.
     [[nodiscard]] bool refit_waits(std::int16_t code) const noexcept;
+    // The first item is such a refit: BUY then may order nothing before the player has said YES to the price.
+    [[nodiscard]] bool first_waits() const noexcept { return refit_kept_ && refit_waits(queue_.front()); }
     [[nodiscard]] bool refits_in_queue() const noexcept;  // a refit ordered on this screen is in the queue now
     // The slot a click on `slot` would take out of the queue (the item, when it is the repeat marker's), or -1: the
     // picked slot itself, or the other one of an item and its marker.
