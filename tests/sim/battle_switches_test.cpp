@@ -32,8 +32,9 @@ bool same_in_a_battle_file(const Rules& in_a_game, const std::vector<std::string
         Rules alone{};
         apply_rule_fixes(alone, ids);
         return alone == in_a_game;
+    } else {
+        return true;
     }
-    return true;
 }
 
 }  // namespace
