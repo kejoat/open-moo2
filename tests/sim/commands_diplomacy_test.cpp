@@ -561,3 +561,28 @@ TEST_CASE("diplomacy commands: an exchange of technology names what cannot chang
     CHECK(s.players.bytes() == before);
     CHECK(s.rng.rnd(1000) == rng_before.rnd(1000));  // no draw was made
 }
+
+TEST_CASE("diplomacy commands: a refused demand is war, or a plan when the empire has picked a planet (#270)",
+          "[commands][diplomacy]") {
+    // Recorded in the running original: two such demands in one game, refused one after the other.
+    const TurnRules rules = classic_rules();
+    for (const int planet : {-1, 50}) {
+        CAPTURE(planet);
+        TurnState s = diplomacy_state();
+        s.stardate = 35083;
+        s.players.w8(kAi, 0x657 + kHuman, 0x6A);
+        s.players.w16(kAi, 0x837 + 2 * kHuman, static_cast<std::uint16_t>(planet));
+        s.players.w8(kAi, 0x887 + kHuman, 34);
+        s.players.w16(kAi, 0x7C7, 0xFFFF);
+        const CommandResult r = apply_command(s, rules, cmd(AnswerEmpire{.empire = kAi, .accept = false}));
+        INFO(r.message);
+        REQUIRE(r.ok());
+        CHECK(s.players.u8(kAi, 0x657 + kHuman) == 0);
+        CHECK((s.players.u8(kAi, 0x627 + kHuman) >= 4) == (planet < 0));
+        CHECK(r.reply == (planet < 0 ? 0xB3 : 0));
+        CHECK(s.players.i16(kAi, 0x7C7) == planet);
+        if (planet >= 0) {
+            CHECK(s.players.u8(kAi, 0x7C9) == 34);
+        }
+    }
+}
