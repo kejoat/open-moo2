@@ -10,7 +10,6 @@
 #include <ctime>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <span>
 #include <system_error>
 #include <utility>
@@ -300,19 +299,6 @@ bool still_holds(const fs::path& file, const save::SaveContent& content) {
     }
     return file_holds(sidecar, {reinterpret_cast<const std::uint8_t*>(content.sidecar->data()),  // NOLINT
                                 content.sidecar->size()});
-}
-
-// The whole content of a file; empty when it cannot be read.
-std::optional<std::string> bytes_of_file(const fs::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) {
-        return std::nullopt;
-    }
-    std::string out{std::istreambuf_iterator<char>(in), {}};
-    if (in.bad()) {
-        return std::nullopt;
-    }
-    return out;
 }
 
 // Copies `from` over `to` with its time, through a temporary file; the error text, empty on success.
@@ -791,14 +777,14 @@ GameIdentity game_identity(const save::SaveFile& save) {
 }
 
 std::optional<save::SaveContent> read_save_content(const fs::path& file) {
-    const std::optional<std::string> bytes = bytes_of_file(file);
+    const std::optional<std::string> bytes = read_whole_file(file);
     if (!bytes) {
         return std::nullopt;
     }
     save::SaveContent out{.save = save::Bytes(bytes->begin(), bytes->end()), .sidecar = std::nullopt};
     std::error_code ec;
     if (fs::exists(save::sidecar_path(file), ec)) {
-        out.sidecar = bytes_of_file(save::sidecar_path(file));
+        out.sidecar = read_whole_file(save::sidecar_path(file));
         if (!out.sidecar) {
             return std::nullopt;
         }
