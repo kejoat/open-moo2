@@ -183,7 +183,7 @@ home is missing (static); `fix.ui.last_race_text`. Several humans get the button
 the race of the first one, change its picks, and both play with their own picks (*verified* 2026-12-25, hot seat: both race 5, different pick bytes; only a network game refuses, 0x5C510, read; #1046);
 `fix.ui.no_last_race_button_multiplayer`. **Escape** goes back a step, also for one human (custom race screen to the race
 selection, race selection to the options: seen 2026-12-24; picture choice to the race selection: read, 0x5C510). After Escape from a sheet opened through a picture the custom button of the race selection carries the last race's
-label (0x5CAF8; seen). The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; Escape goes back a step in Classic only (#900).
+label (0x5CAF8; seen). The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; Escape goes back a step in both modes (#900, #1109), only from the race selection to the options in Classic alone.
 
 **Layout** (palette 9 plus the colour part of `RACEOPT.LBX` 4, colours 0..159; draw order): `RACEOPT.LBX` 4 (640 x 480, the
 frame) at (0, 0); `PATCH13.LBX` 0 (377 x 46, the name bar; a picture of the 1.3 patch archive) at (131, 0); the 49 option boxes
@@ -326,8 +326,8 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
   so about 14 characters of average width, 7 of the widest). **Backspace as the first key empties the field**, later it deletes the last character.
   Enter accepts. **Blanks at both ends go (0x13303E), and an empty name means the proposed one** (0x5D2BB, both in the player record). A click **on the
   field**, 211,179 to 313,205, accepts, while the player types and after. **A click beside it ends the typing** (also a press on the button let go beside it): letters and Enter do nothing any
-  more. The accept button accepts when the mouse button is let go on it. **Escape goes back to the race selection** at once, without a fade; after a race of one's own to the race sheet (*static*: the box is called at 0x5C799 for a
-  ready-made race and by the loop round 0x5D2BB inside 0x5A3BC for one's own, #1109). A right click opens help record 675 and the
+  more. The accept button accepts when the mouse button is let go on it. **Escape goes back at once, without a fade: to the race selection after a ready-made race, to the race sheet after a race of one's own, whose picks are all still there** (*verified* 2026-12-25; the box is called at 0x5C799 for a
+  ready-made race and by the loop round 0x5D2BB inside 0x5A3BC for one's own, #1109). Escape on the banner page leads back to this box with a newly proposed name (*verified* 2026-12-25). A right click opens help record 675 and the
   typing goes on afterwards; that record also names CTRL + Backspace for emptying the field at any time (*hypothesis*, not tried). All *verified* 2026-12-24 (0x91F14; the home star's prompt is the same routine, its field
   is 165,200 to 246,226). Classic does all this; in the Remake a click beside or on the field changes nothing and Backspace always takes one letter (#955). Both take letters (shift = upper case), digits and the space; other characters were not examined.
 - **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k). Four fresh starts
