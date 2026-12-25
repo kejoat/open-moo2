@@ -314,8 +314,11 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
         return std::move(*screen);
     };
     handlers.sides_changed = [&session, other] {
+        sim::Rng rng(session.save->header.rng_seed);  // a copy tells now what the order draws
+        rng.set_log(nullptr);
         (void)issue_command(
             session, {.player = session.viewer, .order = sim::TalkScene{.other = static_cast<std::uint8_t>(other)}});
+        return sim::draw_hostile_theme(rng);
     };
     handlers.other_answers = [&session, other]() -> std::shared_ptr<void> {
         return std::make_shared<AnswersInTalk>(session, other);

@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/rng.hpp"
+
 namespace openmoo2::sim {
 
 // The eight menu entries in the original's order.
@@ -73,6 +75,14 @@ struct AudienceRequest {
     friend bool operator==(const AudienceRequest&, const AudienceRequest&) = default;
 };
 
+// The themes 1 to 13 belong to the races, the next three to hostile words.
+inline constexpr std::uint8_t kFirstHostileTheme = 14;
+inline constexpr std::uint32_t kHostileThemes = 3;
+// The one a scene plays while the words are hostile: the first draw of the scene.
+[[nodiscard]] constexpr std::uint8_t draw_hostile_theme(Rng& rng) noexcept {
+    return static_cast<std::uint8_t>(kFirstHostileTheme + rng.rnd0(kHostileThemes));
+}
+
 // Everything the audience screen shows.
 struct AudienceView {
     std::uint8_t viewer = 0;                     // the empire that asks for the audience (the commands' player)
@@ -104,6 +114,8 @@ struct AudienceView {
     std::map<std::uint8_t, std::string> facts{};
     std::optional<std::uint32_t> pick{};  // a given wording of the statement or request (captures), by its place
     std::uint32_t greeting_wording = 0;   // the generator right before the pick of the greeting's wording
+    // The music while the empire's words are hostile: 14 to 16, picked by the first draw of the scene (#1004).
+    std::uint8_t hostile_theme = kFirstHostileTheme;
     AudienceRequest request{};
     friend bool operator==(const AudienceView&, const AudienceView&) = default;
 };

@@ -29,9 +29,6 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
     // Something of the program that lives as long as this screen (who sits at the computer, #596).
     void hold(std::shared_ptr<void> kept) { held_ = std::move(kept); }
-    [[nodiscard]] int music_theme() const noexcept override {
-        return view_.race < 13 ? view_.race + 1 : 0;  // not an empire: a race
-    }
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }

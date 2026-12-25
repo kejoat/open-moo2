@@ -523,6 +523,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (!entry) {
         return fail(entry.error());
     }
+    art->friendly[static_cast<int>(number)] = entry->flag != 0;
     if (entry->used_slots > 0) {
         sim::Rng rng(view.greeting_wording);
         const std::size_t slot = view.statement && view.pick
@@ -537,6 +538,9 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             continue;
         }
         const auto parsed = load_diplomacy_message(assets, static_cast<int>(n));
+        if (parsed) {
+            art->friendly[static_cast<int>(n)] = parsed->flag != 0;
+        }
         for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
             art->replies[static_cast<int>(n)].push_back(
                 fill_audience_text(parsed->slots[k], view, viewer_race, other_race));
@@ -793,6 +797,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
 AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art)
     : view_(std::move(view)), art_(std::move(art)) {
     shown_message_ = view_.talks ? static_cast<int>(kGreeting) + (view_.dislikes ? 1 : 0) : view_.refusal_message;
+    note_mood(shown_message_);
     if (!view_.talks && !view_.statement) {
         state_.empty_room = true;
         state_.frame = static_cast<std::int32_t>(kAudienceEntranceFrames);
@@ -802,6 +807,13 @@ AudienceScreen::AudienceScreen(sim::AudienceView view, std::shared_ptr<const Aud
     OPENMOO2_LOG_DEBUG(
         "ui", "audience opens: empire {}, race {}, talks {}, statement {}, request message {}, {} entries",
         view_.empire, view_.race, view_.talks, view_.statement, view_.request.message, view_.entry_count);
+}
+
+// The mood of message `number` chooses the music; the other texts of the scene leave it as it is, as in the original.
+void AudienceScreen::note_mood(int number) {
+    if (const auto it = art_->friendly.find(number); it != art_->friendly.end()) {
+        hostile_words_ = !it->second;
+    }
 }
 
 // Number of entries of the menu shown now.
@@ -924,6 +936,7 @@ void AudienceScreen::show_message(int number, std::uint32_t wording, const sim::
     const std::string& text = it->second[rng.rnd(static_cast<std::uint32_t>(it->second.size())) - 1];
     state_.message = offer != nullptr ? with_offer(text, *offer) : text;
     shown_message_ = number;
+    note_mood(number);
     OPENMOO2_LOG_DEBUG("ui", "audience: the empire says message {} ({})", number, audience_words(number));
 }
 
@@ -964,9 +977,9 @@ bool AudienceScreen::ask_human_entry(const sim::Command& command, const std::vec
 }
 
 // Tells the app that a new scene starts for the other side.
-void AudienceScreen::sides_changed() const {
+void AudienceScreen::sides_changed() {
     if (handlers_.sides_changed) {
-        handlers_.sides_changed();
+        view_.hostile_theme = handlers_.sides_changed();
     }
 }
 
@@ -1015,6 +1028,7 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
                     (handlers_.ask_human ? !view->offers.demand_techs.empty() && !view->offers.gift_techs.empty()
                                          : !view->offers.exchange.empty());
             }
+            view->hostile_theme = view_.hostile_theme;  // drawn once, when the scene opened
             view_ = std::move(*view);
         }
     }
