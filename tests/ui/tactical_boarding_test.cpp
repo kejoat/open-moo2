@@ -159,6 +159,10 @@ TEST_CASE("tactical boarding: the lines after a raid", "[ui][tactical]") {
     r.lost_a = 1;
     r.lost_b = 2;
     CHECK(ui::raid_report_text(texts, r) == "defence 8\n\nnothing\n1 raider\n2 marines");
+    texts.messages[0x5C] = "attack ";
+    r.bonus_a = 12;  // with fix.ui.troop_numbers (#857)
+    CHECK(ui::raid_report_text(texts, r) == "attack 12\ndefence 8\n\nnothing\n1 raider\n2 marines");
+    r.bonus_a.reset();
     r.drive = 2;
     r.shield = 1;
     r.computer = 3;

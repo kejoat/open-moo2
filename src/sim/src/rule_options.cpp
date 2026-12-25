@@ -755,11 +755,12 @@ constexpr std::array<RuleOptionDef, 137> kRegistry{{
      " und zählt den Schild eines Schiffs zu dem eines Planeten. Fix: die Werte der Schlacht."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
-     "it, and the governor who helps the troops is not named; the garrison box leaves his points out. Fix: every "
-     "bonus that counts is listed and counted.",
+     "it, and the governor who helps the troops is not named; the garrison box leaves his points out; the box after "
+     "a raid misses the attackers' strength. Fix: every bonus that counts is listed and counted.",
      "1.31: Im Kasten einer Invasion fehlt der Stärke eines Computerreichs ein Bonus, der darüber steht, und der "
-     "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg. Fix: "
-     "Jeder Bonus, der zählt, steht da und ist mitgezählt.",
+     "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg; dem "
+     "Kasten nach einem Überfall fehlt die Stärke der Angreifer. Fix: Jeder Bonus, der zählt, steht da und ist "
+     "mitgezählt.",
      true},
     {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
      "1.31: with an officer who knows the galaxy, the planets list shows worlds of unvisited stars without their "

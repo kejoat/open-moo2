@@ -27,7 +27,7 @@ struct TacticalBoardingBox {
 // The texts of the box in the player's language: message numbers 0x30, 0x31..0x33, 0x5c, 0x5d and 0x64.
 [[nodiscard]] std::string boarding_result_text(const TacticalTexts& texts, int result);
 
-// The lines of the box after a raid; messages 0x2b..0x2f, 0x15, 0x5d, 0x5e..0x61 and the technology name list.
+// The lines of the box after a raid; messages 0x2b..0x2f, 0x15, 0x5c, 0x5d, 0x5e..0x61 and the technology name list.
 [[nodiscard]] std::string raid_report_text(const TacticalTexts& texts, const sim::RaidReport& report);
 
 // Draws the box over `surface` (the battle screen). Needs the panel art's notice box and fonts.
