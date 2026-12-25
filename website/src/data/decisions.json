@@ -37,75 +37,10 @@
 			],
 			"recommend": "a",
 			"why": "It answers both questions at once: whose area it is, and where it ends."
-		},
-		{
-			"id": "Q87",
-			"when": "later",
-			"issue": 1053,
-			"title": "How the game shows the keys that only the Remake has",
-			"asked": "2026-12-25",
-			"about": "The Remake has keys the original does not have, for example Shift + W in a battle (all ships wait) or F in ship design (fills the free designs). Today only the key list (F1) and the settings name them, so a new player does not find them. There are three ways to show them where they are needed. In all three the buttons of the original look as they always did while nothing happens, a key you changed is shown as you set it, one switch \"Show key hints\" turns everything off, and Classic never has any of it. All ships can only wait together when ship initiative is on, so that hint only shows then.",
-			"points": [
-				{ "title": "A tip that comes once", "rows": [{"label": "What", "text": "After you let three ships wait one after the other, a line at the top says once: \"Tip: Shift + W lets all ships wait at once\"."}, {"label": "Proposal", "text": "Yes, as a second step after A. It also reaches players who never rest the pointer on a button."}] },
-				{ "title": "After FILL in ship design", "rows": [{"label": "What", "text": "The message says how to take it back: \"U on the map takes it back\". Today U does nothing in ship design itself."}, {"label": "Proposal", "text": "Yes, with A. A button UNDO there (C) is more work, because taking back has to work on that screen first."}] }
-			],
-			"pictures": [
-				{ "title": "Battle, small window, buttons twice as large", "note": "The background is a real picture of the game. The box, the words ALL WAIT and the line are drawn; the game cannot do them yet.", "images": [
-					{ "file": "q87-1.webp", "label": "Without hints; A: box at the button; A: while Shift is held; B: quiet line", "alt": "The battle buttons four times: plain, with a small box above them, with the words ALL WAIT, and with a line of text above them", "width": 1376, "height": 736 }
-				] },
-				{ "title": "Battle, 1280x720", "note": "The space above is real. The panel is drawn in your new layout, which is being built now.", "images": [
-					{ "file": "q87-2.webp", "label": "Without hints", "alt": "Battle with the new panel", "width": 1280, "height": 720 },
-					{ "file": "q87-3.webp", "label": "A: pointer rests on WAIT", "alt": "Battle with a small box above the buttons", "width": 1280, "height": 720 },
-					{ "file": "q87-4.webp", "label": "A: while Shift is held", "alt": "Battle, the button says ALL WAIT", "width": 1280, "height": 720 },
-					{ "file": "q87-5.webp", "label": "B: quiet line", "alt": "Battle with a line of text above the buttons", "width": 1280, "height": 720 },
-					{ "file": "q87-6.webp", "label": "The tip that comes once", "alt": "Battle with a tip at the top edge", "width": 1280, "height": 720 }
-				] },
-				{ "title": "Battle, 640x480", "note": "Without hints: a real picture, only the pointer was put in. The others are drawn on it.", "images": [
-					{ "file": "q87-7.webp", "label": "Without hints", "alt": "Battle in a small window", "width": 640, "height": 480 },
-					{ "file": "q87-8.webp", "label": "A: pointer rests on WAIT", "alt": "Small battle with a box above the buttons", "width": 640, "height": 480 },
-					{ "file": "q87-9.webp", "label": "A in German", "alt": "Small battle with a German box above the buttons", "width": 640, "height": 480 },
-					{ "file": "q87-10.webp", "label": "A: while Shift is held", "alt": "Small battle, the button says ALL WAIT", "width": 640, "height": 480 }
-				] },
-				{ "title": "Ship design, 640x480", "note": "Today is a real picture. The buttons, the boxes and the line are drawn.", "images": [
-					{ "file": "q87-11.webp", "label": "D: today", "alt": "Ship design today", "width": 640, "height": 480 },
-					{ "file": "q87-12.webp", "label": "A: button FILL and its box", "alt": "Ship design with a small button FILL in the title", "width": 640, "height": 480 },
-					{ "file": "q87-13.webp", "label": "A in German", "alt": "Ship design in German with the button FILL", "width": 640, "height": 480 },
-					{ "file": "q87-14.webp", "label": "A: after filling", "alt": "Ship design with a message at the top", "width": 640, "height": 480 },
-					{ "file": "q87-15.webp", "label": "C: FILL and UNDO", "alt": "Ship design with two small buttons in the title", "width": 640, "height": 480 },
-					{ "file": "q87-16.webp", "label": "B: quiet line", "alt": "Ship design with a line at the lower right", "width": 640, "height": 480 }
-				] },
-				{ "title": "Ship design, 1280x720", "note": "Today is real, the others are drawn.", "images": [
-					{ "file": "q87-17.webp", "label": "D: today", "alt": "Wide ship design today", "width": 1280, "height": 720 },
-					{ "file": "q87-18.webp", "label": "A: button FILL and its box", "alt": "Wide ship design with a small button FILL", "width": 1280, "height": 720 }
-				] },
-				{ "title": "Galaxy map, 640x480", "note": "Today is real, only the pointer was put in. The others are drawn. In B the line runs over a star's name at the lower left.", "images": [
-					{ "file": "q87-19.webp", "label": "D: today", "alt": "Galaxy map today", "width": 640, "height": 480 },
-					{ "file": "q87-20.webp", "label": "A: pointer rests on TURN", "alt": "Galaxy map with a box above TURN", "width": 640, "height": 480 },
-					{ "file": "q87-21.webp", "label": "A in German", "alt": "Galaxy map with a German box above TURN", "width": 640, "height": 480 },
-					{ "file": "q87-22.webp", "label": "A: while Shift is held", "alt": "Galaxy map, the button says RUN", "width": 640, "height": 480 },
-					{ "file": "q87-23.webp", "label": "B: quiet line", "alt": "Galaxy map with a line of keys at the lower edge", "width": 640, "height": 480 }
-				] },
-				{ "title": "Galaxy map, 1280x720", "note": "Drawn on a real picture.", "images": [
-					{ "file": "q87-24.webp", "label": "A: pointer rests on TURN", "alt": "Wide galaxy map with a box above TURN", "width": 1280, "height": 720 },
-					{ "file": "q87-25.webp", "label": "B: quiet line", "alt": "Wide galaxy map with a line of keys", "width": 1280, "height": 720 },
-					{ "file": "q87-26.webp", "label": "C: small buttons at the right", "alt": "Wide galaxy map with seven small buttons below the research", "width": 1280, "height": 720 }
-				] },
-				{ "title": "The boxes of all nine buttons of the map (A)", "note": "Drawn. The keys without a button of their own stand where one would look for them.", "images": [
-					{ "file": "q87-27.webp", "label": "English", "alt": "Nine small boxes with the keys of the map's buttons", "width": 741, "height": 240 },
-					{ "file": "q87-28.webp", "label": "German", "alt": "The same nine boxes in German", "width": 717, "height": 240 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Hints at the buttons", "means": "Rest the pointer on a button for half a second and a small box names its keys. While you hold Shift, WAIT becomes ALL WAIT and TURN becomes RUN, and a click with Shift does the same as the key. Ship design gets a small button FILL. Nothing else is on the screen." },
-				{ "key": "b", "name": "Quiet lines", "means": "A small line of text is always there: above the buttons in a battle, at the lower edge of the map, at the lower right in ship design. You see it at once, but it never goes away, and on the map it runs over stars and their names." },
-				{ "key": "c", "name": "A, and more small buttons", "means": "Everything from A, a button UNDO in ship design, and on wide screens seven small buttons in the dark strip at the right of the map. There is no room for those on a small screen, and the strip could then not be closed with metal plates (question about the dark strips, #1055)." },
-				{ "key": "d", "name": "As today", "means": "Only the key list (F1) and the settings name the keys." }
-			],
-			"recommend": "a",
-			"why": "The hint is where one looks, the mouse gets a way too, and the screen stays as calm as today. B is always in the way. C can still come later."
 		}
 	],
 	"solved": [
+		{ "id": "S132", "issue": 1053, "date": "2026-12-25", "title": "Hints for keys that only the Remake has", "decision": "Battle: a quiet blue line above the buttons, and a tip that comes once while the tutorial tips are on; the tips can be reset. Galaxy map: TURN becomes RUN while Shift is held, no line and no boxes with keys. Run turns and All ships wait are off at first and stand in the gameplay settings. Ship design: no button in the bar at the top.", "effect": "Remake only. Where the button of ship design goes instead is asked again with new drawings." },
 		{ "id": "S131", "issue": 1059, "date": "2026-12-25", "title": "German texts of the program: four words", "decision": "All four as proposed (option a): Spielzug for a turn (Runde only in a battle), Fenster for a small window, Behoben for what a repair does, Bauvorlage for the player's own lists of buildings.", "effect": "Our own German texts use them everywhere from batch 142 on. The texts of the game itself do not change." },
 		{ "id": "S130", "issue": 1094, "date": "2026-12-25", "title": "Changing rules in a running game", "decision": "Harmless changes can be switched in a running game, risky ones are locked (option a, the owner's idea). It counts for bug fixes and gameplay rules. A warning says that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before.", "effect": "Remake only. It replaces S23 (rules only before a game starts). What is not tested in a running game stays locked." },
 		{ "id": "S129", "issue": 992, "date": "2026-12-25", "title": "Classic: missing bug fixes of a game", "decision": "One sentence when the game is loaded (option a): the chosen bug fixes of this game are missing, and it goes on without them.", "effect": "It belongs to the bug-fix menu, the only thing Classic has beside the original. Whoever chose no bug fixes never sees it." },
