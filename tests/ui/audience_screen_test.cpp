@@ -312,6 +312,17 @@ TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][au
     REQUIRE(sent.size() == 2);
     CHECK(sent[1] == "propose 0 2 1 1");
     CHECK(screen.state().message == "pact signed");
+    // Escape is "forget it": the proposal is made and refused, the audience goes on (#1155).
+    screen.handle(click_at(60, entry_y(0)));
+    screen.handle(click_at(60, entry_y(3)));
+    REQUIRE(screen.state().level == ui::AudienceLevel::counter);
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    CHECK(screen.handle(escape).kind == ui::Transition::Kind::stay);
+    REQUIRE(sent.size() == 3);
+    CHECK(sent[2] == "propose 0 2 1 0");
+    CHECK(screen.state().level == ui::AudienceLevel::main);
 }
 
 TEST_CASE("audience scene: war and surrender end the audience after a click", "[ui][audience][diplomacy]") {
@@ -882,6 +893,38 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     CHECK(sent[1] == "agreed propose 0 2 7 0 2 4");
     CHECK(changes == 5);  // there, back, and to the question about the system: nothing changes back after it
     CHECK_FALSE(screen.state().system.has_value());
+}
+
+TEST_CASE("audience scene: money is a better offer only where the gift menu has it, too (#1155)",
+          "[ui][audience][hotseat]") {
+    for (const bool enough : {false, true}) {
+        CAPTURE(enough);
+        auto art = std::make_shared<ui::AudienceArt>(*art_with_menus());
+        art->better_menu = {"more", {"system", "technology", "money", "cancel"}};
+        sim::AudienceView talk = talking_view();
+        talk.offers.gift_systems = {4};
+        talk.offers.gift_money = {20, 40,
+                                  60};  // the amounts are there for any treasury, the rules take more than 100 BC
+        talk.offers.gift[4] = enough;
+        ui::AudienceScreen screen(talk, art);
+        ui::HumanAnswer answered;
+        ui::AudienceHandlers h;
+        h.send = [](const sim::Command&, bool) { return sim::CommandResult{.reply = 0x8A}; };
+        h.refresh = [&] { return std::optional<sim::AudienceView>{talk}; };
+        h.ask_human = [&](const sim::Command&, const std::vector<std::uint16_t>&, render::Point,
+                          ui::HumanAnswer answer) {
+            answered = std::move(answer);
+            return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(talk, art)};
+        };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(0)));
+        (void)screen.handle(click_at(60, entry_y(0)));
+        REQUIRE(answered);
+        answered(2, {60, entry_y(1)});
+        CHECK(screen.state().pick.entries == (enough ? std::vector<std::string>{"system", "money", "cancel"}
+                                                     : std::vector<std::string>{"system", "cancel"}));
+    }
 }
 
 TEST_CASE("audience scene: Escape at the question about a system gives the computer back (#691)",
