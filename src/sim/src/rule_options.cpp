@@ -1005,10 +1005,8 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "142) auf einer 1,4-mal so breiten und hohen Karte; die Karte zeigt die ganze Galaxie kleiner. Nur "
      "Remake-Spielstände."},
     {"opt.galaxy.farther_homes", O, false, true, "Home systems farther apart", "Heimatsysteme weiter auseinander",
-     "1.31: the home systems keep a minimum distance. Option: up to about 120 % of it, where the map has "
-     "room.",
-     "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: bis zu etwa 120 % davon, soweit die "
-     "Karte Platz hat."},
+     "1.31: the home systems keep a minimum distance. Option: a greater one, as far as the map has room.",
+     "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: einen größeren, soweit die Karte Platz hat."},
     {"opt.galaxy.fewer_planets", O, false, true, "Fewer planets", "Weniger Planeten",
      "1.31: a table gives how many bodies a star gets. Option: the table is read three rows lower, so "
      "stars have fewer.",
