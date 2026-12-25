@@ -54,6 +54,9 @@ struct TacticalTexts {
 };
 // The remake's own words for a reason only its bug fixes know (docs/re/original-bugs.md 2.6); empty for all others.
 [[nodiscard]] std::string_view own_refusal_text(sim::TacticalRefusal refusal, Language language) noexcept;
+// Why a click in the list of ships still to move chooses none with ship initiative (#1154). Only for that list, which
+// the Remake alone has: a click on the map stays silent, as in the original.
+[[nodiscard]] std::string_view fixed_order_text(Language language) noexcept;
 // The message shown for a refused order, -1 = none (sim::tactical_refusal_shown).
 [[nodiscard]] int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept;
 
