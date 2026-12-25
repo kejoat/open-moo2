@@ -698,12 +698,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Rassen bekommen nie Technologien angeboten, die sie nicht brauchen können, aber eine wurde vergessen: Eine "
      "Rasse, deren Schiffe sich nach einem Kampf selbst reparieren, darf die Technologie erforschen, die genau das "
      "tut. Fix: Sie wird nicht angeboten. Nur in neuen Spielen."},
-    {"fix.specials.claimed_system_keeps_planets", F, true, true, "Claiming a special keeps planet specials",
-     "Beanspruchte Besonderheit lässt Planetenbesonderheiten",
-     "1.31: the turn after a ship claims a system special, the reset wipes the specials of that system's planets. Fix: "
-     "they stay.",
-     "1.31: Im Zug nach der Beanspruchung einer Systembesonderheit löscht das Zurücksetzen die Besonderheiten der "
-     "Planeten des Systems. Fix: Sie bleiben."},
+    {"fix.specials.claimed_system_keeps_planets", F, true, true, "Planets keep their special finds",
+     "Planeten behalten ihre besonderen Funde",
+     "1.31: when a ship claims the special find of a system, the planets there lose their own finds one turn later. "
+     "Fix: they keep them.",
+     "1.31: Beansprucht ein Schiff den besonderen Fund eines Systems, verlieren die Planeten dort im nächsten Zug ihre "
+     "eigenen Funde. Fix: Sie behalten sie."},
     {"fix.turn.economy_step_first", F, false, true, "Empire economy before colonies",
      "Imperiumswirtschaft vor den Kolonien",
      "1.31: money is booked after the colonies are calculated: a finished build that leaves trade goods behind earns "
