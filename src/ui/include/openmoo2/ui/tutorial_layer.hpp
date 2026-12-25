@@ -40,6 +40,7 @@ inline constexpr std::int32_t kTutorialLitTicks = 24;
 // What a screen needs free.
 struct TutorialKeep {
     std::vector<render::Rect> box{};      // no part of the tutorial box over these
+    std::vector<render::Rect> rather{};   // nor over these, as long as there is another place for it
     std::vector<render::Rect> buttons{};  // no button of the tutorial over these; the box's body may lie there
     render::Rect inside{};                // within the screen's frame, where the box stands; empty = the whole picture
     std::vector<render::Rect>

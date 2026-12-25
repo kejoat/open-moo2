@@ -185,8 +185,10 @@ void draw_tutorial_mark(NativePainter& painter, const TutorialMarkArt* art, cons
             }
         }
     }
-    // Without motion, or for eyes that miss the brighter colour, the shape says it.
-    if (art != nullptr && (chosen || access_look().calm || access_signs())) {
+    // Without motion, or for eyes that miss the brighter colour, the shape says it; a button that has no lit picture of
+    // its own only gets a little brighter, so it has the brackets always (#532).
+    const bool faint = mark.kind == Kind::button && mark.lit == nullptr;
+    if (art != nullptr && (chosen || faint || access_look().calm || access_signs())) {
         const std::int32_t out = chosen ? 0 : 3;
         draw_brackets_round(painter, *art,
                             {mark.place.x - out, mark.place.y - out, mark.place.w + 2 * out, mark.place.h + 2 * out},

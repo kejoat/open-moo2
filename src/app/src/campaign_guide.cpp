@@ -517,6 +517,7 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
         rect(answer.field);
         answer.click = of.in_picture(answer.click);
         std::ranges::for_each(answer.keep, rect);
+        std::ranges::for_each(answer.rather, rect);
         if (answer.inside) {
             rect(*answer.inside);
         }
@@ -558,6 +559,7 @@ CampaignGuide::Now CampaignGuide::look() {
     }
     const auto put = [&now](ui::GuideAnswer answer) {
         now.keep.insert(now.keep.end(), answer.keep.begin(), answer.keep.end());
+        now.rather.insert(now.rather.end(), answer.rather.begin(), answer.rather.end());
         now.inside = answer.inside ? answer.inside : now.inside;
         if (answer.mark) {
             now.answers.push_back(std::move(answer));
@@ -930,6 +932,7 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
         out.keep.box.clear();  // the screen itself has said what must stay free
     }
     out.keep.box.insert(out.keep.box.end(), now.keep.begin(), now.keep.end());
+    out.keep.rather = now.rather;
     if (now.inside) {
         out.keep.inside = *now.inside;
     } else if (stack_.under() != nullptr && !stack_.top()->opaque() &&
