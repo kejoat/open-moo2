@@ -102,3 +102,24 @@ TEST_CASE("ship design view: a slot outside 0..4 and a viewer outside the player
     REQUIRE_FALSE(bad_viewer);
     CHECK(bad_viewer.error().message.find("viewer 40") != std::string::npos);
 }
+
+TEST_CASE("ship design view: the numbers of the original and those of the battle (#851)", "[save][ship_design]") {
+    auto rules = classic_rules();
+    save::Bytes b = crafted_save();
+    const std::size_t at = slot_at(0, 1);
+    b[at + 0x13] = 1;                      // drive
+    b[at + 0x17] = (1U << 2) | (1U << 5);  // the engine upgrade and the targeting special
+    const auto file = save::parse_save(b, "crafted");
+    REQUIRE(file);
+    const auto original = save::to_ship_design_view(*file, 0, 1, rules.design, rules.combat, "crafted");
+    REQUIRE(original);
+    rules.combat.fix_ship_numbers = true;
+    const auto fixed = save::to_ship_design_view(*file, 0, 1, rules.design, rules.combat, "crafted");
+    REQUIRE(fixed);
+    REQUIRE(original->specials.size() == 2);
+    CHECK(fixed->combat_speed == original->combat_speed);
+    CHECK(original->beam_defense == 5 * original->combat_speed + 25);
+    CHECK(fixed->beam_defense == 5 * fixed->combat_speed);
+    CHECK(fixed->beam_attack == original->beam_attack + 50);
+    CHECK(fixed->missile_evasion == original->missile_evasion);
+}
