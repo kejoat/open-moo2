@@ -22,9 +22,12 @@ struct DiplomacyRules {
     std::array<std::int32_t, kPersonalityValues> threat_bias{};
     std::array<std::int32_t, kPersonalityValues> threat_cap{};    // divisor of the refusal pressure the AI asks with
     std::array<std::int32_t, kPersonalityValues> offer_chance{};  // percent
-    std::array<std::int32_t, kPersonalityValues> break_peace_pct{};
+    // Percent: a computer empire asks a person for something although a treaty still protects him.
+    std::array<std::int32_t, kPersonalityValues> ask_despite_bond_pct{};
     std::array<std::int32_t, kPersonalityValues> ask_bias{};
-    std::array<std::int32_t, kPersonalityValues> bond_turns{};        // treaty protection unit in turns
+    std::array<std::int32_t, kPersonalityValues> bond_turns{};  // treaty protection unit in turns
+    // Percent, by the personality byte 0..5: how it takes the end of a treaty (war, or the end of the pact).
+    std::array<std::int32_t, kPersonalityValues> treaty_end_pct{};
     std::array<std::int32_t, kDipRaces * kDipRaces> race_attitude{};  // [race of holder * 14 + race of other]
     std::array<std::int32_t, 6> wish_start{};                         // by personality 0..5
 
