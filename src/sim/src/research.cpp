@@ -23,6 +23,16 @@ constexpr int kLastNormalField = 0x4A;
 
 }  // namespace
 
+// The two conditions of may_get() that are the same for everybody.
+bool left_out_of_game(const ResearchOptions& options, const ResearchRules& rules, int app) noexcept {
+    constexpr int kInvaderApp = 0x34;
+    if (app < 0 || app >= kResearchApps) {
+        return false;
+    }
+    return app == kInvaderApp ? options.invader_attacks == 0
+                              : options.tactical_combat_off != 0 && rules.app_flag[static_cast<std::size_t>(app)] == 0;
+}
+
 int Research::field_cost(int player, int field) const {
     const int f = econ::s16(field);
     if (f <= 0 || f >= kResearchFields) {

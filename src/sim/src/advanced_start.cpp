@@ -34,12 +34,11 @@ constexpr int kLeStatus = 0x39, kLeEmployer = 0x3A, kLeOffered = 4;
 
 constexpr std::uint32_t kJobMask = 0x180, kJobWorker = 0x80, kJobScientist = 0x100;
 constexpr int kFieldDone = 3, kFieldOpen = 2, kFieldLocked = 1;
-constexpr int kFoodField = 23;           // a Random-research empire also keeps the apps of this field
-constexpr int kGovernmentField = 6;      // its four apps are the next government forms
-constexpr int kUnreachableField = 0x4A;  // no chain leads to it
-constexpr int kInvaderApp = 0x34;        // only with the race 13 attacks option
-constexpr int kRepairApp = 4;            // repairs ships after a battle and nothing else
-constexpr int kPlSelfRepair = 0x8B0;     // the race pick that does the same
+constexpr int kFoodField = 23;        // a Random-research empire also keeps the apps of this field
+constexpr int kGovernmentField = 6;   // its four apps are the next government forms
+constexpr int kInvaderApp = 0x34;     // only with the race 13 attacks option
+constexpr int kRepairApp = 4;         // repairs ships after a battle and nothing else
+constexpr int kPlSelfRepair = 0x8B0;  // the race pick that does the same
 constexpr int kStartInfantry = 3;
 constexpr int kCapital = 9;
 constexpr int kMaxPops = 42;

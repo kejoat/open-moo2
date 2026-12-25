@@ -7,13 +7,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <tuple>
 #include <vector>
 
+#include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/research_state.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/text_input.hpp"
@@ -91,6 +94,44 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
     CHECK(page(Language::german).find("verbraucht, auch die") == std::string::npos);
 }
 
+// What the choices of the running game leave out has no cost on its page; without a game every page is general (#1159).
+TEST_CASE("encyclopedia: technologies the running game leaves out", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.language = Language::english;
+    const auto left_out = [&session] {
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        return std::ranges::count_if((*book)->pages, [](const ui::BookPage& p) {
+            return p.area == ui::BookArea::technologies && std::ranges::any_of(p.facts, [](const ui::BookFact& f) {
+                       return f.value == "cannot be researched in this game";
+                   });
+        });
+    };
+    CHECK(left_out() == 0);
+    save::Bytes bytes = test::loadable_galaxy_save_bytes();
+    bytes[0x102] = 1;                 // the difficulty
+    bytes[0x25B] = bytes[0x25C] = 0;  // no colonies
+    for (const auto& [by_hand_off, invaders, expected] :
+         {std::tuple{0, 1, 0}, std::tuple{1, 1, 22}, std::tuple{1, 0, 23}, std::tuple{0, 0, 1}}) {
+        CAPTURE(by_hand_off, invaders);
+        bytes[save::kTacticalOffOffset] = static_cast<std::uint8_t>(by_hand_off);
+        bytes[save::kInvadersOffset] = static_cast<std::uint8_t>(invaders);
+        auto parsed = save::parse_save(bytes, "s.gam");
+        REQUIRE(parsed.has_value());
+        session.save = std::make_shared<save::SaveFile>(std::move(*parsed));
+        CHECK(left_out() == expected);
+    }
+}
+
 TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
@@ -127,7 +168,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         std::size_t out_of_reach = 0;
         for (const ui::BookPage& p : b.pages) {
             const bool unused = p.area == ui::BookArea::technologies && p.record < sim::kResearchApps &&
-                                session.rules->research.app_field[p.record] == 0x4A;
+                                session.rules->research.app_field[p.record] == sim::kUnreachableField;
             if (unused) {
                 ++out_of_reach;
                 CHECK(p.facts.size() == 1);
@@ -174,7 +215,8 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                     // A building and a part cost industry; money is only their upkeep and the price of buying (#1159).
                     const bool price = fact.label.starts_with("Cost") || fact.label.starts_with("Kosten");
                     const std::string money = session.assets->language() == 1 ? " MC" : " BC";
-                    CHECK_FALSE((price && page.area != ui::BookArea::abilities && fact.value.ends_with(money)));
+                    CHECK_FALSE(
+                        (price && page.area != ui::BookArea::abilities && fact.value.find(money) != std::string::npos));
                 }
                 for (const ui::BookLink& link : page.links) {
                     CHECK(link.page < b.pages.size());
