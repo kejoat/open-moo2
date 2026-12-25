@@ -835,7 +835,14 @@ void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int 
         if (star != -1) {
             const std::uint64_t prod = static_cast<std::uint64_t>(pl.u32(victim, pTreasury)) *
                                        static_cast<std::uint64_t>(rnd(r_.cash_roll) + r_.cash_base);
-            ev.w16(kind, 5, static_cast<std::int64_t>((prod & 0xFFFFFFFFU) / static_cast<std::uint64_t>(r_.cash_div)));
+            if (r_.fix_pirate_loot) {  // the whole amount: its high word stands in the slot's last value (story_args)
+                const std::uint64_t loot = prod / static_cast<std::uint64_t>(r_.cash_div);
+                ev.w16(kind, 5, static_cast<int>(loot & 0xFFFFU));
+                ev.w16(kind, 7, static_cast<int>((loot >> 16U) & 0x7FFFU));
+            } else {
+                ev.w16(kind, 5,
+                       static_cast<std::int64_t>((prod & 0xFFFFFFFFU) / static_cast<std::uint64_t>(r_.cash_div)));
+            }
         } else {
             cancel(kind);
         }
@@ -1126,7 +1133,8 @@ void Events::effect_of(int k) {
             }
         }
     } else if (k == 15) {
-        pl.w32(subject, pTreasury, static_cast<std::int64_t>(treasury(subject)) - a(k));
+        const std::int64_t loot = r_.fix_pirate_loot ? loot_of(ev.u16(k, 5), ev.i16(k, 7)) : a(k);
+        pl.w32(subject, pTreasury, static_cast<std::int64_t>(treasury(subject)) - loot);
         if (treasury(subject) < 0) {
             pl.w32(subject, pTreasury, 0);
         }

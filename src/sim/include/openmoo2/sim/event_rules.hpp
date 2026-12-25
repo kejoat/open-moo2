@@ -74,6 +74,7 @@ struct EventRules {
 
     // Set per game, not read from files (rule_fixes.hpp).
     bool fix_diplomatic_events = false;      // fix.events.diplomatic_events: any empire known, and it feels it (#819)
+    bool fix_pirate_loot = false;            // fix.events.pirate_loot: the loot of a large treasury (#821)
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<EventRules, std::string> from_rule_file(const RuleFile& file);

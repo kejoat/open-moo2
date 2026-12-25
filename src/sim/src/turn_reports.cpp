@@ -81,7 +81,7 @@ StoryArgs story_args(int kind, int state, int subject, int timer, int target, in
             break;
         case 15:
             r.star = target;
-            r.n1 = a;
+            r.n1 = loot_of(a, b);
             break;
         case 16:
             r.colony = target;
