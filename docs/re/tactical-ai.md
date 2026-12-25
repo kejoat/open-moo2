@@ -658,7 +658,7 @@ asked for, the move grid is filled again.
 | move | to a legal cell of the move grid (section 5), with the movement routine of the computer's ships; the ship is done by itself when neither move points nor a loaded slot are left, or when it changed sides on the way |
 | turn | towards a cell (the right mouse button); costs what the turn table says |
 | fire | at a ship or a stack of the other side: every slot that is on, bears and is in range fires; the ship stays current. A target in stasis: the game asks whether to release it. A cloaked target is refused |
-| weapon slot | on (1) -> held for one volley (0; on again after the next shot) -> off (-1) -> on. Switching off a weapon that holds its target (id 0x27) lets its target go |
+| weapon slot | on (1) -> held for one volley (0; on again after the next shot) -> off (-1) -> on. Switching off a weapon that holds its target (id 0x27) lets its target go. Point defence (0x36c9c) fires at a stack in all three states, only the area weapon 13 stays silent when it is off (oracle, 2026-12-25); Remake: `fix.combat.point_defence_off` |
 | wait | the next ship of the turn order first; this one comes again |
 | done | flag bit 2 of +0x48, the entry of the turn order becomes -1 |
 | select | an own ship acts now. One that was done takes the first free (-1) entry of the turn order and acts again. The planet only while a defence of its colony stands (0x45507); with ship initiative the click does nothing |

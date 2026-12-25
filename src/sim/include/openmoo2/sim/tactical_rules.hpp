@@ -70,6 +70,8 @@ struct TacticalOptions {
     // opt.combat.special_destroys_with_initiative: with the ship initiative option the ships held by the weapon of
     // Combat::vortex_turn count their turns and are destroyed, as without the option.
     bool initiative_vortex_counts = false;
+    // fix.combat.point_defence_off: a person can switch a weapon off completely, also against missiles and fighters.
+    bool defence_off = false;
     // opt.combat.auto_may_retreat: a person's side on AUTO gives a hopeless battle up by the computer players' rule.
     bool auto_may_retreat = false;
     // fix.combat.sphere_reach: a sphere weapon can be aimed at exactly the targets its blast reaches.

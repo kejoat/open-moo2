@@ -43,6 +43,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.initiative_updates_all_sides = on("opt.tech.cloak_expires_for_all_players");
     o.initiative_vortex_counts = on("opt.combat.special_destroys_with_initiative");
     o.auto_may_retreat = on("opt.combat.auto_may_retreat");
+    o.defence_off = on("fix.combat.point_defence_off");
     o.sphere_reach = on("fix.combat.sphere_reach");
     o.planet_range = on("fix.combat.planet_range");
     o.jump_reach = on("fix.combat.jump_reach");

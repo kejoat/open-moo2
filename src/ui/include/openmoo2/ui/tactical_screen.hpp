@@ -349,6 +349,8 @@ public:
     void open_next_tab(bool own);
 
     [[nodiscard]] const TacticalSetup& setup() const noexcept { return setup_; }
+    // Remake: what the switch of the weapon under a point of the canvas does now; empty elsewhere.
+    [[nodiscard]] std::string tooltip(render::Point at) const;
     [[nodiscard]] bool auto_on() const noexcept;      // the computer plays the viewer's side, or the one that moves
     [[nodiscard]] bool waiting() const;               // a ship of the human player waits for an order
     [[nodiscard]] bool animating() const noexcept;    // frames of an animation are still to be shown

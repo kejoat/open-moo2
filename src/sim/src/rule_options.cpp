@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 168> kRegistry{{
+constexpr std::array<RuleOptionDef, 169> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -288,6 +288,14 @@ constexpr std::array<RuleOptionDef, 168> kRegistry{{
      "1.31: Die Entfernung zu einem Planeten wird zu seinem oberen linken Teil gemessen. Bomben erreichen einen "
      "größeren Planeten von links und von oben, aber nicht von rechts oder unten, selbst vom Nachbarfeld aus. Fix: "
      "Gemessen wird zum nächsten Feld des Planeten, für beide Seiten. Ändert Kämpfe an Kolonien."},
+    {"fix.combat.point_defence_off", F, false, true, "Point defence can be switched off",
+     "Punktabwehr lässt sich abschalten",
+     "1.31: a weapon with point defence fires at missiles and fighters even when it is switched off. Fix: the "
+     "first click still holds a weapon for one volley, the second one switches it off completely, the third "
+     "one on again.",
+     "1.31: Eine Waffe mit Punktabwehr feuert auf Raketen und Jäger, auch wenn sie abgeschaltet ist. Fix: Der "
+     "erste Klick setzt eine Waffe weiter für eine Salve aus, der zweite schaltet sie ganz ab, der dritte "
+     "wieder an."},
     {"fix.combat.raid_last_system", F, false, true, "Raids reach the last system",
      "Überfälle erreichen das letzte System",
      "1.31: raiders never damage the last working system of a ship, because its chance to be picked is 0. Fix: they "

@@ -33,6 +33,7 @@ constexpr std::int32_t kHitsRight = 9, kVolleyStep = 40, kEachStep = 58;  // the
 constexpr std::int32_t kEachRoom = 33, kVolleyRoom = 54;
 
 constexpr Bilingual kEach{"Each", "Schuß"}, kVolley{"Volley", "Salve"}, kHits{"Hits", "Treffer"};
+constexpr Bilingual kShut{"off", "aus"};  // a weapon switched off in every way
 constexpr Bilingual kNoTarget{"No target", "Kein Ziel"}, kNobody{"None", "Keine"}, kNothing{"None", "Nichts"};
 constexpr Bilingual kCloaked{"Cloaked", "Getarnt"};
 constexpr Bilingual kMore{"+{} more", "+{} weitere"};
@@ -431,8 +432,12 @@ private:
             if (!l.count.empty()) {
                 print_right(surface_, fonts_, shown_style(surface_, l.count_look), p.from + kCountRight, y, l.count);
             }
-            print(surface_, fonts_, s, p.from + kNameLeft, y,
-                  shortened_line(fonts_, s, l.text, end - (p.from + kNameLeft)));
+            const std::string name = shortened_line(fonts_, s, l.text, end - (p.from + kNameLeft));
+            print(surface_, fonts_, s, p.from + kNameLeft, y, name);
+            if (l.shut) {
+                strike(surface_, s, p.from + kCountRight + 1 - columns(s, l.count),
+                       p.from + kNameLeft + columns(s, name), y);
+            }
             const Look told = l.count_look == Look::off ? Look::off : l.look;
             draw_battle_mark(surface_, {p.from + kMarkLeft, y + 1}, tactical_line_mark(l),
                              shown_style(surface_, told).colours[1]);
@@ -447,6 +452,10 @@ private:
             const render::TextStyle s =
                 shown_style(surface_, line == scene_.panel.lines.end() ? Look::normal : line->look);
             const std::int32_t y = kLineY + kTacticalRowH * n.row;
+            if (line != scene_.panel.lines.end() && line->shut) {  // no numbers for what fires at nothing
+                print_right(surface_, fonts_, s, volley, y, text(kShut));
+                continue;
+            }
             print_right(surface_, fonts_, s, chance, y, n.chance);
             print_right(surface_, fonts_, s, volley, y, fitted(s, n.volley, kVolleyRoom));
             print_right(surface_, fonts_, s, each, y, fitted(s, n.each, kEachRoom));
