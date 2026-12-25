@@ -129,6 +129,28 @@ TEST_CASE("prepare_source: a patch archive is extracted (LBX only) and cleaned u
         const c::PreparedSource p = c::prepare_source(root / "sub.zip", po);
         CHECK(fs::exists(p.root / "HESTRNGS.LBX"));
     }
+    SECTION("more than a copy of the game has is refused before anything is written (#1050)") {
+        c::PrepareOptions little = po;
+        little.most_bytes = 10;  // the three archives of the patch have more
+        std::string text;
+        try {
+            (void)c::prepare_source(root / "patch.zip", little);
+        } catch (const c::ImportError& e) {
+            text = e.what();
+            CHECK(e.code() == "archive-invalid");
+        }
+        CHECK(text.find("3 files") != std::string::npos);
+        std::vector<t::ZipItem> many;
+        for (std::size_t k = 0; k <= c::kMostUnpackedFiles; ++k) {
+            many.push_back({"F" + std::to_string(k) + ".LBX", t::bytes_of("x"), {}});
+        }
+        t::write_bytes(root / "many.zip", t::build_zip(many));
+        CHECK_THROWS_AS(c::prepare_source(root / "many.zip", po), c::ImportError);
+        CHECK((!fs::exists(root / "scratch") || fs::is_empty(root / "scratch")));
+        many.pop_back();
+        t::write_bytes(root / "many.zip", t::build_zip(many));
+        CHECK_NOTHROW(c::prepare_source(root / "many.zip", po));
+    }
     SECTION("errors name the archive") {
         t::write_bytes(root / "empty.zip", t::build_zip({{"README.TXT", t::bytes_of("x"), {}}}));
         try {
