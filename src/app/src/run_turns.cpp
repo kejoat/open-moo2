@@ -179,7 +179,7 @@ ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map) {
         session.run.note_german = german;
         return ui::Transition::stay();
     };
-    if (!session.comforts.run_turns || !session.save) {
+    if (!session.comforts.run_turns || !session.save || map.has_start_prompt()) {  // a window opens in a moment
         return ui::Transition::stay();
     }
     if (session.game_end || campaign_map_ended(session)) {

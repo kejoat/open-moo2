@@ -1404,6 +1404,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         if (session.turn && session.turn->kept) {
             return turn_button(session, name);  // the turn of a save that waited for a file; everybody was done
         }
+        if (self->has_start_prompt()) {
+            // Keys and clicks made while a turn is worked out come all at once, before the new map has had its first
+            // tick: the next window of that turn comes first, or nobody would ever see it.
+            OPENMOO2_LOG_DEBUG("app", "TURN is not taken: a window of the last turn is about to open");
+            return ui::Transition::stay();
+        }
         if (session.windows_held) {
             // A window after the last turn could not be shown for want of a file (#541): it comes first.
             session.windows_held = false;
