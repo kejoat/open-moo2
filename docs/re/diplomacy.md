@@ -155,7 +155,7 @@ Every evaluation (accepted or not) lowers all four components of the AI's view o
 [`rule-tables.md`](rule-tables.md) section 2.1j (`temper_*`): relation bias, treaty protection turns; `reward_pct` (0x178DA4: 0 5 5 10 15 20 0)
 is read by the pact-ally notification branch that is dead code in 1.31.
 
-**5.3 Hardness per proposal (the audience answer routine 5272D, static) and a live check.** Proposal numbers: 1 non-aggression pact (hardness 75),
+**5.3 Hardness per proposal (the audience answer routine 5272D, *verified (oracle)*, 6.9; whole audiences with it 2026-12-25, [`diplomacy-actions.md`](diplomacy-actions.md)) and a live check.** Proposal numbers: 1 non-aggression pact (hardness 75),
 2 alliance (hardness computed from the war partners), 3 peace (formula over war partners, strength ratio and shared threats), 7 trade treaty
 (60), 8 research treaty (40); component 0 for these. **verified (run)** (2026-12-15, start save with forced contact, pinned random state
 0x38C07AB4): proposing a non-aggression pact to AI `race 2` (personality 2): the answer drew `rnd(100) = 42` and `rnd(30) = 29` (two more draws
@@ -267,7 +267,7 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
   (message `kind + 0x1B`), else all treaties are broken (`kind + 0x2F`). The provoked personality declares war on the human at counter >= 1
   with a treaty (message 0x42).
 - The messages themselves are texts of the diplomacy archive (numbers only here); what the AI offers is decided by the offer assembly
-  (open, section 7).
+  (6.7).
 
 **6.7 Offers, war talk and wishes (part 3, #110; all verified (oracle) 2026-12-15: whole table, random state and draw arguments).**
 

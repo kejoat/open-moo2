@@ -472,12 +472,21 @@ creation (#195) and step 35's slot reservation (#141 part 5); classic mode, `--h
 
 Result: **new warships, transports and colony ships do appear** (wC, wD, wE, rL: first destroyers between turns 8 and 40,
 cruisers from turn 50, kind-2 transports at the home stars); colony ships found their colonies within 1 to 4 turns as
-before. Two galaxies (wA, wB) create nothing: there the treaty table of every empire stays all 0 for 100 turns (no
-empire ever met another, scouts are not built), so the empire needs of the planner (`ai_needs`: wanted strength > 0 only
-against empires that are contacted, humans excepted at aggression 0) stay 0 and no warship is queued; with the
-contact-less state this is the planner's rule, not a missing step (read in the needs routine and the empty
-queues). The original's own turn code does the same (oracle, 2026-12-24, #920, two of its new games, 70 turns without orders): five empires of the earliest start met nobody and
-built no ship at all; with contact from turn 1 the first warship came in turn 22. Whether contact alone decides is open (see "long-t01" below). Idle warships stay in orbit
+before. Two galaxies (wA, wB) create nothing in 100 turns; no empire met another there.
+
+**Neither contact nor the fleets at the start decide whether a computer empire builds warships** (*verified (oracle)* 2026-12-25, #1038: the original's own turns from its own new games, 13 runs, nobody gives orders; an earlier version of this page said "without contact no warship"):
+
+| Start | Turns | First warship | First contact |
+|---|---|---|---|
+| average, no contact at all, every empire with its 2 warships; the person with 0, 2 or 8 | 40 | turn 5, all three runs | none |
+| the same galaxy, the computer empires have none; the person with 0 / 8 | 40 | turn 13 / 5 | none |
+| another average galaxy, the same five set-ups in the same order | 40 | turns 13, 9, 3, 4 and 1 | turns 3, 3, 3, 28, none |
+| pre-warp | 150 | turn 86 | turn 123 |
+| pre-warp with the technologies of the average start | 45 | none | none |
+| average with the technologies of the pre-warp start, no warships | 45 | turn 6 | none |
+
+Without contact an empire measures itself against the people in the game only ([`ai-colonies.md`](ai-colonies.md) 6b), so a person with many warships brings the first one forward. The start is what counts: from pre-warp the first ship comes after 80 turns or more, and technology alone does not
+change that. What else of the pre-warp start holds it back was not taken apart (its colony and its income are the candidates). So 70 or 100 quiet turns after such a start are no fault. Idle warships stay in orbit
 (mission 0): the attack, defence and gathering missions need a war level or a threatened star, so over 100 turns only
 colony ships and early scouts move (`mov` is 0 from about turn 15 on) and one war was declared (wD, turn 20).
 
@@ -509,8 +518,7 @@ choice by its header; the human does nothing else. Two starting points, original
 | `long-t01` (no empire meets another) | 4 AI, 4 -> 8 colonies | 125 turns: contacts 0, wars 0, colonies 8, warships 8 start frigates + 6 destroyers, 1 cruiser, 1 battleship, 9 other ships (outposts, transports), 4 to 6 ships queued; fleets in transit 5 to 8 in turns 1 to 15, then 0 to 2; first destroyer turn 8 | 110 turns: contacts 0, wars 0, colonies 9, 6 destroyers, 2 cruisers, 1 battleship, 15 other ships; same shape (idle from turn 15, first destroyer turn 8) |
 | an early save with 14 contact pairs (4 AI, 16 colonies, 2 start fleets each) | 4 AI, 16 -> 19 colonies | 92 turns: 1 war pair in turn 2, 2 from turn 3 on and no new war; 8 battleships and 4 frigates idle in orbit, "other" ships 0 -> 12 (transports), 2 to 7 queued, fleets in transit 4 -> 0 from turn 15; **first attack in turns 52 to 56** (5 to 6 fleets in transit, battleships 9 -> 5, frigates 4 -> 2, three transports lost, one cruiser appears), afterwards idle again | 100 turns: war pairs 1 (turn 2), 2 (turn 5), 3 at times, 4 declarations in 100 turns, battleships 8 -> 10, other ships 0 -> 25, fleets in transit 0 to 2 except a spike of 32 and 16 at turns 93 to 98 (an attack: **no losses**, the battle search is not ported) |
 
-Result: **the original behaves the same way**. Without contact (the first start) no empire ever sees another, the planner's
-needs stay 0 and no war is declared in 125 turns; with contact the AI empires pair up in two wars in the first turns and keep
+Result: **the original behaves the same way**. Without contact (the first start) no empire ever sees another and no war is declared in 125 turns; with contact the AI empires pair up in two wars in the first turns and keep
 them, build transports (invasion plan) but almost no warships, and leave the warships in orbit for about 50 turns until an
 attack mission finds a hostile colony inside the supply range that the fleet beats (section 3; the defence missions need a
 threatened star, section 5, the gathering mission only an own fleet elsewhere). So the idle warships and the single war per
@@ -521,9 +529,7 @@ threatened star, section 5, the gathering mission only an own fleet elsewhere). 
 Remake-started galaxies re-run with the fixes (100 turns each): the two without contact (3 and 7 computer empires) still
 build no ship at all (the ship queues stay empty or hold a ship that is never finished); the one with contact (6 empires)
 builds 24 ships (12 start frigates, 6 destroyers, 1 cruiser, 12 transports and others) and has one war pair at turn 100. The
-`long-t01` original does queue and finish warships without contact (the AI wants warships while its strength is below the
-strongest empire it counts, which without contact is the human), so a galaxy that builds nothing depends on the start
-fleets of that game (*hypothesis*; the original's empires that built nothing, above, had no warships at the start, those that built had three each).
+`long-t01` original does queue and finish warships without contact, as the runs above do; the start fleets do not decide it (*verified (oracle)* 2026-12-25, table above).
 
 ### 9.2 Differences found and fixed (same session)
 
