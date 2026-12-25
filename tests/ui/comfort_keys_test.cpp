@@ -109,6 +109,16 @@ TEST_CASE("comfort keys: F5 saves in every window of a game, in the Remake only 
     }
 }
 
+TEST_CASE("comfort keys: Shift + T never ends a single turn", "[ui][comforts]") {
+    ComfortFeatures on;
+    ui::InputEvent run = letter('t');
+    run.shift = true;
+    CHECK(ui::comfort_action("galaxy-map", run, on) == ComfortAction::run_turns);
+    on.run_turns = false;
+    CHECK_FALSE(ui::comfort_action("galaxy-map", run, on));
+    CHECK(ui::comfort_action("galaxy-map", letter('t'), on) == ComfortAction::end_turn);
+}
+
 TEST_CASE("comfort keys: Tab jumps, F5 and F9 save and load, every switch takes its keys away", "[ui][comforts]") {
     const ComfortFeatures on;
     CHECK(ui::comfort_action("galaxy-map", tab(false), on) == ComfortAction::next_colony);
@@ -183,7 +193,8 @@ TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][
 }
 
 TEST_CASE("comfort keys: the wheel switch covers the lists and nothing else", "[ui][comforts]") {
-    for (const std::string_view list : {"colonies-list", "planets-list", "fleets", "fleet-panel", "info"}) {
+    for (const std::string_view list : {"colonies-list", "planets-list", "fleets", "fleet-panel", "info",
+                                        "colony-send-box", "turn-summary", "races"}) {
         CHECK(ui::is_wheel_list(list));
     }
     for (const std::string_view other : {"galaxy-map", "settings", "rules"}) {
