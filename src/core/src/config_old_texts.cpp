@@ -148,6 +148,15 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# the recommended ones, an empty value = none of them.",
     "# Values: ids with commas between them.",
     "# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
+    // Until 2026-12-24 (#904, #1015).
+    "# The windows of a battle's panel need a wide picture, and seldom all of them have room at once: those that\n"
+    "# battle_window_order names first are shown, the others wait until there is room.",
+    "# Which window of a battle's panel gets room first. The game writes the one you switch on last to the\n"
+    "# beginning; windows not named here follow.",
+    "# Values: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew, with commas\n"
+    "# between them. Default: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew.\n"
+    "# Example: battle_window_order = crew, target_crew",
+    "# Council: a hall from your own pictures in the folder pictures/council beside the saves, if there are any.",
     // Until 2026-12-25 (#989).
     "# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.",
 });
