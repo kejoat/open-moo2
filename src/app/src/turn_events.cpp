@@ -201,6 +201,22 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
     return out;
 }
 
+// Fleets of others at a star with a colony of the viewer, as far as the viewer sees them; new ones become an event.
+void add_foreign_fleets(Session& session, Sink& sink) {
+    for (const FleetAt& fleet : fleets_at_colonies(session)) {
+        const auto key = fleet.key();
+        sink.out.fleets_now.push_back(key);
+        if (std::ranges::find(session.log.seen_fleets, key) == session.log.seen_fleets.end()) {
+            sink.add(EventKind::fleet, EventPlace::fleet, fleet.first_ship,
+                     fmt(fleet.under_way
+                             ? tr(session, "A fleet of {} is on its way to {}.", "Eine Flotte von {} fliegt zu {}.")
+                             : tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
+                         race_name(session, fleet.owner), star_name(session, fleet.star)),
+                     StopCause::fleet);
+        }
+    }
+}
+
 }  // namespace
 
 // The fleets known now are not news later.
@@ -362,6 +378,7 @@ CollectedTurn collect_turn_events(Session& session) {
     }
     // The windows that look at the game (they open only while the reports of the turn are not through).
     if (!session.rules || state->stardate == kFirstStardate || ((state->reports_done >> viewer) & 1) != 0) {
+        add_foreign_fleets(session, sink);  // they are no window: a turn without any can bring them too
         return std::move(sink.out);
     }
     const auto rules = session_turn_rules(session);
@@ -547,19 +564,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
-    // Fleets of others at a star with a colony of the viewer, as far as the viewer sees them.
-    for (const FleetAt& fleet : fleets_at_colonies(session)) {
-        const auto key = fleet.key();
-        sink.out.fleets_now.push_back(key);
-        if (std::ranges::find(session.log.seen_fleets, key) == session.log.seen_fleets.end()) {
-            sink.add(EventKind::fleet, EventPlace::fleet, fleet.first_ship,
-                     fmt(fleet.under_way
-                             ? tr(session, "A fleet of {} is on its way to {}.", "Eine Flotte von {} fliegt zu {}.")
-                             : tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
-                         race_name(session, fleet.owner), star_name(session, fleet.star)),
-                     StopCause::fleet);
-        }
-    }
+    add_foreign_fleets(session, sink);
     return std::move(sink.out);
 }
 

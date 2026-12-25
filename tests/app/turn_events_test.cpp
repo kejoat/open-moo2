@@ -116,6 +116,20 @@ TEST_CASE("turn events: a fleet that was seen on its way is told again when it i
     CHECK(fleet_lines(s).empty());
 }
 
+// A turn without any window to read has its reports marked as read when it ends (sim::update_reports_done).
+TEST_CASE("turn events: a turn without a window tells of foreign fleets, too", "[app][log]") {
+    app::Session s = game();
+    auto quiet = std::make_shared<save::SaveFile>(*s.save);
+    quiet->tail[save::kReportsDoneOffset - save::kTailOffset] = 1;  // the bit of empire 0
+    s.save = std::move(quiet);
+    REQUIRE(save::reports_done(*s.save, 0));
+    place(s, 1, 500 + kHome);
+    CHECK(fleet_lines(s).size() == 1);
+    CHECK(app::collect_turn_events(s).fleets_now.size() == 1);  // else the next turn takes it for a new one
+    place(s, 0, kHome);
+    CHECK(fleet_lines(s) == std::vector<std::string>{"A fleet of Blues is at Home."});
+}
+
 TEST_CASE("turn events: the line about a sabotage leads to the colony where it happened", "[app][log]") {
     constexpr std::uint16_t kColony = 5, kPlanet = 9;
     app::Session s = game();
