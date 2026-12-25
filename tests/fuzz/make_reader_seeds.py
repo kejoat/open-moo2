@@ -26,6 +26,7 @@ LINKS = {
     "ship.seed": patch((SHIP + 4 * SHIP_SIZE + 0x63, 1), (SHIP + 4 * SHIP_SIZE + 0x64, 0), (SHIP + 4 * SHIP_SIZE + 0x65, 3)),
     "wormhole.seed": patch((STAR + 0x29, 5), (STAR + 5 * STAR_SIZE + 0x29, 0)),
     "home.seed": patch((PLAYER + 0x29, 7), (PLAYER + 0x40, 3)),
+    "name.seed": patch(*((STAR + 3 * STAR_SIZE + k, 0x78) for k in range(15))),  # a name without an end
 }
 TURN, WINDOWS, NOTES, LOG, ITEMS, SIDECAR, SMALL, RULES = range(8)
 
