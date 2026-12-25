@@ -9,7 +9,6 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstring>
-#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
@@ -581,7 +580,8 @@ TEST_CASE("hotseat: the Remake tells no known fleet as new after a load (#1170, 
     REQUIRE(app::write_auto_save(play->session).empty());
     const auto loaded = given.open(play->session.save_dir / "SAVE10.omsave");
     loaded->sit(0);
-    std::array<std::vector<std::string>, 2> fleets;
+    // Computer empires may send fleets in this turn as well: only those of human 0 are counted.
+    const std::string stands = "A fleet of " + play->session.save->players[0].race + " is at ";
     std::array<std::vector<std::string>, 2> lines;
     for (std::size_t k = 0; k < 2; ++k) {
         Table& t = k == 0 ? *play : *loaded;
@@ -591,12 +591,12 @@ TEST_CASE("hotseat: the Remake tells no known fleet as new after a load (#1170, 
         }
         t.sit(1);
         lines.at(k) = lines_of_turn(t.session, t.session.log);
-        std::ranges::copy_if(lines.at(k), std::back_inserter(fleets.at(k)),
-                             [](const std::string& line) { return line.starts_with("A fleet of "); });
     }
     INFO(joined(lines[0]) << "| after the load: " << joined(lines[1]));
     CHECK(lines[0] == lines[1]);
-    CHECK(fleets[0].size() == 1);  // the one that came
+    for (const auto& told : lines) {  // the one that came, not the one that stood there
+        CHECK(std::ranges::count_if(told, [&](const std::string& line) { return line.starts_with(stands); }) == 1);
+    }
 }
 
 TEST_CASE("hotseat: the Remake shows a wave of the invaders once, also after a load (#1171, needs MOO2_LBX_DIR)",
