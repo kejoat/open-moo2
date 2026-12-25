@@ -394,4 +394,21 @@ bool BattleOpenTabs::next(const BattleTilePlan& plan, bool own) {
     return false;
 }
 
+// ---- long lists ----------------------------------------------------------------------------------------------------
+
+std::optional<std::size_t> battle_list_entry(std::size_t entries, std::size_t first, std::size_t row) noexcept {
+    const bool above = first > 0 && row == 0;
+    const bool below = first + kBattleWindowRows < entries && row + 1 == kBattleWindowRows;
+    if (above || below || row >= kBattleWindowRows || first + row >= entries) {
+        return std::nullopt;
+    }
+    return first + row;
+}
+
+std::size_t battle_list_scrolled(std::size_t entries, std::size_t first, std::int32_t rows) noexcept {
+    const std::size_t last = entries > kBattleWindowRows ? entries - kBattleWindowRows : 0;
+    const auto to = static_cast<std::int64_t>(std::min(first, last)) + rows;
+    return static_cast<std::size_t>(std::clamp<std::int64_t>(to, 0, static_cast<std::int64_t>(last)));
+}
+
 }  // namespace openmoo2::ui

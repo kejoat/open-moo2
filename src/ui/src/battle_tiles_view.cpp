@@ -36,7 +36,7 @@ constexpr Bilingual kEach{"Each", "Schuß"}, kVolley{"Volley", "Salve"}, kHits{"
 constexpr Bilingual kShut{"off", "aus"};  // a weapon switched off in every way
 constexpr Bilingual kNoTarget{"No target", "Kein Ziel"}, kNobody{"None", "Keine"}, kNothing{"None", "Nichts"};
 constexpr Bilingual kCloaked{"Cloaked", "Getarnt"};
-constexpr Bilingual kMore{"+{} more", "+{} weitere"};
+constexpr Bilingual kMore{"+{} more", "+{} weitere"}, kAbove{"+{} above", "+{} darüber"};
 constexpr Bilingual kSpeed{"Speed", "Tempo"};
 
 std::string font_text(std::string_view utf8) {
@@ -493,19 +493,26 @@ private:
             return;
         }
         clip(p);
-        const std::size_t first = battle_waiting_scrolled(ships.size(), scene_.first_waiting, 0);
-        const std::size_t lines = battle_waiting_lines(ships.size(), first);
         const render::TextStyle s = shown_style(surface_, Look::normal);
-        for (std::size_t k = 0; k < lines; ++k) {
-            const std::string name =
-                tactical_panel_ship(scene_.state, ships[first + k], scene_.design, &scene_.rules).name;
-            print(surface_, fonts_, s, p.from + kWaitingLeft, kLineY + kTacticalRowH * static_cast<std::int32_t>(k),
+        long_list(p, kWaitingLeft, ships.size(), scene_.first_waiting, [&](std::size_t k, std::int32_t y) {
+            const std::string name = tactical_panel_ship(scene_.state, ships[k], scene_.design, &scene_.rules).name;
+            print(surface_, fonts_, s, p.from + kWaitingLeft, y,
                   shortened_line(fonts_, s, name, p.width() - kWaitingLeft - kStripSide - 2));
-        }
-        if (first + lines < ships.size()) {
-            print(surface_, fonts_, blue(kListFont), p.from + kWaitingLeft,
-                  kLineY + kTacticalRowH * static_cast<std::int32_t>(lines),
-                  with_number(kMore.in(scene_.language), ships.size() - first - lines));
+        });
+    }
+    // The entries of a list that are seen, each drawn by `draw(entry, y)`, and how many stand above and below them.
+    template <class Draw>
+    void long_list(const Place& p, std::int32_t left, std::size_t entries, std::size_t from, const Draw& draw) {
+        const std::size_t first = battle_list_scrolled(entries, from, 0);
+        for (std::size_t row = 0; row < kBattleWindowRows && first + row < entries; ++row) {
+            const std::int32_t y = kLineY + kTacticalRowH * static_cast<std::int32_t>(row);
+            if (const auto entry = battle_list_entry(entries, first, row)) {
+                draw(*entry, y);
+                continue;
+            }
+            print(surface_, fonts_, blue(kListFont), p.from + left, y,
+                  row == 0 ? with_number(kAbove.in(scene_.language), first + 1)
+                           : with_number(kMore.in(scene_.language), entries - first - row));
         }
     }
 

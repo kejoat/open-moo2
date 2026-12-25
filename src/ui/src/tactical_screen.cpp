@@ -1725,12 +1725,13 @@ Transition TacticalScreen::click_tile(const BattleTileHit& hit, render::Point at
         return Transition::stay();
     }
     const std::vector<int> ships = battle_ships_to_move(run_->state, setup_.viewer);
-    const std::size_t first = battle_waiting_scrolled(ships.size(), first_waiting_, 0);
-    if (*row >= battle_waiting_lines(ships.size(), first)) {
+    const std::size_t first = battle_list_scrolled(ships.size(), waiting_.at(run_->state.current), 0);
+    const auto entry = battle_list_entry(ships.size(), first, *row);
+    if (!entry) {
         return Transition::stay();
     }
-    OPENMOO2_LOG_DEBUG("ui", "battle screen: ship {} chosen in the list", ships[first + *row]);
-    return order({sim::TacticalOrder::Kind::select, ships[first + *row]});
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: ship {} chosen in the list", ships[*entry]);
+    return order({sim::TacticalOrder::Kind::select, ships[*entry]});
 }
 
 // A tab is clicked. Let go beside it, the original only lights it and leaves the list as it is (#347).
@@ -1884,8 +1885,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         const BattleTilePlan plan = tiles();
         const BattleTilePlace* tile = battle_tile_at(plan, open_tabs_, run_->language, in_panel_rows(event.pos)).tile;
         if (tile != nullptr && open_tabs_.open(*tile) == BattleContent::initiative) {
-            first_waiting_ = battle_waiting_scrolled(battle_ships_to_move(run_->state, setup_.viewer).size(),
-                                                     first_waiting_, -event.wheel);
+            waiting_.turn(run_->state.current, battle_ships_to_move(run_->state, setup_.viewer).size(), -event.wheel);
         }
         return Transition::stay();
     }
@@ -2088,7 +2088,8 @@ void TacticalScreen::draw(Surface& surface) {
     art.tab = specials_;
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
     const BattleTilePlan plan = tiles();
-    art.windows = {plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, first_waiting_};
+    art.windows = {plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language,
+                   waiting_.at(r.state.current)};
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {
