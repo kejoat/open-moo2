@@ -237,7 +237,8 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
 - Clicking an available SEND button chooses it (frame 2; the other button gets frame 1 even when it has no ship) and sets
   the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
   decides which ships the trip times and the row colour state 2 refer to (*verified* 2026-12-24); the line on the map see "Route line". While the hyperspace-flux event runs both are dark and
-  nothing can be chosen.
+  nothing can be chosen (remake: `PlanetsListView::hyperspace_flux`, #1003). The trip planner refuses every trip then, so no route line is drawn either (*verified*, two pictures of 2026-12-24). That holds in the original for a race whose ships fly through the
+  flux, too (0x9A07B asks only for the event, *static*); Classic does the same, **the Remake offers such a race its ships** (`offer_fast_ships`).
 - **After every click on a row that has a ship to send** (also when a question is answered with NO) the button check runs
   again as on opening: with a free colony ship the choice is colony ships, else with a free outpost ship outpost ships, and the
   other button is lit only when it has a free ship. So after the last colony ship got its course the next row click sends the

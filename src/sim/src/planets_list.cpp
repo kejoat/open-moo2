@@ -26,6 +26,10 @@ int sort_key(const PlanetsListPlanet& p, PlanetsSort sort) noexcept {
 
 }  // namespace
 
+void offer_fast_ships(PlanetsListView& view) noexcept {
+    view.hyperspace_flux = view.hyperspace_flux && !view.flies_through_flux;
+}
+
 // Index of the ship of that kind with the smallest travel cost to the star, -1 none.
 std::int32_t nearest_ship(const PlanetsListView& view, std::uint8_t kind, std::size_t star,
                           std::int32_t planet) noexcept {
