@@ -147,7 +147,7 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
     {"game_animations", {"Animated scenes", "Bewegte Szenen"},
         {"The game menu slides in; landings, audiences, the council and the news move. Off = still pictures.",
          "Das Spielmenü gleitet herein; Landungen, Audienzen, Rat und Nachrichten bewegen sich. Aus = Standbilder."}},
-    {"game_expanding_help", {"Boxes grow when they open", "Fenster öffnen sich wachsend"},
+    {"game_expanding_help", {"Boxes grow when they open", "Fenster wachsen beim Öffnen"},
         {"The box of a star and the fleet box grow out of the place you clicked.",
          "Das Fenster eines Sterns und das einer Flotte wachsen aus der angeklickten Stelle heraus."}},
     {"ship_initiative", {"Ship initiative", "Schiffsinitiative"},
@@ -159,16 +159,16 @@ constexpr std::array<OwnTexts, kGameOptionCount - 1> kGameOptionTexts{{
     {"game_turn_wait", {"Wait after every turn", "Nach jedem Spielzug warten"},
         {"After every turn the game waits for you. Off = turns in which nothing happens follow each other by themselves.",
          "Nach jedem Spielzug wartet das Spiel auf dich. Aus = Spielzüge, in denen nichts geschieht, folgen von selbst aufeinander."}},
-    {"game_drop_endless_items", {"Endless items leave the build list", "Endlose Posten räumen die Bauliste"},
-        {"What never gets finished and stands before something else leaves a build list when you accept it. Off = you are asked.",
-         "Was nie fertig wird und vor etwas anderem steht, verschwindet beim Annehmen einer Bauliste. Aus = du wirst gefragt."}},
+    {"game_drop_endless_items", {"Endless items leave the build queue", "Endlose Aufträge fallen aus der Bauliste"},
+        {"Trade goods, housing and repeats that stand before something else leave the build queue when you accept it. Off = you are asked.",
+         "Handelswaren, Wohnungsbau und Wiederholungen, die vor etwas anderem stehen, fallen weg, wenn du die Bauliste annimmst. Aus = du wirst gefragt."}},
     {"game_auto_select_ships", {"A fleet opens with its ships chosen", "Flotte öffnet mit gewählten Schiffen"},
         {"All ships of a fleet are chosen when its box opens, so a click on a star sends them.",
          "Beim Öffnen einer Flotte sind alle Schiffe gewählt; ein Klick auf einen Stern schickt sie los."}},
     {"game_auto_select_colony", {"A click on a star opens the colony", "Klick auf Stern öffnet Kolonie"},
         {"A click on a star with a colony of yours opens the colony at once, without the star's box.",
          "Ein Klick auf einen Stern mit eigener Kolonie öffnet sie sofort, ohne das Fenster des Sterns."}},
-    {"game_relocation_lines", {"Lines of new ships", "Linien neuer Schiffe"},
+    {"game_relocation_lines", {"Where new ships go", "Wohin neue Schiffe fliegen"},
         {"Lines from the stars that send their new ships elsewhere.",
          "Linien von den Sternen, die ihre neuen Schiffe woandershin schicken."}},
     {"game_turn_summary", {"Turn summary", "Übersicht nach dem Spielzug"},
@@ -229,8 +229,8 @@ std::vector<SettingRow> make_rows() {
     std::vector<SettingRow> rows;
     // clang-format off: a row is a label and its explanation
     rows.push_back(volume_row("music_volume", {"Music", "Musik"},
-        {"How loud the music is. No segment lit = no music.",
-         "Lautstärke der Musik. Kein Feld leuchtet = keine Musik."}, &ComfortSettings::music_volume));
+        {"How loud the music is. With no segment lit it is off.",
+         "Lautstärke der Musik. Leuchtet kein Feld, ist sie aus."}, &ComfortSettings::music_volume));
     rows.push_back(volume_row("effects_volume", {"Effects and films", "Effekte und Filme"},
         {"How loud clicks, weapons, other effects and the films are.",
          "Lautstärke von Klicks, Waffen, anderen Effekten und den Filmen."}, &ComfortSettings::effects_volume));
@@ -300,8 +300,8 @@ std::vector<SettingRow> make_rows() {
         [](ComfortSettings& v, int keep) { v.comforts.log_keep = std::clamp(keep, kLogKeepMin, kLogKeepMax); },
         kLogKeepChoices});
     rows.push_back({"run_limit", SettingKind::choice, {"Turns in one run", "Spielzüge je Durchlauf"},
-        {"The most turns that run on after one another when you run turns.",
-         "Die meisten Spielzüge, die beim Durchlauf nacheinander enden."},
+        {"When you run turns, at most this many follow one another.",
+         "So viele Spielzüge laufen beim Durchlauf höchstens nacheinander ab."},
         [](const ComfortSettings& v) { return v.comforts.run_limit; },
         [](ComfortSettings& v, int turns) { v.comforts.run_limit = std::clamp(turns, kRunLimitMin, kRunLimitMax); },
         kRunLimitChoices});
@@ -318,8 +318,8 @@ std::vector<SettingRow> make_rows() {
          "Spielstand des Originals."},
         &ComfortSettings::auto_save_every_turn));
     rows.push_back({"autosave_slots", SettingKind::choice, {"Auto-save files to keep", "Anzahl automatischer Spielstände"},
-        {"How many turns \"Save every turn\" keeps; the oldest file is replaced.",
-         "So viele Spielzüge hält \"Jeden Spielzug speichern\" zurück; der älteste Stand wird ersetzt."},
+        {"How many saves \"Save every turn\" keeps; the oldest one is replaced.",
+         "So viele Spielstände behält \"Jeden Spielzug speichern\"; der älteste wird ersetzt."},
         [](const ComfortSettings& v) { return v.comforts.autosave_slots; },
         [](ComfortSettings& v, int slots) {
             v.comforts.autosave_slots = std::clamp(slots, kAutosaveSlotsMin, kAutosaveSlotsMax);

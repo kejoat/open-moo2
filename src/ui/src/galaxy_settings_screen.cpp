@@ -34,7 +34,7 @@ constexpr render::Point kTitleAt{321, 15};
 constexpr Bilingual kTitle{"Galaxy", "Galaxie"};
 constexpr Bilingual kBack{"Back", "Zurück"};
 constexpr Bilingual kOriginal{"Original", "Original"};
-constexpr Bilingual kAccept{"Accept", "Weiter"};
+constexpr Bilingual kAccept{"Accept", "Übernehmen"};
 
 // The scroll bar's arrow, turned from up / down to left / right.
 PixelImage lying(const PixelImage& upright) {

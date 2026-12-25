@@ -147,28 +147,29 @@ struct ComfortFlag {
 };
 
 inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
-    {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
+    {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Bildschirme",
      "A key for every main screen; {help} shows the list of keys.",
-     "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
+     "Eine Taste für jeden Hauptbildschirm; {help} zeigt die Liste der Tasten."},
     {"keys_idle", &ComfortFeatures::idle_keys, "Keys for idle colonies and fleets",
      "Tasten für Kolonien und Flotten ohne Auftrag",
      "{next_colony}: the next colony that builds nothing. {next_fleet}: the next fleet without orders.",
      "{next_colony}: nächste Kolonie ohne Bauauftrag. {next_fleet}: nächste Flotte ohne Befehl."},
-    {"quick_save", &ComfortFeatures::quick_save, "Quick save and quick load", "Sofort speichern und laden",
+    {"quick_save", &ComfortFeatures::quick_save, "Quick save and quick load", "Schnellspeichern und Schnellladen",
      "{quick_save} saves the game at once, {quick_load} loads that save.",
      "{quick_save} speichert sofort, {quick_load} lädt diesen Spielstand."},
     {"save_in_battle", &ComfortFeatures::save_in_battle, "Save in a battle", "Im Kampf speichern",
-     "Esc opens the game menu and {quick_save} saves during a battle; the save goes on exactly there.",
-     "Esc öffnet im Kampf das Spielmenü, {quick_save} speichert; der Spielstand geht genau dort weiter."},
+     "Esc opens the game menu and {quick_save} saves during a battle. After loading, the battle goes on exactly there.",
+     "Esc öffnet im Kampf das Spielmenü, {quick_save} speichert. Nach dem Laden geht der Kampf genau dort weiter."},
     {"wheel_lists", &ComfortFeatures::wheel_lists, "Mouse wheel scrolls lists", "Mausrad blättert in Listen",
      "The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.",
-     "Das Mausrad blättert in den Listen der Originalschirme. Die Fenster, die OpenMOO2 hinzufügt, blättern immer."},
+     "Das Mausrad blättert in den Listen der Bildschirme des Originals. Die Fenster, die OpenMOO2 hinzufügt, blättern "
+     "immer."},
     {"keys_fleets", &ComfortFeatures::fleet_keys, "Keys for the ships of a fleet", "Tasten für Schiffe einer Flotte",
      "Fleet panel and fleets screen: {fleet_all} all, {fleet_none} none, {fleet_armed} able to fight, {fleet_class} "
      "one "
      "class, {fleet_again} to the last destination.",
-     "Flottenfenster und Flottenschirm: {fleet_all} alle, {fleet_none} keine, {fleet_armed} kampffähige, {fleet_class} "
-     "eine Klasse, {fleet_again} zum letzten Ziel."},
+     "Flottenfenster und Flottenbildschirm: {fleet_all} alle, {fleet_none} keine, {fleet_armed} kampffähige, "
+     "{fleet_class} eine Klasse, {fleet_again} zum letzten Ziel."},
     {"build_lists", &ComfortFeatures::build_lists, "Build lists", "Baulisten",
      "{build_lists} on a colony, its build screen or the colonies list: your own build lists, also for new colonies.",
      "{build_lists} bei einer Kolonie, ihrer Bauliste oder der Kolonieliste: eigene Baulisten, auch für neue "
@@ -185,15 +186,15 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "Eigenes Zeichen und Text an einem Stern: {notes} im Sternfenster; {notes} auf der Karte zeigt die Liste."},
     {"scouts", &ComfortFeatures::scouts, "Ships explore by themselves", "Schiffe erkunden selbstständig",
      "Fleet panel and fleets screen: {explore} sends the marked warships from star to unexplored star.",
-     "Flottenfenster und Flottenschirm: {explore} schickt markierte Kriegsschiffe zu unerforschten Sternen."},
+     "Flottenfenster und Flottenbildschirm: {explore} schickt markierte Kriegsschiffe zu unerforschten Sternen."},
     {"design_fill", &ComfortFeatures::design_fill, "Fill free ship designs", "Freie Schiffsentwürfe füllen",
      "Ship design screen: {design_fill} puts sensible ships into the free slots; your own designs stay as they are.",
      "Schiffsentwurf: {design_fill} füllt freie Entwürfe mit sinnvollen Schiffen; deine eigenen bleiben."},
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
-     "A rough estimate of a battle from what you know: where the attack is chosen, and at the fleet panel while the "
-     "pointer is on a star with enemies.",
-     "Grobe Schätzung eines Kampfes aus deinem Wissen: bei der Angriffswahl und am Flottenfenster, solange der Zeiger "
-     "auf einem Stern mit Gegnern steht."},
+     "Roughly estimates how a battle will end, from what you know: where the attack is chosen, and at the fleet panel "
+     "while the pointer is on a star with enemies.",
+     "Schätzt grob, wie ein Kampf ausgeht, nach dem, was du weißt: bei der Wahl des Angriffs und am Flottenfenster, "
+     "wenn der Zeiger auf einem Stern mit Gegnern steht."},
     {"undo_orders", &ComfortFeatures::undo_orders, "Take back orders", "Befehle zurücknehmen",
      "{undo} on the map, a colony or the colonies list takes back the last order of the turn.",
      "{undo} auf der Karte, bei einer Kolonie oder in der Kolonieliste nimmt den letzten Befehl zurück."},
@@ -205,7 +206,7 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "beginnt keine neue Aufzeichnung, eine begonnene läuft weiter."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
-     "Fragt vor dem Ende des Spielzugs nach, wenn eine Kolonie nichts baut oder nichts erforscht wird."},
+     "Fragt vor dem Ende eines Spielzugs nach, wenn eine Kolonie nichts baut oder keine Forschung gewählt ist."},
     {"tooltips", &ComfortFeatures::tooltips, "Tooltips", "Kurzhilfen",
      "A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the "
      "message log and the menus.",
@@ -239,16 +240,17 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "Das Bild geht zu deinem Schiff, das an der Reihe ist, wenn es nicht gut zu sehen ist, und nur dann."},
     {"battle_hide_cloaked", &ComfortFeatures::battle_hide_cloaked, "Fully cloaked ships stay hidden",
      "Voll getarnte Schiffe bleiben verborgen",
-     "The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship "
-     "with the ordinary cloak is found.",
-     "Die bessere der beiden Tarnungen: Solange sie ein Schiff verbirgt, findet der Zeiger es und seinen Namen nicht. "
-     "Mit der einfachen findet er es."},
+     "While a ship with the better cloak is hidden, the pointer finds neither the ship nor its name. A ship with the "
+     "ordinary cloak is found.",
+     "Solange ein Schiff mit der besseren Tarnung verborgen ist, findet der Zeiger weder das Schiff noch seinen Namen. "
+     "Ein Schiff mit der einfachen Tarnung findet er."},
     {"leaders_map_names", &ComfortFeatures::leader_names, "Names on the leaders' map", "Namen auf der Anführerkarte",
      "Leaders screen, wide window: your colonies and their leaders by name on the star map. Also its key N.",
-     "Anführerschirm, breites Fenster: deine Kolonien und ihre Anführer mit Namen auf der Karte. Auch Taste N."},
+     "Bildschirm der Anführer, breites Fenster: deine Kolonien und ihre Anführer mit Namen auf der Karte. Auch Taste "
+     "N."},
     {"leaders_card", &ComfortFeatures::leader_card, "Leader card", "Steckbrief der Anführer",
      "Leaders screen, very wide window: one leader in full, with what every skill does. Also its key K.",
-     "Anführerschirm, sehr breites Fenster: ein Anführer mit der Wirkung aller Fähigkeiten. Auch Taste K."},
+     "Bildschirm der Anführer, sehr breites Fenster: ein Anführer mit der Wirkung aller Fähigkeiten. Auch Taste K."},
     {"leaders_gifts", &ComfortFeatures::leader_gifts, "Technology a leader brings", "Mitgebrachte Technologie",
      "Leaders on offer: \"+ Tech\" on the portrait for a technology that is new to you; rest the pointer there, or "
      "open "
@@ -271,14 +273,16 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "Spielständen "
      "welche liegen."},
     {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
-     "German game data: three peoples have more natural German names on every screen. Saved games do not change.",
-     "Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände ändern sich nicht."},
+     "With German game data: three races have more natural German names on every screen. Saved games do not change.",
+     "Mit deutschen Spieldaten: Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände "
+     "ändern sich nicht."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "{messages} opens the messages of the last turns, newest first; a click goes to the place.",
      "{messages} öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},
     {"run_turns", &ComfortFeatures::run_turns, "Run turns", "Spielzüge durchlaufen",
-     "{run_turns} ends turns one after the other until something wants you; any key or click stops it.",
-     "{run_turns} beendet Spielzüge nacheinander, bis etwas dich braucht; jede Taste oder Klick hält es an."},
+     "{run_turns} ends one turn after the other until something needs your decision; any key or click stops it.",
+     "{run_turns} beendet einen Spielzug nach dem anderen, bis etwas deine Entscheidung braucht; jede Taste und jeder "
+     "Klick hält an."},
     {"stop_arrivals", &ComfortFeatures::stop_arrivals, "Arrivals", "Ankünfte",
      "Running turns stops when one of your ships has arrived at a star.",
      "Der Durchlauf hält an, wenn eines deiner Schiffe an einem Stern angekommen ist."},
