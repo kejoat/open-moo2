@@ -65,6 +65,13 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
     rules.fix_navigator_at_once = on("fix.leaders.navigator_at_once");
 }
 
+void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept {
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
+    rules.fix_spy_truce_pair = on("fix.diplomacy.spy_truce_pair");
+    rules.fix_human_exchange_list = on("fix.diplomacy.human_exchange_list");
+}
+
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     apply_rule_fixes(rules.research, enabled);
@@ -99,9 +106,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     // The reported faults of leaders and events (#652, #811 to #830).
     apply_rule_fixes(rules.espionage, enabled);
     apply_rule_fixes(rules.leaders, enabled);
-    rules.diplomacy.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
-    rules.diplomacy.fix_spy_truce_pair = on("fix.diplomacy.spy_truce_pair");
-    rules.diplomacy.fix_human_exchange_list = on("fix.diplomacy.human_exchange_list");
+    apply_rule_fixes(rules.diplomacy, enabled);
     rules.events.fix_diplomatic_events = on("fix.events.diplomatic_events");
     rules.events.fix_pirate_loot = on("fix.events.pirate_loot");
     rules.events.fix_supernova_no_research = on("fix.events.supernova_no_research");

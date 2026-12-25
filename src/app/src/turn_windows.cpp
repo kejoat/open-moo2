@@ -395,7 +395,7 @@ Window message_window(Session& session) {
         }
     }
     const std::uint8_t wordings = question ? std::uint8_t{0} : ui::audience_wordings(*session.assets, message->message);
-    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, session.rules->diplomacy,
+    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, diplomacy_rules_of(session),
                                        session.rules->research);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
@@ -411,7 +411,7 @@ Window message_window(Session& session) {
             view->request = {.message = message->message, .wording = rng.seed()};
             if (message->message == kExchangeRequest) {
                 view->request.techs = sim::empire_request_techs(
-                    *state, session.rules->diplomacy, session.rules->research, session.viewer, message->empire);
+                    *state, diplomacy_rules_of(session), session.rules->research, session.viewer, message->empire);
             }
         } else {
             make_statement(*view, rng, message->message, wordings);
@@ -655,9 +655,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(Session&
         return Unexpected<std::string>{state.error().message};
     }
     // Through the eyes of the game's current player: with several people the defender's, in Classic as in the original.
-    auto view =
-        save::to_audience_view(game, static_cast<sim::PlayerId>(state->current_player),
-                               static_cast<std::size_t>(q.attacker), session.rules->diplomacy, session.rules->research);
+    auto view = save::to_audience_view(game, static_cast<sim::PlayerId>(state->current_player),
+                                       static_cast<std::size_t>(q.attacker), diplomacy_rules_of(session),
+                                       session.rules->research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

@@ -82,8 +82,9 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
     if (!session.rules) {
         return;
     }
-    const auto leaders = save::to_leaders_view(*session.save, session.viewer, session.rules->economy,
-                                               session.rules->leaders, session.save_name, -1, waiting_heroes(session));
+    const auto leaders =
+        save::to_leaders_view(*session.save, session.viewer, session.rules->economy, leader_rules_of(session),
+                              session.save_name, -1, waiting_heroes(session));
     if (!leaders) {
         OPENMOO2_LOG_WARN("app", "find: {}", leaders.error().message);
         return;

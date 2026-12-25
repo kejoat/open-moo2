@@ -380,7 +380,7 @@ CollectedTurn collect_turn_events(Session& session) {
     if (sim::pending_picks_again(*state, session.rules->picks_again, viewer)) {
         sink.ask(tr(session, "Race picks can be chosen again.", "Die Rassenmerkmale können neu gewählt werden."));
     }
-    if (auto offer = save::to_leader_offer_view(*session.save, viewer, session.rules->economy, session.rules->leaders,
+    if (auto offer = save::to_leader_offer_view(*session.save, viewer, session.rules->economy, leader_rules_of(session),
                                                 session.save_name);
         offer && *offer) {
         sink.add(
