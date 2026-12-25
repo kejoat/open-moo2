@@ -69,17 +69,20 @@ struct BattleTilesScene {
     TacticalTarget target{};
     int viewer = -1;
     Language language = Language::english;
-    std::size_t first_waiting = 0;  // of the list of ships: the first line shown
+    std::size_t first_waiting = 0;  // how far the list of ships is scrolled
+    std::size_t first_special = 0;  // and the one of the special systems
     std::int32_t tick = 0;
 };
 void draw_battle_tiles(Surface& surface, const BattleTilesScene& scene, const TacticalPortrait& portrait);
 // The weapon list without its texts (the original empties it for a moment, too).
 void clear_battle_weapons(Surface& surface, const BattleTilePlan& plan, const BattleOpenTabs& tabs);
 
-// The help of the tiles, by what is open in them. `down`: rows the panel stands lower than in the original.
+// The help of the tiles, by what is open in them. `down`: rows the panel stands lower than in the original;
+// `first_special`: as in BattleTilesScene.
 void add_battle_tiles_help(ScreenHelp& help, const BattleTilePlan& plan, const BattleOpenTabs& tabs,
                            const std::vector<std::int16_t>& weapon_technologies,
-                           const std::vector<std::int16_t>& special_technologies, std::int32_t down = 0);
+                           const std::vector<std::int16_t>& special_technologies, std::int32_t down = 0,
+                           std::size_t first_special = 0);
 
 // What the settings add to the explanation of the row `key` when a battle on a picture of this width has no room for
 // what it switches; nothing otherwise.

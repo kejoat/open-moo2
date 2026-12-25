@@ -314,6 +314,47 @@ TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical
     CHECK(s.current == mate);
 }
 
+// #1126: the wheel over SPECIALS, seen by the help of its lines: every device has the one of its technology.
+TEST_CASE("battle windows: a long list of special systems is scrolled", "[ui][tactical][wide]") {
+    ui::BattleOpenTabs tabs;
+    const auto plan = ui::plan_battle_tiles(1720, {}, true);
+    const BattleTilePlace* tile = plan.find(true, BattleContent::specials);
+    REQUIRE(tile != nullptr);
+    REQUIRE(tile->tabs.front() == BattleContent::specials);
+    std::vector<std::int16_t> technologies;
+    for (std::int16_t k = 0; k < 18; ++k) {
+        technologies.push_back(static_cast<std::int16_t>(700 + k));
+    }
+    const auto record = [&](std::size_t first, int row) {
+        ui::ScreenHelp help;
+        ui::add_battle_tiles_help(help, plan, tabs, {}, technologies, 0, first);
+        return help.record_at({tile->from + 20, ui::kTacticalRowY + ui::kTacticalRowH * row + 2});
+    };
+    const auto of_list = record(0, 7);  // "+11 more": the help of the list
+    CHECK(record(0, 0) == 700U);
+    CHECK(record(0, 6) == 706U);
+    CHECK(record(4, 0) == of_list);  // "+5 above"
+    CHECK(record(4, 1) == 705U);
+    CHECK(record(4, 7) == of_list);
+    CHECK(record(99, 7) == 717U);  // the end
+
+    // In the battle: the wheel over the tile, and the next ship's list begins at the top.
+    Played p(1720);
+    auto& S = p.state->combat.ships;
+    for (int k = 0; k < 5; ++k) {
+        S.w8(p.state->current, sf::specials + k, k < 4 ? 0x0F : 0);
+    }
+    const ui::ScreenHelp before = p.screen->help();
+    p.send(ui::InputEvent::Type::mouse_wheel, {tile->from + 20, 400}, -3);
+    ui::Surface surface;
+    surface.set_width(1720);
+    p.screen->draw(surface);
+    const auto areas = [](const ui::ScreenHelp& help) { return help.areas.size(); };
+    CHECK(areas(p.screen->help()) + 1 == areas(before));  // one line more tells how many are not seen
+    p.send(ui::InputEvent::Type::mouse_wheel, {tile->from + 20, 400}, 50);
+    CHECK(areas(p.screen->help()) == areas(before));
+}
+
 TEST_CASE("battle windows: clicks on the tabs, the weapons and the picture of the own ship", "[ui][tactical][wide]") {
     Played p(1280);
     const auto plan = ui::battle_tiles_for(1280, p.on);
