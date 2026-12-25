@@ -12,6 +12,8 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../made_up_hall.hpp"
@@ -57,6 +59,41 @@ struct Folders {
     }
 };
 
+// The check sum of a chunk (its name and data).
+std::uint32_t crc(std::span<const std::uint8_t> data) {
+    std::uint32_t c = 0xFFFFFFFFU;
+    for (const std::uint8_t b : data) {
+        c ^= b;
+        for (int k = 0; k < 8; ++k) {
+            c = (c & 1U) != 0 ? 0xEDB88320U ^ (c >> 1) : c >> 1;
+        }
+    }
+    return c ^ 0xFFFFFFFFU;
+}
+
+// A PNG of `size` with this compressed picture data.
+std::vector<std::uint8_t> png_with(render::Size size, const std::vector<std::uint8_t>& compressed) {
+    std::vector<std::uint8_t> out = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    const auto number = [&out](std::uint32_t v) {
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            out.push_back(static_cast<std::uint8_t>(v >> shift));
+        }
+    };
+    const auto chunk = [&](std::string_view name, const std::vector<std::uint8_t>& data) {
+        number(static_cast<std::uint32_t>(data.size()));
+        const std::size_t start = out.size();
+        out.insert(out.end(), name.begin(), name.end());
+        out.insert(out.end(), data.begin(), data.end());
+        number(crc(std::span(out).subspan(start)));
+    };
+    const auto w = static_cast<std::uint8_t>(size.w);
+    const auto h = static_cast<std::uint8_t>(size.h);
+    chunk("IHDR", {0, 0, 0, w, 0, 0, 0, h, 8, 2, 0, 0, 0});
+    chunk("IDAT", compressed);
+    chunk("IEND", {});
+    return out;
+}
+
 }  // namespace
 
 TEST_CASE("own pictures: the folder lies beside the saves", "[app][own]") {
@@ -64,6 +101,36 @@ TEST_CASE("own pictures: the folder lies beside the saves", "[app][own]") {
     CHECK(app::council_pictures_folder(f.saves) == f.council.lexically_normal());
     CHECK(app::council_pictures_folder(f.saves / "") == f.council.lexically_normal());
     CHECK(app::council_pictures_folder({}).empty());  // a run by a machine has none
+}
+
+#ifdef _WIN32
+TEST_CASE("own pictures: a file whose name is no text is passed over, the picture beside it is used", "[app][own]") {
+    const Folders f;
+    write_hall(f.council, "a");
+    for (const std::wstring name : {L"\xD800x.png", L"0\xDC00.png", L"b.\xD800png"}) {
+        write(f.council / fs::path(name), std::string("made up"));
+    }
+    const auto halls = app::find_own_halls(f.council);
+    REQUIRE(halls != nullptr);
+    CHECK(halls->halls.size() == 1);
+    CHECK(halls->open(0) != nullptr);
+    // The folder itself has such a name.
+    const fs::path odd = f.root / fs::path(std::wstring(L"\xD800"));
+    fs::create_directories(odd);
+    write(odd / "a.png", std::string("made up"));
+    CHECK(app::find_own_halls(odd) == nullptr);
+}
+#endif
+
+TEST_CASE("own pictures: a JPEG is no hall, and the PNG beside it is one", "[app][own]") {
+    const Folders f;
+    write(f.council / "a.jpg", std::string("\xFF\xD8\xFF\xE0 made up"));
+    write(f.council / "b.JPEG", std::string("\xFF\xD8\xFF\xE0 made up"));
+    CHECK(app::find_own_halls(f.council) == nullptr);
+    write_hall(f.council, "a");
+    const auto halls = app::find_own_halls(f.council);
+    REQUIRE(halls != nullptr);
+    CHECK(halls->halls.size() == 1);
 }
 
 TEST_CASE("own pictures: every picture with its text file is a hall", "[app][own]") {
@@ -189,16 +256,6 @@ TEST_CASE("own pictures: never in Classic, never with the setting off", "[app][o
 TEST_CASE("own pictures: damaged picture data with right check sums never gets through as another size", "[app][own]") {
     const formats::RgbImage small = test::painted_hall({64, 40}, {});
     const std::vector<std::uint8_t> good = png(small);
-    const auto crc = [](std::span<const std::uint8_t> data) {
-        std::uint32_t c = 0xFFFFFFFFU;
-        for (const std::uint8_t b : data) {
-            c ^= b;
-            for (int k = 0; k < 8; ++k) {
-                c = (c & 1U) != 0 ? 0xEDB88320U ^ (c >> 1) : c >> 1;
-            }
-        }
-        return c ^ 0xFFFFFFFFU;
-    };
     // The picture data are one chunk behind the header: 8 bytes signature, 25 header, 8 length and name.
     const std::size_t start = 8 + 25 + 8;
     const std::size_t length =
@@ -229,4 +286,66 @@ TEST_CASE("own pictures: damaged picture data with right check sums never gets t
     const auto two = formats::decode_png(twice);
     REQUIRE_FALSE(two);
     CHECK(two.error().find("two IHDR") != std::string::npos);
+}
+
+TEST_CASE("own pictures: picture data in countless pieces is refused, as an encoder writes them it is read",
+          "[app][own]") {
+    constexpr render::Size kTiny{60, 200};
+    constexpr std::size_t kRow = 1 + (std::size_t{60} * 3);
+    // Every row a piece of its own with an empty one behind it, as some encoders do.
+    std::vector<std::uint8_t> rows = {0x78, 0x01};
+    for (int y = 0; y < kTiny.h; ++y) {
+        rows.insert(rows.end(), {0, static_cast<std::uint8_t>(kRow), 0, static_cast<std::uint8_t>(~kRow), 0xFF});
+        rows.insert(rows.end(), kRow, 0);
+        rows.insert(rows.end(), {static_cast<std::uint8_t>(y + 1 == kTiny.h ? 1 : 0), 0, 0, 0xFF, 0xFF});
+    }
+    const auto good = formats::decode_png(png_with(kTiny, rows));
+    REQUIRE(good);
+    CHECK(good->rgb.size() == std::size_t{60} * 200 * 3);
+
+    // The same bits again and again: `length` bits, the first one the lowest.
+    const auto repeated = [](std::uint32_t bits, int length, std::size_t bytes) {
+        std::vector<std::uint8_t> out = {0x78, 0x01};
+        out.resize(bytes, 0);
+        for (std::size_t i = 0; i < (bytes - 2) * 8; ++i) {
+            const auto bit = (bits >> (i % static_cast<std::size_t>(length))) & 1U;
+            out[2 + (i / 8)] = static_cast<std::uint8_t>(out[2 + (i / 8)] | (bit << (i % 8)));
+        }
+        return out;
+    };
+    // Empty pieces, and pieces of one byte.
+    for (const auto& [bits, length] : {std::pair{0b010U, 10}, std::pair{0b0000000'00001100'010U, 18}}) {
+        CAPTURE(length);
+        const auto bad = formats::decode_png(png_with(kTiny, repeated(bits, length, 500'000)));
+        REQUIRE_FALSE(bad);
+        CHECK(bad.error().find("blocks for") != std::string::npos);
+    }
+}
+
+TEST_CASE("own pictures: a picture is read once as long as its file is the same", "[app][own]") {
+    const Folders f;
+    write_hall(f.council, "a");
+    const auto first = app::find_own_halls(f.council);
+    REQUIRE(first != nullptr);
+    const auto picture = first->open(0);
+    REQUIRE(picture != nullptr);
+    const auto again = app::find_own_halls(f.council);  // the next meeting
+    REQUIRE(again != nullptr);
+    CHECK(again->open(0) == picture);
+    // Another file of the same name.
+    write_hall(f.council, "a", {900, 450});
+    const auto changed = app::find_own_halls(f.council);
+    REQUIRE(changed != nullptr);
+    const auto other = changed->open(0);
+    REQUIRE(other != nullptr);
+    CHECK(other != picture);
+    CHECK(other->width == 900);
+    // A file that cannot be used gives nothing, each time, and one that is gone as well.
+    std::vector<std::uint8_t> cut = png(test::painted_hall(kSmall, {}));
+    cut.resize(cut.size() / 2);
+    write(f.council / "a.png", cut);
+    CHECK(changed->open(0) == nullptr);
+    CHECK(changed->open(0) == nullptr);
+    fs::remove(f.council / "a.png");
+    CHECK(changed->open(0) == nullptr);
 }

@@ -73,29 +73,88 @@ void refused(const fs::path& path, const std::string& why) {
     OPENMOO2_LOG_WARN("app", "own picture not used: {}: {}", log::path_str(path), log::untrusted(why, 300));
 }
 
-// Reads a picture; null and a line in the log when it cannot be used.
-std::shared_ptr<const formats::RgbImage> open_picture(const fs::path& path) {
+// Reads a picture.
+Expected<std::shared_ptr<const formats::RgbImage>, std::string> read_picture(const fs::path& path) {
     const auto start = std::chrono::steady_clock::now();
     const auto bytes = read_file(path, kMostPictureBytes, kMostPictureBytes);
     if (!bytes) {
-        refused(path, bytes.error());
-        return nullptr;
+        return Unexpected<std::string>{bytes.error()};
     }
     // The file may have changed since its size was looked at.
     const auto size = formats::png_size(*bytes);
     if (!size || std::int64_t{size->width} * size->height > kMostPicturePixels) {
-        refused(path, size ? "is too large now" : size.error());
-        return nullptr;
+        return Unexpected<std::string>{size ? "is too large now" : size.error()};
     }
     auto picture = formats::decode_png(*bytes);
     if (!picture) {
-        refused(path, picture.error());
-        return nullptr;
+        return Unexpected<std::string>{picture.error()};
     }
     OPENMOO2_LOG_DEBUG(
         "app", "own picture {} read in {} ms", log::path_str(path),
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
     return std::make_shared<const formats::RgbImage>(std::move(*picture));
+}
+
+// The pictures read last, the newest at the end, and also why one could not be used: neither is read again as long as
+// the file is the same.
+class KeptPictures {
+public:
+    // Null and a line in the log when the picture cannot be used.
+    std::shared_ptr<const formats::RgbImage> get(const fs::path& path) {
+        std::error_code ec;
+        const Stamp now{fs::file_size(path, ec), fs::last_write_time(path, ec)};
+        auto it = std::ranges::find(kept_, path, &Kept::path);
+        if (it != kept_.end() && (ec || !(it->stamp == now))) {
+            kept_.erase(it);
+            it = kept_.end();
+        }
+        if (it == kept_.end()) {
+            Kept fresh{path, now, nullptr, {}};
+            if (auto picture = read_picture(path); picture) {
+                fresh.picture = std::move(*picture);
+            } else {
+                fresh.why = picture.error();
+            }
+            kept_.push_back(std::move(fresh));
+        } else {
+            std::rotate(it, it + 1, kept_.end());
+        }
+        const std::shared_ptr<const formats::RgbImage> out = kept_.back().picture;
+        if (!out) {
+            refused(path, kept_.back().why);
+        }
+        if (ec) {
+            kept_.pop_back();  // nothing to know it again by
+        }
+        std::size_t bytes = 0;
+        for (const Kept& k : kept_) {
+            bytes += k.picture ? k.picture->rgb.size() : 0;
+        }
+        while (kept_.size() > 1 && (bytes > kMostKeptBytes || kept_.size() > 2 * kMostOwnPictures)) {
+            bytes -= kept_.front().picture ? kept_.front().picture->rgb.size() : 0;
+            kept_.erase(kept_.begin());
+        }
+        return out;
+    }
+
+private:
+    struct Stamp {
+        std::uintmax_t size = 0;
+        fs::file_time_type time{};
+        friend bool operator==(const Stamp&, const Stamp&) = default;
+    };
+    struct Kept {
+        fs::path path;
+        Stamp stamp;
+        std::shared_ptr<const formats::RgbImage> picture;
+        std::string why;
+    };
+    std::vector<Kept> kept_;
+};
+
+KeptPictures& kept_pictures() {
+    static KeptPictures kept;
+    return kept;
 }
 
 }  // namespace
@@ -112,16 +171,31 @@ fs::path council_pictures_folder(const fs::path& save_dir) {
     return saves.parent_path() / "pictures" / "council";
 }
 
-std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
+// find_own_halls without the net below it.
+static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder) {
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(folder, ec)) {
         OPENMOO2_LOG_DEBUG("app", "no own pictures of the council: {}", log::path_str(folder));
         return nullptr;
     }
     std::vector<fs::path> found;
-    for (auto it = fs::directory_iterator(folder, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
-        if (content::to_upper_ascii(content::to_utf8(it->path().extension())) == ".PNG") {
+    std::vector<fs::path> jpegs;
+    std::size_t odd = 0;
+    std::size_t entries = 0;
+    for (auto it = fs::directory_iterator(folder, ec);
+         !ec && it != fs::directory_iterator() && ++entries <= kMostFolderEntries; it.increment(ec)) {
+        std::string kind;
+        try {
+            (void)content::to_utf8(it->path().filename());
+            kind = content::to_upper_ascii(content::to_utf8(it->path().extension()));
+        } catch (const std::exception&) {
+            ++odd;  // characters in its name that are none: such a file cannot even be named in the log
+            continue;
+        }
+        if (kind == ".PNG") {
             found.push_back(it->path());
+        } else if (kind == ".JPG" || kind == ".JPEG") {
+            jpegs.push_back(it->path());
         }
         if (found.size() > kMostOwnPictures) {
             OPENMOO2_LOG_WARN("app", "own pictures: more than {} in {}, the others are left out", kMostOwnPictures,
@@ -129,6 +203,14 @@ std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
             found.pop_back();
             break;
         }
+    }
+    if (odd > 0) {
+        OPENMOO2_LOG_WARN("app", "own pictures: {} file(s) in {} have a name with invalid characters, left out", odd,
+                          log::path_str(folder));
+    }
+    if (!jpegs.empty()) {  // the usual mistake: say what to do
+        refused(jpegs.front(), std::format("only PNG files are read; open it in a picture program and save it as PNG{}",
+                                           jpegs.size() > 1 ? std::format(" ({} such files)", jpegs.size()) : ""));
     }
     std::ranges::sort(found);
     auto out = std::make_shared<ui::OwnHalls>();
@@ -161,13 +243,22 @@ std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
             return nullptr;
         }
         try {
-            return open_picture(files[i]);
+            return kept_pictures().get(files[i]);
         } catch (const std::exception& e) {  // no memory for it
             refused(files[i], e.what());
             return nullptr;
         }
     };
     return out;
+}
+
+std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
+    try {
+        return look_for_halls(folder);
+    } catch (const std::exception& e) {  // a folder whose name cannot be written, or no memory
+        OPENMOO2_LOG_WARN("app", "own pictures not used: {}", log::untrusted(e.what(), 300));
+        return nullptr;
+    }
 }
 
 std::shared_ptr<const ui::OwnHalls> own_halls(const Session& session) {
