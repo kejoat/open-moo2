@@ -36,8 +36,10 @@ one empire that is played (`Session::viewer`):
   a fleet counts only when the viewer sees it. The log belongs to one empire; it is never filled for another one.
 - Fleets of others at a colony are "new" when they were not there after the last turn (kept in memory, not saved). A fleet
   that flies to the colony's star is told as such, and once more when it is there. **When a
-  game is loaded** (and when a hot-seat human sits down after a load) the fleets seen at his colonies at that moment count
-  as known (`note_known_fleets`), so the first turn after loading tells only fleets that came after.
+  game is loaded** the fleets seen at the colonies at that moment count as known (`note_known_fleets`), so the first turn
+  after loading tells only fleets that came after. With several humans at one computer this is done for everybody who has
+  looked at the turn or is done with it (`restore_seat_logs`, #1170). Who had not sat down yet when the game was saved is
+  told every fleet at his colonies once more, because one of them may have come in this very turn.
 - Collection runs at the end of `end_turn`, before the save is written, only while the log or a run needs it.
 
 ### Battles inside a turn
