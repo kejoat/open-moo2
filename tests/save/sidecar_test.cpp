@@ -119,6 +119,23 @@ TEST_CASE("sidecar: serialising refuses what would not read back", "[save][sidec
     CHECK(serialize_sidecar(sc).error().code == SidecarErrorCode::bad_line);
 }
 
+TEST_CASE("sidecar: at most 1024 options and overlays (#1064)", "[save][sidecar]") {
+    for (const auto names : {&Sidecar::options, &Sidecar::overlays}) {
+        Sidecar sc = modern_sidecar();
+        (sc.*names).assign(kMostRuleNames, "opt.ui.two");
+        const auto text = serialize_sidecar(sc);
+        REQUIRE(text);
+        const auto back = parse_sidecar(*text);
+        REQUIRE(back);
+        CHECK((*back.*names).size() == 1024);
+        const std::string one_more = *text + (names == &Sidecar::options ? "option" : "overlay") + " opt.ui.three\n";
+        const auto refused = parse_sidecar(one_more, "t");
+        REQUIRE_FALSE(refused);
+        CHECK(refused.error().code == SidecarErrorCode::bad_line);
+        CHECK(refused.error().message.find("more than 1024 lines") != std::string::npos);
+    }
+}
+
 TEST_CASE("sidecar: a newer format is read as far as known and keeps its unknown keys", "[save][sidecar]") {
     const std::string text =
         "openmoo2-sidecar 7\nremake 9.0.0\nmode modern\nruleset classic-1.31\nview.zoom 3\nrules-hash " + kHashA +
