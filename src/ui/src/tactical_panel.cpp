@@ -204,7 +204,10 @@ TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::Tactic
         l.text = texts.name(kDesignNameMod + 2) + " ";
     }
     l.text += texts.name((shots == 1 ? kDesignNameWeapon : kDesignNameWeaponPlural) + static_cast<std::size_t>(weapon));
-    if (kind == 1 || kind == 3 || kind == 4 || weapon == sim::kWeaponMissileKiller) {
+    if (const sim::HangarLoad bays = sim::hangar_load(state.combat, cur, slot);
+        kind == 4 && ammo > 0 && !bays.full()) {  // fix.combat.fighters_reload: the fighters that came home
+        l.text += std::format(" {}/{}", bays.aboard, bays.room);
+    } else if (kind == 1 || kind == 3 || kind == 4 || weapon == sim::kWeaponMissileKiller) {
         l.text += std::format(" x{}", ammo);
     } else if (kind == 2 && ammo > 0) {
         l.text += std::format(" {}{}", ammo, texts.message(tm::turns));

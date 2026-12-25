@@ -129,6 +129,9 @@ struct CombatState {
     int count;               // combat ship count (s16 global)
     // fix.combat.fast_ships_without_drive (Combat::drifts, Combat::is_base): no word of the original, in no file.
     bool fast_without_drive = false;
+    // fix.combat.fighters_reload: fighters in the bays of {ship, weapon slot} that are not full (hangar_load). No word
+    // of the original either.
+    std::map<std::pair<int, int>, int> fighters_aboard{};
     // Damage percent of the best ordnance technology per side (EmpireLayout::side_slot); read it with `ordnance_of`.
     std::array<std::int32_t, kMostSideSlots> ordnance{};
     int nebula = 0;
@@ -162,6 +165,14 @@ struct CombatState {
 [[nodiscard]] bool counts_as_base(const CombatState& state, int i);
 // The row of design.hull of the orbital base at the colony of the battle (0x4a884): 6, 7 or 8, -1 without a base.
 [[nodiscard]] int base_row(const CombatState& state);
+
+// The fighters in the bays of a weapon slot and how many they hold: all, or those that came home.
+struct HangarLoad {
+    int aboard = 0;
+    int room = 0;
+    [[nodiscard]] bool full() const noexcept { return aboard >= room; }
+};
+[[nodiscard]] HangarLoad hangar_load(const CombatState& state, int i, int slot);
 
 // Result of one beam weapon firing.
 struct BeamResult {
@@ -501,7 +512,7 @@ public:
     void thin_out_stack(int m);                             // the target's field takes units of the stack
     void fighters_home(int m);                              // a fighter stack is back at its launcher
     void stack_boards(int m, int t, int x, int y);          // boarding fighters reach ship t
-    [[nodiscard]] int fighters_aboard(int i, int slot) const;
+    [[nodiscard]] int fighters_aboard(int i, int slot) const { return hangar_load(s_, i, slot).aboard; }
     void bays_full(int i, int slot);
     [[nodiscard]] int stack_side(int m) const;  // the side whose weapons, officers and enemies a stack has
 
@@ -527,8 +538,6 @@ private:
     // By ship record: the devices that were broken before the battle. The set-up gives points only to those that work
     // (fix.combat.repaired_parts_work).
     std::vector<std::array<std::uint8_t, 5>> broken_before_{};
-    // Fighters in the bays of {ship, weapon slot} when they are fewer than the bays hold (fix.combat.fighters_reload).
-    std::map<std::pair<int, int>, int> fighters_aboard_{};
     CombatState& s_;
     const CombatRules& r_;
     mutable std::uint32_t faults_ = 0;
