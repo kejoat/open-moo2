@@ -92,6 +92,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     apply_rule_fixes(rules.espionage, enabled);
     apply_rule_fixes(rules.leaders, enabled);
     rules.diplomacy.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
+    rules.events.fix_diplomatic_events = on("fix.events.diplomatic_events");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

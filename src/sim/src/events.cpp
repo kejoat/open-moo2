@@ -211,9 +211,10 @@ int Events::pick_contact(int player) {
         if (w_.players.u8(p, pElim) == 0) {
             // The original reads the first contact byte as if it were a mask; with more empires than it knows that has
             // no meaning, so the entry of the empire counts.
-            const bool met = layout_of(w_.players).slots == kLayout8.slots            // not an empire's
-                                 ? ((w_.players.u8(player, pContact) >> p) & 1) != 0  // not an empire's entry
-                                 : w_.players.u8_of(player, pContact, p) != 0;
+            const bool met =
+                layout_of(w_.players).slots == kLayout8.slots && !r_.fix_diplomatic_events  // not an empire's
+                    ? ((w_.players.u8(player, pContact) >> p) & 1) != 0                     // not an empire's entry
+                    : w_.players.u8_of(player, pContact, p) != 0;
             if (met && p != player) {
                 ++cnt;
                 if (rnd(cnt) == 1) {
@@ -1056,6 +1057,9 @@ void Events::effect_of(int k) {
         done();
     } else if (k == 4 || k == 5) {
         push(EventEffectKind::relation, {k == 4 ? -100 : 100, subject, target, 0});
+        if (r_.fix_diplomatic_events) {  // a human's own feelings are never counted, so both sides are asked
+            push(EventEffectKind::relation, {k == 4 ? -100 : 100, target, subject, 0});
+        }
         done();
     } else if (k == 6) {
         pl.w32(subject, pTreasury, static_cast<std::int64_t>(treasury(subject)) + target);

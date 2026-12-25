@@ -10363,6 +10363,63 @@
 			]
 		},
 		{
+			"id": "fix.events.diplomatic_events",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Diplomatic events change relations",
+				"de": "Diplomatische Ereignisse ändern Beziehungen"
+			},
+			"sees": {
+				"en": "The news tell of an insult or a marriage between you and another empire, and nothing follows.",
+				"de": "Die Nachrichten melden eine Beleidigung oder eine Hochzeit zwischen dir und einem anderen Reich, und nichts folgt daraus."
+			},
+			"when": {
+				"en": "With each of the two events.",
+				"de": "Bei jedem der beiden Ereignisse."
+			},
+			"right": {
+				"en": "The relation falls or rises: the news say so.",
+				"de": "Die Beziehung sinkt oder steigt: So steht es in den Nachrichten."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Picks among all empires the other one knows, and tells both sides, so the computer player's mood changes.",
+				"de": "Wählt unter allen Reichen, die das andere kennt, und sagt es beiden Seiten, so ändert sich die Stimmung des Computergegners."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "142"
+			},
+			"issue": 819,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 819,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
