@@ -401,8 +401,10 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
         std::int64_t money;
         std::vector<int> queue;
     };
-    const auto finish = [](const EconomyRules& rules, int spies) {
+    const auto finish = [](const EconomyRules& rules, int spies, bool trader = false) {
         EconomyState s = make_state(economy_cases::all().front());
+        constexpr int kTradingTrait = 0x8B7;
+        s.players.w8(s.colonies.i8(0, 0), kTradingTrait, trader ? 1 : 0);
         Economy econ(s, rules);
         econ.use_building_routines(true);
         econ.use_spy_routine(true);
@@ -430,6 +432,10 @@ TEST_CASE("faults: a spy without room pays like trade goods and loses nothing el
     const Result repaired = finish(fixed->economy, 63);
     CHECK(repaired.money == 50);
     CHECK(repaired.queue == std::vector<int>{22, 7});
+    // A race that gets 1 BC for every point of trade goods gets as much here (#1149).
+    CHECK(finish(none->economy, 63, true).money == 101);
+    CHECK(finish(fixed->economy, 63, true).money == 100);
+    CHECK(finish(fixed->economy, 63, true).queue == repaired.queue);
     // With room nothing changes: the spy is there and his first upkeep comes back.
     CHECK(finish(none->economy, 10).queue == finish(fixed->economy, 10).queue);
     CHECK(finish(none->economy, 10).money == finish(fixed->economy, 10).money);

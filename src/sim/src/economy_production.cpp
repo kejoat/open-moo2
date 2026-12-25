@@ -969,8 +969,9 @@ void Economy::apply_production(int c, bool spy_added) {
                 const bool room = spy_added || (spy_routine_ && add_spy(own));
                 if (!room) {
                     // 1.31 pays 100 BC for 100 production and loses the item that moves up; trade goods pay one BC for
-                    // two.
-                    treasury_add(own, r_.fix_spy_without_room ? cost / 2 : 100);
+                    // two, or for one to a race with the trading trait (money_breakdown).
+                    const int as_goods = pl.u8(own, pTradePick) != 0 ? cost : cost / 2;
+                    treasury_add(own, r_.fix_spy_without_room ? as_goods : 100);
                     s_.effects.push_back({EffectKind::delete_from_queue, c, -7});
                     if (building_routines_) {  // no room: every spy leaves the queue, and the item that moves up is
                                                // lost
