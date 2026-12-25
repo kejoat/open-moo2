@@ -347,8 +347,10 @@ void with_espionage(Ctx& c, Fn fn) {
             with_fleets(c, [colony, building](AiFleets&, ColonyLoss& loss) { loss.remove_building(colony, building); });
         });
     };
+    st.blackout = [&ts, &st](int leader) { return leader_at_blackout(st.leaders, ts.events, leader); };
     Espionage e(st, c.r.espionage, c.r.diplomacy, c.r.research, c.r.economy);
     fn(e);
+    st.blackout = nullptr;
     st.gain_tech = nullptr;
     st.destroy_building = nullptr;
     if (e.failed()) {
