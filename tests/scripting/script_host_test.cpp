@@ -263,6 +263,37 @@ TEST_CASE("script host: no order reaches the next map", "[scripting][security]")
     CHECK(host.start(GameMode::remake, "y", engine).empty());  // after notify()
 }
 
+TEST_CASE("script host: a turn that is dropped while an order is carried out leaves the host free", "[scripting]") {
+    // How the program leaves a turn that the player drops: by an exception of its own that is no std::exception.
+    struct TurnLeft {};
+    class LeavingCampaign final : public CampaignAccess {
+    public:
+        Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            return Value{std::int64_t{0}};
+        }
+        std::string refusal(const Command&) const override { return {}; }
+        std::string apply(const Command&) override { throw TurnLeft{}; }
+    };
+    FakeEngine engine;
+    engine.work = [](ApiSession& session, const Limits&) {
+        count_one(session);
+        return EngineResult{};
+    };
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    LeavingCampaign leaving;
+    CHECK_THROWS_AS(host.notify(kTurnEnd, leaving), TurnLeft);
+    CHECK_FALSE(host.state().stop);  // not a fault of the script
+
+    // The game goes back to the moment before the turn; then the same turn runs as if nothing had been.
+    host.restore({.turn = 2});
+    CHECK(host.state() == ScriptState{.turn = 2});
+    FakeCampaign campaign;
+    host.notify(kTurnEnd, campaign);
+    CHECK(campaign.counters["n"] == 1);
+    CHECK(host.start(GameMode::remake, "y", engine).empty());
+}
+
 TEST_CASE("script host: what is not a text of a script is refused before anything runs", "[scripting][security]") {
     FakeEngine engine;
     const auto why = [&engine](std::string text) {
