@@ -287,6 +287,9 @@ public:
     };
     void hold_counters(const HeldCounters& held) noexcept;
     [[nodiscard]] const GalaxyMapArt* art() const noexcept { return art_.get(); }
+    // Whether a fleet of `view` has an icon that was not loaded with the map, and pictures loaded for such a view.
+    [[nodiscard]] bool lacks_icons(const sim::GalaxyView& view) const noexcept;
+    void set_art(std::shared_ptr<const GalaxyMapArt> art);
     // What a box over the map does with a click or key that is not its own (docs/re/galaxy-map.md "With a box open").
     [[nodiscard]] BoxPass pass_for(const InputEvent& event);
     // The click on TURN or the original's key for it.

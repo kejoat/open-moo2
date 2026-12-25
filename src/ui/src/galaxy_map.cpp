@@ -1264,6 +1264,19 @@ GalaxyMapScreen::GalaxyMapScreen(sim::GalaxyView view, MapViewport viewport, std
     };
 }
 
+// An order can bring a technology with a longer scanner range: fleets of another colour come into sight.
+bool GalaxyMapScreen::lacks_icons(const sim::GalaxyView& view) const noexcept {
+    return art_ && std::ranges::any_of(view.fleets, [this](const sim::FleetSight& f) {
+               return f.picture < kFleetPictures && !art_->fleet_icons[f.picture][0];
+           });
+}
+
+void GalaxyMapScreen::set_art(std::shared_ptr<const GalaxyMapArt> art) {
+    art_ = std::move(art);
+    painter_ = {};
+    star_most_old_ = true;
+}
+
 // The fleet icon under a point, the topmost one.
 std::optional<std::size_t> GalaxyMapScreen::icon_at(render::Point at) const {
     // On a zoomed map there are icons beyond its window, under the panel and the buttons.
