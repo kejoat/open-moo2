@@ -271,6 +271,7 @@
               { "on": "fleet-panel", "mark": "ships", "group": "strike", "text": "note.strike" },
               { "on": "fleet-panel", "mark": "star", "place": "target", "text": "note.target" }
             ],
+            "look_at": "target",
             "until": { "is": "sent", "group": "strike", "place": "target" }
           },
           {
