@@ -433,6 +433,13 @@ TEST_CASE("saves: Classic writes the automatic save of a new game as the origina
 
 namespace {
 
+// Makes the running game another one: its first star stands elsewhere.
+void become_another_game(app::Session& session) {
+    auto other = std::make_shared<save::SaveFile>(*session.save);
+    other->stars[0].x = static_cast<std::uint16_t>(other->stars[0].x + 1);
+    session.save = other;
+}
+
 // Slot 10 of `root` and its backup, each a save with its sidecar.
 std::array<std::string, 2> slot_ten(const fs::path& root) {
     return {bytes_of(root / "SAVE10.GAM"), bytes_of(root / "SAVE10.GAM.openmoo2")};
@@ -508,6 +515,39 @@ TEST_CASE("saves: a new game does not take the place of a game that cannot be ke
         std::ofstream(g.root / "SAVE10.GAM.openmoo2.backup", std::ios::binary) << "of an older game";
         REQUIRE(app::write_new_game_save(g.session, 41).empty());
         CHECK(backup_of_ten(g.root) == played);
+    }
+}
+
+TEST_CASE("saves: no save goes over another game that has no backup (#1113)", "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    const bool classic = mode == save::SidecarMode::classic;
+    Game g = running_game(classic ? "openmoo2-slots-nobackup-c" : "openmoo2-slots-nobackup", mode);
+    const std::string suffix = classic ? ".GAM" : ".omsave";
+    const fs::path quick = app::quick_save_path(g.options, g.session);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    REQUIRE(app::save_to_slot(g.session, 4, "old").empty());
+    REQUIRE(app::write_quick_save(g.session, quick).empty());
+    become_another_game(g.session);
+    for (const std::string& name : {"SAVE10" + suffix, "SAVE4" + suffix, quick.filename().string()}) {
+        INFO(name);
+        const std::string before = bytes_of(g.root / name);
+        const auto save_there = [&] {
+            return name.starts_with("SAVE10")  ? app::write_auto_save(g.session)
+                   : name.starts_with("SAVE4") ? app::save_to_slot(g.session, 4, "new")
+                                               : app::write_quick_save(g.session, quick);
+        };
+        fs::create_directories(g.root / (name + ".backup.tmp") / "x");
+        CHECK_FALSE(save_there().empty());
+        CHECK(bytes_of(g.root / name) == before);
+        if (name.starts_with("SAVE10")) {  // the window is closed: the second place, and no question
+            CHECK(app::close_program(g.options, g.session, true) == nullptr);
+            CHECK(app::read_save_slot(g.root / ("CLOSED" + suffix), 1).state == app::SlotState::ready);
+            CHECK(bytes_of(g.root / name) == before);
+        }
+        fs::remove_all(g.root / (name + ".backup.tmp"));
+        CHECK(save_there().empty());
+        CHECK(bytes_of(g.root / (name + ".backup")) == before);
+        CHECK(bytes_of(g.root / name) != before);
     }
 }
 
@@ -898,13 +938,6 @@ std::map<std::string, std::string> backups_in(const fs::path& dir) {
         }
     }
     return out;
-}
-
-// Makes the running game another one: its first star stands elsewhere.
-void become_another_game(app::Session& session) {
-    auto other = std::make_shared<save::SaveFile>(*session.save);
-    other->stars[0].x = static_cast<std::uint16_t>(other->stars[0].x + 1);
-    session.save = other;
 }
 
 }  // namespace
@@ -1342,7 +1375,7 @@ TEST_CASE("saves: a file replaced between the check and the write is lost (#580)
     Game g = running_game("openmoo2-race", save::SidecarMode::modern);
     REQUIRE(app::write_auto_save(g.session).empty());
     const fs::path slot = g.root / "SAVE10.omsave";
-    app::keep_other_game(g.session, slot);
+    CHECK(app::keep_other_game(g.session, slot));
     overwrite(slot, std::string(1000, 'x'));  // not the program's: any other file
     REQUIRE(app::write_game_save(g.session, *g.session.save, slot).empty());
     // write_game_save looks at a file that is no save at all once more (#574): that one is still kept.
@@ -1351,7 +1384,7 @@ TEST_CASE("saves: a file replaced between the check and the write is lost (#580)
     become_another_game(b.session);
     REQUIRE(app::write_auto_save(b.session).empty());
     fs::remove(g.root / "SAVE10.omsave.backup");
-    app::keep_other_game(g.session, slot);
+    CHECK(app::keep_other_game(g.session, slot));
     overwrite(slot, bytes_of(b.root / "SAVE10.omsave"));
     REQUIRE(app::write_game_save(g.session, *g.session.save, slot).empty());
     CHECK(backups_in(g.root).empty());
