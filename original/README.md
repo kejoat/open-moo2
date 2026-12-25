@@ -828,11 +828,38 @@ For a player:
   dragged by any free place, kept inside 22..526 x 22..420; with the right button the star box goes down until only its title shows (0x91349).
 - **Information screen** (#922): a click on a message about a colony in the turn summary ends on the map, because 0x107085 writes over the wish of 0xEF6F0 (a fault of the
   original). The history graph shows the last 350 turns.
-- **Music** (#922): track numbers come from the program's clock, never from the game's generator. An audience plays race + 1 for friendly words and 13 + rnd(3) for hostile ones
-  (byte 0 of the message). [`game-audio.md`](../docs/re/game-audio.md)
+- **Music** (#922, corrected with #1004): the numbers of the background tracks come from the program's clock. An audience plays race + 1 for friendly words and 13 + rnd(3) for hostile ones; that one
+  number is drawn from the **game's** generator when the scene opens. The mark is byte 4 of the message's entry in the archive (1 = friendly, 47 of 180). While another human answers the track goes on
+  (*verified* 2026-12-24, one talk). [`game-audio.md`](../docs/re/game-audio.md)
 - **Race relations with a button lit** (#921): one field per empire over the whole row (x 0..319).
 
 For a player: a ruler without a name gets the proposed one. On the fleets screen F5 (not F4, as the help says) sends all relocations to one star.
+
+### Fields, pointer and lists of the screens (#950 to #1036, #1091, 2026-12-24 and 2026-12-25, 1.31 EN, *verified* unless marked)
+- **Fields of the stars on small maps:** leaders and fleets screen 12 x 13 pixels (place - 6 .. + 5, - 6 .. + 6), planets list and the map picker of an audience 6 x 6 (- 2 .. + 3), colonies list none. The place is
+  computed with the divisors + 1, so it can lie a pixel beside the marker. On the leaders and fleets screen the icons of the fleets come before the stars in the field table.
+- **Leaders screen:** the pointer on a fleet's icon writes the fleet into the line under the map (0x957E3), on both pages; a click there does nothing on the colony page.
+- **Pointer:** the picture stands at the even column to the left of an odd position; the position in memory stays odd and counts for the click (#1018). The word at +2 of a pointer field is the
+  point of the picture that counts: 0 in all 24 fixed tables (*file*), 12 in the table a battle builds (0x46F42) for every picture but number 1 (#1091).
+- **Audience:** the lines of every page are fields of x 10..255, 22 rows high and 21 apart, whatever the length of the text; the upper line has the shared row (#971).
+- **Planets list** (#1000 to #1003): with a colony ship and an outpost ship free the lit button for outpost ships has no field until a question of the list was closed (0x99E07 marks the wrong kind), and the route
+  line is that of the kind that is not chosen (0x9BC46). An order of an earlier visit can be taken back only after such a question, also one answered with NO (0x9AF72). The ships stand in the order of the
+  first ship of each stack; inside a stack warships, colony ships, transports, outpost ships (0x5DDE0).
+- **Build screen:** with Tactical Combat on, R is REFIT and D is DESIGN (#1036).
+- **Name boxes** (#955): Backspace as the first key empties the field, blanks at both ends go, a click on the field accepts, Escape in the ruler's box goes back to the races. *Hypothesis* (the help says
+  so): CTRL + Backspace empties the field at any time.
+- **Skills of leaders** (#1012): the formats of the skill rows 4 and 5 (table at 0x17521D) end with a lone percent sign, which is printed as nothing, on every screen.
+- **Fleet panel:** the seven owners that are no empire have colours of their own, SHIPS.LBX 413 to 419 (#997). It stays whole when it is dragged with the right button; only the star box goes down (#986).
+- **Several people:** the last custom race can be taken by a second person too, with the same picture; both keep their own picks (#1046). The cost of a finished refit is worked out with the
+  technologies of the person at the computer, not of the owner (0x6B577; *oracle*, #999).
+- **Council's figures** (*static*, measured on the pictures of all 13 races): the candidates and the figures of the ceremony are opaque pictures with a part of the chamber mixed in, so they fit only before
+  that chamber ([`council-screens.md`](../docs/re/council-screens.md) section 1).
+
+For a player:
+
+- Colony ship and outpost ship both free: the button for outpost ships does nothing at first. Click on a planet, answer NO, and it works. The same helps to take back an order of an earlier visit.
+- Build screen: R refits, D opens a design. Leaders screen: point at a fleet on the small map to read which ships it has.
+- Star box in the way: drag it down with the right button until only its title shows.
 
 ### Reported faults of screens, crashes and freezes (#652 to #655, 2026-12-24, 1.31, *verified* unless marked; all rows: [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.7 to 2.9)
 - **Right button:** word 0x17C4B0: 0 = it means "cancel", 1 = it goes to the field under it. 0x113E92 sets 1 (map, race screen, hall of fame, modem set-up and research choice
@@ -888,6 +915,19 @@ audience routine. The contact bytes are recomputed from colony range two steps b
 cool towards an empire with more than 3, 6, 9 or 12 of them (smallest to largest galaxy; 0x25C7C). +0xE72 = the empire it has surrendered to; the council vote +0xE71 plays no
 part in that choice. The pirates' event (slot 14, 0x2346E) halves a trade treaty when either partner has a colony at the star, at the signing too; research treaties are not
 touched. After a refused council ruling (0x1920E2 = 3) every empire refuses an audience (DOSBox).
+**Audiences, whole** (#1038, #972, *verified (oracle)* 2026-12-25 unless marked; [`docs/re/diplomacy-actions.md`](../docs/re/diplomacy-actions.md)): all entries, 18 requests with yes and no, the statements and the talks of two people.
+- **End of a treaty:** a computer empire answers by the table 0x178DB8 (100 50 50 100 50 20 for the characters 0 to 5), and only when its fleet is weaker than the person's; every other war it fights makes it less
+  likely. After a pact, an alliance or a tribute it declares war, after a trade or research treaty it ends the pact. Table 0x179070 is the chance to ask a person for something in spite of a bond (one reader, 0x540EF).
+- **Refused demand 0x6A:** war at once; but when the empire has already picked a planet (+0x837), that becomes the plan (+0x7C7, reason +0x7C9), without a war or a word.
+- **Statements that do something when they are heard,** in the name of the person: 0x30 to 0x33 (all treaties end), 0x39 and 0x3A (war), 0x60 and 0x6B (what is queued is handed over).
+- **Ignored empires:** their messages wait in +0x657 and are thrown away at the start of the next turn (0x5090C).
+- **Two people:** no answer of a person starts a war by itself; the words after a treaty's end are 0x99, 0x9C, 0x9E or 0xAB, after a declaration of war 0xA0.
+- **Pirates, callers of 0x2346E:** only the base of a trade treaty (0x101B3C) asks it, used by the growth (0x101E77) and the signing (0x101EE3); a third user (0xDCC31) is never called (*static*, #946).
+
+For a player: ending a pact, an alliance or a tribute with an empire whose fleet is weaker than yours starts a war in 10 to 57 of 100 cases by its character, nearly twice as often when it has next to no fleet; one as strong as
+you takes it calmly. An empire that is refused a harsh demand and says nothing has picked one of your planets: the attack comes later. When an empire comes to say that it ends the treaties or declares war,
+the others count it as your deed. Ignoring an empire costs nothing. Settle everything before you refuse the council: nobody receives you afterwards. Do not sign a trade treaty while pirates are at a star of either
+partner: it starts at half.
 **System counter-offer (#190, *verified 2026-12-18*, 9 cases, whole tables byte-equal):** the empire offers one of its colonised
 stars within the other's supply range, sorted by its population there; a high answer level draws from the more populated half,
 else from the less populated half; an empire with one colonised star offers none (`docs/re/diplomacy-actions.md`). The
@@ -1106,6 +1146,8 @@ doc. Open: forced creation live (covered by the oracle only); a few callees are 
 byte (0x23B7D), so only empire 0 can be it and incidents and marriages never change a relation. Relation events (0x4E3B5) add the change as one byte before the limits: a sum
 below -128 or above 127 wraps. For a player: wandering monsters attack once and are gone at the end of the turn they arrive (one kind stays and never attacks). The danger to a
 star of yours without research there ends by itself after a turn; research there makes it real.
+**End of the hydra** (#998, *verified (oracle)* 2026-12-24): event 23 ends without a word, because the news builder (0x21371) asks for state 3 where it asks for 5 at the other four monsters; both texts are in the data of
+all languages. That routine is no pure screen routine: it also edits the slots of the monster events 19 to 23.
 
 ## Leaders (#112, [`docs/re/leaders.md`](../docs/re/leaders.md))
 
@@ -1119,6 +1161,7 @@ moment of the order only, so one navigator can send off fleet after fleet. A her
 
 **Skills, second look** (#921, *verified (oracle)* 2026-12-24): the colony skills 46 and 47 do nothing. Crew training counts every colony leader in service who is not on his way,
 also without a post or offered in this very turn. Commando: (level + 1) x 5 or x 7.5 on a ship of the landing fleet, only x 2 or x 3 as governor and in boardings.
+**Calculated battles** (Tactical Combat off, or between computer empires) give neither crews nor leaders experience (#1038, *verified (oracle)* 2026-12-25, 174 turns).
 
 *Verified 2026-12-15:* `tools/leaders.py` models the offer chance, pick and roll, experience and levels, release,
 timers, death, hiring (at most four per kind, gift techs), hire cost, the AI's hire decision, rescue of marooned
@@ -1259,6 +1302,8 @@ all of these. The original's idle warships and rare wars are its own behaviour a
 turns). **Result (2026-12-18):** 123 of 123 turns without contact and 68 of 91 with contact are equal. The original's own
 end-of-turn code, run in the emulator on the same saves, also reproduces only these 68 (the player acted between the saves),
 and all 51 turn steps equal it in every turn (`original/tools/oracle/turn_steps_ref.py`).
+**When do they build warships?** (#1038, *verified (oracle)* 2026-12-25, 13 runs of the original's own turns): neither contact nor the fleets at the start decide it. From an average start the first one
+came in turn 1 to 13, also without any contact; from a pre-warp start in turn 86, before the first contact, and the technologies of the average start alone did not bring it forward. *Open:* what holds it back.
 **Events and AI leaders (#210/#211, 2026-12-17, lockstep-verified):** at the end of turn step 11 every computer empire
 (highest first) places its idle leaders: an officer on its best ship without one (or a better ship at the same spot), a
 colony leader at the star where its skill helps the empire's colonies most; no random draws. The random-event steps
@@ -1315,6 +1360,9 @@ races' draw and the start fleets' numbers (#145), the prompt's Enter / Escape.
 page opens with the options of the last new game, also after a new start of the program (settings block, `MOX.SET`). The first event of a name's text field ends the box
 (0x91F14): after a click beside it typing does nothing, a click on it takes the name. The automatic save of a new game is written just before the last step puts the
 generator back on the galaxy seed, so a comparison with such a save must leave out the field 0x257. The galaxy does not depend on the language of 1.31.
+All 111 saves made on the first map, with one or several people, stand on the galaxy seed (#946), so the first turn of every new game starts there. Going on in memory and a load before every turn give the same
+turns in new games (234 turns, *oracle*). The word 0x1939B8 (a device that adds to the combat speed counts in the design) is 1 while the design screen is open and has no effect on a turn (36 turns with 0 and 1).
+The credits leave the window with step 521 and leave it empty for about 1.8 seconds (#950).
 **Race picks again** (#261, *verified 2026-12-19*, 1.31 EN): technology 62 opens the race pick sheet right after the turn that finishes it: ten picks to spend, the second pick block (+0x8BE, byte k at +0x8BE + k) takes the choice and is in use from the next turn (step 4, see the turn sequence); leaving the screen is not possible without choosing but accepting with picks left is (they are lost); details in [`docs/re/new-game.md`](../docs/re/new-game.md).
 
 ## Fleet movement and ship design (#132, #131)
@@ -1396,6 +1444,9 @@ records). **Battle portrait** (0x2D1ED): one shield outline per side by strength
 animation (every ship picture has one frame; the older note was wrong); the leaders screen's ship box draws damage bars at cell + (3, 52),
 55 wide; the fleet panel's scroll bar is a black track with round ends, thumb from 102 x first / (rows - 1).
 
+**A ship without a drive** (#1047, *verified* 2026-12-25, played twice, and oracle): a right click on such a ship of one's own on the map or a list ends the program, because the combat speed is scaled by the
+drive's hit points (0x4CF97). The window works in a battle. For a player: early warships of a race with fast ships can be such ships; never right click on them.
+
 **Shared record** (#653, *verified 2026-12-24*): the window reads 0x139 bytes at 0x191A12. SCAN in a battle copies a combat record there (0x33C1E); the loader for the map (0x4CB1E)
 leaves +0xB0 (captured) as it was, so the word stays after a captured ship was looked at. The window counts half of the race's defence trait against missiles, the battle all of it.
 In the scan of a planet the blocked damage protects the defences only; once they are gone the planet's own shield alone counts.
@@ -1432,8 +1483,9 @@ calculation can starve although there is food. The endless job loop (0xD61E7) as
 left by another owner leads into a loop that never ends (original-bugs.md L5). Without money ships are scrapped and buildings sold, for computer empires too.
 
 **Reported faults of colonies, production and research** (#651, 2026-12-24): all rows in [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.10. *Hypothesis* for play, no recorded game comes
-near: settlers beyond a planet's limit, a refund above 32767 BC. *Static:* the planet choice of a colony ship or base accepts a planet with any outpost (0xC8981 tests only the outpost byte), so
-a foreign outpost could be taken over while another place at the star keeps the question open; not run.
+near: settlers beyond a planet's limit, a refund above 32767 BC. *Verified* live 2026-12-24 (#897, #1062): the planet choice of a colony ship or
+base accepts a planet with any outpost (0xC8981 tests only the outpost byte), so a foreign outpost becomes the settler's colony at once, in peace and in war, without a fight. Only humans found outposts, so it matters
+in games of several people.
 
 *Verified 2026-12-14:* `tools/economy.py` models the whole colony pass (per-colony food, industry, research, BC, upkeep,
 pollution, morale, replicators, tax, food shipping, starvation, growth per race, specialty, empire sums). Routine
@@ -1584,16 +1636,21 @@ research booked is 152 (150 with current values). Open: the messages when attack
 - **Special 23** (#921): ten own turns; a shot shows the ship for that turn and the next and stops the counter meanwhile; with special 6 on board it never works. **Turn cost:**
   with specials 17 and 18 both on board the worse one (18) counts. A bombardment (0x42781) takes nothing over from the last battle that matters; fighters never hit a planet.
 - **Minefield in automatic battles** (0x3868F, flag 1; #808): each attacker is hit when `rnd(100)` <= the chance of its hull class (words at 0x178EC8), with `rnd(201) + 74` points and its shield
-  set to 0 for the hit; a destroyed one gets state 2 and leaves the count. No estimate of the computer empires reads the minefield.
+  set to 0 for the hit; a destroyed one gets state 2 and leaves the count. Chances by hull class 0 to 5: 20, 30, 40, 50, 80, 100 % (1,500 calls, #759). No estimate of the computer empires reads the minefield.
 - **Attack by a secret plan** (#808, #870, *verified (DOSBox)* 2026-12-24, EN and DE): 0x1AFA0 (called at 0xE7433) opens the leader's scene with message +0x7C9, then comes the "attacked" box, then the battle.
   The scene draws three random numbers and changes nothing; the war was declared in step 14, when the fleet was one turn away. The plan's target +0x7CA is never written (*static*): 0 at the start, -1 after the
   first plan, so each computer empire does this once per game at most, and only to empire 0.
 - **Weapons that break after loading** (#720): defensive fire does not strike a ship that comes nearer, but missiles hit it during its own flight. That is how a weapon can be broken after it was
   loaded for the turn (10 of 12 battles). The speed routine 0x4528F also clears the ship's retreat order, even when only the other side's defence range is worked out (0x37173).
   So a ship whose drive is shot below half while it leaves gets away but counts as destroyed at the end (0x4B184), also when the battle ends in that round (*verified (oracle)* 2026-12-24, #926, #987).
-- **Devices broken in an earlier battle** (#926): the set-up (0x36470) gives points only to devices that work, the damage (0x35251) counts the broken ones too. All devices behind a broken one are
-  booked one place off, and the last can never break.
+- **Devices broken in an earlier battle** (#926, #987): the set-up (0x36470) gives points only to devices that work, the damage (0x35251) counts the broken ones too. All devices behind a broken one are
+  booked one place off, and the last can never break. Played games get there: ships are repaired only at a star with a colony of their own, and in 12 of 31 pairs of second battles another device was marked.
 - **Hang with two people** (#926): boarding shuttles take a ship while its owner turns it on the spot, both by hand, ship initiative off: 0x42F7F asks for no order any more.
+  With ship initiative on the original goes on asking for orders for the taken ship (#949); what a person can do then is not known.
+- **Super-fast mode** (word 0x1918E0 = 1, key Z; #743, #745): other rules, not only no pictures: every weapon arc counts, an exploding ship does no harm, weapon 0x22 does not turn its target, weapon 0x28 does
+  nothing. The area weapons 13, 36 and 44 work, their routine asks only for word 0x1918F6 (75 battles replayed). *Open:* in one of them the original fires weapon 36 at the first stack although the
+  colony has building 23, against original-bugs.md Q15; *hypothesis:* a slip of the test set-up.
+- **Bombardment** (0x42781, #987): it runs with the effects off, so every other weapon hits at once and in every direction, but weapon 0x28 never hits (808 recorded steps replayed).
 - **Ships without a drive** (#871, #886): the end of a battle takes a combat record without a drive for an orbital base. An attacker's ship without one costs the colony its station (3 of 3 battles that were
   fought), and it can also reach the endless loop L10. Guard monsters get a drive from the loader (0x4954A), but not when an empire has taken them over. The cleared block holds 210 ship records.
 - **The question whom to attack** (0xE7CDB, #1025): at the extra star it answers side 8 at once; without a target it seats nobody; else it sets the seat, the visit bit and the owner marks before its window opens.
@@ -1682,7 +1739,8 @@ More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code
 - A ship captured while its missiles still fly can freeze the battle, when a ship of its old side that can shoot missiles down with rockets is on AUTO or belongs to the computer.
 - With beams that hold ships in a battle AUTO can crash the game: a ship that holds or is held flies out over the top of the picture. Flights you click yourself are safe (o).
 - A race that travels faster by nature can build warships before it knows a drive. They cannot move in a battle, and if one defends and survives, the game freezes at the end.
-- Repair a ship with a broken device before its next battle: hits are booked on the wrong device there (o).
+- Repair a ship with a broken device before its next battle: hits are booked on the wrong device there (o). Repairs happen only at a star with a colony of yours.
+- One torpedo (weapon 40) does nothing when you bomb a colony (o). Calculated battles teach your crews and leaders nothing (o).
 - Two people at one computer: do not turn a ship on the spot while boarding shuttles are close. If they take it then, the game hangs (o). Fly instead.
 - A computer empire can prepare an attack while your treaties still stand. It declares war one turn before its fleet arrives; then its leader says why and the battle follows. Nothing can be answered (verified).
 - Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).

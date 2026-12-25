@@ -20,7 +20,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
   (1 + random 3) starts; any other value = a second track that starts when the first ended (unused by the call sites
   seen).
 - **Background music** (separate routine): fades out, picks a random track 1-3 of the streamed archive, loops it. It is
-  not restarted when a background track (1-3) is already playing (*static*). The number comes from the program's clock, not from the game's generator (0x2484F, 0x2496C), so music never changes a game. **Verified** 2026-12-17: at the main menu
+  not restarted when a background track (1-3) is already playing (*static*). The number comes from the program's clock, not from the game's generator (0x2484F, 0x2496C), so this music never changes a game (the hostile theme of an audience is a draw of the game's generator, below). **Verified** 2026-12-17: at the main menu
   the current-track variable holds 3 (the choice is random per start; an earlier run showed 2).
 - **Combat music**: random track 4-6, looped (*static*; the number from the clock, too).
 - **Stop**: fade out and clear the track variable (used when the music is switched off).

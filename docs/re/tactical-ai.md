@@ -368,7 +368,8 @@ player trait bytes, so that the rare paths run).
   ([`combat.md`](combat.md) 8). A ship whose drive that fire shoots below half still leaves (removed 5, order byte +0x4B = 2), but the
   start of the next round (section 2, step 1) works out the speed of every record again, those that have left too, and without speed the byte
   becomes 0: the end of the battle (section 13, step 1) then takes the ship for a destroyed one. The byte: verified (oracle, played
-  rounds: 3 of 3 under fire, without fire it stays 2) 2026-12-24; the loss itself is read in the code, not played.
+  rounds: 3 of 3 under fire, without fire it stays 2) 2026-12-24. The loss: verified (oracle, whole battles with their end, 2026-12-24, #987),
+  also when the battle ends in the same round ([`original-bugs.md`](original-bugs.md) M77).
 - **Stack flight** (`tactical_move_stacks` 0x44ea4): without a stack in flight only the turn counters +0x17 change (a live
   non-fighter stack aimed at a ship counts up when its target belongs to the side, or, in the defender's turn, when it was
   fired by its own target ship of another side; a counter of 0xff of any other stack becomes 0). Stacks in flight:
