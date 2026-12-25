@@ -899,6 +899,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     const std::filesystem::path load_path = content::from_utf8(options.load);
     // What was read is remembered (#580): the file may change later.
     std::optional<save::SaveContent> loaded_content;
+    // The technical reason is for the log (#1057).
+    const auto damaged = [&](const save::SaveError& error) {
+        OPENMOO2_LOG_WARN("app", "{}", error.message);
+        return Unexpected<std::string>{damaged_save_text(session, load_path)};
+    };
     auto save_read = save::load_save_patiently(load_path, &loaded_content);
     if (!save_read) {
         if (save_read.error().code == save::SaveErrorCode::newer_program) {
@@ -909,7 +914,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
             return Unexpected<std::string>{held_save_text(session, load_path)};
         }
-        return Unexpected<std::string>{save_read.error().message};
+        return damaged(save_read.error());
     }
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
     if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
@@ -1031,11 +1036,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
-        return Unexpected<std::string>{state.error().message};
+        return damaged(state.error());
     }
     auto block = save::read_galaxy_block(*save, options.load);
     if (!block) {
-        return Unexpected<std::string>{block.error().message};
+        return damaged(block.error());
     }
     // The data folder: --data, else the imported one.
     std::filesystem::path dir;
