@@ -19,7 +19,7 @@ Das Menü öffnest du mit **G** oder Escape auf der Karte oder mit dem Knopf gan
 | Deine eigenen | wenn du im Menü speicherst | Plätze 1 bis 9 |
 | Automatisch wie im Original | vor dem Ende jedes 4. Zuges (abschaltbar), beim Beenden über das Menü und in Classic auch, sobald ein neues Spiel beginnt | Platz 10 |
 | Zuletzt benutzter Platz (Classic) | Alt + F10 auf der Karte, nach einer Rückfrage; Alt + F9 lädt ihn | jener Platz |
-| Schnellspeichern (Remake) | F5; F9 lädt ihn nach einer Rückfrage | `QUICKSAVE` |
+| Sofort speichern (Remake) | F5 in [fast jedem Fenster](#im-kampf); F9 lädt ihn nach einer Rückfrage | `QUICKSAVE` |
 | Jeden Spielzug speichern (Remake, am Anfang aus) | vor dem Ende jedes Zuges | `AUTOSAVE`, `AUTOSAVE2`, ... |
 
 "Jeden Spielzug speichern" schaltest du mit F10 auf der Seite "Spiel" unter "Speichern" ein. Dort wählst du auch, wie viele
@@ -39,6 +39,14 @@ bricht ab.
 Im Remake kannst du mitten in einem Kampf aufhören. **Escape** öffnet das Menü, **F5** speichert sofort. Der Spielstand geht
 genau dort weiter: dieselben Schiffe, Plätze und Befehle. In Classic geht das nicht, wie im Original.
 
+**F5 speichert auch in den anderen Fenstern eines Zuges,** etwa bei der Frage, wen du angreifst, bei einem Bericht, im Rat oder bei
+den Nachrichten. Nach dem Laden kommt dasselbe Fenster wieder; ein Rat beginnt von vorn.
+
+- Während du auswählst, was geladen wird, speichert F5 nicht. So bleibt der Spielstand, nach dem du gefragt wirst, wie er ist.
+- Ist die Einstellung "Im Kampf speichern" aus, speichert F5 weder in Kämpfen noch bei den Fragen eines Zuges noch im Rat.
+
+Eine kurze Meldung sagt es in beiden Fällen.
+
 ## Wo die Dateien liegen
 
 | System | Ordner |
@@ -54,6 +62,8 @@ genau dort weiter: dieselben Schiffe, Plätze und Befehle. In Classic geht das n
 - Wird das Fenster während einer Partie geschlossen, speichert das Spiel auf Platz 10, wie beim Beenden über das Menü.
   Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
   Fenster offen und das Spiel fragt.
+- **Schließt du das Fenster am Ende einer Partie,** beim Film, bei den Punkten oder in der Ruhmeshalle, wird nichts gespeichert. Der
+  automatische Spielstand von vor dem Ende bleibt.
 - **Was überschrieben würde, wird aufgehoben:** der Spielstand einer anderen Partie, im Remake auch ein anderer Weg deiner
   eigenen. Von jeder Partie bleibt das Ende jedes Weges, den du gespielt hast, bis zu fünf; sind es mehr, geht der kürzeste.
   Das gilt für bis zu zehn Partien; kommt noch eine dazu, wird die am längsten nicht gespielte zu einer Sicherungsdatei. Die
