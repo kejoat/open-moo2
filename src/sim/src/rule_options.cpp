@@ -704,10 +704,10 @@ constexpr std::array<RuleOptionDef, 143> kRegistry{{
      true},
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
-     "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "
-     "stays. The remake passes the chosen picture on directly: no effect beyond the menu.",
-     "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Das gewählte Bild "
-     "bleibt. Der Nachbau reicht das gewählte Bild direkt weiter: keine Wirkung über das Menü hinaus."},
+     "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the button keeps "
+     "its picture. The Remake has no Escape there: no effect.",
+     "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Der Knopf "
+     "behält sein Bild. Das Remake hat dort kein Escape: keine Wirkung."},
     {"fix.ui.race_traits_all", F, true, true, "All traits of a race in the statistics",
      "Alle Eigenschaften eines Volkes in der Statistik",
      "1.31: the race statistics show a government and ten traits at most, further ones are cut off. Fix: a race "
@@ -729,8 +729,8 @@ constexpr std::array<RuleOptionDef, 143> kRegistry{{
      true},
     {"fix.ui.relocate_unexplored", F, true, true, "All relocations to an unexplored star",
      "Alle Verlegungen zu einem unerforschten Stern",
-     "1.31: F5 on the fleet screen and F4 on the map take an unexplored star as the goal of all new ships and tell"
-     " its name, F5 a black hole, too; the normal way refuses them. Fix: refused there, too. Takes away one order.",
+     "1.31: F5 on the fleet screen and F4 on the map take an unexplored star as the goal of all new ships and tell "
+     "its name, F5 a black hole, too; the normal way refuses them. Fix: refused there, too. Takes away one order.",
      "1.31: F5 auf der Flottentafel und F4 auf der Karte nehmen einen unerforschten Stern als Ziel aller neuen "
      "Schiffe und nennen den Namen, F5 auch ein schwarzes Loch; der normale Weg lehnt sie ab. Fix: Auch dort "
      "abgelehnt. Nimmt einen Befehl weg."},

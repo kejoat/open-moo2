@@ -183,9 +183,6 @@ std::function<ui::Transition()> back_to_humans(const Options& options, Session& 
 ui::Transition choose_ruler(const Options& options, Session& session, const sim::NewGameSettings& settings,
                             const Humans& humans, std::uint8_t race, const std::optional<CustomChoice>& custom);
 
-ui::Transition choose_race(const Options& options, Session& session, const sim::NewGameSettings& settings,
-                           const Humans& humans);
-
 // Whether a repair is chosen for the game that is being started.
 bool chosen_for_new_game(const Session& session, std::string_view id) {
     return std::ranges::find(session.new_game_rule_options, id) != session.new_game_rule_options.end();
@@ -251,6 +248,17 @@ std::string stored_race(Session& session, const std::string& name, std::uint8_t 
     return natural_names(session) && own && natural_name(*own, picture) == name ? std::string{*own} : name;
 }
 
+// Escape goes back a step in Classic (0x5C510); the Remake never had it in a game of one.
+bool escape_goes_back(const Session& session) {
+    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+}
+
+// How the race selection is reached: from the options, or back with Escape. `sheet`: from a race sheet that was opened
+// with one of the pictures.
+enum class RaceWay : std::uint8_t { forward, back, sheet };
+ui::Transition choose_race(const Options& options, Session& session, const sim::NewGameSettings& settings,
+                           const Humans& humans, RaceWay way = RaceWay::forward);
+
 // The custom race: the race pictures first, then the custom race screen with the picks of the picture's race.
 ui::Transition choose_custom_picture(const Options& options, Session& session, const sim::NewGameSettings& settings,
                                      const Humans& humans) {
@@ -278,7 +286,7 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
                 OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
                 return ui::Transition::stay();
             }
-            return ui::Transition::replace(std::make_unique<ui::CustomRaceScreen>(
+            auto sheet = std::make_unique<ui::CustomRaceScreen>(
                 std::move(*art),
                 sim::CustomRace::from_picks(again ? last->picks : data->picks[picture % sim::kRaceCount]),
                 [&options, &session, settings, humans, picture](const std::array<std::int8_t, sim::kPickBytes>& picks,
@@ -286,12 +294,21 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
                     return choose_ruler(options, session, settings, humans, picture,
                                         CustomChoice{picks, stored_race(session, name, picture)});
                 },
-                again ? std::optional{offered.name} : std::nullopt));
+                again ? std::optional{offered.name} : std::nullopt);
+            if (escape_goes_back(session)) {
+                sheet->set_cancel([&options, &session, settings, humans, again] {
+                    return choose_race(options, session, settings, humans, again ? RaceWay::back : RaceWay::sheet);
+                });
+            }
+            return ui::Transition::replace(std::move(sheet));
         },
         true);
     if (humans) {
         screen->set_seat(races_taken(humans),
                          [&options, &session, humans] { return choose_next_human(options, session, humans); });
+    } else if (escape_goes_back(session)) {
+        screen->set_seat(
+            {}, [&options, &session, settings] { return choose_race(options, session, settings, {}, RaceWay::back); });
     }
     return ui::Transition::replace(std::move(screen));
 }
@@ -369,13 +386,22 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
 
 // The race selection, also for every further human at the computer.
 ui::Transition choose_race(const Options& options, Session& session, const sim::NewGameSettings& settings,
-                           const Humans& humans) {
+                           const Humans& humans, RaceWay way) {
     auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
     }
     session.right_button = true;
+    if (way == RaceWay::sheet && !chosen_for_new_game(session, "fix.ui.race_selection_custom_button")) {
+        // The original makes the custom button anew with the label of the last race (0x5CAF8).
+        auto slip = ui::load_race_select_art(*session.assets, session.rules->race, {}, sim::Halves::original);
+        if (slip) {
+            auto art = std::make_shared<ui::RaceSelectArt>(**race_art);
+            art->buttons.back() = (*slip)->last_race_button;
+            *race_art = std::move(art);
+        }
+    }
     auto race_screen = std::make_unique<ui::RaceSelectScreen>(
         std::move(*race_art), [&options, &session, settings, humans](std::uint8_t race) -> ui::Transition {
             if (race == sim::kRaceCount) {
@@ -385,6 +411,11 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
         });
     if (humans) {
         race_screen->set_seat(races_taken(humans), back_to_humans(options, session, humans));
+    } else if (escape_goes_back(session)) {
+        race_screen->set_seat({}, [] { return ui::Transition::pop().fading(true, true); });  // the options are below
+    }
+    if (way != RaceWay::forward) {
+        return ui::Transition::replace(std::move(race_screen));  // the same screen in the original: no fade
     }
     race_screen->hide_portrait_until_tick();
     return ui::Transition::replace(std::move(race_screen)).fading(true, true);
