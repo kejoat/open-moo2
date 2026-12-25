@@ -10363,6 +10363,63 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.relation_overflow",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Relations stop at their limits",
+				"de": "Beziehungen enden an ihrer Grenze"
+			},
+			"sees": {
+				"en": "You destroy a fleet of a friendly empire without a war, and it hardly minds.",
+				"de": "Du zerstörst ohne Krieg eine Flotte eines befreundeten Reiches, und es stört sich kaum daran."
+			},
+			"when": {
+				"en": "When a single battle destroys about six points of ships of an empire you get on with.",
+				"de": "Wenn ein einziger Kampf etwa sechs Punkte an Schiffen eines Reiches zerstört, mit dem du gut stehst."
+			},
+			"right": {
+				"en": "Four ships already make it hate you, so more must not help.",
+				"de": "Vier Schiffe reichen schon für Hass, also dürfen mehr nicht helfen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Looks at the limits before the new value is stored.",
+				"de": "Beachtet die Grenzen, bevor der neue Wert gespeichert wird."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "143"
+			},
+			"issue": 820,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 820,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
