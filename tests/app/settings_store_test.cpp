@@ -281,6 +281,14 @@ TEST_CASE("configuration store: a file of an older version is put in order once,
     CHECK(app::rearrange_file(file).done.size() == 1);
     CHECK_FALSE(fs::exists(root / "openmoo2-old-3.ini"));
 
+    // An option that got another name (#1083): its old line was the program's and goes, the player's own stays.
+    const fs::path renamed = root / "renamed" / "openmoo2.ini";
+    write(renamed, "[window]\n#    opt.galaxy.wide: Wide galaxy\n#    opt.galaxy.wide: my favourite\nvsync = false\n");
+    CHECK(app::rearrange_file(renamed).problems.empty());
+    CHECK(read(renamed).find("Wide galaxy") == std::string::npos);
+    CHECK(read(renamed).find("opt.galaxy.wide: Galaxy for 16:9") != std::string::npos);
+    CHECK(read(renamed).find("opt.galaxy.wide: my favourite") != std::string::npos);
+
     CHECK(app::rearrange_file({}).done.empty());
     CHECK(app::rearrange_file(root / "none.ini").problems.empty());
     CHECK_FALSE(fs::exists(root / "none.ini"));
