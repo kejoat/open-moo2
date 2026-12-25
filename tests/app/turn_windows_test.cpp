@@ -4,6 +4,7 @@
 // also when only one of them waits. Synthetic save; what each window shows: turn_windows_data_test.cpp.
 #include "../../src/app/src/turn_windows.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <functional>
@@ -173,4 +174,81 @@ TEST_CASE("app: the map counts the new ships when the player is through the wind
     CHECK(session.new_ships_unread.command_used == hull + 1);  // ... and the map leaves it out under the windows
     app::finish_turn_windows(session);
     CHECK(session.new_ships_unread.command_used == 0);
+}
+
+TEST_CASE("app: a new ship that goes on to another star stands in orbit until the last window is closed (#1082)",
+          "[app][reports]") {
+    app::Options options;
+    const auto data = test::make_galaxy_data("openmoo2-new-ships-leave");
+    const auto file = data / "SAVE1.GAM";
+    test::write_galaxy_file(file, test::loadable_galaxy_save_bytes());
+    options.load = file.string();
+    options.data_dir = data.string();
+    app::Session session;
+    auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
+    REQUIRE(rules);
+    session.rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    REQUIRE(app::open_galaxy_map(options, session));
+    constexpr int kKind = 0x11, kOwner = 0x63, kMode = 0x64, kTrip = 0x65, kNew = 0x80, kRelocation = 0x54;
+    session.viewer = 0;
+    int ship = -1, home = -1;
+    // The first turn of a new game in which a warship was completed whose star sends its new ships to star `to`.
+    const auto play = [&](int to) {
+        auto game = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
+        REQUIRE(game.has_value());
+        auto state = save::to_turn_state(*game, "new");
+        REQUIRE(state.has_value());
+        ship = -1;
+        for (int s = 0; s < state->num_ships; ++s) {
+            if (state->ships.u8(s, kOwner) != 0) {
+                continue;
+            }
+            if (state->ships.u8(s, kKind) != 0) {  // no colony ship: no star asks whether to settle
+                state->ships.w8(s, kMode, 5);
+                state->ships.w16(s, kTrip, 0xFFFF);
+            } else if (ship < 0) {
+                ship = s;
+                home = state->ships.u16(s, kTrip);
+                state->ships.w8(s, kNew, 1);
+            }
+        }
+        REQUIRE(ship >= 0);
+        if (to >= state->num_stars) {
+            return false;
+        }
+        state->stars.w16_of(home, kRelocation, 0, to);
+        REQUIRE_FALSE(save::apply_turn_state(*game, *state, "new"));
+        session.save = std::make_shared<const save::SaveFile>(std::move(*game));
+        const std::string error = app::end_turn(session);
+        INFO(error);
+        REQUIRE(error.empty());
+        return true;
+    };
+    int to = 0;
+    while (play(to) && (to == home || session.save->ships[static_cast<std::size_t>(ship)].mode != 2)) {
+        ++to;
+    }
+    const auto slot = static_cast<std::size_t>(ship);
+    REQUIRE(session.save->ships[slot].mode == 2);  // the rules have sent it
+    REQUIRE(app::turn_windows_wait(session));
+    REQUIRE(session.new_ships_unread.leaving.size() == 1);
+    // Where the viewer's map has the ship: its star while in orbit, more than 999 once it is ordered to leave.
+    const auto shown = [&] {
+        const auto state = app::map_game_state(session, *session.save, "map");
+        REQUIRE(state.has_value());
+        const auto before = std::count_if(session.save->ships.begin(), session.save->ships.begin() + ship,
+                                          [](const save::Ship& s) { return s.mode <= 2; });
+        return static_cast<int>(state->ships[static_cast<std::size_t>(before)].star_or_trip);
+    };
+    const auto kept = session.save;
+    const auto revision = session.revision;
+    CHECK(shown() == home);
+    // Another order than the one of the turn is shown at once.
+    session.new_ships_unread.leaving[0].order = 0;
+    CHECK(shown() == 1000 + to);
+    session.new_ships_unread.leaving[0].order = static_cast<std::uint16_t>(1000 + to);
+    app::show_ships_leaving(session);
+    CHECK(session.save == kept);  // only the picture was another one
+    CHECK(shown() == 1000 + to);
+    CHECK(session.revision != revision);  // the map looks again
 }

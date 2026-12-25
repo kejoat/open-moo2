@@ -356,6 +356,7 @@ struct TurnReport {
     // The empires before their new ships were counted: the original counts them when the player is through the windows
     // of the turn, so until then its map shows these numbers (docs/re/turn-reports.md section 1).
     RecordTable players_before_reports{};
+    RecordTable ships_before_reports{};  // the ships at that moment: the new ones are still in orbit
 };
 
 // Where the program and the tests step in: the player's decisions, what to show, stand-ins for a step. Empty hooks play

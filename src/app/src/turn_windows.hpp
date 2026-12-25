@@ -5,8 +5,11 @@
 // returns the window that waits, or nothing; the map asks them in the original's order (turn_prompt in app.cpp) until
 // none is left. Reading a window is a command (sim::ReadReport), sent when the window opens.
 #include <optional>
+#include <string_view>
+#include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -38,7 +41,20 @@ namespace openmoo2::app {
 // Nothing is left to show: the reports of this turn are through.
 void finish_turn_windows(Session& session);
 // Notes what the viewer's new ships have changed between two states of the empires, for the map's panel under the
-// windows (Session::new_ships_unread); `finish_turn_windows` forgets it.
-void hold_new_ships(Session& session, const sim::RecordTable& before, const sim::RecordTable& after);
+// windows (Session::new_ships_unread), and which of them have left; `finish_turn_windows` forgets it.
+struct ShipsAndEmpires {
+    const sim::RecordTable& players;
+    const sim::RecordTable& ships;
+};
+void hold_new_ships(Session& session, const ShipsAndEmpires& before, const ShipsAndEmpires& after);
+// The new ships of the viewer that `after` sends on to another star and `before` had in orbit.
+[[nodiscard]] std::vector<Session::NewShipsCount::Leaving> new_ships_leaving(int viewer, const sim::RecordTable& before,
+                                                                             const sim::RecordTable& after);
+// The new ships that have left show at their new place from now on; the map looks at the game again.
+void show_ships_leaving(Session& session);
+// The game as the map shows it: under the windows of a turn the ships it completed are still in orbit (#1082).
+[[nodiscard]] Expected<sim::GameState, save::SaveError> map_game_state(const Session& session,
+                                                                       const save::SaveFile& game,
+                                                                       std::string_view name);
 
 }  // namespace openmoo2::app

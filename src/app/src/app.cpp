@@ -1189,7 +1189,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return Unexpected<std::string>{"galaxy map: no save or data is loaded"};
     }
     const auto save = session.save;
-    auto state = save::to_game_state(*save, name);
+    auto state = map_game_state(session, *save, name);
     if (!state) {
         return Unexpected<std::string>{state.error().message};
     }
@@ -1629,6 +1629,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     constexpr int kCommandUsed = 0x3C;
     const bool new_ships = has_new_ships(*state, session.viewer);
     const int used_before = session.viewer < state->num_players ? state->players.i16(session.viewer, kCommandUsed) : 0;
+    const sim::RecordTable ships_before = new_ships ? state->ships : sim::RecordTable{};
     sim::CommandResult result = sim::apply_command(*state, *rules, command);
     // The answer to a star name quotes it.
     const std::string_view answer =
@@ -1651,6 +1652,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         (waiting_windows(session) || turn_windows_wait(session))) {
         session.new_ships_unread.command_used =
             static_cast<std::int16_t>(state->players.i16(session.viewer, kCommandUsed) - used_before);
+        session.new_ships_unread.leaving = new_ships_leaving(session.viewer, ships_before, state->ships);
     }
     session.journal.push_back(std::format("{} {}", state->stardate, text));
     session.undo.ordered(command, state->rng.seed() != generator);
@@ -1888,7 +1890,7 @@ Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_
         }
     }
     // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
-    if (auto now = save::to_game_state(game, session.save_name)) {
+    if (auto now = map_game_state(session, game, session.save_name)) {
         sim::fill_system_fleets(*system, sim::galaxy_view(*now, viewer, session_view_options(session)));
     }
     // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover number.
@@ -2010,6 +2012,9 @@ bool windows_stop(Session& session) {
     if (!session.data_notice.empty()) {
         session.windows_held = true;
     }
+    if (session.windows_held) {
+        show_ships_leaving(session);  // the player has the map now: it shows the game he gives orders in
+    }
     return session.windows_held;
 }
 
@@ -2069,7 +2074,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     }
     const auto offer_answered = [&session, &map, again] {
         if (session.save) {
-            if (auto now = save::to_game_state(*session.save, session.save_name)) {
+            if (auto now = map_game_state(session, *session.save, session.save_name)) {
                 map.set_view(sim::galaxy_view(*now, now->current_player, session_view_options(session)));
             }
         }
@@ -2131,7 +2136,11 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("app", "turn_prompt: no window left, the turn box");
+    const bool ships_leave = !session.new_ships_unread.leaving.empty();
     finish_turn_windows(session);
+    if (ships_leave) {
+        refresh_map(session, map);  // the turn box opens over it
+    }
     if (windows_stop(session)) {
         return ui::Transition::stay();
     }
@@ -2144,7 +2153,7 @@ void refresh_map(Session& session, ui::GalaxyMapScreen& map) {
     if (!session.save) {
         return;
     }
-    if (auto now = save::to_game_state(*session.save, session.save_name)) {
+    if (auto now = map_game_state(session, *session.save, session.save_name)) {
         sim::GalaxyView view = sim::galaxy_view(*now, now->current_player, session_view_options(session));
         sim::MapOverlayView overlay_data = sim::map_overlay_view(*now, view);
         map.set_view(std::move(view));
@@ -3104,7 +3113,8 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         bring_in_waiting(session);  // before the reports, so no colony with something to come asks for orders
         tell_scouts(session, run_scouts(session));
         if (waiting_windows(session) || turn_windows_wait(session)) {
-            hold_new_ships(session, report.players_before_reports, state->players);
+            hold_new_ships(session, {report.players_before_reports, report.ships_before_reports},
+                           {state->players, state->ships});
         }
     }
     record_turn_events(session);  // the message log (#293): reads only, so it is in the save written below

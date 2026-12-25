@@ -228,6 +228,13 @@ struct Session {
         std::int16_t command_points = 0;
         std::int16_t command_used = 0;
         std::int16_t income = 0;
+        // New ships that go on to another star: until then their icon stays where they were built (#1082).
+        struct Leaving {
+            std::uint16_t ship = 0;
+            std::uint16_t star = 0;   // in orbit there
+            std::uint16_t order = 0;  // its star word (ship +0x65) since it was sent
+        };
+        std::vector<Leaving> leaving{};
     };
     NewShipsCount new_ships_unread{};
     // The job values of the colony calculated last (sim::JobMemory, #718), for the save it belongs to: another save (a

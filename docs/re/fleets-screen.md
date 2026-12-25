@@ -163,8 +163,8 @@ the last window of the turn, so a tribute accepted in an audience of the same tu
 counts from the next turn on (*verified* 2026-12-23, 1.31 English, a peace offer with tribute, all bytes of the save equal, #235).
 *Verified* (set, changed, in and out of range, after loading). *Verified* 2026-12-25 for the moment (#968, a refit finished at a star with a relocation, memory read at every window): behind the summary and
 behind the colony screen that asks for orders the ship is still new, in orbit and not counted (command points used 2); after the last window it is counted (3) and under way. The remake counts and
-sends it at the end of the turn, or with the answer of an empire, and shows the map's numbers without it until the last window is closed (`Session::new_ships_unread`). Not alike: the place of the
-icon of a relocated ship under the windows.
+sends it at the end of the turn, or with the answer of an empire, and shows the map's numbers without it until the last window is closed (`Session::new_ships_unread`). The map keeps the
+icon of a relocated ship in orbit until then, too (#1082, `map_game_state`).
 
 **LEADERS** (key L) opens the [leaders screen](leaders-screen.md), or says H 0x79 when the empire has no officer.
 

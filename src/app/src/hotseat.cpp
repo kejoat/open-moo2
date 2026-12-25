@@ -169,6 +169,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     }
     const auto rules = session_turn_rules(session);
     const sim::RecordTable before = state->players;
+    const sim::RecordTable ships_before = state->ships;
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
     if (news && !session.pending_news.empty()) {
         save::set_news_shown(next, session.viewer);
@@ -185,7 +186,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     }
     session.pending_summary = waiting && !save::messages_shown(next, session.viewer) && summary_opens(session, next);
     if (waiting && (waiting_windows(session) || !save::reports_done(next, session.viewer))) {
-        hold_new_ships(session, before, state->players);
+        hold_new_ships(session, {before, ships_before}, {state->players, state->ships});
     }
     return std::nullopt;
 }

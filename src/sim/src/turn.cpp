@@ -2896,6 +2896,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
             refresh_owner_marks(c);  // 0x8B7A5: the map comes back; step 41 may have changed whom the viewer has met
         }
         rep.players_before_reports = ts.players;
+        rep.ships_before_reports = ts.ships;
         if (ts.game_mode != kHotseatMode) {
             finish_turn_reports(ts, rules);
         }

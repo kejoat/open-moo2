@@ -563,20 +563,68 @@ bool turn_windows_wait(const Session& session) {
     return needs_first_field(session) || open_reports(session).has_value();
 }
 
-void hold_new_ships(Session& session, const sim::RecordTable& before, const sim::RecordTable& after) {
+std::vector<Session::NewShipsCount::Leaving> new_ships_leaving(int viewer, const sim::RecordTable& before,
+                                                               const sim::RecordTable& after) {
+    constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65, kNew = 0x80;
+    std::vector<Session::NewShipsCount::Leaving> out;
+    for (int s = 0; s < std::min(before.count(), after.count()); ++s) {
+        const bool fresh = before.u8(s, kOwner) == viewer && before.u8(s, kNew) != 0 && before.u8(s, kMode) == 0;
+        if (fresh && after.u8(s, kMode) != 0 && after.u8(s, kOwner) == viewer) {
+            out.push_back({.ship = static_cast<std::uint16_t>(s),
+                           .star = static_cast<std::uint16_t>(before.u16(s, kStar)),
+                           .order = static_cast<std::uint16_t>(after.u16(s, kStar))});
+        }
+    }
+    return out;
+}
+
+Expected<sim::GameState, save::SaveError> map_game_state(const Session& session, const save::SaveFile& game,
+                                                         std::string_view name) {
+    const auto& leaving = session.new_ships_unread.leaving;
+    if (leaving.empty()) {
+        return save::to_game_state(game, name);
+    }
+    save::SaveFile shown = game;
+    for (const auto& l : leaving) {
+        // Another order since then stands.
+        if (l.ship < shown.ships.size() && shown.ships[l.ship].star_or_trip == l.order) {
+            save::Ship& ship = shown.ships[l.ship];
+            ship.mode = 0;
+            ship.star_or_trip = l.star;
+            ship.trip_turns_left = 0;
+        }
+    }
+    return save::to_game_state(shown, name);
+}
+
+void show_ships_leaving(Session& session) {
+    if (!session.new_ships_unread.leaving.empty()) {
+        OPENMOO2_LOG_DEBUG("app", "{} new ships of player {} leave on the map", session.new_ships_unread.leaving.size(),
+                           session.viewer);
+        session.new_ships_unread.leaving.clear();
+        ++session.revision;
+    }
+}
+
+void hold_new_ships(Session& session, const ShipsAndEmpires& before, const ShipsAndEmpires& after) {
     constexpr int kCommandPoints = 0x3A, kCommandUsed = 0x3C, kIncome = 0xB2;
     const int me = session.viewer;
     session.new_ships_unread = {};
-    if (me >= before.count() || me >= after.count()) {
+    if (me >= before.players.count() || me >= after.players.count()) {
         return;
     }
     const auto change = [&](int offset) {
-        return static_cast<std::int16_t>(after.i16(me, offset) - before.i16(me, offset));
+        return static_cast<std::int16_t>(after.players.i16(me, offset) - before.players.i16(me, offset));
     };
-    session.new_ships_unread = {
-        .command_points = change(kCommandPoints), .command_used = change(kCommandUsed), .income = change(kIncome)};
-    OPENMOO2_LOG_DEBUG("app", "new ships of empire {} count after the windows: command {:+}, income {:+}", me,
-                       session.new_ships_unread.command_used, session.new_ships_unread.income);
+    session.new_ships_unread = {.command_points = change(kCommandPoints),
+                                .command_used = change(kCommandUsed),
+                                .income = change(kIncome),
+                                .leaving = new_ships_leaving(me, before.ships, after.ships)};
+    OPENMOO2_LOG_DEBUG("app",
+                       "new ships of empire {} count after the windows: command {:+}, income {:+}, {} go to another "
+                       "star",
+                       me, session.new_ships_unread.command_used, session.new_ships_unread.income,
+                       session.new_ships_unread.leaving.size());
 }
 
 void finish_turn_windows(Session& session) {
@@ -585,6 +633,7 @@ void finish_turn_windows(Session& session) {
         OPENMOO2_LOG_DEBUG("app", "turn windows of player {} done: reports marked read", session.viewer);
         (void)read(session, Read::all);
     }
+    show_ships_leaving(session);
     session.new_ships_unread = {};
 }
 
