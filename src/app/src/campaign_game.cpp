@@ -341,6 +341,7 @@ ui::Transition map_result(Session& session) {
             render::utf8_to_font_text(campaign_words(session, "Do you want to try this map again from its start?",
                                                      "Willst du diese Karte noch einmal von vorn versuchen?")),
             nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
+        question->set_beside_game();
         question->set_follow_up([&session, game, next](bool yes) {
             return yes ? enter(session, game->package, next) : to_main_menu(session);
         });

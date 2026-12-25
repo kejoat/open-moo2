@@ -491,11 +491,13 @@ CampaignGuide::Now CampaignGuide::look() {
     }
     const ui::Screen& top = *stack_.top();
     const std::string_view name = top.name();
-    // Our own question, and those of the game menu, are the player's.
-    if (const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(&top);
-        question != nullptr && ((!question_.empty() && question->text() == question_) ||
-                                (stack_.under() != nullptr && stack_.under()->name() == "game-menu"))) {
-        return now;
+    // Every question of the program has the same box: it belongs to the step only when a screen of its way asks it.
+    if (const auto* question = dynamic_cast<const ui::ConfirmBoxScreen*>(&top)) {
+        const ui::Screen* asker = stack_.under();
+        const auto of_way = [asker](const campaign::GuidePlace& p) { return p.screen == asker->name(); };
+        if (question->beside_game() || asker == nullptr || std::ranges::none_of(step->way, of_way)) {
+            return now;
+        }
     }
     const auto put = [&now](ui::GuideAnswer answer) {
         now.keep.insert(now.keep.end(), answer.keep.begin(), answer.keep.end());
@@ -758,9 +760,9 @@ void CampaignGuide::leave() {
         OPENMOO2_LOG_WARN("app", "guide: no question before leaving: {}", !art ? art.error() : fonts.error());
         return;
     }
-    question_ = campaign_leave_text(session_);
-    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, question_, nullptr,
+    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, campaign_leave_text(session_), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
+    box->set_beside_game();
     box->set_follow_up([this](bool yes) -> ui::Transition {
         if (!yes || !session_.main_menu) {
             return ui::Transition::stay();
