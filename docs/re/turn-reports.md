@@ -251,7 +251,7 @@ a ship, everything behind +5 of kind 15 (routine 0x101768) and behind +6 of kind
 | 17 | 129 .. 133 | a treaty between two empires changed since the last turn | diplomacy turn start (0x1FEF5), to everyone who knows one of the two, but only when the current player does (*verified (oracle)* 2026-12-24: a war of 2 and 3, empire 4 knows 2; with a current player who knows neither nobody is told, else 4, 3, 2 and the current player) | +2 text 0 .. 3, +3, +4 empires |
 | 18, 19 | 134, 135 | a monster was born / has left | monster step, all empires | +2 star |
 | 20 | 136 | technologies found in ancient artifacts | first small step | +2 star, +3, +4 technologies |
-| 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April | event messages, all empires | |
+| 21 | 137 | a joke: only at stardate 3502.4 when the computer's date is 1 April (kept in both modes; a recording takes that turn as it was, #941) | event messages, all empires | |
 | 22 | 138 | a leader dismissed for lack of money | money recovery | +2 leader |
 
 Quirks: the text for an expired peace never appears, because its test (0x4DD2B) compares the address of the counter instead of the counter with 0, so a peace does not

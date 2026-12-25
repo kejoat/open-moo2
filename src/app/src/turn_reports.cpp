@@ -357,14 +357,15 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
 }
 
 // Puts the turn's messages into the save's queue and decides whether the summary opens.
-void store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state) {
+bool store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state) {
     std::vector<std::pair<int, sim::Message>> messages;
     for (const sim::TurnEffect& e : state.effects) {
         if (auto message = sim::message_of(e)) {
             messages.push_back(*message);
         }
     }
-    if (state.stardate == kJokeStardate && first_of_april()) {
+    const bool joke = state.stardate == kJokeStardate && session.first_of_april.value_or(first_of_april());
+    if (joke) {
         for (int empire = state.num_players; empire-- > 0;) {
             messages.emplace_back(empire, sim::make_message(sim::MessageKind::joke));
         }
@@ -373,6 +374,7 @@ void store_turn_messages(Session& session, save::SaveFile& next, const sim::Turn
     save::write_queued_messages(next, messages);
     OPENMOO2_LOG_DEBUG("app", "store_turn_messages: {} messages queued", messages.size());
     session.pending_summary = summary_opens(session, next);
+    return joke;
 }
 
 // The summary list opens when one of the viewer's messages is worth it under the player's two switches.
