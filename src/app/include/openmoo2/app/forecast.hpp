@@ -40,6 +40,9 @@ struct ForecastWords {
 [[nodiscard]] std::string forecast_assumption(const sim::EmpireLayout& layout, Language language,
                                               const std::set<int>& enemies);
 
+// At most `rows` lines: what does not fit goes to the box at the pointer, first the assumption, then the heading.
+[[nodiscard]] ForecastWords fit_rows(const Session& session, ForecastWords words, std::size_t rows);
+
 // The words as a strip under a window with its corner at `origin`; empty when there is nothing to say.
 [[nodiscard]] ui::TargetFooter forecast_footer(Session& session, ForecastWords words, render::Point origin);
 
