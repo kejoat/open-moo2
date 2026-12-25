@@ -56,6 +56,7 @@ struct CombatRules {
     bool fix_fled_ship_saved = false;                // fix.combat.fled_ship_saved
     bool fix_troop_numbers = false;                  // fix.ui.troop_numbers: the governor in the troops' boxes
     bool fix_ship_numbers = false;                   // fix.ui.ship_numbers: screens show what the battle counts with
+    bool fix_captured_on_the_way = false;            // fix.leaders.captured_on_the_way (#816)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
     // A weapon's row; an unknown id gives zeros.
