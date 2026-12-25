@@ -8,6 +8,7 @@
 #include <array>
 #include <format>
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -53,8 +54,10 @@ constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
 constexpr std::size_t kAppNameBase = 83;
 constexpr std::size_t kBranchNameMessage = 64;  // BILLTEXT.LBX: + the branch 1..8, as the research box's lists
 constexpr int kKnownFromStart = 0;
-// No branch leads to this field: its technologies come only from others (docs/re/research.md section 1).
-constexpr int kUnusedField = 0x4A;
+// Buildings that cost less in place of a smaller one, and the one that costs more each time it is built on a planet
+// (Economy::product_cost).
+constexpr std::array<std::size_t, 4> kReplacingBuildings{0x08, 0x17, 0x18, 0x29};
+constexpr std::size_t kRepeatedBuilding = 0x2C;
 
 // The data's text in the fonts' codes as UTF-8 for searching and sorting: the German fonts keep their own letters on
 // ASCII symbols (docs/re/formats/lbx-text.md "Letters beyond ASCII"), our own words have the Latin-1 codes.
@@ -94,7 +97,16 @@ public:
         : session_(session),
           assets_(*session.assets),
           rules_(*session.rules),
-          german_data_(session.assets->language() == 1) {}
+          german_data_(session.assets->language() == 1) {
+        if (!session.save) {
+            return;
+        }
+        if (auto state = save::to_research_state(*session.save)) {
+            game_ = state->options;
+        } else {
+            OPENMOO2_LOG_WARN("app", "encyclopedia: the choices of the game are not known: {}", state.error().message);
+        }
+    }
 
     Expected<std::shared_ptr<const ui::Book>, std::string> build() {
         auto names = assets_.tech_names();
@@ -210,12 +222,17 @@ private:
     void research_facts(BookPage& page, int app) {
         const sim::ResearchRules& r = rules_.research;
         const int field = r.app_field[static_cast<std::size_t>(app)];
-        if (field < 0 || field >= sim::kResearchFields || field == kUnusedField) {
+        if (field < 0 || field >= sim::kResearchFields || field == sim::kUnreachableField) {
             page.facts.push_back({tr("Research:", "Forschung:"), tr("cannot be researched", "nicht erforschbar")});
         } else if (field == kKnownFromStart) {
             page.facts.push_back({tr("Research:", "Forschung:"), tr("known from the start", "von Beginn an bekannt")});
         } else {
             page.facts.push_back({tr("Field:", "Gebiet:"), name_at(static_cast<std::size_t>(field))});
+            if (game_ && sim::left_out_of_game(*game_, r, app)) {  // the same for all, so it tells nothing of anybody
+                page.facts.push_back({tr("Research:", "Forschung:"),
+                                      tr("cannot be researched in this game", "in diesem Spiel nicht erforschbar")});
+                return;
+            }
             const std::string_view points = ui::research_unit(assets_.language());
             std::string cost = std::format("{} {}", r.field_cost[static_cast<std::size_t>(field)], points);
             if (field >= sim::kFirstRepeatField) {
@@ -234,7 +251,13 @@ private:
             if (record == 0 || page.name.empty() || !record_page(page, record)) {
                 continue;
             }
-            page.facts.push_back({tr("Cost:", "Kosten:"), industry(std::format("{}", economy.building_cost[id]))});
+            std::string cost = industry(std::format("{}", economy.building_cost[id]));
+            if (std::ranges::find(kReplacingBuildings, id) != kReplacingBuildings.end()) {
+                cost += tr(", less in place of a smaller one", ", weniger als Ersatz für ein kleineres");
+            } else if (id == kRepeatedBuilding) {
+                cost += tr(", more each further time", ", jedes weitere Mal mehr");
+            }
+            page.facts.push_back({tr("Cost:", "Kosten:"), std::move(cost)});
             page.facts.push_back(
                 {tr("Upkeep:", "Unterhalt:"), money(economy.building_upkeep[id]) + tr(" per turn", " je Spielzug")});
             const int tech = id < rules_.ai.building_tech.size() ? rules_.ai.building_tech[id] : 0;
@@ -574,6 +597,7 @@ private:
     ui::Assets& assets_;
     const content::GameRules& rules_;
     bool german_data_ = false;
+    std::optional<sim::ResearchOptions> game_{};  // the choices of the running game; without one every page is general
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::map<int, std::size_t> tech_page_{};
     ui::Book book_{};
