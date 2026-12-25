@@ -182,7 +182,7 @@ void Combat::fighters_home(int m) {
         S.w8(sh, sf::weapon(k, sf::w_shots), 0);
         if (exact) {
             const int in = std::min(units, bays * kPerBay);
-            fighters_aboard_[{sh, k}] = in;
+            s_.fighters_aboard[{sh, k}] = in;
             units -= in;
         } else if (units < bays) {
             S.w8(sh, sf::weapon(k, sf::w_count), units);
@@ -206,14 +206,14 @@ void Combat::stack_boards(int m, int t, int x, int y) {
     }
 }
 
-int Combat::fighters_aboard(int i, int slot) const {
-    const int full = s_.ships.u8(i, sf::weapon(slot, sf::w_count)) * kPerBay;
-    const auto at = fighters_aboard_.find({i, slot});
-    return at == fighters_aboard_.end() ? full : std::min(at->second, full);
+HangarLoad hangar_load(const CombatState& state, int i, int slot) {
+    const int room = state.ships.u8(i, sf::weapon(slot, sf::w_count)) * kPerBay;
+    const auto at = state.fighters_aboard.find({i, slot});
+    return {.aboard = at == state.fighters_aboard.end() ? room : std::min(at->second, room), .room = room};
 }
 
 void Combat::bays_full(int i, int slot) {
-    fighters_aboard_.erase({i, slot});
+    s_.fighters_aboard.erase({i, slot});
 }
 
 int Combat::stack_side(int m) const {

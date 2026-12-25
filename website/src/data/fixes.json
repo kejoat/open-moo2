@@ -3129,6 +3129,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 762
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1152,
+					"note": {
+						"en": "The weapon list and the window of SCAN tell how many fighters are aboard while a bay is not full, for example 5/12.",
+						"de": "Die Waffenliste und das Fenster von SCAN nennen die Jäger an Bord, solange ein Hangar nicht voll ist, zum Beispiel 5/12."
+					}
 				}
 			]
 		},

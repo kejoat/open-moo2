@@ -290,7 +290,11 @@ void draw_weapons(const Canvas& c, const ShipWindowArt& art, const sim::ShipWind
             case 1:
             case 3:
             case 4:
-                c.right(row, 166, y, std::to_string(ammo));
+                if (v.bays[slot].room > 0) {  // fix.combat.fighters_reload: the fighters that came home
+                    c.print(row, 158, y, std::format("{}/{}", v.bays[slot].aboard, v.bays[slot].room));
+                } else {
+                    c.right(row, 166, y, std::to_string(ammo));
+                }
                 break;
             case 2:
                 if (ammo != 0) {
