@@ -99,6 +99,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                     return g;  // the turn was given up, or stands at the first question
                 }
                 if (g->shown() == "hand-over") {
+                    g->run(ui::kCallDeafTicks);
                     g->click({320, 300});
                 } else if (g->shown() == "confirm-box") {
                     g->key(ui::Key::character, 'y');
@@ -227,6 +228,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 for (int n = 0; n < 200 && g.shown() != place; ++n) {
                     g.run(10);
                     if (g.shown() == "hand-over") {
+                        g.run(ui::kCallDeafTicks);
                         g.click({320, 300});
                     }
                 }
@@ -313,6 +315,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 for (int n = 0; n < 200 && g->session.data_notice.empty(); ++n) {
                     g->run(5);
                     if (g->shown() == "hand-over" && g->session.data_notice.empty()) {
+                        g->run(ui::kCallDeafTicks);
                         g->click({320, 300});
                     }
                 }
@@ -341,6 +344,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 for (int n = 0; n < 200 && g->session.data_notice.empty(); ++n) {
                     g->run(5);
                     if (g->shown() == "hand-over" && g->session.data_notice.empty()) {
+                        g->run(ui::kCallDeafTicks);
                         g->click({320, 300});
                     }
                 }
@@ -358,6 +362,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 for (int n = 0; n < 100 && back->shown() != place; ++n) {
                     back->run(5);
                     if (back->shown() == "hand-over") {
+                        back->run(ui::kCallDeafTicks);
                         back->click({320, 300});
                     }
                 }

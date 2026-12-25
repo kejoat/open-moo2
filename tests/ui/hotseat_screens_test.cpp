@@ -65,12 +65,47 @@ TEST_CASE("hotseat: only a click or key of the next human closes the call to the
     CHECK(fresh->handle(key).kind == Kind::stay);
     CHECK(fresh->handle(mouse(Type::mouse_down)).kind == Kind::stay);
     CHECK(fresh->handle(mouse(Type::mouse_up)).kind == Kind::stay);
+    // Who goes on pressing every half second does not get through.
+    for (int n = 0; n < 10; ++n) {
+        for (int k = 0; k < 30; ++k) {
+            (void)fresh->tick();
+        }
+        CHECK(fresh->handle(key).kind == Kind::stay);
+        CHECK(fresh->handle(mouse(Type::mouse_down)).kind == Kind::stay);
+        CHECK(fresh->handle(mouse(Type::mouse_up)).kind == Kind::stay);
+    }
 
-    // A whole click of the left button closes it, and so does a key.
+    // A whole click of the left button closes it.
     const auto shown = call(ui::kCallDeafTicks);
+    CHECK(shown->handle(mouse(Type::mouse_move)).kind == Kind::stay);
     CHECK(shown->handle(mouse(Type::mouse_down, ui::MouseButton::right)).kind == Kind::stay);
     CHECK(shown->handle(mouse(Type::mouse_up, ui::MouseButton::right)).kind == Kind::stay);
     CHECK(shown->handle(mouse(Type::mouse_down)).kind == Kind::stay);
     CHECK(shown->handle(mouse(Type::mouse_up)).kind == Kind::pop);
-    CHECK(call(ui::kCallDeafTicks)->handle(key).kind == Kind::pop);
+
+    // So do Enter, Space and Escape, but no key that means something else.
+    const auto answer = [](ui::Key which, char letter = '\0', bool ctrl = false, bool alt = false) {
+        ui::InputEvent e;
+        e.type = Type::key_down;
+        e.key = which;
+        e.character = letter;
+        e.ctrl = ctrl;
+        e.alt = alt;
+        return call(ui::kCallDeafTicks)->handle(e).kind;
+    };
+    for (const ui::Key which : {ui::Key::enter, ui::Key::space, ui::Key::escape}) {
+        CHECK(answer(which) == Kind::pop);
+        CHECK(answer(which, '\0', true) == Kind::stay);
+        CHECK(answer(which, '\0', false, true) == Kind::stay);
+    }
+    CHECK(answer(ui::Key::other) == Kind::stay);  // Alt, Shift, Ctrl, the volume, Print
+    CHECK(answer(ui::Key::other, '\0', false, true) == Kind::stay);
+    CHECK(answer(ui::Key::tab, '\0', false, true) == Kind::stay);
+    CHECK(answer(ui::Key::character, 't') == Kind::stay);
+    CHECK(answer(ui::Key::character, 't', false, true) == Kind::stay);
+    ui::InputEvent f5;
+    f5.type = Type::key_down;
+    f5.key = ui::Key::function;
+    f5.number = 5;
+    CHECK(call(ui::kCallDeafTicks)->handle(f5).kind == Kind::stay);
 }

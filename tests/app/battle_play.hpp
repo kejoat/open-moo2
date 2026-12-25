@@ -25,6 +25,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
@@ -206,6 +207,7 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
             out.slowest_ms,
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from).count());
         if (g->shown() == "hand-over") {  // nobody knows who sits at the computer now
+            g->run(ui::kCallDeafTicks);   // it takes no click at once
             g->click({320, 300});
             g->run(1);
         }
@@ -263,6 +265,7 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
         }
         if (shown == "turn-battles" || shown == "hand-over") {
             if (shown == "hand-over") {
+                g->run(ui::kCallDeafTicks);
                 g->click({320, 300});
             }
             g->run(1);
