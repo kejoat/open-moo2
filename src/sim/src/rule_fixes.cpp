@@ -20,6 +20,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_fled_ship_saved = on("fix.combat.fled_ship_saved");
     rules.fix_troop_numbers = on("fix.ui.troop_numbers");
     rules.fixes = damage_fixes_from(enabled);
+    rules.fix_ship_numbers = on("fix.ui.ship_numbers");
 }  // combat rules
 
 void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept {
