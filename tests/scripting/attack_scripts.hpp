@@ -277,6 +277,8 @@ inline constexpr auto kBrokenText = std::to_array<Attack>({
     {"format with a wide number", "string.format('%999d', 1)", End::error},
     {"format with a long fraction", "string.format('%.999f', 1)", End::error},
     {"format without a value", "string.format('%d')", End::error},
+    {"format with many values that are not there", "string.format(string.rep('%d%s%g', 200), 1)", End::error,
+     "no value"},
     {"no packed data in", "string.unpack('z', 'x')", End::error, "'unpack'"},
     {"no packed data out", "string.pack('l', 1)", End::error, "'pack'"},
     {"broken UTF-8 is only bytes", "assert(utf8.len('\\xFF\\xFE') == nil) assert(#('\\0\\xC3') == 2)", End::harmless},
