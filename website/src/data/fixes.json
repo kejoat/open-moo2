@@ -1134,12 +1134,12 @@
 				"de": "Zahlen, die ans andere Ende springen"
 			},
 			"sees": {
-				"en": "Some numbers are too large for the space the original keeps them in and jump to the other end: relations between empires, the score, research in one turn.",
-				"de": "Manche Zahlen sind zu groß für den Platz, den das Original für sie hat, und springen ans andere Ende: Beziehungen zwischen Reichen, die Punktzahl, die Forschung einer Runde."
+				"en": "Some numbers are too large for the space the original keeps them in and jump to the other end: relations between empires and the score.",
+				"de": "Manche Zahlen sind zu groß für den Platz, den das Original für sie hat, und springen ans andere Ende: Beziehungen zwischen Reichen und die Punktzahl."
 			},
 			"when": {
-				"en": "The score and the research only with very large values, late in a long game. A relation already when one battle destroys many ships of a friendly empire.",
-				"de": "Punktzahl und Forschung nur bei sehr großen Werten, spät in einer langen Partie. Eine Beziehung schon, wenn ein einziger Kampf viele Schiffe eines befreundeten Reiches zerstört."
+				"en": "A relation when one battle destroys many ships of a friendly empire. The score only with values that no real game is likely to reach.",
+				"de": "Eine Beziehung, wenn ein einziger Kampf viele Schiffe eines befreundeten Reiches zerstört. Die Punktzahl nur bei Werten, die wohl keine echte Partie erreicht."
 			},
 			"right": {
 				"en": "The number stays at its limit or gets more space.",
@@ -1147,8 +1147,8 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "A repair for the Remake is proposed (fix.economy.wide_counters), but not decided and not built.",
-				"de": "Eine Korrektur für das Remake ist vorgeschlagen (fix.economy.wide_counters), aber weder entschieden noch gebaut."
+				"en": "The relations have a switch of their own (fix.diplomacy.relation_overflow). For the rest a repair for the Remake is proposed (fix.economy.wide_counters), but not decided and not built.",
+				"de": "Die Beziehungen haben einen eigenen Schalter (fix.diplomacy.relation_overflow). Für den Rest ist eine Korrektur für das Remake vorgeschlagen (fix.economy.wide_counters), aber weder entschieden noch gebaut."
 			},
 			"play": "only_then",
 			"evidence": {
@@ -1161,8 +1161,8 @@
 				"doc": "docs/re/original-bugs.md",
 				"ref": "Q6, 143",
 				"note": {
-					"en": "Only the relations were worked out with the original's own routines; the other numbers were read in the program.",
-					"de": "Nur die Beziehungen wurden mit den Routinen des Originals nachgerechnet; die anderen Zahlen wurden im Programm gelesen."
+					"en": "Only the relations were worked out with the original's own routines; the score was read in the program.",
+					"de": "Nur die Beziehungen wurden mit den Routinen des Originals nachgerechnet; die Punktzahl wurde im Programm gelesen."
 				}
 			},
 			"issue": 166,
@@ -1179,6 +1179,15 @@
 					"note": {
 						"en": "The relations, in whole turns of the original.",
 						"de": "Die Beziehungen, in ganzen Runden des Originals."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "checked",
+					"issue": 1129,
+					"note": {
+						"en": "The research of a turn stood here by mistake: it stops at its limit and does not jump.",
+						"de": "Die Forschung einer Runde stand irrtümlich hier: Sie bleibt an ihrer Grenze stehen und springt nicht."
 					}
 				}
 			]
@@ -3718,7 +3727,7 @@
 				],
 				"date": "2026-12-17",
 				"doc": "docs/re/tactical-ai.md",
-				"ref": "Q9, Q17"
+				"ref": "Q9, Q17, D29, D31, D32, D33"
 			},
 			"issue": 187,
 			"commit": "3cedf75e",
@@ -9669,7 +9678,7 @@
 		},
 		{
 			"id": "none.combat.initiative_steps",
-			"state": "open",
+			"state": "kept",
 			"group": "combat",
 			"title": {
 				"en": "Initiative ignores small differences",
@@ -9689,8 +9698,8 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "Decided on 2026-12-24: a gameplay option (fix.combat.initiative_fraction), on in the Remake, off in Classic.",
-				"de": "Am 2026-12-24 entschieden: eine Option der Spielregeln (fix.combat.initiative_fraction), im Remake an, in Classic aus."
+				"en": "Repaired since 2026-12-25 by a switch of its own (fix.combat.initiative_fraction): the whole attack counts. On in the Remake, off in Classic.",
+				"de": "Seit 2026-12-25 von einem eigenen Schalter behoben (fix.combat.initiative_fraction): der ganze Angriff zählt. Im Remake an, in Classic aus."
 			},
 			"play": "yes",
 			"evidence": {
@@ -9717,6 +9726,15 @@
 					"note": {
 						"en": "Decided: a gameplay option, on in the Remake, off in Classic.",
 						"de": "Entschieden: eine Option der Spielregeln, im Remake an, in Classic aus."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "grouped",
+					"issue": 730,
+					"note": {
+						"en": "The switch has an entry of its own.",
+						"de": "Der Schalter hat einen eigenen Eintrag."
 					}
 				}
 			]
@@ -9777,7 +9795,7 @@
 		},
 		{
 			"id": "none.combat.point_defence_off",
-			"state": "open",
+			"state": "kept",
 			"group": "combat",
 			"title": {
 				"en": "Point defence fires although switched off",
@@ -9797,8 +9815,8 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "Decided on 2026-12-24: a gameplay option (fix.combat.point_defence_off), on in the Remake, off in Classic.",
-				"de": "Am 2026-12-24 entschieden: eine Option der Spielregeln (fix.combat.point_defence_off), im Remake an, in Classic aus."
+				"en": "Repaired since 2026-12-25 by a switch of its own (fix.combat.point_defence_off): a second click switches a weapon off completely. On in the Remake, off in Classic.",
+				"de": "Seit 2026-12-25 von einem eigenen Schalter behoben (fix.combat.point_defence_off): ein zweiter Klick schaltet eine Waffe ganz ab. Im Remake an, in Classic aus."
 			},
 			"play": "yes",
 			"evidence": {
@@ -9825,6 +9843,15 @@
 					"note": {
 						"en": "Decided: a gameplay option, on in the Remake, off in Classic.",
 						"de": "Entschieden: eine Option der Spielregeln, im Remake an, in Classic aus."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "grouped",
+					"issue": 737,
+					"note": {
+						"en": "The switch has an entry of its own.",
+						"de": "Der Schalter hat einen eigenen Eintrag."
 					}
 				}
 			]
@@ -9875,6 +9902,114 @@
 					"date": "2026-12-24",
 					"event": "decided",
 					"issue": 739,
+					"decision": "S113",
+					"note": {
+						"en": "It stays as in the original for now; a change is kept as an idea for later.",
+						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.combat.mutual_black_holes",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Two ships hold each other in black holes",
+				"de": "Zwei Schiffe halten einander in schwarzen Löchern"
+			},
+			"sees": {
+				"en": "Only the attacker's ship is lost; the other one is free again.",
+				"de": "Nur das Schiff des Angreifers geht verloren; das andere ist wieder frei."
+			},
+			"when": {
+				"en": "When two ships hold each other in a black hole and both would be destroyed at the same time.",
+				"de": "Wenn zwei Schiffe einander in einem schwarzen Loch halten und beide gleichzeitig zerstört würden."
+			},
+			"right": {
+				"en": "Open to argument: the game's help says that a ship is saved when the one that holds it is destroyed, and that is what happens.",
+				"de": "Darüber lässt sich streiten: Die Hilfe des Spiels sagt, dass ein Schiff gerettet ist, wenn das haltende zerstört wird, und genau das geschieht."
+			},
+			"basis": "help",
+			"reason": {
+				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
+				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D44"
+			},
+			"issue": 756,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 756,
+					"decision": "S113",
+					"note": {
+						"en": "It stays as in the original for now; a change is kept as an idea for later.",
+						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
+					}
+				}
+			]
+		},
+		{
+			"id": "none.combat.officer_fighter_damage",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "An officer's skill for more damage does not help fighters",
+				"de": "Die Fähigkeit eines Offiziers für mehr Schaden hilft Jägern nicht"
+			},
+			"sees": {
+				"en": "Beams and bombs of fighters do the same damage with and without the officer. The skills for a better aim do count.",
+				"de": "Strahlen und Bomben der Jäger machen mit und ohne den Offizier denselben Schaden. Die Fähigkeiten für besseres Zielen zählen."
+			},
+			"when": {
+				"en": "When a ship with fighters has an officer who raises the damage.",
+				"de": "Wenn ein Schiff mit Jägern einen Offizier hat, der den Schaden erhöht."
+			},
+			"right": {
+				"en": "Open to argument: the text of the skill speaks of a ship, not of its fighters.",
+				"de": "Darüber lässt sich streiten: Der Text der Fähigkeit spricht von einem Schiff, nicht von seinen Jägern."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
+				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D48"
+			},
+			"issue": 760,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 760,
 					"decision": "S113",
 					"note": {
 						"en": "It stays as in the original for now; a change is kept as an idea for later.",
