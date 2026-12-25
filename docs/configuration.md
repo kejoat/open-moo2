@@ -256,6 +256,7 @@ voice_volume = 100
 #    fix.combat.sphere_reach: Aim and blast of sphere weapons
 #    fix.combat.system_exact_damage: Devices break at their last point
 #    fix.combat.turn_missile_warning: Missile warning when turning
+#    fix.design.largest_class_simple: Simple battles: the largest ships too
 #  * fix.design.miniaturization_loop: Miniaturization chain loop
 #  * fix.design.refit_condition: Refit as soon as warships can be built
 #    fix.design.refit_value: Value of a finished refit

@@ -1154,7 +1154,11 @@ int ShipDesign::ai_ship_upgrade_cheat(int p, RecordTable& queue, RecordTable& st
             for (int k = 0; k < kDesignShipRecord; ++k) {
                 d.w8(0, k, s_.ships.u8(0, rec + k));
             }
-            ai_design_ship(p, d, 5, no_design_global, difficulty, hull_names);
+            if (r_.fix_largest_class_simple && s_.tactical_off != 0) {
+                strategic_design(d, p, 5, hull_names);
+            } else {
+                ai_design_ship(p, d, 5, no_design_global, difficulty, hull_names);
+            }
             for (int k = 0; k < 0x63; ++k) {
                 s_.ships.w8(0, rec + k, d.u8(0, k));
             }

@@ -577,6 +577,19 @@ void Ai::load_support_design(int p, int kind) {
     OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: support design of kind {} loaded, cost {}", p, kind, cost);
 }
 
+void Ai::load_largest_design(int p) {
+    if (env_ == nullptr || env_->design == nullptr || env_->tactical_off == 0 ||
+        !env_->design->fix_largest_class_simple) {
+        return;
+    }
+    sync_design(false);
+    RecordTable rec(kDesignRecord, 1);
+    design_routines().strategic_design(rec, p, 5, env_->hull_names);
+    for (int i = 0; i < kDesignRecord; ++i) {
+        s_.players.w8(p, kPDesign5 + i, rec.u8(0, i));
+    }
+}
+
 // The hull class 5 design on the empire's technology (the AI design routine; it draws), the class name over the name.
 void Ai::top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf) {
     sync_design(false);
@@ -586,7 +599,11 @@ void Ai::top_class_design(int p, std::array<std::uint8_t, kDesignRecord>& buf) {
     for (int i = 0; i < kDesignRecord; ++i) {
         rec.w8(0, i, buf[static_cast<std::size_t>(i)]);
     }
-    sd.ai_design_ship(p, rec, 5, env_->no_design_global, s_.difficulty, env_->hull_names);
+    if (dstate_.tactical_off != 0 && env_->design != nullptr && env_->design->fix_largest_class_simple) {
+        sd.strategic_design(rec, p, 5, env_->hull_names);  // as the other five classes; this draws nothing
+    } else {
+        sd.ai_design_ship(p, rec, 5, env_->no_design_global, s_.difficulty, env_->hull_names);
+    }
     s_.rng = dstate_.rng;
     for (int i = 0; i < kDesignRecord; ++i) {
         buf[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(rec.u8(0, i));

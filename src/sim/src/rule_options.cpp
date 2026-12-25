@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 164> kRegistry{{
+constexpr std::array<RuleOptionDef, 165> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -323,6 +323,12 @@ constexpr std::array<RuleOptionDef, 164> kRegistry{{
      "1.31: Ist die Raketenwarnung an, hält ein Flug an, bevor eine Rakete trifft, eine Drehung auf der Stelle aber "
      "nicht: Raketen nahe am Schiff treffen ohne Warnung. Fix: Auch die Drehung hält an und die Warnung kommt. Ein "
      "Klick darauf lässt die Drehung zu Ende gehen."},
+    {"fix.design.largest_class_simple", F, false, true, "Simple battles: the largest ships too",
+     "Einfache Kämpfe: auch die größten Schiffe",
+     "1.31, simple battles: five ship classes get fixed weapons and a fixed price, the largest one gets a design "
+     "meant for tactical battles, with other weapons and a higher price. Fix: all six alike.",
+     "1.31, einfache Kämpfe: Fünf Schiffsklassen bekommen feste Waffen und einen festen Preis, die größte einen "
+     "Entwurf für taktische Kämpfe mit anderen Waffen und höherem Preis. Fix: alle sechs gleich."},
     {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
      "Schleife der Miniaturisierungskette",
      "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "
