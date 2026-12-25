@@ -427,9 +427,9 @@ private:
     std::optional<BoxZoom> options_zoom_{};  // where the panel was drawn enlarged (#297, larger boxes)
     bool right_held_ = false;                // the right mouse button went down on the map
     bool fast_ = false;                      // no pauses between the computer's ships (key z)
-    bool scan_open_ = false;         // the window of a scanned ship is open: the panel shows nothing under the pointer
-    std::size_t first_waiting_ = 0;  // the first line of the tile with the ships still to move
-    BattleOpenTabs open_tabs_{};     // of the tiles of a wide panel
+    bool scan_open_ = false;      // the window of a scanned ship is open: the panel shows nothing under the pointer
+    BattleListScroll waiting_{};  // of the tile with the ships still to move
+    BattleOpenTabs open_tabs_{};  // of the tiles of a wide panel
     // The ship the pointer was on last: the target's tiles show it while the pointer is on the panel, for their tabs.
     std::optional<std::pair<int, int>> pointed_at_{};  // the ship, and whose turn it was
     int clicked_ship_ = -1;  // the own ship a click on the map is just choosing: the player sees it, the view stays

@@ -5,7 +5,9 @@
 // docs/design/widescreen.md "The panel's tiles"). The player's lists (core/battle_panel.hpp) say what is wanted; the
 // first arrangement that fits is taken. The rule knows only the width of the picture: no window, no language, no font.
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "openmoo2/core/battle_panel.hpp"
@@ -64,6 +66,25 @@ public:
 
 private:
     std::array<std::vector<BattleContent>, 2> clicked_{};
+};
+
+inline constexpr std::size_t kBattleWindowRows = 8;  // lines of a tile
+
+// A list that may have more entries than its tile has lines: entry `first` + r stands on line r. Where more follow, the
+// last line tells how many; where some stand above, the first line does (#1125).
+[[nodiscard]] std::size_t battle_list_scrolled(std::size_t entries, std::size_t first, std::int32_t rows) noexcept;
+// The entry on a line; none on a line that tells how many are not seen, or is empty.
+[[nodiscard]] std::optional<std::size_t> battle_list_entry(std::size_t entries, std::size_t first,
+                                                           std::size_t row) noexcept;
+// How far a list is scrolled while the turn of one ship lasts: the next ship's begins at the top.
+struct BattleListScroll {
+    int ship = -1;
+    std::size_t first = 0;
+    [[nodiscard]] std::size_t at(int current) const noexcept { return ship == current ? first : 0; }
+    void turn(int current, std::size_t entries, std::int32_t rows) noexcept {
+        first = battle_list_scrolled(entries, at(current), rows);
+        ship = current;
+    }
 };
 
 }  // namespace openmoo2::ui
