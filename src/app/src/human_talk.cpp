@@ -208,7 +208,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
                                                               render::Point pointer, ui::HumanAnswer answered) {
     Shown shown = shown_to_other(session, command);
     auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), command.player,
-                                       session.rules->diplomacy, session.rules->research);
+                                       diplomacy_rules_of(session), session.rules->research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

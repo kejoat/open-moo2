@@ -569,6 +569,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 // The rules of the leaders and spies with the fixes of this game, for the screens that show their numbers.
 [[nodiscard]] sim::LeaderRules leader_rules_of(const Session& session);
 [[nodiscard]] sim::EspionageRules espionage_rules_of(const Session& session);
+// The same for diplomacy: what an audience offers (#869).
+[[nodiscard]] sim::DiplomacyRules diplomacy_rules_of(const Session& session);
 
 // The colonies list of the loaded save for its current player (`session.save`, `session.assets`, `session.rules`);
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over
