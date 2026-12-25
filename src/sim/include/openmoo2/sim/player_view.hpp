@@ -128,6 +128,9 @@ struct ViewOptions {
     bool name_unseen_guards = false;     // fix.ui.unseen_guard: who knows the galaxy is told of every monster at a star
     bool owners_at_brown_stars = false;  // fix.ui.star_and_planet_icons: brown stars of the small maps, too
     bool planet_numbers = false;         // fix.ui.planet_numbers: upkeep and gravity as the economy counts them
+    // fix.colony.bought_item_locked: production left over from a bought item that is gone counts for the first item of
+    // the build list instead of showing it as bought (#1180).
+    bool left_over_production = false;
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 
