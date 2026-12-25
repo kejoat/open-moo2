@@ -171,7 +171,7 @@ leaves the memory of gifts alone. After the end of a treaty that sentence is 0x9
 person starts a war by itself: what a computer empire does at the end of a treaty ([`diplomacy-actions.md`](diplomacy-actions.md)) is left out. *Verified (oracle)* 2026-12-25 on changed states of recorded games: proposals, ended treaties, wars, demands,
 gifts, exchanges and surrenders, accepted and refused; our program gives the same tables in every case. His own messages from computer players wait for his turn.
 
-Proposals cost patience as with a computer player: each lowers the counter of that kind by 20 (trade and research +0x69F, peace +0x6BF, pacts and
+Proposals cost patience as with a computer player: each lowers all four counters by 10 (0x524C3) and the one of its own kind by another 20 (trade and research +0x69F, peace +0x6BF, pacts and
 alliances +0x68F; the peace, the trade and a demand *verified* by the saves).
 
 **Exchange of technologies** (*verified* 2026-12-20, captures `ex2` .. `ex7`): the entry is lit when both may take something. The first human picks what
@@ -184,8 +184,9 @@ player) and draws nothing (*verified* by the saves).
 **Better offer** (*verified*, captures `bo1` .. `bo15`, 0x1BD5B): the second human's question has three entries (accept, reject, ask for a better
 offer). The third changes the scene back with a line (JIMTEXT2 51, code 0x80 = the answering human), which stays until the offer is made, and a menu of
 what the proposer adds (heading JIMTEXT2 54): a system (52), a technology (53), money (64), cancel. Only what he can give has a line: a system that may
-be handed over, a technology of use to the other (at most eight are listed), money with more than 100 BC (*static*). *Cancel*, here or in a list, is a
-refusal of the proposal (*static*).
+be handed over, a technology of use to the other (at most eight are listed), money with more than 100 BC. *Cancel*, here or in a list, is a
+refusal of the proposal. *Verified (oracle)* 2026-12-25 (#1105), 252 talks on changed states of recorded games: 41 offers of money, 38 of a technology and 10 of a system accepted, 35 refused, 128 cancelled at every place: a treaty and the goods only with a yes,
+the answer 0x8A in every other case, the cost in patience once in all of them; our program gives the same tables.
 
 - **Money, technology:** the scene changes sides again: "do you accept" (JIMTEXT2 9) with the offer and *cancel*.
 - **A system** (0x1A1FD): the other human is asked as well, "will you accept this system" (JIMTEXT 78, heading 75, entries 79 and 80) over the map of the
