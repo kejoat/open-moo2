@@ -3279,6 +3279,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.initiative_fraction",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Ship initiative counts all of the attack",
+				"de": "Schiffsinitiative zählt den ganzen Angriff"
+			},
+			"sees": {
+				"en": "A ship with the better beam attack does not act first.",
+				"de": "Ein Schiff mit dem besseren Strahlenangriff ist nicht zuerst dran."
+			},
+			"when": {
+				"en": "With ship initiative, when speed plus a tenth of the attack differ by less than one: attack 50 and 59 at the same speed, or speed 11 with attack 45 and speed 10 with attack 59.",
+				"de": "Mit Schiffsinitiative, wenn sich Geschwindigkeit plus ein Zehntel des Angriffs um weniger als eins unterscheiden: Angriff 50 und 59 bei gleichem Tempo, oder Tempo 11 mit Angriff 45 und Tempo 10 mit Angriff 59."
+			},
+			"right": {
+				"en": "The better value acts first: 59 is better than 50.",
+				"de": "Der bessere Wert ist zuerst dran: 59 ist besser als 50."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The whole beam attack counts. Ships with exactly equal values come in the order the original's sorting leaves them.",
+				"de": "Der ganze Strahlenangriff zählt. Schiffe mit genau gleichen Werten kommen in der Reihenfolge, in der das Sortieren des Originals sie lässt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M65"
+			},
+			"issue": 730,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 730
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 730
+				}
+			]
+		},
+		{
 			"id": "fix.combat.missile_field_share",
 			"state": "switch",
 			"group": "combat",

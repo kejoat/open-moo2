@@ -45,6 +45,9 @@ public:
         tb.fighter_attack(m, t, tb.ships().u8(t, sf::grid_x) * 20, tb.ships().u8(t, sf::grid_y) * 20, 0);
     }
     static void new_target(TacticalBattle& tb, int m) { tb.retarget_missile(m); }
+    static void round_begins(TacticalBattle& tb) { tb.round_begin(); }
+    // The attacker's turn; with ship initiative that of all ships.
+    static bool side_begins(TacticalBattle& tb) { return tb.side_begin(tb.state().combat.attacker_player, 0); }
     static void turn_begins(TacticalBattle& tb, int i) { tb.turn_start(i); }
     // Steps until stack m, dx pixels beside the middle of ship t, has arrived there (at most 100).
     static int steps_to_hit(TacticalBattle& tb, int m, int t, int dx, int step) {
