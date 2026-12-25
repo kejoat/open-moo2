@@ -65,6 +65,17 @@ bool battle_ship_cloaked(const sim::TacticalState& state, int ship, int viewer) 
            state.combat.ships.u8(ship, sf::owner) != viewer;
 }
 
+bool hide_battle_turn(TacticalPanel& panel, const sim::TacticalState& state, int shown, int viewer, Language language) {
+    if (!battle_ship_cloaked(state, shown, viewer)) {
+        return false;
+    }
+    panel.left = {};
+    panel.instead = language == Language::german ? "Getarnt" : "Cloaked";
+    panel.lines.clear();
+    panel.systems.clear();
+    return true;
+}
+
 std::string battle_range_text(std::int64_t low, std::int64_t high, bool brief) {
     constexpr std::int64_t kThousand = 1000;
     const auto number = [brief](std::int64_t v) {
