@@ -10,7 +10,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <system_error>
 
@@ -30,6 +29,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
@@ -193,12 +193,13 @@ std::optional<sim::LastRace> last_custom_race(Session& session) {
     if (session.last_race || session.last_race_file.empty()) {
         return session.last_race;
     }
-    std::ifstream in(session.last_race_file, std::ios::binary);
-    if (!in) {
-        OPENMOO2_LOG_DEBUG("app", "no last custom race yet: {}", log::path_str(session.last_race_file));
+    const auto text = read_file_text(session.last_race_file, kSmallFile);
+    if (!text) {
+        OPENMOO2_LOG_DEBUG("app", "no last custom race yet: {}: {}", log::path_str(session.last_race_file),
+                           text.error().text());
         return std::nullopt;
     }
-    auto race = sim::parse_last_race(std::string{std::istreambuf_iterator<char>(in), {}});
+    auto race = sim::parse_last_race(*text);
     if (!race) {
         OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.last_race_file), race.error());
         return std::nullopt;

@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Reading a whole file (read_file.hpp).
+#include "openmoo2/core/read_file.hpp"
+
+#include <algorithm>
+#include <format>
+#include <fstream>
+#include <system_error>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2 {
+namespace {
+
+// Fills `out` with the first bytes of a file; how many there were.
+template <class Bytes>
+std::size_t read_into(const std::filesystem::path& file, Bytes& out) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return 0;
+    }
+    in.read(reinterpret_cast<char*>(out.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+            static_cast<std::streamsize>(out.size()));
+    return static_cast<std::size_t>(in.gcount());
+}
+
+template <class Bytes>
+Expected<Bytes, ReadError> read_whole(const std::filesystem::path& file, std::uint64_t most) {
+    using Why = ReadError::Why;
+    std::error_code ec;
+    const std::filesystem::file_status what = std::filesystem::status(file, ec);
+    if (!std::filesystem::is_regular_file(what)) {
+        const bool missing = what.type() == std::filesystem::file_type::not_found;
+        return Unexpected{ReadError{.why = missing ? Why::missing : ec ? Why::unreadable : Why::no_file}};
+    }
+    const std::uint64_t size = std::filesystem::file_size(file, ec);
+    if (ec) {
+        return Unexpected{ReadError{.why = Why::unreadable}};
+    }
+    if (size > most) {
+        OPENMOO2_LOG_DEBUG("core", "'{}' is not read: {} bytes, at most {}", log::path_str(file), size, most);
+        return Unexpected{ReadError{.why = Why::too_large, .size = size, .most = most}};
+    }
+    Bytes out(static_cast<std::size_t>(size), typename Bytes::value_type{});
+    if (size != 0 && read_into(file, out) != out.size()) {
+        return Unexpected{ReadError{.why = Why::unreadable, .size = size}};
+    }
+    if (size == 0 && !std::ifstream{file, std::ios::binary}) {
+        return Unexpected{ReadError{.why = Why::unreadable}};
+    }
+    return out;
+}
+
+}  // namespace
+
+std::string ReadError::text() const {
+    switch (why) {
+        case Why::missing:
+            return "there is no such file";
+        case Why::no_file:
+            return "it is no ordinary file";
+        case Why::too_large:
+            return std::format("it has {} bytes, at most {} are read", size, most);
+        case Why::unreadable:
+            break;
+    }
+    return "the file cannot be read";
+}
+
+Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file, std::uint64_t most) {
+    return read_whole<std::vector<std::uint8_t>>(file, most);
+}
+
+Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most) {
+    return read_whole<std::string>(file, most);
+}
+
+std::vector<std::uint8_t> first_file_bytes(const std::filesystem::path& file, std::size_t count) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(file, ec)) {
+        return {};
+    }
+    std::vector<std::uint8_t> out(count);
+    out.resize(read_into(file, out));
+    return out;
+}
+
+}  // namespace openmoo2

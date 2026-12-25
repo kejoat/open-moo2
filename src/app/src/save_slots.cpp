@@ -776,25 +776,6 @@ GameIdentity game_identity(const save::SaveFile& save) {
     return out;
 }
 
-std::optional<save::SaveContent> read_save_content(const fs::path& file) {
-    const std::optional<std::string> bytes = read_whole_file(file);
-    if (!bytes) {
-        return std::nullopt;
-    }
-    save::SaveContent out{.save = save::Bytes(bytes->begin(), bytes->end()), .sidecar = std::nullopt};
-    std::error_code ec;
-    if (fs::exists(save::sidecar_path(file), ec)) {
-        out.sidecar = read_whole_file(save::sidecar_path(file));
-        if (!out.sidecar) {
-            return std::nullopt;
-        }
-    }
-    if (ec) {
-        return std::nullopt;
-    }
-    return out;
-}
-
 void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game) {
     session.own_files->files.insert_or_assign(file, OwnFile{std::move(content), std::move(game)});
 }

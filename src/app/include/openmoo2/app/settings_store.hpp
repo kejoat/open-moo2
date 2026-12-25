@@ -52,6 +52,8 @@ struct LoadedConfig {
 
 // A missing file is no problem (defaults, found = false); an unreadable one gives defaults and a warning.
 [[nodiscard]] LoadedConfig load_config(const std::filesystem::path& file);
+// A larger one is no configuration file.
+inline constexpr std::uint64_t kMostSettingsBytes = 16ULL * 1024 * 1024;
 
 // The first start: when `at.file` is missing, writes it from the best older file, or with the defaults. The older file
 // stays as it is. Does nothing when the file exists. Sentences for the log; `problems` are warnings.

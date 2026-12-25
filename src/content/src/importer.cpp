@@ -20,6 +20,7 @@
 #include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/lbx.hpp"
@@ -237,8 +238,9 @@ bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
 
 Manifest read_manifest(const fs::path& data_dir) {
     const fs::path path = data_dir / std::string(kManifestName);
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    constexpr std::uint64_t kMostBytes = 16ULL * 1024 * 1024;
+    auto text = read_file_text(path, kMostBytes);
+    if (!text) {
         throw ImportError("no-manifest",
                           std::format("'{}' not found: the data folder '{}' has no import yet "
                                       "(run 'openmoo2-tool import run')",
@@ -246,6 +248,7 @@ Manifest read_manifest(const fs::path& data_dir) {
                           "no-manifest", {to_utf8(path), to_utf8(data_dir)});
     }
     // Our own layout, read line by line: head fields first, then one file entry per line.
+    std::istringstream in(std::move(*text));
     Manifest m;
     std::string line;
     bool in_files = false;

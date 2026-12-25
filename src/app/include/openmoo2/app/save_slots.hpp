@@ -131,8 +131,6 @@ inline constexpr std::string_view kClosedSaveName = "CLOSED";
 inline constexpr std::string_view kBackupSuffix = ".backup";
 // What tells `save`'s game from another one.
 [[nodiscard]] GameIdentity game_identity(const save::SaveFile& save);
-// What `file` and its sidecar hold now; empty when that cannot be read.
-[[nodiscard]] std::optional<save::SaveContent> read_save_content(const std::filesystem::path& file);
 // The session knows that `file` holds `content`, a save of `game` (#580): keep_other_game does not take it apart while
 // file and sidecar hold exactly that.
 void remember_own_file(const Session& session, const std::filesystem::path& file, save::SaveContent content,

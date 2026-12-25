@@ -14,6 +14,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::app {
@@ -71,12 +72,8 @@ bool can_write_in(const fs::path& dir) {
 // File helpers of the configuration file.
 // The whole file; nullopt when it cannot be read.
 std::optional<std::string> read_text(const fs::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) {
-        return std::nullopt;
-    }
-    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    return in.bad() ? std::nullopt : std::optional{std::move(text)};
+    auto text = read_file_text(file, kMostSettingsBytes);
+    return text ? std::optional{std::move(*text)} : std::nullopt;
 }
 
 // Replaces `file` through a temporary file; the error text, empty on success.
