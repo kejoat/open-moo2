@@ -262,6 +262,10 @@ bool Economy::first_item_bought(int c) const {
     }
 }
 
+int Economy::left_over_production(int c) const {
+    return first_item_bought(c) ? 0 : s_.colonies.u16(c, cCarry);
+}
+
 // BC a queue item costs the colony (q = the s16 queue code): buildings with their discounts, ship and design costs
 // from their records, the fixed costs of the special items.
 int Economy::product_cost(int c, int q) const {

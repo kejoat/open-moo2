@@ -731,9 +731,10 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     // "Turns left" only for the item the colony itself builds now.
     if (code == view.queue[0]) {
         const std::int32_t net = view.industry - view.industry_upkeep;
+        const std::int32_t done = view.progress + (view.bought_gone ? view.bought : 0);
         std::int32_t turns = 1;
-        if (view.bought == 0 && view.progress < cost) {
-            turns = net < 1 ? kBuildTimeNever : std::max<std::int32_t>(1, (cost - view.progress + net - 1) / net);
+        if ((view.bought == 0 || view.bought_gone) && done < cost) {
+            turns = net < 1 ? kBuildTimeNever : std::max<std::int32_t>(1, (cost - done + net - 1) / net);
         }
         put(kTurnsLeftFormat, turns);
     }

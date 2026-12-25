@@ -243,6 +243,23 @@ TEST_CASE("colonies list: turns to completion and the BUY state follow the origi
     CHECK(bought.turns == 1);
     CHECK(bought.bought);
     CHECK_FALSE(bought.buyable);
+    // With the repair these 5 are left over from an item that is gone: they count for this one (#1180).
+    put16(bytes, colony_at(0) + 0xE9, 6);
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    const auto options = sim::view_options_from({"fix.colony.bought_item_locked"});
+    const auto left = save::to_colonies_list_view(*file, 0, rules, "crafted", options);
+    REQUIRE(left);
+    CHECK(left->rows[0].turns == (cost - 5 + 4) / 5);
+    CHECK_FALSE(left->rows[0].bought);
+    // The bought item itself is shown as ever.
+    put16(bytes, colony_at(0) + 0x12C, static_cast<std::uint16_t>(cost));
+    const auto paid = save::parse_save(bytes, "crafted");
+    REQUIRE(paid);
+    const auto whole = save::to_colonies_list_view(*paid, 0, rules, "crafted", options);
+    REQUIRE(whole);
+    CHECK(whole->rows[0].turns == 1);
+    CHECK(whole->rows[0].bought);
 }
 
 TEST_CASE("colonists put back without a calculation leave the colony's sums without their work (#235)",

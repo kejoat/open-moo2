@@ -600,8 +600,8 @@ void on_economy(TurnState& s, const std::function<void(EconomyState&)>& fn) {
     lend();
 }
 
-// A building of colony 0 is destroyed as by a saboteur in the turn (0x145EA).
-void destroyed(TurnState& s, const TurnRules& rules, int building) {
+// Runs a routine of the losses of a colony (ColonyLoss) on the game.
+void on_loss(TurnState& s, const TurnRules& rules, const std::function<void(ColonyLoss&)>& fn) {
     on_economy(s, [&](EconomyState& e) {
         const ColonyAttackRules tables{.economy = &rules.economy,
                                        .combat = &rules.combat,
@@ -609,8 +609,14 @@ void destroyed(TurnState& s, const TurnRules& rules, int building) {
                                        .ai = &rules.ai,
                                        .leaders = &rules.leaders};
         const ColonyAttackEnv env;
-        ColonyLoss(e, tables, env).remove_building(0, building);
+        ColonyLoss loss(e, tables, env);
+        fn(loss);
     });
+}
+
+// A building of colony 0 is destroyed as by a saboteur in the turn (0x145EA).
+void destroyed(TurnState& s, const TurnRules& rules, int building) {
+    on_loss(s, rules, [&](ColonyLoss& loss) { loss.remove_building(0, building); });
 }
 
 // Colony 0 with a building and an item that needs it, a rich empire that may build freighters.
@@ -794,4 +800,50 @@ TEST_CASE("faults: the automatic builder and a computer empire use the productio
         CHECK(s.colonies.u16(1, kCarry) == 0);
         CHECK(s.colonies.u8(1, 0x136 + kFactory) == 1);
     }
+}
+
+TEST_CASE("faults: a colony conquered in the turn of a purchase takes the orders of its new owner (#1180)",
+          "[sim][faults]") {
+    const auto rules = locking_rules();
+    constexpr int kYard = 8;
+    TurnState s = one_star({3, 3});
+    put_colony(s, 0, 0, kOther, false);
+    put_colony(s, 1, 1, kPlayer, false);
+    s.players.w32(kPlayer, kTreasury, 100000);
+    s.players.w8(kPlayer, kFreighterTech, 3);
+    s.colonies.w16(0, 0x115, kYard);
+    s.colonies.w16(0, kCarry, static_cast<std::uint32_t>(rules->economy.building_cost[kYard]));
+    on_loss(s, *rules, [&](ColonyLoss& loss) { loss.change_owner(0, kPlayer, nullptr); });
+    REQUIRE(s.colonies.u8(0, 0) == kPlayer);
+    check_free(s, 0);
+}
+
+TEST_CASE("faults: BUY pays the rest of the item that inherits a purchase (#1180)", "[sim][faults]") {
+    constexpr int kYard = 8;  // dearer than the ship that was bought
+    const auto locking = locking_rules();
+    TurnState s = with_ship(kYard, 0, 2);
+    buy_item(s, *locking);
+    destroyed(s, *locking, kYard);
+    const int left = s.colonies.u16(0, kCarry);
+    s.colonies.w16(0, 0x115, kYard);
+    const int cost = locking->economy.building_cost[kYard];
+    REQUIRE(left > 0);
+    REQUIRE(left < cost);
+    const Command buy{.player = kPlayer, .order = BuyProduction{.colony = 0}};
+    TurnState original = s;
+    CHECK(apply_command(original, *rules_with({}), buy).refusal == CommandRefusal::already_bought);  // as in 1.31
+    const auto treasury = static_cast<int>(s.players.u32(kPlayer, kTreasury));
+    const auto r = apply_command(s, *locking, buy);
+    INFO(r.message);
+    REQUIRE(r.ok());
+    CHECK(r.production == cost - left);  // only what was missing
+    CHECK(r.bc >= 2 * (cost - left));
+    CHECK(static_cast<int>(s.players.u32(kPlayer, kTreasury)) == treasury - r.bc);
+    CHECK(s.colonies.u16(0, kCarry) == cost);
+    // Now it is a bought item like any other.
+    CHECK(apply_command(s, *locking, buy).refusal == CommandRefusal::already_bought);
+    CHECK(apply_command(s, *locking, queue_of(0, kOnlyTradeGoods)).refusal == CommandRefusal::bought_item_locked);
+    end_turn(s, *locking);
+    CHECK(s.colonies.u8(0, 0x136 + kYard) == 1);
+    CHECK(s.colonies.u16(0, kCarry) == 0);
 }

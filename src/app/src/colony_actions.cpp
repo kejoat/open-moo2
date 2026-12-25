@@ -132,7 +132,8 @@ bool load_visit(Visit& v, std::string& error) {
         return false;
     }
     const auto rules = session_turn_rules(s);
-    auto panel = save::to_colony_panel_view(v.game(), rules->economy, v.colony, s.viewer);
+    auto panel = save::to_colony_panel_view(v.game(), rules->economy, v.colony, s.viewer, s.save_name,
+                                            rules->small.fix_bought_item_locked);
     if (!panel) {
         error = panel.error().message;
         return false;
@@ -178,7 +179,8 @@ void show_half_sent(Visit& v, std::uint16_t to, std::uint8_t sent) {
         game = std::move(*rest);
     }
     auto view = save::to_colony_view(game, v.colony, s.viewer);
-    auto panel = save::to_colony_panel_view(game, rules->economy, v.colony, s.viewer);
+    auto panel = save::to_colony_panel_view(game, rules->economy, v.colony, s.viewer, s.save_name,
+                                            rules->small.fix_bought_item_locked);
     if (!view || !panel) {
         return;
     }
@@ -337,7 +339,8 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
             continue;
         }
         auto view = save::to_colony_view(game, c, v.session.viewer);
-        auto panel = save::to_colony_panel_view(game, rules->economy, c, v.session.viewer);
+        auto panel = save::to_colony_panel_view(game, rules->economy, c, v.session.viewer, v.session.save_name,
+                                                rules->small.fix_bought_item_locked);
         if (!view || !panel) {
             OPENMOO2_LOG_WARN("app", "send box: colony {}: {}", c,
                               !view ? view.error().message : panel.error().message);

@@ -108,7 +108,8 @@ sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16
     return out;
 }
 
-sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony) {
+sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony,
+                          bool left_over_counts) {
     const Colony& c = save.colonies[colony];
     sim::QueueHead out = queue_item(save, colony, s16_at(c.raw, kQueue));
     const int q = out.item;
@@ -116,6 +117,10 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
     out.cost = static_cast<std::int16_t>(economy.item_cost(colony, q));
     out.progress = s16_at(c.raw, kProgress);
     out.bought = s16_at(c.raw, kBought) != 0;
+    if (left_over_counts && out.bought && !economy.first_item_bought(colony)) {
+        out.bought = false;
+        out.progress += economy.left_over_production(colony);
+    }
     const int net = static_cast<std::int16_t>(s16_at(c.raw, kIndustry) - c.raw[kIndustryUpkeep]);
     int turns = 1;
     if (!out.bought && out.progress < out.cost) {
@@ -127,7 +132,7 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
 
 Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& save, const sim::EconomyRules& rules,
                                                                std::uint16_t colony, sim::PlayerId viewer,
-                                                               std::string_view name) {
+                                                               std::string_view name, bool left_over_counts) {
     // The same checks of the record (owner, planet, population) as for the rest of the screen.
     if (auto base = to_colony_view(save, colony, viewer, name); !base) {
         return Unexpected{base.error()};
@@ -198,7 +203,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
         v.officer_turns = static_cast<std::uint8_t>(turns < 128 ? turns : 0);
     }
     v.autobuild = c.raw[kAutobuild] != 0;
-    v.head = queue_head(save, economy, colony);
+    v.head = queue_head(save, economy, colony, left_over_counts);
     const int to_buy = economy.cost_to_buy(colony, v.head.item, v.head.progress);
     const int treasury = static_cast<std::int32_t>(state->players.u32(viewer, static_cast<int>(kPlayerReserveOffset)));
     v.buyable = !v.head.bought && !v.blockaded && to_buy > 0 && to_buy <= treasury;
