@@ -21,6 +21,8 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -268,14 +270,42 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     s.run.note_english = "a run";
     s.news_events = {TurnEvent{.text = "news"}};
     s.shown_star = 7;
+    s.journal = {"35002 tax 0 10"};
     s.undo.observe(s);
     s.scouts = {{.empire = 0, .ship = 4, .name = 5}};
+    s.build_waits = {{.empire = 0, .colony = 2, .items = {5}}};
+    s.last_destination = std::uint16_t{9};
     s.undo.observe(s);  // a ship sent out to explore can be taken back
     REQUIRE(s.undo.size() == 1);
     REQUIRE(s.replay.recording());
     const std::size_t recorded = s.replay.record()->entries.size();
     REQUIRE(recorded > 0);
     const save::Bytes before = state_of(s);
+    // Everything else a load clears (Session::forget_game) and RunningGame has to put back by name (#1167).
+    *s.report_tab = 2;
+    s.idle_colony_shown = std::uint16_t{3};
+    s.seats = std::make_shared<app::SeatMemory>();
+    s.pending_landing = std::uint16_t{4};
+    s.pending_reports = {"a report"};
+    s.pending_news.emplace_back().text = "a story";
+    s.pending_summary = true;
+    s.pending_invaders.emplace();
+    s.open_window.emplace().journal = 1;
+    s.loaded_windows = {app::WaitingWindows{.empire = 2, .reports = {"for two"}}};
+    s.council_winner = 1;
+    s.game_end.emplace();
+    s.end_scores.resize(2);
+    s.sidecar.emplace().options = {"fix.popup.colony_ship_count"};
+    s.origin = std::string{save::kOriginOriginal131};
+    s.origin_sha256 = std::string(64, 'a');
+    s.rules_notice = {"rules", "Regeln"};
+    s.windows_held = true;
+    s.map_camera.scale = 10;
+    s.command_count.total = 7;
+    s.new_ships_unread.command_points = 3;
+    s.invader_prices.emplace().cut = true;
+    const auto seats = s.seats;
+    const std::string name = s.save_name;
 
     fs::create_directories(g.root);
     const fs::path file = g.root / "SAVE3.GAM";
@@ -310,6 +340,33 @@ TEST_CASE("saves: a save that is refused late leaves everything of the running g
     CHECK(s.run.note_english == "a run");
     CHECK(s.news_events.size() == 1);
     CHECK(s.shown_star == 7);
+    CHECK(s.save_name == name);
+    CHECK(s.game_mode == save::SidecarMode::modern);
+    CHECK(s.journal == std::vector<std::string>{"35002 tax 0 10"});
+    CHECK(s.build_waits.size() == 1);
+    CHECK(s.last_destination == 9);
+    CHECK(*s.report_tab == 2);
+    CHECK(s.idle_colony_shown == 3);
+    CHECK(s.seats == seats);
+    CHECK(s.pending_landing == 4);
+    CHECK(s.pending_reports == std::vector<std::string>{"a report"});
+    CHECK((s.pending_news.size() == 1 && s.pending_news[0].text == "a story"));
+    CHECK(s.pending_summary);
+    CHECK(s.pending_invaders.has_value());
+    CHECK((s.open_window && s.open_window->journal == 1));
+    CHECK((s.loaded_windows.size() == 1 && s.loaded_windows[0].empire == 2));
+    CHECK(s.council_winner == 1);
+    CHECK(s.game_end.has_value());
+    CHECK(s.end_scores.size() == 2);
+    CHECK((s.sidecar && s.sidecar->options.size() == 1));
+    CHECK(s.origin == save::kOriginOriginal131);
+    CHECK(s.origin_sha256 == std::string(64, 'a'));
+    CHECK(s.rules_notice[0] == "rules");
+    CHECK(s.windows_held);
+    CHECK(s.map_camera.scale == 10);
+    CHECK(s.command_count.total == 7);
+    CHECK(s.new_ships_unread.command_points == 3);
+    CHECK((s.invader_prices && s.invader_prices->cut));
     CHECK(s.undo.size() == 1);
     CHECK((s.replay.recording() && s.replay.record()->entries.size() == recorded));
     CHECK(s.undo.take_back(s).has_value());
