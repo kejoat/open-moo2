@@ -236,6 +236,7 @@ TEST_CASE("a run of turns over real games equals the same single turns with thei
         // The windows of the loaded game come first, in both.
         (void)read_windows(run);
         (void)read_windows(single);
+        run.session.comforts.run_turns = true;  // off at first (S132)
         run.session.comforts.run_limit = 12;
         ComfortSettings settings;
         settings.comforts = run.session.comforts;

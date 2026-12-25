@@ -4,8 +4,12 @@
 #include "openmoo2/core/comfort_settings.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <string>
+#include <utility>
 
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/setting_places.hpp"
 
 using namespace openmoo2;
 
@@ -304,6 +308,27 @@ TEST_CASE(
     CHECK_FALSE(saved.settings.comforts.settlers);
     CHECK_FALSE(saved.settings.comforts.research_chance);
     CHECK_FALSE(saved.settings.comforts.natural_names);
+}
+
+// The owner's choice S132 (#1053): a new player switches them on himself, on the page Gameplay.
+TEST_CASE("comfort settings: running turns and all ships waiting are off at first and never in Classic (S132)",
+          "[core][settings][comforts]") {
+    for (const auto& [member, key] : {std::pair{&ComfortFeatures::run_turns, "run_turns"},
+                                      std::pair{&ComfortFeatures::battle_wait_all, "battle_wait_all"}}) {
+        INFO(key);
+        CHECK_FALSE(default_comfort_settings().comforts.*member);
+        const std::size_t place = setting_place(key);
+        REQUIRE(place != kNoSettingPlace);
+        CHECK(kSettingPlaces[place].section == "gameplay");
+        // A file keeps what it says; one that does not name the switch has it off, too.
+        const ComfortParse on = parse_comfort_settings(std::string{key} + " = true\n");
+        CHECK(on.warnings.empty());
+        CHECK(on.settings.comforts.*member);
+        CHECK(effective_comfort_settings(on.settings, false).comforts.*member);
+        CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.*member);
+        CHECK(parse_comfort_settings(format_comfort_settings(on.settings)).settings.comforts.*member);
+        CHECK_FALSE(parse_comfort_settings("music_volume = 30\n").settings.comforts.*member);
+    }
 }
 
 TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)", "[core][settings]") {
