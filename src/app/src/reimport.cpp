@@ -140,8 +140,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                 auto again = std::make_unique<ui::ConfirmBoxScreen>(
                     art, fonts,
                     render::utf8_to_font_text(
-                        de ? std::format("Das Spiel konnte nicht gespeichert werden: {} Trotzdem weiter?", err)
-                           : std::format("The game could not be saved: {} Go on anyway?", err)),
+                        std::format("{} {}", auto_not_saved_text(session), de ? "Trotzdem weiter?" : "Go on anyway?")),
                     nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
                 again->set_beside_game();
                 again->set_follow_up([open](bool go) mutable {

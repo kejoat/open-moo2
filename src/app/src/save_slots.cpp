@@ -756,6 +756,39 @@ std::string save_to_slot(Session& session, int number, std::string_view name) {
     return err;
 }
 
+// The sentences for a game that did not get to SAVEn of `dir` (#1084).
+static std::string not_saved_text(const Session& session, const fs::path& dir, int number) {
+    const bool de = session.language == Language::german;
+    const std::string_view what = de ? "Das Spiel konnte nicht gespeichert werden" : "The game could not be saved";
+    if (campaign_forbids_saving(session)) {
+        return campaign_saving_text(session);
+    }
+    if (dir.empty()) {
+        return std::format("{}: {}", what, de ? "Es gibt keinen Ordner für Spielstände." : "there is no save folder.");
+    }
+    if (!save_folder_problem(dir).empty()) {
+        return std::format("{}: {}", what,
+                           de ? "Der Ordner für Spielstände gehört zum Originalspiel, und dort schreibt OpenMOO2 nie."
+                              : "the save folder belongs to the original game, and OpenMOO2 never writes there.");
+    }
+    const std::string name = content::to_utf8(game_save_path(session, {}, std::format("SAVE{}", number)));
+    return de ? std::format(
+                    "{}. Vielleicht ist der Datenträger voll, oder {} ist schreibgeschützt oder in einem anderen "
+                    "Programm geöffnet.",
+                    what, name)
+              : std::format("{}. Perhaps the disk is full, or {} is write-protected or open in another program.", what,
+                            name);
+}
+
+std::string slot_not_saved_text(const Session& session, int number) {
+    return not_saved_text(session, session.save_dir, number);
+}
+
+std::string auto_not_saved_text(const Session& session) {
+    return not_saved_text(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir,
+                          kAutoSaveSlot);
+}
+
 fs::path auto_save_folder(const Session& session) {
     if (!session.auto_save_dir.empty()) {
         return session.auto_save_dir;
