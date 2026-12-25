@@ -6,12 +6,12 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <optional>
 
 #include "cli_common.hpp"
 #include "openmoo2/cli/png.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/formats/smk.hpp"
 
 namespace openmoo2::cli {
@@ -34,13 +34,12 @@ Expected<Clip, CommandResult> read_clip(std::string_view path) {
     if (!fs::is_regular_file(p, ec)) {
         return Unexpected{failure("file-not-found", std::format("{}: no such file", path))};
     }
-    std::ifstream in(p, std::ios::binary);
-    Clip clip{.bytes = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()},
-              .path = std::string{path}};
-    if (!in && !in.eof()) {
-        return Unexpected{failure("io", std::format("{}: cannot read the file", path))};
+    constexpr std::uint64_t kMostBytes = 1024ULL * 1024 * 1024;
+    auto bytes = read_file_bytes(p, kMostBytes);
+    if (!bytes) {
+        return Unexpected{failure("io", std::format("{}: {}", path, bytes.error().text()))};
     }
-    return clip;
+    return Clip{.bytes = std::move(*bytes), .path = std::string{path}};
 }
 
 // A decoder error as the command's result.

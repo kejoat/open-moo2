@@ -20,7 +20,6 @@
 #include <exception>
 #include <fstream>
 #include <initializer_list>
-#include <iterator>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -30,6 +29,7 @@
 
 #include "log_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
 
@@ -901,14 +901,14 @@ std::filesystem::path write_support_bundle(const std::filesystem::path& out_dir,
     const std::string home = home_folder();
     // Text files with the home folder (user name) written as "~"; minidumps and other binary files as they are.
     const auto copy_text = [&home](const fs::path& source, const fs::path& target, std::error_code& copy_ec) {
-        std::ifstream in{source, std::ios::binary};
-        std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        if (!in && !in.eof()) {
+        constexpr std::uint64_t kMostBytes = 256ULL * 1024 * 1024;  // far above any log of ours
+        const auto text = read_file_text(source, kMostBytes);
+        if (!text) {
             copy_ec = std::make_error_code(std::errc::io_error);
             return;
         }
         std::ofstream out{target, std::ios::binary | std::ios::trunc};
-        out << hide_home_folder(text, home);
+        out << hide_home_folder(*text, home);
         if (!out) {
             copy_ec = std::make_error_code(std::errc::io_error);
         }
