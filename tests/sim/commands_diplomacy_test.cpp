@@ -259,9 +259,9 @@ TEST_CASE("diplomacy commands: research treaty, peace, pact and alliance change 
         s.players.w8(kAi, 0x717 + kHuman, 40);  // the war has lasted
         const CommandResult r = apply_command(s, rules, cmd(ProposeTreaty{.other = kAi, .kind = 3}));
         REQUIRE(r.ok());
-        if (r.answer == 1) {
-            CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == 3);
-        }
+        REQUIRE(r.answer == 1);  // the random numbers are fixed: a no would leave the peace untested (#1195)
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == 3);
+        CHECK(s.players.u8(kAi, dip::kTreaty + kHuman) == 3);
     }
 }
 
@@ -598,13 +598,10 @@ TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
     REQUIRE(r.ok());
     CHECK(r.reply >= 0xA5);
     CHECK(r.reply <= 0xA9);
-    if (r.answer == 1) {
-        CHECK(s.players.i16(kAi, dip::kTribute + 2 * kHuman) == 1);
-    }
+    REQUIRE(r.answer == 1);  // the random numbers are fixed: a no would leave the tribute untested (#1195)
+    CHECK(s.players.i16(kAi, dip::kTribute + 2 * kHuman) == 1);
     // a second tribute demand is not possible while one runs, a bad kind does not exist
-    if (r.answer == 1) {
-        CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 4})).refusal == CommandRefusal::not_possible);
-    }
+    CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 4})).refusal == CommandRefusal::not_possible);
     CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 9})).refusal == CommandRefusal::bad_proposal);
     CHECK(apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 7})).refusal == CommandRefusal::not_possible);
     // a target that is not on the list is refused without a change
