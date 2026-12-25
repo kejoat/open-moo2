@@ -200,6 +200,20 @@ int Combat::strategic_combat(const std::vector<int>& fa, int na, const std::vect
         result = -1;
         strategic.monster(s_.attacker_player, -1, s_.defender_player);
     }
+    // fix.events.monster_news: a monster that falls together with the last defender is told as beaten, too.
+    if (result == 0 && r_.fix_monster_news && !fa.empty() && !fd.empty() &&
+        lay.from_monsters(s_.attacker_player) != lay.from_monsters(s_.defender_player)) {
+        const bool attacks = lay.from_monsters(s_.attacker_player);
+        const int beast = attacks ? s_.attacker_player : s_.defender_player;
+        const int other = attacks ? s_.defender_player : s_.attacker_player;
+        bool lives = false;
+        for (int i = 0; i < s16(s_.count); ++i) {
+            lives = lives || (Q.u8(i, qf::owner) == beast && Q.u8(i, qf::state) == 0 && Q.i16(i, qf::ship) != -1);
+        }
+        if (!lives && !lay.special(other) && SB.u8(attacks ? fa.at(0) : fd.at(0), 0x13) != 0) {
+            strategic.monster(beast, -1, other);
+        }
+    }
     // The summary of the battle.
     {
         CombatSummary sum;

@@ -307,7 +307,8 @@ void movement_message(Ctx& c, const MovementEffect& e) {
     }
     if (e.kind == MovementEffectKind::owner_left && !e.v.empty() &&
         !c.hooks.battles_alone) {  // a roaming monster went away by itself
-        monster_event(c.ts.events, layout_of(c.ts.players), static_cast<int>(e.v[0]), -1, -1);
+        monster_event(c.ts.events, layout_of(c.ts.players), static_cast<int>(e.v[0]), -1, -1,
+                      c.r.events.fix_monster_news ? -1 : kNoMonsterFix);
     }
     if (e.kind == MovementEffectKind::message && e.v.size() == 5) {
         c.message(e.v[0],
@@ -1763,7 +1764,12 @@ BattleFilm beaten_guardian(Ctx& c, Ai& ai, ColonyLoss& loss, int empire) {
 // 0xF9711: what a roaming monster did in a battle, in its event slot.
 void battle_monster_event(const Ctx& c, EconomyState& st, int side, int planet, int winner) {
     if (!c.hooks.battles_alone) {
-        monster_event(st.events, layout_of(st.players), side, planet, winner);
+        int owner = kNoMonsterFix;
+        if (c.r.events.fix_monster_news) {  // the news name the empire whose colony is bombed
+            const int colony = planet >= 0 ? st.planets.i16(planet, 0) : -1;
+            owner = colony >= 0 ? st.colonies.i8(colony, 0) : -1;
+        }
+        monster_event(st.events, layout_of(st.players), side, planet, winner, owner);
     }
 }
 
