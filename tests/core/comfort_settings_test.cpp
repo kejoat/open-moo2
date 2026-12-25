@@ -285,20 +285,23 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     CHECK(bad.settings == default_comfort_settings());
 }
 
-TEST_CASE("comfort settings: tax rate, settlers and chance are on at first and never in Classic (#701, #702, #703)",
-          "[core][settings][comforts]") {
-    for (const auto member :
-         {&ComfortFeatures::tax_rate, &ComfortFeatures::settlers, &ComfortFeatures::research_chance}) {
+TEST_CASE(
+    "comfort settings: tax rate, settlers, chance and German names are on at first and never in Classic (#701 to "
+    "#703, #1051)",
+    "[core][settings][comforts]") {
+    for (const auto member : {&ComfortFeatures::tax_rate, &ComfortFeatures::settlers, &ComfortFeatures::research_chance,
+                              &ComfortFeatures::natural_names}) {
         CHECK(default_comfort_settings().comforts.*member);
         CHECK(effective_comfort_settings(default_comfort_settings(), false).comforts.*member);
         CHECK_FALSE(effective_comfort_settings(default_comfort_settings(), true).comforts.*member);
     }
-    const ComfortParse saved =
-        parse_comfort_settings("map_tax_rate = false\nsummary_settlers = false\nresearch_chance = false\n");
+    const ComfortParse saved = parse_comfort_settings(
+        "map_tax_rate = false\nsummary_settlers = false\nresearch_chance = false\nnatural_names = false\n");
     CHECK(saved.warnings.empty());
     CHECK_FALSE(saved.settings.comforts.tax_rate);
     CHECK_FALSE(saved.settings.comforts.settlers);
     CHECK_FALSE(saved.settings.comforts.research_chance);
+    CHECK_FALSE(saved.settings.comforts.natural_names);
 }
 
 TEST_CASE("comfort settings: widescreen round-trips and is off in Classic (#164)", "[core][settings]") {

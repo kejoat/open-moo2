@@ -62,6 +62,7 @@ struct ComfortFeatures {
     bool settlers = true;         // the turn summary lists the colonists under way with their arrival (#702)
     bool research_chance = true;  // the research screen shows the chance of a breakthrough beside the points (#703)
     bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
+    bool natural_names = true;    // with German data three peoples have more natural German names (#1051)
     int autosave_slots = 1;       // how many files "auto-save every turn" keeps (1 = the last turn only)
     // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
@@ -114,6 +115,7 @@ struct ComfortFeatures {
                 .settlers = false,
                 .research_chance = false,
                 .own_pictures = false,
+                .natural_names = false,
                 .autosave_slots = kAutosaveSlotsMin,
                 .message_log = false,
                 .run_turns = false,
@@ -142,7 +144,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 42> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
@@ -257,6 +259,9 @@ inline constexpr std::array<ComfortFlag, 42> kComfortFlags{{
     {"own_pictures", &ComfortFeatures::own_pictures, "Own pictures", "Eigene Bilder",
      "Council: a hall from your own PNG pictures in the folder pictures/council beside the saves, if any.",
      "Rat: eine Halle aus eigenen PNG-Bildern im Ordner pictures/council neben den Spielständen, falls vorhanden."},
+    {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
+     "German game data: three peoples have more natural German names on every screen. Saved games do not change.",
+     "Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände ändern sich nicht."},
     {"message_log", &ComfortFeatures::message_log, "Message log", "Meldungsprotokoll",
      "{messages} opens the messages of the last turns, newest first; a click goes to the place.",
      "{messages} öffnet die Meldungen der letzten Spielzüge, die neuesten zuerst; ein Klick führt zum Ort."},

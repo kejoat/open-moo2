@@ -33,6 +33,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
+#include "shown_names.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
 #include "turn_windows.hpp"
@@ -139,14 +140,14 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
         const auto score = static_cast<std::int16_t>(
             sim::make_score_view(*state, session.rules->endgame, costs, seat.empire).parts.score);
         const std::string points = with_commas(score);
-        const std::array<FormatArg, 3> args{std::string_view{player.leader}, std::string_view{player.race},
+        const std::string race = shown_race(session, player);
+        const std::array<FormatArg, 3> args{std::string_view{player.leader}, std::string_view{race},
                                             std::string_view{points}};
-        rows.push_back(
-            {.empire = seat.empire,
-             .race = player.raw[kRaceByte],
-             .banner = player.raw[kBannerByte],
-             .done = seat.done,
-             .text = scores ? format_game_text(format, args) : std::format("{}, {}", player.leader, player.race)});
+        rows.push_back({.empire = seat.empire,
+                        .race = player.raw[kRaceByte],
+                        .banner = player.raw[kBannerByte],
+                        .done = seat.done,
+                        .text = scores ? format_game_text(format, args) : std::format("{}, {}", player.leader, race)});
     }
     return rows;
 }

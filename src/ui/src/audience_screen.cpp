@@ -9,6 +9,7 @@
 #include <format>
 #include <span>
 
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/blend.hpp"
@@ -406,9 +407,14 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     if (!header || !heading) {
         return fail(!header ? header.error() : heading.error());
     }
+    // A sentence with the names in the case it asks for (#1051).
+    const auto said = [&](std::string_view text, const sim::AudienceView& with) {
+        std::string out = fill_audience_text(text, with, viewer_race, other_race);
+        return assets.natural_names() ? inflected_text(out) : out;
+    };
     sim::AudienceView header_view = view;
     header_view.facts.clear();  // the header comes from another text file, whose codes mean other things
-    art->header = fill_audience_text(*header, header_view, viewer_race, other_race);
+    art->header = said(*header, header_view);
     art->heading = *heading;
     for (std::size_t i = 0; i < std::min(view.entry_count, sim::kAudienceEntries); ++i) {
         auto entry = message("JIMTEXT.LBX", view.messages[i]);
@@ -528,7 +534,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
         const std::size_t slot = view.statement && view.pick
                                      ? *view.pick % entry->used_slots
                                      : rng.rnd(static_cast<std::uint32_t>(entry->used_slots)) - 1;
-        art->message = fill_audience_text(entry->slots[slot], view, viewer_race, other_race);
+        art->message = said(entry->slots[slot], view);
     }
     // The replies the proposals and answers can have: the messages 0x42 and 0x82..0xAF with their wordings; the two
     // greetings before them come back after a demand that leaves the message as it is.
@@ -541,8 +547,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
             art->friendly[static_cast<int>(n)] = parsed->flag != 0;
         }
         for (std::size_t k = 0; parsed && k < parsed->used_slots; ++k) {
-            art->replies[static_cast<int>(n)].push_back(
-                fill_audience_text(parsed->slots[k], view, viewer_race, other_race));
+            art->replies[static_cast<int>(n)].push_back(said(parsed->slots[k], view));
         }
     }
     if (view.request.message != 0) {

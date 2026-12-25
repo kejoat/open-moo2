@@ -43,7 +43,7 @@ std::string named(const std::function<std::string(int)>& name, int number) {
     return out.empty() ? std::to_string(number) : out;
 }
 
-constexpr std::array<std::string_view, 5> kNumbered{"race", "leader", "technology", "building", "star"};
+constexpr std::array<std::string_view, 6> kNumbered{"race", "race_dat", "leader", "technology", "building", "star"};
 constexpr std::array<std::string_view, 3> kWithId{"place", "empire", "counter"};
 constexpr std::array<std::string_view, 2> kAlone{"ruler", "player_race"};
 
@@ -92,6 +92,9 @@ std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) 
     const int number = number_of(p.value).value_or(-1);
     if (p.kind == "race") {
         return named(names.race, number);
+    }
+    if (p.kind == "race_dat") {  // the German dative plural (#1051)
+        return named(names.race_dative ? names.race_dative : names.race, number);
     }
     if (p.kind == "leader") {
         return named(names.leader, number);

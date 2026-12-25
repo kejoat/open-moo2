@@ -13,6 +13,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/ship_window.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -86,6 +87,7 @@ Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
         }
         sim::fill_fleet_details(*view, *state, *session_turn_rules(session));
     }
+    show_names(session, *view);
     return std::move(*view);
 }
 

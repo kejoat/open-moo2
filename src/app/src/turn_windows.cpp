@@ -36,6 +36,7 @@
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/science_screen.hpp"
 #include "planet_facts.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -193,9 +194,7 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
                       : decltype((*e)->at(0)){Unexpected{formats::TextError{}}};
         return text ? std::string{*text} : std::string{};
     };
-    const auto race = [&](std::size_t n) {
-        return n < session.save->players.size() ? session.save->players[n].race : std::string{};
-    };
+    const auto race = [&](std::size_t n) { return shown_race(session, *session.save, static_cast<int>(n)); };
     const auto article = [&](const std::string& of) -> std::string {
         if (session.assets->language() != 0) {
             return {};
@@ -255,6 +254,7 @@ std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
         OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", view.error().message);
         return nullptr;
     }
+    show_names(session, view->row);
     auto art =
         ui::load_leader_offer_art(*session.assets, view->row, session.rules->leaders, ui::LeaderOfferMode::notice);
     if (!art) {
@@ -398,6 +398,7 @@ Window message_window(Session& session) {
                                        session.rules->research);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
+        show_names(session, *view);
         sim::Rng rng = state->rng;  // the order draws from the game's generator; a copy tells now what that will be
         if (question) {
             // The music, the wording of the message (prepared, not shown yet), the greeting's, then the request's.
@@ -469,9 +470,7 @@ Window spy_window(Session& session) {
         return std::nullopt;
     }
     constexpr const char* kWhat = "report of the spies";
-    const auto race = [&](std::size_t n) {
-        return n < session.save->players.size() ? session.save->players[n].race : std::string{};
-    };
+    const auto race = [&](std::size_t n) { return shown_race(session, *session.save, static_cast<int>(n)); };
     auto names = session.assets->tech_names();
     const auto name_at = [&](std::size_t first, std::size_t n) {
         return names && first + n < (*names)->size() ? (**names)[first + n] : std::string{};
@@ -611,6 +610,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(Session&
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    show_names(session, *view);
     make_statement(*view, q.tables->rng, q.message, wordings);
     add_facts(session, *state, *view, q.message);
     auto art = ui::load_audience_art(*session.assets, *view);

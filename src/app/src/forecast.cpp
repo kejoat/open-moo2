@@ -19,6 +19,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -84,8 +85,7 @@ std::string side_name(Session& session, const save::SaveFile& game, int owner) {
     if (is_other(game, owner)) {
         return session.assets ? ui::monster_name(*session.assets, owner) : std::string{};
     }
-    return static_cast<std::size_t>(owner) < game.players.size() ? game.players[static_cast<std::size_t>(owner)].race
-                                                                 : std::string{};
+    return shown_race(session, game, owner);
 }
 
 // "good", "even", "poor" or "unknown" for one side.

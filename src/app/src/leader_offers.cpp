@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 
@@ -27,6 +28,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     if (!*offer) {
         return std::nullopt;
     }
+    show_names(session, (*offer)->row);
     const sim::LeaderOfferView& view = **offer;
     OPENMOO2_LOG_INFO("app", "leader {} offers to join empire {} for {} BC (treasury {})", view.row.record,
                       session.viewer, view.row.cost, view.treasury);

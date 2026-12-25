@@ -229,6 +229,11 @@ TEST_CASE("campaign: placeholders take names of the game, unknown ones stay", "[
     CHECK(say((*package)->texts, "hello", context) == "We, Empire1, saw Ada at Star3.");
     CHECK(fill_placeholders("{race:5} {race:6} {counter:trust} {counter:none} {what} {race:x} { {", context) ==
           "Fives 6 8 {counter:none} {what} {race:x} { {");
+    // The German dative (#1051): the name itself while nobody says another one.
+    CHECK(fill_placeholders("{race_dat:5} {race_dat:6} {race_dat:x}", context) == "Fives 6 {race_dat:x}");
+    names.race_dative = [](int r) { return r == 5 ? std::string{"Fivesn"} : std::string{}; };
+    CHECK(fill_placeholders("{race:5} {race_dat:5}", context) == "Fives Fivesn");
+    CHECK(unknown_placeholders("{race_dat:5} {race_dat}") == std::vector<std::string>{"race_dat"});
     CHECK(unknown_placeholders("{race:5} {what} {race:x} {ruler:1}") ==
           std::vector<std::string>{"what", "race:x", "ruler:1"});
 }

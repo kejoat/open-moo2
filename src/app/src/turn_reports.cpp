@@ -35,6 +35,7 @@
 #include "openmoo2/ui/turn_summary_screen.hpp"
 #include "openmoo2/ui/units.hpp"
 #include "openmoo2/ui/video.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 
@@ -492,7 +493,11 @@ ui::Transition next_turn_summary(Session& session) {
 ui::Transition next_turn_report(Session& session) {
     if (!session.pending_news.empty() && session.assets) {
         if (session.options.event_news) {
-            auto studio = ui::load_news_art(*session.assets, session.pending_news);
+            std::vector<ui::NewsStory> stories = session.pending_news;  // a save keeps them with the names of the data
+            for (ui::NewsStory& told : stories) {
+                told.text = shown_text(session, told.text, false);
+            }
+            auto studio = ui::load_news_art(*session.assets, std::move(stories));
             if (studio) {
                 OPENMOO2_LOG_DEBUG("app", "news studio with {} stories", session.pending_news.size());
                 session.pending_news.clear();
@@ -504,7 +509,7 @@ ui::Transition next_turn_report(Session& session) {
             }
             OPENMOO2_LOG_WARN("app", "{}", studio.error());  // the stories are still told, in boxes
         }
-        std::string story = std::move(session.pending_news.front().text);
+        std::string story = shown_text(session, session.pending_news.front().text, false);
         session.pending_news.erase(session.pending_news.begin());
         auto box = ui::load_notice_box_art(*session.assets);
         auto fonts = session.assets->fonts();

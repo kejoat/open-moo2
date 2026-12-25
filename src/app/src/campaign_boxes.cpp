@@ -10,6 +10,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -18,6 +19,7 @@
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/titled_box.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -54,6 +56,11 @@ campaign::NameSource names_of(const Session& session) {
         const auto name = (*strings)->at(kRaceNameString + static_cast<std::size_t>(std::max(n, 0)));
         return name ? data_name(session, *name) : std::string{};
     };
+    // Only a name the option changed has a dative of its own; every other people is written as it always was.
+    names.race_dative = [&session, plain = names.race](int n) -> std::string {
+        const std::string name = plain(n);
+        return natural_names(session) ? dative_name(name) : name;
+    };
     names.leader = [&session](int n) -> std::string {
         if (!session.files || !session.assets) {
             return {};
@@ -72,7 +79,7 @@ campaign::NameSource names_of(const Session& session) {
         const save::SaveFile& game = *session.save;
         names.empire = [&session, &game](int n) {
             const auto at = static_cast<std::size_t>(std::max(n, 0));
-            return at < game.players.size() ? data_name(session, game.players[at].race) : std::string{};
+            return at < game.players.size() ? data_name(session, shown_race(session, game.players[at])) : std::string{};
         };
         names.place_star = [&session, &game](int n) {
             const auto at = static_cast<std::size_t>(std::max(n, 0));
@@ -80,7 +87,7 @@ campaign::NameSource names_of(const Session& session) {
         };
         if (!game.players.empty()) {
             names.ruler = data_name(session, game.players.front().leader);
-            names.player_race = data_name(session, game.players.front().race);
+            names.player_race = data_name(session, shown_race(session, game.players.front()));
         }
     }
     return names;

@@ -16,6 +16,7 @@
 #include "openmoo2/app/forecast.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -29,6 +30,7 @@
 #include "openmoo2/ui/bombing_report_screen.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -65,11 +67,6 @@ std::string table_text(const formats::StringTable& table, std::size_t number) {
 }
 
 // Names from the save for the texts.
-std::string race_name(const save::SaveFile& game, int player) {
-    return player >= 0 && static_cast<std::size_t>(player) < game.players.size()
-               ? game.players[static_cast<std::size_t>(player)].race
-               : std::string{};
-}
 
 std::string name_of_planet(Session& session, const sim::EconomyState& st, int planet) {
     return printed_planet_name(session, static_cast<std::uint16_t>(st.planets.u8(planet, kPlanetStar)),
@@ -196,7 +193,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
                                        : !notice ? notice.error()
                                                  : confirm.error()};
     }
-    const std::string race = race_name(game, q.human);
+    const std::string race = shown_race(session, game, q.human);
     const auto star = static_cast<std::size_t>(q.star);
     if (star >= game.stars.size()) {
         return Unexpected<std::string>{std::format("star {} of {}", q.star, game.stars.size())};
@@ -300,7 +297,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         return sim::layout_of(st.players).empire(p) ? st.players.u8(p, static_cast<int>(offset)) : 0;
     };
     const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
-    ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony), .race = race_name(game, q.attacker)};
+    ui::GroundFacts facts{.planet_name = planet_name_of(session, st, q.colony),
+                          .race = shown_race(session, game, q.attacker)};
     facts.whole_strength = whole;
     std::array<ui::GroundSideArt, 2> sides{};
     for (int side = 0; side < 2; ++side) {
@@ -357,7 +355,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> invasion_notice(Session& sess
         return Unexpected<std::string>{!e ? e.error() : !fonts ? fonts.error() : notice.error()};
     }
     const std::string planet = planet_name_of(session, *q.tables, q.colony);
-    const std::string race = race_name(game, q.attacker);
+    const std::string race = shown_race(session, game, q.attacker);
     const std::string text =
         format_game_text(table_text(**e, q.won ? kETaken : kEDefended),
                          std::array<FormatArg, 2>{std::string_view{planet}, std::string_view{race}});
@@ -411,7 +409,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& sess
     const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
     std::string attacker;
     if (layout.empire(q.attacker)) {
-        const std::string race = race_name(game, q.attacker);
+        const std::string race = shown_race(session, game, q.attacker);
         attacker = format_game_text(table_text(**e, kEFleetOf), std::array<FormatArg, 1>{std::string_view{race}});
     } else {
         const auto k = static_cast<std::size_t>(layout.special_index(q.attacker));
@@ -420,7 +418,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attacked_notice(Session& sess
     }
     std::string defender;
     if (layout.empire(q.defender)) {
-        const std::string race = race_name(game, q.defender);
+        const std::string race = shown_race(session, game, q.defender);
         defender = format_game_text(table_text(**e, kERaceName), std::array<FormatArg, 1>{std::string_view{race}});
     } else {
         defender = table_text(**e, kENonPlayerDefender);
@@ -460,9 +458,9 @@ Expected<std::function<std::string(int)>, std::string> side_namer(Session& sessi
             OPENMOO2_LOG_WARN("app", "battle report: no English names in the data: {}", words.error());
         }
     }
-    return std::function<std::string(int)>{[&game, english, side_texts](int side) {
+    return std::function<std::string(int)>{[&session, &game, english, side_texts](int side) {
         const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
-        return layout.empire(side) ? race_name(game, side)
+        return layout.empire(side) ? shown_race(session, game, side)
                                    : report_side_name(layout, side, english, [&](std::size_t number) {
                                          return table_text(*side_texts, number);
                                      });
@@ -597,9 +595,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
     const sim::EmpireLayout layout = sim::layout_for_slots(game.players.size());
     const std::string attacker_name =
         layout.empire(q.attacker)
-            ? race_name(game, q.attacker)
+            ? shown_race(session, game, q.attacker)
             : report_side_name(layout, q.attacker, false, [&](std::size_t number) { return table_text(**e, number); });
     std::vector<std::string> lines = bombing_report_lines(q.record, planet, attacker_name, texts);
+    if (natural_names(session)) {
+        lines.front() = inflected_text(lines.front());  // "bombed by the ..."
+    }
     reply(kNoBattleAnswer);                                    // the turn goes on when the box is closed
     const bool after_film = layout.from_guardian(q.attacker);  // a monster's bombing follows the film of the colony
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::BombingReportScreen>(
