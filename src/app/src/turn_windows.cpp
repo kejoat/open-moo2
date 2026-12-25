@@ -671,7 +671,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(Session&
     OPENMOO2_LOG_INFO("app", "empire {} attacks empire {} as planned and says why (message {:#x})", q.attacker,
                       q.defender, q.message);
     reply({wordings, -1});
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art))};
+    auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 }  // namespace openmoo2::app

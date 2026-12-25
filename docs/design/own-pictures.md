@@ -23,7 +23,7 @@ The other scenes have folders beside it, need no text file, and are switched off
 
 | Folder | Scene |
 |---|---|
-| `pictures/audience` | the room of an audience with another empire, one painting for all races; also the answer of a second human |
+| `pictures/audience` | the room of an audience with another empire, one painting for all races, whoever opens it: the player, a message of the empire, its words before an attack; also the answer of a second human |
 | `pictures/news` | the news studio |
 | `pictures/invaders` | the invaders' speaker close up |
 | `pictures/invaders-cave` | their cave, with which that scene begins (less than 3 seconds) |
