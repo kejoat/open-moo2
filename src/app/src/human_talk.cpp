@@ -16,6 +16,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -211,6 +212,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
         return Unexpected<std::string>{view.error().message};
     }
     view->talks = true;
+    show_names(session, *view);
     auto art = ui::load_audience_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};

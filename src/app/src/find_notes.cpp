@@ -19,6 +19,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -101,7 +102,8 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
                 where = row.status == 4 ? tr(session, "offers to join", "bietet sich an")
                                         : tr(session, "no post", "ohne Posten");
             }
-            entry.detail = row.title.empty() ? where : data_name(session, row.title) + ", " + where;
+            entry.detail =
+                row.title.empty() ? where : data_name(session, shown_text(session, row.title, false)) + ", " + where;
             out.push_back(std::move(entry));
         }
     }
@@ -120,7 +122,7 @@ void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::F
         if (own) {
             entry.name = data_name(session, session.save->ships[first].name);
         } else if (fleet.owner < session.save->players.size()) {
-            entry.name = data_name(session, session.save->players[fleet.owner].race);
+            entry.name = data_name(session, shown_race(session, *session.save, fleet.owner));
         } else {
             entry.name = data_name(session, fleet.head_name);
         }

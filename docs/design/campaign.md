@@ -317,7 +317,9 @@ The first run is never changed.
   (UTF-8, at most 4000 characters each).
 - Order of search: the player's language, the default language of the campaign, the key itself. Missing texts are shown
   by the editor.
-- Placeholders are filled at run time from the player's data and the game: `{race:5}`, `{leader:12}`, `{technology:40}`,
+- Placeholders are filled at run time from the player's data and the game: `{race:5}`,
+  `{race_dat:5}` (the German dative plural of a name the option `natural_names` changed, #1051; else the same as
+  `{race:5}`), `{leader:12}`, `{technology:40}`,
   `{building:7}`, `{star:12}` (a name of the game's own star list), `{place:gate}`, `{empire:rival}`, `{ruler}`,
   `{player_race}`, `{counter:trust}`. An unknown one is shown as it is and reported by the checks. A place of another
   map is written `{place:first/gate}` and known only after that map was started.

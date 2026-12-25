@@ -225,11 +225,12 @@ std::string load_reference(Assets& assets, InfoArt& art) {
             const auto [place, added] = known.try_emplace(index, out.records.size());
             if (added) {
                 const std::size_t from = kTableHeader + index * kHelpRecord;
-                out.records.push_back({text_at(*records, from, kListTitle),
-                                       text_at(*records, from + kHelpText, kHelpRecord - kHelpText)});
+                out.records.push_back(
+                    {assets.shown_text(text_at(*records, from, kListTitle)),
+                     assets.shown_text(text_at(*records, from + kHelpText, kHelpRecord - kHelpText))});
             }
             InfoListEntry entry;
-            entry.text = text_at(*bytes, at, kListTitle);
+            entry.text = assets.shown_text(text_at(*bytes, at, kListTitle));
             std::erase(entry.text, '\b');  // a soft hyphen has no width in a list
             entry.height = kListPitch;
             entry.record = place->second;

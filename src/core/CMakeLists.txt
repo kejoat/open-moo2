@@ -15,6 +15,7 @@ openmoo2_add_module(core SOURCES
     src/sha256.cpp
     src/rule_file.cpp
     src/game_format.cpp
+    src/german_names.cpp
     src/build_lists.cpp
     src/scouts.cpp
     src/comfort_settings.cpp

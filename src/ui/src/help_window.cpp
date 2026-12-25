@@ -230,11 +230,11 @@ Expected<std::vector<HelpPage>, std::string> load_help_pages(Assets& assets, std
     while (pages.size() < kHelpMaxPages && record < count) {
         const auto raw = bytes->subspan(kTableHeader + record * kRecordSize, kRecordSize);
         HelpPage page;
-        page.title = text_at(raw, 0, kTitleSize);
+        page.title = assets.shown_text(text_at(raw, 0, kTitleSize));
         if (page.title.starts_with(kNoTitle)) {
             page.title.clear();
         }
-        page.text = text_at(raw, kTextAt, kRecordSize - kTextAt);
+        page.text = assets.shown_text(text_at(raw, kTextAt, kRecordSize - kTextAt));
         load_picture(assets, raw, page);
         pages.push_back(std::move(page));
         std::uint32_t next = 0;

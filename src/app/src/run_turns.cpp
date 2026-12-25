@@ -17,6 +17,7 @@
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/run_status_screen.hpp"
+#include "shown_names.hpp"
 #include "turn_windows.hpp"
 
 namespace openmoo2::app {
@@ -213,7 +214,7 @@ bool run_after_turn(Session& session, bool turn_ok) {
     }
     if (const PendingStop* stop = main_stop(run.pending, session.comforts)) {
         const bool summary = stop->text.empty() && stop->cause == StopCause::summary;
-        const std::string why = !stop->text.empty() ? ": " + stop->text : std::string{};
+        const std::string why = !stop->text.empty() ? ": " + shown_text(session, stop->text) : std::string{};
         const std::string en = summary ? ": the turn summary" : why, ge = summary ? ": die Zugübersicht" : why;
         const std::string what = std::format("{} (a text of {} bytes)", stop_words(stop->cause), stop->text.size());
         stop_run(
@@ -260,9 +261,12 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     }
     auto jump = [&session, &map](const TurnEvent& event) { return jump_to_place(session, map, event); };
     auto changed = [&session](std::uint8_t mask) { session.log_filter = mask; };
-    return ui::Transition::push(
-        std::make_unique<ui::MessageLogScreen>(std::move(*art), session.log.newest_first(kFilterAll), session.language,
-                                               session.log_filter, std::move(jump), std::move(changed)));
+    std::vector<TurnEvent> events = session.log.newest_first(kFilterAll);
+    for (TurnEvent& event : events) {
+        event.text = shown_text(session, event.text);  // the log keeps the names of the data
+    }
+    return ui::Transition::push(std::make_unique<ui::MessageLogScreen>(
+        std::move(*art), std::move(events), session.language, session.log_filter, std::move(jump), std::move(changed)));
 }
 
 }  // namespace openmoo2::app

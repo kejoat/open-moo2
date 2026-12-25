@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The peoples' names on the screen (shown_names.hpp).
+#include "shown_names.hpp"
+
+#include <vector>
+
+#include "openmoo2/app/data_names.hpp"
+#include "openmoo2/core/german_names.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/assets.hpp"
+
+namespace openmoo2::app {
+namespace {
+
+constexpr std::size_t kRaceByte = 0x25;  // of a player's record: the race of its picture
+
+// A race name a view took from a record: it is the people's own unless an empire of this name has another picture.
+void show(const Session& session, std::string& name) {
+    if (!natural_names(session) || name.empty()) {
+        return;
+    }
+    if (session.save) {
+        for (const save::Player& player : session.save->players) {
+            if (player.race == name) {
+                name = shown_race(session, player);
+                return;
+            }
+        }
+    }
+    name = natural_name(name);
+}
+
+// The race names of the running game that stay as they are.
+std::vector<std::string> typed_names(const Session& session, bool utf8) {
+    std::vector<std::string> out;
+    if (session.save) {
+        for (const save::Player& player : session.save->players) {
+            if (!player.race.empty() && shown_race(session, player) == player.race) {
+                out.push_back(utf8 ? data_name(session, player.race) : player.race);
+            }
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+bool natural_names(const Session& session) noexcept {
+    return session.assets && session.assets->natural_names();
+}
+
+void use_natural_names(Session& session) {
+    if (session.assets && session.assets->set_natural_names(session.comforts.natural_names)) {
+        OPENMOO2_LOG_DEBUG("app", "natural German names: {}", session.assets->natural_names());
+    }
+}
+
+std::string shown_race(const Session& session, const save::Player& player) {
+    return natural_names(session) && player.raw.size() > kRaceByte ? natural_name(player.race, player.raw[kRaceByte])
+                                                                   : player.race;
+}
+
+std::string shown_race(const Session& session, const save::SaveFile& game, int empire) {
+    return empire >= 0 && static_cast<std::size_t>(empire) < game.players.size()
+               ? shown_race(session, game.players[static_cast<std::size_t>(empire)])
+               : std::string{};
+}
+
+std::string shown_text(const Session& session, std::string_view text, bool utf8) {
+    return natural_names(session) ? natural_text(text, typed_names(session, utf8)) : std::string{text};
+}
+
+void show_names(const Session& session, sim::FleetPanelView& view) {
+    show(session, view.race_name);
+}
+
+void show_names(const Session& session, sim::StarSystemView& view) {
+    for (std::string& race : view.races) {
+        show(session, race);
+    }
+    for (sim::SystemSlot& slot : view.slots) {
+        show(session, slot.owner_race);
+    }
+}
+
+void show_names(const Session& session, sim::FleetsView& view) {
+    for (std::string& race : view.race_names) {
+        show(session, race);
+    }
+    if (!natural_names(session)) {
+        return;
+    }
+    for (std::vector<sim::FleetsShip>& fleet : view.ships) {
+        for (sim::FleetsShip& ship : fleet) {
+            if (ship.details) {
+                ship.details->officer_title = natural_text(ship.details->officer_title);
+            }
+        }
+    }
+}
+
+void show_names(const Session& session, sim::AudienceView& view) {
+    show(session, view.race_name);
+    show(session, view.viewer_race_name);
+}
+
+void show_names(const Session& session, sim::ReportView& view) {
+    for (std::vector<std::string>* list : {&view.allies, &view.wars}) {
+        for (std::string& race : *list) {
+            show(session, race);
+        }
+    }
+}
+
+void show_names(const Session& session, sim::PlanetsListView& view) {
+    for (sim::PlanetsListPlanet& planet : view.planets) {
+        if (!planet.guarded) {
+            show(session, planet.colony_label);
+        }
+    }
+}
+
+void show_names(const Session& session, sim::ColoniesListView& view) {
+    show(session, view.race_name);
+    for (std::string& race : view.races) {
+        show(session, race);
+    }
+}
+
+void show_names(const Session& session, sim::ColonyPanelView& view) {
+    for (std::string& race : view.races) {
+        show(session, race);
+    }
+    for (sim::PanelPlanet& planet : view.planets) {
+        show(session, planet.owner_race);
+    }
+}
+
+void show_names(const Session& session, sim::CouncilView& view) {
+    for (std::string& race : view.candidate_race_name) {
+        show(session, race);
+    }
+    for (sim::CouncilVoterView& voter : view.voters) {
+        show(session, voter.race_name);
+    }
+    show(session, view.human_race_name);
+}
+
+void show_names(const Session& session, sim::InfoView& view) {
+    for (std::vector<sim::InfoEmpire>* list : {&view.graph_empires, &view.stat_empires}) {
+        for (sim::InfoEmpire& empire : *list) {
+            show(session, empire.race);
+        }
+    }
+}
+
+// The title of two leaders names their people.
+void show_names(const Session& session, sim::LeaderRow& row) {
+    if (natural_names(session)) {
+        row.title = natural_text(row.title);
+    }
+}
+
+void show_names(const Session& session, sim::LeadersView& view) {
+    for (std::vector<sim::LeaderRow>& rows : view.rows) {
+        for (sim::LeaderRow& row : rows) {
+            show_names(session, row);
+        }
+    }
+    for (sim::StarSystemView& system : view.systems) {
+        show_names(session, system);
+    }
+    show_names(session, view.fleets);
+}
+
+// The table outlives its games, so an entry is judged by its own race number.
+void show_names(const Session& session, sim::HallOfFame& hall) {
+    if (natural_names(session)) {
+        for (sim::HallEntry& entry : hall.entries) {
+            entry.race_name = natural_name(entry.race_name, entry.race);
+        }
+    }
+}
+
+}  // namespace openmoo2::app
