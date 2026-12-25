@@ -337,16 +337,16 @@ ParseResult parse_options(std::span<const std::string_view> args) {
 // Combinations that do not work; empty = fine.
 std::string option_conflict(const Options& o) {
     if (o.video_letterbox && o.presentation == Presentation::classic) {
-        return "--video-letterbox is a Modern option; Classic shows videos unscaled, as the original";
+        return "--video-letterbox is an option of the Remake; Classic shows videos unscaled, as the original";
     }
     if (!o.orders.empty() && o.load.empty()) {
         return "--order needs --load";
     }
     if ((o.settings_screen || !o.settings_page.empty()) && o.presentation == Presentation::classic) {
-        return "--settings-screen and --settings-page are Modern features; Classic keeps the original's defaults";
+        return "--settings-screen and --settings-page belong to the Remake; Classic keeps the original's defaults";
     }
     if ((!o.campaign.empty() || o.campaigns) && o.presentation == Presentation::classic) {
-        return "--campaign and --campaigns are Modern features; Classic is the original game, which has no campaigns";
+        return "--campaign and --campaigns belong to the Remake; Classic is the original game, which has no campaigns";
     }
     if (!o.campaign.empty() && (o.campaigns || !o.load.empty() || !o.tactical.empty())) {
         return "--campaign starts a game by itself: it does not go with --campaigns, --load or --tactical";
@@ -434,10 +434,10 @@ std::string_view usage_text() noexcept {
            "  --auto-save-dir DIR  another folder for the auto-save: SAVE10.GAM (+ sidecar; Remake: SAVE10.omsave) is\n"
            "                   written before every turn end whose stardate x 10 is a multiple of 4, as the original\n"
            "                   does (default: the save folder, while the auto-save switch of the GAME menu is on)\n"
-           "  --campaign PATH  Modern: start the campaign in this folder (campaign.json and text/, "
+           "  --campaign PATH  Remake: start the campaign in this folder (campaign.json and text/, "
            "docs/design/campaign.md)\n"
            "  --campaign-level L  with --campaign: easy, normal (the default) or hard\n"
-           "  --campaigns      Modern: open the list of the campaigns over the main menu\n"
+           "  --campaigns      Remake: open the list of the campaigns over the main menu\n"
            "  --campaign-dir DIR  the folder the list looks into, a folder per campaign (default: 'campaigns' beside "
            "the\n"
            "                   folder of the save games)\n"
@@ -483,10 +483,10 @@ std::string_view usage_text() noexcept {
            "  --snap-pointer   --snap/--snap-at pictures also show the original's pointer (last mouse position; test "
            "aid)\n"
            "  --classic        Classic presentation: exactly 640x480, whole-number scaling, no extras\n"
-           "  --modern         Modern presentation (the default, unless mode = classic stands in the configuration "
+           "  --modern         Remake presentation (the default, unless mode = classic stands in the configuration "
            "file)\n"
            "  --pointer STYLE  mouse pointer: original (the game's own pictures; the default in Classic) or system\n"
-           "                   (the default in Modern)\n"
+           "                   (the default in the Remake)\n"
            "  --canvas-width N picture N columns wide (even, 640 or more) for widescreen tests; 'window' = as large "
            "as\n"
            "                   the window and the widescreen setting say. Without it, runs with --headless, --snap,\n"
@@ -499,7 +499,7 @@ std::string_view usage_text() noexcept {
            "used\n"
            "  --no-vsync       do not wait for the display refresh; --vsync: wait\n"
            "  --skip-intro     do not play the start-up videos (as the original's /skipintro)\n"
-           "  --video-letterbox  Modern: videos as large as the window allows (the default, unless the settings say "
+           "  --video-letterbox  Remake: videos as large as the window allows (the default, unless the settings say "
            "no)\n"
            "  --settings FILE  configuration file (default: openmoo2.ini next to the program, or in the per-user\n"
            "                   folder when that cannot be written to, docs/configuration.md; test runs use none\n"
@@ -509,7 +509,7 @@ std::string_view usage_text() noexcept {
            "                   (default: the language setting of the settings file, else en)\n"
            "  --monitor-look L  look of an old monitor: off, light, strong or own (over the settings file; only the\n"
            "                   finished picture changes; docs/design/monitor-look.md)\n"
-           "  --settings-screen  open the settings at the start (Modern; F10 opens them in the game)\n"
+           "  --settings-screen  open the settings at the start (Remake; F10 opens them in the game)\n"
            "  --settings-page NAME  open one page of them at the start: graphics, sound, gameplay, controls, "
            "interface\n"
            "                   or accessibility\n"
