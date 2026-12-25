@@ -124,6 +124,11 @@ public:
     // player cancels and something was changed; the handler hears nothing more. Without it (tests) the handler gets the
     // old values once more.
     void set_cancel(std::function<void()> undo) { undo_ = std::move(undo); }
+    // The page is shown in another size from now on; one of its own lines can do that (#454, #536). `at`: where the
+    // pointer is in the picture now. `own`: the place on the page it was on before; none = beside the page, or the
+    // window itself has changed. The page moves so that the same line lies under the pointer again. Where it would
+    // leave the window for that it stays inside, and a click does nothing until the pointer has moved.
+    void resized(std::optional<render::Point> own, render::Point at);
     // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
     void change(const std::function<void(ComfortSettings& values)>& how) {
         how(values_);
@@ -164,6 +169,10 @@ private:
     ButtonRow buttons_;
     std::optional<std::size_t> focus_{};
     std::optional<std::size_t> volume_drag_{};  // the volume row that follows the pointer
+    // After resized(): where the pointer has lain since then. The program tells that place once more, which is no move
+    // of the player's: the row chosen with the keys stays.
+    std::optional<render::Point> resting_{};
+    bool rests_elsewhere_ = false;  // on another line than before
     ActionHandler action_{};
     Note note_{};
     Note remark_{};

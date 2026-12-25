@@ -245,7 +245,7 @@ std::vector<SettingRow> make_rows() {
         kWidescreenChoices});
     // The picture size (app/picture_row.hpp) is dimmed while this one is not "Crisp", so "Defaults" sets both here.
     rows.back().reset = [](ComfortSettings& v) {
-        v.widescreen = Widescreen::crisp;
+        v.widescreen = default_comfort_settings().widescreen;
         v.picture_size = 0;
     };
     rows.push_back(choice_row("fade_speed", {"Screen fades", "Überblendungen"},

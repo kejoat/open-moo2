@@ -116,6 +116,17 @@ TEST_CASE("input script: typed characters (#874)", "[app][input-script]") {
     }
 }
 
+TEST_CASE("input script: a click at a pixel of the window (#454)", "[app][input-script]") {
+    const auto r = app::parse_input_script("at 7 window_click 2559 1439\n", "s.txt");
+    REQUIRE(r);
+    REQUIRE(r->events.size() == 1);
+    CHECK(r->events[0].tick == 7);
+    CHECK(r->events[0].in_window == render::Point{2559, 1439});
+    CHECK(r->events[0].unseen());
+    CHECK(error_of("at 1 window_click 5\n") == "s.txt:1: 'window_click' takes x y");
+    CHECK(error_of("at 1 window_click -1 5\n").starts_with("s.txt:1: x must be a whole number"));
+}
+
 TEST_CASE("input script: errors name file, line and value", "[app][input-script]") {
     CHECK(error_of("at 1 key escape\nat x key escape\n") == "s.txt:2: tick must be a whole number >= 0, got 'x'");
     CHECK(error_of("at 1 key f13\n").starts_with("s.txt:1: unknown key 'f13'"));

@@ -740,7 +740,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
             draw_planet_note(to, art.summary, *art.fonts, list_style(1, false), *selected,
                              planet_note_text(*art.texts.e, *selected, view.race_name));
         };
-        in_middle(surface, note);
+        draw_over(surface, state.boxes, [&](Surface& on) { in_middle(on, note); });
     }
 
     if (art.fonts) {
@@ -1217,6 +1217,7 @@ int ColoniesListScreen::pointer_cursor(render::Point /*at*/) const noexcept {
 // Draws, with the background made for a larger canvas.
 void ColoniesListScreen::draw(Surface& surface) {
     refresh();
+    state_.boxes = box_scale();
     state_.first = scroll_->first(state_.order.size(), layout_.rows());  // the box of a colony screen may have moved it
     const render::Size size{layout_.width, layout_.height};
     const bool wide = !layout_.original_size() && surface.pixels().size() == size;

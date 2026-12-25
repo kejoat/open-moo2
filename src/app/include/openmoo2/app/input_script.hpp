@@ -17,6 +17,8 @@
 //   at <tick> press <x> <y> [button]  move and press / move and release: a held button, a drag
 //   at <tick> release <x> <y> [button]
 //   at <tick> move <x> <y>            move the mouse only
+//   at <tick> window_click <x> <y>    a click with the left button at a pixel of the window, whatever size the picture
+//                                     has there. It goes in as events of SDL and takes effect one tick later
 //   at <tick> close                   close the program's window as the player does: the running game goes to slot 10.
 //                                     Needs a --save-dir of the run's own (script_close_problem, save_slots.hpp)
 //   at <tick> window <w> <h>          another size of the window, as if its edge was dragged (runs without a visible
@@ -24,6 +26,7 @@
 // A tick is the index of the main loop frame (0 = the first); in a headless run it is also the screen clock. Events of
 // one tick run in file order, before that frame's tick and drawing.
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,14 +41,15 @@ namespace openmoo2::app {
 struct ScriptedEvent {
     std::int64_t tick = 0;
     ui::InputEvent event{};
-    bool close_window = false;       // the command 'close'; `event` is empty then
-    render::Size window{};           // the command 'window'; empty for all others
-    std::uint32_t pad_key = 0;       // a key of the number pad (platform::keys); `event` is empty then
-    std::uint8_t pad_modifiers = 0;  // its platform::kMod* bits
-    bool num_lock = true;            // and Num Lock while it is pressed
-    std::uint32_t character = 0;     // the command 'text': one character of it (a code point)
+    bool close_window = false;                 // the command 'close'; `event` is empty then
+    render::Size window{};                     // the command 'window'; empty for all others
+    std::uint32_t pad_key = 0;                 // a key of the number pad (platform::keys); `event` is empty then
+    std::uint8_t pad_modifiers = 0;            // its platform::kMod* bits
+    bool num_lock = true;                      // and Num Lock while it is pressed
+    std::uint32_t character = 0;               // the command 'text': one character of it (a code point)
+    std::optional<render::Point> in_window{};  // the command 'window_click'; `event` is empty then
     // It goes in as an event of SDL and so arrives one frame later.
-    [[nodiscard]] bool unseen() const noexcept { return pad_key != 0 || character != 0; }
+    [[nodiscard]] bool unseen() const noexcept { return pad_key != 0 || character != 0 || in_window; }
 };
 
 // A parsed --input-script file.
