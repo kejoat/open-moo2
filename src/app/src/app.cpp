@@ -3208,7 +3208,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     }
     const auto& rules = *session.rules;
     auto view = save::to_races_view(*session.save, session.viewer, rules.economy, rules.research, rules.diplomacy,
-                                    rules.espionage);
+                                    espionage_rules_of(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -3296,8 +3296,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         }
         seen = session.revision;
         const auto& r = *session.rules;
-        auto fresh =
-            save::to_races_view(*session.save, session.viewer, r.economy, r.research, r.diplomacy, r.espionage);
+        auto fresh = save::to_races_view(*session.save, session.viewer, r.economy, r.research, r.diplomacy,
+                                         espionage_rules_of(session));
         if (!fresh) {
             return std::nullopt;
         }
@@ -3970,6 +3970,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
 bool rule_option_on(const Session& session, std::string_view id) {
     const auto options = active_rule_options(session);
     return std::ranges::find(options, id) != options.end();
+}
+
+sim::LeaderRules leader_rules_of(const Session& session) {
+    sim::LeaderRules rules = session.rules->leaders;
+    sim::apply_rule_fixes(rules, active_rule_options(session));
+    return rules;
+}
+
+sim::EspionageRules espionage_rules_of(const Session& session) {
+    sim::EspionageRules rules = session.rules->espionage;
+    sim::apply_rule_fixes(rules, active_rule_options(session));
+    return rules;
 }
 
 std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session) {

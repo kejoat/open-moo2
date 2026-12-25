@@ -56,6 +56,7 @@ struct LeaderRules {
         false;  // fix.leaders.mind_reader_guard: mind readers keep a colony, not spy hunters (#812)
     // Two switches of the spies' rules (EspionageRules), here only for the words that explain the skills.
     bool words_spy_hunter = false;
+    bool words_mind_reader_level = false;
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);

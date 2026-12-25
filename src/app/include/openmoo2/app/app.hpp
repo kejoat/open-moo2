@@ -551,6 +551,9 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 [[nodiscard]] std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session);
 // Whether the running game has the option of the rule registry (docs/design/rule-options.md).
 [[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
+// The rules of the leaders and spies with the fixes of this game, for the screens that show their numbers.
+[[nodiscard]] sim::LeaderRules leader_rules_of(const Session& session);
+[[nodiscard]] sim::EspionageRules espionage_rules_of(const Session& session);
 
 // The colonies list of the loaded save for its current player (`session.save`, `session.assets`, `session.rules`);
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over
