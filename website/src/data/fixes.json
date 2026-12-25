@@ -10990,6 +10990,63 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.human_exchange_list",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Humans may trade every technology",
+				"de": "Tausch unter Mitspielern vollständig"
+			},
+			"sees": {
+				"en": "You want to give another human a technology, and it is not on the list.",
+				"de": "Du willst einem Mitspieler eine Technologie geben, und sie steht nicht auf der Liste."
+			},
+			"when": {
+				"en": "With several humans, for a technology that is weaker than one he already has. Rare.",
+				"de": "Mit mehreren menschlichen Spielern, bei einer Technologie, die schwächer ist als eine, die er schon hat. Selten."
+			},
+			"right": {
+				"en": "Humans judge for themselves what is of use.",
+				"de": "Mitspieler entscheiden selbst, was ihnen nützt."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Puts such technologies at the end of the list between humans.",
+				"de": "Setzt solche Technologien unter Mitspielern an das Ende der Liste."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "P94"
+			},
+			"issue": 869,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 655
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 869,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
