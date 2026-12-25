@@ -1619,6 +1619,7 @@ void StarSystemPopup::open_like_original(std::shared_ptr<render::Point> corner, 
     corner_drawn_ = std::move(corner);
     if (corner_drawn_ && shown().contains(pointer)) {
         hover_.planet = popup_belt_by_corner(*art_, *corner_drawn_, pointer);
+        opened_at_ = hover_.planet ? std::optional{pointer} : std::nullopt;
     }
 }
 
@@ -1646,6 +1647,15 @@ render::Rect StarSystemPopup::title() const noexcept {
 }
 
 Transition StarSystemPopup::handle(const InputEvent& event) {
+    // The belt named at the opening goes as soon as the pointer is elsewhere, also when a press is the first to say so.
+    if (opened_at_ && event.type != InputEvent::Type::key_down) {
+        if (event.pos != *opened_at_) {
+            opened_at_.reset();
+            hover_.planet.reset();
+        } else if (event.type == InputEvent::Type::mouse_move) {
+            return Transition::stay();
+        }
+    }
     const bool dragged = drag_.held();
     if (map_.movable &&
         drag_.takes(event, {.title = title(), .box = kPopupSize, .window = kPopupClip, .title_rows = kPopupTitleRows},
