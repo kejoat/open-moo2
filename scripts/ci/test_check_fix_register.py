@@ -5,6 +5,7 @@ import copy
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -138,6 +139,61 @@ class Kept(unittest.TestCase):
     def test_renamed(self):
         line = {"date": "2026-12-20", "event": "renamed", "issue": 2, "note": text("why")}
         self.assertEqual(self.faults([entry(id="fix.ui.two", former=["fix.ui.one"], history=[*entry()["history"], line])]), "")
+
+
+class FillCommits(unittest.TestCase):
+    """--fill-commits, in a small repository of its own (#1135)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.git("init", "-q")
+        (self.root / reg.REGISTER).parent.mkdir(parents=True)
+        (self.root / reg.REGISTRY).parent.mkdir(parents=True)
+        self.commit("start", "")
+
+    def git(self, *args: str) -> str:
+        own = ("-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null")
+        return subprocess.run(["git", "-C", str(self.root), *own, *args], capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip()
+
+    def commit(self, message: str, code: str) -> str:
+        """Writes the list of switches and commits it; returns the commit."""
+        (self.root / reg.REGISTRY).write_text(code, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+        return self.git("log", "-1", "--format=%h")
+
+    def fill(self) -> tuple[str | None, str]:
+        """The commit entered for fix.ui.one (issue 1), and what was said."""
+        register = {"fixes": [entry(commit=None)]}
+        _, said = reg.fill_commits(self.root, register)
+        self.assertEqual(json.loads((self.root / reg.REGISTER).read_text(encoding="utf-8")), register)
+        return register["fixes"][0]["commit"], " / ".join(said)
+
+    def test_name_in_the_message(self):
+        right = self.commit("fix: one, fix.ui.one", "x")
+        self.commit("docs: more about fix.ui.one", "x")
+        self.assertEqual(self.fill(), (right, ""))
+
+    def test_issue_only(self):
+        self.commit("docs: found (#1)", "")
+        self.commit("fix: another issue (#12)", '{"fix.ui.one_more"}\n')
+        right = self.commit("fix: one (#1)", '{"fix.ui.one", "a"}\n')
+        self.commit("fix: a clearer text (#1)", '{"fix.ui.one", "b"}\n')
+        self.commit("docs: later, fix.ui.one", '{"fix.ui.one", "b"}\n')
+        self.assertEqual(self.fill(), (right, ""))
+
+    def test_nothing_is_guessed(self):
+        self.assertIn("no commit names", self.fill()[1])
+        self.commit("docs: found (#1)", "")
+        self.assertEqual(self.fill()[0], None)
+        self.assertIn("no commit that names #1 adds", self.fill()[1])
+        self.commit("fix: one (#1)", '{"fix.ui.one"}\n')
+        self.commit("revert: one (#1)", "")
+        self.commit("fix: one again (#1)", '{"fix.ui.one"}\n')
+        self.assertEqual(self.fill()[0], None)
+        self.assertIn("several commits", self.fill()[1])
 
 
 class Repository(unittest.TestCase):
