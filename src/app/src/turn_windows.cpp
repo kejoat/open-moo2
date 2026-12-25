@@ -250,7 +250,7 @@ void make_statement(sim::AudienceView& view, sim::Rng rng, int message, std::uin
 std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
                                           const std::function<std::string(const std::string&)>& sentence) {
     auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
-                                            session.rules->leaders, session.save_name);
+                                            leader_rules_of(session), session.save_name);
     if (!view) {
         OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", view.error().message);
         return nullptr;
@@ -274,7 +274,7 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
         return {};
     }
     auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
-                                            session.rules->leaders, session.save_name);
+                                            leader_rules_of(session), session.save_name);
     // Only the texts of the window: the log has the sentence also while a file with its pictures is missing (#575).
     auto e = session.assets->e_strings();
     if (!view || !e) {

@@ -46,6 +46,7 @@ constexpr std::size_t kStarVisitedOffset = 0x33;
 constexpr int kShipModeAt = 0x64;  // ship record: 4 = in the queue of a colony for a refit
 constexpr int kShipStarAt = 0x65;
 constexpr int kShipInRefit = 4;
+constexpr std::size_t kPilotSkill = 30;  // number of the plain skill; the better one follows it
 
 // A text of a leader record (name or title), up to its end mark.
 std::string record_name(const sim::RecordTable& leaders, int lid, std::size_t offset = 0,
@@ -81,7 +82,11 @@ sim::LeaderRow leader_row(const sim::Economy& economy, const sim::RecordTable& l
             }
             const int divisor = std::max(s[3], 1);
             const int steps = (row.level + 1 + divisor - 1) / divisor;
-            row.skills.push_back({static_cast<std::uint8_t>(i), steps * s[2] / 10});
+            int value = steps * s[2] / 10;
+            if (leader_rules.fix_navigator_text && (i == kPilotSkill || i == kPilotSkill + 1)) {
+                value = row.level / (i == kPilotSkill ? 4 : 3) + 1;  // what Movement::officer_bonus adds
+            }
+            row.skills.push_back({static_cast<std::uint8_t>(i), value});
         }
     };
     add(leaders.u8(lid, kKindOffset) == 0 ? 1 : 2, special);

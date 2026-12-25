@@ -10138,6 +10138,62 @@
 			]
 		},
 		{
+			"id": "fix.leaders.navigator_text",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "A pilot's real speed is shown",
+				"de": "Das wahre Tempo eines Navigators"
+			},
+			"sees": {
+				"en": "A pilot of the third level shows +2, but the fleet flies only one faster.",
+				"de": "Ein Navigator der dritten Stufe zeigt +2, aber die Flotte fliegt nur um eins schneller."
+			},
+			"when": {
+				"en": "From the third level on.",
+				"de": "Ab der dritten Stufe."
+			},
+			"right": {
+				"en": "One number in both places. Which one was meant is not known; the speed stays as it was.",
+				"de": "An beiden Stellen dieselbe Zahl. Welche gemeint war, ist nicht bekannt; das Tempo bleibt, wie es war."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows the speed the pilot really gives, in the lists and in the windows about a leader.",
+				"de": "Zeigt das Tempo, das der Navigator wirklich gibt, in den Listen und in den Fenstern über einen Anführer."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "136"
+			},
+			"issue": 814,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 814,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
