@@ -20,6 +20,7 @@ constexpr std::size_t kHInPool = 0x111;        // "where is": idle
 constexpr std::size_t kHNoPlace = 0x112;       // "where is": unassigned or on offer
 constexpr std::size_t kHShowFleet = 0x115;     // "where is": the display moves to the ship's fleet
 constexpr std::size_t kHShowStar = 0x116;      // ... to the star
+constexpr std::size_t kHInRefit = 0x113;       // ... the ship is being refitted: leader, ship, star
 constexpr std::size_t kHNotLocated = 0x114;    // ... the ship is in no fleet shown on the map
 constexpr std::size_t kHAssignTravel = 0x118;  // assign: turns, leader, post
 constexpr std::size_t kHAssign = 0x119;        // assign without travel: leader, post
@@ -868,6 +869,10 @@ Transition LeadersScreen::locate(const sim::LeaderRow& row) {
         state_.fleets_of = original_ && !shown ? before : std::int16_t{-1};
         state_.chosen = row.place_index;
         return shown ? Transition::stay() : notice(text_of(art_->texts, kHShowStar, {std::string_view{row.place}}));
+    }
+    if (!row.refit_at.empty()) {  // such a ship belongs to no fleet of the map
+        return warning(text_of(art_->texts, kHInRefit,
+                               {std::string_view{name}, std::string_view{row.place}, std::string_view{row.refit_at}}));
     }
     for (std::size_t icon = 0; icon < view_.fleets.ships.size(); ++icon) {
         const auto& ships = view_.fleets.ships[icon];

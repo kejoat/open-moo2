@@ -55,6 +55,7 @@ struct LeaderRow {
     std::string title{};      // the record's title text, may be empty (printed after the name in questions)
     std::string place{};      // status 1: the ship's or the star's name
     std::int16_t place_index = -1;  // status 1: the ship slot or the star
+    std::string refit_at{};         // the star where the officer's ship is being refitted, empty otherwise
     // Turns to every post: by star for a colony leader, by ship slot for a ship officer (0 = there at once).
     std::vector<std::int8_t> travel{};
     std::vector<LeaderSkillLine> skills{};  // in the printing order: the kind's own skills first, then the common ones

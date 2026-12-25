@@ -302,7 +302,7 @@ arrows still look pressed while they are held, *verified* 2026-12-23).
 | DISMISS mode, any leader | question H 0x126; yes: he leaves the empire for the pool of free leaders (status and employer 0xFF) and the mode ends; no: mode and selection stay | verified |
 | a leader, then (or before) a ship or a star | assignment, see below | verified |
 | the selected leader again | un-selects him | verified |
-| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115); red box H 0x113 with leader, ship and star when his ship is being refitted (ship +0x64 = 4, *verified* 2026-12-24); warning H 0x114 when the ship is in no listed fleet (*static*) | verified |
+| right click on a portrait | "where is he": idle: red warning box H 0x111 (no post H 0x112), else the display moves to his star (green notice H 0x116; nothing happens when it is shown already) or his ship's fleet (H 0x115); red box H 0x113 with leader, ship and star when his ship is being refitted (ship +0x64 = 4, the star is ship +0x65; *verified* 2026-12-25, picture; an officer stays on such a ship unless the player sends him to the pool); warning H 0x114 when the ship is in no listed fleet (*static*) | verified |
 
 **Assignment.** On the colony page the chosen star is the target (the star shown when the screen opens is chosen), so a click on a
 colony leader asks at once; a click on the leader of that star only selects nothing. On the ship page a ship and an officer are clicked
