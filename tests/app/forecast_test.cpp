@@ -238,7 +238,7 @@ struct Asked {
 };
 
 // What the fleet panel and the attack window say about star 0.
-Asked ask_forecast(const save::SaveFile& game, Language language) {
+Asked ask_forecast(const save::SaveFile& game, Language language, const std::vector<std::string>& options = {}) {
     static const auto rules = [] {
         auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
         REQUIRE(loaded.has_value());
@@ -251,6 +251,7 @@ Asked ask_forecast(const save::SaveFile& game, Language language) {
     session.language = language;
     session.save = std::make_shared<const save::SaveFile>(game);
     session.viewer = kMe;
+    session.sidecar.emplace().options = options;
     const auto tables = save::to_economy_state(game);
     REQUIRE(tables.has_value());
     return {app::panel_forecast(session, {0, 1, 2, 3, 4, 5}, kHere),
@@ -292,6 +293,24 @@ TEST_CASE("battle forecast: an unexplored system betrays neither colony nor mine
     CHECK_FALSE(says(before, "defences"));
     arm(game, true);
     CHECK(ask_forecast(game, Language::english).panel == before);
+}
+
+// Ships the map hides by the option for cloaked ships were counted here all the same.
+TEST_CASE("battle forecast: ships the map hides are not betrayed (#888)", "[app][forecast]") {
+    save::SaveFile game = made_up_game(false, true);
+    game.players[kMe].raw[save::kPlayerScannerStateOffsets[2]] = 3;  // sees the star from afar
+    game.players[kFoe].raw[save::kPlayerRacialStealthOffset] = 0;
+    for (const std::size_t ship : {6U, 7U}) {
+        game.ships[ship].raw[0x17] = 1U << 6;  // a cloak
+    }
+    CHECK(says(ask_forecast(game, Language::english).panel, "defences unknown"));
+    CHECK(says(ask_forecast(game, Language::english).panel, "chances, defences") !=
+          says(ask_forecast(game, Language::english).panel, "fight, defences"));
+    const std::vector<std::string> hidden =
+        ask_forecast(game, Language::english, {"opt.view.cloaked_ships_stay_hidden"}).panel;
+    CHECK(says(hidden, ": defences unknown"));
+    CHECK_FALSE(says(hidden, "chances"));
+    CHECK_FALSE(says(hidden, "fight"));
 }
 
 TEST_CASE("battle forecast: at the star the defences and the mines count (#888)", "[app][forecast]") {
