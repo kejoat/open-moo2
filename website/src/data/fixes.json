@@ -7083,6 +7083,96 @@
 			]
 		},
 		{
+			"id": "fix.ui.ship_numbers",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Numbers of a ship",
+				"de": "Zahlen eines Schiffs"
+			},
+			"sees": {
+				"en": "Attack, defense or strength of a ship on the screens are not those of the battle.",
+				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Tafeln sind nicht die der Schlacht."
+			},
+			"when": {
+				"en": "With a design that has one of the two devices, a race with a trait for ship defense, damaged ships without Tactical Combat, and planets with a shield but no defenses.",
+				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, beschädigten Schiffen ohne taktischen Kampf und Planeten mit Schild, aber ohne Verteidigung."
+			},
+			"right": {
+				"en": "What the battle counts with.",
+				"de": "Womit die Schlacht rechnet."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Takes every number from the rules of the battle; damage without Tactical Combat goes off the armor first.",
+				"de": "Nimmt jede Zahl aus den Regeln der Schlacht; Schaden ohne taktischen Kampf geht zuerst von der Panzerung ab."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V176",
+				"note": {
+					"en": "The other parts are lines V177, V178 and V179 of the same list.",
+					"de": "Die anderen Teile sind die Zeilen V177, V178 und V179 derselben Liste."
+				}
+			},
+			"issue": 854,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 851
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 852
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 853
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 854
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 851
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 852
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 853
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 854
+				}
+			]
+		},
+		{
 			"id": "fix.ui.troop_numbers",
 			"state": "switch",
 			"group": "screens",

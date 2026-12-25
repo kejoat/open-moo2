@@ -153,8 +153,8 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
             return ui::Transition::stay();
         }
         session.scanned_captured = state.combat.ships.u8(ship, sim::sf::departed) == 1;
-        auto window =
-            ui::battle_ship_window(*session.assets, state, session.rules->combat, session.rules->design, ship);
+        const auto rules = session_turn_rules(session);  // with the repairs of this game
+        auto window = ui::battle_ship_window(*session.assets, state, rules->combat, rules->design, ship);
         return window ? ui::Transition::push(std::move(*window)) : failed_box(window.error());
     };
 }

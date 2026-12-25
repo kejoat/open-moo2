@@ -100,6 +100,15 @@ void fill_hits(FleetsShip& ship, const TurnState& ts, const TurnRules& rules, co
 
 }  // namespace
 
+ShipHits ship_hits(const TurnState& ts, const TurnRules& rules, int ship) {
+    FleetsShip s;
+    s.slot = static_cast<std::uint16_t>(ship);
+    s.kind = 0;
+    DesignState ds = design_state(ts);
+    fill_hits(s, ts, rules, ShipDesign(rules.design, ds));
+    return {.max = s.max_hits, .left = s.hits};
+}
+
 // Everything the detail box of one ship shows.
 ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     const RecordTable& sh = ts.ships;
@@ -141,7 +150,8 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     }
     if (empire) {
         d.attack += ts.players.i8(owner, kPlayerAttack);
-        d.evasion += ts.players.i8(owner, kPlayerDefence) / 2;
+        // The battle takes the race's trait in full (Combat::defence_bonus), this window of the original half of it.
+        d.evasion += ts.players.i8(owner, kPlayerDefence) / (rules.combat.fix_ship_numbers ? 1 : 2);
         d.defence += ts.players.i8(owner, kPlayerDefence) + (ts.players.u8(owner, kPlayerEvasive) != 0 ? 20 : 0);
     }
 

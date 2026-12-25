@@ -12,7 +12,7 @@ namespace {
 
 constexpr int kPlayerColour = 0x26;
 // Ship special ids the read-outs depend on (the special's table row).
-constexpr int kSpecialSpeed = 2;
+constexpr int kSpecialSpeed = 2, kSpecialTargeting = 5;
 constexpr int kSpecialMissileA = 9;
 constexpr int kSpecialDamageReduce = 13;
 constexpr int kSpecialArmourTriple = 14;     // triples the armour points
@@ -127,8 +127,13 @@ ShipDesignView dsg::view_of_template(const DesignRules& design, const CombatRule
     v.beam_attack = cell(design.computer, v.computer, 7, kDesignComputers);
     // The combat bonuses: the original reads them from the design record built from the template, whose speed byte
     // already holds the speed special's +5, and then adds the special's 5 once more before the factor 5.
+    // `fix_ship_numbers`: as the battle counts, the speed once and the targeting special in the beam attack.
+    const bool fixed = combat.fix_ship_numbers;
+    if (fixed && ShipDesign::has_special(t, kSpecialTargeting)) {
+        v.beam_attack += 50;
+    }
     int speed = v.combat_speed;
-    if (ShipDesign::has_special(t, kSpecialSpeed)) {
+    if (!fixed && ShipDesign::has_special(t, kSpecialSpeed)) {
         speed += 5;
     }
     int defence = speed * 5;

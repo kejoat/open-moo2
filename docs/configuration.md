@@ -314,6 +314,7 @@ voice_volume = 100
 #  * fix.ui.right_button_after_load: Right button after loading the automatic save
 #  * fix.ui.score_icons: Icon rows of the score screen
 #  * fix.ui.scrap_message: Message after scrapping a captured ship
+#  * fix.ui.ship_numbers: Numbers of a ship
 #  * fix.ui.troop_numbers: Numbers of the ground troops
 #  * fix.ui.unseen_guard: Guards in the planets list
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
