@@ -368,11 +368,10 @@ in every byte. Advanced start: another empire may have a colony there already. T
 
 `opt.view.cloaked_ships_stay_hidden` (open-decisions 0.1 item 1) is an optional Remake rule change, off by default and in
 no preset: `sim::ViewOptions` (`view_options_from(ids)`, the third parameter of `galaxy_view`; the app reads it from the
-sidecar). With it on, a ship whose installed specials (the three cloaking/stealth/phasing bits 6, 23, 31) include a
-device gets the stealth value 500 as a damaged one does in 1.31; 1.31 (off) counts only the damaged bits. Whether a
-damaged and an installed device of the same kind add up is not known (the model counts once per kind). The save-file
-screens that call `galaxy_view` without options (fleets, planets list, leaders) still use the 1.31 view: the option is
-applied on the galaxy map and the system popup only (open point). `opt.tech.cloak_expires_for_all_players` (item 2, off by
+sidecar). With it on, a ship with one of the three cloaking/stealth/phasing devices (bits 6, 23, 31) that works gets the
+stealth value 500 for each; a destroyed device hides nothing (#1153), as `fix.combat.broken_cloak` has it in a battle. 1.31
+(off) counts only the damaged bits, so there it is the other way round. Every screen that shows foreign ships takes the
+view with the options of the game (map, star box, fleets, lists, forecast). `opt.tech.cloak_expires_for_all_players` (item 2, off by
 default and in no preset) and `opt.combat.special_destroys_with_initiative` (item 3, in "Recommended") act only in tactical
 battles with the ship initiative setting on (`sim::TacticalOptions`, [`../re/tactical-ai.md`](../re/tactical-ai.md)
 section 19): the first updates cloaks, fired weapons and the point-defence range of every player's ships after the round's turn, the second runs

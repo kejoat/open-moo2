@@ -160,7 +160,9 @@ bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int be
             stealth = -static_cast<int>(ship.hull);
         }
         for (const unsigned n : kStealthSpecials) {
-            if (bit_set(ship.damaged, n) || (options.cloaked_ships_stay_hidden && bit_set(ship.specials, n))) {
+            // The original looks at the damaged devices instead of the installed ones: a broken one hides the ship.
+            const bool broken = bit_set(ship.damaged, n);
+            if (options.cloaked_ships_stay_hidden ? bit_set(ship.specials, n) && !broken : broken) {
                 stealth += kStealthSpecial;
             }
         }
