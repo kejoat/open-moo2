@@ -209,8 +209,9 @@ voice_volume = 100
 # --- Rules ---
 # The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was
 # started with, in its save; the lines here only fill in the window for the next new game.
-# The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the
-# Remake every fix. without a - and each opt. with a * is recommended, in Classic each fix. with a *.
+# The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake).
+# Recommended in the Remake: every fix. but those with a -, and the opt. with a *. Recommended in Classic: the
+# fix. with a *.
 # Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
@@ -374,14 +375,14 @@ battle_fast = false
 # Values: true or false. Default: true. Example: battle_missile_warning = false
 battle_missile_warning = true
 
-# A rough estimate of a battle from what you know: where the attack is chosen, and at the fleet panel while
-# the pointer is on a star with enemies.
+# Roughly estimates how a battle will end, from what you know: where the attack is chosen, and at the fleet
+# panel while the pointer is on a star with enemies.
 # Values: true or false. Default: false. Example: battle_forecast = true
 # Only in the Remake.
 battle_forecast = false
 
-# The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship
-# with the ordinary cloak is found.
+# While a ship with the better cloak is hidden, the pointer finds neither the ship nor its name. A ship with
+# the ordinary cloak is found.
 # Values: true or false. Default: true. Example: battle_hide_cloaked = false
 # Only in the Remake.
 battle_hide_cloaked = true
@@ -407,8 +408,8 @@ autosave_slots = 1
 # Only in the Remake.
 quick_save = true
 
-# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there. Your own keys:
-# key_quick_save.
+# Esc opens the game menu and F5 saves during a battle. After loading, the battle goes on exactly there. Your
+# own keys: key_quick_save.
 # Values: true or false. Default: true. Example: save_in_battle = false
 # Only in the Remake.
 save_in_battle = true
@@ -424,8 +425,8 @@ turn_warning = true
 # Values: true or false. Default: true. Example: game_turn_wait = false
 game_turn_wait = true
 
-# Shift + T ends turns one after the other until something wants you; any key or click stops it. Your own
-# keys: key_run_turns.
+# Shift + T ends one turn after the other until something needs your decision; any key or click stops it. Your
+# own keys: key_run_turns.
 # Values: true or false. Default: true. Example: run_turns = false
 # Only in the Remake.
 run_turns = true
@@ -641,10 +642,10 @@ game_auto_select_colony = false
 # Save, load, quit
 #key_game_menu = G, none
 
-# Next idle colony
+# Next colony without work
 #key_next_colony = Tab, none
 
-# Next idle fleet
+# Next fleet without orders
 #key_next_fleet = Shift+Tab, none
 
 # Zoom in
@@ -756,12 +757,12 @@ overlay_unexplored = false
 # Only in the Remake.
 overlay_colony_badges = false
 
-# Galaxy map: own stars where a colony shrinks, is full or grows.
+# Galaxy map: shows at your stars whether a colony shrinks, is full or grows.
 # Values: true or false. Default: false. Example: overlay_colony_state = true
 # Only in the Remake.
 overlay_colony_state = false
 
-# Galaxy map: the turns until the first colony of a star finishes what it builds; a red ! = one builds
+# Galaxy map: the turns until a colony of the star has finished what it builds. A red ! means: a colony builds
 # nothing.
 # Values: true or false. Default: false. Example: overlay_production = true
 # Only in the Remake.
@@ -798,7 +799,7 @@ map_tax_rate = true
 # Only in the Remake.
 overlay_list_growth = false
 
-# Colonies list: what every colony has left of its food, industry and research after its own upkeep.
+# Colonies list: how much food, industry and research every colony has left after its own use.
 # Values: true or false. Default: false. Example: overlay_list_net = true
 # Only in the Remake.
 overlay_list_net = false

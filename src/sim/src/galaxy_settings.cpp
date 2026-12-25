@@ -62,7 +62,7 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
        {"opt.galaxy.richer_home_systems", "4 planets", "4 Planeten"},
        {"opt.galaxy.five_planet_homes", "5 planets", "5 Planeten"}}}},
     {"Home distance",
-     "Abstand der Heimatwelten",
+     "Abstand der Heimatsysteme",
      "How far apart the empires start. \"Farther\" counts only as far as the map has room for it.",
      "Wie weit die Reiche voneinander beginnen. \"Weiter\" gilt nur, soweit die Karte Platz dafür hat.",
      {{{"opt.galaxy.closer_homes", "Closer", "Näher"},

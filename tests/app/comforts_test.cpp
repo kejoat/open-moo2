@@ -145,7 +145,7 @@ TEST_CASE("app: a quick save has a name in the language of the game", "[app][com
     REQUIRE(app::open_galaxy_map(g.options, g.session));
     const fs::path path = app::quick_save_path(g.options, g.session);
     for (const auto& [language, name] :
-         {std::pair{Language::english, "Quick save"}, std::pair{Language::german, "Schnellspeicherung"}}) {
+         {std::pair{Language::english, "Quick save"}, std::pair{Language::german, "Schnellspeicherstand"}}) {
         g.session.language = language;
         REQUIRE(app::write_quick_save(g.session, path).empty());
         REQUIRE(app::load_into_session(g.options, g.session, path).has_value());
