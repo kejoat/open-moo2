@@ -2,8 +2,10 @@
 
 Every setting that lasts stands in one text file, written at the first start with a comment for each setting. Change it
 with any text editor while the program is closed, or change the settings in the game (F10 in the Remake). Save it as
-UTF-8. UTF-16 with a byte order mark ("Unicode") is read too (#669); before the program changes such a file it keeps the
-old one as `openmoo2-old.ini`. A file that is no text at all is kept the same way and replaced by a whole new one.
+UTF-8. UTF-16 with a byte order mark ("Unicode") is read too (#669). A line that is no UTF-8 is read in the old encoding
+of Windows ("ANSI", Windows-1252), and the log names the first one (#1045). Before the program changes such a file it
+keeps the old one as `openmoo2-old.ini`. A file that is no text at all is kept the same way and replaced by a whole new
+one.
 
 The sections follow the pages of the options: `[graphics]`, `[sound]`, `[gameplay]`, `[controls]`, `[interface]`,
 `[accessibility]`; then what is on no page: `[program]` (which game starts, folders), `[log]` and `[remembered]`. Small headings

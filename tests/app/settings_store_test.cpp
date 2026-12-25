@@ -12,6 +12,7 @@
 #include <iterator>
 
 #include "../test_tmp.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -453,4 +454,29 @@ TEST_CASE("configuration store: a file in UTF-16 or with old line ends counts, a
     changed.music_volume = 9;
     CHECK(app::save_settings(file, changed).empty());
     CHECK(copies() == 0);
+}
+
+TEST_CASE(
+    "configuration store: a line in the old encoding of Windows counts, and the file is copied before a change (#1045)",
+    "[app][config]") {
+    const fs::path dir = test::unique_root("config-old-encoding");
+    const fs::path file = dir / "openmoo2.ini";
+    // Written by the program, then changed with an old editor: one line of each kind.
+    const std::string bytes =
+        "# mine: \xC3\xA4\n[sound]\nmusic_volume = 7\n[gameplay]\nsave_dir = D:/Spiele/M\xFCller\n";
+    write(file, bytes);
+    const app::LoadedConfig loaded = app::load_config(file);
+    REQUIRE(loaded.warnings.size() == 1);  // the log says which line it is
+    CHECK(loaded.warnings.front().find("line 5") != std::string::npos);
+    CHECK(loaded.config.comfort.music_volume == 7);
+    CHECK(loaded.config.comfort.save_dir == "D:/Spiele/M\xC3\xBCller");
+    CHECK(app::save_folder({}, loaded.config.comfort) == fs::path{std::u8string{u8"D:/Spiele/M\u00FCller"}});
+    CHECK(read(file) == bytes);  // reading changes nothing
+    ComfortSettings changed = loaded.config.comfort;
+    changed.music_volume = 8;
+    CHECK(app::save_settings(file, changed).empty());
+    CHECK(read(dir / "openmoo2-old.ini") == bytes);
+    CHECK(read(file).find("# mine: \xC3\xA4") != std::string::npos);
+    CHECK(app::load_config(file).warnings.empty());
+    CHECK(app::load_config(file).config.comfort.save_dir == "D:/Spiele/M\xC3\xBCller");
 }

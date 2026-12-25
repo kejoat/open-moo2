@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Text and file names as UTF-8 (utf8.hpp).
+#include "openmoo2/core/utf8.hpp"
+
+#include <array>
+#include <cstddef>
+
+namespace openmoo2 {
+namespace {
+
+// The next character of a text and how many bytes it has; 0 bytes = these are no UTF-8.
+struct Next {
+    std::uint32_t c = 0;
+    std::size_t bytes = 0;
+};
+Next next_of(std::string_view s) noexcept {
+    const auto lead = static_cast<unsigned char>(s[0]);
+    if (lead < 0x80) {
+        return {lead, 1};
+    }
+    const std::size_t more = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : 1;
+    if (lead < 0xC2 || lead > 0xF4 || s.size() <= more) {
+        return {};
+    }
+    std::uint32_t c = lead & (0x3FU >> more);
+    for (std::size_t k = 1; k <= more; ++k) {
+        const auto b = static_cast<unsigned char>(s[k]);
+        if ((b & 0xC0U) != 0x80U) {
+            return {};
+        }
+        c = (c << 6) | (b & 0x3FU);
+    }
+    constexpr std::array<std::uint32_t, 4> kLeast{0, 0x80, 0x800, 0x10000};
+    const bool half = c >= 0xD800 && c <= 0xDFFF;
+    return c < kLeast.at(more) || half || c > 0x10FFFF ? Next{} : Next{c, more + 1};
+}
+
+}  // namespace
+
+void append_utf8(std::string& out, std::uint32_t c) {
+    if (c < 0x80) {
+        out += static_cast<char>(c);
+        return;
+    }
+    const int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
+    constexpr std::array<std::uint32_t, 4> kLead{0, 0xC0, 0xE0, 0xF0};
+    out += static_cast<char>(kLead.at(static_cast<std::size_t>(more)) | (c >> (6 * more)));
+    for (int k = more - 1; k >= 0; --k) {
+        out += static_cast<char>(0x80U | ((c >> (6 * k)) & 0x3FU));
+    }
+}
+
+bool is_utf8(std::string_view bytes) noexcept {
+    while (!bytes.empty()) {
+        const Next next = next_of(bytes);
+        if (next.bytes == 0) {
+            return false;
+        }
+        bytes.remove_prefix(next.bytes);
+    }
+    return true;
+}
+
+std::string from_windows_1252(std::string_view bytes) {
+    // 0x80 to 0x9F; the five numbers without a sign of their own stay what they are, as in Windows.
+    constexpr std::array<std::uint16_t, 32> kSigns{0x20AC, 0x81,   0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+                                                   0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D,   0x017D, 0x8F,
+                                                   0x90,   0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+                                                   0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D,   0x017E, 0x0178};
+    std::string out;
+    out.reserve(bytes.size() + bytes.size() / 8);
+    for (const char byte : bytes) {
+        const auto b = static_cast<unsigned char>(byte);
+        append_utf8(out, b >= 0x80 && b < 0xA0 ? kSigns.at(b - 0x80U) : b);
+    }
+    return out;
+}
+
+std::string to_valid_utf8(std::string_view bytes) {
+    return is_utf8(bytes) ? std::string{bytes} : from_windows_1252(bytes);
+}
+
+std::filesystem::path path_from_text(std::string_view text) {
+#if defined(_WIN32)
+    const std::string valid = to_valid_utf8(text);
+    std::wstring out;
+    out.reserve(valid.size());
+    for (std::string_view rest = valid; !rest.empty();) {
+        const Next next = next_of(rest);
+        rest.remove_prefix(next.bytes);
+        if (next.c < 0x10000) {
+            out += static_cast<wchar_t>(next.c);
+        } else {
+            out += static_cast<wchar_t>(0xD800 + ((next.c - 0x10000) >> 10));
+            out += static_cast<wchar_t>(0xDC00 + ((next.c - 0x10000) & 0x3FFU));
+        }
+    }
+    return std::filesystem::path{std::move(out)};
+#else
+    return std::filesystem::path{std::string{text}};
+#endif
+}
+
+}  // namespace openmoo2
