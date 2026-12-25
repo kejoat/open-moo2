@@ -851,6 +851,8 @@ For a player: a ruler without a name gets the proposed one. On the fleets screen
 - Shared by all: filters of the fleets screen, order and scroll place of the colonies list, order and restrictions of the planets list, page of the leaders screen, tab of the race report,
   weapon-box filters. Per person: map scale and the page of the information screen (player +0xE5F).
 - News go to every person (mask 0x1A350E, save 0x3283F); an attack of a monster only to the first who sits down. A beaten person is told nothing. With two the other one's map opens at once.
+- A saved network game can go on at one computer through that list (0xF4760, *verified* 2026-12-24, #605): it keeps the mode of the set-up over the load and sets player +0x2B (number of the
+  person's computer in the network, -1 = none) to -1 for all. Who had left (+0x28 = 0) stays a computer player.
 - Retreat: the ships leave at the start of the own next turn. The set-up has a list of saves of its own (modes 1 to 3 can be opened; the notice names the slot one too low, the dates have no month).
 - Exchange list of two humans (0x27094, *verified (oracle)* 2026-12-24, #655): leaves out what the value routine 0xFC845 rates 0 for the receiver, that is an older technology of
   seven kinds when the receiver has a better one (the exact condition is *read*). A surrender to another human hands over colonies, ships and money at the end of the turn (*verified*).
@@ -1138,7 +1140,12 @@ strength curve of the spy counts (+ difficulty for AI against a human); espionag
 third empire 90; a second contest can kill an attacking or a home spy. Attack/defence come from techs, race picks,
 the best leader and (defence) the government. Theft picks a tech weighted by its field's research cost (the thief's
 current field excluded); sabotage picks a building weighted by its cost (one building id is immune); both worsen the
-relation. Open: the spy and races screen logic, two inputs of the AI start test (*hypothesis*).
+relation. Open: two inputs of the AI start test (*hypothesis*).
+
+**Spies on the screens** (#903, #935, *verified (DOSBox)* 2026-12-24, EN and DE; [`docs/re/diplomacy-screen.md`](../docs/re/diplomacy-screen.md)): the report on an empire shows how many spies
+**it** keeps at the viewer, exactly, those in hiding too, without their task (0x10A6C0 calls 0x1026CF). The own spies at home are a row at the lower right of the races screen: a click takes the icon and
+all to its right on the pointer, a click on an empire's row puts them there (63 at most, the rest stays on the pointer), any other way out brings them back; written when the screen is left.
+The task belongs to the place, not to the spies.
 
 ## Turn sequence (#134, [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md))
   **Live role checks (#172, verified 2026-12-17, 1.31 English, start save, values poked, one turn, memory read back; `docs/re/turn-sequence.md` 3c):** `treaty_values_step` growth (flag set: target words recomputed from half the smaller counter times the government percent, value moves by a fifth of the target; the percent table has entries for the governments 0..5 only, **governments 6 and 7 use 100 %**, i.e. the plain base: verified 2026-12-19, one turn of a trade + research treaty with an empire of government 6 compared with the remake, #271), `diplomacy_war_memory_update` (the three per-empire arrays are reset to -1/0/0 every turn; a real war target never showed, the helper returns -1 while world flag 0x1a21c8 is 0), `star_blockade_pass` set branch (ship of a war partner in orbit at a colony star: mask +0x2A and per-empire byte +0x2B, relation event kind 0x11 / message 3), `ships_drive_upgrade` (a differing drive byte +0x13 is reset to the owner's best known drive). Poked treaty bytes of pairs without contact are cleared by a later step. Still hypothesis: colony_ground_*, event_messages, bombard_*, frame_stack_pop, council_speech_pick.
@@ -1578,10 +1585,19 @@ research booked is 152 (150 with current values). Open: the messages when attack
   with specials 17 and 18 both on board the worse one (18) counts. A bombardment (0x42781) takes nothing over from the last battle that matters; fighters never hit a planet.
 - **Minefield in automatic battles** (0x3868F, flag 1; #808): each attacker is hit when `rnd(100)` <= the chance of its hull class (words at 0x178EC8), with `rnd(201) + 74` points and its shield
   set to 0 for the hit; a destroyed one gets state 2 and leaves the count. No estimate of the computer empires reads the minefield.
-- **Attack without warning** (#808, *read*; the call seen in a recorded turn): when a computer empire attacks a human by its secret plan, 0x1AFA0 first opens an audience with message +0x7C9; the
-  "attacked" box comes after it.
+- **Attack by a secret plan** (#808, #870, *verified (DOSBox)* 2026-12-24, EN and DE): 0x1AFA0 (called at 0xE7433) opens the leader's scene with message +0x7C9, then comes the "attacked" box, then the battle.
+  The scene draws three random numbers and changes nothing; the war was declared in step 14, when the fleet was one turn away. The plan's target +0x7CA is never written (*static*): 0 at the start, -1 after the
+  first plan, so each computer empire does this once per game at most, and only to empire 0.
 - **Weapons that break after loading** (#720): defensive fire does not strike a ship that comes nearer, but missiles hit it during its own flight. That is how a weapon can be broken after it was
   loaded for the turn (10 of 12 battles). The speed routine 0x4528F also clears the ship's retreat order, even when only the other side's defence range is worked out (0x37173).
+  So a ship whose drive is shot below half while it leaves gets away but counts as destroyed at the end (0x4B184), also when the battle ends in that round (*verified (oracle)* 2026-12-24, #926, #987).
+- **Devices broken in an earlier battle** (#926): the set-up (0x36470) gives points only to devices that work, the damage (0x35251) counts the broken ones too. All devices behind a broken one are
+  booked one place off, and the last can never break.
+- **Hang with two people** (#926): boarding shuttles take a ship while its owner turns it on the spot, both by hand, ship initiative off: 0x42F7F asks for no order any more.
+- **Ships without a drive** (#871, #886): the end of a battle takes a combat record without a drive for an orbital base. An attacker's ship without one costs the colony its station (3 of 3 battles that were
+  fought), and it can also reach the endless loop L10. Guard monsters get a drive from the loader (0x4954A), but not when an empire has taken them over. The cleared block holds 210 ship records.
+- **The question whom to attack** (0xE7CDB, #1025): at the extra star it answers side 8 at once; without a target it seats nobody; else it sets the seat, the visit bit and the owner marks before its window opens.
+- **Boxes in a battle** (0x77961, #605, *verified (DOSBox)*): they switch to the plain pointer and draw the screen once, so the weapon list lights for what lies under the pointer's corner, not its middle.
 
 ### Pictures of the tactical battle (#252, recordings of the German 1.31, 2026-12-22; addresses English 1.31)
 
@@ -1642,8 +1658,8 @@ For a player:
 
 ### Tactical battle for a player (verified 2026-12-22)
 
-- Retreat: works at the start of the ship's next turn; it turns to its own side's edge and jumps out. Enemy point
-  defence firing meanwhile: from the code only. The computer retreats its last ships too; the battle ends when they are gone.
+- Retreat: works at the start of the ship's next turn; it turns to its own side's edge and jumps out. Enemy defensive
+  fire can hit it meanwhile. If that breaks its drive, the ship still leaves the map but is gone after the battle (o): retreat early. The computer retreats its last ships too; the battle ends when they are gone.
 - BOARD without a transporter: the target must be next to you and unable to move, otherwise a red box says why. BOARD
   stays lit for the next target. The centre of the pointer's picture counts, not its tip; an empty cell does nothing.
 - With a transporter ships can be raided from further away; a raid by the computer shows a report that waits for you.
@@ -1666,6 +1682,9 @@ More for a player (#648, #650, #652, #655, 2026-12-24; (o) = the original's code
 - A ship captured while its missiles still fly can freeze the battle, when a ship of its old side that can shoot missiles down with rockets is on AUTO or belongs to the computer.
 - With beams that hold ships in a battle AUTO can crash the game: a ship that holds or is held flies out over the top of the picture. Flights you click yourself are safe (o).
 - A race that travels faster by nature can build warships before it knows a drive. They cannot move in a battle, and if one defends and survives, the game freezes at the end.
+- Repair a ship with a broken device before its next battle: hits are booked on the wrong device there (o).
+- Two people at one computer: do not turn a ship on the spot while boarding shuttles are close. If they take it then, the game hangs (o). Fly instead.
+- A computer empire can prepare an attack while your treaties still stand. It declares war one turn before its fleet arrives; then its leader says why and the battle follows. Nothing can be answered (verified).
 - Shuttles with marines cannot be sent against monsters and guardians (o). Two exploding ships do not set each other off again and again (o).
 
 ## Project state (2026-12-16)
