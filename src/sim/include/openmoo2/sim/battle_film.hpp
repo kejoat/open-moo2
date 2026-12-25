@@ -35,8 +35,10 @@ inline constexpr int kGuardianOfficer = 65;
 
 // The routines of other areas the reward calls.
 struct GuardianRewardCalls {
-    std::function<int(int empire)> officers = [](int) { return 0; };      // ship officers employed (0x9776C)
-    std::function<void(int leader, int empire)> gifts = [](int, int) {};  // the technologies a leader brings (0x99223)
+    std::function<int(int empire)> officers = [](int) { return 0; };  // ship officers employed (0x9776C)
+    // Gives what the leader brings; the technologies among it, which the window names with `name_gifts` (#828).
+    std::function<std::vector<int>(int leader, int empire)> gifts = [](int, int) { return std::vector<int>{}; };
+    bool name_gifts = false;
     std::function<bool(int empire, int app)> may_get_tech = [](int, int) { return false; };  // 0xE412B
     std::function<void(int empire, int app)> gain_tech = [](int, int) {};                    // 0xE4204
 };
