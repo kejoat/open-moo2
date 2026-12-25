@@ -1280,15 +1280,19 @@ Transition TacticalScreen::notice(int message) {
     return Transition::push(std::make_unique<NoticeBoxScreen>(art.notice, art.fonts, art.texts.message(message)));
 }
 
+Transition TacticalScreen::own_notice(std::string_view text) {
+    if (!run_->panel) {
+        return Transition::stay();
+    }
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: own notice shown: {}", text);
+    return Transition::push(
+        std::make_unique<NoticeBoxScreen>(run_->panel->notice, run_->panel->fonts, std::string{text}));
+}
+
 // The reasons against a boarding stand in the red-lit warning box (0x45a53, 0x45b99, 0x45bd1), all others in a notice.
 Transition TacticalScreen::refused(sim::TacticalRefusal refusal, bool also_hard) {
     if (const std::string_view own = own_refusal_text(refusal, run_->language); !own.empty()) {
-        if (!run_->panel) {
-            return Transition::stay();
-        }
-        OPENMOO2_LOG_DEBUG("ui", "battle screen: own notice shown: {}", own);
-        return Transition::push(
-            std::make_unique<NoticeBoxScreen>(run_->panel->notice, run_->panel->fonts, std::string{own}));
+        return own_notice(own);
     }
     const int message = tactical_refusal_message(refusal);
     if (message >= tm::board_monster && message <= tm::board_hard_shield && run_->panel && art_ && art_->warning) {
@@ -1752,6 +1756,9 @@ Transition TacticalScreen::click_tile(const BattleTileHit& hit, render::Point at
     const auto entry = battle_list_entry(ships.size(), first, *row);
     if (!entry) {
         return Transition::stay();
+    }
+    if (run_->state.initiative != 0) {  // the turn order is fixed: no order, but a word why
+        return own_notice(fixed_order_text(run_->language));
     }
     OPENMOO2_LOG_DEBUG("ui", "battle screen: ship {} chosen in the list", ships[*entry]);
     return order({sim::TacticalOrder::Kind::select, ships[*entry]});

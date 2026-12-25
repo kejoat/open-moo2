@@ -314,6 +314,19 @@ TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical
     p.send(ui::InputEvent::Type::mouse_wheel, {list->from + 20, 400}, -1);  // nothing to scroll
     p.send(ui::InputEvent::Type::mouse_down, {list->from + 20, 395});       // the empty second line
     CHECK(s.current != mate);
+    // With ship initiative the order is fixed: a notice says so, and no order is given (#1154).
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {list->from + 20, 384};
+    s.initiative = 1;
+    const ui::Transition told = p.screen->handle(click);
+    REQUIRE(told.next);
+    CHECK(told.next->name() == "notice-box");
+    CHECK(s.current != mate);
+    click.pos.y = 395;  // the empty second line says nothing
+    CHECK_FALSE(p.screen->handle(click).next);
+    s.initiative = 0;
     p.send(ui::InputEvent::Type::mouse_down, {list->from + 20, 384});
     CHECK(s.current == mate);
 }
