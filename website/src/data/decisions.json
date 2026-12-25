@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q94",
+			"when": "later",
+			"issue": 1021,
+			"title": "Your own pictures: should JPEG files work too?",
+			"asked": "2026-12-25",
+			"about": "The council hall reads a picture of your own from a folder beside your saved games, and the audience, the news and the invaders follow with the next versions. Today only PNG files work, because the program can read those by itself. Most picture programs and services can save PNG, but many give JPEG at first. For JPEG the program needs one more library, and a new one needs your yes. A JPEG file in the folder is not lost today: the log says that it has to be saved as PNG.",
+			"options": [
+				{ "key": "a", "name": "PNG only", "means": "Nothing new comes into the program. Whoever has a JPEG opens it once in a picture program and saves it as PNG." },
+				{ "key": "b", "name": "JPEG as well", "means": "We choose a small, well-known library, check its licence and its safety first, and tell you which one before it comes in." }
+			],
+			"recommend": "a",
+			"why": "Every additional reader of files from others is one more place that can have a fault, and saving as PNG takes a few seconds."
+		},
+		{
 			"id": "Q93",
 			"when": "later",
 			"issue": 1060,
