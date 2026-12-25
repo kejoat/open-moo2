@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q99",
+			"when": "later",
+			"issue": 985,
+			"title": "Computer players plan secret attacks wrongly: should that be repaired?",
+			"asked": "2026-12-25",
+			"about": "In the original a computer player can plan an attack in secret, without a declaration of war. Once it has planned one, it plans the next ones wrongly, so they hardly ever come. We have measured what a repair would change: 26 pairs of games with the same luck, once with and once without it. In 25 of them the whole game was the same to the last turn. Against strong players there were 0.07 such attacks in 100 turns either way, in new games 0.56 without and 0.63 with the repair, and the order of the empires was the same in all 26. On the two easiest levels there are none at all. Not measured: games of several people at one computer. There the second and every further person would become a target for the first time. In all games the person was played by the computer.",
+			"options": [
+				{ "key": "a", "name": "Leave it as it is", "means": "In both modes, written down in the list of the original's faults with the reason. Nobody would notice a difference in nearly all games." },
+				{ "key": "b", "name": "A switch, off at first", "means": "Whoever wants it can have a little more danger, above all in games of several people. One more line in the rules." }
+			],
+			"recommend": "a",
+			"why": "In 25 of 26 games it changes nothing at all, so a switch would be one more line without a visible effect."
+		},
+		{
 			"id": "Q96",
 			"when": "later",
 			"issue": 698,
