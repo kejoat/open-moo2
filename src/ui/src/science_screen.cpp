@@ -17,7 +17,7 @@ namespace {
 // Archive entries, places, colours and timings.
 constexpr std::string_view kScience = "SCIENCE.LBX";
 constexpr std::size_t kEntryPalette = 0, kEntryMonitor = 1, kEntryRoom = 2;
-constexpr char kFieldCode = '\x89', kTechnologyCode = '\x83', kRaceCode = '\x87';
+constexpr char kFieldCode = '\x89', kTechnologyCode = '\x83', kRaceCode = '\x87', kPlanetCode = '\x8A';
 constexpr int kLastAppNumber = 0x1FF;
 
 // The text panel of the monitor: its place, the paragraph's width and the colours per slot.
@@ -118,7 +118,10 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
         return Unexpected<std::string>{"scene of a finished research field: " + what};
     };
     // Scientist of the race, room, monitor and the base palette.
-    const std::string scientist = std::format("SR_R{:X}_{}.LBX", race & 0xFF, words.spy ? "SP" : "SC");
+    const std::string scientist = std::format("SR_R{:X}_{}.LBX", race & 0xFF,
+                                              words.soldier ? "TR"
+                                              : words.spy   ? "SP"
+                                                            : "SC");
     auto scientist_frames = load_frames(assets, scientist, 0);
     auto room = load_frames(assets, kScience, kEntryRoom);
     auto monitor = load_frames(assets, kScience, kEntryMonitor);
@@ -149,7 +152,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
                              .title = std::move(help->title),
                              .text = std::move(help->text)});
     }
-    // The caption with its codes replaced by field, technology and race.
+    // The caption with its codes replaced by field, technology, race and planet.
     auto names = assets.tech_names();
     auto caption = assets.language_message("BILLTEXT.LBX", words.message);
     auto fonts = assets.fonts();
@@ -162,6 +165,8 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
             art->caption += words.technology;
         } else if (c == kRaceCode) {
             art->caption += words.race;
+        } else if (c == kPlanetCode) {
+            art->caption += words.planet;
         } else if (c != kFieldCode) {
             art->caption += c;
         } else if (field >= 0 && static_cast<std::size_t>(field) < (*names)->size()) {

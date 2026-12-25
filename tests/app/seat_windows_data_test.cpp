@@ -152,7 +152,7 @@ const std::map<std::string, Window>& windows() {
         {"audience", {Behind::own_picture, false}},     {"battle-attacked", {Behind::console, true}},
         {"combat-report", {Behind::console, true}},     {"bombing-report", {Behind::console, true}},
         {"ground-combat", {Behind::own_picture, true}}, {"tactical", {Behind::own_picture, false}},
-        {"event-clip", {Behind::own_picture, false}}};
+        {"event-clip", {Behind::own_picture, false}},   {"science", {Behind::own_picture, false}}};
     return kWindows;
 }
 
@@ -267,6 +267,12 @@ Walk walk(const Given& given, const Edit& edit, int asked, const std::array<std:
         }
         for (int k = 0; k < 3000 && t->shown() == name && name == "ground-combat"; ++k) {
             t->stack.tick();
+        }
+        for (int k = 0; k < 20 && t->shown() == name && name == "science"; ++k) {  // a click for each technology
+            t->click({320, 300});
+            for (int n = 0; n < 60 && t->shown() == name; ++n) {
+                t->stack.tick();
+            }
         }
     }
     CHECK((t->shown() == "next-player" || t->shown() == "galaxy-map"));

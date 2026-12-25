@@ -48,12 +48,16 @@ struct ScienceArt {
     std::optional<std::array<formats::BlendColour, formats::kFontBlendCount>> blends{};
 };
 // The sentence at the bottom: the first message of BILLTEXT.LBX names the finished field (code 0x89); the scene of a
-// technology a spy stole uses message 2 with the technology (0x83) and the race of the victim (0x87) (issue #269).
+// technology a spy stole uses message 2 with the technology (0x83) and the race of the victim (0x87) (issue #269), that
+// of the technologies captured with a colony message 3 with its planet (0x8A) (#1196).
 struct ScienceCaption {
     std::size_t message = 1;
     std::string technology{};
     std::string race{};
-    bool spy = false;  // the scientist of the spy scenes: SR_R<race>_SP.LBX instead of _SC
+    std::string planet{};
+    // Who stands in the laboratory: the scientist, a spy or a soldier (SR_R<race>_SC.LBX, _SP, _TR).
+    bool spy = false;
+    bool soldier = false;
 };
 // `race` = the picture set of the empire (player byte +0x25), `field` the finished field, `apps` its applications
 // (tech numbers, as `sim::next_breakthrough` lists them). Errors name the archive, the entry and the problem.
