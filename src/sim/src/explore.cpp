@@ -52,6 +52,7 @@ ExploreChoice choose_explore_star(const GalaxyView& view, std::size_t from, cons
         }
         const std::optional<MovePlan> trip = plan(i);
         if (!trip || !trip->ok) {
+            out.wait = out.wait || (trip && trip->refused);
             continue;
         }
         if (i < dangerous.size() && dangerous[i]) {

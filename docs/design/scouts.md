@@ -14,6 +14,7 @@ then explores on its own; other ships are not touched. When all marked ships exp
   and stars the player **knows** to be dangerous: a monster or guardian he sees there, ships or colonies of an empire
   he is at war with. What he does not know plays no part, so a ship may still run into a monster.
 - When a ship finds no star left, it stops exploring and a box says so (and whether guarded stars were left out).
+- While an event keeps every ship from travelling (hyperspace flux), exploring ships wait and go on afterwards.
 - Any order by hand for the ship (a move, scrapping, a refit, ...) ends the exploring.
 - The fleet panel marks exploring ships with an **E** and shows a strip with their number and a button to stop.
 
