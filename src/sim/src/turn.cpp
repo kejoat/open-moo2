@@ -949,12 +949,14 @@ void council_session(Ctx& c) {
     CouncilState& st = ts.council;
     constexpr int kStarOrbits = 0x4A, kPlanetKind = 4;
     const int slots = layout_of(ts.players).slots;
-    // The hand-over marks of the stars the answer may move.
+    // The hand-over marks of the stars the answer may move. A star given up in a battle of this turn has only an offer
+    // (`handed_over`, no number of an empire): it waits for step 5 of the next turn, which knows how to read it.
     st.star_marks.assign(static_cast<std::size_t>(std::max(ts.num_stars, 0)), {});
     for (int s = 0; s < ts.num_stars; ++s) {
         for (int p = 0; p < slots; ++p) {
+            const int mark = ts.stars.i8_of(s, kStarHandover, p);
             st.star_marks[static_cast<std::size_t>(s)][static_cast<std::size_t>(p)] =
-                static_cast<std::uint8_t>(ts.stars.u8_of(s, kStarHandover, p));
+                static_cast<std::uint8_t>(layout_of(ts.players).is_handed_over(mark) ? -1 : mark);
         }
     }
     std::array<std::array<int, 2>, 5> orbits{};  // kind and colony owner of the planets at star 0
