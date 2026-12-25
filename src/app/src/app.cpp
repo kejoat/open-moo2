@@ -1276,8 +1276,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     });
     // A click on a fleet icon opens the fleet panel.
     map->set_fleet_handler([&session, name](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
+        const auto at = galaxy.icon_position(icon);  // before the panel: it can count the fleets anew (#1082)
         ui::Transition panel = open_fleet_panel(session, name, galaxy, icon, anchor);
-        const auto at = galaxy.icon_position(icon);
         // The panel grows out of the icon.
         const auto* opened = dynamic_cast<const ui::FleetPanel*>(panel.next.get());
         if (!at || opened == nullptr) {
