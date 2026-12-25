@@ -310,6 +310,9 @@ public:
     // design written into the empire's design slot 5 (the build screen and the AI planner use both).
     [[nodiscard]] int create_ship(int p, int slot, int c);
     void load_support_design(int p, int kind);
+    // fix.design.largest_class_simple: the simple design of the largest class goes into slot 5, which a support design
+    // may have taken. Without the switch, and with Tactical Combat on, nothing happens.
+    void load_largest_design(int p);
     // The build screen's refit of one ship (docs/re/build-screen.md "REFIT"): the design of slot `slot` is copied into
     // the ship record (the 99 design bytes) and into design slot 5, the ship's mode becomes 4 (being refitted) and its
     // cost field the refit price.

@@ -201,12 +201,15 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
         for (int k = 0; k < 5; ++k) {
             keep(-50 - k, k);
         }
-        keep(kQueueLargestHull, kLargestDesignSlot);
         const auto before = slot_bytes(kLargestDesignSlot);
         AiDesignEnv tables;
         tables.design = &rules.design;
         tables.crew = &rules.crew;
+        tables.hull_names = state.hull_names;
+        tables.tactical_off = tactical_off ? 1 : 0;
         ai.set_design_env(&tables);
+        ai.load_largest_design(owner);
+        keep(kQueueLargestHull, kLargestDesignSlot);
         constexpr std::array<std::pair<int, int>, 3> kSupportKinds{
             {{kQueueColonyShip, 1}, {kQueueTransport, 2}, {kQueueOutpostShip, 4}}};
         for (const auto& [code, kind] : kSupportKinds) {

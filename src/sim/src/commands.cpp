@@ -419,6 +419,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                 ai.load_support_design(player, auto_design_kind(q));
                 slot = kDesignSlotLargest;
             } else if (q == -16) {
+                ai.load_largest_design(player);
                 slot = kDesignSlotLargest;
             }
             const int ship = ai.create_ship(player, slot, c);  // the check above guarantees a record

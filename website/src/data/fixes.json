@@ -11160,6 +11160,63 @@
 			]
 		},
 		{
+			"id": "fix.design.largest_class_simple",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Simple battles: the largest ships too",
+				"de": "Einfache Kämpfe: auch die größten Schiffe"
+			},
+			"sees": {
+				"en": "The largest ship costs about half as much again as the rule of the other classes says, and its weapons do not fit.",
+				"de": "Das größte Schiff kostet etwa die Hälfte mehr, als die Regel der anderen Klassen sagt, und seine Waffen passen nicht dazu."
+			},
+			"when": {
+				"en": "With tactical battles switched off, once the largest class is known.",
+				"de": "Wenn taktische Kämpfe aus sind, sobald die größte Klasse bekannt ist."
+			},
+			"right": {
+				"en": "The same simple rule for all six classes.",
+				"de": "Dieselbe einfache Regel für alle sechs Klassen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Makes the largest class by the simple rule too.",
+				"de": "Macht auch die größte Klasse nach der einfachen Regel."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "166"
+			},
+			"issue": 834,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 834,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
