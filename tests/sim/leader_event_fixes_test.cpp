@@ -530,15 +530,68 @@ TEST_CASE("event fixes: comets, monsters, relations, stars without research (#81
     CHECK(calm_now.kinds[24] > 0);
     CHECK(calm_now.free_star == 0);
     CHECK(calm_now.other.size() == 2);  // the third one is the largest empire, which every such event hits here
-    // Both empires are told, the original asks the second one alone.
-    for (const auto& [rules, asked] : {std::pair{off.get(), 1}, std::pair{on.get(), 2}}) {
-        auto w = galaxy(1, 300);
-        w->events.w8(4, 0, 2);
-        w->events.w8(4, kState, ev_new);
-        w->events.w16(4, kTarget, 1);
-        Events(*w, rules->events).turn_effects();
-        CHECK(std::ranges::count(w->effects, EventEffectKind::relation, &EventEffect::kind) == asked);
+    // One change each: the feelings that count are the second empire's, or the first one's when the second is a human.
+    for (const TurnRules* rules : {off.get(), on.get()}) {
+        for (const bool human : {false, true}) {
+            auto w = galaxy(1, 300);
+            w->players.w8(1, 0x28, human ? 100 : 0);
+            w->events.w8(4, 0, 2);
+            w->events.w8(4, kState, ev_new);
+            w->events.w16(4, kTarget, 1);
+            Events(*w, rules->events).turn_effects();
+            const std::vector<std::int32_t> as_original{-100, 2, 1, 0}, turned{-100, 1, 2, 0};
+            REQUIRE(std::ranges::count(w->effects, EventEffectKind::relation, &EventEffect::kind) == 1);
+            const auto change = std::ranges::find(w->effects, EventEffectKind::relation, &EventEffect::kind);
+            CHECK(change->v == (human && rules == on.get() ? turned : as_original));
+        }
     }
+}
+
+TEST_CASE("event fixes: an insult never makes friends, a marriage no enemies, and each counts once (#819)",
+          "[sim][fixes]") {
+    // The relation between empires 0 and 1 after the event as the turn carries it out, with every state of the switch
+    // for big changes; empire 0 is a human or a computer player, and stands first or second in the event.
+    const auto after = [](const TurnRules& r, int kind, bool human, bool human_first, int before) {
+        auto w = galaxy(1, 300);
+        w->players.w8(0, dip::kCtl, human ? 100 : 0);
+        w->events.w8(kind, 0, human_first ? 0 : 1);
+        w->events.w8(kind, kState, ev_new);
+        w->events.w16(kind, kTarget, human_first ? 1 : 0);
+        Events(*w, r.events).turn_effects();
+        auto s = std::make_unique<DiplomacyState>();
+        s->core.num_players = 2;
+        s->core.players.w8(0, dip::kCtl, human ? 100 : 0);
+        for (const auto& [a, b] : {std::pair{0, 1}, std::pair{1, 0}}) {
+            s->core.players.w8(a, dip::kPers, a == 0 && human ? 100 : 2);
+            s->core.players.w8(a, dip::kContact + b, 1);
+            s->core.players.w8(a, dip::kAtt + b, before);
+        }
+        Diplomacy d(*s, r.diplomacy, r.research);
+        for (const EventEffect& e : w->effects) {
+            if (e.kind == EventEffectKind::relation) {
+                d.relation_event(e.v[0], e.v[1], e.v[2], e.v[3], 0, 0, r.events.fix_diplomatic_events);
+            }
+        }
+        CHECK(s->core.players.i8(0, dip::kAtt + 1) == s->core.players.i8(1, dip::kAtt));
+        return static_cast<int>(s->core.players.i8(1, dip::kAtt));
+    };
+    const auto alone = with({"fix.events.diplomatic_events"});
+    const auto both = with({"fix.events.diplomatic_events", "fix.diplomacy.relation_overflow"});
+    constexpr int kInsult = 4, kMarriage = 5;
+    for (const TurnRules* r : {alone.get(), both.get()}) {
+        for (const bool human : {false, true}) {
+            for (const bool human_first : {false, true}) {
+                INFO("human " << human << ", first " << human_first);
+                for (int before = -100; before <= 65; ++before) {
+                    CHECK(after(*r, kInsult, human, human_first, before) <= before);
+                    CHECK(after(*r, kMarriage, human, human_first, before) >= before);
+                }
+                CHECK(after(*r, kInsult, human, human_first, 50) == -100);
+                CHECK(after(*r, kMarriage, human, human_first, -50) == 10);  // once, not twice
+            }
+        }
+    }
+    CHECK(after(*with({}), kInsult, true, false, 50) == 50);  // the original: nothing happens to a human's relation
 }
 
 TEST_CASE("event fixes: pirates never bring money (#821)", "[sim][fixes]") {
