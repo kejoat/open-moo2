@@ -4,8 +4,16 @@
 // without pictures the screens work the same and draw nothing.
 #include "openmoo2/ui/message_log_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <utility>
 
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/run_status_screen.hpp"
 
 using namespace openmoo2;
@@ -181,4 +189,44 @@ TEST_CASE("message log: the buttons are wide enough for the German words", "[ui]
         CHECK(ui::log_button_rect(i).w >= 140);
     }
     CHECK(ui::log_button_rect(0).x + ui::log_button_rect(0).w < ui::log_button_rect(1).x);  // the plates do not touch
+}
+
+TEST_CASE("message log window: the letter of the kind stands on the row of its text (needs MOO2_LBX_DIR)",
+          "[ui][native][data][log]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    auto art = ui::load_metal_art(assets);
+    REQUIRE(art.has_value());
+    // The window with one message and without any: what differs in the first line is the letter and the turn.
+    const auto drawn = [&](int count) {
+        ui::MessageLogScreen screen(*art, events(count), Language::english, kAllEventKinds, nullptr, nullptr);
+        ui::Surface surface;
+        screen.draw(surface);
+        return surface;
+    };
+    const ui::Surface with = drawn(1), without = drawn(0);
+    const render::Rect row = ui::log_row_rect(0);
+    // First and last row with a pixel of its own between two columns of the window.
+    const auto rows = [&](std::int32_t from, std::int32_t to) {
+        std::pair<std::int32_t, std::int32_t> out{9999, -1};
+        for (std::int32_t y = row.y - 6; y < row.y + row.h + 6; ++y) {
+            for (std::int32_t x = from; x < to; ++x) {
+                if (with.pixels().at({x, y}) != without.pixels().at({x, y})) {
+                    out = {std::min(out.first, y), std::max(out.second, y)};
+                }
+            }
+        }
+        return out;
+    };
+    const render::Rect panel = ui::kLogPanel.rect();
+    const auto sign = rows(panel.x + 30, panel.x + 54);  // the capital C
+    const auto turn = rows(panel.x + 56, panel.x + 94);  // T1
+    REQUIRE(sign.second > 0);
+    REQUIRE(turn.second > 0);
+    CHECK(sign.second == turn.second);              // both stand on the same row
+    CHECK(std::abs(sign.first - turn.first) <= 1);  // the letter is a row taller at most
 }
