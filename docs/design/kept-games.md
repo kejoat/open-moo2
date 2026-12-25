@@ -33,7 +33,7 @@ Before the program writes over a save it looks at what stands there. S is the sa
 |---|---|---|
 | R, and lies on the way to what is written | nothing to keep | the same |
 | R, on another way, or further | kept | written over, as the original |
-| R on another map of the campaign | kept: the last state of a map is a way of its own, he may want to end that map better | there is no campaign |
+| R on another map of the campaign | kept: the last state of a map is a way of its own and one of the five (above that the earliest maps go first), for he may want to end that map better | there is no campaign |
 | **another game** | kept; when it lies on the way to a kept state of its game, it gets a backup beside the file (`.backup`), as since #556 | the same |
 | another game nobody has played yet (no name, first date: the save Classic makes with every new game, #990) | nothing to keep | the same |
 | a game that is over for every person in it | nothing to keep | the same |
