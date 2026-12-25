@@ -1,8 +1,7 @@
 # Tutorial for new players (#306, #532)
 
-Status 2026-12-24: the tutorial as a small campaign is complete. The list of its 32 steps is accepted by the owner (S110), the texts are final in English
-and German, and the map shows where the home star is (#1010). Its look is not accepted yet, and nobody has played it by hand: independent players come next.
-Remake only.
+Status 2026-12-25: the tutorial as a small campaign is complete. The owner has accepted the list of its 32 steps (S110) and its look (S121). A tester (#1054) and a reader
+(#1056) went through it, and what they found is repaired. Remake only.
 
 ## What it is (decided by the owner, 2026-12-24)
 
@@ -73,7 +72,7 @@ What the campaign file prepares:
 | 21 | 5 | fleet | the four new ships, the target star | transports need escort; before the colony it was out of reach |
 | 22 | 5-7 | turns_4 | TURN, three times | - |
 | 23 | 7 | target | the planet | only then the colony is decided afterwards |
-| 24 | 7 | battle | reads two pages | whose turn it is; weapons, shield, hull |
+| 24 | 7 | battle | reads two pages | whose turn it is; weapons, shield, armour, structure |
 | 25 | 7 | near | the dot on the radar, the marked cell | near shots hit more often and harder |
 | 26 | 7 | fire | the enemy | all weapons that reach fire at once |
 | 27 | 7 | done | DONE | one ship after the other |
