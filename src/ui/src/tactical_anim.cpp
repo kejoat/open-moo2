@@ -588,6 +588,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
                        .viewer = setup.viewer,
                        .language = art.windows.language,
                        .first_waiting = art.windows.first_waiting,
+                       .first_special = art.windows.first_special,
                        .tick = setup.tick},
                       portrait);
 }

@@ -216,7 +216,8 @@ struct TacticalFrameWindows {
     const BattleOpenTabs* tabs = nullptr;
     const sim::TacticalBattle* battle = nullptr;  // for distances and numbers, also while something moves
     Language language = Language::english;
-    std::size_t first_waiting = 0;  // the first line of the list of ships
+    std::size_t first_waiting = 0;  // how far the lists of ships and of special systems are scrolled
+    std::size_t first_special = 0;
 };
 // What is drawn besides the art of the map.
 // The art a picture of a battle state is drawn with.
