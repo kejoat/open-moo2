@@ -1337,7 +1337,9 @@ void apply_event_effect(Ctx& c, const EventEffect& e) {
             break;
         case EventEffectKind::relation: {
             EventLendBack back(ts);
-            with_diplomacy(c, [&v](Diplomacy& d) { d.relation_event(v(0), v(1), v(2), v(3)); });
+            // The repaired event keeps to the limits of a relation by itself (#819), whatever fix.diplomacy.* says.
+            const bool limits = c.r.events.fix_diplomatic_events;
+            with_diplomacy(c, [&v, limits](Diplomacy& d) { d.relation_event(v(0), v(1), v(2), v(3), 0, 0, limits); });
             break;
         }
         case EventEffectKind::leader_lost: {

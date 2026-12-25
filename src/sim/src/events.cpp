@@ -1132,10 +1132,11 @@ void Events::effect_of(int k) {
         pl.w32(subject, pResearchAcc, static_cast<std::int64_t>(acc) - v);
         done();
     } else if (k == 4 || k == 5) {
-        push(EventEffectKind::relation, {k == 4 ? -100 : 100, subject, target, 0});
-        if (r_.fix_diplomatic_events) {  // a human's own feelings are never counted, so both sides are asked
-            push(EventEffectKind::relation, {k == 4 ? -100 : 100, target, subject, 0});
-        }
+        // The change is counted with the feelings of the second empire and copied to the first. Those of a human are
+        // never counted, so with fix.events.diplomatic_events the other one's are taken then.
+        constexpr int kControl = 0x28, kHuman = 100;
+        const bool turned = r_.fix_diplomatic_events && w_.players.u8(target, kControl) == kHuman;
+        push(EventEffectKind::relation, {k == 4 ? -100 : 100, turned ? target : subject, turned ? subject : target, 0});
         done();
     } else if (k == 6) {
         pl.w32(subject, pTreasury, static_cast<std::int64_t>(treasury(subject)) + target);

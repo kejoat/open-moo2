@@ -10384,8 +10384,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Picks among all empires the other one knows, and tells both sides, so the computer player's mood changes.",
-				"de": "Wählt unter allen Reichen, die das andere kennt, und sagt es beiden Seiten, so ändert sich die Stimmung des Computergegners."
+				"en": "Picks among all empires the other one knows, and counts the mood of the computer player.",
+				"de": "Wählt unter allen Reichen, die das andere kennt, und zählt die Stimmung des Computergegners."
 			},
 			"play": "yes",
 			"default": {
