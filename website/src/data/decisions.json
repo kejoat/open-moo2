@@ -25,20 +25,6 @@
 			"why": "It answers both questions at once: whose area it is, and where it ends."
 		},
 		{
-			"id": "Q91",
-			"when": "later",
-			"issue": 996,
-			"title": "A refit that has run for some turns is taken out: what about the ship?",
-			"asked": "2026-12-25",
-			"about": "In the next version of the Remake a refit costs no ship any more when you cancel it in the same visit to the build screen. This question is about a refit that was ordered in an earlier turn and is taken out of the list later. In the original the game asks first, and after YES the ship is gone. The production already spent stays with the colony in either case.",
-			"options": [
-				{ "key": "a", "name": "As in the original", "means": "The game asks, and after YES the ship is gone." },
-				{ "key": "b", "name": "The ship comes back", "means": "It returns with its old design, crew and officer. For that the Remake has to keep the old design in the saved game." }
-			],
-			"recommend": "a",
-			"why": "The game asks before it happens, so nobody loses a ship without knowing it, and the ship is already in pieces in the yard."
-		},
-		{
 			"id": "Q90",
 			"when": "later",
 			"issue": 1094,
@@ -154,6 +140,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S128", "issue": 996, "date": "2026-12-25", "title": "A refit in work that is taken out", "decision": "As in the original (option a): the game asks, and after YES the ship is gone.", "effect": "Nothing changes. A refit that was only just ordered and is taken back costs nothing in new games of the Remake." },
 		{ "id": "S127", "issue": 1015, "date": "2026-12-25", "title": "The new battle panel", "decision": "The panel is good as it is built (option a).", "effect": "It stays. Only what a tester still finds is repaired." },
 		{ "id": "S126", "issue": 1060, "date": "2026-12-25", "title": "The settings file shows what you changed yourself", "decision": "Settings you never changed stand behind a # sign with the default of the present version (option a). The comment at each setting names its default, and whenever the game writes the file, it writes new defaults, new settings and their comments anew. What you changed stays.", "effect": "Better defaults reach everybody who never changed that setting. Whoever has the game already keeps their picture width, as decided before (S122)." },
 		{ "id": "S125", "issue": 454, "date": "2026-12-25", "title": "Boxes over a smaller picture", "decision": "The boxes stay as large as possible, while the map shows more (option a).", "effect": "Part of the picture size, issue 454, planned for batch 142." },
