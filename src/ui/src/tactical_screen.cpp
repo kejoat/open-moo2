@@ -2007,17 +2007,24 @@ TacticalTarget TacticalScreen::target() const {
     if (box_target_) {
         return *box_target_;
     }
-    // While SCAN or BOARD is lit the panel shows nothing under the pointer: the target window and the lit weapon lines
-    // stay as they are (recording 2026-12-20, #252).
-    if (!mouse_ || !run_ || scan_open_ || !waiting() || run_->state.scan + run_->state.boarding != 0) {
+    if (!mouse_ || !run_ || scan_open_ || !waiting()) {
+        return t;
+    }
+    // While SCAN or BOARD is lit the original's panel shows nothing under the pointer: the target window and the lit
+    // weapon lines stay as they are (recording 2026-12-20, #252). The tiles of a wide panel tell about the ship all the
+    // same: its marines decide whom to board (#1124).
+    const bool looking = run_->state.scan + run_->state.boarding != 0;
+    if (looking && tiles().tiles.empty()) {
         return t;
     }
     if (mouse_->y >= tactical_map_height(canvas_height())) {
-        return last_target();
+        t = last_target();
+    } else {
+        const TacticalPick p = pick(*mouse_);  // never a hidden ship (#470)
+        t.ship = p.what == TacticalPick::What::ship ? p.index : -1;
+        t.stack = p.what == TacticalPick::What::stack && !looking ? p.index : -1;
     }
-    const TacticalPick p = pick(*mouse_);
-    t.ship = p.what == TacticalPick::What::ship ? p.index : -1;
-    t.stack = p.what == TacticalPick::What::stack ? p.index : -1;
+    t.look_only = looking && t.ship >= 0;
     return t;
 }
 
