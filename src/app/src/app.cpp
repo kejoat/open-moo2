@@ -1137,7 +1137,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
 static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
                                                        std::span<const std::string> options = {});
 // The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
-static sim::ViewOptions session_view_options(const Session& session) {
+sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
     return sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
 }
@@ -1738,7 +1738,7 @@ namespace {
 
 // The panel's view of the fleet that ship `slot` belongs to now.
 std::optional<sim::FleetPanelView> panel_view_of_ship(Session& session, const std::string& name, std::uint16_t slot) {
-    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name);
+    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name, session_view_options(session));
     if (!view || !*view) {
         return std::nullopt;
     }
@@ -1766,7 +1766,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return ui::Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("app", "open_fleet_panel: icon {} of player {}", icon, session.viewer);
-    auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name);
+    auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name, session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "fleet panel: {}", view.error().message);
         return ui::Transition::stay();
@@ -2197,7 +2197,8 @@ std::string colony_figures_text(Session& session, const MapBoxes& boxes, std::ui
         OPENMOO2_LOG_WARN("app", "colony figures: {}", state ? std::string{"no rule tables"} : state.error().message);
         return text;
     }
-    const sim::ColonyOutlook o = sim::colony_outlook(*state, session.rules->economy, planet, session.viewer);
+    const bool fixed = rule_option_on(session, "fix.ui.planet_numbers");
+    const sim::ColonyOutlook o = sim::colony_outlook(*state, session.rules->economy, planet, session.viewer, fixed);
     constexpr std::string_view left =
                                    "\x1A"
                                    "0",
@@ -2210,9 +2211,9 @@ std::string colony_figures_text(Session& session, const MapBoxes& boxes, std::ui
     if (o.food_half % 2 == 0) {
         line(0x65, o.food_half / 2);
     } else {
-        // The original prints the remainder of the half units, so a half shows as ".1" (docs/re/original-bugs.md).
-        text +=
-            format_game_text(boxes.e(0x64), std::array<FormatArg, 4>{left, right, o.food_half / 2, o.food_half % 2});
+        // The original prints the remainder of the half units, so a half shows as ".1" (original-bugs.md Q18).
+        const std::int32_t digit = fixed ? 5 : o.food_half % 2;
+        text += format_game_text(boxes.e(0x64), std::array<FormatArg, 4>{left, right, o.food_half / 2, digit});
     }
     line(0x6B, o.industry);
     line(0x73, o.research);
@@ -2663,7 +2664,8 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
                            .special = p.special,
                            .max_population = 0};
     if (session.rules) {
-        if (auto list = save::to_colonies_list_view(*session.save, c.owner, session.rules->economy)) {
+        if (auto list = save::to_colonies_list_view(*session.save, c.owner, session.rules->economy, session.save_name,
+                                                    session_view_options(session))) {
             for (const auto& row : list->rows) {
                 if (row.colony == colony) {
                     facts.max_population = row.max_population;
@@ -3129,11 +3131,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         star.reset();  // nothing shown yet
     }
     auto view = save::to_leaders_view_after(*session.save, session.viewer, *rules, {}, session.save_name,
-                                            star.value_or(-1), waiting_heroes(session));
+                                            star.value_or(-1), waiting_heroes(session), session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    auto art = ui::load_leaders_art(*session.assets, *view, session.rules->leaders);
+    auto art = ui::load_leaders_art(*session.assets, *view, shown_leader_rules(session));
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -3181,7 +3183,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
                        const std::vector<sim::LeaderStep>& steps) -> std::optional<sim::LeadersView> {
         const log::Mark mark{"[preview, nothing is changed] "};
         auto next = save::to_leaders_view_after(**opened, session.viewer, *rules, steps, session.save_name, shown_star,
-                                                waiting_heroes(session));
+                                                waiting_heroes(session), session_view_options(session));
         if (!next) {
             OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
             return std::nullopt;
@@ -3284,6 +3286,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         (void)issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::SetSpyMode{.other = empire, .mode = mode}});
     });
+    screen->set_spy_points(rule_option_on(session, "fix.ui.spy_points"));
     // Spies carried from row to row: one order for each time they are put down.
     screen->set_spies_handler([&session](std::uint8_t from, std::uint8_t to, std::uint8_t count) {
         return issue_command(session, sim::Command{.player = session.viewer,
@@ -3347,6 +3350,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
         keep.page(static_cast<ui::InfoPage>(page));
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
+    screen->set_all_traits(rule_option_on(session, "fix.ui.race_traits_all"));
     screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
     const bool to_colony = rule_option_on(session, "fix.ui.message_to_colony");
@@ -3376,7 +3380,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name)) {
+    if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name,
+                                                   session_view_options(session))) {
         return Unexpected<std::string>{error->message};
     }
     limit_talk(session, empire, *view);
@@ -3412,8 +3417,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
         auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
                                             session.rules->research);
-        if (!fresh ||
-            save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules), session.save_name)) {
+        if (!fresh || save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules),
+                                              session.save_name, session_view_options(session))) {
             return std::nullopt;
         }
         limit_talk(session, empire, *fresh);
@@ -3628,7 +3633,8 @@ ui::Transition notice(Session& session, const std::string& text) {
     auto box = std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap);
     // Seen in the original (#409): once no ship is left to send, its notices here ignore Escape.
     if (session.save && session.rules) {
-        const auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+        const auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy,
+                                                     session.save_name, session_view_options(session));
         if (view && ui::planets_list_none_free(*view)) {
             box->ignore_escape();
         }
@@ -3749,7 +3755,8 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     // 3. a monster guards the star: the question names the star and the monster (observed: 0x13b outpost, 0x13c colony
     // ship).
     if (session.rules) {
-        if (auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy)) {
+        if (auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy,
+                                                   session.save_name, session_view_options(session))) {
             ui::name_planet_guards(*view, *session.assets);
             const std::string_view guard = sim::planet_guard(*view, star, planet);
             if (!guard.empty()) {
@@ -3792,7 +3799,8 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
 // The planets list's trip times come from the planner that also moves the ships: the message after an order names the
 // same turns as the line under the map (nebulae, officers and rival zones count).
 Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
-    auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
+    auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy, session.save_name,
+                                           session_view_options(session));
     if (view) {
         ui::name_planet_guards(*view, *session.assets);
         if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic) {
@@ -3851,6 +3859,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     });
     screen->set_original_orders(classic);
     screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
+    screen->set_keep_send_choice(rule_option_on(session, "fix.ui.planets_send_choice"));
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {
         if (seen == session.revision || !session.save || !session.assets || !session.rules) {
@@ -3878,7 +3887,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"colonies list: no save, data or rule tables are loaded"};
     }
-    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name,
+                                            session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -3910,7 +3920,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
             return std::nullopt;
         }
         seen = session.revision;
-        auto fresh = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+        auto fresh = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy,
+                                                 session.save_name, session_view_options(session));
         if (!fresh) {
             OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh.error().message);
             return std::nullopt;
@@ -3964,6 +3975,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
         return r.ok() ? ui::Transition::pop() : ui::Transition::stay();
     });
     return std::unique_ptr<ui::Screen>{std::move(box)};
+}
+
+sim::LeaderRules shown_leader_rules(const Session& session) {
+    const sim::LeaderRules& rules = session.rules->leaders;
+    return rule_option_on(session, "fix.ui.spy_points") ? sim::with_spy_points(rules) : rules;
 }
 
 // Is this rule option on in the running game?

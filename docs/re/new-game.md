@@ -183,8 +183,7 @@ home is missing (static); `fix.ui.last_race_text`. Several humans get the button
 the race of the first one, change its picks, and both play with their own picks (*verified* 2026-12-25, hot seat: both race 5, different pick bytes; only a network game refuses, 0x5C510, read; #1046);
 `fix.ui.no_last_race_button_multiplayer`. **Escape** goes back a step (custom race screen or picture choice to the race
 selection). After Escape from a sheet opened through a picture the custom button of the race selection carries the last race's
-label (0x5CAF8; seen). The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; its race selection has no Escape for a game
-of one human.
+label (0x5CAF8; seen). The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; Escape goes back a step in Classic only (#900).
 
 **Layout** (palette 9 plus the colour part of `RACEOPT.LBX` 4, colours 0..159; draw order): `RACEOPT.LBX` 4 (640 x 480, the
 frame) at (0, 0); `PATCH13.LBX` 0 (377 x 46, the name bar; a picture of the 1.3 patch archive) at (131, 0); the 49 option boxes

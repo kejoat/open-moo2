@@ -135,3 +135,43 @@ TEST_CASE("ship window of the map: only the original keeps the word captured aft
     session.sidecar->options = {"fix.ui.captured_label"};
     CHECK(window_pixels(session) == plain);
 }
+
+TEST_CASE("race selection: Escape goes back a step in Classic, the Remake stays (#900, needs MOO2_LBX_DIR)",
+          "[app][newgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // Is the custom race's picture choice open?
+    const auto choosing_picture = [](Menu& game) {
+        const auto* races = dynamic_cast<const ui::RaceSelectScreen*>(game.stack.top());
+        return races != nullptr && races->state().picture_mode;
+    };
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        CAPTURE(classic);
+        Menu game(dir, mode);
+        to_races(game, 'n');
+        click(game.stack, kCustomButton);
+        REQUIRE(choosing_picture(game));
+        click(game.stack, {400, 110});
+        REQUIRE(game.stack.top()->name() == "custom-race");
+        press(game.stack, ui::Key::escape);
+        CHECK(game.stack.top()->name() == (classic ? "race-select" : "custom-race"));
+        if (!classic) {
+            continue;
+        }
+        CHECK_FALSE(choosing_picture(game));
+        click(game.stack, kCustomButton);
+        REQUIRE(choosing_picture(game));
+        press(game.stack, ui::Key::escape);
+        CHECK(game.stack.top()->name() == "race-select");
+        CHECK_FALSE(choosing_picture(game));
+        press(game.stack, ui::Key::escape);
+        CHECK(game.stack.top()->name() == "new-game-options");
+    }
+    Menu game(dir, save::SidecarMode::modern);
+    to_races(game, 'n');
+    press(game.stack, ui::Key::escape);
+    CHECK(game.stack.top()->name() == "race-select");
+}

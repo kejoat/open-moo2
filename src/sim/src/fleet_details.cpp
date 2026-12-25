@@ -141,7 +141,8 @@ ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     }
     if (empire) {
         d.attack += ts.players.i8(owner, kPlayerAttack);
-        d.evasion += ts.players.i8(owner, kPlayerDefence) / 2;
+        // The battle takes the race's trait in full (Combat::defence_bonus), this window of the original half of it.
+        d.evasion += ts.players.i8(owner, kPlayerDefence) / (rules.combat.fix_ship_numbers ? 1 : 2);
         d.defence += ts.players.i8(owner, kPlayerDefence) + (ts.players.u8(owner, kPlayerEvasive) != 0 ? 20 : 0);
     }
 

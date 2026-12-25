@@ -323,6 +323,13 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
     CommandResult out;
     if (o.from < 0) {
         // Every relocation at once: the original checks nothing here (0x785EC, 0x77BB1).
+        if (o.to >= 0 && rules.small.fix_relocate_all) {
+            const auto issue = relocation_goal_issue(ts, rules, player, -1, o.to, nullptr);
+            if (issue == RelocationIssue::unexplored || issue == RelocationIssue::black_hole) {
+                return refuse(CommandRefusal::bad_star,
+                              std::format("star {} {}: no relocation to it", o.to, relocation_text(issue)));
+            }
+        }
         int n = 0;
         for (int s = 0; s < ts.num_stars; ++s) {
             if (ts.stars.u16_of(s, kStRelocation, me) != 0xFFFF) {

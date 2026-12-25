@@ -51,7 +51,8 @@ std::optional<sim::ColoniesListView> colonies_of(const Session& session) {
     if (!session.save || !session.rules) {
         return std::nullopt;
     }
-    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name,
+                                            session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "build lists: {}", view.error().message);
         return std::nullopt;

@@ -130,8 +130,8 @@ std::string roman_planet_number(std::size_t place) {
 }
 
 Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile& save, sim::PlayerId viewer,
-                                                                 const sim::EconomyRules& rules,
-                                                                 std::string_view name) {
+                                                                 const sim::EconomyRules& rules, std::string_view name,
+                                                                 const sim::ViewOptions& options) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
@@ -161,7 +161,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
     }
     out.government = player.raw[kPlayerGovernmentOffset];
     if (auto game = to_game_state(save, name)) {
-        const sim::GalaxyView map = sim::galaxy_view(*game, viewer);
+        const sim::GalaxyView map = sim::galaxy_view(*game, viewer, options);
         MapShift shift;
         if (auto block = read_galaxy_block(save, name)) {
             out.map_scale = static_cast<std::int16_t>(block->whole_galaxy_scale);
@@ -173,7 +173,8 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                                  .x = static_cast<std::int16_t>(s.x + shift.x),
                                  .y = static_cast<std::int16_t>(s.y + shift.y),
                                  .picture = s.spectral == sim::StarClass::black_hole ? sim::kMapStarBlackHole
-                                            : s.spectral == sim::StarClass::brown || s.name_tone != sim::NameTone::owner
+                                            : (s.spectral == sim::StarClass::brown && !options.owners_at_brown_stars) ||
+                                                    s.name_tone != sim::NameTone::owner
                                                 ? sim::kMapStarNoOwner
                                                 : sim::colour_picture(s.owner_colour),
                                  .colony = map_star_colony(save, save.stars[i], viewer)});

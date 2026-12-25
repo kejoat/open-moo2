@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 133> kRegistry{{
+constexpr std::array<RuleOptionDef, 143> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -571,6 +571,12 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
      "Leiste stimmt und ist gut zu sehen.",
      true},
+    {"fix.ui.hidden_ship_counts", F, true, true, "Hidden ships in the counts of a fleet",
+     "Verborgene Schiffe in der Zählung einer Flotte",
+     "1.31: the box of a star and the fleet screen count all ships of a foreign fleet, also those your scanners do"
+     " not see. Fix: they count the ships you see.",
+     "1.31: Das Fenster eines Sterns und die Flottentafel zählen alle Schiffe einer fremden Flotte, auch die, die "
+     "deine Scanner nicht sehen. Fix: Sie zählen die Schiffe, die du siehst."},
     {"fix.ui.last_race_text", F, true, true, "Values in the text of the last custom race",
      "Werte im Text des letzten eigenen Volkes",
      "1.31: the text beside the button for the last custom race shows half a unit less food as 0 and half a unit "
@@ -651,6 +657,14 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
      "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten.",
      true},
+    {"fix.ui.planet_numbers", F, true, true, "Numbers of a planet", "Zahlen eines Planeten",
+     "1.31: the facts of a planet cut half a unit of food off, the question before a colony writes it as .1, both "
+     "call the upkeep on bad climates free for a tolerant race, and the planets list doubles the penalty of little"
+     " gravity for a race from a heavy world. Fix: the values the game uses.",
+     "1.31: Die Angaben zu einem Planeten schneiden eine halbe Einheit Nahrung ab, die Frage vor einer Kolonie "
+     "schreibt sie als .1, beide nennen den Unterhalt bei schlechtem Klima für ein anpassungsfähiges Volk frei, "
+     "und die Planetenliste verdoppelt den Abzug geringer Schwerkraft für ein Volk von einer schweren Welt. Fix: "
+     "die Werte, mit denen das Spiel rechnet."},
     {"fix.ui.planets_both_ships", F, true, true, "Planets list with both kinds of ships",
      "Planetenliste mit beiden Schiffsarten",
      "1.31: with a colony ship and an outpost ship free at the same time the planets list lights the button for "
@@ -661,6 +675,14 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "Karte stehen ihre Buchstaben aufeinander und die Linie beginnt beim falschen Schiff. Fix: Knopf, Buchstaben und "
      "Linie stimmen.",
      true},
+    {"fix.ui.planets_send_choice", F, true, true, "Kind of ship in the planets list",
+     "Art des Schiffs in der Planetenliste",
+     "1.31: after every order from the planets list the kind of ship is chosen anew. When the last colony ship is "
+     "on its way, the next click sends an outpost ship without a question. Fix: your choice stays, and without "
+     "such a ship nothing is chosen.",
+     "1.31: Nach jedem Befehl aus der Planetenliste wird die Art des Schiffs neu gewählt. Ist das letzte "
+     "Kolonieschiff unterwegs, schickt der nächste Klick ohne Frage ein Außenpostenschiff. Fix: Deine Wahl bleibt,"
+     " und ohne so ein Schiff ist nichts gewählt."},
     {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
      "Kommandopunkte nach einer Landung richtig",
      "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "
@@ -682,10 +704,16 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      true},
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
-     "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the chosen picture "
-     "stays. The remake passes the chosen picture on directly: no effect beyond the menu.",
-     "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Das gewählte Bild "
-     "bleibt. Der Nachbau reicht das gewählte Bild direkt weiter: keine Wirkung über das Menü hinaus."},
+     "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the button keeps "
+     "its picture. The Remake has no Escape there: no effect.",
+     "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Der Knopf "
+     "behält sein Bild. Das Remake hat dort kein Escape: keine Wirkung."},
+    {"fix.ui.race_traits_all", F, true, true, "All traits of a race in the statistics",
+     "Alle Eigenschaften eines Volkes in der Statistik",
+     "1.31: the race statistics show a government and ten traits at most, further ones are cut off. Fix: a race "
+     "with more shows them all, in closer lines or smaller letters.",
+     "1.31: Die Statistik der Völker zeigt eine Regierung und höchstens zehn Eigenschaften, weitere sind "
+     "abgeschnitten. Fix: Ein Volk mit mehr zeigt alle, in engeren Zeilen oder kleinerer Schrift."},
     {"fix.ui.redraw_bounds_checks", F, true, true, "Redraw bounds checks", "Grenzprüfungen beim Neuzeichnen",
      "1.31: 14 redraw routines do not check their bounds and can draw outside the screen. Fix: they are checked. The "
      "remake clips every drawing: no effect beyond the menu.",
@@ -699,6 +727,13 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "Schiff unter dem Zeiger feuern könnten, obwohl niemand zielt. Es hängt an wenigen Pixeln. Fix: Die Liste "
      "bleibt, wie sie war.",
      true},
+    {"fix.ui.relocate_unexplored", F, true, true, "All relocations to an unexplored star",
+     "Alle Verlegungen zu einem unerforschten Stern",
+     "1.31: F5 on the fleet screen takes an unexplored star or a black hole as the goal of all new ships and tells"
+     " its name; the normal way refuses both. Fix: refused there, too. Takes away one order.",
+     "1.31: F5 auf der Flottentafel nimmt einen unerforschten Stern oder ein schwarzes Loch als Ziel aller neuen "
+     "Schiffe und nennt den Namen; der normale Weg lehnt beide ab. Fix: Auch hier abgelehnt. Nimmt einen Befehl "
+     "weg."},
     {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
      "Richtige Kosten wiederholbarer Forschung",
      "1.31: the research window shows 10000 points too many for every research field that can be repeated: 25000 for "
@@ -732,14 +767,44 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "1.31: Das Verschrotten eines erbeuteten Schiffs kann eine neue Technologie melden, ohne eine zu nennen, oder"
      " dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung.",
      true},
+    {"fix.ui.serious_reports", F, true, true, "Forced sales are serious reports", "Notverkäufe sind wichtige Meldungen",
+     "1.31: with \"only serious reports\" the summary of the turn stays closed when ships, buildings or leaders had "
+     "to go for want of money. Fix: it opens for them.",
+     "1.31: Mit „nur Wichtiges“ bleibt die Übersicht der Runde zu, wenn Schiffe, Gebäude oder Anführer aus "
+     "Geldmangel gehen mussten. Fix: Sie öffnet sich dafür."},
+    {"fix.ui.ship_numbers", F, true, true, "Numbers of a ship", "Zahlen eines Schiffs",
+     "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window "
+     "halves a race's defense against missiles, shows negative structure with Tactical Combat off, and adds a "
+     "ship's shield to that of a planet. Fix: the values of the battle.",
+     "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
+     "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, zeigt ohne taktischen Kampf negative Struktur"
+     " und zählt den Schild eines Schiffs zu dem eines Planeten. Fix: die Werte der Schlacht."},
+    {"fix.ui.spy_points", F, true, true, "Spy bonuses in points", "Spionageboni in Punkten",
+     "1.31: bonuses of spies have a percent sign, but they are points added to a roll of 1 to 100. Fix: a plus "
+     "sign and no percent.",
+     "1.31: Die Boni von Spionen haben ein Prozentzeichen, sind aber Punkte, die zu einem Wurf von 1 bis 100 "
+     "gezählt werden. Fix: ein Pluszeichen und kein Prozent."},
+    {"fix.ui.star_and_planet_icons", F, true, true, "Marks of brown stars and icons of tiny planets",
+     "Zeichen brauner Sterne und winziger Planeten",
+     "1.31: on the small maps a brown star never shows its owner, and in the colony's list of planets the smallest"
+     " pictures of three climates are swapped. Fix: owner's color and right pictures.",
+     "1.31: Auf den kleinen Karten zeigt ein brauner Stern nie seinen Besitzer, und in der Planetenliste der "
+     "Kolonie sind die kleinsten Bilder dreier Klimata vertauscht. Fix: Farbe des Besitzers und richtige Bilder."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
-     "it, and the governor who helps the troops is not named; the garrison box leaves his points out. Fix: every "
-     "bonus that counts is listed and counted.",
+     "it, and the governor who helps the troops is not named; the garrison box leaves his points out; the box after "
+     "a raid misses the attackers' strength. Fix: every bonus that counts is listed and counted.",
      "1.31: Im Kasten einer Invasion fehlt der Stärke eines Computerreichs ein Bonus, der darüber steht, und der "
-     "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg. Fix: "
-     "Jeder Bonus, der zählt, steht da und ist mitgezählt.",
+     "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg; dem "
+     "Kasten nach einem Überfall fehlt die Stärke der Angreifer. Fix: Jeder Bonus, der zählt, steht da und ist "
+     "mitgezählt.",
      true},
+    {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
+     "1.31: with an officer who knows the galaxy, the planets list shows worlds of unvisited stars without their "
+     "guard. Fix: the guard is named, and the question before sending a ship tells of him.",
+     "1.31: Mit einem Offizier, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne "
+     "ihren Wächter. Fix: Der Wächter wird genannt, und die Frage vor dem Losschicken eines Schiffs weist auf ihn "
+     "hin."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "

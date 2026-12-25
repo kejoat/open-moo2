@@ -75,7 +75,7 @@ std::string monster_name(Session& session, int owner) {
 
 // The fleets view of the current save, with details when the rule tables are there.
 Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
-    auto view = save::to_fleets_view(*session.save, session.viewer);
+    auto view = save::to_fleets_view(*session.save, session.viewer, session.save_name, session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -151,8 +151,8 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
             return ui::Transition::stay();
         }
         session.scanned_captured = state.combat.ships.u8(ship, sim::sf::departed) == 1;
-        auto window =
-            ui::battle_ship_window(*session.assets, state, session.rules->combat, session.rules->design, ship);
+        const auto rules = session_turn_rules(session);  // with the repairs of this game
+        auto window = ui::battle_ship_window(*session.assets, state, rules->combat, rules->design, ship);
         return window ? ui::Transition::push(std::move(*window)) : failed_box(window.error());
     };
 }
@@ -166,6 +166,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     hooks.fix_scrap_message = rule_option_on(session, "fix.ui.scrap_message");
     hooks.fix_scroll_bar = rule_option_on(session, "fix.ui.fleet_scroll_bar");
     hooks.original_fields = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    hooks.fix_relocate_all = rule_option_on(session, "fix.ui.relocate_unexplored");
     hooks.revision = [&session] { return session.revision; };
     hooks.load = [&session]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {
         auto view = fleets_view_of(session);

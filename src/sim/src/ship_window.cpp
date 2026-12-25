@@ -169,6 +169,13 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     // (0x4CF97). Its armour is the one of its own hull; only what no empire has built stays as it was.
     const bool built_by_nobody = r.u8(0, sf::drive) == 0 && layout_of(ts.players).special(r.u8(0, sf::original_owner));
     fill(v, ts.players, ts.leaders, rules.design, rules.combat, built_by_nobody ? std::optional{6} : std::nullopt);
+    if (rules.combat.fix_ship_numbers && ts.options.tactical_combat_off != 0) {
+        // A battle without Tactical Combat keeps all damage in one word; the original takes it off the structure alone.
+        const int damage = r.i16(0, sf::structure_damage);
+        const int armour = std::min(damage, r.i16(0, sf::armour));
+        r.w16(0, sf::armour, r.i16(0, sf::armour) - armour);
+        r.w16(0, sf::structure_damage, damage - armour);
+    }
     ts.ships = kept;
     return v;
 }
@@ -224,7 +231,9 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
         const TechLookups best(c.players, design, combat);
         v.best_armour_structure = planet_structure(state, combat, design);
         const int shield = best.shield(owner);
-        v.best_shield = layout_of(c.players).is(SpecialOwner::invaders, owner) ||
+        // The owner's ship shield protects only the defences: without one the colony has the planet's shield alone.
+        const bool useless = combat.fix_ship_numbers && v.garrison.defences.empty();
+        v.best_shield = useless || layout_of(c.players).is(SpecialOwner::invaders, owner) ||
                                 shield >= static_cast<int>(combat.shield_level.size())
                             ? 0
                             : static_cast<int>(combat.shield_level[static_cast<std::size_t>(shield)]);

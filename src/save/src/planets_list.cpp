@@ -129,13 +129,14 @@ bool enemy_at(const Context& c, std::size_t s) {
     });
 }
 
-// The name of a monster in orbit at the star, if the viewer sees one there.
-const Ship* monster_at(const Context& c, std::size_t s) {
+// The name of a monster in orbit at the star, if the viewer sees one there. Monsters are seen only at visited stars;
+// `unseen`: whoever knows the planets of an unvisited star is told of its monster too.
+const Ship* monster_at(const Context& c, std::size_t s, bool unseen) {
     const bool seen = std::any_of(c.view.fleets.begin(), c.view.fleets.end(), [&](const sim::FleetSight& f) {
         return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
                c.view.layout.special(f.owner);
     });
-    if (!seen) {
+    if (!seen && !(unseen && c.all_seeing)) {
         return nullptr;
     }
     for (const Ship& ship : c.save.ships) {
@@ -191,7 +192,10 @@ bool not_colonizing(const Ship& ship) {
 
 }  // namespace
 
-int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept {
+int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept {
+    if (fixed && heavy_gravity_race && gravity == 0) {
+        return 25;
+    }
     const bool normal_race = !light_gravity_race && !heavy_gravity_race;
     if ((light_gravity_race && gravity == 2) || (normal_race && gravity == 2) || (heavy_gravity_race && gravity == 0)) {
         return 50;
@@ -203,7 +207,8 @@ int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravit
 }
 
 Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer, std::uint16_t planet,
-                                                    const sim::EconomyRules& rules, std::string_view name) {
+                                                    const sim::EconomyRules& rules, std::string_view name,
+                                                    const sim::ViewOptions& options) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
@@ -228,7 +233,7 @@ Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::P
                                       .light_gravity = raw[kPlayerLightGravityOffset] != 0,
                                       .heavy_gravity = raw[kPlayerHeavyGravityOffset] != 0,
                                       .water_dweller = raw[kPlayerWaterDwellerOffset] != 0,
-                                      .no_climate_upkeep = raw[kPlayerTolerantOffset] != 0,
+                                      .no_climate_upkeep = raw[kPlayerTolerantOffset] != 0 && !options.planet_numbers,
                                       .food_anywhere = raw[kPlayerTechOffset + 0x1D] == kKnown,
                                       .industry_plus_one = raw[kPlayerTechOffset + 0x6C] == kKnown,
                                       .research_plus_one = raw[kPlayerTechOffset + 0x54] == kKnown};
@@ -238,7 +243,8 @@ Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::P
 }
 
 Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
-                                                               const sim::EconomyRules& rules, std::string_view name) {
+                                                               const sim::EconomyRules& rules, std::string_view name,
+                                                               const sim::ViewOptions& options) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
@@ -258,7 +264,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     if (!game) {
         return Unexpected{game.error()};
     }
-    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
+    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer, options);
     const sim::Economy economy(*state, rules);
     const Player& me = save.players[viewer];
     const bool all_seeing = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerAllSeeingOffset] != 0;
@@ -295,7 +301,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         }
         if (star.color == kBlackHole) {
             mark.marker = 10;
-        } else if (star.color == kBrownStar) {
+        } else if (star.color == kBrownStar && !(has_home && options.owners_at_brown_stars)) {
             mark.marker = 8;
         } else if (has_home) {
             mark.marker = sim::colour_picture(save.players[owner].raw[kPlayerColourOffset]);
@@ -339,7 +345,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         row.food = planet.base_food;
         row.max_population = static_cast<std::int16_t>(economy.max_population(static_cast<int>(p), viewer));
         row.minerals = static_cast<std::int16_t>(rules.mineral_industry[std::min<std::size_t>(planet.richness, 4)]);
-        row.gravity_penalty = static_cast<std::int16_t>(gravity_penalty(light_gravity, heavy_gravity, planet.gravity));
+        row.gravity_penalty = static_cast<std::int16_t>(
+            gravity_penalty(light_gravity, heavy_gravity, planet.gravity, options.planet_numbers));
         const std::uint8_t special = star.raw[kStarSpecialOffset];
         const bool special_kind = special == 4 || special == 5 || special == 6 || special == 7 || special == 10;
         if (special_kind && planet.special == special) {
@@ -351,7 +358,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
                 row.colony_colour = save.players[colony->owner].raw[kPlayerColourOffset];
                 row.colony_label = save.players[colony->owner].race;
             }
-        } else if (const Ship* monster = monster_at(ctx, planet.star)) {
+        } else if (const Ship* monster = monster_at(ctx, planet.star, options.name_unseen_guards)) {
             row.guarded = true;
             row.guard_owner = monster->owner;
             row.colony_label = monster->name;

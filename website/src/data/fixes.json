@@ -5540,6 +5540,61 @@
 			]
 		},
 		{
+			"id": "fix.ui.hidden_ship_counts",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Hidden ships in the counts of a fleet",
+				"de": "Verborgene Schiffe in der Zählung einer Flotte"
+			},
+			"sees": {
+				"en": "The count of a foreign fleet is higher than the number of ships shown.",
+				"de": "Die Zahl der Schiffe einer fremden Flotte ist höher als die der gezeigten Schiffe."
+			},
+			"when": {
+				"en": "When a foreign fleet has small ships far away, or a ship with a damaged device that hides it.",
+				"de": "Wenn eine fremde Flotte weit entfernte kleine Schiffe hat oder ein Schiff mit einem beschädigten Gerät, das es verbirgt."
+			},
+			"right": {
+				"en": "Only what the scanners show, as on the map and in the fleet window.",
+				"de": "Nur was die Scanner zeigen, wie auf der Karte und im Flottenfenster."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts the ships of the fleet the player sees.",
+				"de": "Zählt die Schiffe der Flotte, die der Spieler sieht."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V169"
+			},
+			"issue": 845,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 845
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 845
+				}
+			]
+		},
+		{
 			"id": "fix.ui.last_race_text",
 			"state": "switch",
 			"group": "screens",
@@ -6466,6 +6521,141 @@
 			]
 		},
 		{
+			"id": "fix.ui.planet_numbers",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Numbers of a planet",
+				"de": "Zahlen eines Planeten"
+			},
+			"sees": {
+				"en": "Food, upkeep or the penalty for gravity of a planet are not what the colony gets later.",
+				"de": "Nahrung, Unterhalt oder Abzug wegen der Schwerkraft eines Planeten sind nicht das, was die Kolonie später bekommt."
+			},
+			"when": {
+				"en": "With a race that grows half a unit more or less food, tolerates every climate, or comes from a heavy world.",
+				"de": "Bei einem Volk, das eine halbe Einheit mehr oder weniger Nahrung erntet, jedes Klima verträgt oder von einer schweren Welt kommt."
+			},
+			"right": {
+				"en": "The numbers of the economy step of the turn.",
+				"de": "Die Zahlen aus der Wirtschaftsrechnung der Runde."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows halves, the upkeep that is really paid, and 25 percent for the gravity.",
+				"de": "Zeigt Hälften, den wirklich bezahlten Unterhalt und 25 Prozent für die Schwerkraft."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V172",
+				"note": {
+					"en": "The upkeep is line V174 and the gravity line V175 of the same list.",
+					"de": "Der Unterhalt ist Zeile V174, die Schwerkraft Zeile V175 derselben Liste."
+				}
+			},
+			"issue": 850,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 847
+				},
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 849
+				},
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 850
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 847
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 849
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 850
+				}
+			]
+		},
+		{
+			"id": "fix.ui.planets_send_choice",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Kind of ship in the planets list",
+				"de": "Art des Schiffs in der Planetenliste"
+			},
+			"sees": {
+				"en": "Another kind of ship flies off than the one that was chosen.",
+				"de": "Es fliegt eine andere Art Schiff los als die gewählte."
+			},
+			"when": {
+				"en": "With colony ships and outpost ships at the same time, on the second click in the planets list.",
+				"de": "Wenn Kolonieschiffe und Außenpostenschiffe zugleich da sind, beim zweiten Klick in der Planetenliste."
+			},
+			"right": {
+				"en": "Only the kind of ship the player has chosen is sent.",
+				"de": "Nur die Art von Schiff, die der Spieler gewählt hat, wird geschickt."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Keeps the choice; when no such ship is left, the player chooses again.",
+				"de": "Behält die Wahl; ist kein solches Schiff mehr da, wählt der Spieler neu."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "P208"
+			},
+			"issue": 896,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 896
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 896
+				}
+			]
+		},
+		{
 			"id": "fix.ui.queue_moves",
 			"state": "switch",
 			"group": "screens",
@@ -6566,8 +6756,8 @@
 			},
 			"basis": "patch140",
 			"repair": {
-				"en": "Nothing had to be built: OpenMOO2 is made differently and cannot do this. The switch stands in the menu for completeness and changes nothing.",
-				"de": "Hier musste nichts gebaut werden: OpenMOO2 ist anders aufgebaut und kann diesen Fehler nicht haben. Der Schalter steht der Vollständigkeit halber im Menü und ändert nichts."
+				"en": "The button keeps its own picture. OpenMOO2 has Escape there only in Classic, so the switch does nothing in the Remake.",
+				"de": "Der Knopf behält sein eigenes Bild. OpenMOO2 hat Escape dort nur in Classic, im Remake tut der Schalter nichts."
 			},
 			"play": "no",
 			"default": {
@@ -6622,6 +6812,70 @@
 					"event": "built",
 					"issue": 15,
 					"commit": "5c9f7c01"
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 900,
+					"note": {
+						"en": "Classic goes back with Escape now, so the switch has an effect there.",
+						"de": "Classic geht jetzt mit Escape zurück, damit wirkt der Schalter dort."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ui.race_traits_all",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "All traits of a race in the statistics",
+				"de": "Alle Eigenschaften eines Volkes in der Statistik"
+			},
+			"sees": {
+				"en": "The last traits of a race are missing on its card.",
+				"de": "Auf der Karte eines Volkes fehlen die letzten Eigenschaften."
+			},
+			"when": {
+				"en": "With a race of more than ten traits: many cheap ones and some drawbacks, or picks chosen again.",
+				"de": "Bei einem Volk mit mehr als zehn Eigenschaften: viele billige und einige Nachteile, oder nach einer neuen Wahl."
+			},
+			"right": {
+				"en": "The page lists the traits of every race met.",
+				"de": "Die Seite nennt die Eigenschaften jedes getroffenen Volkes."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Closer lines, and smaller letters when that is not enough.",
+				"de": "Engere Zeilen, und kleinere Schrift, wenn das nicht reicht."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V183"
+			},
+			"issue": 858,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 858
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 858
 				}
 			]
 		},
@@ -6705,6 +6959,66 @@
 					"event": "built",
 					"issue": 15,
 					"commit": "5c9f7c01"
+				}
+			]
+		},
+		{
+			"id": "fix.ui.relocate_unexplored",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "All relocations to an unexplored star",
+				"de": "Alle Verlegungen zu einem unerforschten Stern"
+			},
+			"sees": {
+				"en": "A message tells the name of a star the empire has never visited, and the ships fly there.",
+				"de": "Eine Meldung nennt den Namen eines Sterns, den das Reich nie besucht hat, und die Schiffe fliegen hin."
+			},
+			"when": {
+				"en": "When F5 is pressed on the fleet screen and an unexplored star is clicked.",
+				"de": "Wenn auf der Flottentafel F5 gedrückt und ein unerforschter Stern angeklickt wird."
+			},
+			"right": {
+				"en": "The same refusal as with the button for one star.",
+				"de": "Dieselbe Ablehnung wie mit dem Knopf für einen Stern."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Asks the test of the normal way first.",
+				"de": "Fragt zuerst die Prüfung des normalen Weges."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V199",
+				"note": {
+					"en": "Played with an unexplored star; that a black hole is taken too was only read in the program.",
+					"de": "Gespielt mit einem unerforschten Stern; dass auch ein schwarzes Loch genommen wird, wurde nur im Programm gelesen."
+				}
+			},
+			"issue": 867,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 867
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 867
 				}
 			]
 		},
@@ -6948,6 +7262,277 @@
 			]
 		},
 		{
+			"id": "fix.ui.serious_reports",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Forced sales are serious reports",
+				"de": "Notverkäufe sind wichtige Meldungen"
+			},
+			"sees": {
+				"en": "A ship or a building is gone, and no message told of it.",
+				"de": "Ein Schiff oder Gebäude ist weg, und keine Meldung hat es gesagt."
+			},
+			"when": {
+				"en": "With the option for serious reports only, when the empire cannot pay for its ships or buildings.",
+				"de": "Mit der Einstellung für wichtige Meldungen, wenn das Reich seine Schiffe oder Gebäude nicht bezahlen kann."
+			},
+			"right": {
+				"en": "The loss of a ship or a building is serious.",
+				"de": "Der Verlust eines Schiffs oder Gebäudes ist wichtig."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts these messages as serious.",
+				"de": "Zählt diese Meldungen zu den wichtigen."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V198"
+			},
+			"issue": 866,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 866
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 866
+				}
+			]
+		},
+		{
+			"id": "fix.ui.ship_numbers",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Numbers of a ship",
+				"de": "Zahlen eines Schiffs"
+			},
+			"sees": {
+				"en": "Attack, defense or strength of a ship on the screens are not those of the battle.",
+				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Tafeln sind nicht die der Schlacht."
+			},
+			"when": {
+				"en": "With a design that has one of the two devices, a race with a trait for ship defense, damaged ships without Tactical Combat, and planets with a shield but no defenses.",
+				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, beschädigten Schiffen ohne taktischen Kampf und Planeten mit Schild, aber ohne Verteidigung."
+			},
+			"right": {
+				"en": "What the battle counts with.",
+				"de": "Womit die Schlacht rechnet."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Takes every number from the rules of the battle; damage without Tactical Combat goes off the armor first.",
+				"de": "Nimmt jede Zahl aus den Regeln der Schlacht; Schaden ohne taktischen Kampf geht zuerst von der Panzerung ab."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V176",
+				"note": {
+					"en": "The other parts are lines V177, V178 and V179 of the same list.",
+					"de": "Die anderen Teile sind die Zeilen V177, V178 und V179 derselben Liste."
+				}
+			},
+			"issue": 854,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 851
+				},
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 852
+				},
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 853
+				},
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 854
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 851
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 852
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 853
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 854
+				}
+			]
+		},
+		{
+			"id": "fix.ui.spy_points",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Spy bonuses in points",
+				"de": "Spionageboni in Punkten"
+			},
+			"sees": {
+				"en": "The bonus of the spies looks like a part of something, so 50 percent seem to be half as good again.",
+				"de": "Der Bonus der Spione sieht wie ein Anteil aus, als wären 50 Prozent um die Hälfte besser."
+			},
+			"when": {
+				"en": "Always, on the screen of the races and with a leader who knows spying.",
+				"de": "Immer, auf der Tafel der Völker und bei einem Anführer mit Spionagekenntnis."
+			},
+			"right": {
+				"en": "Points, as the contest of the spies counts them.",
+				"de": "Punkte, wie der Wettstreit der Spione sie zählt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Writes them with a plus and without percent.",
+				"de": "Schreibt sie mit Plus und ohne Prozent."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V197"
+			},
+			"issue": 865,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 865
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 865
+				}
+			]
+		},
+		{
+			"id": "fix.ui.star_and_planet_icons",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Marks of brown stars and icons of tiny planets",
+				"de": "Zeichen brauner Sterne und winziger Planeten"
+			},
+			"sees": {
+				"en": "A brown star with a colony looks empty, and a tiny planet looks like one of another climate.",
+				"de": "Ein brauner Stern mit einer Kolonie sieht leer aus, und ein winziger Planet sieht aus wie einer mit anderem Klima."
+			},
+			"when": {
+				"en": "With a colony at a brown star, and with a tiny planet of the three most hostile climates in the system.",
+				"de": "Bei einer Kolonie an einem braunen Stern und bei einem winzigen Planeten der drei feindlichsten Klimata im System."
+			},
+			"right": {
+				"en": "As at the other stars and with the other four sizes.",
+				"de": "Wie bei den anderen Sternen und den vier anderen Größen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Looks for the owner at brown stars too, and takes the three small pictures in the right order.",
+				"de": "Sucht den Besitzer auch bei braunen Sternen und nimmt die drei kleinen Bilder in der richtigen Reihenfolge."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V186",
+				"note": {
+					"en": "The pictures of the tiny planets are line V189 of the same list.",
+					"de": "Die Bilder der winzigen Planeten sind Zeile V189 derselben Liste."
+				}
+			},
+			"issue": 862,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 860
+				},
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 862
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 860
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 862
+				}
+			]
+		},
+		{
 			"id": "fix.ui.troop_numbers",
 			"state": "switch",
 			"group": "screens",
@@ -6956,8 +7541,8 @@
 				"de": "Zahlen der Bodentruppen"
 			},
 			"sees": {
-				"en": "The strength below the troops is not the sum of the lines above it.",
-				"de": "Die Stärke unter den Truppen ist nicht die Summe der Zeilen darüber."
+				"en": "The strength below the troops is not the sum of the lines above it. After a raid only the strength of the defense is told.",
+				"de": "Die Stärke unter den Truppen ist nicht die Summe der Zeilen darüber. Nach einem Überfall steht nur die Stärke der Verteidigung da."
 			},
 			"when": {
 				"en": "When a computer empire of the two highest levels of difficulty fights on the ground, and when a governor with a skill for ground troops is on the planet.",
@@ -6969,8 +7554,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Shows the whole strength, names the governor and counts him in the garrison box too.",
-				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Kasten der Garnison mit."
+				"en": "Shows the whole strength, names the governor and counts him in the garrison box too. After a raid it adds the line of the attackers.",
+				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Kasten der Garnison mit. Nach einem Überfall kommt die Zeile der Angreifer dazu."
 			},
 			"play": "no",
 			"default": {
@@ -7024,6 +7609,76 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 855
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 857
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 857,
+					"note": {
+						"en": "The box after a raid has the line of the attackers.",
+						"de": "Der Kasten nach einem Überfall hat die Zeile der Angreifer."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ui.unseen_guard",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Guards in the planets list",
+				"de": "Wächter in der Planetenliste"
+			},
+			"sees": {
+				"en": "A guarded world is listed like a free one, and the ship that is sent there is lost.",
+				"de": "Eine bewachte Welt steht wie eine freie in der Liste, und das Schiff, das dorthin fliegt, ist verloren."
+			},
+			"when": {
+				"en": "With an officer who knows the whole galaxy, at stars nobody of the empire has visited.",
+				"de": "Mit einem Offizier, der die ganze Galaxie kennt, bei Sternen, die noch niemand vom Reich besucht hat."
+			},
+			"right": {
+				"en": "Who knows the planets of a star knows its guard too.",
+				"de": "Wer die Planeten eines Sterns kennt, kennt auch seinen Wächter."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Names the guard in the list and in the question.",
+				"de": "Nennt den Wächter in der Liste und in der Frage."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V171"
+			},
+			"issue": 846,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 846
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 846
 				}
 			]
 		},
@@ -7236,7 +7891,10 @@
 				"de": ".5, denn gemeint ist eine halbe Einheit."
 			},
 			"basis": "program",
-			"reason": null,
+			"reason": {
+				"en": "Repaired since 2026-12-25 by the switch for the numbers of a planet (fix.ui.planet_numbers), which holds the same half in another box.",
+				"de": "Seit 2026-12-25 vom Schalter für die Zahlen eines Planeten behoben (fix.ui.planet_numbers), der dieselbe Hälfte in einem anderen Kasten zeigt."
+			},
 			"play": "no",
 			"evidence": {
 				"mark": "verified",
@@ -7248,14 +7906,20 @@
 				"ref": "Q18"
 			},
 			"issue": 255,
-			"gaps": [
-				"reason"
-			],
 			"history": [
 				{
 					"date": "2026-12-19",
 					"event": "found",
 					"issue": 255
+				},
+				{
+					"date": "2026-12-25",
+					"event": "grouped",
+					"issue": 847,
+					"note": {
+						"en": "One switch for the numbers of a planet.",
+						"de": "Ein Schalter für die Zahlen eines Planeten."
+					}
 				}
 			]
 		},

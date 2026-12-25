@@ -427,3 +427,22 @@ TEST_CASE("player view: names of outposts, of shared, promised and foreign stars
     CHECK(v.stars[3].foreign_unexplored);
     CHECK(v.stars[3].name_tone == sim::NameTone::plain);
 }
+
+TEST_CASE("fleets: only the original counts ships the viewer does not see (#845)", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.colonies.push_back({.owner = 0, .star = 0});
+    sim::Ship seen{.owner = 1, .mode = 1, .star_or_trip = 501, .x = 30, .y = 50};
+    sim::Ship hidden = seen;
+    hidden.hull = 2;
+    hidden.damaged[0] = 1U << 6;
+    g.ships = {seen, hidden, hidden};
+    const sim::GalaxyView original = sim::galaxy_view(g, 0);
+    REQUIRE(original.fleets.size() == 1);
+    CHECK(original.fleets[0].ships == 1);
+    CHECK(original.fleets[0].counts.by_hull[0] == 1);
+    CHECK(original.fleets[0].counts.by_hull[2] == 2);
+    const sim::GalaxyView fixed = sim::galaxy_view(g, 0, sim::view_options_from({"fix.ui.hidden_ship_counts"}));
+    REQUIRE(fixed.fleets.size() == 1);
+    CHECK(fixed.fleets[0].counts.by_hull[0] == 1);
+    CHECK(fixed.fleets[0].counts.by_hull[2] == 0);
+}

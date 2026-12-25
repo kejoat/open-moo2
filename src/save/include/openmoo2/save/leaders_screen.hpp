@@ -18,6 +18,7 @@
 #include "openmoo2/sim/leader_orders.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
 #include "openmoo2/sim/leaders_screen_view.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 
@@ -33,7 +34,8 @@ enum class WaitingHeroes : std::uint8_t { listed, hidden };
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.
 [[nodiscard]] Expected<sim::LeadersView, SaveError> to_leaders_view(
     const SaveFile& save, sim::PlayerId viewer, const sim::EconomyRules& economy, const sim::LeaderRules& leaders,
-    std::string_view name = "<save>", std::int16_t shown_star = -1, WaitingHeroes waiting = WaitingHeroes::listed);
+    std::string_view name = "<save>", std::int16_t shown_star = -1, WaitingHeroes waiting = WaitingHeroes::listed,
+    const sim::ViewOptions& options = {});
 
 // The same view after `steps` of a visit that began at `opened` (what the original shows while the screen is open: a
 // leader sent to the pool counts as unassigned until the player leaves), with the travel turns of every leader. Fails
@@ -41,7 +43,7 @@ enum class WaitingHeroes : std::uint8_t { listed, hidden };
 [[nodiscard]] Expected<sim::LeadersView, SaveError> to_leaders_view_after(
     const SaveFile& opened, sim::PlayerId viewer, const sim::TurnRules& rules,
     const std::vector<sim::LeaderStep>& steps, std::string_view name = "<save>", std::int16_t shown_star = -1,
-    WaitingHeroes waiting = WaitingHeroes::listed);
+    WaitingHeroes waiting = WaitingHeroes::listed, const sim::ViewOptions& options = {});
 
 // The original puts the titles of its language's leader file into every game it loads (0x7AB13): each title of `pool`
 // (records of the leader file) replaces the save's, up to and with its end mark. Returns how many titles were other

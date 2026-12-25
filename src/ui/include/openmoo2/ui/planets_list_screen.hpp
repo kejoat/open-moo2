@@ -167,6 +167,9 @@ struct PlanetsListChoices {
 // row that has a ship to send. Without a free ship both are dark and take no click, but the choice stays until the list
 // is opened again, so the next row asks whether to re-route a ship that has a course.
 void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListView& view);
+// The repair of that check after an order (fix.ui.planets_send_choice): the kind `chosen` stays while such a ship is
+// free; when the last one has its order nothing is chosen, so no click sends another kind unasked.
+void planets_list_keep_choice(PlanetsListState& state, const sim::PlanetsListView& view, std::int8_t chosen);
 
 // No colony or outpost ship is left to send: then the original's notices over the list ignore Escape (#409).
 [[nodiscard]] bool planets_list_none_free(const sim::PlanetsListView& view) noexcept;
@@ -259,6 +262,8 @@ public:
     void set_original_orders(bool on);
     // The original's faults with a colony ship and an outpost ship at the same time (fix.ui.planets_both_ships off).
     void set_both_kinds_faults(bool on);
+    // Off (the original): after each order the kind of ship is chosen anew (planets_list_keep_choice).
+    void set_keep_send_choice(bool on) noexcept { keep_send_choice_ = on; }
     // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
     void keep_choices(std::shared_ptr<PlanetsListChoices> kept);
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
@@ -308,6 +313,7 @@ private:
     std::vector<std::uint16_t> left_out_{};  // Classic: slots of the ships that had an order when the list looked
     std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
+    bool keep_send_choice_ = false;
     bool check_buttons_ = false;     // a row was clicked: the SEND buttons are set again once the list is on top
     render::Point pointer_{-1, -1};  // where the last mouse event was
     const OverlaySettings* overlays_ = nullptr;

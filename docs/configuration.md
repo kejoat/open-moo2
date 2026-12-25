@@ -288,6 +288,7 @@ voice_volume = 100
 #  * fix.ui.battle_report_names: Monster names in the battle report
 #  * fix.ui.captured_label: The word captured in the ship window
 #  * fix.ui.fleet_scroll_bar: Scroll bar after a change of the fleet
+#  * fix.ui.hidden_ship_counts: Hidden ships in the counts of a fleet
 #  * fix.ui.last_race_text: Values in the text of the last custom race
 #  * fix.ui.list_put_back: Colonists put back in the colonies list
 #  * fix.ui.load_list_month: Month in the list of saves for several
@@ -300,18 +301,27 @@ voice_volume = 100
 #  * fix.ui.no_transport_text: Message without a marked transport
 #  * fix.ui.panel_after_order: Fleet panel after an order
 #  * fix.ui.panel_place: Fleet panel place
+#  * fix.ui.planet_numbers: Numbers of a planet
 #  * fix.ui.planets_both_ships: Planets list with both kinds of ships
+#  * fix.ui.planets_send_choice: Kind of ship in the planets list
 #  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
 #  * fix.ui.race_selection_custom_button: Custom race button and picture
+#  * fix.ui.race_traits_all: All traits of a race in the statistics
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
 #  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
+#  * fix.ui.relocate_unexplored: All relocations to an unexplored star
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 #  * fix.ui.research_turns: Right number of turns until a breakthrough
 #  * fix.ui.right_button_after_load: Right button after loading the automatic save
 #  * fix.ui.score_icons: Icon rows of the score screen
 #  * fix.ui.scrap_message: Message after scrapping a captured ship
+#  * fix.ui.serious_reports: Forced sales are serious reports
+#  * fix.ui.ship_numbers: Numbers of a ship
+#  * fix.ui.spy_points: Spy bonuses in points
+#  * fix.ui.star_and_planet_icons: Marks of brown stars and icons of tiny planets
 #  * fix.ui.troop_numbers: Numbers of the ground troops
+#  * fix.ui.unseen_guard: Guards in the planets list
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 #    opt.combat.one_shot_each: One shot for each special weapon
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative

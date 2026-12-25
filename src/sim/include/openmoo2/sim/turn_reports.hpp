@@ -159,7 +159,9 @@ struct InvaderNotice {
 
 // Whether the turn summary opens by itself for the message (docs/re/turn-reports.md section 4); `quiet_switch` is the
 // settings byte that hides the minor ones.
-[[nodiscard]] bool message_opens_summary(const Message& m, int viewer, bool quiet_switch);
+// `sales_serious` (fix.ui.serious_reports): a ship, a building or a leader that had to go for want of money opens
+// it under the quiet switch, too.
+[[nodiscard]] bool message_opens_summary(const Message& m, int viewer, bool quiet_switch, bool sales_serious = false);
 
 // The 18-byte record of the original's queue (round trip with `message_from_bytes`).
 [[nodiscard]] MessageRecord message_bytes(const Message& m);

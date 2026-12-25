@@ -10,6 +10,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "synthetic_save.hpp"
 
@@ -131,10 +132,10 @@ save::Bytes crafted_save() {
 }
 
 // The planets list view of that image for one player.
-sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
+sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0, const sim::ViewOptions& options = {}) {
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
-    auto view = save::to_planets_list_view(*file, viewer, classic_rules(), "crafted");
+    auto view = save::to_planets_list_view(*file, viewer, classic_rules(), "crafted", options);
     if (!view) {
         FAIL(view.error().message);
     }
@@ -152,15 +153,22 @@ const sim::PlanetsListPlanet* find(const sim::PlanetsListView& v, std::uint16_t 
 
 TEST_CASE("planets list: the gravity penalty follows the race's gravity pick", "[save][planets]") {
     // light gravity race, heavy gravity race, gravity: 0 low, 1 normal, 2 heavy
-    CHECK(save::gravity_penalty(false, false, 0) == 25);
-    CHECK(save::gravity_penalty(false, false, 1) == 0);
-    CHECK(save::gravity_penalty(false, false, 2) == 50);
-    CHECK(save::gravity_penalty(true, false, 0) == 0);
-    CHECK(save::gravity_penalty(true, false, 1) == 25);
-    CHECK(save::gravity_penalty(true, false, 2) == 50);
-    CHECK(save::gravity_penalty(false, true, 0) == 50);
-    CHECK(save::gravity_penalty(false, true, 1) == 0);
-    CHECK(save::gravity_penalty(false, true, 2) == 0);
+    CHECK(save::gravity_penalty(false, false, 0, false) == 25);
+    CHECK(save::gravity_penalty(false, false, 1, false) == 0);
+    CHECK(save::gravity_penalty(false, false, 2, false) == 50);
+    CHECK(save::gravity_penalty(true, false, 0, false) == 0);
+    CHECK(save::gravity_penalty(true, false, 1, false) == 25);
+    CHECK(save::gravity_penalty(true, false, 2, false) == 50);
+    CHECK(save::gravity_penalty(false, true, 0, false) == 50);
+    CHECK(save::gravity_penalty(false, true, 1, false) == 0);
+    CHECK(save::gravity_penalty(false, true, 2, false) == 0);
+    // The original doubles one penalty; the economy takes 25 (#850).
+    for (int gravity = 0; gravity < 3; ++gravity) {
+        CHECK(save::gravity_penalty(false, true, gravity, true) == (gravity == 0 ? 25 : 0));
+        CHECK(save::gravity_penalty(true, false, gravity, true) == save::gravity_penalty(true, false, gravity, false));
+        CHECK(save::gravity_penalty(false, false, gravity, true) ==
+              save::gravity_penalty(false, false, gravity, false));
+    }
 }
 
 TEST_CASE("planets list: only explored planets that are neither the viewer's nor an outpost are listed",
@@ -322,4 +330,77 @@ TEST_CASE("fleets screen: a lore officer shows the owners of stars of empires no
     CHECK(colour(0, 0) == -1);
     CHECK(colour(1, 0) == 6);
     CHECK(colour(0, 1) == 6);
+}
+
+TEST_CASE("planets list: who knows the galaxy is told of a guard at an unvisited star only with the repair (#846)",
+          "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[player_at(0) + 0xE75] = 1;
+    const std::size_t ship = save::kShipOffset;
+    std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(ship), save::kShipSize, std::uint8_t{0});
+    bytes[ship] = 'M';
+    bytes[ship + 0x63] = 14;  // a monster in orbit at star 2, which nobody has visited
+    put16(bytes, ship + 0x65, 2);
+    const sim::PlanetsListView original = view_of(bytes);
+    REQUIRE(find(original, 5) != nullptr);
+    CHECK_FALSE(find(original, 5)->guarded);
+    const sim::PlanetsListView fixed = view_of(bytes, 0, sim::view_options_from({"fix.ui.unseen_guard"}));
+    REQUIRE(find(fixed, 5) != nullptr);
+    CHECK(find(fixed, 5)->guarded);
+    CHECK(find(fixed, 5)->guard_owner == 14);
+    CHECK_FALSE(find(fixed, 0)->guarded);
+}
+
+TEST_CASE("small maps: a brown star shows its owner only with the repair (#860)", "[save][planets][fleets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[star_at(0) + 0x16] = 5;  // the viewer's own colony stands at a brown star
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto options = sim::view_options_from(repaired ? std::vector<std::string>{"fix.ui.star_and_planet_icons"}
+                                                             : std::vector<std::string>{});
+        CHECK(view_of(bytes, 0, options).stars[0].marker == (repaired ? 0 : 8));
+        CHECK(view_of(bytes, 0, options).stars[5].marker == 8);  // brown and nobody's
+        const auto fleets = save::to_fleets_view(*file, 0, "crafted", options);
+        REQUIRE(fleets);
+        CHECK(fleets->stars[0].marker == (repaired ? 0 : 8));
+        CHECK(fleets->stars[5].marker == 8);
+    }
+}
+
+TEST_CASE("fleet panel: the icon's number is the map's, also when the game hides ships (#845)", "[save][fleets]") {
+    save::Bytes bytes = crafted_save();
+    // A foreign ship with a stealth device on its way beside the viewer's star, and behind it in the table his own.
+    for (std::size_t slot = 0; slot < 2; ++slot) {
+        const std::size_t at = save::kShipOffset + slot * save::kShipSize;
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), save::kShipSize, std::uint8_t{0});
+        bytes[at] = 'S';
+        bytes[at + 0x63] = static_cast<std::uint8_t>(slot == 0 ? 1 : 0);  // owner
+        bytes[at + 0x64] = 1;                                             // on its way
+        put16(bytes, at + 0x65, 501);
+        put16(bytes, at + 0x67, static_cast<std::uint16_t>(45 + 5 * slot));
+        put16(bytes, at + 0x69, 30);
+        put16(bytes, at + 0x74, 0xFFFF);  // no officer
+    }
+    bytes[save::kShipOffset + 0x17] = 1U << 6;
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    for (const bool hides : {false, true}) {
+        CAPTURE(hides);
+        const auto options = sim::view_options_from(
+            hides ? std::vector<std::string>{"opt.view.cloaked_ships_stay_hidden"} : std::vector<std::string>{});
+        const auto fleets = save::to_fleets_view(*file, 0, "crafted", options);
+        REQUIRE(fleets);
+        REQUIRE(fleets->icons.size() == (hides ? 1U : 2U));
+        for (std::size_t icon = 0; icon < fleets->icons.size(); ++icon) {
+            const auto panel = save::to_fleet_panel_view(*file, 0, icon, "crafted", options);
+            REQUIRE(panel);
+            CHECK(panel->owner == fleets->icons[icon].owner);
+        }
+        const auto own = save::fleet_panel_of_ship(*file, 0, 1, "crafted", options);
+        REQUIRE(own);
+        REQUIRE(own->has_value());
+        CHECK((*own)->owner == 0);
+    }
 }

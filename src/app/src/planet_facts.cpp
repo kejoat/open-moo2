@@ -45,8 +45,8 @@ ui::Transition planet_facts_box(Session& session, std::size_t star, std::uint8_t
     }
     OPENMOO2_LOG_DEBUG("app", "planet facts: star {} orbit {}", star, orbit);
     const std::uint16_t planet = session.save->stars[star].orbit[orbit];
-    auto facts =
-        save::to_planet_facts(*session.save, session.viewer, planet, session.rules->economy, session.save_name);
+    auto facts = save::to_planet_facts(*session.save, session.viewer, planet, session.rules->economy, session.save_name,
+                                       session_view_options(session));
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!facts || !art || !fonts) {
@@ -77,6 +77,9 @@ ui::Transition planet_facts_box(Session& session, std::size_t star, std::uint8_t
     const sim::PlanetProspects& p = facts->prospects;
     number(kPopulation, facts->max_population);
     number(kFood, p.food_x2 / 2);
+    if (p.food_x2 % 2 != 0 && rule_option_on(session, "fix.ui.planet_numbers")) {
+        rows.back().value += ".5";  // the original cuts the half off (#847)
+    }
     number(kIndustry, p.industry);
     number(kResearch, p.research);
     percent(p.maintenance, kNoUpkeep, kUpkeepMore, kUpkeepLess);

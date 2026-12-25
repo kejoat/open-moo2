@@ -7,14 +7,17 @@
 #include <string>
 #include <utility>
 
+#include "fleet_handlers.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/trip_planner.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -23,6 +26,7 @@ namespace openmoo2::app {
 namespace {
 
 // H strings.
+constexpr std::size_t kHToUnexplored = 133;
 constexpr std::size_t kHFirstSwitch = 166;  // the names of the eight switches
 constexpr std::size_t kHOneRelocation = 209;
 constexpr std::size_t kHNoRelocation = 210;
@@ -96,9 +100,18 @@ std::size_t relocation_count(const Session& session) {
 }
 
 // F4 with two or more relocations: the star clicked becomes the goal of all of them. As the original, nothing is
-// checked (a goal behind a black hole or without a colony is taken).
+// checked (a goal behind a black hole or without a colony is taken); fix.ui.relocate_unexplored refuses an unexplored
+// star with the message of the fleets screen.
 ui::Transition relocate_all(Session& session, std::size_t star) {
     OPENMOO2_LOG_DEBUG("app", "map key: all relocations to star {}", star);
+    if (rule_option_on(session, "fix.ui.relocate_unexplored") && session.save) {
+        const auto state = save::to_turn_state(*session.save, session.save_name);
+        if (state && sim::relocation_goal_issue(*state, *session_turn_rules(session), session.viewer, -1,
+                                                static_cast<int>(star), nullptr) == sim::RelocationIssue::unexplored) {
+            OPENMOO2_LOG_DEBUG("app", "map key: star {} is not explored: refused", star);
+            return session.assets ? warning_box(session, h_text(session, kHToUnexplored)) : ui::Transition::stay();
+        }
+    }
     const auto result = issue_command(
         session, sim::Command{.player = session.viewer,
                               .order = sim::RelocateShips{.from = -1, .to = static_cast<std::int16_t>(star)}});

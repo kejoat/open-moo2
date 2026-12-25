@@ -20,6 +20,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_fled_ship_saved = on("fix.combat.fled_ship_saved");
     rules.fix_troop_numbers = on("fix.ui.troop_numbers");
     rules.fixes = damage_fixes_from(enabled);
+    rules.fix_ship_numbers = on("fix.ui.ship_numbers");
 }  // combat rules
 
 void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept {
@@ -69,6 +70,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");
     rules.picks_again.fix_owned_price = on("fix.newgame.mutation_choices");
+    rules.small.fix_relocate_all = on("fix.ui.relocate_unexplored");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

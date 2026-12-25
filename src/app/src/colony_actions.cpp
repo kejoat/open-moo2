@@ -136,6 +136,7 @@ bool load_visit(Visit& v, std::string& error) {
         error = panel.error().message;
         return false;
     }
+    panel->tiny_planets_sorted = rule_option_on(s, "fix.ui.star_and_planet_icons");
     v.hold = false;
     v.show = false;
     auto art = ui::load_colony_screen_art(*s.assets, *view, &*panel, v.layout ? &*v.layout : nullptr);

@@ -109,3 +109,61 @@ TEST_CASE("ship window: a whole ship without a drive has the full armour of its 
         CHECK((shown == rules.design.hull[1][2]) == fixed);
     }
 }
+
+TEST_CASE("ship window: the race's trait counts in full against missiles, as in a battle (#852)",
+          "[sim][ship-window]") {
+    TurnState s = one_warship();
+    TurnRules rules = classic_rules();
+    const auto evasion = [&] { return campaign_ship_window(s, rules, 0).record.i16(0, sf::missile_defence); };
+    const int plain = evasion();
+    s.players.w8(0, 0x8A5, 50);
+    CHECK(evasion() == plain + 25);
+    rules.combat.fix_ship_numbers = true;
+    CHECK(evasion() == plain + 50);
+    s.players.w8(0, 0x8A5, static_cast<std::uint8_t>(-20));
+    CHECK(evasion() == plain - 20);
+}
+
+TEST_CASE("ship window: without Tactical Combat damage goes off the armour first (#854)", "[sim][ship-window]") {
+    TurnState s = one_warship();
+    s.options.tactical_combat_off = 1;
+    TurnRules rules = classic_rules();
+    const ShipWindowView whole = campaign_ship_window(s, rules, 0);
+    const int armour = whole.record.i16(0, sf::armour);
+    const int structure = whole.record.i16(0, sf::structure_max);
+    REQUIRE(armour > 0);
+    REQUIRE(structure > 0);
+    s.ships.w16(0, 0x7D, armour + 1);
+    const ShipWindowView original = campaign_ship_window(s, rules, 0);
+    CHECK(original.record.i16(0, sf::armour) == armour);
+    CHECK(original.record.i16(0, sf::structure_damage) == armour + 1);  // more than the structure: "-8 of 4"
+    rules.combat.fix_ship_numbers = true;
+    const ShipWindowView fixed = campaign_ship_window(s, rules, 0);
+    CHECK(fixed.record.i16(0, sf::armour) == 0);
+    CHECK(fixed.record.i16(0, sf::structure_damage) == 1);
+    CHECK(fixed.full_armour == whole.full_armour);
+    s.options.tactical_combat_off = 0;  // with Tactical Combat the two have words of their own
+    CHECK(campaign_ship_window(s, rules, 0).record.i16(0, sf::structure_damage) == armour + 1);
+}
+
+TEST_CASE("ship window: the owner's ship shield protects a planet's defences only (#853)", "[sim][ship-window]") {
+    TacticalState state;
+    TurnRules rules = classic_rules();
+    CombatState& c = state.combat;
+    c.count = 1;
+    c.colony_slot = 1;
+    c.ships.w8(0, sf::owner, 0);
+    for (int app = 0; app < 0xCB; ++app) {
+        c.players.w8(0, 0x117 + app, 3);  // the owner knows the best shield
+    }
+    const auto best = [&] { return combat_ship_window(state, rules.combat, rules.design, 0).best_shield; };
+    c.colony_tab.w8(1, 0x136 + 0x1A, 1);
+    const int shield = best();
+    REQUIRE(shield > 0);
+    rules.combat.fix_ship_numbers = true;
+    CHECK(best() == shield);  // a defence stands
+    c.colony_tab.w8(1, 0x136 + 0x1A, 0);
+    CHECK(best() == 0);
+    rules.combat.fix_ship_numbers = false;
+    CHECK(best() == shield);
+}

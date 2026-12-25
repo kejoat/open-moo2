@@ -54,4 +54,14 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     return r;
 }
 
+LeaderRules with_spy_points(LeaderRules rules) {
+    constexpr std::array<std::size_t, 4> kSpySkills{44, 45, 48, 49};  // attack and defence, plain and improved
+    constexpr std::size_t kFormat = 5;
+    constexpr std::int32_t kPlus = 1;  // "+%d"
+    for (const std::size_t skill : kSpySkills) {
+        rules.skills[skill][kFormat] = kPlus;
+    }
+    return rules;
+}
+
 }  // namespace openmoo2::sim
