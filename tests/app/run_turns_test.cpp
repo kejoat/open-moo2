@@ -78,6 +78,7 @@ void setup(Game& g, const std::string& name, bool classic = false) {
     g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
     g.session.game_mode = save::SidecarMode::classic;  // an original save plays on in Classic (#203)
     g.session.comforts = classic ? ComfortFeatures::none() : ComfortFeatures{};
+    g.session.comforts.run_turns = !classic;  // off until the player switches it on (S132)
     g.settings.comforts = g.session.comforts;
     auto map = app::open_galaxy_map(g.options, g.session);
     REQUIRE(map);
@@ -188,6 +189,7 @@ TEST_CASE("run turns: every reason the player wants stops it, a reason switched 
     for (const Case& c : cases) {
         INFO(static_cast<int>(c.cause));
         g.session.comforts = ComfortFeatures{};
+        g.session.comforts.run_turns = true;  // off at first (S132)
         g.session.run.active = true;
         g.session.run.pending = {{c.cause, "something"}};
         CHECK(app::run_after_turn(g.session, true) == false);
@@ -520,6 +522,7 @@ TEST_CASE("run turns: the log of a run that stops holds no names", "[app][run][l
     Game g;
     setup(g, "openmoo2-run-no-names");
     g.session.comforts = ComfortFeatures{};
+    g.session.comforts.run_turns = true;  // off at first (S132)
     g.session.run.active = true;
     g.session.run.limit = 10;
     g.session.run.done = 2;

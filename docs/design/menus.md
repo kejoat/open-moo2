@@ -232,32 +232,33 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 6 | ships stop before a missile hits | `battle_missile_warning` | B |
 |  | 7 | rough estimate before an attack | `battle_forecast` | F |
 |  | 8 | fully cloaked ships stay hidden | `battle_hide_cloaked` | F |
-| Saving | 9 | slot 10, every fourth turn | `game_auto_save` | O |
-|  | 10 | own file before every turn end | `auto_save_every_turn` | F |
-|  | 11 | how many of these files | `autosave_slots` | F |
-|  | 12 | save and load at once | `quick_save` | F |
-|  | 13 | save during a battle | `save_in_battle` | F |
-| End of the turn | 14 | question about forgotten orders | `turn_warning` | F |
-|  | 15 | wait after every turn | `game_turn_wait` | O |
-|  | 16 | run turns | `run_turns` | F |
-|  | 17 | most turns in one run | `run_limit` | F |
-| A run of turns stops at | 18 | arrivals | `stop_arrivals` | F |
-|  | 19 | foreign fleets | `stop_fleets` | F |
-|  | 20 | battles | `stop_battles` | F |
-|  | 21 | diplomacy | `stop_diplomacy` | F |
-|  | 22 | leaders | `stop_leaders` | F |
-|  | 23 | spies | `stop_spies` | F |
-|  | 24 | events | `stop_events` | F |
-|  | 25 | the turn summary | `stop_summary` | F |
-| Helpers | 26 | the guided first game | `tutorial` | F |
-|  | 27 | build lists | `build_lists` | F |
-|  | 28 | ships explore by themselves | `scouts` | F |
-|  | 29 | take back orders | `undo_orders` | F |
-|  | 30 | endless items leave the build list | `game_drop_endless_items` | O |
-| Recording | 31 | record the game | `replays` | F |
-|  | 32 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
+|  | 9 | all ships of a battle wait (Shift + W), off at first (S132) | `battle_wait_all` | new (#699) |
+| Saving | 10 | slot 10, every fourth turn | `game_auto_save` | O |
+|  | 11 | own file before every turn end | `auto_save_every_turn` | F |
+|  | 12 | how many of these files | `autosave_slots` | F |
+|  | 13 | save and load at once | `quick_save` | F |
+|  | 14 | save during a battle | `save_in_battle` | F |
+| End of the turn | 15 | question about forgotten orders | `turn_warning` | F |
+|  | 16 | wait after every turn | `game_turn_wait` | O |
+|  | 17 | run turns, off at first (S132) | `run_turns` | F |
+|  | 18 | most turns in one run | `run_limit` | F |
+| A run of turns stops at | 19 | arrivals | `stop_arrivals` | F |
+|  | 20 | foreign fleets | `stop_fleets` | F |
+|  | 21 | battles | `stop_battles` | F |
+|  | 22 | diplomacy | `stop_diplomacy` | F |
+|  | 23 | leaders | `stop_leaders` | F |
+|  | 24 | spies | `stop_spies` | F |
+|  | 25 | events | `stop_events` | F |
+|  | 26 | the turn summary | `stop_summary` | F |
+| Helpers | 27 | the guided first game | `tutorial` | F |
+|  | 28 | build lists | `build_lists` | F |
+|  | 29 | ships explore by themselves | `scouts` | F |
+|  | 30 | take back orders | `undo_orders` | F |
+|  | 31 | endless items leave the build list | `game_drop_endless_items` | O |
+| Recording | 32 | record the game | `replays` | F |
+|  | 33 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
 
-32 rows, 7 headings.
+33 rows, 7 headings.
 
 ### Controls
 
@@ -267,17 +268,16 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 2 | keys for every main screen | `keys_screens` | F |
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
-|  | 5 | all ships of a battle wait (Shift + W) | `battle_wait_all` | new (#699) |
-|  | 6 | key that fills the free ship designs (#700) | `design_fill` | new |
-| Mouse | 7 | the game's pointer or the system's | `pointer` | - |
-|  | 8 | wheel moves lists | `wheel_lists` | F |
-|  | 9 | map moves at the edge | `edge_scroll` | F |
-|  | 10 | map zooms without steps (#600) | `seamless_zoom` | F |
-|  | 11 | the map looks deep (#1005) | `map_depth` | new |
-|  | 12 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
-|  | 13 | a click on a star opens the colony | `game_auto_select_colony` | O |
+|  | 5 | key that fills the free ship designs (#700) | `design_fill` | new |
+| Mouse | 6 | the game's pointer or the system's | `pointer` | - |
+|  | 7 | wheel moves lists | `wheel_lists` | F |
+|  | 8 | map moves at the edge | `edge_scroll` | F |
+|  | 9 | map zooms without steps (#600) | `seamless_zoom` | F |
+|  | 10 | the map looks deep (#1005) | `map_depth` | new |
+|  | 11 | a fleet opens with its ships chosen | `game_auto_select_ships` | O |
+|  | 12 | a click on a star opens the colony | `game_auto_select_colony` | O |
 
-13 rows, 2 headings.
+12 rows, 2 headings.
 
 ### Interface
 

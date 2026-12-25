@@ -20,7 +20,8 @@ ui::InputEvent letter(char c, bool shift = false) {
 }  // namespace
 
 TEST_CASE("comfort keys: M opens the log and Shift + T runs turns, on the map only", "[ui][comforts][log]") {
-    const ComfortFeatures on;
+    ComfortFeatures on;
+    on.run_turns = true;
     CHECK(ui::comfort_action("galaxy-map", letter('m'), on) == ComfortAction::message_log);
     CHECK(ui::comfort_action("galaxy-map", letter('t', true), on) == ComfortAction::run_turns);
     CHECK(ui::comfort_action("galaxy-map", letter('t'), on) == ComfortAction::end_turn);
@@ -33,9 +34,9 @@ TEST_CASE("comfort keys: each has its own switch, Classic has none of them", "[u
     ComfortFeatures c;
     c.message_log = false;
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('m'), c));
+    CHECK(ui::comfort_action("galaxy-map", letter('t', true), c) == ComfortAction::end_turn);  // off at first (S132)
+    c.run_turns = true;
     CHECK(ui::comfort_action("galaxy-map", letter('t', true), c) == ComfortAction::run_turns);
-    c.run_turns = false;
-    CHECK(ui::comfort_action("galaxy-map", letter('t', true), c) == ComfortAction::end_turn);  // as before
 
     const ComfortFeatures classic = ComfortFeatures::none();
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('m'), classic));

@@ -423,6 +423,12 @@ battle_forecast = false
 # Only in the Remake.
 battle_hide_cloaked = true
 
+# Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative. Your own
+# keys: key_battle_wait_all.
+# Values: true or false. Default: false. Example: battle_wait_all = true
+# Only in the Remake.
+battle_wait_all = false
+
 # --- Saving ---
 
 # Save the game to slot 10 before the end of every 4th turn.
@@ -463,9 +469,9 @@ game_turn_wait = true
 
 # Shift + T ends turns one after the other until something wants you; any key or click stops it. Your own
 # keys: key_run_turns.
-# Values: true or false. Default: true. Example: run_turns = false
+# Values: true or false. Default: false. Example: run_turns = true
 # Only in the Remake.
-run_turns = true
+run_turns = false
 
 # The most turns one run of turns takes.
 # Values: a whole number 1 to 100. Default: 20. Example: run_limit = 50
@@ -581,12 +587,6 @@ keys_idle = true
 # Values: true or false. Default: true. Example: keys_fleets = false
 # Only in the Remake.
 keys_fleets = true
-
-# Shift + W: your ships that have not acted yet let the enemy's go first. Needs ship initiative. Your own
-# keys: key_battle_wait_all.
-# Values: true or false. Default: true. Example: battle_wait_all = false
-# Only in the Remake.
-battle_wait_all = true
 
 # Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are. Your own
 # keys: key_design_fill.

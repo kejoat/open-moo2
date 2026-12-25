@@ -3,6 +3,7 @@
 // The keys of the comforts (#234): which key means what on which screen, and the list of keys. No game data.
 #include "openmoo2/ui/comfort_keys.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -117,18 +118,26 @@ TEST_CASE("comfort keys: Shift + W lets all ships of a battle wait, in the Remak
     ui::InputEvent key = letter('w');
     CHECK_FALSE(ui::comfort_action("tactical", key, ComfortFeatures{}));  // W alone stays the original's WAIT
     key.shift = true;
-    CHECK(ui::comfort_action("tactical", key, ComfortFeatures{}) == ComfortAction::battle_wait_all);
-    CHECK_FALSE(ui::comfort_action("ground-combat", key, ComfortFeatures{}));
-    CHECK_FALSE(ui::comfort_action("galaxy-map", key, ComfortFeatures{}));
-    ComfortFeatures off;
-    off.battle_wait_all = false;
-    CHECK_FALSE(ui::comfort_action("tactical", key, off));
+    CHECK_FALSE(ui::comfort_action("tactical", key, ComfortFeatures{}));  // off at first (S132)
+    ComfortFeatures on;
+    on.battle_wait_all = true;
+    CHECK(ui::comfort_action("tactical", key, on) == ComfortAction::battle_wait_all);
+    CHECK_FALSE(ui::comfort_action("ground-combat", key, on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", key, on));
     CHECK_FALSE(ui::comfort_action("tactical", key, ComfortFeatures::none()));  // what Classic has
 }
 
 TEST_CASE("comfort keys: the list shows the keys that are switched on, in both languages", "[ui][comforts]") {
-    const auto all = ui::active_key_help(ComfortFeatures{});
+    // A new player's list names neither of the two that are off at first (S132).
+    const auto fresh = ui::active_key_help(ComfortFeatures{});
+    CHECK(std::ranges::none_of(fresh, [](const ui::KeyHelp& line) {
+        return line.on == &ComfortFeatures::run_turns || line.on == &ComfortFeatures::battle_wait_all;
+    }));
+    ComfortFeatures everything;
+    everything.run_turns = everything.battle_wait_all = true;
+    const auto all = ui::active_key_help(everything);
     CHECK(all.size() == ui::key_help().size());
+    CHECK(all.size() == fresh.size() + 2);
     const auto few = ui::active_key_help(ComfortFeatures::none());
     CHECK_FALSE(few.empty());
     CHECK(few.size() < all.size());
@@ -145,7 +154,7 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
 
 TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][comforts]") {
     ui::KeyHelpScreen help(nullptr, nullptr, ComfortFeatures{}, Language::english);
-    const std::size_t lines = ui::key_help().size();
+    const std::size_t lines = ui::active_key_help(ComfortFeatures{}).size();
     REQUIRE(lines > ui::kKeyHelpRows);
     ui::InputEvent down;
     down.type = ui::InputEvent::Type::key_down;

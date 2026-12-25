@@ -37,7 +37,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K6 | **Mouse wheel in every list** | medium | S | on | **built** (`wheel_lists`) |
 | K7 | **Zoom and scroll the map** with the wheel and the keys | medium, high in large galaxies | M | on | built with the wide map (#164, [`widescreen.md`](widescreen.md)), not here |
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | on | **built** (`tooltips`, on since #433): the map's panel, the colony screen, the lists |
-| K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | on | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
+| K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | off (S132) | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
 | K10 | **Build lists**: own named lists put on one or several colonies and on new ones | high | L | on | **built** (`build_lists`, #295, [`build-lists.md`](build-lists.md)) |
 | K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | **built**, #299 ([`key-bindings.md`](key-bindings.md)) |
@@ -51,7 +51,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
 | K22 | **Scenes from the player's own pictures**: the council with a seat for every voter (#904), audience, news and the invaders' room (#1021, [`own-pictures.md`](own-pictures.md)) | low: for who has such a picture | M | on | **built, a trial** (`own_pictures`) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
-| K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
+| K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | off (S132) | **built** (`battle_wait_all`, #699, below) |
 | K22 | **The view follows the turn in a battle** | medium: ships that have drifted apart are found | S | on | **built** (`battle_follow`, #1096, below) |
 | K22 | **Technology a leader brings**, before the hire: a sign on the portrait, the names in the tooltip, in the hire box and on the card (#704, #1009, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
 | K22 | **One key fills the free ship designs** (key F on the design screen) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
@@ -167,7 +167,8 @@ enemy come closer first, but with ten ships it takes ten presses, one after each
   nothing else. A new round starts without the wish.
 - **Without ship initiative** (the default) one side's turn comes after the other's, so there is nobody to wait for: no order is
   given and a line says that it needs ship initiative. The same when every enemy ship has acted.
-- **On at first** (decision S87, 2026-12-24): nothing happens without the key. Why Shift + W: it stands beside the original's W, as
+- **Off at first** (decision S132, 2026-12-25; on since S87 before), a switch on the page Gameplay, like "run turns". A settings file keeps what it
+  says; one without the line gets off. Why Shift + W: it stands beside the original's W, as
   Shift + T beside T; with the switch off, and in Classic, it is the plain WAIT it always was. Own key: `key_battle_wait_all`.
 - Code: `TacticalScreen::let_all_wait`, `TacticalBattle::others_to_act`; tests `tests/ui/battle_wait_all_test.cpp`.
 

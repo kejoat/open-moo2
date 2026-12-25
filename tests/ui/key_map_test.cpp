@@ -306,7 +306,9 @@ TEST_CASE("keys: a letter of the player's own lets all ships of a battle wait (#
     keys.keys[action("battle_wait_all")] = {key_of('x'), KeyChord{}};
     const auto moved = ui::apply_key_bindings("tactical", letter('x'), keys);
     REQUIRE(moved.has_value());
-    CHECK(ui::comfort_action("tactical", *moved, ComfortFeatures{}) == ui::ComfortAction::battle_wait_all);
+    ComfortFeatures on;
+    on.battle_wait_all = true;
+    CHECK(ui::comfort_action("tactical", *moved, on) == ui::ComfortAction::battle_wait_all);
     CHECK(ui::apply_key_bindings("tactical", letter('w'), keys)->character == 'w');  // the battle's own letters stay
     CHECK(ui::apply_key_bindings("ground-combat", letter('x'), keys)->character == 'x');
 }
