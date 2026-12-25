@@ -1275,6 +1275,13 @@ ConfigParse parse_config(std::string_view text) {
     ConfigParse result{.config = silent_file_config()};
     int line_no = 0;
     bool tiles = false;
+    // A whole sentence for the first ones only: the log of a file that is no settings file stays short.
+    constexpr std::size_t kMostSentences = 100;
+    const auto warn = [&result](const auto& sentence) {
+        if (result.warnings.size() < kMostSentences) {
+            result.warnings.push_back(sentence());
+        }
+    };
     for (const Line& line : split_lines(text).lines) {
         ++line_no;
         tiles = tiles || (line.key != nullptr && line.key->name.starts_with("battle_panel_"));
@@ -1289,15 +1296,21 @@ ConfigParse parse_config(std::string_view text) {
         };
         if (!parts) {
             mistake(false);
-            result.warnings.push_back(std::format("line {}: '{}' is not 'key = value'", line_no, body));
+            warn([&] { return std::format("line {}: '{}' is not 'key = value'", line_no, body); });
         } else if (line.key == nullptr) {
             mistake(false);
-            result.warnings.push_back(std::format("line {}: unknown setting '{}' ignored", line_no, parts->first));
+            warn([&] { return std::format("line {}: unknown setting '{}' ignored", line_no, parts->first); });
         } else if (!line.key->read(result.config, parts->second)) {
             mistake(true);
-            result.warnings.push_back(std::format("line {}: {} = '{}' is not valid ({}); the default is kept", line_no,
-                                                  parts->first, parts->second, line.key->values));
+            warn([&] {
+                return std::format("line {}: {} = '{}' is not valid ({}); the default is kept", line_no, parts->first,
+                                   parts->second, line.key->values);
+            });
         }
+    }
+    if (result.mistakes.size() > result.warnings.size()) {
+        result.warnings.push_back(
+            std::format("{} more lines are not understood", result.mistakes.size() - result.warnings.size()));
     }
     if (!tiles) {
         take_over_windows(result.config);
