@@ -54,7 +54,7 @@ void Movement::leader_dismiss(int lid) {
     if (loc >= 0) {
         if (ld.u8(lid, kLdKind) == 1) {
             const int slot = s8(ld.u8(lid, kLdEmployer));
-            if (slot > -1 && slot < 8) {
+            if (layout_of(s_.players).empire(slot)) {
                 s_.stars.w8_of(loc, kStLeaderSlot, slot, 0xFF);
             }
         } else {
