@@ -203,7 +203,8 @@ int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravit
 }
 
 Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer, std::uint16_t planet,
-                                                    const sim::EconomyRules& rules, std::string_view name) {
+                                                    const sim::EconomyRules& rules, std::string_view name,
+                                                    const sim::ViewOptions& options) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
@@ -238,7 +239,8 @@ Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::P
 }
 
 Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
-                                                               const sim::EconomyRules& rules, std::string_view name) {
+                                                               const sim::EconomyRules& rules, std::string_view name,
+                                                               const sim::ViewOptions& options) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected{state.error()};
@@ -258,7 +260,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     if (!game) {
         return Unexpected{game.error()};
     }
-    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
+    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer, options);
     const sim::Economy economy(*state, rules);
     const Player& me = save.players[viewer];
     const bool all_seeing = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerAllSeeingOffset] != 0;

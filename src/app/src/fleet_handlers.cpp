@@ -76,7 +76,7 @@ std::string monster_name(Session& session, int owner) {
 
 // The fleets view of the current save, with details when the rule tables are there.
 Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
-    auto view = save::to_fleets_view(*session.save, session.viewer);
+    auto view = save::to_fleets_view(*session.save, session.viewer, session.save_name, session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

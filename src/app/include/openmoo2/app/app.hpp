@@ -42,6 +42,7 @@
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/last_race.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -561,6 +562,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 [[nodiscard]] std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session);
 // Whether the running game has the option of the rule registry (docs/design/rule-options.md).
 [[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
+// What the views of the running game follow: its rule options that change what a screen tells.
+[[nodiscard]] sim::ViewOptions session_view_options(const Session& session);
 
 // The colonies list of the loaded save for its current player (`session.save`, `session.assets`, `session.rules`);
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over

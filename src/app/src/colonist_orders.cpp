@@ -345,7 +345,8 @@ std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", lifted.error().message);
         return std::nullopt;
     }
-    auto view = save::to_colonies_list_view(*lifted, session.viewer, session.rules->economy);
+    auto view = save::to_colonies_list_view(*lifted, session.viewer, session.rules->economy, session.save_name,
+                                            session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", view.error().message);
         return std::nullopt;

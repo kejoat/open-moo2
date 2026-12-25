@@ -12,6 +12,7 @@
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 
@@ -33,7 +34,8 @@ inline constexpr std::size_t kPlayerDesignNamesOffset = 0x326;  // design record
 [[nodiscard]] Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile& save,
                                                                                sim::PlayerId viewer,
                                                                                const sim::EconomyRules& rules,
-                                                                               std::string_view name = "<save>");
+                                                                               std::string_view name = "<save>",
+                                                                               const sim::ViewOptions& options = {});
 
 // The game while the colonist `pop` of `colony` and its identical ones are in the player's hand (sim::lift_colonists):
 // the list shows this copy; the game itself stays as it is until they are put down.
