@@ -339,7 +339,7 @@ proposals and touch the display only, unless the row says "changes play".
 | V192 | ship window opened on the map | "captured" stays in the shared record (+0xB0) after a captured ship was looked at in a battle; the loader for the map (0x4CB1E) does not clear it | verified (played: capture, scan, another game loaded) | same (#804) | `fix.ui.captured_label` (#864) |
 | V197 | races screen, one leader skill | a percent sign behind points that are added to a roll of 1 to 100 | verified | same | `fix.ui.spy_points` (#865) |
 | V198 | turn summary with "only serious reports" | a ship or building sold for money does not open it; the refund also hides the warning of an empty treasury | verified (played turn) | same | `fix.ui.serious_reports` (#866) |
-| V199 | fleets screen, F5 | takes an unexplored star as the goal of all relocations and names it; the normal way refuses it | verified | same | `fix.ui.relocate_unexplored`, changes play a little |
+| V199 | fleets screen, F5; map, F4 | takes an unexplored star (F5 also a black hole, read: nothing is asked between the click and the order, 0x73E23 to 0x73E46; the map leaves it out, 0x866ED) as the goal of all relocations and names it; the normal way refuses it | verified for the fleets screen, read for the map | same | `fix.ui.relocate_unexplored` (#867), changes play a little |
 
 **Not reproduced:** an empty box in the research choice after a finished research and a lucky event in one turn (V191): three combinations gave a proper list (the event that completes the
 research; a technology gift of the field in work, of the target itself; a gift of another field was not tried). Part of a star box in bright green (V187): never seen, no state known. **Not reachable as far as known:** a
