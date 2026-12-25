@@ -160,6 +160,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"interface", "Battle", "battle_moves"},
     {"interface", "Battle", "battle_shields"},
     {"interface", "Battle", "battle_grid"},
+    {"interface", "Battle", "battle_follow"},
     {"interface", "Battle", "battle_tiles"},
     {"interface", "Battle", "battle_numbers"},
     {"interface", "Battle", "open:battle_panel"},

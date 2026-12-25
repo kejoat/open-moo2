@@ -404,6 +404,20 @@ void TacticalCamera::settle(const sim::TacticalState& state) {
     }
 }
 
+bool TacticalCamera::clearly_shows_current(const sim::TacticalState& state) const {
+    const Span ship = ship_at(state, state.current);
+    // Whole cells above the panel: the lowest row of the view lies partly behind it.
+    const std::array<std::int32_t, 2> seen{cells(), map_height() / kTacticalCell};
+    const std::array<std::int32_t, 2> field{sim::kTacticalGridW, sim::kTacticalGridH};
+    bool clear = true;
+    for (std::size_t axis = 0; ship.size > 0 && axis < seen.size(); ++axis) {
+        const std::int32_t at = first(axis, state), from = ship.at(axis), to = from + ship.size;
+        const bool begins = at <= 0, ends = at + whole(axis) >= field.at(axis);  // no further that way
+        clear = clear && (begins || from > at) && (ends || to < at + seen.at(axis));
+    }
+    return clear;
+}
+
 // Scrolls by cells; returns how far the battle's own view has to follow.
 render::Point TacticalCamera::scroll(render::Point by, const sim::TacticalState& state) {
     start(state);

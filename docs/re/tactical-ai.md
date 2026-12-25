@@ -93,7 +93,8 @@ both sides' turns in one pass with the ships sorted by initiative, section 19.
 4. `tactical_next_ship` (0x455a4) picks the next entry after the current pointer (word 0x1918d8) that is a ship, whose
    side has not ended its turn and that is functional (present, not departed, not in stasis); at the end marker it wraps
    to the start. It sets the current ship (word 0x1918f8), the grid (`tactical_fill_grid`) and the AUTO flag of the ship's
-   side (word 0x191900).
+   side (word 0x191900). The view snaps to a ship not completely on screen only while the word 0x193578 is 1, that is for the
+   first ship of the side's turn, and with ship initiative to every ship (#1096; Remake: `battle_follow`).
 5. Bases (every record without a drive, +0x31 = 0; ships too, [`original-bugs.md`](original-bugs.md) Q21) turn two facing steps (`tactical_rotate_ship`, a picture turn; stacks aimed at them
    move on while they turn, section 5).
 6. **Per ship**, while the list has entries: a ship of a computer side (side above 7, an AI empire, or AUTO on) plays
