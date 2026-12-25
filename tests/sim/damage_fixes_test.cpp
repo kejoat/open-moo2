@@ -26,6 +26,7 @@ using Access = TacticalTestAccess;
 namespace {
 
 constexpr int kMe = 1, kFoe = 2, kOther = 3;  // records: kFoe is on the other side
+constexpr int kShuttles = 0x1C;
 constexpr int kBeam = 3, kStrongBeam = 9, kFighters = 0x1F, kFreeze = 0x20, kTrap = 0x25, kStrongest = 0x26;
 
 template <class T>
@@ -479,6 +480,24 @@ TEST_CASE("damage repairs: a beam at loyal fighters meets the defence of their o
         };
         (void)a.combat().beam_aim(kFoe, 0, kBeam, 0, 1);
         CHECK(asked == (repaired ? me : foe));
+    });
+}
+
+TEST_CASE("damage repairs: boarding fighters of a taken carrier still board for their side (#763)", "[tactical]") {
+    both("fix.combat.captured_carrier_fighters", [](const std::string& id, bool repaired) {
+        for (const bool taken : {false, true}) {
+            CAPTURE(taken);
+            Arena a(id);
+            const int me = a.ships().u8(kMe, sf::owner);
+            const int foe = a.ships().u8(kFoe, sf::owner);
+            a.stack(kShuttles, kMe, kFoe, 8);
+            a.ships().w8(kFoe, sf::marines, 1);
+            if (taken) {
+                a.ships().w8(kMe, sf::owner, foe);
+            }
+            Access::strike(a.battle(), 0, kFoe);
+            CHECK(a.ships().u8(kFoe, sf::owner) == (repaired || !taken ? me : foe));
+        }
     });
 }
 

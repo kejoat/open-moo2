@@ -328,7 +328,7 @@ void Combat::fighter_attack_stack(int m, int t, int x, int y, int facing) {
     K.w8(m, mf::state, 0);
     OPENMOO2_LOG_DEBUG("sim", "fighter stack {} (weapon {}) attacks target {}", m, w, t);
     if (w == 28) {
-        hooks.capture(K.i16(m, mf::ship), t, s16(K.i16(m, mf::count)), x, y);
+        stack_boards(m, t, x, y);
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
     } else {
         if (w != 30) {

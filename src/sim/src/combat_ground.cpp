@@ -61,9 +61,9 @@ int RaidReport::hits() const noexcept {
 }
 
 // Boarding to capture: n marines against the ship's crew, round by round until one side is gone.
-void Combat::resolve_capture(int a, int t, int n, int x, int y) {
+void Combat::resolve_capture(int a, int t, int n, int x, int y, int side) {
     RecordTable& S = s_.ships;
-    const int owner_a = S.u8(a, sf::owner);
+    const int owner_a = side >= 0 ? side : S.u8(a, sf::owner);
     const int owner_t = S.u8(t, sf::owner);
     if (owner_a == owner_t) {
         return;

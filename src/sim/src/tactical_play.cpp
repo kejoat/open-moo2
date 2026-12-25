@@ -2422,7 +2422,7 @@ void TacticalBattle::fighter_attack(int m, int t, int x, int y, int facing) {
     const int w = K.i16(m, mf::weapon);
     K.w8(m, mf::state, 0);
     if (w == 0x1C) {
-        c_.hooks.capture(K.i16(m, mf::ship), t, s16(K.i16(m, mf::count)), x, y);
+        c_.stack_boards(m, t, x, y);
         K.w8(m, mf::shots, K.u8(m, mf::shots) - 1);
         return;
     }
