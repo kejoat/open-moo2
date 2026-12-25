@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 161> kRegistry{{
+constexpr std::array<RuleOptionDef, 162> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -337,6 +337,13 @@ constexpr std::array<RuleOptionDef, 161> kRegistry{{
      "own, or at its rival's where the step is about the rival. Changes AI designs.",
      "1.31: Einige Schritte des KI-Schiffsentwurfs sehen immer auf die Technologien des ersten Spielers. Fix: auf "
      "die eigenen der KI, oder auf die des Rivalen, wo es um ihn geht. Ändert KI-Entwürfe."},
+    {"fix.diplomacy.human_exchange_list", F, false, true, "Humans may trade every technology",
+     "Tausch unter Mitspielern vollständig",
+     "1.31: the lists for gifts and exchanges between two humans leave out what a computer player would have no use "
+     "for, for example an older weapon. Fix: between humans every technology the other one can learn is offered.",
+     "1.31: In den Listen für Geschenke und Tausch zwischen zwei menschlichen Spielern fehlt, was ein Computergegner "
+     "nicht brauchen könnte, zum Beispiel eine ältere Waffe. Fix: Zwischen ihnen steht jede Technologie da, die der "
+     "andere lernen kann."},
     {"fix.diplomacy.relation_overflow", F, false, true, "Relations stop at their limits",
      "Beziehungen enden an ihrer Grenze",
      "1.31: attack a friendly empire without a declaration of war and destroy many of its ships, and it still stays "
