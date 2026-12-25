@@ -26,6 +26,8 @@ struct MovementRules {
     std::int32_t zone_radius_sq = 0;                            // squared map units of a rival's flagged star zone
     std::int32_t nebula_solid = 0;                              // a picture cell above this is nebula
     std::int32_t black_hole_radius = 0;                         // map units within which a path is blocked
+    bool fix_monster_leaves_once =
+        false;                     // fix.events.monster_leaves_once: one roll a turn (#826; not read from files)
     bool fix_nebula_mark = false;  // fix.galaxy.nebula_mark: battles go by the star's mark (TacticalCampaignEnv)
 
     // Reads and validates every movement.* entry; the error names the entry, file and line.

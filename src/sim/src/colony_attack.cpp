@@ -337,17 +337,24 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
         }
         bombardment(rec_);
         apply_bomb_hits(rec_);
+        const auto turn_barren = [&] {
+            if (rec_[0x42] == 0) {  // the colony lives on
+                const int planet = col_planet(colony);
+                s_.planets.w8(planet, kPlType, 0);
+                s_.planets.w8(planet, kPlFood, 0);
+                econ_.environment(colony);
+                population_limits(colony);
+                env_.colony_calculation(colony);
+            }
+        };
+        if (!human(defender) && rec_[0x41] != 0 && lay.is(SpecialOwner::monster_1, attacker) &&
+            r_.combat->fix_waste_for_all) {
+            turn_barren();
+        }
         if (human(defender) && rec_[0x41] != 0) {
             if (lay.is(SpecialOwner::monster_1, attacker)) {
                 env_.screen("monster_clip", colony, attacker);
-                if (rec_[0x42] == 0) {  // the planet turns barren
-                    const int planet = col_planet(colony);
-                    s_.planets.w8(planet, kPlType, 0);
-                    s_.planets.w8(planet, kPlFood, 0);
-                    econ_.environment(colony);
-                    population_limits(colony);
-                    env_.colony_calculation(colony);
-                }
+                turn_barren();
             }
             if (env_.bomb_replay) {
                 env_.bomb_replay(rec_);

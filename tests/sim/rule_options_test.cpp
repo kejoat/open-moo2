@@ -142,9 +142,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.events.finished_stays_finished",
                                                      "fix.events.flux_test",
                                                      "fix.events.monster_end_told",
+                                                     "fix.events.monster_leaves_once",
                                                      "fix.events.monster_news",
                                                      "fix.events.pirate_loot",
                                                      "fix.events.supernova_no_research",
+                                                     "fix.events.waste_for_all",
                                                      "fix.fleets.chain_bounds",
                                                      "fix.fleets.consumed_ship_revive",
                                                      "fix.fleets.settlers_together",
@@ -223,6 +225,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.colony.foreign_outpost_safe"));
     CHECK_FALSE(find_rule_option(reg, "fix.colony.foreign_outpost_safe")->recommended);
     CHECK(held_back("fix.colony.garrison_limit"));
+    std::erase(remake_recommended, "fix.events.monster_leaves_once");
+    CHECK(held_back("fix.events.monster_leaves_once"));
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
