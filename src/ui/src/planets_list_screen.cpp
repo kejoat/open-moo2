@@ -377,6 +377,13 @@ render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index, c
     return map_point_at(view, view.stars[index].x, view.stars[index].y, box);
 }
 
+render::Rect map_star_field(const sim::PlanetsListView& view, std::size_t index, const render::Rect& box) {
+    const std::int32_t scale = std::max<std::int32_t>(view.map_scale, 1);
+    const sim::PlanetsMapStar& star = view.stars[index];
+    return {box.x + (star.x * 1000 / scale) * 10 / (1000 * 506 / box.w + 1) - 2,
+            box.y + (star.y * 1000 / scale) * 10 / (1000 * 400 / box.h + 1) - 2, 6, 6};
+}
+
 namespace {
 
 // The markers of the stars, each in its first picture but the scanned star's, which twinkles.
@@ -1375,9 +1382,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             planets_list_scroll(state_, 1);
         }
         for (std::size_t i = 0; i < view_.stars.size(); ++i) {
-            const render::Point at = map_star_at(view_, i, layout_.map_box());
-            if (event.pos.x >= at.x - 2 && event.pos.x <= at.x + 3 && event.pos.y >= at.y - 2 &&
-                event.pos.y <= at.y + 3) {
+            if (map_star_field(view_, i, layout_.map_box()).contains(event.pos)) {
                 state_.scanned_star = static_cast<std::int32_t>(i);  // a click on a star scans it ...
                 state_.scan_by_ship = false;
                 OPENMOO2_LOG_DEBUG("ui", "planets list: star {} clicked on the small map", i);

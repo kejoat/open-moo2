@@ -102,8 +102,7 @@ void draw_lines(Surface& surface, const FleetsArt& art, const sim::FleetsView& v
         render::movement_line(surface.pixels(), from, to, pattern, phase, nullptr);  // not clipped to the map either
     };
     const auto star_end = [&view](std::size_t star) {
-        const render::Point at = fleets_star_field(view, star);
-        return render::Point{at.x + 3, at.y + 3};
+        return star_anchor(view, star, kMapDivisorX + 1, kMapDivisorY + 1);
     };
     const auto icon_end = [&](std::size_t icon) {
         const render::Point at = fleets_icon_at(view, art, icon);
@@ -168,9 +167,35 @@ render::Point fleets_cell_at(std::int32_t cell) {
     return FleetsLayout{}.cell_at(cell);
 }
 
-render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index) {
-    const render::Point base = star_anchor(view, index, kMapDivisorX + 1, kMapDivisorY + 1);
-    return {base.x - 3, base.y - 3};
+render::Rect small_map_star_field(const FleetsMapLayout& map, std::int32_t map_scale, std::int32_t x, std::int32_t y) {
+    const std::int32_t scale = std::max(map_scale, 1);
+    return {map.box.x + (x * 1000 / scale) * 10 / (map.divisor_x + 1) - 6,
+            map.box.y + (y * 1000 / scale) * 10 / (map.divisor_y + 1) - 6, 12, 13};
+}
+
+std::int32_t star_field_at(std::span<const render::Rect> fields, render::Point at, bool first_counts) {
+    std::int32_t best = -1;
+    std::int32_t best_distance = 0;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const render::Rect& f = fields[i];
+        if (!f.contains(at)) {
+            continue;
+        }
+        if (first_counts) {
+            return static_cast<std::int32_t>(i);
+        }
+        const std::int32_t dx = f.x + f.w / 2 - at.x;
+        const std::int32_t dy = f.y + f.h / 2 - at.y;
+        if (const std::int32_t distance = dx * dx + dy * dy; best < 0 || distance < best_distance) {
+            best = static_cast<std::int32_t>(i);
+            best_distance = distance;
+        }
+    }
+    return best;
+}
+
+render::Rect fleets_star_field(const sim::FleetsView& view, std::size_t index) {
+    return small_map_star_field(kFleetsMapLayout, view.map_scale, view.stars[index].x, view.stars[index].y);
 }
 
 // Indices of the shown fleet's ships that pass the filters.
@@ -212,7 +237,7 @@ render::Point fleets_icon_at(const sim::FleetsView& view, const FleetsArt& art, 
         return {layout.box.x + (f.x * 10 / scale) * 1000 / layout.divisor_x - w / 2,
                 layout.box.y + (f.y * 10 / scale) * 1000 / layout.divisor_y - h / 2};
     }
-    // The star's anchor: its position on the map minus 3 (the original's 6 x 6 star field).
+    // The star's anchor: its position on the map minus 3 (the scale of the stars' mouse fields).
     const sim::PlanetsMapStar& star = view.stars[f.star];
     const std::int32_t star_scale = std::max<std::int32_t>(view.map_scale, 1);
     const render::Point base{layout.box.x + (star.x * 1000 / star_scale) * 10 / (layout.divisor_x + 1),

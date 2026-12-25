@@ -142,6 +142,7 @@ struct LeadersState {
     std::int32_t hover = -1;          // the panel under the pointer, -1 none
     std::int16_t chosen = -1;         // the chosen star (its box flashes while it is also the displayed one), -1 none
     std::int32_t scanned = -1;        // the star the pointer was last on (it keeps it when the pointer leaves), -1 none
+    std::int32_t scanned_icon = -1;   // the fleet icon of the map the pointer was last on instead of a star, -1 none
     std::int32_t fleet_icon = -1;     // the ship page: the fleet icon whose ships the grid shows, -1 none
     std::int32_t first_row = 0;       // the ship page: first visible row of the grid
     ScrollBar bar{.visible = kLeaderGridRows, .track = kLeaderScrollBar.h};

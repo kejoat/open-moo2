@@ -192,7 +192,7 @@ screen's map ([`fleets-screen.md`](fleets-screen.md) "Lines"), over the stars an
 
 ## Scanned star and the click on a star (issue #154)
 
-- **Hover:** the pointer on a star marker's field scans the star (12 x 13 pixels, from the centre - 6 to + 5 and - 6 to + 6; *verified* 2026-12-24, field table and pointer; the remake: 5 x 5 pixels): the box above and a **line
+- **Hover:** the pointer on a star marker's field scans the star (12 x 13 pixels, from the centre - 6 to + 5 and - 6 to + 6; *verified* 2026-12-24, field table and pointer; `ui::small_map_star_field`): the box above and a **line
   under the map**, centred at x 466, top 418, fitted font (start 3, spacing 2, width < 203, min 1). The line is the star's name; for a
   star where the viewer has a colony **and a colony leader** the leader's text of the star line ("name (leader)" or H 0x92 / 0x93);
   for a star the viewer knows nothing about (not visited, not all-seeing, no contact with an empire that has a colony there; the
@@ -200,6 +200,9 @@ screen's map ([`fleets-screen.md`](fleets-screen.md) "Lines"), over the stars an
   **Colours:** the text uses the colour ramp of the star's holder (the recomputed mark, empire colour 0..7): slot 0 = ramp start + 1,
   every other slot = ramp start + 5 (the same ramp starts as the popup's tooltips: 73, 98, 110, 32, 62, 148, 45, 85) *verified*
   for colour 0; no holder: slots 0x21 / 0x26 (static); a holder whose ramp value is 0x20 uses 8 / 0x16 (static).
+- **A fleet of the map** (*verified* 2026-12-25, both pages): the icons come before the stars in the field table, so an icon keeps the pointer from the star under it. The line under the map then tells the
+  fleet as on the fleets screen ([`fleets-screen.md`](fleets-screen.md) "The line between the arrows"; the same routine 0x957E3, here in the box (0x16C, 0x19C) 0xCB x 0x15), the star's box and
+  line go. A click shows the fleet on the ship page and does nothing on the colony page.
 - **Click on a star** (left button, colony page only): when the viewer has a colony at the star (a bit test of the game), that star
   becomes the **displayed** star (its system is drawn); if it already was the **chosen** star the choice is dropped (chosen = none),
   else it becomes the chosen one (and the selected leader panel is cleared). *Verified* 2026-12-24 (the same star clicked twice, with and without a selected leader; the remake sets the bit from the
