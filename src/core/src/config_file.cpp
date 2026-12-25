@@ -1377,7 +1377,7 @@ std::string update_config(std::string_view text, const PlayerConfig& known, cons
                           RuleNames rules) {
     // Only keys that are missing or that have changed since `known` are touched.
     const PlayerConfig before = parse_config(text).config;
-    const PlayerConfig standard;
+    const PlayerConfig silent = silent_file_config();
     TextLines file = split_lines(text);
     for (const Key& key : table()) {
         if (key.old) {
@@ -1387,9 +1387,9 @@ std::string update_config(std::string_view text, const PlayerConfig& known, cons
         const Lines last = key.write(known);
         const bool present = std::ranges::find(file.lines, &key, &Line::key) != file.lines.end();
         if (!present) {
-            // What the program knows of it; without knowing more than the default, what the file means (a line of an
-            // older version may stand for this key).
-            const bool ours = wanted != last || last != key.write(standard);
+            // What the program knows of it; without knowing more than what a file without the line means, what this
+            // file means (a line of an older version may stand for this key).
+            const bool ours = wanted != last || last != key.write(silent);
             OPENMOO2_LOG_TRACE("core", "configuration: key {} added", key.name);
             add_key(file.lines, key, ours ? wanted : key.write(before), rules);
         } else if (wanted != last && wanted != key.write(before)) {

@@ -315,6 +315,10 @@ std::string in_the_way_error(const Session& session) {
 
 // Writes `game` over `file` when what stands there may go or is kept (kept_games.hpp); the error text.
 std::string write_over_file(const Session& session, const save::SaveFile& game, const fs::path& file, SaveWriter who) {
+    if (session.game_mode != save::SidecarMode::classic &&
+        save::is_original_save(first_file_bytes(file, save::kOriginalHeadSize))) {
+        return write_game_save(session, game, file);  // refuses it (#574), so nothing has to make way
+    }
     Keeping keeping(session, who, game);
     if (!keeping.make_way(file)) {
         return in_the_way_error(session);

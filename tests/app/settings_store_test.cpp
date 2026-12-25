@@ -569,7 +569,7 @@ TEST_CASE("settings file: one that another program holds at the start keeps the 
         CHECK(loaded.found);
         CHECK(loaded.unread == file);
         CHECK(loaded.warnings.size() == 1);
-        CHECK(loaded.config == PlayerConfig{});  // the defaults count
+        CHECK(loaded.config == silent_file_config());  // the defaults count, but he is not a new player (#1055)
         now = loaded.config.comfort;
         CHECK_FALSE(run.misses(now));
         // Still held: nothing is written, and the change is not forgotten.
