@@ -32,8 +32,8 @@ constexpr ImportLabels kEnglish{
     .cancel_screen = "Cancel",
     .restart_game = "Restart",
     .restart_note =
-        "The program restarts now with the new data and opens the main menu. The game you were playing "
-        "was saved to the auto-save slot.",
+        "The program restarts now with the new data and opens the main menu. Your running game was saved to slot 10 "
+        "(auto-save).",
     .hint_keys_back = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / cancel",
     .folder_key = 'f',
     .image_key = 'i',
@@ -70,8 +70,8 @@ constexpr ImportLabels kGerman{
     .cancel_screen = "Abbrechen",
     .restart_game = "Neu starten",
     .restart_note =
-        "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü. Das Spiel, das du "
-        "gespielt hast, wurde im Platz für den automatischen Spielstand gespeichert.",
+        "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü. Dein laufendes Spiel wurde auf "
+        "Platz 10 gespeichert (automatischer Spielstand).",
     .hint_keys_back = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / abbrechen",
     .folder_key = 'o',
     .image_key = 'a',

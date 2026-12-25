@@ -96,13 +96,12 @@ std::string reimport_question(const Session& session) {
             de ? "Nach dem Import startet das Programm neu, das laufende Spiel ist dann verloren. " + std::string{end}
                : "After the import the program restarts, and the running game is lost. " + std::string{end});
     }
-    return std::format(
-        "{} {}",
-        de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher gespeichert (Platz für den "
-             "automatischen Spielstand), nach dem Import startet das Programm neu."
-           : "Choose another copy of the game data? The running game is saved first (auto-save slot) and the program "
-             "restarts after the import.",
-        end);
+    return std::format("{} {}",
+                       de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher auf Platz 10 "
+                            "gespeichert (automatischer Spielstand), nach dem Import startet das Programm neu."
+                          : "Choose another copy of the game data? The running game is saved to slot 10 first "
+                            "(auto-save), and the program restarts after the import.",
+                       end);
 }
 
 // Asks whether to import another copy of the game; saves a running game first.

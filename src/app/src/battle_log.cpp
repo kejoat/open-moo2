@@ -103,10 +103,10 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
     const std::string defender = side(q.summary.defender);
     const int lost_a = sum(q.summary.attacker_killed);
     const int lost_d = sum(q.summary.defender_killed);
-    return german ? std::format("Kampf bei {}: {} gegen {}, {}. Verluste {} und {}.", place, attacker, defender, result,
-                                lost_a, lost_d)
-                  : std::format("Battle at {}: {} against {}, {}. Losses {} and {}.", place, attacker, defender, result,
-                                lost_a, lost_d);
+    return german ? std::format("Kampf bei {}: {} gegen {}; {}. Verluste: {} und {} Schiffe.", place, attacker,
+                                defender, result, lost_a, lost_d)
+                  : std::format("Battle at {}: {} against {}; {}. Losses: {} and {} ships.", place, attacker, defender,
+                                result, lost_a, lost_d);
 }
 
 // The place a click goes to for the reader: his colony, as long as it is his, else the star when he knows it.
