@@ -29,11 +29,12 @@ struct WaitingWindows {
     std::vector<ui::NewsStory> news{};
     std::vector<std::string> reports{};  // boxes of the program, in the codes of the game's fonts
     bool summary = false;
+    std::optional<std::uint16_t> landing{};  // the planet of a colony just founded whose landing is not over (#1145)
     // Several humans at one computer: whom the turn cost the empire and who has not been told yet (#599), of any
     // empire.
     std::vector<std::uint16_t> fallen{};
     [[nodiscard]] bool empty() const noexcept {
-        return !invaders && news.empty() && reports.empty() && !summary && fallen.empty();
+        return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty();
     }
 };
 

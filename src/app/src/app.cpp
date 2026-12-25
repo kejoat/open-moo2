@@ -108,6 +108,7 @@
 #include "openmoo2/save/map_values.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -2066,6 +2067,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
 // opens over the same map.
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q);
 ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_to_map = false);
+bool landed_from_map(const Session& session, std::uint16_t planet);
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map);
 
 // Numbers in the player's string files (E, H, R).
@@ -2171,7 +2173,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         const std::uint16_t planet = *session.pending_landing;
         session.pending_landing.reset();
         OPENMOO2_LOG_DEBUG("app", "turn_prompt: landing scene of planet {}", planet);
-        return show(landing_scene(session, planet));
+        return show(landing_scene(session, planet, landed_from_map(session, planet)));
     }
     // From here the original's order (docs/re/turn-reports.md section 1).
     if (session.pending_invaders) {
@@ -2776,6 +2778,13 @@ ui::Transition new_colony_screen(Session& session, std::uint16_t colony, const s
     return ui::Transition::replace(std::move(*screen));
 }
 
+// Whether the colony was founded by a button on the map: its notice is unread then, while the answer to the question
+// after a turn clears it. It tells a landing that a loaded save goes on with where to end (#1145).
+bool landed_from_map(const Session& session, std::uint16_t planet) {
+    return session.save && planet < session.save->planets.size() &&
+           save::colony_notice(*session.save, session.save->planets[planet].colony) == save::kNoticeFounded;
+}
+
 // The landing scene of the colony on `planet` (docs/re/colonise-question.md "The landing scene"): the scene, then,
 // when this colony is the only colonised body of the star, the star name prompt (ACCEPT sends NameStar), then the
 // colony screen with the notice of the new colony. With the "animations" switch of the GAME menu off there is no scene:
@@ -2825,7 +2834,12 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     for (const std::uint16_t number : session.save->stars[star].orbit) {
         colonised += number < session.save->planets.size() && session.save->planets[number].colony != 0xFFFFU ? 1 : 0;
     }
+    // A save made from here on, until the scene and the prompt are over, has the landing still to come (#1145).
+    OpenWindow here = before_window(session);
+    here.waiting.landing = planet;
+    window_opened(session, std::move(here));
     const auto to_colony = [&session, colony, planet_name, back_to_map]() {
+        session.open_window.reset();
         return back_to_map ? ui::Transition::pop() : new_colony_screen(session, colony, planet_name);
     };
     auto done = [&session, star, colonised, to_colony]() -> ui::Transition {
@@ -2869,7 +2883,7 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     if (galaxy == nullptr || !session.save) {
         return;
     }
-    bool pending = waiting_windows(session);
+    bool pending = waiting_windows(session) || session.pending_landing;
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
         pending = pending || sim::next_colonise_question(*state, session.viewer,
                                                          rule_option_on(session, "fix.fleets.settlers_together"))
@@ -2932,7 +2946,9 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
         return;
     }
     if (session.save->header.stardate_x10 == 35000) {
-        // The original asks for the home star's name at turn 0, after a load as well as after a new game.
+        // The original asks for the home star's name at turn 0, after a load as well as after a new game. A landing at
+        // turn 0 was beside the home world, so it has no name to ask for and does not come again.
+        session.pending_landing.reset();
         if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map)) {
             ask_loaded_home_star_name(session, *galaxy);
         }
@@ -2940,8 +2956,9 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
     }
     // One bit per player in the save: reports read.
     const bool through = save::reports_done(*session.save, session.viewer);
-    // The bit knows only what stands in the game: news, reports and the summary may still wait (#554).
-    if (!through || waiting_windows(session)) {
+    // The bit knows only what stands in the game: news, reports, the summary (#554) or a landing (#1145) may still
+    // wait.
+    if (!through || waiting_windows(session) || session.pending_landing) {
         arm_research_prompt(session, map);
     }
 }

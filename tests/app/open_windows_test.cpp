@@ -125,6 +125,69 @@ TEST_CASE("open windows: what a loaded save says waits for its own empire", "[ap
     CHECK(session.loaded_windows.empty());
 }
 
+namespace {
+// A game in which the viewer, empire 1, has a colony on planet 4 and nobody has one on planet 5.
+std::shared_ptr<const save::SaveFile> game_with_colony() {
+    auto game = std::make_shared<save::SaveFile>();
+    game->planets.resize(6);
+    for (save::Planet& p : game->planets) {
+        p.colony = 0xFFFF;
+    }
+    game->colonies.resize(3);
+    game->colonies[2].owner = 1;
+    game->colonies[2].planet = 4;
+    game->planets[4].colony = 2;
+    return game;
+}
+}  // namespace
+
+TEST_CASE("open windows: a landing that is on the screen is still to come in a save (#1145)",
+          "[app][reports][open-windows]") {
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    session.viewer = 1;
+    session.save = game_with_colony();
+    // As the scene does it: the landing waits no more, the open window knows of it.
+    app::OpenWindow open = app::before_window(session);
+    open.waiting.landing = std::uint16_t{4};
+    app::window_opened(session, std::move(open));
+    CHECK(app::game_to_save(session) == session.save);  // the colony stands in the save
+    const std::vector<std::string> lines = app::waiting_window_lines(session);
+    CHECK(lines == std::vector<std::string>{"empire 1", "landing 4"});
+    // The name was given, an order: the question does not come again. The same when the prompt was closed.
+    session.save = game_with_colony();
+    CHECK(app::waiting_window_lines(session).empty());
+    session.open_window.reset();
+    CHECK(app::waiting_window_lines(session).empty());
+    // One that has not opened yet waits as well; Classic writes nothing of it.
+    session.pending_landing = std::uint16_t{4};
+    CHECK(app::waiting_window_lines(session) == lines);
+    session.game_mode = save::SidecarMode::classic;
+    CHECK(app::waiting_window_lines(session).empty());
+}
+
+TEST_CASE("open windows: a loaded landing goes on for the human who founded the colony (#1145)",
+          "[app][reports][open-windows][hotseat]") {
+    const auto load = [](std::uint16_t viewer, std::vector<std::string> lines) {
+        app::Session session;
+        session.game_mode = save::SidecarMode::modern;
+        session.save = game_with_colony();
+        session.viewer = viewer;
+        session.loaded_windows = app::parse_waiting_windows(lines);
+        app::restore_waiting_windows(session);
+        return std::pair{session.pending_landing, session.loaded_windows.size()};
+    };
+    using Waits = std::optional<std::uint16_t>;
+    CHECK(load(1, {"empire 1", "landing 4"}) == std::pair{Waits{4}, std::size_t{0}});
+    CHECK(load(0, {"empire 1", "landing 4"}) == std::pair{Waits{}, std::size_t{1}});  // it waits for its own human
+    // No colony there, a planet the game has not, no number.
+    CHECK_FALSE(load(1, {"empire 1", "landing 5"}).first);
+    CHECK_FALSE(load(1, {"empire 1", "landing 60"}).first);
+    CHECK_FALSE(load(1, {"empire 1", "landing 65535"}).first);
+    CHECK_FALSE(load(1, {"empire 1", "landing x"}).first);
+    CHECK_FALSE(load(1, {"empire 1", "report a save of before"}).first);
+}
+
 TEST_CASE("open windows: two people at one computer, the news of both wait in a save (#1008)",
           "[app][reports][open-windows][hotseat]") {
     // The game was closed while the first human's news were open and loaded again; the second one sits down first, and

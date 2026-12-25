@@ -257,6 +257,7 @@
    "tests": [
     "battle save: a turn left*",
     "open windows: a window open*",
+    "open windows: the landing*",
     "open windows: the whole program closed*"
    ],
    "env": {
