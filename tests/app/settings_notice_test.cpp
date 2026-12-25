@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The notice about lines of the settings file that are not understood (#1092): its words, and that it comes once.
+#include "openmoo2/app/settings_notice.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/options.hpp"
+
+using namespace openmoo2;
+
+TEST_CASE("settings notice: every line that is not understood is known with its number (#1092)", "[core][config]") {
+    const ConfigParse parsed =
+        parse_config("# a comment\n[sound]\nmusic_volume = loud\nmusic_volum = 3\n\nodd line\nmusic_volume = 7\n");
+    CHECK(parsed.mistakes ==
+          std::vector<ConfigMistake>{{.line = 3, .text = "music_volume = loud", .known_setting = true},
+                                     {.line = 4, .text = "music_volum = 3"},
+                                     {.line = 6, .text = "odd line"}});
+    CHECK(parsed.warnings.size() == parsed.mistakes.size());
+    CHECK(parse_config(format_config({})).mistakes.empty());
+}
+
+TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]") {
+    const std::filesystem::path file = std::filesystem::path{"somewhere"} / "openmoo2.ini";
+    std::vector<ConfigMistake> m{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Line 12 in openmoo2.ini is not understood:\nmusic_volume = loud\nThe default counts.");
+    CHECK(app::settings_notice(m, file, Language::german) ==
+          "Zeile 12 in openmoo2.ini wird nicht verstanden:\nmusic_volume = loud\nEs gilt der Standardwert.");
+    m.front() = {.line = 4, .text = "\x1B[31m" + std::string(500, 'x')};
+    const std::string odd = app::settings_notice(m, file, Language::english);
+    CHECK(odd.find('\x1B') == std::string::npos);
+    CHECK(odd.size() < 200);
+    CHECK(odd.ends_with("It has no effect."));
+    m = {{.line = 3}, {.line = 12}};
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Lines 3 and 12 in openmoo2.ini are not understood. The defaults count for their settings.");
+    m = {{.line = 3}, {.line = 5}, {.line = 7}, {.line = 9}, {.line = 11}, {.line = 13}, {.line = 15}};
+    CHECK(app::settings_notice(m, file, Language::german) ==
+          "Die Zeilen 3, 5, 7, 9, 11 und 2 weitere in openmoo2.ini werden nicht verstanden. F\xC3\xBCr ihre "
+          "Einstellungen gelten die Standardwerte.");
+    CHECK(app::settings_notice({}, file, Language::english).empty());
+}
+
+TEST_CASE("settings notice: once for each change of the lines (#1092)", "[app][config]") {
+    const std::filesystem::path dir = test::unique_root("settings-notice");
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path told = dir / "settings-notice.txt";
+    std::vector<ConfigMistake> m{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
+    CHECK(app::settings_notice_due(m, told));
+    CHECK(app::settings_notice_due(m, told));  // asking alone is not telling
+    app::settings_notice_shown(m, told);
+    CHECK_FALSE(app::settings_notice_due(m, told));
+    m.front().line = 40;  // new lines above it
+    CHECK_FALSE(app::settings_notice_due(m, told));
+    m.push_back({.line = 41, .text = "odd line"});
+    CHECK(app::settings_notice_due(m, told));
+    app::settings_notice_shown(m, told);
+    CHECK_FALSE(app::settings_notice_due({}, told));  // all repaired: forgotten
+    CHECK_FALSE(std::filesystem::exists(told));
+    CHECK(app::settings_notice_due(m, told));
+    CHECK_FALSE(app::settings_notice_due(m, {}));  // a run without a folder of the player
+}
+
+TEST_CASE("settings notice: Classic says nothing and leaves no trace, as a run by a machine (#1092)",
+          "[app][config][classic]") {
+    const std::filesystem::path dir = test::unique_root("settings-notice-classic");
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path file = dir / "openmoo2.ini";
+    const std::filesystem::path told = dir / "settings-notice.txt";
+    const std::vector<ConfigMistake> m{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
+    app::Options player;  // only asked; no program starts
+    app::Options machine;
+    machine.headless = true;
+    CHECK_FALSE(app::settings_notice_at_start(player, true, m, file, dir).waits);
+    CHECK_FALSE(app::settings_notice_at_start(machine, false, m, file, dir).waits);
+    CHECK_FALSE(app::settings_notice_at_start(player, false, m, {}, dir).waits);  // no settings file
+    CHECK_FALSE(app::settings_notice_at_start(player, false, {}, file, dir).waits);
+    CHECK(std::filesystem::is_empty(dir));
+    const app::SettingsNotice remake = app::settings_notice_at_start(player, false, m, file, dir);
+    CHECK(remake.waits);
+    CHECK(remake.told == told);
+    // What the Remake has said stays known while Classic is played, with and without the mistake.
+    app::settings_notice_shown(m, told);
+    CHECK_FALSE(app::settings_notice_at_start(player, true, m, file, dir).waits);
+    CHECK_FALSE(app::settings_notice_at_start(player, true, {}, file, dir).waits);
+    CHECK(std::filesystem::exists(told));
+    CHECK_FALSE(app::settings_notice_at_start(player, false, m, file, dir).waits);
+}

@@ -8,6 +8,10 @@ systems it counts as it is, as the name of a folder does there. Before the progr
 one as `openmoo2-old.ini`. A file that is no text at all is kept the same way and replaced by a whole new
 one.
 
+A line that is not understood does no harm: its default counts, and the log names the line. In the Remake a notice after
+the start says it, too, once for each change of such lines (`settings-notice.txt` beside the hall of fame remembers it;
+#1092).
+
 The sections follow the pages of the options: `[graphics]`, `[sound]`, `[gameplay]`, `[controls]`, `[interface]`,
 `[accessibility]`; then what is on no page: `[program]` (which game starts, folders), `[log]` and `[remembered]`. Small headings
 (`# --- Window ---`) divide a section. A setting counts in any section, so nothing breaks when you move a line.
@@ -65,7 +69,7 @@ What the command line says is never written into the file.
 - **`fullscreen = false`** in a file of an older version is the old default and is passed over; `fullscreen = true` still counts.
   The setting is now `start_as`.
 - **Not in this file**, because it is no setting: the place of the window and whether it is maximized (`window.ini`), the hall of fame
-  (`HOF.M2`), the custom race used last (`last-race.txt`) and the result of the check of your game data (`edition-check.cache`), all in the user's folder (place 5), so another copy of the
+  (`HOF.M2`), the custom race used last (`last-race.txt`), which wrong lines you have been told of (`settings-notice.txt`) and the result of the check of your game data (`edition-check.cache`), all in the user's folder (place 5), so another copy of the
   program shows the same; notes on the map, the message log and the rules of a game, which are in its save.
 - Command line only: switches for tests and for a single run (`openmoo2 --help`).
 

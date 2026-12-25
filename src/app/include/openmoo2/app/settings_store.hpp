@@ -46,8 +46,9 @@ struct ConfigLocation {
 // The file's settings and its problems.
 struct LoadedConfig {
     PlayerConfig config{};
-    std::vector<std::string> warnings{};  // problems of the file's lines, or why it could not be read
-    bool found = false;                   // the file existed
+    std::vector<std::string> warnings{};    // problems of the file's lines, or why it could not be read
+    std::vector<ConfigMistake> mistakes{};  // the lines that are not understood
+    bool found = false;                     // the file existed
 };
 
 // A missing file is no problem (defaults, found = false); an unreadable one gives defaults and a warning.

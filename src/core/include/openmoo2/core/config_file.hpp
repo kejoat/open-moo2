@@ -68,9 +68,18 @@ struct PlayerConfig {
     friend bool operator==(const PlayerConfig&, const PlayerConfig&) = default;
 };
 
+// A line that is not understood (#1092).
+struct ConfigMistake {
+    int line = 0;
+    std::string text{};          // as it stands in the file, without the blanks around it
+    bool known_setting = false;  // only its value is wrong: the default counts
+    friend bool operator==(const ConfigMistake&, const ConfigMistake&) = default;
+};
+
 struct ConfigParse {
     PlayerConfig config{};
-    std::vector<std::string> warnings{};  // one sentence per problem line: line number, key, value, allowed values
+    std::vector<ConfigMistake> mistakes{};  // the same lines as the warnings
+    std::vector<std::string> warnings{};    // one sentence per problem line: line number, key, value, allowed values
 };
 
 // `key = value` lines; `#` or `;` starts a comment line, `[name]` a section. Key names are unique, so a key counts in
