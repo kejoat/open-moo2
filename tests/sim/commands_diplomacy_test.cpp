@@ -392,6 +392,49 @@ TEST_CASE("diplomacy commands: a weaker empire answers the end of a treaty as it
     CHECK(answers(0, 7, 3000).second == 0);
 }
 
+TEST_CASE("diplomacy commands: a second person answers the end of a treaty and a war in the right words (#1078)",
+          "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    // Two people at one computer who have every kind of treaty; the second one's record still has a character byte.
+    const auto two_people = [](int treaty) {
+        TurnState s = diplomacy_state();
+        s.game_mode = kHotseatMode;
+        s.players.w8(kAi, dip::kCtl, 100);
+        s.players.w8(kAi, dip::kPers, 4);
+        for (const auto& [p, q] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+            s.players.w8(p, dip::kTreaty + q, treaty);
+            s.players.w8(p, dip::kTrade + q, 1);
+            s.players.w8(p, dip::kResearch + q, 1);
+        }
+        s.players.w16(kHuman, dip::kTribute + 2 * kAi, 1);
+        return s;
+    };
+    const auto agreed = [](auto order) {
+        Command c = cmd(order);
+        c.consent = true;
+        return c;
+    };
+    const std::vector<std::array<int, 3>> ended{{1, 1, 0x99}, {2, 2, 0x99}, {7, 1, 0x9C}, {8, 1, 0x9E}, {9, 1, 0xAB}};
+    for (const auto& [which, treaty, words] : ended) {
+        INFO("treaty " << which);
+        TurnState s = two_people(treaty);
+        const CommandResult r =
+            apply_command(s, rules, agreed(BreakTreaty{.other = kAi, .which = static_cast<std::uint8_t>(which)}));
+        REQUIRE(r.ok());
+        CHECK(r.reply == words);
+        CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) < 4);  // a person starts no war by himself
+    }
+    TurnState s = two_people(1);
+    const CommandResult war = apply_command(s, rules, agreed(DeclareWar{.other = kAi, .at_once = true}));
+    REQUIRE(war.ok());
+    CHECK(war.reply == 0xA0);
+    // A computer empire of that character still has its own words.
+    TurnState computer = two_people(1);
+    computer.game_mode = 0;
+    computer.players.w8(kAi, dip::kCtl, 1);
+    CHECK(apply_command(computer, rules, cmd(DeclareWar{.other = kAi, .at_once = true})).reply == 0x42);
+}
+
 TEST_CASE("diplomacy commands: determinism", "[commands][diplomacy]") {
     const TurnRules rules = classic_rules();
     TurnState a = diplomacy_state();
