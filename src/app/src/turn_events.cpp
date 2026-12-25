@@ -73,7 +73,7 @@ std::string race_name(const Session& s, int empire) {
     if (empire >= 0 && static_cast<std::size_t>(empire) < s.save->players.size()) {
         return data_name(s, s.save->players[static_cast<std::size_t>(empire)].race);
     }
-    return std::string{tr(s, "monsters", "Monster")};
+    return std::string{tr(s, "monster", "Monster")};
 }
 
 // A format of the player's own E or R strings with its names; empty when the data has none.
@@ -552,12 +552,12 @@ CollectedTurn collect_turn_events(Session& session) {
         const auto key = fleet.key();
         sink.out.fleets_now.push_back(key);
         if (std::ranges::find(session.log.seen_fleets, key) == session.log.seen_fleets.end()) {
-            sink.add(EventKind::fleet, EventPlace::fleet, fleet.first_ship,
-                     fmt(fleet.under_way
-                             ? tr(session, "A fleet of {} is on its way to {}.", "Eine Flotte von {} fliegt zu {}.")
-                             : tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
-                         race_name(session, fleet.owner), star_name(session, fleet.star)),
-                     StopCause::fleet);
+            sink.add(
+                EventKind::fleet, EventPlace::fleet, fleet.first_ship,
+                fmt(fleet.under_way ? tr(session, "A {} fleet is on its way to {}.", "{}: Eine Flotte fliegt zu {}.")
+                                    : tr(session, "A {} fleet is at {}.", "{}: Eine Flotte steht bei {}."),
+                    race_name(session, fleet.owner), star_name(session, fleet.star)),
+                StopCause::fleet);
         }
     }
     return std::move(sink.out);

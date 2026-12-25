@@ -93,7 +93,7 @@ std::vector<std::string> fleet_lines(app::Session& s) {
 TEST_CASE("turn events: a fleet stands at a star only when it is there", "[app][log]") {
     app::Session s = game();
     place(s, 0, kHome);
-    CHECK(fleet_lines(s) == std::vector<std::string>{"A fleet of Blues is at Home."});
+    CHECK(fleet_lines(s) == std::vector<std::string>{"A Blues fleet is at Home."});
     place(s, 1, 500 + kHome);  // still flying
     for (const std::string& line : fleet_lines(s)) {
         INFO(line);
@@ -111,7 +111,7 @@ TEST_CASE("turn events: a fleet that was seen on its way is told again when it i
     place(s, 1, 500 + kHome);
     app::note_known_fleets(s);
     place(s, 0, kHome);
-    CHECK(fleet_lines(s) == std::vector<std::string>{"A fleet of Blues is at Home."});
+    CHECK(fleet_lines(s) == std::vector<std::string>{"A Blues fleet is at Home."});
     app::note_known_fleets(s);
     CHECK(fleet_lines(s).empty());
 }
