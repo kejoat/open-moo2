@@ -183,7 +183,8 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
     if (slot.state == SlotState::damaged) {
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
         if (session.program_mode != save::SidecarMode::classic) {
-            return notice(session, std::format("{} {}", text, render::utf8_to_font_text(slot.problem)));
+            const std::string why = render::utf8_to_font_text(unreadable_save_text(session, slot));
+            return notice(session, slot.trouble == SaveTrouble::held ? why : std::format("{} {}", text, why));
         }
     }
     return ui::Transition::push(

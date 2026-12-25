@@ -42,6 +42,13 @@ struct SaveTime {
     friend bool operator==(const SaveTime&, const SaveTime&) = default;
 };
 
+// Why a file of a list is no save for this program.
+enum class SaveTrouble : std::uint8_t {
+    damaged,        // damaged, cut off or no save at all
+    held,           // it is there and cannot be read now, e.g. another program has it for itself
+    other_version,  // a whole file of another version of the original
+};
+
 // One line of a load or save list.
 struct SaveSlot {
     int number = 0;  // 1 .. 10; in the list of other files their place
@@ -52,7 +59,8 @@ struct SaveSlot {
     std::optional<SaveTime> time{};
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
     bool remake = false;         // the Remake's own format (else an original save)
-    std::string problem{};
+    std::string problem{};       // `damaged`: the technical reason, for the log only (#1057)
+    SaveTrouble trouble = SaveTrouble::damaged;
     bool newer = false;  // damaged only for this program: a newer one wrote it
     // Not loadable here either (`damaged`, with its name and date): it needs a mod or rule set this program does not
     // have (#936). The sentence for the player, by Language; empty = it needs none.
@@ -69,6 +77,9 @@ struct SaveSlot {
 // The sentence for a damaged file whose records name others that do not exist (#689), as above.
 [[nodiscard]] std::string broken_link_text(const Session& session, const std::filesystem::path& file,
                                            const save::BrokenLink& link);
+
+// What is wrong with a `damaged` slot and what helps, without the name of the file but for `held`; as above (#1057).
+[[nodiscard]] std::string unreadable_save_text(const Session& session, const SaveSlot& slot);
 
 // Which list of the load dialog.
 enum class SaveListKind : std::uint8_t {
