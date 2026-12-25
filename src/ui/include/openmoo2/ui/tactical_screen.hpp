@@ -341,6 +341,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override;
     [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override;
     [[nodiscard]] bool pointer_in_own_dots() const noexcept override { return true; }
+    void pointer_left() override { pointer_away_ = true; }
 
     // Gives the waiting ship an order; a refusal the original explains opens its message box.
     Transition order(const sim::TacticalOrder& order);
@@ -421,6 +422,7 @@ private:
     std::unique_ptr<TacticalPlayer> player_;  // before the battle, which tells it what happens
     std::unique_ptr<sim::TacticalBattle> battle_;
     std::optional<render::Point> mouse_{};
+    bool pointer_away_ = false;  // out of the window since then: `mouse_` is where it was last, nothing scrolls
     std::optional<TacticalTarget> box_target_{};  // while the box of a refused boarding is open
     bool specials_ = false;                       // the specials tab of the panel
     // A tab let go beside it lights at once, but the list stays until the panel is made again (#347): the list still

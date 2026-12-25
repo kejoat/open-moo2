@@ -313,6 +313,11 @@ private:
     // ------------------------------------------------------------------------------------
 
     void own_tile(const Place& p, BattleContent open, bool filled) {
+        // The turn of a hidden enemy ship: nothing of it is told, the list of its weapons neither (#470).
+        if (!filled && known(scene_.state, scene_.shown) && open != BattleContent::initiative) {
+            message(p, text(kCloaked));
+            return;
+        }
         if (open == BattleContent::weapons) {
             weapons(p, filled);
         } else if (open == BattleContent::initiative) {

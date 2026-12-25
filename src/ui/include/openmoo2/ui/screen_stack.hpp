@@ -73,6 +73,8 @@ public:
     [[nodiscard]] std::int32_t pointer_factor() const noexcept {
         return screens_.empty() || screens_.back()->pointer_in_own_dots() ? 1 : box_scale().factor;
     }
+    // The pointer has left the window, or the window has lost the focus: no event comes until it is back.
+    void pointer_left();
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).
