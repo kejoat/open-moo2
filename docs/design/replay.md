@@ -13,14 +13,41 @@ is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 t
 While the game runs the map shows what the player who watches could see then. When the recording saw the end of the
 game, the view button goes through the empires and the whole map.
 
-With the switch off, and always in Classic, no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody could watch it again.
+With the switch off, and always in Classic, no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody
+could watch it again. It also gets the starting points of the next section, so it can be watched when the switch is on again.
 
-The recording starts with a new game or with the first load of a save that has none. A recording of another program
-version, of other rules or of data in another language is refused with a sentence; when a turn gives another game than it did, the bar says at
-which stardate and with which value of the random state. A recording also holds the number of the build (#943, [`../building.md`](../building.md)
-"The number of the build"). Another build of the same version is not refused, because it mostly plays the same: only when a turn differs, the
-bar names both builds. Each recorded turn says whether its news were drawn as
-since #939; one from before is played as it ran then.
+The recording starts with a new game or with the first load of a save that has none. A recording in another language of the data is
+refused with a sentence. When a turn gives another game than it did, the replay stops, and a box says at which turn.
+
+## Another version of the program (#943, #1102)
+
+A replay calculates the turns again. So the recording says which program made it: "0.1.0 build 3f2a91c04d turns 1". The version, the number of
+the build ([`../building.md`](../building.md)), and **the number of the way turns are calculated** (`sim::kTurnCalculation`,
+`src/sim/include/openmoo2/sim/turn_calculation.hpp`). Recordings from before 2026-12-25 have no such number, which counts as 0.
+
+**When another program goes on with a game,** the recorder notes it when the save is loaded (an entry `program`, `ReplayPart`). One that
+calculates turns differently, has other rule tables, or game data in another language, writes the whole game down once more there (about 100 KB in the
+save). Another build that calculates alike only leaves its name. So a recording consists of parts, and nothing recorded is ever thrown away. A
+program from before 2026-12-25 takes a recording with such an entry for damaged and starts a new one.
+
+| A part of | What happens |
+|---|---|
+| another build, the same number, the same tables | played as always. Should a turn differ, that is a fault, and the sentence names both builds |
+| another number, the same tables | played, but a box says first that some turns may have been calculated differently and that the replay then stops there |
+| other rule tables or another language of the data; no number and another version | cannot be calculated. At the beginning it is left out, and a box says from which stardate on the replay begins. In the middle it is a stop |
+
+**At a stop** a box says why, in plain words, and that the game itself is not harmed. +1 goes on at the next starting point, if there is something to see
+behind it, also when it lies in the very turn of the stop. Nothing is jumped over unseen: the starting points are used only after a stop. When the
+running game has only just been loaded, there may be a single picture to see, with the sentence before it.
+
+**Raise the number** when the same orders on the same save can give another game than before and no rule option says so. Not for something behind
+an option (the recording holds its options) and not for a value in `data/rules` (it holds the number of the tables). The test
+`turns: whoever changes how they are calculated raises the number` plays three made-up games of 50 turns, with battles, news, orders and two people, and compares
+them with `tests/app/turn_calculation.txt`. It fails when they come out differently and says what to do: find the fault, make a switch, or raise the number and write the
+file anew. When only the beginning of its games changed (a new game, the map, a helper of the tests), it says so, and the number stays. What these games never do, it cannot
+see; so the rule counts, not only the test.
+
+Each recorded turn also says whether its news were drawn as since #939; one from before is played as it ran then.
 
 ## How it works
 
@@ -28,7 +55,7 @@ since #939; one from before is played as it ran then.
 random state after it), a turn end (the switches of the original's settings, ship initiative as the game had it, the council's winner and the checksum of
 the game after it), a turn in which the player decided something (battles, bombing, a choice; the game after it is
 taken as it was, since a tactical battle cannot be computed from the orders), or a change the program made by itself
-(marks of the screens). Taking an order back (#302) also removes its entry.
+(marks of the screens), or the place where another program went on (above). Taking an order back (#302) also removes its entry.
 
 **The remembered job values (#1028).** Without `fix.economy.job_memory` an order and a turn also depend on the job values of the
 colony calculated last (#718), and no save holds them. The build screen changes them without a step of the recording, and whoever
@@ -49,8 +76,9 @@ after every step. It keeps the game every 25 turns for going back.
 ## Limits
 
 A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet and 255 star slots; an order has at
-most 4096 characters, as in the save's list of orders. A recorded game is looked at like a save that is loaded: when its records name others
-that do not exist (#689), it is not played.
+most 4096 characters, as in the save's list of orders; between two ends of a turn there are at most 20 000 entries. Size and shape of the recorded game
+are those of the game it belongs to. A recorded game is looked at like a save that is loaded: when its records name others that do not exist (#689), or
+it is refused for another reason, it is not played. A long way is played in slices, so that the window answers (`aim`, `play_on`).
 Anything damaged, cut off, from another program or past a limit is left aside with a line in the log: the save loads,
 and a new recording starts. In the Remake save the section is plain bytes, so reading the save never depends on it.
 

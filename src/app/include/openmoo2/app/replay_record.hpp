@@ -36,16 +36,18 @@ using ReplayBytes = std::vector<std::uint8_t>;
 // One step of a recording.
 struct ReplayEntry {
     enum class Kind : std::uint8_t {
-        order,   // the text of a command
-        turn,    // a turn end that is computed again, with the checksum of the game after it
-        taken,   // a turn in which the player decided something (battles, the council): taken as it was
-        change,  // what the program changed by itself (marks of the screens)
-        jobs,    // the job values the next order or turn begins with (#1028), where a player would have others
+        order,    // the text of a command
+        turn,     // a turn end that is computed again, with the checksum of the game after it
+        taken,    // a turn in which the player decided something (battles, the council): taken as it was
+        change,   // what the program changed by itself (marks of the screens)
+        jobs,     // the job values the next order or turn begins with (#1028), where a player would have others
+        program,  // another program goes on from here (#1102)
     };
     Kind kind = Kind::order;
     std::uint32_t stardate = 0;  // x 10, before the step
     std::uint32_t rng = 0;       // the generator after the step
-    // order: the text. turn: nothing. taken, change: the patch. jobs: the values as text (job_memory.hpp).
+    // order: the text. turn: nothing. taken, change: the patch. jobs: the values as text (job_memory.hpp). program: a
+    // ReplayPart.
     ReplayBytes data{};
     // turn, taken
     std::uint16_t options = 0;  // the switches of the original's settings, one bit each
@@ -55,9 +57,31 @@ struct ReplayEntry {
     Sha256Digest after{};          // turn: the game after it
 };
 
+// Which program recorded: "0.1.0 build 3f2a91c04d turns 1". Before #943 only the version, before #1102 no turns.
+struct ReplayProgram {
+    std::string version{};
+    std::string build{};      // empty = not known
+    std::uint32_t turns = 0;  // sim::kTurnCalculation, 0 = from before that number
+};
+[[nodiscard]] ReplayProgram read_replay_program(std::string_view text);
+[[nodiscard]] std::string this_replay_program();  // of the running program
+
+// Where another program went on with a recorded game (#1102). One that calculates turns differently, with other rule
+// tables or with game data in another language writes the whole game down once more, so that the recording can be
+// watched from there on. Another build that calculates alike only leaves its name: `start` is empty.
+struct ReplayPart {
+    std::string version{};
+    std::string rules_hash{};
+    std::uint32_t language = 0;  // of the game data
+    std::string invader_prices{};
+    ReplayBytes start{};  // a patch from an empty image
+};
+[[nodiscard]] ReplayBytes encode_replay_part(const ReplayPart& part);
+[[nodiscard]] std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data);
+
 // A recorded game: where it starts and what happened.
 struct ReplayRecord {
-    std::string version{};  // of the program that recorded: full_version(); before #943 without the build
+    std::string version{};  // of the program that began it (ReplayProgram)
     std::string rules_hash{};
     std::uint32_t language = 0;  // of the game data: a turn takes names from them
     std::vector<std::string> options{};
@@ -124,6 +148,8 @@ public:
 
 private:
     void start(const Session& session);
+    // Notes that this program goes on with a recording of another one.
+    void take_over(const Session& session);
 
     std::optional<ReplayRecord> record_{};
     std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry

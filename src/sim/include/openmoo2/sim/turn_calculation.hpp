@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The number of the way turns are calculated (#1102, docs/design/replay.md). A recorded game is calculated again when
+// somebody watches it, so it says with which number it was made; another one means "this may come out differently".
+//
+// RAISE IT when the same orders on the same save can give another game than before and no switch of the rules says so:
+// a repair without a switch, another order of steps, one more or one less random number, also in an order of a player.
+// NOT for what stands behind a rule option (a recording holds its options) and not for a value in data/rules (it holds
+// their number too). tests/app/same_game_test.cpp fails when a turn comes out differently and says what to do.
+//
+//  0  every recording from before this number (until 2026-12-25)
+//  1  2026-12-25, the first one with a number
+#include <cstdint>
+
+namespace openmoo2::sim {
+
+inline constexpr std::uint32_t kTurnCalculation = 1;
+
+}  // namespace openmoo2::sim

@@ -52,6 +52,11 @@ private:
     void refresh();
     [[nodiscard]] std::string label(ReplayButton b) const;
     [[nodiscard]] bool enabled(ReplayButton b) const;
+    // A sentence of the player that nobody has read yet, as a box; stay() without one.
+    ui::Transition tell();
+    // Sets out for a turn; a long way is played on by tick(), so that the window answers.
+    void travel(std::size_t turn);
+    void arrived();
     void canvas_changed() override;
 
     std::unique_ptr<ReplayPlayer> player_;
@@ -62,7 +67,10 @@ private:
     int speed_ = 0;
     int ticks_ = 0;
     bool playing_ = false;
+    bool on_the_way_ = false;  // to player_->target()
     bool leaving_ = false;
+    bool notice_told_ = false;  // the sentence before the start was shown
+    std::string told_{};        // the last stop that was told in a box
     ui::ButtonRow row_;
 };
 
