@@ -2148,6 +2148,9 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
         } else if (e.key == Key::character && e.character == 'c') {
             OPENMOO2_LOG_DEBUG("ui", "custom race: all picks cleared");
             state_.race.clear();
+        } else if (e.key == Key::escape && cancel_) {
+            OPENMOO2_LOG_DEBUG("ui", "custom race: cancelled with Escape");
+            return cancel_();
         } else if (e.key == Key::character && e.character == 'a') {
             return accept();
         }
