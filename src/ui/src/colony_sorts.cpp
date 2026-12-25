@@ -41,10 +41,9 @@ constexpr formats::Vga6 kLitRing{15, 14, 46};
 constexpr std::array<std::string_view, 4> kEnglish{"Morale", "Growth", "Distance", "People"};
 constexpr std::array<std::string_view, 4> kGerman{"Moral", "Wachstum", "Entfernung", "Volk"};
 
-// One button picture on a background of colour `under`: the lit plate (if `lit`) and the word in our lettering;
-// `tight` leaves less room beside it.
+// One button picture on a background of colour `under`: the lit plate (if `lit`) and the word in our lettering.
 render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, const render::Sprite* lit,
-                               std::string_view word, std::int32_t width, bool tight) {
+                               std::string_view word, std::int32_t width) {
     const render::Size size{width, art.sort_normal.front()->size.h};
     Surface surface;
     surface.apply(*art.palette);
@@ -66,7 +65,7 @@ render::Framebuffer8 button_on(const ColoniesListArt& art, std::uint8_t under, c
         }
     }
     NativePainter painter(surface, surface.palette(), art.fonts.get());
-    const LetterWord letters = fitted_word(word, kTabLetters, width - (tight ? 2 : 6));
+    const LetterWord letters = fitted_word(word, kTabLetters, width - kSortWordRoom);
     const LetterLook look{.body = lit != nullptr ? kLitBody : kLetterBody,
                           .ring = lit != nullptr ? kLitRing : kLetterRing};
     draw_word(painter, letters, look, {(width - letters.size.w) / 2, kLetterTop});
@@ -98,9 +97,9 @@ render::Framebuffer8 part_on(const ColoniesListArt& art, std::uint8_t under, con
 }
 
 std::shared_ptr<const render::Sprite> button_picture(const ColoniesListArt& art, const render::Sprite* lit,
-                                                     std::string_view word, std::int32_t width, bool tight) {
+                                                     std::string_view word, std::int32_t width) {
     return std::make_shared<const render::Sprite>(
-        make_holed_sprite(button_on(art, 0, lit, word, width, tight), button_on(art, 1, lit, word, width, tight)));
+        make_holed_sprite(button_on(art, 0, lit, word, width), button_on(art, 1, lit, word, width)));
 }
 
 std::shared_ptr<const render::Sprite> part_of(const ColoniesListArt& art, const render::Sprite& picture,
@@ -110,6 +109,10 @@ std::shared_ptr<const render::Sprite> part_of(const ColoniesListArt& art, const 
 }
 
 }  // namespace
+
+std::string_view further_sort_word(std::size_t further, bool german) noexcept {
+    return (german ? kGerman : kEnglish)[std::min(further, kEnglish.size() - 1)];
+}
 
 std::int32_t one_row_sort_x(std::size_t button, std::int32_t extra) noexcept {
     const auto& further = extra >= kBoldRowNeed ? kRowSortWidth : kNarrowSortWidth;
@@ -180,14 +183,14 @@ void make_extra_sort_buttons(ColoniesListArt& art) {
         return;
     }
     for (std::size_t i = 0; i < kExtraSortWidth.size(); ++i) {
-        const std::string_view word = art.german ? kGerman[i] : kEnglish[i];
+        const std::string_view word = further_sort_word(i, art.german);
         const render::Sprite* lit = art.sort_selected.front().get();
-        art.sort_normal[kSortCount + i] = button_picture(art, nullptr, word, kExtraSortWidth[i], false);
-        art.sort_selected[kSortCount + i] = button_picture(art, lit, word, kExtraSortWidth[i], false);
-        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i], false);
-        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i], false);
-        art.narrow_normal[i] = button_picture(art, nullptr, word, kNarrowSortWidth[i], true);
-        art.narrow_selected[i] = button_picture(art, lit, word, kNarrowSortWidth[i], true);
+        art.sort_normal[kSortCount + i] = button_picture(art, nullptr, word, kExtraSortWidth[i]);
+        art.sort_selected[kSortCount + i] = button_picture(art, lit, word, kExtraSortWidth[i]);
+        art.row_normal[i] = button_picture(art, nullptr, word, kRowSortWidth[i]);
+        art.row_selected[i] = button_picture(art, lit, word, kRowSortWidth[i]);
+        art.narrow_normal[i] = button_picture(art, nullptr, word, kNarrowSortWidth[i]);
+        art.narrow_selected[i] = button_picture(art, lit, word, kNarrowSortWidth[i]);
     }
     for (std::size_t i = 0; i < kSortCount; ++i) {
         if (const auto& normal = art.sort_normal[i]) {
