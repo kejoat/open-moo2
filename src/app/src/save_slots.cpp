@@ -938,7 +938,7 @@ static std::string write_second_place(const Session& session, const fs::path& di
     const bool german = session.language == Language::german;
     copy.header.description = render::utf8_to_font_text(
         session.game_mode == save::SidecarMode::classic
-            ? (german ? "Beim Schließen gesichert" : "Saved when the window was closed")
+            ? (german ? "Beim Schließen gespeichert" : "Saved when the window was closed")
             : (german ? "Automatisch, Platz 10 war nicht frei" : "Automatic save, slot 10 was not free"));
     const fs::path file = game_save_path(session, dir, kClosedSaveName);
     const InTheWay why = session.own_files->in_the_way;  // the player is told about slot 10
@@ -1191,7 +1191,7 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
         return problem;
     }
     save::SaveFile copy = *game_to_save(session);  // #554
-    copy.header.description = session.language == Language::german ? "Schnellspeicherung" : "Quick save";
+    copy.header.description = session.language == Language::german ? "Schnellspeicherstand" : "Quick save";
     std::string err = write_over_file(session, copy, path, SaveWriter::automatic);
     if (err.empty()) {
         OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path), copy.header.stardate_x10);

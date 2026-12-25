@@ -405,7 +405,8 @@ CollectedTurn collect_turn_events(Session& session) {
         sink.ask(tr(session, "A research field has to be chosen.", "Ein Forschungsgebiet muss gewählt werden."));
     }
     if (sim::pending_picks_again(*state, session.rules->picks_again, viewer)) {
-        sink.ask(tr(session, "Race picks can be chosen again.", "Die Rassenmerkmale können neu gewählt werden."));
+        sink.ask(
+            tr(session, "You can choose your race picks again.", "Du kannst deine Volkseigenschaften neu wählen."));
     }
     if (auto offer = save::to_leader_offer_view(*session.save, viewer, session.rules->economy, leader_rules_of(session),
                                                 session.save_name);
@@ -454,8 +455,7 @@ CollectedTurn collect_turn_events(Session& session) {
         sink.add(EventKind::fleet, EventPlace::star, report->star, text, StopCause::arrival);
         if (report->leader >= 0) {
             sink.add(EventKind::leader, EventPlace::star, report->star,
-                     fmt(tr(session, "An officer waits at {}.", "Bei {} wartet ein Offizier."), star),
-                     StopCause::leader);
+                     fmt(tr(session, "A leader waits at {}.", "Bei {} wartet ein Anführer."), star), StopCause::leader);
         }
         if (!read(sim::ReadReport::Kind::arrival, report->star)) {
             break;
@@ -529,8 +529,8 @@ CollectedTurn collect_turn_events(Session& session) {
         const std::string race = race_name(session, message->empire);
         const bool question = sim::is_proposal_message(message->message);
         sink.add(EventKind::diplomacy, EventPlace::empire, message->empire,
-                 fmt(question ? tr(session, "{} asks something of you.", "{} fragt dich etwas.")
-                              : tr(session, "{} sends a message.", "{} schickt eine Nachricht."),
+                 fmt(question ? tr(session, "{}: a question for you.", "{}: eine Frage an dich.")
+                              : tr(session, "{}: a message for you.", "{}: eine Nachricht für dich."),
                      race),
                  question ? StopCause::question : StopCause::diplomacy);
         const bool done = question
@@ -563,10 +563,10 @@ CollectedTurn collect_turn_events(Session& session) {
         if (!colony) {
             break;
         }
-        sink.add(
-            EventKind::colony, EventPlace::colony, *colony,
-            tr(session, "Conquered people wait for your decision.", "Eroberte Bewohner warten auf deine Entscheidung."),
-            StopCause::question);
+        sink.add(EventKind::colony, EventPlace::colony, *colony,
+                 tr(session, "Decide about the people of a conquered colony.",
+                    "Entscheide über die Bewohner einer eroberten Kolonie."),
+                 StopCause::question);
         if (!sim::apply_command(ts, *rules,
                                 sim::Command{.player = session.viewer, .order = sim::TreatConquered{.colony = *colony}})
                  .ok()) {

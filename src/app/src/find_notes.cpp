@@ -100,7 +100,7 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
                     where = known_star_name(session, view, static_cast<std::size_t>(row.place_index));
                 }
             } else {
-                where = row.status == 4 ? tr(session, "offers to join", "bietet sich an")
+                where = row.status == 4 ? tr(session, "can be hired", "kann angeheuert werden")
                                         : tr(session, "no post", "ohne Posten");
             }
             entry.detail =
