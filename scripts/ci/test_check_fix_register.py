@@ -13,13 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_fix_register as reg  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-CODE = '''constexpr std::array<RuleOptionDef, 2> kRegistry{{
+CODE = '''constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ui.one", F, true, true, "One", "Eins",
      "1.31: a. "
      "Fix: b.", "1.31: \\"a\\". Fix: b."},
     {"opt.galaxy.two", O, false, true, "Two "
      "things", "Zwei", "x", "y"},
-}};'''
+});'''
 MENU = '''constexpr std::array<Group, 2> kGroups{{
     {{"Screens", "Bildschirme"}, {"ui", "popup"}},
     {{"Other", "Weiteres"}, {}},
@@ -90,7 +90,7 @@ class Code(unittest.TestCase):
         self.assertEqual(reg.read_registry(CODE)["opt.galaxy.two"], {"held_back": False, "recommended": False, "implemented": True, "en": "Two things",
                                                                       "de": "Zwei"})
         with self.assertRaises(ValueError):
-            reg.read_registry(CODE.replace(", 2>", ", 3>"))
+            reg.read_registry(CODE.replace("F, true, true", "F, kOn, true"))  # an entry nobody can read is not passed over
 
     def test_agree(self):
         self.assertEqual(self.faults([entry()]), "")

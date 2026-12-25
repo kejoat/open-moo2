@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The one way to the rules (#1112, docs/design/rule-options.md "One way to the rules"). The tables as they were read
+// know nothing of the bug fixes and options of a game, so no screen gets them: play_rules() gives those of the running
+// game with its switches on, new_game_rules() those of a game that is being set up. scripts/ci/check_game_rules.py
+// refuses other ways.
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
+#include "openmoo2/sim/new_game_rules.hpp"
+#include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/race_rules.hpp"
+#include "openmoo2/sim/tactical_rules.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::content {
+struct GameRules;
+}
+
+namespace openmoo2::app {
+struct Options;
+struct Session;
+
+// What a game goes by: every table of the turn with the game's switches on.
+struct PlayRules : sim::TurnRules {
+    sim::TacticalOptions battle{};       // the repairs of a tactical battle
+    std::vector<std::string> options{};  // the ids they were made with
+};
+
+// The same for a game that is being set up, with the tables only its making reads.
+struct NewGameSet : PlayRules {
+    sim::NewGameRules new_game{};
+    sim::GalaxyRules galaxy{};
+    sim::GalaxyOptions galaxy_options{};
+};
+
+// Which tables these are, for saves and recordings.
+struct RulesIdentity {
+    std::string ruleset{};     // base set id ("classic-1.31")
+    std::string rules_hash{};  // rule_set_hash of the resolved set
+    bool own = false;          // the player's own tables, not those this program was built with (#936)
+};
+
+// The tables of the program as the session keeps them: they go in, and nobody gets them out again without the switches
+// of a game. Copies share the tables.
+class RulesOfGame {
+public:
+    RulesOfGame() = default;
+    // Implicit: a session is given the tables by `session.rules = tables`.
+    RulesOfGame(std::shared_ptr<const content::GameRules> tables);   // NOLINT(google-explicit-constructor)
+    RulesOfGame(const std::shared_ptr<content::GameRules>& tables);  // NOLINT(google-explicit-constructor)
+    [[nodiscard]] explicit operator bool() const noexcept { return made_ != nullptr; }
+    void reset() noexcept { made_.reset(); }
+
+    // Both need the tables (`operator bool`).
+    [[nodiscard]] const RulesIdentity& identity() const;
+    // The costs of the race picks: no switch reaches them.
+    [[nodiscard]] const sim::RaceRules& race() const;
+
+private:
+    friend std::shared_ptr<const PlayRules> play_rules(const Session& session);
+    friend std::shared_ptr<const NewGameSet> new_game_rules(const Session& session);
+    friend std::shared_ptr<const PlayRules> rules_of_file(const Session& session,
+                                                          std::span<const std::string> switches);
+
+    struct Made;  // the tables, their identity and every set that was made of them
+    [[nodiscard]] std::shared_ptr<const PlayRules> with(std::span<const std::string> options) const;
+    std::shared_ptr<Made> made_{};
+};
+
+// The rules of the running game: what the turn goes by, and so what every screen shows. Asked with the switches of this
+// moment, so nothing old stays after a load; whoever keeps the pointer keeps the rules he asked for. A set stays as
+// long as the tables, so a reference into one is safe. Null without tables.
+[[nodiscard]] std::shared_ptr<const PlayRules> play_rules(const Session& session);
+// Those of the game that is being set up (`session.new_game_rule_options`).
+[[nodiscard]] std::shared_ptr<const NewGameSet> new_game_rules(const Session& session);
+// Those of a file that is not the running game and names its switches itself: a save that is just being opened, a
+// battle
+// (--tactical).
+[[nodiscard]] std::shared_ptr<const PlayRules> rules_of_file(const Session& session,
+                                                             std::span<const std::string> switches);
+
+// The ids of the switches that are on in the running game; none without a sidecar.
+[[nodiscard]] std::span<const std::string> active_rule_options(const Session& session);
+// Whether the running game has the option of the rule registry (docs/design/rule-options.md).
+[[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
+// What the views of the running game follow: its rule options that change what a screen tells.
+[[nodiscard]] sim::ViewOptions session_view_options(const Session& session);
+
+// The folder of the rule tables; the program's own campaigns lie beside it. The error names every place that was
+// searched.
+[[nodiscard]] Expected<std::filesystem::path, std::string> rules_folder(const Options& options);
+// Finds and loads the rule tables (data/rules next to the program, or --rules DIR): the 1.31 base set, read once at
+// start. Errors name the folder, file, line and value, or every place that was searched.
+[[nodiscard]] Expected<RulesOfGame, std::string> load_rules(const Options& options);
+
+}  // namespace openmoo2::app
