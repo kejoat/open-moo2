@@ -1331,11 +1331,17 @@ ConfigParse parse_config(std::string_view text) {
             continue;
         }
         const auto parts = split(body);
+        const auto mistake = [&](bool known) {
+            result.mistakes.push_back({.line = line_no, .text = std::string{body}, .known_setting = known});
+        };
         if (!parts) {
+            mistake(false);
             result.warnings.push_back(std::format("line {}: '{}' is not 'key = value'", line_no, body));
         } else if (line.key == nullptr) {
+            mistake(false);
             result.warnings.push_back(std::format("line {}: unknown setting '{}' ignored", line_no, parts->first));
         } else if (!line.key->read(result.config, parts->second)) {
+            mistake(true);
             result.warnings.push_back(std::format("line {}: {} = '{}' is not valid ({}); the default is kept", line_no,
                                                   parts->first, parts->second, line.key->values));
         }

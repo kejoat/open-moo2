@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,8 +16,10 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -77,6 +80,23 @@ struct Program {
     std::string top() { return std::string{stack.top()->name()}; }
 };
 
+// The picture as `<OPENMOO2_SCREEN_DUMP>/<name>.png`, when that folder is named.
+void dump(const ui::Surface& surface, const std::string& name) {
+    const std::string folder = content::environment_variable("OPENMOO2_SCREEN_DUMP");
+    if (folder.empty()) {
+        return;
+    }
+    const formats::Palette pal = surface.rgb_palette();
+    std::vector<std::uint8_t> rgb;
+    for (const std::uint8_t i : surface.pixels().pixels()) {
+        rgb.insert(rgb.end(), {pal.colors[i].r, pal.colors[i].g, pal.colors[i].b});
+    }
+    const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                             static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+    std::ofstream(content::from_utf8(folder) / (name + ".png"), std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+}
+
 }  // namespace
 
 TEST_CASE("menus: from the main menu to a page and back (needs MOO2_LBX_DIR)", "[app][menus][data]") {
@@ -121,6 +141,54 @@ TEST_CASE("menus: from the main menu to a page and back (needs MOO2_LBX_DIR)", "
     // The help box of a button without a text in the player's data.
     CHECK(app::explain_menu_word(p.session, ui::MenuWord::mods).kind == ui::Transition::Kind::push);
     CHECK(app::explain_menu_word(p.session, ui::MenuWord::quit_game).kind == ui::Transition::Kind::stay);
+}
+
+// The box as the player sees it, without a window: over the main menu, once, closed by a key; Classic has none.
+// OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE("menus: the notice about the settings file over the main menu (#1092, needs MOO2_LBX_DIR)",
+          "[app][menus][data][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-settings-notice");
+    fs::create_directories(dir);
+    const app::Options player;  // only asked who is told; the program of this test shows no window
+    const std::vector<ConfigMistake> one{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
+    const std::vector<ConfigMistake> many{{.line = 3}, {.line = 5},  {.line = 7},
+                                          {.line = 9}, {.line = 11}, {.line = 13}};
+    for (const bool classic : {true, false}) {
+        Program p(data, classic);
+        ui::Surface menu;
+        p.stack.draw(menu);
+        for (const Language language : {Language::english, Language::german}) {
+            for (const auto& mistakes : {one, many}) {
+                INFO("Classic: " << classic << ", German: " << (language == Language::german)
+                                 << ", lines: " << mistakes.size());
+                p.session.language = language;
+                auto notice = app::settings_notice_at_start(player, classic, mistakes, dir / "openmoo2.ini", dir);
+                app::show_settings_notice(p.session, p.stack, notice);
+                ui::Surface now;
+                p.stack.draw(now);
+                if (classic) {
+                    CHECK(p.top() == "main-menu");
+                    CHECK(std::ranges::equal(menu.pixels().pixels(), now.pixels().pixels()));
+                    CHECK(fs::is_empty(dir));
+                    continue;
+                }
+                REQUIRE(p.stack.size() == 2);
+                CHECK_FALSE(std::ranges::equal(menu.pixels().pixels(), now.pixels().pixels()));
+                dump(now, std::string{"settings-notice-"} + (language == Language::german ? "de-" : "en-") +
+                              std::to_string(mistakes.size()));
+                app::show_settings_notice(p.session, p.stack, notice);  // the next picture: no second box
+                CHECK(p.stack.size() == 2);
+                p.escape();
+                CHECK(p.top() == "main-menu");
+                // The next start.
+                CHECK_FALSE(app::settings_notice_at_start(player, classic, mistakes, dir / "openmoo2.ini", dir).waits);
+            }
+        }
+    }
 }
 
 TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
