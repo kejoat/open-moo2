@@ -211,6 +211,8 @@ public:
     [[nodiscard]] ScreenHelp help() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
+    // By the largest fleet: the player goes from one to the other.
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override;
     [[nodiscard]] const FleetsLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -238,6 +240,7 @@ public:
     Transition send_to(std::size_t star);
 
 private:
+    OpeningCount entries_{};
     enum class After : std::uint8_t { nothing, move, scrap };  // what the next new view follows
 
     // State changes: taking new data, showing fleets, filters, scrolling, scanning.

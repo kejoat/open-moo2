@@ -343,9 +343,10 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         const ui::TacticalFrameArt frame_art{art->get(), panel->get(), &classic().combat, &classic().design, false};
         int equal_frames = 0;
         for (std::size_t n = 0; !player.empty(); ++n, player.pop()) {
-            constexpr std::array<std::int32_t, 4> kWidths{704, 854, 1066, 1280};
-            const bool box = player.front().boarding != nullptr;  // stays in the middle of the canvas
-            const std::int32_t width = box ? kWidths.back() : kWidths.at(n % kWidths.size());
+            constexpr std::array<std::int32_t, 5> kWidths{704, 854, 1066, 1280, 1620};
+            // The box stays in the middle of the canvas: at 1280 columns that is a whole number of cells to the right.
+            const bool box = player.front().boarding != nullptr;
+            const std::int32_t width = box ? 1280 : kWidths.at(n % kWidths.size());
             const std::int32_t free = width / ui::kTacticalCell - ui::kTacticalViewCells;
             const std::int32_t cells =  // never past the left end of the map
                 std::min(box ? free / 2 : static_cast<std::int32_t>(n % 3) * free / 2,

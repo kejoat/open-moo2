@@ -157,6 +157,7 @@
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tick_pacer.hpp"
 #include "openmoo2/ui/units.hpp"
+#include "openmoo2/ui/wide_tactical.hpp"
 #include "original_map_keys.hpp"
 #include "planet_facts.hpp"
 #include "planets_undo.hpp"
@@ -1190,9 +1191,10 @@ struct MapPopupPlace {
 };
 // A popup near an edge of a larger canvas is shifted to stay on it.
 static MapPopupPlace map_popup_place(const ui::GalaxyMapScreen& map, render::Point at) noexcept {
-    const render::Size canvas{map.canvas_width(), map.canvas_height()};
-    const render::Point shift = ui::map_frame_shift(canvas, at);
-    return {shift, {at.x - ui::frame_left(canvas.w, shift.x), at.y - ui::frame_top(canvas.h, shift.y)}};
+    const ui::BoxScale& boxes = map.box_scale();  // a box may have larger dots than the map (#454)
+    at = boxes.to_box(at);
+    const render::Point shift = ui::map_frame_shift(boxes.picture, at);
+    return {shift, {at.x - ui::frame_left(boxes.picture.w, shift.x), at.y - ui::frame_top(boxes.picture.h, shift.y)}};
 }
 
 // The galaxy map of the loaded save with all its handlers: what each button of the map opens.
@@ -1285,8 +1287,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         }
         const render::Rect box = opened->layout().box;
         const render::Point shift = map_popup_place(galaxy, anchor).shift;
-        const render::Point from{at->x + 3 - ui::frame_left(galaxy.canvas_width(), shift.x),
-                                 at->y + 3 - ui::frame_top(galaxy.canvas_height(), shift.y)};
+        const ui::BoxScale& boxes = galaxy.box_scale();
+        const render::Point middle = boxes.to_box(render::Point{at->x + 3, at->y + 3});
+        const render::Point from{middle.x - ui::frame_left(boxes.picture.w, shift.x),
+                                 middle.y - ui::frame_top(boxes.picture.h, shift.y)};
         return grow_open(session, from, box, std::move(panel), shift);
     });
     if (session.game_menu) {
@@ -5149,6 +5153,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         keeper.chosen(choice);
         kept_settings.take_window(display_change(window.display(), choice));
     };
+    // What the picture is laid out for: the window, or the resolution chosen for full screen.
+    const auto picture_area = [&] {
+        const render::Size chosen = picture_resolution(options, window);
+        return chosen.w > 0 ? chosen : window.output_size();
+    };
+    PictureRow picture_row(picture_area);
+    // The canvas a battle gets, whatever is open now: the pages say by it which tiles of its panel have room.
+    const auto battle_canvas = [&] {
+        const auto shows_more = [](render::Size /*canvas*/, render::Size than, bool /*than_automatic*/) {
+            return ui::battle_shows_more(than);
+        };
+        const int step = picture_step(picture_area(), options, comfort.widescreen, comfort.picture_size, shows_more);
+        return wide_canvas(
+            options, comfort.widescreen,
+            render::compute_presentation(picture_area(), run_scaling(options, comfort.widescreen, false, step)));
+    };
     // The pages (#540) are asked for by name, from the menus and the keys; the host has to outlive them.
     const SettingsHost settings_host{
         .display = &window.display(),
@@ -5159,6 +5179,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         .remember = [&kept_settings] { return kept_settings.remember(); },
         .start_is_set = start_is_set,
         .display_chosen = display_chosen,
+        .picture = &picture_row,
         .vsync = {.get = [&options] { return options.vsync; },
                   .set =
                       [&](bool on) {
@@ -5177,7 +5198,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                  },
                              .named = options.pointer.has_value() && !options.pointer_from_config},
         .other = settings_action,
-        .canvas = [&stack] { return stack.canvas(); }};
+        .canvas = battle_canvas};
     install_settings_pages(session, settings_host, menu_host, classic_mode);
     // F10: the menu with the buttons of the pages, over whatever is open (menus.hpp); on such a menu the key closes it.
     const auto open_settings = [&]() {
@@ -5291,16 +5312,39 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     ui::TrueScene scene;    // no picture = none
     ui::Backdrop backdrop;
     const ui::Assets* backdrop_assets = nullptr;  // whose pictures the backdrop shows
+    // What the screen that fills the picture gets. Two screens may stand at different scales: the size the player has
+    // chosen counts for one that shows more by it (#454).
+    struct WantedSize {
+        bool fills_height = false;
+        int step = 0;
+        bool operator==(const WantedSize&) const = default;
+    };
+    const auto wanted_size = [&] {
+        const auto shows_more = [&](render::Size canvas, render::Size than, bool than_automatic) {
+            return stack.shows_more(canvas, than, than_automatic);
+        };
+        const bool fills_height = stack.fills_height();
+        return WantedSize{fills_height, fills_height ? 0
+                                                     : picture_step(picture_area(), options, comfort.widescreen,
+                                                                    comfort.picture_size, shows_more)};
+    };
+    WantedSize laid_for;
     // The setting and the window may change at any time (settings screen, resizing, F11).
     render::Size logged_stage{};
     const auto lay_out = [&]() {
-        const auto at_scale = [&](bool fills_height) {
-            return window.layout(run_scaling(options, comfort.widescreen, fills_height),
+        const auto at_scale = [&](bool fills_height, int step) {
+            return window.layout(run_scaling(options, comfort.widescreen, fills_height, step),
                                  picture_resolution(options, window));
         };
-        const render::Presentation now = at_scale(stack.fills_height());
-        stack.set_scene_fades(uses_wide_stage(options, comfort.widescreen) && at_scale(true) != at_scale(false));
-        stack.set_canvas(wide_canvas(options, comfort.widescreen, now));
+        laid_for = wanted_size();
+        const render::Presentation now = at_scale(laid_for.fills_height, laid_for.step);
+        const bool wide = uses_wide_stage(options, comfort.widescreen);
+        stack.set_scene_fades(wide && at_scale(true, 0) != at_scale(false, 0));
+        stack.set_canvas(
+            wide_canvas(options, comfort.widescreen, now),
+            {.now = now.chosen,
+             .box_factor = now.chosen ? box_factor(picture_area(), options, comfort.widescreen, laid_for.step) : 1,
+             .other_canvases = comfort.picture_size > 0 && wide});
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
             OPENMOO2_LOG_INFO("app", "canvas {}x{}, scale {}, dest {},{} {}x{}", now.logical.w, now.logical.h,
@@ -5319,6 +5363,28 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
     std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
     std::optional<render::Point> mouse_in_window;  // the same in window pixels; none = it came from a script
+    // Again, for another window, setting or screen: the pointer stays where the hand has it. A screen that stands at
+    // another scale than the one before hears where that is.
+    const auto lay_out_again = [&] {
+        const render::Presentation before = p;
+        p = lay_out();
+        if (!mouse_in_window || p == before) {
+            return;
+        }
+        mouse = render::window_to_logical(p, *mouse_in_window);
+        if (before.chosen || p.chosen) {
+            ui::InputEvent moved;
+            moved.type = ui::InputEvent::Type::mouse_move;
+            moved.pos = on_picture(*mouse);
+            stack.handle(moved);
+        }
+    };
+    // Before an input: with a chosen size the input before it may have opened a screen at another scale (#454).
+    const auto follow_screen = [&] {
+        if (comfort.picture_size > 0 && !(wanted_size() == laid_for)) {
+            lay_out_again();
+        }
+    };
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
     // The game draws one of the original's pointers itself; else the player sees the system's.
     const auto own_pointer = [&] {
@@ -5328,7 +5394,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
             pointer = {surface.pointer_images().get(), stack.pointer_cursor(on_picture(*mouse)),
-                       pointer_place(options, *mouse)};
+                       pointer_place(options, *mouse), stack.pointer_factor()};
         }
         const bool stars = wide_run() && backdrop.loaded() && stack.top() != nullptr && !stack.top()->black_surround();
         return wide_stage.compose(surface, p.logical, stars ? &backdrop : nullptr, stack.fade_level(), pointer,
@@ -5429,6 +5495,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 case platform::EventType::mouse_move:
                 case platform::EventType::mouse_down:
                 case platform::EventType::mouse_up: {
+                    follow_screen();
                     ui::InputEvent m;
                     m.type = e.type == platform::EventType::mouse_move   ? ui::InputEvent::Type::mouse_move
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
@@ -5451,6 +5518,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                     break;
                 }
                 case platform::EventType::mouse_wheel: {
+                    follow_screen();
                     ui::InputEvent m;
                     m.type = ui::InputEvent::Type::mouse_wheel;
                     mouse_in_window = e.pos;
@@ -5497,6 +5565,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 }
                 continue;
             }
+            follow_screen();
             ui::InputEvent scripted = next.event;
             if (scripted.type != ui::InputEvent::Type::key_down) {
                 // Like a platform mouse event: the pointer appears at the scripted position.
@@ -5564,11 +5633,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
         keeper.look();
-        const render::Presentation before = p;
-        p = lay_out();
-        if (mouse_in_window && !(p == before)) {
-            mouse = render::window_to_logical(p, *mouse_in_window);  // the pointer stays where the hand has it
-        }
+        lay_out_again();
         const auto draw_screens = [&] {
             stack.draw(surface);
             tutorial.draw(surface);

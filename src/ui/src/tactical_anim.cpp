@@ -540,10 +540,11 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     panel.tabs = look.tabs;
     panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
     const TacticalSetup& framed = in_panel != nullptr ? in_panel->setup : setup;
-    // A view wider than the field shows all of its columns.
-    panel.view = render::Point{std::max(framed.view_x, 0), framed.view_y};
-    panel.view_cells = {std::min(surface.width() / kTacticalCell, sim::kTacticalGridW),
-                        kTacticalViewRows + (surface.height() - kScreenSize.h) / kTacticalCell};
+    // A view larger than the field shows all of its columns or rows.
+    panel.view = render::Point{std::max(framed.view_x, 0), std::max(framed.view_y, 0)};
+    panel.view_cells = {
+        std::min(surface.width() / kTacticalCell, sim::kTacticalGridW),
+        std::min(kTacticalViewRows + (surface.height() - kScreenSize.h) / kTacticalCell, sim::kTacticalGridH)};
     panel.viewer = setup.viewer;
     // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
     const bool all = state.step_word == 2 && tactical_human_ship(state);
@@ -651,11 +652,13 @@ void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const Ta
     surface.clear_clip();
     if (frame.boarding && art.panel != nullptr) {
         const auto box = [&](Surface& on) { draw_tactical_boarding(on, *art.panel, *frame.boarding); };
-        if (access_look().large_boxes) {  // any click closes it, wherever it is
-            static_cast<void>(draw_zoomed_box(surface, box));
-        } else {
-            box(surface);
-        }
+        draw_over(surface, art.boxes, [&](Surface& on) {
+            if (access_look().large_boxes) {  // any click closes it, wherever it is
+                static_cast<void>(draw_zoomed_box(on, box));
+            } else {
+                box(on);
+            }
+        });
     }
 }
 

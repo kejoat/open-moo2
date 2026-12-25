@@ -19,15 +19,18 @@ void draw_pointer_rgba(render::Rgba32Image& picture, const WideStage::Pointer& p
     for (std::int32_t y = 0; y < kSide; ++y) {
         for (std::int32_t x = 0; x < kSide; ++x) {
             const std::uint8_t index = patch.at({x, y});
-            const render::Point to{pointer.at.x + x, pointer.at.y + y};
-            if (index == 0 || to.x < 0 || to.y < 0 || to.x >= picture.size.w || to.y >= picture.size.h) {
-                continue;
+            for (std::int32_t n = 0; index != 0 && n < pointer.factor * pointer.factor; ++n) {
+                const render::Point to{pointer.at.x + x * pointer.factor + n % pointer.factor,
+                                       pointer.at.y + y * pointer.factor + n / pointer.factor};
+                if (to.x < 0 || to.y < 0 || to.x >= picture.size.w || to.y >= picture.size.h) {
+                    continue;
+                }
+                const std::size_t at =
+                    static_cast<std::size_t>(to.y) * picture.pitch() + static_cast<std::size_t>(to.x) * 4;
+                picture.bytes[at] = palette.colors[index].r;
+                picture.bytes[at + 1] = palette.colors[index].g;
+                picture.bytes[at + 2] = palette.colors[index].b;
             }
-            const std::size_t at =
-                static_cast<std::size_t>(to.y) * picture.pitch() + static_cast<std::size_t>(to.x) * 4;
-            picture.bytes[at] = palette.colors[index].r;
-            picture.bytes[at + 1] = palette.colors[index].g;
-            picture.bytes[at + 2] = palette.colors[index].b;
         }
     }
 }
@@ -48,7 +51,8 @@ bool uses_wide_stage(const Options& options, Widescreen setting) noexcept {
 }
 
 // How the canvas is scaled into the window.
-render::ScalingSettings run_scaling(const Options& options, Widescreen setting, bool fills_height) noexcept {
+render::ScalingSettings run_scaling(const Options& options, Widescreen setting, bool fills_height,
+                                    int picture_size) noexcept {
     render::ScalingSettings s = scaling_for(options.presentation);
     if (!uses_wide_stage(options, setting)) {
         s.mode = render::AspectMode::fixed;  // 640x480 as large as whole pixels allow, as in Classic
@@ -61,6 +65,7 @@ render::ScalingSettings run_scaling(const Options& options, Widescreen setting, 
     }
     s.mode = render::AspectMode::wide;
     s.fill = setting == Widescreen::fill || fills_height;
+    s.zoom = s.fill ? 0 : picture_size;
     return s;
 }
 
@@ -73,8 +78,47 @@ render::Size wide_canvas(const Options& options, Widescreen setting,
     if (options.canvas_width > 0) {
         return presentation.logical;  // as asked for
     }
+    if (presentation.chosen) {
+        return presentation.logical;  // even, and never below 640x480 (render::picture_steps)
+    }
     return {render::widescreen_canvas_width(presentation.logical),
             render::widescreen_canvas_height(presentation.logical)};
+}
+
+int picture_step(render::Size area, const Options& options, Widescreen setting, int chosen,
+                 const ShowsMore& shows_more) {
+    if (chosen <= 0) {
+        return 0;
+    }
+    const auto at = [&](int step) {
+        return render::compute_presentation(area, run_scaling(options, setting, false, step));
+    };
+    const render::Presentation wanted = at(chosen);
+    if (!wanted.chosen) {
+        return 0;
+    }
+    int out = 0;
+    render::Size than = wide_canvas(options, setting, at(0));
+    for (int step = render::picture_steps(area).largest; step >= wanted.scale; --step) {
+        const render::Presentation p = at(step);
+        if (!p.chosen) {
+            continue;  // that is the automatic size
+        }
+        if (!shows_more(p.logical, than, out == 0)) {
+            break;
+        }
+        out = step;
+        than = p.logical;
+    }
+    return out;
+}
+
+std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting, int picture_size) noexcept {
+    const auto scale = [&](int size) {
+        return render::compute_presentation(area, run_scaling(options, setting, false, size)).scale;
+    };
+    const std::int32_t shown = scale(picture_size);
+    return shown > 0 ? std::max(scale(0) / shown, 1) : 1;
 }
 
 // Where the picture of the screens stands on the stage.

@@ -13,6 +13,8 @@ with bars.
   start is full screen on the main monitor, in its own resolution.
 - **F10, page Graphics** (Remake): *Shown as*, *Monitor*, *Resolution* (in a window: its size). They act at once; the page's Cancel puts the window back (`DisplayControl::restore`).
 - The picture takes the shape of the screen by itself ([`widescreen.md`](widescreen.md)), also when that changes.
+- The line *Picture size* on the same page (#454): how many pixels each dot of the game gets on the map, in battles and in long lists, automatic or a smaller whole number
+  ([`tall-screens.md`](tall-screens.md) "Step 10").
 
 - **The window is never smaller than 320x240** (#555), whatever a damaged `window.ini`, `--window` or a drag of its edge says; only a
   monitor with less room gets less.
@@ -92,4 +94,4 @@ the monitor's own sizes, each once whatever its refresh rates, from 640x480 up t
 | the settings: rows, texts, notes and logic in one block | `app::DisplayRows` (`app/display_rows.*`), for any page; the page Graphics shows it, `SettingsScreen::set_refresh` keeps it current |
 
 Tests use made-up monitors (`tests/platform/made_up_monitors.hpp`) and SDL's dummy driver; no test opens a real window for
-this. The size of the picture (#454) will be one more row in the same part.
+this. The size of the picture (#454) has a row of its own, `app::PictureRow` (`app/picture_row.*`): its choices depend on the window (`SettingsHost::picture`), its value stands in `openmoo2.ini`.

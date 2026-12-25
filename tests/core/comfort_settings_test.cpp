@@ -333,6 +333,29 @@ TEST_CASE("comfort settings: a file that does not name widescreen keeps the pres
     CHECK(silent_file_config().program == ProgramSettings{});
 }
 
+TEST_CASE("comfort settings: the picture size is automatic, round-trips and is not in Classic (#454)",
+          "[core][settings]") {
+    CHECK(default_comfort_settings().picture_size == 0);
+    CHECK(format_comfort_settings({}).find("\npicture_size = auto\n") != std::string::npos);
+    for (const int size : {0, 1, 3, kPictureSizeMax}) {
+        CAPTURE(size);
+        ComfortSettings s;
+        s.picture_size = size;
+        const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+        CHECK(p.warnings.empty());
+        CHECK(p.settings.picture_size == size);
+        CHECK(effective_comfort_settings(s, false).picture_size == size);
+        CHECK(effective_comfort_settings(s, true).picture_size == 0);
+    }
+    for (const std::string_view bad : {"0", "-1", "17", "2x", "large", ""}) {
+        CAPTURE(bad);
+        const ComfortParse p = parse_comfort_settings("picture_size = " + std::string{bad} + "\n");
+        CHECK(p.warnings.size() == 1);
+        CHECK(p.settings.picture_size == 0);
+    }
+    CHECK(parse_comfort_settings("picture_size = AUTO\n").warnings.empty());
+}
+
 TEST_CASE("comfort settings: the old monitor look is off, round-trips and stays in Classic (#307)",
           "[core][settings][monitor]") {
     ComfortSettings s = default_comfort_settings();

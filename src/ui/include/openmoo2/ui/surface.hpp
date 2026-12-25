@@ -90,10 +90,10 @@ public:
     // Draws with the original's rules and the current clip (render/sprite.hpp).
     void draw(const render::Sprite& sprite, render::Point at) noexcept;
     void fill(std::uint8_t index) noexcept { pixels_.fill(index); }
-
-private:
+    // Palette, pointer images and blend colours of another surface.
     void take_colours(const Surface& from);
 
+private:
     render::Framebuffer8 pixels_;
     formats::Vga6Palette palette_{};
     std::shared_ptr<const formats::PaletteEntry> pointer_images_;

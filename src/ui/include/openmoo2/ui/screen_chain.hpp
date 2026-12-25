@@ -36,6 +36,9 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override {
         return current_ ? current_->largest_canvas() : Screen::largest_canvas();
     }
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
+        return current_ && current_->shows_more(canvas, than);
+    }
     [[nodiscard]] const FrameSides* sides() const noexcept override { return current_ ? current_->sides() : nullptr; }
     [[nodiscard]] FrameRows frame_rows() const noexcept override {
         return current_ ? current_->frame_rows() : FrameRows{};

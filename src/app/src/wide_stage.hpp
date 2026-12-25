@@ -4,6 +4,7 @@
 // Widescreen presentation (issue #164, docs/design/widescreen.md): which scaling a run uses, and the finished picture
 // of the window: the screen in the middle, the star field around it, the mouse pointer on top.
 #include <cstdint>
+#include <functional>
 #include <optional>
 
 #include "openmoo2/app/options.hpp"
@@ -21,14 +22,30 @@ namespace openmoo2::app {
 [[nodiscard]] bool uses_wide_stage(const Options& options, Widescreen setting) noexcept;
 
 // The scaling of the run with the current setting; `fills_height`: the visible screen asks for the whole height of the
-// window (ui::Screen::fills_height).
-[[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting,
-                                                  bool fills_height = false) noexcept;
+// window (ui::Screen::fills_height). `picture_size`: the step of picture_step(); it counts with Widescreen::crisp and
+// not for screens that fill the height.
+[[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting, bool fills_height = false,
+                                                  int picture_size = 0) noexcept;
+
+// The size of the picture for one screen (#454): from the automatic one (0) down to `chosen`, the step the player chose
+// (ComfortSettings::picture_size), as long as every step shows more of the screen than the one before. `area`: what the
+// picture is laid out for. `shows_more(canvas, than, than_automatic)`: the screen's answer
+// (ui::ScreenStack::shows_more).
+using ShowsMore = std::function<bool(render::Size canvas, render::Size than, bool than_automatic)>;
+[[nodiscard]] int picture_step(render::Size area, const Options& options, Widescreen setting, int chosen,
+                               const ShowsMore& shows_more);
 
 // The largest picture a wide screen gets in a window with this presentation, columns and rows
-// (docs/design/widescreen.md, tall-screens.md): how much of it a screen uses says ui::Screen::largest_canvas.
+// (docs/design/widescreen.md, tall-screens.md): how much of it a screen uses says ui::Screen::largest_canvas. The
+// automatic scale ends at render::kMaxWideWidth columns, a step chosen by the player gives all of them.
 [[nodiscard]] render::Size wide_canvas(const Options& options, Widescreen setting,
                                        const render::Presentation& presentation) noexcept;
+
+// How many dots of the picture a dot of a box over it takes (ui::BoxScale): boxes keep the automatic size, as far as
+// that is a whole multiple of the size the player has chosen, and are never larger. `area`: what the picture is laid
+// out for.
+[[nodiscard]] std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting,
+                                      int picture_size) noexcept;
 
 // Top-left corner of a picture in the middle of a stage.
 [[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture) noexcept;
@@ -39,7 +56,8 @@ public:
     struct Pointer {
         const formats::PaletteEntry* images = nullptr;
         int number = 0;
-        render::Point at{};  // stage pixel
+        render::Point at{};       // stage pixel
+        std::int32_t factor = 1;  // stage pixels per pixel of the pointer: it has the dots of the boxes (#454)
     };
     // `fade_level` 0..10 as ScreenStack::fade_level(); `backdrop` null = black around the screen; `framed`: the screen
     // is a painted scene and stands in a frame (ui::Screen::framed).
