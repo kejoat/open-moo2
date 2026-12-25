@@ -11217,6 +11217,62 @@
 			]
 		},
 		{
+			"id": "fix.combat.bombing_loads",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Bombing drops every bomb",
+				"de": "Die Bombardierung wirft jede Bombe ab"
+			},
+			"sees": {
+				"en": "Your bombers and carriers do much less harm to a colony than their loads promise.",
+				"de": "Deine Bomber und Träger schaden einer Kolonie viel weniger, als ihre Ladungen versprechen."
+			},
+			"when": {
+				"en": "In every bombardment with tactical battles switched on.",
+				"de": "Bei jeder Bombardierung, wenn taktische Kämpfe an sind."
+			},
+			"right": {
+				"en": "Ten loads are ten rounds, and the help says that such fighters carry bombs.",
+				"de": "Zehn Ladungen sind zehn Runden, und die Hilfe sagt, dass solche Jäger Bomben tragen."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Takes a load only when the weapon fires. The forecast follows.",
+				"de": "Nimmt eine Ladung nur, wenn die Waffe feuert. Die Vorschau folgt."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "167"
+			},
+			"issue": 835,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 835,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",

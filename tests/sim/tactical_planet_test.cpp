@@ -124,10 +124,11 @@ EconomyState world(int weapon) {
 }
 
 // Bombards the colony with the given ships and returns what was destroyed.
-BombRecord bombard(EconomyState& s, const std::vector<int>& fleet, const TacticalOptions& options = {}) {
+BombRecord bombard(EconomyState& s, const std::vector<int>& fleet, const TacticalOptions& options = {},
+                   const CombatRules& combat = rules().combat) {
     TacticalCampaign tc;
     tc.options = options;
-    tc.combat = &rules().combat;
+    tc.combat = &combat;
     tc.tactical = &rules().tactical;
     tc.design = &rules().design;
     tc.setup = &rules().tactical_setup;
@@ -141,6 +142,39 @@ BombRecord bombard(EconomyState& s, const std::vector<int>& fleet, const Tactica
 }
 
 }  // namespace
+
+TEST_CASE("tactical planet: ten loads of bombs are ten volleys, and fighters bomb once, with the repair (#835)",
+          "[sim][tactical][fixes]") {
+    CombatRules fixed = rules().combat;
+    fixed.fix_bombing_loads = true;
+    // Hits of 40 bombardments by one ship with six pieces of a weapon and `loads` loads.
+    const auto hits = [](const CombatRules& combat, int weapon, int loads) {
+        int sum = 0;
+        for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+            EconomyState s = world(weapon);
+            s.rng.set_seed(seed * 7919U);
+            s.ships.w8(0, 0x23, loads);
+            const BombRecord rec = bombard(s, {0}, {}, combat);
+            sum += rec[3] | rec[4] << 8;
+        }
+        return sum;
+    };
+    int bomb = 0;
+    for (int w = 1; w < kDesignWeapons && bomb == 0; ++w) {
+        bomb = rules().combat.weapon(w).kind == 3 && (rules().combat.weapon(w).flags & 0x80) == 0 ? w : 0;
+    }
+    REQUIRE(bomb > 0);
+    const int five = hits(rules().combat, bomb, 10);
+    const int ten = hits(fixed, bomb, 10);
+    CHECK(five > 0);
+    CHECK(ten > five * 9 / 5);
+    CHECK(ten < five * 11 / 5);
+    CHECK(hits(fixed, bomb, 5) > five * 9 / 10);  // five loads are five volleys
+    constexpr int kBomber = 0x1D;
+    CHECK(hits(rules().combat, kBomber, 1) == 0);
+    CHECK(hits(fixed, kBomber, 1) > 0);
+    CHECK(hits(fixed, kBeam, 0) == hits(rules().combat, kBeam, 0));  // weapons without loads do not change
+}
 
 TEST_CASE("tactical planet: lost defences take their weapons with them", "[sim][tactical]") {
     SECTION("one of two") {

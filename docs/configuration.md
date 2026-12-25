@@ -227,6 +227,7 @@ voice_volume = 100
 #    fix.colony.spy_without_room: Spy without room
 #  * fix.combat.battle_signs: Signs in battle tell the truth
 #    fix.combat.black_hole_retreat: No retreat out of a black hole
+#  - fix.combat.bombing_loads: Bombing drops every bomb
 #    fix.combat.broken_cloak: A broken cloak hides no ship
 #    fix.combat.broken_weapon_fires: Broken weapons do not fire
 #    fix.combat.capture_crew: Crew experience counts in a capture
