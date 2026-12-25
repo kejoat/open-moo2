@@ -10025,6 +10025,62 @@
 			]
 		},
 		{
+			"id": "fix.leaders.mind_reader_guard",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "Mind readers protect a colony",
+				"de": "Gedankenleser schützen eine Kolonie"
+			},
+			"sees": {
+				"en": "A colony with a mind reader is taken over by mind control all the same. With a spy hunter the attacker reads that a mind reader prevents it.",
+				"de": "Eine Kolonie mit einem Gedankenleser wird trotzdem durch Gedankenkontrolle übernommen. Mit einem Spionjäger liest der Angreifer, ein Gedankenleser verhindere es."
+			},
+			"when": {
+				"en": "When an empire of mind readers attacks a star where such a leader serves.",
+				"de": "Wenn ein Reich von Gedankenlesern einen Stern angreift, an dem ein solcher Anführer dient."
+			},
+			"right": {
+				"en": "The mind reader protects: the game's own message for this case says so.",
+				"de": "Der Gedankenleser schützt: So sagt es die eigene Meldung des Spiels für diesen Fall."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Asks for the two forms of the mind reader's skill instead of twice for the spy hunter's.",
+				"de": "Fragt nach den beiden Formen der Fähigkeit des Gedankenlesers statt zweimal nach der des Spionjägers."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "134"
+			},
+			"issue": 812,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 812,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
