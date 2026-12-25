@@ -21,7 +21,9 @@ you hire another one, the oldest offer makes room.
 - **Saying no is not final.** The leader waits 30 turns on the leaders screen and can be hired there.
 - If you have too little money, he waits as well.
 - Early in the game only a small part of all leaders is available.
-- A leader stranded at a star joins the first empire whose ship arrives, for free.
+- A leader stranded at a star joins the first empire whose ship arrives, for free. He needs a free place. In the original a
+  new offer in the same turn can take the last one, and he is lost; OpenMOO2 lets him join first, in both modes unless you
+  switch the repair off.
 - Some leaders **bring technologies with them**, one of them the next form of your government. The offer names them,
   also those you already know; they are yours when you hire.
 - On the leaders screen of the Remake "+ Tech" on the portrait shows that a leader brings something new to you. The names are in
@@ -53,6 +55,8 @@ portrait of a leader on the way jumps to the star or fleet.
 - **Dismiss:** he leaves. The price is not paid back.
 - If his ship is lost, or your last colony at his star, the leader never comes back. Only one who is still on his way survives.
   One technology saves ship officers: they change to another of your ships.
+- If the enemy captures the ship an officer is on his way to, he comes back to you. In the original he arrives there and serves
+  the enemy, while you go on paying. This repair, too, is on in both modes.
 
 ## On a wide window (Remake)
 
@@ -100,7 +104,19 @@ points, work from the day of the hire, even without a post.
 | Commando, in ground battles | on a ship of the attacking fleet 5 / 7.5 points; in a defending colony and when boarding 2 / 3 |
 | Command points | 2 / 3 points |
 | Wealth | 10 / 15 BC a turn, the same at every rank |
-| Spy hunter | 3 % a turn to find a foreign spy; only the better form works |
+| Spy hunter | 2 / 3 % a turn to find a foreign spy; in the original only the better form works |
+| Mind reader | 2 / 3 points against foreign spies, in the original only from the second rank on |
+| Navigator, the same at most ranks | the whole fleet flies 1 parsec a turn farther; 2 from the fifth / fourth rank on |
+
+**What the Remake does differently here:**
+
+- A **mind reader** who serves at a star keeps your colonies there from being
+  [taken over](/open-moo2/rules/ground-battle/) by mind control. In the original a spy hunter does that and a mind reader does
+  not.
+- A fleet on its way follows its **navigator** at once: it gets faster when he arrives and slower when he leaves. In the
+  original it keeps the speed it had when you gave the order.
+
+In Classic you can switch these repairs on in the [rules window](/open-moo2/remake/modes/#the-rules-window).
 
 > **Example.** A leader of rank 3 with plain industry skill: +30 % industry in every colony at his star.
 
@@ -110,4 +126,4 @@ points, work from the day of the hire, even without a post.
 - Hire early: he learns from the first day, even without a post.
 - Do not send a good officer into a battle you will probably lose.
 
-<PageNotes checked="offers, price, ranks and bonuses compared with the original's own calculation, version 1.31 (2026-12-15); the screen, hiring and travel in the running original (2026-12-15 to 2026-12-24)." words="hero, heroes, officer, governor, hire, mercenary, skill, experience, level, captain, administrator, assign, pool, dismiss" />
+<PageNotes checked="offers, price, ranks and bonuses compared with the original's own calculation, version 1.31 (2026-12-15); the screen, hiring and travel in the running original (2026-12-15 to 2026-12-24); the repairs by the program's own tests (2026-12-25)." words="hero, heroes, officer, governor, hire, mercenary, skill, experience, level, captain, administrator, assign, pool, dismiss" />

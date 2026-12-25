@@ -22,7 +22,9 @@ angeboten und du wirbst einen anderen an, macht das älteste Angebot Platz.
 - **Ablehnen ist nicht endgültig.** Der Anführer wartet 30 Züge im Bildschirm der Anführer und lässt sich dort anwerben.
 - Hast du zu wenig Geld, wartet er ebenso.
 - Am Anfang der Partie kommt nur ein kleiner Teil aller Anführer in Frage.
-- Ein gestrandeter Anführer an einem Stern schließt sich dem ersten Reich an, dessen Schiff ankommt, kostenlos.
+- Ein gestrandeter Anführer an einem Stern schließt sich dem ersten Reich an, dessen Schiff ankommt, kostenlos. Er braucht
+  einen freien Platz. Im Original kann ihm ein neues Angebot im selben Zug den letzten nehmen, dann ist er verloren; in
+  OpenMOO2 kommt er zuerst dran, in beiden Modi, außer du schaltest die Korrektur aus.
 - Manche Anführer **bringen Technologien mit**, einer davon die nächste Form deiner Regierung. Das Angebot nennt sie,
   auch die, die du schon hast; sie gehören dir, wenn du ihn anwirbst.
 - Im Bildschirm der Anführer des Remakes zeigt "+ Tech" auf dem Bild, dass ein Anführer etwas für dich Neues mitbringt. Die
@@ -54,6 +56,8 @@ unterwegs ist, springt zum Stern oder zur Flotte.
 - **Entlassen:** Er geht. Den Preis bekommst du nicht zurück.
 - Geht sein Schiff verloren oder deine letzte Kolonie an seinem Stern, kommt der Anführer nie wieder. Nur wer noch unterwegs ist,
   überlebt. Eine Technologie rettet Schiffsoffiziere: Sie wechseln auf ein anderes deiner Schiffe.
+- Wird das Schiff gekapert, zu dem ein Offizier unterwegs ist, kommt er zu dir zurück. Im Original reist er weiter und dient
+  dann dem Feind, während du für ihn zahlst. Auch diese Korrektur ist in beiden Modi an.
 
 ## Im breiten Fenster (Remake)
 
@@ -101,7 +105,18 @@ oder Kommandopunkte, wirken ab dem Tag des Anwerbens, auch ohne Posten.
 | Kommando, im Bodenkampf | auf einem Schiff der angreifenden Flotte 5 / 7,5 Punkte; in einer verteidigten Kolonie und beim Entern 2 / 3 |
 | Kommandopunkte | 2 / 3 Punkte |
 | Reichtum | 10 / 15 MC je Zug, bei jedem Rang gleich |
-| Spionenjäger | 3 % je Zug, einen fremden Spion zu finden; nur die bessere Form wirkt |
+| Spionjäger | 2 / 3 % je Zug, einen fremden Spion zu finden; im Original wirkt nur die bessere Form |
+| Gedankenleser | 2 / 3 Punkte gegen fremde Spione, im Original erst ab dem zweiten Rang |
+| Navigator, bei den meisten Rängen gleich | die ganze Flotte fliegt je Zug 1 Parsec weiter, ab dem fünften / vierten Rang 2 |
+
+**Was das Remake hier anders macht:**
+
+- Ein **Gedankenleser** im Dienst an einem Stern schützt deine Kolonien dort davor, durch Gedankenkontrolle
+  [übernommen](/open-moo2/de/rules/ground-battle/) zu werden. Im Original tut das ein Spionjäger und ein Gedankenleser nicht.
+- Eine Flotte unterwegs folgt ihrem **Navigator** sofort: Sie wird schneller, wenn er ankommt, und langsamer, wenn er geht. Im
+  Original behält sie das Tempo, das sie bei deinem Befehl hatte.
+
+In Classic kannst du diese Korrekturen im [Fenster der Regeln](/open-moo2/de/remake/modes/#das-fenster-der-regeln) einschalten.
 
 > **Beispiel.** Ein Anführer im dritten Rang mit einfacher Industriefähigkeit: +30 % Industrie in jeder Kolonie an seinem
 > Stern.
@@ -112,4 +127,4 @@ oder Kommandopunkte, wirken ab dem Tag des Anwerbens, auch ohne Posten.
 - Wirb früh an: Er lernt vom ersten Tag an, auch ohne Posten.
 - Schick einen guten Offizier nicht in einen Kampf, den du wohl verlierst.
 
-<PageNotes checked="Angebote, Preis, Ränge und Boni mit der Berechnung des Originals in Version 1.31 verglichen (2026-12-15); Bildschirm, Anwerben und Reise im laufenden Original (2026-12-15 bis 2026-12-24)." words="Held, Helden, Offizier, Gouverneur, anwerben, Söldner, Fähigkeit, Erfahrung, Stufe, Kapitän, Verwalter, einsetzen, Reserve, entlassen" />
+<PageNotes checked="Angebote, Preis, Ränge und Boni mit der Berechnung des Originals in Version 1.31 verglichen (2026-12-15); Bildschirm, Anwerben und Reise im laufenden Original (2026-12-15 bis 2026-12-24); die Korrekturen durch die Tests des Programms (2026-12-25)." words="Held, Helden, Offizier, Gouverneur, anwerben, Söldner, Fähigkeit, Erfahrung, Stufe, Kapitän, Verwalter, einsetzen, Reserve, entlassen" />
