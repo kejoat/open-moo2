@@ -1133,4 +1133,23 @@ Expected<LoadedGame, std::string> load_game(const Options& options, Session& ses
     return out;
 }
 
+std::string lost_save_folder_text(const fs::path& folder, Language language) {
+    std::error_code ec;
+    if (folder.empty() || fs::is_directory(folder, ec) || fs::is_directory(folder.parent_path(), ec)) {
+        return {};
+    }
+    const std::string name = content::to_utf8(folder);
+    OPENMOO2_LOG_WARN("app", "the folder of the saves is not there: {}", log::path_str(folder));
+    return language == Language::german ? std::format(
+                                              "Der Ordner für Spielstände ist nicht da: {}. Deshalb sind keine "
+                                              "Spielstände zu sehen. Liegt er auf "
+                                              "einem Stick oder Netzlaufwerk, verbinde es und starte das Spiel neu.",
+                                              name)
+                                        : std::format(
+                                              "The save folder is not there: {}. So no saved games can be seen. If it "
+                                              "is on a stick or a network "
+                                              "drive, connect it and start the game again.",
+                                              name);
+}
+
 }  // namespace openmoo2::app
