@@ -18,6 +18,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -206,6 +207,76 @@ TEST_CASE("app: F5 saves in every window of a game and says where it cannot (#11
     CHECK_FALSE(f5("race-select"));
     CHECK_FALSE(f5("tactical"));  // --tactical: a battle that belongs to no game
     CHECK_FALSE(fs::exists(path));
+}
+
+TEST_CASE("app: F5 leaves the quick save alone while the player chooses what to load (#1133)",
+          "[app][comforts][saves]") {
+    Game g;
+    setup(g, "openmoo2-f5-question");
+    // The question's box and its two buttons, without a picture of the game.
+    const auto spot = test::RleFrame(0).run(0, {3}).done();
+    const auto button = test::make_picture(1, 1, {spot, spot});
+    test::write_galaxy_file(fs::path(g.options.data_dir) / "CONFIRM.LBX",
+                            test::make_lbx({test::square_picture(1, 3), button, button}));
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map.has_value());
+    g.session.comforts = ComfortFeatures{};
+    g.session.language = Language::english;
+    const ComfortSettings settings;
+    ui::ScreenStack stack;
+    stack.push(std::move(*map));
+    app::Comforts comforts(g.options, g.session, stack, settings);
+    const auto press = [&](std::uint8_t number) {
+        ui::InputEvent e;
+        e.key = ui::Key::function;
+        e.number = number;
+        CHECK(comforts.key(e));
+        return comforts.layer().shown_message();
+    };
+    const auto answer = [&stack](char letter) {
+        ui::InputEvent e;
+        e.key = ui::Key::character;
+        e.character = letter;
+        stack.handle(e);
+    };
+    const auto date = [&g] { return static_cast<int>(g.session.save->header.stardate_x10); };
+    const auto play_on = [&g] {
+        auto later = std::make_shared<save::SaveFile>(*g.session.save);
+        ++later->header.stardate_x10;
+        g.session.save = later;
+    };
+    const std::string refused = "Not while you choose what to load";
+    const fs::path path = app::quick_save_path(g.options, g.session);
+    const int saved = date();
+    CHECK(press(5) == "Game saved");
+    const std::string file = read_text(path);
+    play_on();
+    // While the question stands the file it names stays.
+    (void)press(9);
+    REQUIRE(stack.top()->name() == "confirm-box");
+    CHECK(press(5) == refused);
+    CHECK(read_text(path) == file);
+    // NO: F5 saves again as ever.
+    answer('n');
+    CHECK(stack.top()->name() == "galaxy-map");
+    CHECK(press(5) == "Game saved");
+    CHECK(read_text(path) != file);
+    write_text(path, file);
+    // YES, and F5 before the next tick has loaded it.
+    (void)press(9);
+    answer('y');
+    CHECK(press(5) == refused);
+    comforts.tick();
+    CHECK(date() == saved);
+    // The load list of the GAME menu shows the quick save as well; its other pages do not.
+    for (const auto page : {ui::GameMenuPage::load, ui::GameMenuPage::main, ui::GameMenuPage::save}) {
+        ui::GameMenuState start;
+        start.page = page;
+        stack.push(std::make_unique<ui::GameMenuScreen>(std::make_shared<ui::GameMenuArt>(), std::move(start),
+                                                        ui::GameMenuActions{}));
+        CHECK((press(5) == refused) == (page == ui::GameMenuPage::load));
+        stack.request(ui::Transition::pop());
+    }
 }
 
 TEST_CASE("app: a quick save has a name in the language of the game", "[app][comforts]") {
