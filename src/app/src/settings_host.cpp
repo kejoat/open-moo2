@@ -110,9 +110,9 @@ void add_program_rows(std::vector<ui::SettingRow>& rows, const SettingsHost& hos
     };
     rows.push_back({"vsync",
                     ui::SettingKind::on_off,
-                    {"Wait for the screen", "Auf den Bildschirm warten"},
-                    {"The picture changes only when the screen has shown the last one, so it does not tear.",
-                     "Das Bild wechselt erst, wenn der Bildschirm das letzte gezeigt hat; so reißt es nicht."},
+                    {"No tearing (VSync)", "Bild ohne Risse (VSync)"},
+                    {"The picture changes in step with the monitor, so it does not tear.",
+                     "Das Bild wechselt im Takt des Monitors, so reißt es nicht."},
                     get(host.vsync),
                     put(host.vsync),
                     {},
@@ -161,8 +161,8 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
 // Everything the program has to say about a row in place of its explanation.
 std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHost& host, const DisplayRows* display) {
     if (row.topic == kProgramTopic) {
-        return ui::Bilingual{"Counts until you quit: the command line says something else for the start.",
-                             "Gilt bis zum Beenden: Für den Start sagt die Befehlszeile etwas anderes."};
+        return ui::Bilingual{"Counts only until you quit: at the start the command line decides.",
+                             "Gilt nur, bis du das Spiel beendest: Beim Start entscheidet die Befehlszeile."};
     }
     if (display != nullptr) {
         if (const auto note = display->note(row)) {
@@ -308,8 +308,8 @@ std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::Sett
                              "Es gibt kein Spiel, das man ansehen könnte: Lade zuerst eines."};
     }
     if (row.topic == kBattleTopic && session.turn) {
-        return ui::Bilingual{"Not while a turn is running: in a battle, its own options change this.",
-                             "Nicht während ein Spielzug läuft: Im Kampf ändern das dessen eigene Optionen."};
+        return ui::Bilingual{"Not while a turn is running. In a battle, change it in the battle's own options.",
+                             "Nicht, während ein Spielzug läuft. Im Kampf änderst du es in den Optionen des Kampfs."};
     }
     return std::nullopt;
 }

@@ -20,7 +20,9 @@ std::string empire_note(const sim::EmpireRoom& room, Language language) {
                                 room.most, room.wanted);
     }
     if (room.full()) {
-        return de ? std::format("Hier haben {} Reiche Platz, bei mehr Sternen oder Größe mehr.", room.most)
+        return de ? std::format(
+                        "Hier haben {} Reiche Platz. Mit mehr Sternen oder in einer größeren Galaxie sind es mehr.",
+                        room.most)
                   : std::format("{} empires have room here. More stars or a larger galaxy hold more.", room.most);
     }
     return {};
