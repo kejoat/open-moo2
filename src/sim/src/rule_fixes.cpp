@@ -95,6 +95,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_diplomatic_events = on("fix.events.diplomatic_events");
     rules.events.fix_pirate_loot = on("fix.events.pirate_loot");
     rules.events.fix_supernova_no_research = on("fix.events.supernova_no_research");
+    rules.events.fix_finished_events = on("fix.events.finished_stays_finished");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

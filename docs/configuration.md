@@ -264,6 +264,7 @@ voice_volume = 100
 #    fix.economy.job_memory: Colony output without remembered job values
 #    fix.economy.scrap_count: No ship too many scrapped for a debt
 #    fix.events.diplomatic_events: Diplomatic events change relations
+#  * fix.events.finished_stays_finished: What is over stays over
 #    fix.events.monster_end_told: News of the hydra's end
 #  * fix.events.pirate_loot: Pirates never bring money
 #    fix.events.supernova_no_research: A star does not save itself

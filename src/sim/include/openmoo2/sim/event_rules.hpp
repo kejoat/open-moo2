@@ -76,6 +76,7 @@ struct EventRules {
     bool fix_diplomatic_events = false;      // fix.events.diplomatic_events: any empire known, and it feels it (#819)
     bool fix_pirate_loot = false;            // fix.events.pirate_loot: the loot of a large treasury (#821)
     bool fix_supernova_no_research = false;  // fix.events.supernova_no_research: a least amount of work (#822)
+    bool fix_finished_events = false;        // fix.events.finished_stays_finished: over is over (#823, #827)
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<EventRules, std::string> from_rule_file(const RuleFile& file);
