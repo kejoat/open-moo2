@@ -494,26 +494,31 @@ Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets, std::
     return art;
 }
 
-// A key or a whole click closes the hand-over, but only what the human who is called can mean by it: not the release of
-// the click that closed the window before, nor what the one before him pressed while the turn was calculated.
+// Enter, Space, Escape or a whole click closes the hand-over, but only what the human who is called can mean by it: not
+// the release of the click that closed the window before, not what the one before him pressed while the turn was
+// calculated or in impatience after it, and no key that is meant for something else (Alt + Tab, the volume, F5).
 Transition HandOverScreen::handle(const InputEvent& e) {
     const bool left = e.button == MouseButton::left;
-    if (e.type == InputEvent::Type::mouse_move || ticks_ < kCallDeafTicks) {
+    const bool key = e.type == InputEvent::Type::key_down;
+    const bool press = e.type == InputEvent::Type::mouse_down;
+    if (deaf_ > 0) {
+        deaf_ = key || press ? kCallDeafTicks : deaf_;
         return Transition::stay();
     }
-    if (e.type == InputEvent::Type::mouse_down && left) {
-        pressed_ = true;
+    if (press) {
+        pressed_ = left;
         return Transition::stay();
     }
     const bool clicked = e.type == InputEvent::Type::mouse_up && left && std::exchange(pressed_, false);
-    if (e.type != InputEvent::Type::key_down && !clicked) {
+    const bool meant = key && !e.ctrl && !e.alt && (e.key == Key::enter || e.key == Key::space || e.key == Key::escape);
+    if (!clicked && !meant) {
         return Transition::stay();
     }
     return follow_ ? follow_() : Transition::pop();
 }
 
 Transition HandOverScreen::tick() {
-    ++ticks_;
+    deaf_ = std::max(deaf_ - 1, 0);
     return Transition::stay();
 }
 
