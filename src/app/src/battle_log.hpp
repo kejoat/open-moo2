@@ -17,6 +17,10 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
 // whether the colony is gone. The same line as for a bombing by anybody else, for the attacker and a bombed human.
 void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game, const std::string& place);
 
+// The turn that has left its lines does not count after all (a saved battle that cannot go on, a missing file): its
+// battles have not happened, so the logs of everybody at this computer lose them.
+void forget_battle_lines(Session& session);
+
 // Where the question's battle is: the colony slot and the star, -1 = none.
 struct BattlePlace {
     int colony = -1;

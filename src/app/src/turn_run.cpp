@@ -611,6 +611,7 @@ void take_back(Session& session, const std::string& err, const BeforeTurn& befor
     }
     session.log = before.log;  // the battles of the turn that did not happen
     if (hotseat_game(session)) {
+        forget_battle_lines(session);  // nor for the others
         // The last human goes on with his turn and can end it again.
         auto same = std::make_shared<save::SaveFile>(*session.save);
         save::set_turn_done(*same, session.viewer, false);
@@ -978,6 +979,7 @@ private:
     // A loaded turn that does not come to the place it was saved at: the game goes on before the turn, and says so.
     ui::Transition before_turn(const std::string& why) {
         OPENMOO2_LOG_WARN("app", "the saved battle cannot go on: {}", why);
+        forget_battle_lines(session_);  // the save has them
         auto map = hotseat_game(session_) ? open_next_player(session_, name_) : build_galaxy_map(session_, name_);
         if (!map) {
             OPENMOO2_LOG_ERROR("app", "{}", map.error());

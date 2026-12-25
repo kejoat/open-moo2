@@ -193,6 +193,35 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
     }
 }
 
+// They carry the date after the turn, which no other line can have before its end.
+void forget_battle_lines(Session& session) {
+    if (!session.save) {
+        return;
+    }
+    const auto later = [today = static_cast<int>(session.save->header.stardate_x10) -
+                                kFirstStardate](const TurnEvent& e) { return e.turn > today; };
+    const auto forget = [&later](MessageLog& log) {
+        if (std::ranges::none_of(log.events(), later)) {
+            return;
+        }
+        MessageLog kept{log.limit()};
+        kept.seen_fleets = log.seen_fleets;
+        for (const TurnEvent& e : log.events()) {
+            if (!later(e)) {
+                kept.add(e);
+            }
+        }
+        OPENMOO2_LOG_DEBUG("app", "message log: {} lines of a turn that does not count go", log.size() - kept.size());
+        log = std::move(kept);
+    };
+    forget(session.log);
+    if (session.seats) {
+        for (SeatView& view : session.seats->views) {
+            forget(view.log);
+        }
+    }
+}
+
 // A bombing a human ordered, as a line like the computer's.
 void log_human_bombing(Session& session, const BattleQuestion& q, const save::SaveFile& game,
                        const std::string& place) {

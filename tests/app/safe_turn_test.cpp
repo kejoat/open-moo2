@@ -260,6 +260,9 @@ TEST_CASE("app: a turn that never comes to the saved question does not count (#5
     load(g);
     const auto before = g.session.save;
     const save::Bytes bytes = bytes_of_game(g.session);
+    const int today = static_cast<int>(before->header.stardate_x10) - 35000;
+    const TurnEvent old_line{.kind = EventKind::fleet, .turn = today, .text = "a battle of the last turn"};
+    g.session.log.add(old_line);
     // This turn asks nothing at all: an answer is left over, or the place of the save is missing.
     for (const std::vector<std::string>& lines :
          {std::vector<std::string>{"options 0", "answer 0 -1 -1"}, {"options 0", "battle", "step 3"}, {"options 0"}}) {
@@ -268,6 +271,7 @@ TEST_CASE("app: a turn that never comes to the saved question does not count (#5
         REQUIRE(record);
         g.session.turn = std::make_shared<app::TurnRecord>(std::move(*record));
         const std::uint64_t revision = g.session.revision;
+        g.session.log.add({.kind = EventKind::fleet, .turn = today + 1, .text = "a battle of the saved turn"});
         ui::ScreenStack stack;
         stack.push(app::turn_screen(g.session, "game"));
         stack.tick();
@@ -277,6 +281,9 @@ TEST_CASE("app: a turn that never comes to the saved question does not count (#5
         CHECK(g.session.revision == revision);
         CHECK_FALSE(g.session.turn);
         CHECK(g.session.data_notice.empty());
+        // The log tells no battle of a turn that has not happened.
+        REQUIRE(g.session.log.size() == 1);
+        CHECK(g.session.log.events().front() == old_line);
     }
     // The turn itself still runs.
     CHECK(app::end_turn(g.session).empty());
