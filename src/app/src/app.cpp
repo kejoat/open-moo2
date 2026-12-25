@@ -2212,11 +2212,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     const auto offer_answered = [&session, &map, again] {
-        if (session.save) {
-            if (auto now = map_game_state(session, *session.save, session.save_name)) {
-                map.set_view(sim::galaxy_view(*now, now->current_player, session_view_options(session)));
-            }
-        }
+        refresh_map(session, map);
         again();
     };
     // fix.leaders.discovery_first: a hero found at a star joins before an offer can fill the last place.
@@ -2304,6 +2300,13 @@ void refresh_map(Session& session, ui::GalaxyMapScreen& map) {
     if (auto now = map_game_state(session, *session.save, session.save_name)) {
         sim::GalaxyView view = sim::galaxy_view(*now, now->current_player, session_view_options(session));
         sim::MapOverlayView overlay_data = sim::map_overlay_view(*now, view);
+        if (session.assets && map.lacks_icons(view)) {
+            if (auto art = ui::load_galaxy_map_art(*session.assets, view)) {
+                map.set_art(std::move(*art));
+            } else {
+                OPENMOO2_LOG_WARN("app", "galaxy map: {}", art.error());
+            }
+        }
         map.set_view(std::move(view));
         map.renew_overlays(std::move(overlay_data));
     }
