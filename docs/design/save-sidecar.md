@@ -37,7 +37,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   (`load_save_patiently`), then he reads that another program may have the file open (#1111). The same goes for the save itself and for a waiting `.old`.
 - **Matching the save:** `save-sha256` is the hash of the save as written. If the save was changed afterwards (the
   original saved over it, or the player copied an older sidecar) the hashes differ: that is reported as *stale* and the
-  sidecar is not trusted; the game loads the save as Classic with a warning in the log. When it held chosen rules, or cannot be read at all, the Remake says that they are missing, over the window that asks for the rules again (#992); Classic has only the line in the log, and its menu shows the fixes as off. Never a crash.
+  sidecar is not trusted; the game loads the save as Classic with a warning in the log. When it held chosen rules, or cannot be read at all, the program says so once at loading: the Remake over the window that asks for the rules again (#992), Classic over the map, in one sentence for each of the two reasons (the owner's decision, #1181). It says nothing when no rule was chosen, as far as the file still tells, and nothing for a save without a sidecar. Never a crash.
 - **Old and new files (ADR 0007):** the format version is the number on the first line. Older versions are migrated on
   read (none yet). A **newer** version is read as far as known: unknown keys are kept (and written back unchanged),
   the result is flagged `from_newer` so the caller warns; a newer file never fails because of keys it does not know. The program writes
