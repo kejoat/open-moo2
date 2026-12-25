@@ -362,6 +362,28 @@ TEST_CASE("remake save: damaged and foreign files are refused with a reason", "[
         REQUIRE(again.has_value());
         CHECK(again->unknown_sections == r->unknown_sections);
     }
+    SECTION("more sections than a game has are refused, not read one by one (#1061)") {
+        const auto with = [&good](std::size_t more) {
+            Bytes b(good.begin(), good.end() - 40);
+            for (std::size_t k = 0; k < more; ++k) {
+                constexpr std::string_view kEmpty{"xtra\0\0\0\0", 8};
+                b.insert(b.end(), kEmpty.begin(), kEmpty.end());
+            }
+            b.insert(b.end(), good.end() - 40, good.end());
+            fix_sums(b);
+            return b;
+        };
+        CHECK(error_of(with(1000)) == RemakeErrorCode::too_large);
+        const auto some = parse_remake_save(with(500), "x");
+        REQUIRE(some.has_value());
+        CHECK(some->unknown_sections.size() == 500);
+        CHECK(serialize_remake_save(*some, "x").has_value());
+        RemakeSave many = *some;
+        many.unknown_sections.resize(901, many.unknown_sections.front());
+        const auto refused = serialize_remake_save(many, "x");
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().code == RemakeErrorCode::too_large);
+    }
     SECTION("a newer record layout and a wrong record size") {
         Bytes b = good;
         const std::size_t at = find_section(b, "TABL") + 8 + 1 + 6;  // the layout of the first table (colony)

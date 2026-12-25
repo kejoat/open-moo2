@@ -31,6 +31,8 @@ namespace openmoo2::save {
 
 using Bytes = std::vector<std::uint8_t>;
 
+// An original save has 208,000 bytes; a file of another program may have some more, but not this many (#1061).
+inline constexpr std::uint64_t kMaxOriginalFile = 1024 * 1024;
 inline constexpr std::size_t kColonySlots = 250;
 inline constexpr std::size_t kPlanetSlots = 360;
 inline constexpr std::size_t kStarSlots = 72;

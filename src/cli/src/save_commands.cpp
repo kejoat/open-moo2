@@ -6,8 +6,6 @@
 #include <array>
 #include <filesystem>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
@@ -84,16 +82,14 @@ struct AnySave {
 
 // The bytes of a file.
 Expected<save::Bytes, CommandResult> read_bytes(std::string_view path) {
-    std::error_code ec;
-    if (!fs::is_regular_file(fs::path(std::string{path}), ec)) {
-        return Unexpected{failure("file-not-found", std::format("{}: no such file", path))};
+    auto bytes = save::read_save_bytes(fs::path(std::string{path}));
+    if (!bytes) {
+        std::error_code ec;
+        const bool there = fs::is_regular_file(fs::path(std::string{path}), ec);
+        return Unexpected{there ? failure("io", bytes.error().message)
+                                : failure("file-not-found", std::format("{}: no such file", path))};
     }
-    std::ifstream in(fs::path(std::string{path}), std::ios::binary);
-    save::Bytes bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (in.bad()) {
-        return Unexpected{failure("io", std::format("{}: cannot read the file", path))};
-    }
-    return bytes;
+    return std::move(*bytes);
 }
 
 // An original or Remake save.
@@ -460,15 +456,11 @@ CommandResult run_sidecar(const CommandContext& ctx) {
         return usage_error(err + " (usage: openmoo2-tool save sidecar FILE)");
     }
     const fs::path save_path{std::string{args.file}};
-    std::error_code ec;
-    if (!fs::is_regular_file(save_path, ec)) {
-        return failure("file-not-found", std::format("{}: no such file", args.file));
+    const auto content = read_bytes(args.file);
+    if (!content) {
+        return content.error();
     }
-    std::ifstream in(save_path, std::ios::binary);
-    const save::Bytes bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (in.bad()) {
-        return failure("io", std::format("{}: cannot read the file", args.file));
-    }
+    const save::Bytes& bytes = *content;
     const fs::path sc_path = save::sidecar_path(save_path);
     const auto sidecar = save::read_sidecar_file(sc_path);
     if (!sidecar) {

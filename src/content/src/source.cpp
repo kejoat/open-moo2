@@ -6,13 +6,12 @@
 #include <algorithm>
 #include <cstdlib>
 #include <format>
-#include <fstream>
-#include <sstream>
 #include <utility>
 
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -176,15 +175,14 @@ void add_candidate(std::vector<Candidate>& out, Candidate c) {
 
 // A launcher's file as text; empty when it cannot be opened (most of them do not exist).
 std::string read_text_file(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        OPENMOO2_LOG_TRACE("content", "not there: {}", log::path_str(path));
+    constexpr std::uint64_t kMostBytes = 16ULL * 1024 * 1024;
+    auto text = read_file_text(path, kMostBytes);
+    if (!text) {
+        OPENMOO2_LOG_TRACE("content", "not read: {}: {}", log::path_str(path), text.error().text());
         return {};
     }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    OPENMOO2_LOG_DEBUG("content", "read {} ({} bytes)", log::path_str(path), ss.view().size());
-    return ss.str();
+    OPENMOO2_LOG_DEBUG("content", "read {} ({} bytes)", log::path_str(path), text->size());
+    return std::move(*text);
 }
 
 #if defined(_WIN32)

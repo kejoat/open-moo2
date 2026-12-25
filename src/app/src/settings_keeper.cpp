@@ -2,13 +2,12 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/settings_keeper.hpp"
 
-#include <fstream>
-#include <iterator>
 #include <utility>
 
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -58,8 +57,8 @@ std::string SettingsKeeper::file_text() const {
     if (p_.file.empty()) {
         return {};
     }
-    std::ifstream in(p_.file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), {}};
+    auto text = read_file_text(p_.file, kMostSettingsBytes);
+    return text ? std::move(*text) : std::string{};
 }
 
 SettingsKeeper::Undo SettingsKeeper::remember() {

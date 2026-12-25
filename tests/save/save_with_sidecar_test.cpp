@@ -448,6 +448,16 @@ TEST_CASE("save+sidecar: a save or a waiting sidecar that another program holds 
     }
 }
 
+TEST_CASE("save+sidecar: a file that is no save does not keep its place for ever (#1061)", "[save][sidecar]") {
+    const Games games("openmoo2-sidecar-no-save");
+    const fs::path file = games.lay_out(kStates[2], "large");
+    fs::resize_file(file, kMaxSidecarFile + 1);  // `.old` waits beside it
+    CHECK(settle_sidecar(file).in_place);
+    REQUIRE(write_save_with_sidecar(file, games.game, games.settings).empty());
+    CHECK(names_in(file.parent_path()) == std::vector<std::string>{"A.GAM", "A.GAM.openmoo2"});
+    games.check_whole(file, false);
+}
+
 TEST_CASE("save+sidecar: a save that cannot be moved stays whole, and so does the one in its way (#992)",
           "[save][sidecar]") {
     const Games games("openmoo2-sidecar-move");
@@ -504,6 +514,36 @@ TEST_CASE("save+sidecar: errors name the file; a save the original cannot load w
     CHECK(err.find("0xE0") != std::string::npos);
     CHECK_FALSE(fs::exists(dir / "SAVE2.GAM"));
     CHECK_FALSE(fs::exists(dir / "SAVE2.GAM.openmoo2"));
+}
+
+TEST_CASE("save+sidecar: kind and size of both files are looked at first, and they are read once (#1061)",
+          "[save][sidecar]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-size");
+    fs::create_directories(dir);
+    REQUIRE(write_save_with_sidecar(dir / "SAVE1.GAM", original_save(), modern_settings()).empty());
+    std::optional<SaveContent> read;
+    REQUIRE(load_save_with_sidecar(dir / "SAVE1.GAM", &read).has_value());
+    REQUIRE(read.has_value());
+    CHECK(read->save == read_save_bytes(dir / "SAVE1.GAM").value());
+    REQUIRE(read->sidecar.has_value());
+    CHECK(read->sidecar->starts_with("openmoo2-sidecar"));
+
+    // No save of either format: a large file and a folder.
+    write_text(dir / "LARGE.GAM", std::string(static_cast<std::size_t>(kMaxOriginalFile) + 1, 'x'));
+    const auto large = load_save_with_sidecar(dir / "LARGE.GAM");
+    REQUIRE_FALSE(large.has_value());
+    CHECK(large.error().message.find("at most 1048576") != std::string::npos);
+    fs::create_directories(dir / "FOLDER.GAM");
+    CHECK_FALSE(load_save_with_sidecar(dir / "FOLDER.GAM").has_value());
+
+    // A folder in the place of the sidecar: the save counts, with a warning.
+    fs::remove(dir / "SAVE1.GAM.openmoo2");
+    fs::create_directories(dir / "SAVE1.GAM.openmoo2");
+    read.reset();
+    const auto alone = load_save_with_sidecar(dir / "SAVE1.GAM", &read);
+    REQUIRE(alone.has_value());
+    CHECK(alone->warnings.size() == 1);
+    CHECK_FALSE(read.has_value());
 }
 
 TEST_CASE("tool save sidecar: none, ok, stale, broken", "[cli][save][sidecar]") {

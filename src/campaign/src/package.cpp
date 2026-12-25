@@ -5,12 +5,12 @@
 
 #include <algorithm>
 #include <format>
-#include <fstream>
 #include <optional>
 #include <system_error>
 
 #include "checks.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
 
@@ -33,21 +33,11 @@ std::optional<std::string_view> text_language(std::string_view name) {
 
 // A whole file, at most kMaxTextFile bytes; `name` is what the message calls it.
 Expected<std::string, std::string> read_file(const std::filesystem::path& path, std::string_view name) {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    const std::streamoff size = in ? static_cast<std::streamoff>(in.tellg()) : std::streamoff{-1};
-    if (size < 0) {
-        return Unexpected{std::format("{}: the file cannot be opened", name)};
+    auto text = openmoo2::read_file_text(path, kMaxTextFile);
+    if (!text) {
+        return Unexpected{std::format("{}: {}", name, text.error().text())};
     }
-    if (static_cast<std::uint64_t>(size) > kMaxTextFile) {
-        return Unexpected{std::format("{}: the file has {} bytes, at most {} are allowed", name, size, kMaxTextFile)};
-    }
-    std::string text(static_cast<std::size_t>(size), '\0');
-    in.seekg(0);
-    in.read(text.data(), size);
-    if (!in && size != 0) {
-        return Unexpected{std::format("{}: the file cannot be read", name)};
-    }
-    return text;
+    return std::move(*text);
 }
 
 // Numbers of 32 bits, low byte first, and texts with their length in front.

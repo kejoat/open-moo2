@@ -4,6 +4,7 @@
 // Save and sidecar together (#124, docs/design/save-sidecar.md): writing a save also writes its sidecar, loading reads
 // it and decides whether it can be trusted. Nothing here ever fails a load because of the sidecar. A Remake save
 // (remake_save.hpp, #157) loads through the same entry: the format is recognised by its content, not its name.
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -40,17 +41,23 @@ struct LoadedSave {
     [[nodiscard]] SidecarMode mode() const noexcept { return sidecar ? sidecar->mode : SidecarMode::classic; }
 };
 
-// Reads the save (errors as read_save_file) and the sidecar next to it. A sidecar that is missing gives Classic
-// silently; a stale, broken or newer one gives a warning (Classic for the first two), never an error. A Remake save is
-// read and converted instead (error code remake_save with the Remake reader's message when it is damaged, from a newer
-// major version or larger than the simulation holds; a newer minor version is a warning).
-[[nodiscard]] Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path);
-
 // What a writer put on disk: the bytes of the save and, when it has one, the text of its sidecar.
 struct SaveContent {
     Bytes save{};
     std::optional<std::string> sidecar{};
 };
+
+// The bytes of a save of either format. Its first bytes say which it is, and with that how large it may be, before the
+// whole is read (#1061).
+[[nodiscard]] Expected<Bytes, SaveError> read_save_bytes(const std::filesystem::path& path);
+
+// Reads the save (errors as read_save_file) and the sidecar next to it. A sidecar that is missing gives Classic
+// silently; a stale, broken or newer one gives a warning (Classic for the first two), never an error. A Remake save is
+// read and converted instead (error code remake_save with the Remake reader's message when it is damaged, from a newer
+// major version or larger than the simulation holds; a newer minor version is a warning). `read` (when given) gets
+// both files as they were read, nothing when the sidecar could not be.
+[[nodiscard]] Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path,
+                                                                     std::optional<SaveContent>* read = nullptr);
 
 // Writes `path` as write_original_save_file does and `<path>.openmoo2` from `settings` (its save_sha256 is set from
 // the bytes written, from_newer is ignored; format_version counts only when `unknown` holds keys of a newer version,

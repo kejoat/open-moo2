@@ -5,14 +5,13 @@
 #include <array>
 #include <charconv>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <utility>
 
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/platform/display_control.hpp"
 #include "openmoo2/platform/window.hpp"
 
@@ -118,9 +117,8 @@ DisplayStart start_display(const Options& o) {
         return start;
     }
     start.file = dir / kDisplayFileName;
-    if (std::ifstream in(start.file, std::ios::binary); in) {
-        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        start.memory = parse_display_memory(text);
+    if (const auto text = read_file_text(start.file, kSmallFile)) {
+        start.memory = parse_display_memory(*text);
         if (!start.memory) {
             OPENMOO2_LOG_WARN("config", "'{}' is damaged; the window starts as the first time",
                               log::path_str(start.file));
