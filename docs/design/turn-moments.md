@@ -34,6 +34,7 @@ on the map, its lists and boxes and in a battle only. "Before" = the save holds 
 | windows that ask: landing, research, race picks, leader, settling, request of an empire, idle or conquered colony | `landing`, `research-advisor`, `picks-again`, `leader-offer`, `confirm-box`, `planet-choice`, `audience`, `colony` | with the order it gives | yes | the game; the question comes again | refuses, or nothing where an answer is needed |
 | between two windows | `galaxy-map` with a start prompt, one tick | - | - | the game before the last window | - |
 | a window waits for a missing file | `galaxy-map`, `windows_held` | TURN shows it again | yes | the game, the window comes again | game menu |
+| the end of the game waits for a missing file (#1146) | `galaxy-map`, `game_end` | TURN shows it; no further turn is ended | yes | the game after its last turn; loaded again, TURN ends one more turn and with it the game | game menu |
 | turns that follow by themselves | `run-turns`, `turn-note` | any key stops them | stops them | the game | stops |
 | end of the game | `video`, `score`, `hall-of-fame` | - | says that there is no game | **nothing is written** (#1130) | goes on |
 

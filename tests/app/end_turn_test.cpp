@@ -229,11 +229,13 @@ TEST_CASE("app: a game-ending turn leaves the outcome and the score numbers for 
     CHECK(end.score_empires.front() == end.score_empire);
     CHECK(g.session.end_scores.size() == end.score_empires.size());
     CHECK(g.session.end_scores.front().empire == end.score_empire);
-    // The synthetic data folder lacks the end screens' pictures: an error naming the file, and the outcome is consumed.
+    // The synthetic data folder lacks the end screens' pictures: an error naming the file, and the outcome stays for
+    // the next try.
     auto flow = app::open_end_of_game(g.session, {});
     REQUIRE_FALSE(flow.has_value());
-    CHECK_FALSE(flow.error().empty());  // the synthetic data folder has no SCORE.LBX
-    CHECK_FALSE(g.session.game_end.has_value());
+    CHECK(flow.error().find("SCORE.LBX") != std::string::npos);
+    CHECK(g.session.game_end.has_value());
+    CHECK_FALSE(g.session.end_scores.empty());
 }
 
 // The original gives the points to whoever has captured the planet of that star (its mark in the player's record). The

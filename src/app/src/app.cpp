@@ -1501,6 +1501,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             OPENMOO2_LOG_DEBUG("app", "TURN is not taken: a window of the last turn is about to open");
             return ui::Transition::stay();
         }
+        if (session.game_end) {
+            // The end of the game could not be shown (#1146): no further turn, it comes as soon as it can.
+            session.data_notice.clear();
+            look_for_missing_file(session);
+            auto flow = open_end_of_game(session, session.main_menu);
+            if (!flow) {
+                OPENMOO2_LOG_ERROR("app", "{}", flow.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::replace(std::move(*flow));
+        }
         if (session.windows_held) {
             // A window after the last turn could not be shown for want of a file (#541): it comes first.
             session.windows_held = false;
@@ -4491,18 +4502,20 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
         session.game_end.reset();
         return Unexpected<std::string>{"end of the game: no data folder is open"};
     }
-    const GameEnd end = *session.game_end;
-    const std::vector<sim::ScoreView> scores = std::move(session.end_scores);
-    session.game_end.reset();
-    session.end_scores.clear();
     auto score_art = ui::load_score_art(*session.assets);
     if (!score_art) {
+        hold_end(session, score_art.error());
         return Unexpected<std::string>{score_art.error()};
     }
     auto hall_art = ui::load_hall_art(*session.assets);
     if (!hall_art) {
+        hold_end(session, hall_art.error());
         return Unexpected<std::string>{hall_art.error()};
     }
+    const GameEnd end = *session.game_end;
+    const std::vector<sim::ScoreView> scores = std::move(session.end_scores);
+    session.game_end.reset();
+    session.end_scores.clear();
     std::vector<ui::ScreenChain::Stage> stages;
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
     const ui::EndPageKeys keys = classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key;
