@@ -54,13 +54,19 @@ struct BattleFight {
     std::array<bool, 2> refuge{};
 };
 
+// A default that gives an object back is a named function, not a lambda: in a debug build of MSVC the lambda of such a
+// default gave nothing back (seen 2026-12-25 with base_name; taken for a mix-up with a lambda of another file).
+[[nodiscard]] inline std::array<int, 4> no_bombs(int /*ship*/) {
+    return {};
+}
+
 // Functions of other areas the battle search calls (the defaults do nothing or return "none").
 struct BattleEnv {
     // the computer player's estimates (the AI port): strength of a ship against a side (low 16 bits), bomb
     // strengths against planetary shields 0..3, a colony's orbital base and ground defence against a side, the worth
     // of an enemy colony
     std::function<int(int ship, int foe)> strength = [](int, int) { return 0; };
-    std::function<std::array<int, 4>(int ship)> bomb_strengths = [](int) { return std::array<int, 4>{}; };
+    std::function<std::array<int, 4>(int ship)> bomb_strengths = no_bombs;
     std::function<int(int colony, int player)> orbital_base = [](int, int) { return 0; };
     std::function<int(int colony, int player)> ground_defence = [](int, int) { return 0; };
     std::function<int(int colony, int player)> colony_value = [](int, int) { return 0; };

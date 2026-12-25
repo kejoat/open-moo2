@@ -26,6 +26,12 @@
 
 namespace openmoo2::sim {
 
+// A default that gives an object back is a named function, not a lambda: in a debug build of MSVC the lambda of such a
+// default gave nothing back (seen 2026-12-25 with base_name; taken for a mix-up with a lambda of another file).
+[[nodiscard]] inline std::string no_text(int /*number*/) {
+    return {};
+}
+
 // Routines of other areas the set-up and the end call (the turn wires them; the defaults do nothing).
 struct TacticalCampaignEnv {
     std::function<bool(int x, int y)> in_nebula = [](int, int) { return false; };
@@ -45,8 +51,8 @@ struct TacticalCampaignEnv {
     std::function<void(int side, int x, int other)> monster = [](int, int, int) {};
     std::function<void(int hull, bool defence)> antaran = [](int, bool) {};
     // texts of the screen: the planet slot's name and an orbital base's name (kind 6..8); empty by default
-    std::function<std::string(int planet)> planet_name = [](int) { return std::string{}; };
-    std::function<std::string(int kind)> base_name = [](int) { return std::string{}; };
+    std::function<std::string(int planet)> planet_name = no_text;
+    std::function<std::string(int kind)> base_name = no_text;
 };
 
 // Sets the two text hooks from lists of the player's own texts: `planets` by planet slot, `bases` by kind - 6. A slot

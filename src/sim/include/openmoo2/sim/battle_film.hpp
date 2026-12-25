@@ -33,11 +33,17 @@ struct BattleFilm {
 // The officer who commands the prize ship: his leader record.
 inline constexpr int kGuardianOfficer = 65;
 
+// A default that gives an object back is a named function, not a lambda: in a debug build of MSVC the lambda of such a
+// default gave nothing back (seen 2026-12-25 with base_name; taken for a mix-up with a lambda of another file).
+[[nodiscard]] inline std::vector<int> no_gifts(int /*leader*/, int /*empire*/) {
+    return {};
+}
+
 // The routines of other areas the reward calls.
 struct GuardianRewardCalls {
     std::function<int(int empire)> officers = [](int) { return 0; };  // ship officers employed (0x9776C)
     // Gives what the leader brings; the technologies among it, which the window names with `name_gifts` (#828).
-    std::function<std::vector<int>(int leader, int empire)> gifts = [](int, int) { return std::vector<int>{}; };
+    std::function<std::vector<int>(int leader, int empire)> gifts = no_gifts;
     bool name_gifts = false;
     std::function<bool(int empire, int app)> may_get_tech = [](int, int) { return false; };  // 0xE412B
     std::function<void(int empire, int app)> gain_tech = [](int, int) {};                    // 0xE4204

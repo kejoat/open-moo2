@@ -224,6 +224,12 @@ struct RaidReport {
     friend bool operator==(const RaidReport&, const RaidReport&) = default;
 };
 
+// A default that gives an object back is a named function, not a lambda: in a debug build of MSVC the lambda of such a
+// default gave nothing back (seen 2026-12-25 with base_name; taken for a mix-up with a lambda of another file).
+[[nodiscard]] inline std::pair<int, int> no_offset(int /*picture*/) {
+    return {0, 0};
+}
+
 // Routines outside the combat rules.
 struct CombatHooks {
     std::function<int(int)> officer_level = [](int) { return 0; };  // leader level, at most 5
@@ -251,7 +257,7 @@ struct CombatHooks {
     std::function<void(const BoardingReport&)> boarding_report = [](const BoardingReport&) {};  // the box after it
     std::function<void(int, int)> raid_begins = [](int, int) {};                                // (ship, target)
     std::function<void(const RaidReport&)> raid_report = [](const RaidReport&) {};              // the box after a raid
-    std::function<std::pair<int, int>(int)> center_offsets = [](int) { return std::pair<int, int>{0, 0}; };
+    std::function<std::pair<int, int>(int)> center_offsets = no_offset;
     // the view snaps to a ship not fully on screen, with the effects on or (true) always (view = game state, Q9)
     std::function<void(int, bool)> show_ship = [](int, bool) {};
     // A web has done its lasting damage to a ship: what the four facings took together.
