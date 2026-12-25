@@ -150,9 +150,12 @@ message in +0x7C9, then the popup that names the attacker, then the battle. Not 
 - **Which attack:** the one at the star of the planned planet, when the target the computer chose belongs to the empire in +0x7CA (0xE7DCA).
   **Quirk:** nothing ever writes this number. It is 0 from the start of a game and -1 after the first plan (*static*, and 0 or -1 in all recorded
   games). So the scene comes **at most once per computer empire and game, and only for empire 0**, the player of a game for one.
+- **When it can happen** (#1105, 2026-12-25): a planet for a plan is only looked for from difficulty 2 on (0xDBB9F). In whole games of the original (*verified (oracle)*, the person gives no orders) none of 19 at levels 0 and 1 had a plan, 15 at levels 2 to 4 had 17, and 16 of them were used.
+- **Attack without a war:** the war is declared in step 14 when the fleet arrives in the next movement; the table it looks at was made in step 5. When plan, order and arrival fall into one turn (the fleet stands a turn away or nearer) the scene comes and the battle is fought, but **nobody declares war** and the treaty stays as it was. *Verified (oracle)*
+  2026-12-25: 11 attacks in whole games, 10 with the war in the same turn, one of this kind (plan and attack in turn 35).
 - **Reasons** a plan can have (*static*): 0x43, 0x47..0x4F, 0x6D, 0x70, 0x72, 0x73, 0x75, 0x77, 0x79, 0xB0, 0xB1, 0xB2.
 - **No consequence:** none of these messages is one that does something. The war was declared in step 14 of the same turn, when the fleet was one
-  turn away. The empire table is the same, byte for byte, while the scene is open and after it, and the war stands in it already.
+  turn away (the exception above). The empire table is the same, byte for byte, while the scene is open and after it, and the war stands in it already.
 - **Draws:** as for every statement, `rnd(3)` and twice `rnd(w)`, before the battle's own. Seen with w = 1 (0x73) and w = 3 (0x70); everything drawn in
   the turn up to there equals the oracle's recording of the same save.
 
