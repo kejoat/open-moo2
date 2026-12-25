@@ -119,7 +119,9 @@ std::vector<int> battle_ships_to_move(const sim::TacticalState& state, int viewe
     for (int k = 1; k <= length; ++k) {  // from the one after the current ship round to it
         const int at = (std::max(state.turn_ptr, 0) + k) % length;
         const int ship = state.turn_list[static_cast<std::size_t>(at)];
-        const bool gone = !known(state, ship) || S.u8(ship, sf::removed) != 0 || S.u8(ship, sf::departed) != 0;
+        constexpr int kFree = 0xFF;  // held in stasis it gets no turn (Combat::functional)
+        const bool gone = !known(state, ship) || S.u8(ship, sf::removed) != 0 || S.u8(ship, sf::departed) != 0 ||
+                          S.u8(ship, sf::stasis_by) != kFree;
         if (gone || ship == state.current || S.u8(ship, sf::owner) != viewer ||
             (ship == 0 && sim::planet_garrison(state).defences.empty())) {
             continue;
@@ -142,7 +144,13 @@ std::vector<BattleRow> battle_system_rows(const sim::TacticalState& state, const
     const bool planet = ship == 0;
     const bool monster = !planet && sim::layout_of(state.combat.players).from_monsters(S.u8(ship, sf::original_owner));
     const int full_shield = S.i16(ship, sf::shield_max);
-    if (full_shield <= 0) {
+    if (planet) {
+        // No points and no sides: what every hit loses. The first word counts for the defences (with the owner's ship
+        // shield), the second one for the colony behind them (TacticalBattle::planet_damage).
+        const bool defended = !sim::planet_garrison(state).defences.empty();
+        const int less = std::max<int>(S.i16(0, sf::shield_facing + (defended ? 0 : 2)), 0);
+        out.push_back(row_of(kShields, language, less > 0 ? std::to_string(less) : std::string{kNobody.in(language)}));
+    } else if (full_shield <= 0) {
         out.push_back(row_of(kShields, language, std::string{kNobody.in(language)}));
     } else if (battle != nullptr) {
         out.push_back(points(kShields, language, battle->shield_towards(ship, state.current), full_shield));

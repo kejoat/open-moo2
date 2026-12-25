@@ -1241,7 +1241,7 @@ void TacticalScreen::scroll_at_edge() {
     const sim::TacticalState& s = run_->state;
     int dx = 0;
     int dy = 0;
-    if (mouse_) {
+    if (mouse_ && !pointer_away_) {
         dx = mouse_->x < kEdge ? -1 : (mouse_->x >= canvas_width() - kEdge + 1 ? 1 : 0);
         dy = mouse_->y < kEdge ? -1 : (mouse_->y >= canvas_height() - kEdge + 1 ? 1 : 0);
     }
@@ -1865,6 +1865,9 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;
     using Kind = sim::TacticalOrder::Kind;
     const bool locked = run_ && run_->in_turn && !ended_;  // a battle of the turn must be fought to its end
+    if (event.type != Type::key_down) {
+        pointer_away_ = false;
+    }
     if (animating() && frame_shown_ && player_->front().modal &&
         (event.type == Type::key_down || (event.type == Type::mouse_down && event.button == MouseButton::left))) {
         close_box_sound();
