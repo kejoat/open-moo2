@@ -517,9 +517,12 @@ TEST_CASE("hotseat: the Remake keeps the word to a fallen human in a save (#599,
           "[app][hotseat][data]") {
     const Given given;
     const std::string word = "Your empire has fallen.";
+    // The window is closed there: the others play on, so the game is not over and is saved (#1130).
     const auto reopened = [&given](Table& t) {
-        REQUIRE(app::write_auto_save(t.session).empty());
-        return given.open(t.session.save_dir / "SAVE10.omsave");
+        const fs::path slot = t.session.save_dir / "SAVE10.omsave";
+        fs::remove(slot);
+        REQUIRE(app::close_program(t.options, t.session, true) == nullptr);
+        return given.open(slot);
     };
     const auto leader = [](const Table& t, std::size_t who) { return t.session.save->players[who].leader; };
     for (const bool two_fall : {false, true}) {
@@ -543,6 +546,18 @@ TEST_CASE("hotseat: the Remake keeps the word to a fallen human in a save (#599,
         CHECK(t->shown() == (two_fall ? "hand-over" : "next-player"));
         CHECK(t->session.seats->fallen.empty());
     }
+}
+
+TEST_CASE("hotseat: the Remake saves no game that has lost its last human (#1130, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    const auto t = given.open(fallen_game(given, 2, {0, 1}));
+    end_turns(*t, {0, 1});
+    REQUIRE(t->shown() == "score");
+    const fs::path slot = t->session.save_dir / "SAVE10.omsave";
+    fs::remove(slot);
+    CHECK(app::close_program(t->options, t->session, true) == nullptr);
+    CHECK_FALSE(fs::exists(slot));
 }
 
 TEST_CASE("hotseat: the Remake lets nobody sit down without a file and tells which (#602, needs MOO2_LBX_DIR)",

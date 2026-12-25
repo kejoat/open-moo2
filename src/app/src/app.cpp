@@ -4498,6 +4498,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
         });
     }
     save_hall(session, hall);
+    session.in_game = false;  // slot 10 keeps the game from before its end, as in the original (#1130)
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScreenChain>(std::move(stages), std::move(finish))};
 }
 
