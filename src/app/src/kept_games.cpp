@@ -564,14 +564,16 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
     const fs::path dir = file.parent_path();
     const std::vector<SavedState> all = kept_games(dir);
     std::vector<const SavedState*> states;
-    bool there = false;  // this very state is kept: a saving did not end, or did not work
+    const SavedState* there = nullptr;  // this very state is kept: a saving did not end, or it stands in two slots
     for (const SavedState& k : all) {
         if (k.known && k.game == coming.game && same_format(k.file, file)) {
             states.push_back(&k);
-            there = there || (k.progress == coming.progress && k.stamp >= coming.stamp && holds(k.file, content));
+            if (there == nullptr && k.progress == coming.progress && holds(k.file, content)) {
+                there = &k;
+            }
         }
     }
-    if (!there) {
+    if (there == nullptr) {
         states.push_back(&coming);
     }
     const std::vector<const SavedState*> stay = ways_that_stay(states, running);
@@ -587,7 +589,10 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
         superseded_.insert(superseded_.end(), goes.begin(), goes.end());
         return true;
     };
-    if (there) {
+    if (there != nullptr) {
+        if (std::error_code ec; stays(there) && coming.played > there->played) {
+            fs::last_write_time(there->file, coming.played, ec);  // the list shows when it was played
+        }
         return kept();
     }
     if (!stays(&coming)) {

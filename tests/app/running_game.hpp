@@ -22,7 +22,8 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
-namespace openmoo2::test {
+// A namespace of its own: battle_play.hpp has a Game, too, and two of one name are one for the linker.
+namespace openmoo2::test::saves {
 namespace fs = std::filesystem;
 
 // A program with its own temporary data and save folders.
@@ -89,4 +90,4 @@ inline void become_another_game(app::Session& session) {
     session.save = other;
 }
 
-}  // namespace openmoo2::test
+}  // namespace openmoo2::test::saves

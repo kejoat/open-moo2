@@ -42,7 +42,7 @@
 #include "running_game.hpp"
 
 using namespace openmoo2;
-using namespace openmoo2::test;
+using namespace openmoo2::test::saves;
 namespace fs = std::filesystem;
 
 namespace {
@@ -712,8 +712,9 @@ TEST_CASE("saves: when the game cannot be saved the player reads whole sentences
         const bool classic = mode == save::SidecarMode::classic;
         Game g = running_game(classic ? "openmoo2-not-saved-c" : "openmoo2-not-saved", mode);
         const std::string suffix = classic ? ".GAM" : ".omsave";
-        fs::create_directories(g.root / ("SAVE10" + suffix) / "in-the-way");
-        fs::create_directories(g.root / ("SAVE3" + suffix) / "in-the-way");
+        for (const char* name : {"SAVE10", "SAVE3", "CLOSED"}) {
+            fs::create_directories(g.root / (name + suffix) / "in-the-way");
+        }
         const std::string reason = app::write_auto_save(g.session);
         REQUIRE_FALSE(reason.empty());
         REQUIRE_FALSE(app::save_to_slot(g.session, 3, "x").empty());
@@ -748,6 +749,7 @@ TEST_CASE("saves: the box after a turn whose automatic save failed has plain wor
         Game g = running_game("openmoo2-not-saved-turn", save::SidecarMode::modern, 35004);
         g.session.language = language;
         fs::create_directories(g.root / "SAVE10.omsave" / "in-the-way");
+        fs::create_directories(g.root / "CLOSED.omsave" / "in-the-way");
         REQUIRE(app::end_turn(g.session).empty());
         const std::string words = render::utf8_to_font_text(app::auto_not_saved_text(g.session));
         CHECK(std::ranges::count(g.session.pending_reports, words) == 1);
@@ -1262,16 +1264,20 @@ TEST_CASE("saves: a damaged file is written over and kept, a save of the origina
         const std::vector<std::string> errors = {app::save_to_slot(g.session, 1, "mine"),
                                                  app::write_auto_save(g.session),
                                                  app::write_quick_save(g.session, g.root / ("QUICKSAVE" + suffix))};
-        for (const std::string& error : errors) {
-            CHECK(error.empty() == classic);  // the original's own format: written over with a backup, as before
-        }
+        // The original's own format: Classic writes over it and keeps it. In the Remake the automatic save goes to the
+        // second place, the two others are refused.
+        CHECK(errors[0].empty() == classic);
+        CHECK(errors[1].empty());
+        CHECK(errors[2].empty() == classic);
+        CHECK(fs::exists(g.root / "CLOSED.omsave") == !classic);
         if (!classic) {
             for (const char* name : {"SAVE1", "SAVE10", "QUICKSAVE"}) {
                 CHECK(bytes_of(g.root / (name + suffix)) == old);
             }
         } else {
-            CHECK(bytes_of(g.root / "KEPT1.GAM") == old);
-            CHECK_FALSE(fs::exists(g.root / "KEPT2.GAM"));  // three times the same state of one game
+            const auto kept = app::kept_files(g.root);
+            REQUIRE(kept.size() == 1);  // three times the same state of one game
+            CHECK(bytes_of(kept.front()) == old);
         }
     }
 }
