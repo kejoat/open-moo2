@@ -31,3 +31,22 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q100-1.webp | The bottom row, three times as large: 1280 wide: today, with FILL; 800 wide: today, with FILL, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-2.webp | The new line in the windows, three times as large: Weapons: today, B, C; special systems: today, B, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-3.webp | The new line in the windows, three times as large: The same in German, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-4.webp | Ship design, 1280x720: D: today, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-5.webp | Ship design, 1280x720: A: the button and its box, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-6.webp | Ship design, 1280x720: A: after the click, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-7.webp | Ship design, 1280x720: C: the button and its box, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-8.webp | Ship design, 1280x720: C: after the click, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-9.webp | Small window, 640x480: D: weapon window today, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-10.webp | Small window, 640x480: B: "Choose for me", for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-11.webp | Small window, 640x480: B: after the click, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-12.webp | Small window, 640x480: B: special systems, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-13.webp | Small window, 640x480: C: "Fill the rest of this ship", for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-14.webp | Small window, 640x480: C: the ship before, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-15.webp | Small window, 640x480: C: the ship after, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-16.webp | C: the place for all free designs, 640x480: Today, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-17.webp | C: the place for all free designs, 640x480: C: a quiet line below the designs, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-18.webp | From which width the button has room: 800 wide: the narrowest, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q100-19.webp | From which width the button has room: 854 wide, for question Q100 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
