@@ -104,10 +104,11 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
 [[nodiscard]] ScreenHelp research_advisor();
 
 // The race statistics have a text for every line of an empire: `picks` are its race values and `at` the place of its
-// first line.
+// first line, the next ones stand `pitch` apart.
 struct StatisticsHelp {
     render::Point at{};
     std::span<const std::int8_t> picks{};
+    std::int32_t pitch = 13;
 };
 [[nodiscard]] ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> shown);
 

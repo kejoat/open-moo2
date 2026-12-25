@@ -86,7 +86,8 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
 [[nodiscard]] bool lights_curves(const sim::InfoView& view) noexcept;
 [[nodiscard]] int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point at);
 // The help areas of the lines of the statistics page (none on the other pages).
-[[nodiscard]] std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state);
+[[nodiscard]] std::vector<help::StatisticsHelp> statistics_help(const render::FontSet& fonts, const sim::InfoView& view,
+                                                                const InfoState& state);
 
 void draw_summary_page(Surface& surface, const InfoArt& art, const InfoState& state);
 void draw_reference_page(Surface& surface, const InfoArt& art, const InfoState& state);

@@ -4,6 +4,7 @@
 // made by hand; what it draws is compared in info_screen_data_test.cpp.
 #include "openmoo2/ui/info_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <optional>
@@ -268,4 +269,31 @@ TEST_CASE("information screen: a race with many traits shows all of them only wi
     CHECK(ui::race_trait_places(fonts, 12, 0, true).font == 2);  // closer lines are enough
     CHECK(ui::race_trait_places(fonts, 14, 0, true).font == 1);
     CHECK(ui::race_trait_places(fonts, 14, 200, true).pitch == 13);  // a larger card has room
+}
+
+// The help of a line has to follow the lines when the repair of #858 moves them closer together (#1159).
+TEST_CASE("information screen: a right click on a trait explains the trait that stands there", "[ui][info][help]") {
+    auto art = hand_made_art();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[1].height = 9;
+    fonts->faces[1].vspace = 2;
+    fonts->faces[2].height = 11;
+    fonts->faces[2].vspace = 2;
+    art->fonts = fonts;
+    sim::InfoView view = view_on(ui::InfoPage::races);
+    auto& picks = view.stat_empires.front().picks;
+    picks.fill(0);
+    std::fill_n(picks.begin() + 16, 13, std::int8_t{1});  // 14 lines: the government and the picks 16 to 28
+    for (const bool all : {false, true}) {
+        CAPTURE(all);
+        ui::InfoScreen screen(view, art);
+        screen.set_all_traits(all);
+        const std::int32_t pitch = ui::race_trait_places(*fonts, 14, 0, all).pitch;
+        const ui::ScreenHelp help = screen.help();
+        // The first line of the first card stands at row 86; the record of pick k from 16 on is 443 + k.
+        for (std::int32_t line = 1; line < 11; ++line) {
+            CAPTURE(line);
+            CHECK(help.record_at({230, 86 + line * pitch + 4}) == static_cast<std::size_t>(443 + 15 + line));
+        }
+    }
 }
