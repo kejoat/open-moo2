@@ -10477,6 +10477,63 @@
 			]
 		},
 		{
+			"id": "fix.events.supernova_no_research",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "A star does not save itself",
+				"de": "Ein Stern rettet sich nicht selbst"
+			},
+			"sees": {
+				"en": "A star is about to explode, and one turn later it is saved although nobody did research there.",
+				"de": "Ein Stern droht zu explodieren, und einen Zug später ist er gerettet, obwohl dort niemand geforscht hat."
+			},
+			"when": {
+				"en": "When the colonies at the star do no research.",
+				"de": "Wenn die Kolonien an dem Stern nicht forschen."
+			},
+			"right": {
+				"en": "The danger stays until enough is researched: so the news and the help say.",
+				"de": "Die Gefahr bleibt, bis genug erforscht ist: So sagen es die Nachrichten und die Hilfe."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Asks for a least amount of work, so small that two scientists can do it in time.",
+				"de": "Verlangt eine Mindestarbeit, so klein, dass zwei Wissenschaftler sie rechtzeitig schaffen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "145"
+			},
+			"issue": 822,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 822,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
