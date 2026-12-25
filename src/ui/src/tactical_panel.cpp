@@ -392,6 +392,11 @@ std::string_view own_refusal_text(sim::TacticalRefusal refusal, Language languag
     return {};
 }
 
+std::string_view fixed_order_text(Language language) noexcept {
+    return language == Language::german ? "Mit Schiffsinitiative steht die Reihenfolge der Schiffe fest."
+                                        : "With ship initiative the order of the ships is fixed.";
+}
+
 // The message shown for a refused order, -1 for none.
 int tactical_refusal_message(sim::TacticalRefusal refusal) noexcept {
     using R = sim::TacticalRefusal;
