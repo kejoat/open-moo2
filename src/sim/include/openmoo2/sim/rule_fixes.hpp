@@ -32,8 +32,7 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
 void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept;
 // The rules of a new game.
 void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled) noexcept;
-// The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with
-// `opt.galaxy.no_orion` there is no Orion score entry.
+// The final score's part of the first one: with `opt.galaxy.no_orion` there is no Orion score entry (#1176).
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept;
 
 }  // namespace openmoo2::sim
