@@ -6899,6 +6899,66 @@
 			]
 		},
 		{
+			"id": "fix.ui.relocate_unexplored",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "All relocations to an unexplored star",
+				"de": "Alle Verlegungen zu einem unerforschten Stern"
+			},
+			"sees": {
+				"en": "A message tells the name of a star the empire has never visited, and the ships fly there.",
+				"de": "Eine Meldung nennt den Namen eines Sterns, den das Reich nie besucht hat, und die Schiffe fliegen hin."
+			},
+			"when": {
+				"en": "When F5 is pressed on the fleet screen and an unexplored star is clicked.",
+				"de": "Wenn auf der Flottentafel F5 gedrückt und ein unerforschter Stern angeklickt wird."
+			},
+			"right": {
+				"en": "The same refusal as with the button for one star.",
+				"de": "Dieselbe Ablehnung wie mit dem Knopf für einen Stern."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Asks the test of the normal way first.",
+				"de": "Fragt zuerst die Prüfung des normalen Weges."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V199",
+				"note": {
+					"en": "Played with an unexplored star; that a black hole is taken too was only read in the program.",
+					"de": "Gespielt mit einem unerforschten Stern; dass auch ein schwarzes Loch genommen wird, wurde nur im Programm gelesen."
+				}
+			},
+			"issue": 867,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 867
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 867
+				}
+			]
+		},
+		{
 			"id": "fix.ui.right_button_after_load",
 			"state": "switch",
 			"group": "screens",
