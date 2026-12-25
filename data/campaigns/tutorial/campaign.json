@@ -220,6 +220,7 @@
             "id": "landed",
             "pages": [{"text": "step.landed.1"}],
             "way": [
+              { "on": "landing", "mark": "button", "button": "accept", "text": "note.star_2" },
               { "on": "landing", "mark": "anywhere", "text": "note.landing" },
               { "on": "home-star-prompt", "mark": "button", "button": "accept", "text": "note.star_2" },
               { "on": "notice-box", "mark": "anywhere", "text": "note.orders" },
