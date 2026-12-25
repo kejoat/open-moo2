@@ -24,6 +24,9 @@ namespace openmoo2::save {
 inline constexpr std::uint32_t kSidecarFormatVersion = 3;
 // Longest journal line value: an order names every ship it moves (500 of them), or a design for every refit it queues.
 inline constexpr std::size_t kSidecarCommandMax = 4096;
+// Most `option` and most `overlay` lines of a game, here and in a Remake save: every question about a rule looks
+// through them (#1064). A game names each of our switches once at most, and there are fewer than 200.
+inline constexpr std::size_t kMostRuleNames = 1024;
 inline constexpr std::string_view kSidecarSuffix = ".openmoo2";
 inline constexpr std::string_view kClassicRulesetId = "classic-1.31";
 

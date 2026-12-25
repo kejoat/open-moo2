@@ -19,8 +19,8 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 | `remake` | version of the program that wrote it, `major.minor.patch` | required |
 | `mode` | `classic` or `modern` | required |
 | `ruleset` | base rule set id (`classic-1.31`) | required |
-| `overlay` | one overlay rule set per line, in the order applied | repeatable; Modern only |
-| `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line; Remake: with a minus before the id a switch that is off although the Remake always did so (#1030, [`rule-options.md`](rule-options.md) "Running games") | repeatable; Classic: `fix.*` only |
+| `overlay` | one overlay rule set per line, in the order applied | repeatable, at most 1,024; Modern only |
+| `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line; Remake: with a minus before the id a switch that is off although the Remake always did so (#1030, [`rule-options.md`](rule-options.md) "Running games") | repeatable, at most 1,024; Classic: `fix.*` only |
 | `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
 | `save-sha256` | SHA-256 of the save file it belongs to | required |
 | `invader-prices` | the invaders' cost and maximum tables, 19 numbers: 9 costs, 9 maxima of the attack table, the cost-cut flag 0/1 (`fix.invaders.tables_in_save`, #223) | optional, once; format version 3 |

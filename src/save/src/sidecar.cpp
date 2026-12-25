@@ -190,7 +190,12 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
             if (!is_name(value)) {
                 return bad("invalid name");
             }
-            (key == "overlay" ? sc.overlays : sc.options).emplace_back(value);
+            auto& names = key == "overlay" ? sc.overlays : sc.options;
+            if (names.size() == kMostRuleNames) {
+                return Unexpected{fail(SidecarErrorCode::bad_line, name, line_no,
+                                       std::format("more than {} lines with the key {}", kMostRuleNames, key))};
+            }
+            names.emplace_back(value);
         } else if (key == "rules-hash" || key == "save-sha256") {
             bool& seen = key == "rules-hash" ? have_rules_hash : have_save_hash;
             if (auto e = single(seen)) {
