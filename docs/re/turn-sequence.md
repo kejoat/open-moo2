@@ -828,8 +828,11 @@ emptied colony and applies the biological weapon penalty (0x4B11E) through `Colo
   and INVADE lose the hits that are left. The popup counts down from the estimate of the first popup, the real number comes from a second
   bombardment with its own draws. **The popup then sets the generator back to the state before that bombardment**, so the hits
   are drawn from there; every explosion it shows draws its place twice (`rnd(44)` for a medium planet).
-- *After an invasion* the original replays the fight on its own screen and restores the generator. The remake only shows the result
-  line (E 0x3E won, 0x3D defended) in a notice.
+- *After an invasion* the original replays the fight on its own screen and restores the generator
+  ([`ground-combat-screen.md`](ground-combat-screen.md)).
+- *Technologies captured with the colony* (0x10D0DA, only for a human attacker, after his invasion and after mind control): the laboratory
+  of a finished research field ([`breakthrough-scene.md`](breakthrough-scene.md) "Technologies captured with a colony", #1196). Hook
+  `TurnHooks::techs_captured`, question kind `captured`.
 
 **Verified** in the running original (2026-12-18, two saves, mouse clicks; the same steps in the program, headless): the generator
 before the target dialog, before the first popup, after 11 bomb hits and after the whole bombing is the same; the popup before the

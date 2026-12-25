@@ -291,7 +291,7 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
         g->run(10);
         fresh = false;
         last = shown;
-        if (shown == "ground-combat") {
+        if (shown == "ground-combat" || shown == "science") {
             g->click({320, 240});
         } else {
             g->answer(c, next);

@@ -270,6 +270,8 @@ private:
                        .won = won,
                        .replay = replay});
         };
+        hooks.techs_captured = [this](sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker,
+                                      const std::vector<int>& techs) { captured(ts, st, colony, attacker, techs); };
         hooks.battle_attacked = [this](sim::TurnState& ts, sim::EconomyState& st, int attacker, int defender,
                                        int colony, int star) {
             attacked_seen_ = true;
@@ -431,6 +433,29 @@ private:
                                 .defender = defender,
                                 .message = message})
                                .first);
+    }
+
+    // techs_captured hook. A turn that was saved by a program without this scene goes on without it, as it was played:
+    // the next thing it asked for is something else, or it stands at a later place, which another checksum tells: every
+    // later question comes after more draws (#1196).
+    void captured(sim::TurnState& ts, sim::EconomyState& st, int colony, int attacker, const std::vector<int>& techs) {
+        using Kind = BattleQuestion::Kind;
+        if (again_) {
+            const TurnStep* const next = next_step();
+            const bool scene = next != nullptr ? next->kind == TurnStep::Kind::answer &&
+                                                     next->question == static_cast<int>(Kind::captured)
+                                               : record_->saved_check == check_of(st);
+            if (!scene) {
+                OPENMOO2_LOG_INFO("app", "the turn was saved without the technologies captured with colony {}", colony);
+                return;
+            }
+        }
+        (void)ask({.kind = Kind::captured,
+                   .turn = &ts,
+                   .tables = &st,
+                   .colony = colony,
+                   .attacker = attacker,
+                   .techs = techs});
     }
 
     // colony_bombing hook: every bomb the player lets fall changes the game at once.
@@ -703,6 +728,7 @@ public:
         if (state == TurnWorker::State::question) {
             const bool tells = worker_->question().kind == BattleQuestion::Kind::noncombat ||
                                worker_->question().kind == BattleQuestion::Kind::speech ||
+                               worker_->question().kind == BattleQuestion::Kind::captured ||
                                worker_->question().kind == BattleQuestion::Kind::film;  // nothing to decide (#606)
             if (auto call = call_human(human_of(worker_->question()), tells)) {
                 return ui::Transition::push(std::move(call));
@@ -796,6 +822,8 @@ private:
             case Kind::choice:
             case Kind::bombing:
                 return only_human(q.choice.attacker, -1);
+            case Kind::captured:
+                return q.attacker;
             case Kind::film:  // a film alone shows nothing of an empire; the box after it names what this one gained
                 return q.film.techs.empty() ? -1 : q.film.empire;
             default:

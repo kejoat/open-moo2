@@ -40,7 +40,8 @@ struct BattleQuestion {
         monster,
         film,
         bombed,
-        speech
+        speech,
+        captured
     };
     Kind kind = Kind::target;
     sim::TurnState* turn = nullptr;       // valid while the turn waits
@@ -63,6 +64,7 @@ struct BattleQuestion {
     sim::BattleFilm film{};    // film: which one, and what the box after it says
     int message = 0;           // speech: why `attacker` attacks the human `defender` (diplomacy message)
     sim::BombRecord record{};  // bombed: what the bombing of `colony` by `attacker` destroyed (#278)
+    std::vector<int> techs{};  // captured: the technologies the human `attacker` got with `colony` (#1196)
 };
 
 // What the human answers: for `target` (side, colony), -1/-1 = no attack; for `monster` the star it goes to, -1 = none;
