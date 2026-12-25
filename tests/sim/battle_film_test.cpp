@@ -56,7 +56,10 @@ struct Log {
     GuardianRewardCalls calls() {
         GuardianRewardCalls c;
         c.officers = [this](int) { return officers; };
-        c.gifts = [this](int leader, int empire) { gifts.emplace_back(leader, empire); };
+        c.gifts = [this](int leader, int empire) {
+            gifts.emplace_back(leader, empire);
+            return std::vector<int>{123};
+        };
         c.may_get_tech = [this](int, int app) { return std::ranges::find(gained, app) == gained.end(); };
         c.gain_tech = [this](int, int app) { gained.push_back(app); };
         return c;
@@ -64,6 +67,23 @@ struct Log {
 };
 
 }  // namespace
+
+TEST_CASE("battle film: the window names what the leader brings, with the repair (#828)", "[sim][battles][fixes]") {
+    const auto named = [](bool fixed, int officers) {
+        EconomyState s = with_guardian();
+        Log log;
+        log.officers = officers;
+        GuardianRewardCalls calls = log.calls();
+        calls.name_gifts = fixed;
+        return guardian_reward(s, kEmpire, "abcdefg", 4, rules().research, rules().design, calls).techs;
+    };
+    const std::vector<int> before = named(false, 0);
+    std::vector<int> all = before;
+    all.insert(all.begin(), 123);
+    CHECK(std::ranges::count(before, 123) == 0);
+    CHECK(named(true, 0) == all);
+    CHECK(named(true, 4) == named(false, 4));  // no leader comes, so the list was complete
+}
 
 TEST_CASE("battle film: the guardian's ship and officer join the empire that beat it", "[sim][battles]") {
     EconomyState s = with_guardian();

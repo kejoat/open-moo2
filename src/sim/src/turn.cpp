@@ -1753,9 +1753,19 @@ BattleFilm beaten_guardian(Ctx& c, Ai& ai, ColonyLoss& loss, int empire) {
         with_leader_tables([player, &n](Leaders& l) { n = l.count_kind(player, 0); });
         return n;
     };
-    calls.gifts = [&with_leader_tables](int leader, int player) {
-        with_leader_tables([leader, player](Leaders& l) { l.gift_techs(player, leader); });
+    calls.gifts = [&with_leader_tables, &ts](int leader, int player) {
+        std::vector<int> brought;
+        with_leader_tables([leader, player, &ts, &brought](Leaders& l) {
+            l.gift_techs(player, leader);
+            for (const LeaderEffect& e : ts.leader_state.effects) {
+                if (e.kind == LeaderEffectKind::gain_tech) {
+                    brought.push_back(e.b);
+                }
+            }
+        });
+        return brought;
     };
+    calls.name_gifts = c.r.small.fix_guardian_technologies;
     calls.may_get_tech = may_get;
     calls.gain_tech = gain;
     return guardian_reward(st, empire, ts.prize_ship_name, c.r.leaders.max_per_kind, c.r.research, c.r.design, calls);

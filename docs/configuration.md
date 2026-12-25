@@ -311,6 +311,7 @@ voice_volume = 100
 #  * fix.ui.battle_report_names: Monster names in the battle report
 #  * fix.ui.captured_label: The word captured in the ship window
 #  * fix.ui.fleet_scroll_bar: Scroll bar after a change of the fleet
+#  * fix.ui.guardian_technologies: The prize names every technology
 #  * fix.ui.last_race_text: Values in the text of the last custom race
 #  * fix.ui.list_put_back: Colonists put back in the colonies list
 #  * fix.ui.load_list_month: Month in the list of saves for several
