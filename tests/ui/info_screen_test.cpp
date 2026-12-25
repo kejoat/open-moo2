@@ -242,3 +242,30 @@ TEST_CASE("information screen: a draw never moves anything, the picture follows 
         });
     }
 }
+
+TEST_CASE("information screen: a race with many traits shows all of them only with the repair (#858)", "[ui][info]") {
+    render::FontSet fonts;
+    fonts.faces[1].height = 9;
+    fonts.faces[1].vspace = 2;
+    fonts.faces[2].height = 11;
+    fonts.faces[2].vspace = 2;
+    constexpr std::int32_t kRoom = 142;  // of the card, below its heading
+    constexpr std::size_t kMost = 14;    // lines a race can have
+    for (std::size_t count = 1; count <= kMost; ++count) {
+        CAPTURE(count);
+        const auto original = ui::race_trait_places(fonts, count, 0, false);
+        CHECK(original.font == 2);
+        CHECK(original.pitch == 13);
+        const auto places = ui::race_trait_places(fonts, count, 0, true);
+        const std::int32_t height = fonts.faces[places.font].height;
+        CHECK(places.pitch * static_cast<std::int32_t>(count - 1) + height <= kRoom);
+        CHECK(places.pitch >= height);  // no line touches the next
+        if (count <= 11) {              // these the original shows whole, too: nothing changes
+            CHECK(places.font == original.font);
+            CHECK(places.pitch == original.pitch);
+        }
+    }
+    CHECK(ui::race_trait_places(fonts, 12, 0, true).font == 2);  // closer lines are enough
+    CHECK(ui::race_trait_places(fonts, 14, 0, true).font == 1);
+    CHECK(ui::race_trait_places(fonts, 14, 200, true).pitch == 13);  // a larger card has room
+}

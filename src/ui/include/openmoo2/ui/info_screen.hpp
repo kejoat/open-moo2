@@ -110,11 +110,23 @@ struct InfoArt {
 [[nodiscard]] Expected<std::shared_ptr<const InfoArt>, std::string> load_info_art(
     Assets& assets, const sim::InfoView& view, std::span<const SummaryRow> own_rows = {});
 
+// How the traits of a race stand on its card, which is `higher` than the original's by so much. The original writes
+// them one below the other, and what is below the card's edge is lost. `all` (fix.ui.race_traits_all): when they do not
+// fit, the lines stand closer, and when that is not enough, in the small letters. A race has 14 lines at most: its
+// government and what 10 picks, 10 more from bad traits and the 4 of a mutation can buy (data/rules, race.rules).
+struct RaceTraitPlaces {
+    std::size_t font = 2;
+    std::int32_t pitch = 1;  // from one line to the next
+};
+[[nodiscard]] RaceTraitPlaces race_trait_places(const render::FontSet& fonts, std::size_t count, std::int32_t higher,
+                                                bool all);
+
 // What changes while the screen is open: page, graphs, list positions.
 struct InfoState {
     InfoPage page = InfoPage::reference;
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
     std::size_t race_page = 0;  // of the race statistics
+    bool all_traits = false;    // fix.ui.race_traits_all: closer lines, then smaller letters, when a card is full
     int lit = -1;               // history: the graph empire whose curve is lit, -1 = all alike (more than 8 only)
     int pointed = -1;           // the one whose name is under the pointer, where a click lights it
     ReportState technology{};
@@ -153,6 +165,7 @@ public:
 
     // A click on a message about one of the viewer's colonies (the app pushes the colony screen).
     using ColonyHandler = std::function<Transition(int colony)>;
+    void set_all_traits(bool on) noexcept { state_.all_traits = on; }
     void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
