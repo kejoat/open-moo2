@@ -4,16 +4,19 @@
 // the campaigns, the options screen and a page and back; what F10 opens; and nothing of it in Classic.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../held_file.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
@@ -22,6 +25,8 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -240,6 +245,82 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
     first_row();
     CHECK(p.session.in_game);
     CHECK_FALSE(p.stack.has(page));
+}
+
+// What the Remake says about files another program holds, and what Continue does then; Classic opens no box.
+// OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE("menus: held files and Continue over the main menu (#1113, #1114, needs MOO2_LBX_DIR)",
+          "[app][menus][data][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    using Kind = app::FileNotice::Kind;
+    const fs::path dir = test::unique_root("menus-held");
+    for (const bool classic : {true, false}) {
+        Program p(data, classic);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        ui::Surface menu;
+        p.stack.draw(menu);
+        const auto box = [&](const std::string& name) {
+            ui::Surface now;
+            p.stack.draw(now);
+            CHECK_FALSE(std::ranges::equal(menu.pixels().pixels(), now.pixels().pixels()));
+            dump(now, "held-" + name + (p.session.language == Language::german ? "-de" : "-en"));
+            p.escape();
+            CHECK(p.top() == "main-menu");
+        };
+        for (const Language language : {Language::english, Language::german}) {
+            INFO("Classic: " << classic << ", German: " << (language == Language::german));
+            p.session.language = language;
+            for (const auto& [kind, name] :
+                 {std::pair{Kind::settings_unread, "openmoo2.ini"}, std::pair{Kind::settings_not_saved, "openmoo2.ini"},
+                  std::pair{Kind::hall_unread, "HOF.M2"}, std::pair{Kind::hall_not_saved, "HOF.M2"}}) {
+                p.session.file_notices = {};
+                p.session.file_notices.add(kind, name);
+                app::show_file_notice(p.session, p.stack, !classic);
+                CHECK(p.session.file_notices.empty());
+                if (classic) {
+                    CHECK(p.top() == "main-menu");
+                    continue;
+                }
+                REQUIRE(p.stack.size() == 2);
+                box("notice-" + std::to_string(static_cast<int>(kind)));
+            }
+            // Slot 10 is held; an older save of a closed window lies beside it.
+            p.session.save_dir = dir / (classic ? "classic" : "remake");
+            fs::remove_all(p.session.save_dir);
+            fs::create_directories(p.session.save_dir);
+            const fs::path ten = p.session.save_dir / ("SAVE10" + suffix);
+            const fs::path closed = p.session.save_dir / "CLOSED.omsave";
+            auto game = save::parse_save(test::loadable_galaxy_save_bytes(3), "s.gam");
+            REQUIRE(game.has_value());
+            game->header.stardate_x10 = 35012;
+            save::Sidecar settings;
+            settings.mode = save::SidecarMode::modern;
+            REQUIRE(save::write_remake_game(closed, *game, settings, save::kOriginNewGame, {}).empty());
+            std::ofstream(ten, std::ios::binary) << "half a save";
+            fs::last_write_time(closed, fs::last_write_time(ten) - std::chrono::hours(2));
+            {
+                const test::HeldFile held(ten);
+                CHECK(app::main_menu_saves(p.session).can_continue == !classic);
+                auto next = app::continue_game(p.options, p.session);
+                CHECK(next.kind == (classic ? ui::Transition::Kind::stay : ui::Transition::Kind::push));
+                if (next.next) {
+                    p.stack.push(std::move(next.next));
+                    box("continue");
+                }
+            }
+            // Free again, but only half of it is there.
+            auto next = app::continue_game(p.options, p.session);
+            CHECK(next.kind == (classic ? ui::Transition::Kind::stay : ui::Transition::Kind::push));
+            if (next.next) {
+                CHECK(next.next->name() == "confirm-box");
+                p.stack.push(std::move(next.next));
+                box("older");
+            }
+        }
+    }
 }
 
 TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {

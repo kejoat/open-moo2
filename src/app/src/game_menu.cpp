@@ -223,6 +223,12 @@ ui::Transition not_saved(Session& session, int number, const std::string& err) {
     return notice(session, render::utf8_to_font_text(slot_not_saved_text(session, number)));
 }
 
+// Whether "Continue" of the Remake says that this file cannot be read just now (#1114). In Classic the button is dark.
+bool told_to_wait(const Session& session, const SaveSlot& slot) {
+    return slot.state == SlotState::damaged && slot.trouble == SaveTrouble::held &&
+           session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic;
+}
+
 // From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
 // not.
 ui::Transition into_game(ui::Transition t) {
@@ -521,14 +527,29 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
 // Which of "continue" and "load" the main menu offers.
 MainMenuSaves main_menu_saves(const Session& session) {
     const std::vector<SaveList> lists = list_saves(session);
-    return {.can_continue = continue_slot(session, lists.front().slots[kAutoSaveSlot - 1]).state == SlotState::ready,
+    const SaveSlot slot = continue_slot(session, lists.front().slots[kAutoSaveSlot - 1]).slot;
+    return {.can_continue = slot.state == SlotState::ready || told_to_wait(session, slot),
             .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
 }
 
 // The main menu's "continue": the auto-save.
 ui::Transition continue_game(const Options& options, Session& session) {
-    const SaveSlot slot = continue_slot(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
-    return slot.state == SlotState::ready ? into_game(load_slot(options, session, slot, true)) : ui::Transition::stay();
+    const ContinueGame found = continue_slot(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
+    const SaveSlot& slot = found.slot;
+    if (told_to_wait(session, slot)) {
+        OPENMOO2_LOG_WARN("app", "continue: {}", slot.problem);
+        return notice(session, render::utf8_to_font_text(unreadable_save_text(session, slot)));
+    }
+    if (slot.state != SlotState::ready) {
+        return ui::Transition::stay();
+    }
+    if (found.instead_of) {
+        OPENMOO2_LOG_WARN("app", "continue: {}; the player is asked about the older {}", found.instead_of->problem,
+                          log::path_str(slot.file));
+        return question(session, render::utf8_to_font_text(older_game_question(session, found)),
+                        [&options, &session, slot] { return into_game(load_slot(options, session, slot, true)); });
+    }
+    return into_game(load_slot(options, session, slot, true));
 }
 
 }  // namespace openmoo2::app
