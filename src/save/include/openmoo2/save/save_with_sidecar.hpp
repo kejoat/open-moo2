@@ -58,6 +58,10 @@ struct SaveContent {
 // both files as they were read, nothing when the sidecar could not be.
 [[nodiscard]] Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path,
                                                                      std::optional<SaveContent>* read = nullptr);
+// The same for a load the player asked for: while another program holds the save or its sidecar (SaveErrorCode::held)
+// it tries again for at most one second. A virus scanner or a synchronised folder lets go in that time.
+[[nodiscard]] Expected<LoadedSave, SaveError> load_save_patiently(const std::filesystem::path& path,
+                                                                  std::optional<SaveContent>* read = nullptr);
 
 // Writes `path` as write_original_save_file does and `<path>.openmoo2` from `settings` (its save_sha256 is set from
 // the bytes written, from_newer is ignored; format_version counts only when `unknown` holds keys of a newer version,

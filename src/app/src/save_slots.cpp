@@ -24,7 +24,6 @@
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -509,17 +508,22 @@ std::string broken_link_text(const Session& session, const fs::path& file, const
                     name, word(link.kind), link.record, word(link.names), link.number);
 }
 
+std::string held_save_text(const Session& session, const fs::path& file) {
+    const std::string name = content::to_utf8(file.filename());
+    return session.language == Language::german
+               ? std::format(
+                     "{} lässt sich gerade nicht lesen. Vielleicht hat ein anderes Programm die Datei geöffnet. "
+                     "Versuche es gleich noch einmal.",
+                     name)
+               : std::format("{} cannot be read now. Perhaps another program has the file open. Try again in a moment.",
+                             name);
+}
+
 std::string unreadable_save_text(const Session& session, const SaveSlot& slot) {
     const bool de = session.language == Language::german;
     switch (slot.trouble) {
         case SaveTrouble::held:
-            return de ? std::format(
-                            "{} lässt sich gerade nicht lesen. Vielleicht hat ein anderes Programm die Datei geöffnet. "
-                            "Versuche es gleich noch einmal.",
-                            content::to_utf8(slot.file.filename()))
-                      : std::format(
-                            "{} cannot be read now. Perhaps another program has the file open. Try again in a moment.",
-                            content::to_utf8(slot.file.filename()));
+            return held_save_text(session, slot.file);
         case SaveTrouble::other_version:
             return de ? "Eine andere Version des Spiels hat die Datei geschrieben. Nimm einen anderen Spielstand."
                       : "Another version of the game wrote the file. Use another save.";
@@ -548,8 +552,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
         slot.newer = loaded.error().code == save::SaveErrorCode::newer_program;
         OPENMOO2_LOG_WARN("app", "save {} is not readable: {}", log::path_str(file), loaded.error().message);
         slot.problem = short_message(loaded.error().message, file);
-        if (loaded.error().code == save::SaveErrorCode::io && fs::file_size(file, ec) > 0 && !ec &&
-            first_file_bytes(file, 1).empty()) {
+        if (loaded.error().code == save::SaveErrorCode::held) {
             slot.trouble = SaveTrouble::held;
         }
         return slot;
@@ -878,6 +881,11 @@ bool keep_other_game(const Session& session, const fs::path& file) {
     }();
     if (old && game_identity(old->save) == running) {
         return true;
+    }
+    if (!old && old.error().code == save::SaveErrorCode::held) {  // nobody can say whose game it is (#1111)
+        OPENMOO2_LOG_WARN("app", "{} or its sidecar is held by another program: its backup stays as it is",
+                          log::path_str(file));
+        return false;
     }
     // Two new games one after the other: the first one has not been played, the game in the backup has.
     if (fs::path backup = file; old && is_first_save(old->save) && fs::is_regular_file(backup += kBackupSuffix, ec)) {

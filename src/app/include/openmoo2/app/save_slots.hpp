@@ -45,7 +45,7 @@ struct SaveTime {
 // Why a file of a list is no save for this program.
 enum class SaveTrouble : std::uint8_t {
     damaged,        // damaged, cut off or no save at all
-    held,           // it is there and cannot be read now, e.g. another program has it for itself
+    held,           // it or its sidecar is there and cannot be read now: another program has it for itself
     other_version,  // a whole file of another version of the original
 };
 
@@ -77,6 +77,9 @@ struct SaveSlot {
 // The sentence for a damaged file whose records name others that do not exist (#689), as above.
 [[nodiscard]] std::string broken_link_text(const Session& session, const std::filesystem::path& file,
                                            const save::BrokenLink& link);
+
+// The sentence for a save that another program holds, or whose sidecar it holds (#1111), as above.
+[[nodiscard]] std::string held_save_text(const Session& session, const std::filesystem::path& file);
 
 // What is wrong with a `damaged` slot and what helps, without the name of the file but for `held`; as above (#1057).
 [[nodiscard]] std::string unreadable_save_text(const Session& session, const SaveSlot& slot);

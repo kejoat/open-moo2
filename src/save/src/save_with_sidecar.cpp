@@ -4,7 +4,9 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
+#include <thread>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -254,7 +256,8 @@ Expected<Bytes, SaveError> read_save_bytes(const std::filesystem::path& path) {
     auto bytes = read_file_bytes(path, remake ? kRemakeMaxFileSize : kMaxOriginalFile);
     if (!bytes) {
         OPENMOO2_LOG_DEBUG("save", "'{}' is not read: {}", log::path_str(path), bytes.error().text());
-        return Unexpected{SaveError{.code = SaveErrorCode::io,
+        const bool held = bytes.error().why == ReadError::Why::unreadable;
+        return Unexpected{SaveError{.code = held ? SaveErrorCode::held : SaveErrorCode::io,
                                     .file = path_to_text(path),
                                     .offset = 0,
                                     .message = std::format("{}: {}", path_to_text(path), bytes.error().text())}};
@@ -278,6 +281,18 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     if (is_remake_save(bytes)) {
         return load_remake(bytes, path);
     }
+    // Without its sidecar this would be another game, and the next save would make that last (#1111).
+    const auto refuse_held = [](const std::filesystem::path& what) {
+        const std::string name = path_to_text(what);
+        OPENMOO2_LOG_DEBUG("save", "'{}' is there and cannot be read: the save is not loaded", log::path_str(what));
+        return SaveError{.code = SaveErrorCode::held,
+                         .file = name,
+                         .offset = 0,
+                         .message = std::format("{}: {}", name, ReadError{}.text())};
+    };
+    if (!companion && companion.error().code == SidecarErrorCode::held) {
+        return Unexpected{refuse_held(sc_path)};
+    }
     auto parsed = parse_save(bytes, path_to_text(path));
     if (!parsed) {
         return Unexpected{parsed.error()};
@@ -288,6 +303,9 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     // The sidecar beside it: trusted only when it belongs to exactly these bytes.
     auto sidecar = parse_sidecar_text(companion, sc_path);
     if (!sidecar || match_sidecar(*sidecar, bytes) != SidecarMatch::ok) {
+        if (held(bytes_in(sidecar_of_before(path)))) {  // it may be the right one
+            return Unexpected{refuse_held(sidecar_of_before(path))};
+        }
         if (KeptSidecar kept = kept_sidecar(path, bytes); kept.belongs) {
             OPENMOO2_LOG_INFO("save", "'{}': the last saving did not end; the game of before is whole",
                               log::path_str(path));
@@ -390,6 +408,19 @@ std::string write_remake_game(const std::filesystem::path& path, const SaveFile&
     }
     OPENMOO2_LOG_DEBUG("save", "'{}' written as a Remake game, origin {}", log::path_str(path), log::untrusted(origin));
     return {};
+}
+
+Expected<LoadedSave, SaveError> load_save_patiently(const std::filesystem::path& path,
+                                                    std::optional<SaveContent>* read) {
+    using namespace std::chrono_literals;
+    const auto until = std::chrono::steady_clock::now() + 1s;
+    while (true) {
+        auto loaded = load_save_with_sidecar(path, read);
+        if (loaded || loaded.error().code != SaveErrorCode::held || std::chrono::steady_clock::now() >= until) {
+            return loaded;
+        }
+        std::this_thread::sleep_for(50ms);
+    }
 }
 
 }  // namespace openmoo2::save
