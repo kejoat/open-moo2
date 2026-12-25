@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "synthetic_disc.hpp"
 #include "synthetic_zip.hpp"
@@ -134,4 +136,49 @@ TEST_CASE("inflate: size is bounded by the declared size", "[formats][zip]") {
 TEST_CASE("crc32", "[formats][zip]") {
     CHECK(crc32_of(bytes_of("123456789")) == 0xCBF43926U);
     CHECK(crc32_of({}) == 0);
+}
+
+TEST_CASE("zip: data in countless pieces is refused, small and empty pieces of a packer are read", "[formats][zip]") {
+    // Pieces of 200 bytes, stored as they are, each with an empty one behind it: what a packer writes that hands on its
+    // data at once. 4000 pieces are more than are free.
+    std::vector<std::uint8_t> text;
+    std::vector<std::uint8_t> pieces;
+    for (int i = 0; i < 2000; ++i) {
+        const std::vector<std::uint8_t> part(200, static_cast<std::uint8_t>(i));
+        text.insert(text.end(), part.begin(), part.end());
+        pieces.insert(pieces.end(), {0, 200, 0, 0x37, 0xFF});
+        pieces.insert(pieces.end(), part.begin(), part.end());
+        pieces.insert(pieces.end(), {static_cast<std::uint8_t>(i == 1999 ? 1 : 0), 0, 0, 0xFF, 0xFF});
+    }
+    auto zip = ZipArchive::open(memory(build_zip({{"A.LBX", text, pieces}})));
+    REQUIRE(zip.has_value());
+    const auto read = zip->read(zip->entries()[0]);
+    REQUIRE(read.has_value());
+    CHECK(*read == text);
+
+    // The same bits again and again: pieces that hold nothing, and pieces of one byte.
+    for (const auto& [bits, length] : {std::pair{0b010U, 10U}, std::pair{0b0000000'00001100'010U, 18U}}) {
+        CAPTURE(length);
+        std::vector<std::uint8_t> many(400'000, 0);
+        for (std::size_t i = 0; i < many.size() * 8; ++i) {
+            many[i / 8] = static_cast<std::uint8_t>(many[i / 8] | (((bits >> (i % length)) & 1U) << (i % 8)));
+        }
+        const auto r = inflate_raw(many, 100'000'000, "t");
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().message.find("blocks") != std::string::npos);
+    }
+}
+
+TEST_CASE("zip: packed data that are far larger than their file are refused before they are read", "[formats][zip]") {
+    std::vector<std::uint8_t> packed = kDynamic;
+    packed.resize(kDynamic.size() + 1000, 0);  // a little behind the end of the stream does no harm
+    auto zip = ZipArchive::open(memory(build_zip({{"A.LBX", long_text(), packed}})));
+    REQUIRE(zip.has_value());
+    CHECK(*zip->read(zip->entries()[0]) == long_text());
+    packed.resize((2 * long_text().size()) + (64 * 1024) + 1, 0);
+    zip = ZipArchive::open(memory(build_zip({{"A.LBX", long_text(), packed}})));
+    REQUIRE(zip.has_value());
+    const auto r = zip->read(zip->entries()[0]);
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().message.find("packed bytes") != std::string::npos);
 }
