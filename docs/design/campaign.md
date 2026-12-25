@@ -532,7 +532,7 @@ can.
 - **No hall of fame** for a campaign; the campaign's own best list is step 12. "Play on" after a victory and the change of the
   difficulty between two maps are not built: the level stays.
 - **Replay (#300):** a turn in which the campaign changed the game is recorded as it was, since the replay does not know the
-  campaign.
+  campaign. So is an order given while the campaign holds ships or treaties.
 - The program writes the **fingerprint** of every map it starts to its log (`campaign map ...: fingerprint 2-...`), for the
   author to copy. One with `2-` before the 64 digits also covers the wormhole and the nebula of every star (since 2026-12-25). One
   without it is of the first kind and stays valid: it is compared as before, without them. A program of the first kind refuses `2-`. The generator reads the letter widths and nebulae of the player's data; measured 2026-12-24 with version 1.31

@@ -8,6 +8,7 @@
 #include <utility>
 #include <variant>
 
+#include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/log.hpp"
 
@@ -202,7 +203,8 @@ UndoHistory::State UndoHistory::state_of(const Session& session) {
             .scouts = session.scouts,
             .destination = session.last_destination,
             .viewer = session.viewer,
-            .replay = session.replay.mark()};
+            .replay = session.replay.mark(),
+            .jobs = own_jobs(session) ? std::optional{session.remembered_jobs.memory} : std::nullopt};
 }
 
 // Once per tick: a change of the game made by an order becomes a step that can be taken back.
@@ -232,6 +234,9 @@ void UndoHistory::observe(const Session& session) {
             }
         }
         base_ = state_of(session);
+    } else {
+        // A screen can calculate a colony after its mark was taken in (calculate_colony).
+        base_->jobs = own_jobs(session) ? std::optional{session.remembered_jobs.memory} : std::nullopt;
     }
     noted_.reset();
     ended_ = false;
@@ -266,9 +271,15 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     session.scouts = step.before.scouts;
     session.last_destination = step.before.destination;
     session.replay.back_to(step.before.replay);
+    session.remembered_jobs = {};
+    if (step.before.jobs) {
+        remember_jobs(session, session.save, *step.before.jobs);
+    }
     ++session.revision;  // the screens build their views again
     for (const Again& again : step.after) {
+        const auto before_again = session.save;
         again(session);
+        keep_jobs(session, before_again);  // a mark of a screen; an order has left its own
     }
     if (!steps_.empty()) {  // it happened after the earlier orders as well
         std::ranges::move(step.after, std::back_inserter(steps_.back().after));
