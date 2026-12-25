@@ -160,6 +160,9 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
         if (k >= 19 && k <= 23 && (it.variant == 0 || (it.variant == 3 && k != 19))) {
             events.w16(k, kSlotTarget, 0xFFFF);
         }
+        if (k >= 19 && k <= 23 && it.variant == 3 && it.b == kAttackToTell) {
+            events.w16(k, kSlotB, 0);  // fix.events.monster_news: told
+        }
         it.story_entry = news_story_entry(k, it.variant);
         if (broadcast) {
             const int pick = static_cast<int>(rng.rnd(4)) - 1;

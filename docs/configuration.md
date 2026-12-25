@@ -267,6 +267,7 @@ voice_volume = 100
 #  * fix.events.finished_stays_finished: What is over stays over
 #    fix.events.flux_test: Comets really come
 #    fix.events.monster_end_told: News of the hydra's end
+#  * fix.events.monster_news: Every deed of a monster is told
 #  * fix.events.pirate_loot: Pirates never bring money
 #    fix.events.supernova_no_research: A star does not save itself
 #  * fix.fleets.chain_bounds: Fleet icon chain bounds

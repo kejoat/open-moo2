@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 156> kRegistry{{
+constexpr std::array<RuleOptionDef, 157> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -400,6 +400,14 @@ constexpr std::array<RuleOptionDef, 156> kRegistry{{
      "wenn sie angreift, aber durch ein Versehen nie, dass sie vernichtet wurde oder fort ist, obwohl die Texte da "
      "sind. Fix: Die Nachrichten melden es.",
      true},
+    {"fix.events.monster_news", F, true, true, "Every deed of a monster is told",
+     "Jede Tat eines Monsters wird gemeldet",
+     "1.31: attacks and defeats of wandering monsters are often missing in the news, some name no empire, and a "
+     "monster that dies together with the last defender never comes again. Fix: each attack with the name of the "
+     "empire, each defeat and departure. The end of the hydra has a switch of its own.",
+     "1.31: Angriffe und Niederlagen wandernder Monster fehlen oft in den Nachrichten, manche nennen kein Reich, und "
+     "ein Monster, das zusammen mit dem letzten Verteidiger stirbt, kommt nie wieder. Fix: jeder Angriff mit dem "
+     "Namen des Reiches, jede Niederlage und jeder Abzug. Für das Ende der Hydra gibt es einen eigenen Schalter."},
     {"fix.events.pirate_loot", F, true, true, "Pirates never bring money", "Piraten bringen kein Geld",
      "1.31: with more than about 65,000 BC the loot of a pirate raid is worked out wrong, and you can even gain money "
      "by it. Fix: always 30 to 50 % of the money, as with less.",

@@ -517,12 +517,63 @@ void Events::domination_tally() {
     }
 }
 
+namespace {
+
+constexpr int kMonsterGone = 0x14;  // the timer the original writes when a monster went away by itself
+
+// fix.events.monster_news: every deed is told once and the slot always closes. An attack names the empire hit. How far
+// its news are stands in the last value, which the original leaves at -1 for these kinds: -1 the battles of this turn
+// wrote it, kAttackToTell the event step has seen it, 0 it was told (collect_news).
+void monster_deed(RecordTable& events, int k, int planet, int player, int owner) {
+    const bool untold_attack =
+        events.u8(k, 1) == ev_run_news && events.i16(k, 3) != -1 && events.i16(k, 7) != 0 && events.i16(k, 5) == -1;
+    if (s16(planet) != -1) {  // it bombs a colony
+        events.w8(k, 0, owner & 0xFF);
+        events.w16(k, 3, planet);
+        events.w16(k, 5, kEventNone16);
+        events.w16(k, 7, kEventNone16);
+    } else if (s16(player) != -1) {  // beaten
+        events.w8(k, 0, player & 0xFF);
+        events.w16(k, 5, player);
+    } else {  // gone
+        events.w8(k, 2, kMonsterGone);
+        if (untold_attack) {
+            return;  // the attack is told first, that it is gone in the next turn
+        }
+        events.w8(k, 0, 0xFF);
+        events.w16(k, 3, kEventNone16);
+    }
+    events.w8(k, 1, ev_run_news);
+    OPENMOO2_LOG_TRACE("sim", "events: monster slot {}: planet {}, player {}, owner {}", k, planet, player, owner);
+}
+
+}  // namespace
+
+// The same for a monster whose last deed was told or tells now (turn_effects): the slot's state, or -1 = as before.
+void Events::monster_slot(int k) {
+    auto& ev = w_.events;
+    if (st(k) != ev_run_news) {
+        return;
+    }
+    if (a(k) != -1) {
+        set_st(k, ev_done_news);  // beaten
+    } else if (tgt(k) != -1 && b(k) == -1) {
+        ev.w16(k, 7, kAttackToTell);  // the news at the end of this turn; it may leave before them (step 29)
+    } else {
+        set_st(k, timer(k) > r_.end_after ? ev_done_news : ev_running);
+    }
+}
+
 // Writes the slot of a roaming monster (19..23) for what it just did.
-void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player) {
+void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player, int owner) {
     if (!lay.monster(type)) {
         return;
     }
     const int k = 19 + lay.monster_kind(type);
+    if (owner != kNoMonsterFix) {
+        monster_deed(events, k, star, player, owner);
+        return;
+    }
     events.w8(k, 0, player & 0xFF);
     if (s16(star) != -1) {
         events.w16(k, 3, star);
@@ -537,7 +588,7 @@ void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int s
 }
 
 void Events::monster_event(int type, int star, int player) {
-    sim::monster_event(w_.events, layout_of(w_.players), type, star, player);
+    sim::monster_event(w_.events, layout_of(w_.players), type, star, player, kNoMonsterFix);
 }
 
 // Arms a slot that only carries a message.
@@ -980,10 +1031,14 @@ void Events::quake_step(int k) {
 // Once a turn: announcement states settle and every new or running event takes effect.
 void Events::turn_effects() {
     auto& ev = w_.events;
-    if (ev.u8(19, 1) == 4) {
+    if (ev.u8(19, 1) == 4 && !r_.fix_monster_news) {
         ev.w8(19, 1, 3);
     }
     for (int k = 0; k < kEventKinds; ++k) {
+        if (r_.fix_monster_news && k >= 19 && k <= 23 && st(k) == ev_run_news) {
+            monster_slot(k);  // written by the battles of this very turn, or told in the last one
+            continue;
+        }
         if (st(k) == 5) {
             set_st(k, 3);
         }
