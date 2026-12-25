@@ -663,6 +663,8 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
   the star with its still brackets at once. A star outside the window: it ends with the whole galaxy. Never in Classic (it has no campaigns, and its map refuses it).
 - **SKIP STEP does the step** (S80): the program clicks the marked places one after the other, slowly enough to follow, until the step is done. So
   every step that can be skipped can also be done, and a test plays the whole guide that way (`--guide-play`, `--guide-choice`).
+- **A map without the screens before it** (a second attempt after a defeat, a loaded game): the steps that speak only of the screens of a new game, or of the question for the
+  star's name, count as done (#1085).
 - **END GUIDE:** in a campaign with `"saving": "never"` one question, then the main menu (S78); else only the guide ends and the game goes on.
 - A guided map shows no box with goals at its start and no box with its result: the guide has said both.
 
