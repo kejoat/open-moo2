@@ -25,21 +25,6 @@
 			"why": "It answers both questions at once: whose area it is, and where it ends."
 		},
 		{
-			"id": "Q93",
-			"when": "later",
-			"issue": 1060,
-			"title": "When a new version has a better default, should players who already have a settings file get it?",
-			"asked": "2026-12-25",
-			"about": "The settings file holds every setting, also those you never touched. So when a later version comes with a better default, for example another volume at the start, only new players get it; for everybody else the old value stands in the file as if they had chosen it. The program cannot tell the two apart today.",
-			"options": [
-				{ "key": "a", "name": "Untouched settings stand behind a # sign", "means": "In the file you see at once what you have changed yourself. But about 120 lines look like comments, and whoever edits the file by hand and forgets to take the # away changes nothing." },
-				{ "key": "b", "name": "The new value once, with a notice", "means": "The file looks as it does today. When a version changes a default, a setting that still has the old value gets the new one, once, and a short notice names it. Whoever had chosen exactly the old value on purpose sets it back once; after that it stays." },
-				{ "key": "c", "name": "Leave it as it is", "means": "Better defaults reach only new players." }
-			],
-			"recommend": "b",
-			"why": "There is nothing to learn, the file stays easy to read, and the notice says honestly what has changed."
-		},
-		{
 			"id": "Q92",
 			"when": "later",
 			"issue": 1015,
@@ -196,6 +181,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S126", "issue": 1060, "date": "2026-12-25", "title": "The settings file shows what you changed yourself", "decision": "Settings you never changed stand behind a # sign with the default of the present version (option a). The comment at each setting names its default, and whenever the game writes the file, it writes new defaults, new settings and their comments anew. What you changed stays.", "effect": "Better defaults reach everybody who never changed that setting. Whoever has the game already keeps their picture width, as decided before (S122)." },
 		{ "id": "S125", "issue": 454, "date": "2026-12-25", "title": "Boxes over a smaller picture", "decision": "The boxes stay as large as possible, while the map shows more (option a).", "effect": "Part of the picture size, issue 454, planned for batch 142." },
 		{ "id": "S124", "issue": 1021, "date": "2026-12-25", "title": "Own pictures as JPEG", "decision": "JPEG files work as well as PNG (option b). We choose a small, well-known library, check its licence and safety first, and tell the owner which one before it comes in.", "effect": "A task of its own, issue 1177, after the own pictures for audience, news and invaders are on main." },
 		{ "id": "S123", "issue": 1032, "date": "2026-12-25", "title": "Computer players and ships with too many fighters", "decision": "A switch that repairs it, on in the Remake (option C, against our recommendation). Computer players count the larger fighters with their real space, so everybody designs ships by the same rules.", "effect": "New games of the Remake; Classic stays as the original. The computer players' fighter ships become weaker late in long games. In work: issue 1032." },
