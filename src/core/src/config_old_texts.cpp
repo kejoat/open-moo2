@@ -141,6 +141,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# that is possible, fill = always the original's 480 rows, larger and a little softer, off = 640x480 with\n"
     "# bars.",
     "# Values: off, crisp or fill. Default: crisp. Example: widescreen = fill",
+    // Until 2026-12-25 (#1133).
+    "# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there. Your own keys:\n"
+    "# key_quick_save.",
     // Until 2026-12-24 (#1027).
     "# The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =\n"
     "# the recommended ones, an empty value = none of them.",

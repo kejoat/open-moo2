@@ -45,7 +45,9 @@ while a turn runs.
 
 - **An answer is written down by the next tick of `turn-battles`, never by the window.** Until then a save opens with the window again.
 - **TURN is not taken while a start prompt waits.** Several presses during a long turn would else end the next turns before anybody has seen the windows
-  of the first one. Other keys and clicks on the map may come between two windows: the window follows when their screen closes.
+  of the first one. A start prompt waits after **every** turn, because only its first tick finds out whether there is a window: what is pressed on TURN while the
+  program works is therefore dropped after a quiet turn too, and TURN works again a sixtieth of a second later. Other keys and clicks on the map may come between two
+  windows: the window follows when their screen closes.
 - **What tells is read when it opens, what asks when it is answered.** A new window of the first kind goes through `tell` in `turn_prompt`, or a save loses it.
 - **A loaded turn begins with the switches of its save, the player's settings stay his.** Only a switch he changes in a battle is stored.
 - **From the first screen of the end on the game counts as left** (`Session::in_game`): nothing the program saves by itself touches slot 10.
