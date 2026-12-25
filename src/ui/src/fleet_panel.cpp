@@ -562,7 +562,9 @@ void FleetPanel::hover(std::optional<std::size_t> star) {
     hover_star_ = star;
     plan_.reset();
     const std::vector<std::uint16_t> ships = marked_slots();
-    if (star && !ships.empty() && view_.own() && hooks_.plan) {
+    // The planner itself would take a black hole as a goal; the original never asks it for one.
+    const bool hole = star && *star < hooks_.stars.size() && hooks_.stars[*star].black_hole;
+    if (star && !hole && !ships.empty() && view_.own() && hooks_.plan) {
         plan_ = hooks_.plan(ships, *star);
     }
     if (hooks_.set_line) {
