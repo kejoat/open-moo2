@@ -439,7 +439,11 @@ render::Point TacticalCamera::scroll(render::Point by, const sim::TacticalState&
             a.layers.at(k) = wrapped(a.layers.at(k) - way * kScroll.at(k), axis);
         }
         a.at = to;
-        along.at(axis) = std::clamp(view, to, to + whole(axis) - kBattleView.at(axis)) - view;
+        // An order scrolls by three cells at most; one that asks for more is refused as a whole, the other
+        // direction with it (#1154). A view that a shot has taken farther away comes back in several steps.
+        constexpr std::int32_t kMost = 3;
+        along.at(axis) =
+            std::clamp(std::clamp(view, to, to + whole(axis) - kBattleView.at(axis)) - view, -kMost, kMost);
     }
     OPENMOO2_LOG_TRACE("ui", "tactical camera: scroll of {},{} cells to {},{}", by.x, by.y, left(state), top(state));
     return {along[0], along[1]};

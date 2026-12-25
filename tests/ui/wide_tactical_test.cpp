@@ -245,6 +245,21 @@ TEST_CASE("wide battle: scrolling goes to both ends of the map and takes the bat
     }
 }
 
+// A shot at a ship outside of the battle's own 32 columns takes that view there, the picture stays (#1154).
+TEST_CASE("wide battle: scrolling up and down works while the battle's view stands beside the picture",
+          "[ui][tactical][wide]") {
+    sim::TacticalState s = two_ships(37, 45);
+    ui::TacticalCamera c = camera(960);
+    c.look({24, 30}, s);
+    REQUIRE(c.left(s) == 0);
+    s.view_x = 29;
+    CHECK(c.scroll({0, 1}, s) == render::Point{-3, 1});  // no more than an order may ask for
+    for (int k = 0; k < 10; ++k) {
+        s.view_x += c.scroll({0, 1}, s).x;
+    }
+    CHECK(s.view_x + ui::kTacticalViewCells == c.left(s) + c.cells());
+}
+
 TEST_CASE("wide battle: a new width keeps the middle of the map", "[ui][tactical][wide]") {
     sim::TacticalState s = two_ships(40, 41);
     ui::TacticalCamera c = camera(854);
