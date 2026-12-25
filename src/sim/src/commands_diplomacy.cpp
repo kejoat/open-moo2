@@ -171,11 +171,10 @@ CommandResult check_audience(const TurnState& ts, PlayerId player, int other, Co
         return refuse(CommandRefusal::unsupported,
                       std::format("empire {} is a human: the order needs his answer, at the same computer", other));
     }
-    const int worst = worst_relation(ts, player, other);
-    if (worst < -99 || ts.diplomacy.mode == 2 || ts.diplomacy.mode == 3) {
+    if (!empire_talks(ts, player, other)) {
         return refuse(CommandRefusal::will_not_talk,
                       std::format("empire {} will not talk to empire {} (worst relation {}, diplomacy mode {})", other,
-                                  player, worst, ts.diplomacy.mode));
+                                  player, worst_relation(ts, player, other), ts.diplomacy.mode));
     }
     return {};
 }
@@ -1337,15 +1336,19 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     return out;
 }
 
-// The full menu of a computer player who talks: neither empire has the race pick of the restricted menu, and no
-// relation is at the bottom.
+bool empire_talks(const TurnState& ts, PlayerId player, int other) {
+    const int mode = ts.diplomacy.mode;
+    return mode != council_human_elected && mode != council_other_elected && worst_relation(ts, player, other) >= -99;
+}
+
+// The full menu of a computer player who talks: neither empire has the race pick of the restricted menu.
 bool audience_builds_lists(const TurnState& ts, PlayerId player, int other) {
     if (static_cast<int>(player) >= ts.num_players || other < 0 || other >= ts.num_players) {
         return false;
     }
     constexpr int kRestrictedPick = 0x8B2;
     return !is_human(ts, other) && ts.players.u8(static_cast<int>(player), kRestrictedPick) != 1 &&
-           ts.players.u8(other, kRestrictedPick) != 1 && worst_relation(ts, player, other) >= -99;
+           ts.players.u8(other, kRestrictedPick) != 1 && empire_talks(ts, player, other);
 }
 
 // The orders that apply_diplomacy_command handles.
