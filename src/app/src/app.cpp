@@ -5337,7 +5337,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                            });
     // The guide of a campaign (#532): what it clicks goes the way of the player's clicks, past its own lock.
     CampaignGuide guide(
-        session, stack,
+        session, stack, comfort,
         [&](const ui::InputEvent& ev) {
             click_sound(ev);
             stack.handle(ev);
