@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q90",
+			"when": "later",
+			"issue": 1094,
+			"title": "May a running game take over new repairs?",
+			"asked": "2026-12-25",
+			"about": "A Remake game keeps the rules it was started with; you decided that rules are chosen only before a game starts (S23). So a fault of the original that we repair later stays in every game that is already running. Example: a ship is lost when a refit is cancelled. The new version repairs that, but only for new games; in your running game the ship would still be lost. This question is only about repairs, not about other rules.",
+			"options": [
+				{ "key": "a", "name": "Yes, when the player asks for it", "means": "The Rules window of a running game gets one button: take over the new repairs. It first lists what changes. Nothing ever changes by itself. The recording of the game begins anew at that turn, because the turns before were played with the old rules." },
+				{ "key": "b", "name": "No, a game stays as it began", "means": "New repairs count only in new games, as today. Every recording stays whole." }
+			],
+			"recommend": "a",
+			"why": "Long games last for weeks, and it is a pity to go on with a fault that is already repaired. Because the player has to ask for it and sees the list, no game changes by surprise."
+		},
+		{
 			"id": "Q89",
 			"when": "later",
 			"issue": 992,
