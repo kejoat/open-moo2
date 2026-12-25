@@ -79,6 +79,9 @@ private:
 // oldest but the first makes room. False = it cannot be made.
 [[nodiscard]] bool keep_as_backup(const std::filesystem::path& file);
 
+// Whether a file holds, byte for byte, what the session has written there or loaded from there (#580).
+[[nodiscard]] bool still_holds(const Session& session, const std::filesystem::path& file);
+
 // Whether a name is that of a kept game: KEPT and a number, in either format.
 [[nodiscard]] bool is_kept_game(const std::filesystem::path& file);
 // The files of the page "kept": the kept games, then the backups of older versions; each the one played last first.
