@@ -4,6 +4,8 @@
 #include "openmoo2/ui/game_menu.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -382,6 +384,43 @@ TEST_CASE("game menu: a failed save shows its box and keeps the list open", "[ui
     click(screen, row_at(0));
     CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::push);
     CHECK(screen.state().page == ui::GameMenuPage::save);
+}
+
+TEST_CASE("game menu: a save that is written after the question of a box closes the menu, too (#1122)",
+          "[ui][game-menu]") {
+    Log log;
+    bool written = false;
+    ui::GameMenuActions a = actions(log);
+    a.save = [](std::size_t, const std::string&) -> std::optional<ui::Transition> {
+        return ui::Transition::push(std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "?", [](bool) {}));
+    };
+    a.saved_later = [&written] { return std::exchange(written, false); };
+    ui::GameMenuScreen screen(blank_art(false), still(), std::move(a));
+    screen.handle(letter('s'));
+    click(screen, row_at(0));
+    CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::push);
+    CHECK(screen.tick().kind == ui::Transition::Kind::stay);  // NO: the list stays open
+    written = true;
+    CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("question box: ENTER is no YES where it may still belong to something else (#1122)", "[ui][game-menu]") {
+    for (const bool counts : {true, false}) {
+        ui::ConfirmBoxScreen box(nullptr, nullptr, "?", [](bool) {});
+        std::optional<bool> answer;
+        box.set_enter_counts(counts);
+        box.set_follow_up([&answer](bool yes) {
+            answer = yes;
+            return ui::Transition::pop();
+        });
+        CHECK((box.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop) == counts);
+        CHECK(answer.has_value() == counts);
+        answer.reset();
+        CHECK(box.handle(letter('y')).kind == ui::Transition::Kind::pop);
+        CHECK(answer == true);
+        CHECK(box.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::pop);
+        CHECK(answer == false);
+    }
 }
 
 TEST_CASE("load list of the main menu: no other page, cancel and Escape close it", "[ui][game-menu]") {

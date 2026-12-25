@@ -42,7 +42,7 @@ save and the turn's auto-saves elsewhere (for scripted runs).
 ### What stands in the way (#556, #1122)
 
 Before the program writes over a file of the table above that holds **another game** than the running one, in the Remake also a **further state of the same
-game**, it keeps that file as `KEPT1`, `KEPT2` and so on: of each game the furthest and the latest state, for up to ten games. The whole rule, what happens when it is not
+game**, it keeps that file as `KEPT1`, `KEPT2` and so on; a kept state goes only when a newer one of the same game has got as far, for up to ten games. The whole rule, what happens when it is not
 possible, where the player finds the files and what becomes of the `.backup` files of older versions: [`kept-games.md`](kept-games.md).
 
 In Classic slot 10 is written as soon as a new game is made, as in the original (#990). Such a first save (no name, first date) has not been played, so it
@@ -95,7 +95,8 @@ with such a file was not tried.
 
 ### Closing the window (#603)
 
-The X of the window saves the game to slot 10, as leaving through the menu does. When that fails (write-protected or held file, a folder of that name, a save
+The X of the window saves the game to slot 10, as leaving through the menu does; in the Remake neither writes anything when the game was only looked at
+(`nothing_played`, [`kept-games.md`](kept-games.md)). When the saving fails (write-protected or held file, a folder of that name, a save
 of the original in the place, a game there that cannot be kept):
 
 1. The game goes to the file `CLOSED` in the same folder. The load lists show it among the other files. *Continue* of the Remake takes it while it is newer

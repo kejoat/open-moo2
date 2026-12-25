@@ -1077,7 +1077,7 @@ log_small_files = 3
 game_last_slot = 0
 
 # The later states of your games that you did not want to continue with; Continue does not offer them again.
-# Values: written by the program, or empty. Default: empty. Example: game_declined_states = 0123456789abcdef:0:0:35200
+# Values: written by the program, or empty. Default: empty. Example: game_declined_states = 0123456789abcdef:133795812000000000
 game_declined_states =
 
 # The last new game: its level, from the easiest (0) to the hardest (4).

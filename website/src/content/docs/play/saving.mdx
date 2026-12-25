@@ -52,9 +52,11 @@ exactly there: the same ships, places and orders. Classic cannot do this, like t
 
 - Closing the window during a game saves to slot 10, like leaving through the menu. If that fails, the game goes to a
   second file, `CLOSED`, which the load list shows. If that fails too, the window stays open and the game asks.
-- **Of each game the furthest and the latest state stay, for up to ten games.** Before the program writes over the save of
-  another game, or in the Remake over a further or later state of your own, it keeps it. When one more game comes, the one
-  that was not played for the longest time goes. The load list of the Remake shows them on the page "kept".
+- **What would be written over is kept:** the save of another game, in the Remake also a further or later state of your own.
+  A kept state goes only when a newer one of the same game has got just as far. That holds for up to ten games; when one
+  more comes, the one that was not played for the longest time goes. The load list of the Remake shows them on the page
+  "kept".
+- When you load a save in the Remake only to look at it and leave again, nothing is saved.
 - When that is not possible, for example because the disk is full, the Remake asks before you save to a slot in use.
 - **You were further already:** when a later state of your game is there, Continue asks which one you want to go on with.
 - In Classic the kept games are in the folder of the saves as `KEPT1.GAM`, `KEPT2.GAM` and so on. Close the game and copy,

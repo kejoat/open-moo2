@@ -331,7 +331,12 @@ ui::Transition leave_program(const Options& options, Session& session) {
         (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
         return ui::Transition::quit();
     }
-    session.own_files->waited = false;  // here a moment of waiting is worth it again
+    if (nothing_played(session)) {
+        OPENMOO2_LOG_INFO("app", "leaving: nothing was played since {} was loaded, nothing is written",
+                          log::path_str(session.own_files->loaded_from));
+        return ui::Transition::quit();
+    }
+    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
     const std::string err = write_auto_save(session);
     if (err.empty()) {
         remember_slot(session, kAutoSaveSlot);
@@ -351,7 +356,12 @@ std::unique_ptr<ui::Screen> close_program(const Options& options, Session& sessi
     if (!session.in_game || campaign_forbids_saving(session)) {
         return nullptr;
     }
-    session.own_files->waited = false;  // as in leave_program
+    if (nothing_played(session)) {  // as in leave_program
+        OPENMOO2_LOG_INFO("app", "the window is closed: nothing was played since {} was loaded, nothing is written",
+                          log::path_str(session.own_files->loaded_from));
+        return nullptr;
+    }
+    session.own_files->waited_for.clear();
     const std::string err = write_closing_save(session);
     if (err.empty()) {
         return nullptr;
@@ -596,7 +606,7 @@ ui::Transition continue_game(const Options& options, Session& session) {
         OPENMOO2_LOG_INFO("app", "continue: the player is asked about the further state {}",
                           log::path_str(further->file));
         auto box = question_box(
-            session, render::utf8_to_font_text(further_state_question(session, slot, *further)),
+            session, render::utf8_to_font_text(further_state_question(session, *further)),
             [&options, &session, file = further->file] {
                 return into_game(load_slot(options, session, read_save_slot(file, kAutoSaveSlot), false));
             },

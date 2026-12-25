@@ -129,6 +129,7 @@ struct Sidecar {
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};
     bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns
+    friend bool operator==(const Sidecar&, const Sidecar&) = default;
 };
 
 [[nodiscard]] Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string_view name = "<memory>");

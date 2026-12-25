@@ -73,6 +73,7 @@ inline Game running_game(const std::string& name, save::SidecarMode mode, std::u
     const auto map = app::open_galaxy_map(g.options, g.session);
     INFO((map ? std::string{} : map.error()));
     REQUIRE(map.has_value());
+    g.session.own_files->loaded_game.reset();  // as after a first order: leaving writes the game (nothing_played)
     return g;
 }
 

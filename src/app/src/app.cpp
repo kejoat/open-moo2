@@ -1086,7 +1086,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     std::error_code time_ec;
     if (const auto written = std::filesystem::last_write_time(load_path, time_ec); !time_ec) {
-        session.own_files->loaded_at = written;  // another way of this game may stand in the slots (kept-games.md)
+        // Another way of this game may stand in the slots (kept-games.md). Never later than now: a clock once wrong.
+        session.own_files->loaded_at = std::min(written, std::filesystem::file_time_type::clock::now());
     }
     session.campaign = std::move(campaign);
     session.rules_choice_pending = offer_rules;
@@ -1173,6 +1174,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (map) {
         arm_loaded_reports(session, **map);
         arm_campaign_end(session, **map);
+        remember_loaded_state(session, load_path);
     }
     return map;
 }

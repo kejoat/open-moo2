@@ -168,6 +168,11 @@ struct SaveList {
 // (continue_slot). Returns why neither could be written, empty = one is.
 inline constexpr std::string_view kClosedSaveName = "CLOSED";
 [[nodiscard]] std::string write_closing_save(const Session& session);
+// The Remake: whether the game stands as it was loaded, and its file is still there. Then leaving writes nothing: a
+// look at an old save takes the place of none.
+[[nodiscard]] bool nothing_played(const Session& session);
+// Called when a load is through.
+void remember_loaded_state(Session& session, const std::filesystem::path& file);
 // What "Continue" loads: `slot` (slot 10 of the lists), in the Remake the second place when that is newer. An older
 // game is never opened without a word (#1114).
 struct ContinueGame {
@@ -177,9 +182,8 @@ struct ContinueGame {
 [[nodiscard]] ContinueGame continue_slot(const Session& session, SaveSlot slot);
 // That question, UTF-8.
 [[nodiscard]] std::string older_game_question(const Session& session, const ContinueGame& found);
-// The question whether to go on with a further state of the game in `slot` (kept_games.hpp), UTF-8.
-[[nodiscard]] std::string further_state_question(const Session& session, const SaveSlot& slot,
-                                                 const FurtherState& further);
+// The question whether to go on with a further state of the game that Continue would load (kept_games.hpp), UTF-8.
+[[nodiscard]] std::string further_state_question(const Session& session, const FurtherState& further);
 
 // The session knows that `file` holds `content`, a save of `game` (#580): a Keeping does not take it apart while file
 // and sidecar hold exactly that.

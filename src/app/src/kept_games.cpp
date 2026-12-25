@@ -148,20 +148,32 @@ std::vector<fs::path> files_in(const fs::path& dir) {
 // A save and what it holds.
 struct Kept {
     fs::path file;
-    fs::file_time_type played{};
-    bool known = false;  // it could be read, and somebody is still in the game
+    fs::file_time_type stamp{};   // of the file
+    fs::file_time_type played{};  // the same, but never later than now: a clock that was wrong once
+    bool known = false;           // it could be read, and somebody is still in the game
+    bool broken = false;          // it is no save any more, or a game that is over
     GameIdentity game{};
     GameProgress progress{};
 };
+fs::file_time_type not_later_than_now(fs::file_time_type stamp) {
+    return std::min(stamp, fs::file_time_type::clock::now());
+}
 Kept look_at(const fs::path& file) {
     std::error_code ec;
-    Kept out{.file = file, .played = fs::last_write_time(file, ec)};
+    Kept out{.file = file, .stamp = fs::last_write_time(file, ec)};
+    out.played = not_later_than_now(out.stamp);
     const log::Quiet quiet;  // a look at it is no loading
-    if (const auto save = save::load_save_with_sidecar(file); save && is_save(*save)) {
+    const auto save = save::load_save_with_sidecar(file);
+    if (save && is_save(*save)) {
         const save::Sidecar* sidecar = save->sidecar ? &*save->sidecar : nullptr;
         out.known = !nobody_left(save->save);
+        out.broken = !out.known;
         out.game = game_identity(save->save, sidecar);
         out.progress = game_progress(save->save, sidecar);
+    } else {  // not one that only cannot be read now, or only by this program
+        using Code = save::SaveErrorCode;
+        out.broken = save || (save.error().code != Code::held && save.error().code != Code::io &&
+                              save.error().code != Code::newer_program);
     }
     return out;
 }
@@ -171,6 +183,26 @@ std::vector<Kept> kept_games(const fs::path& dir) {
         if (kept_number(file) != 0) {
             out.push_back(look_at(file));
         }
+    }
+    return out;
+}
+
+// Which states of one game stay: all but those that a later one has caught up with, written later and at least as far.
+// So a dead end stays, the way he plays now, and what he left last; a look at some old saves takes none of them away.
+// Above kStatesOfGame the least far goes, never the latest.
+std::vector<const Kept*> states_that_stay(std::vector<const Kept*> states) {
+    // The latest first; of the same time the less far first, so that neither has caught up with the other.
+    std::ranges::sort(states, [](const Kept* a, const Kept* b) {
+        return a->played != b->played ? a->played > b->played : a->progress < b->progress;
+    });
+    std::vector<const Kept*> out;  // each further than the one before it
+    for (const Kept* k : states) {
+        if (out.empty() || k->progress > out.back()->progress) {
+            out.push_back(k);
+        }
+    }
+    if (out.size() > kStatesOfGame) {
+        out.erase(out.begin() + 1, out.begin() + static_cast<std::ptrdiff_t>(out.size() - kStatesOfGame + 1));
     }
     return out;
 }
@@ -212,7 +244,9 @@ std::string copy_to(const save::SaveContent& content, const fs::path& from, cons
     std::vector<fs::path> written;  // by this call: nothing else is taken away again
     const auto give_up = [&](std::string why) {
         for (const fs::path& file : written) {
-            fs::remove(file, ec);
+            if (fs::remove(file, ec); ec) {
+                break;  // a scanner has it: a save that stays keeps its sidecar, too
+            }
         }
         return why;
     };
@@ -229,8 +263,8 @@ std::string copy_to(const save::SaveContent& content, const fs::path& from, cons
     if (!holds(to, content, kPatience)) {
         return give_up("the copy is not complete");
     }
-    if (const auto played = fs::last_write_time(from, ec); !ec) {  // the list shows when it was played
-        fs::last_write_time(to, played, ec);
+    if (const auto stamp = fs::last_write_time(from, ec); !ec) {  // the list shows when it was played
+        fs::last_write_time(to, not_later_than_now(stamp), ec);
     }
     return {};
 }
@@ -252,27 +286,33 @@ bool young(const GameProgress& p) {
     return p.maps == 0 && p.stardate < kFirstStardate + kYoungTurns;
 }
 
-// The kept states of one game in one format.
+// The kept states of one game in one format, or one file that holds none any more.
 struct KeptGame {
+    bool broken = false;
     GameIdentity game{};
     GameProgress furthest{};
     fs::file_time_type played = fs::file_time_type::min();
-    std::vector<fs::path> files{};
+    std::vector<Kept> files{};
 };
 // The kept games but that of `coming`. A file that is held just now counts for none and never goes.
 std::vector<KeptGame> by_game(const std::vector<Kept>& all, const Kept& coming) {
     std::vector<KeptGame> out;
     for (const Kept& k : all) {
+        if (k.broken) {
+            out.push_back({.broken = true, .played = k.played, .files = {k}});
+            continue;
+        }
         if (!k.known || (k.game == coming.game && same_format(k.file, coming.file))) {
             continue;
         }
-        auto at = std::ranges::find_if(
-            out, [&](const KeptGame& g) { return g.game == k.game && same_format(g.files.front(), k.file); });
+        auto at = std::ranges::find_if(out, [&](const KeptGame& g) {
+            return !g.broken && g.game == k.game && same_format(g.files.front().file, k.file);
+        });
         if (at == out.end()) {
             at = out.insert(at, KeptGame{.game = k.game});
         }
         at->furthest = std::max(at->furthest, k.progress);
-        at->files.push_back(k.file);
+        at->files.push_back(k);
     }
     return out;
 }
@@ -284,7 +324,7 @@ void look_when_played(const fs::path& dir, std::vector<KeptGame>& games) {
         }
         const Kept save = look_at(file);
         for (KeptGame& g : games) {
-            if (save.known && save.game == g.game) {
+            if (save.known && !g.broken && save.game == g.game) {
                 g.played = std::max(g.played, save.played);
             }
         }
@@ -341,20 +381,25 @@ bool Keeping::make_way(const fs::path& file) {
                                                  (classic_ || known->second.progress <= now_) &&
                                                  holds(file, known->second.content)) {
         OPENMOO2_LOG_DEBUG("app", "{} holds what this game left there: nothing to check", log::path_str(file));
+        own.waited_for.erase(file);
         return true;
     }
     ++own.full_checks;
     OPENMOO2_LOG_DEBUG("app", "{} is read to see whose game it holds", log::path_str(file));
-    (void)save::settle_sidecar(file);  // a saving that did not end: its right sidecar comes to its place (#992)
+    // A saving that did not end: its right sidecar comes to its place (#992).
+    const bool settled = save::settle_sidecar(file).in_place;
     std::optional<save::SaveContent> content;
     const auto old = [&] {
         const log::Quiet quiet;  // a look at the old file is no loading
-        return who_ == SaveWriter::automatic && !own.waited ? save::load_save_patiently(file, &content)
-                                                            : save::load_save_with_sidecar(file, &content);
+        return who_ == SaveWriter::automatic && !own.waited_for.contains(file)
+                   ? save::load_save_patiently(file, &content)
+                   : save::load_save_with_sidecar(file, &content);
     }();
-    const bool held = !old && old.error().code == save::SaveErrorCode::held;
-    if (who_ == SaveWriter::automatic) {
-        own.waited = held;  // as long as it stays so, no turn stands still for it again
+    const bool held = !settled || (!old && old.error().code == save::SaveErrorCode::held);
+    if (!held) {
+        own.waited_for.erase(file);
+    } else if (who_ == SaveWriter::automatic) {
+        own.waited_for.insert(file);  // as long as it stays so, no turn stands still for it again
     }
     if (held) {  // nobody can say whose game it is (#1111)
         OPENMOO2_LOG_WARN("app", "{} or its sidecar is held by another program and is not written over",
@@ -399,51 +444,57 @@ bool Keeping::make_way(const fs::path& file) {
     return who_ == SaveWriter::confirmed || (classic_ && who_ == SaveWriter::player);
 }
 
-// Of each game the state played furthest and the one written last stay, often the same file.
+// The state in `file` and the kept ones of its game: see states_that_stay.
 bool Keeping::keep(const fs::path& file, const save::SaveContent& content, const GameIdentity& game,
                    const GameProgress& progress) {
     OwnFiles& own = *session_.own_files;
     const fs::path dir = file.parent_path();
     const std::vector<Kept> all = kept_games(dir);
     std::error_code ec;
-    const Kept coming{
-        .file = file, .played = fs::last_write_time(file, ec), .known = true, .game = game, .progress = progress};
-    std::vector<const Kept*> states{&coming};  // the first of equals wins
-    bool there = false;                        // this very state is kept: a saving did not end, or did not work
+    const fs::file_time_type stamp = fs::last_write_time(file, ec);
+    const Kept coming{.file = file,
+                      .stamp = stamp,
+                      .played = not_later_than_now(stamp),
+                      .known = true,
+                      .game = game,
+                      .progress = progress};
+    std::vector<const Kept*> states;
+    bool there = false;  // this very state is kept: a saving did not end, or did not work
     for (const Kept& k : all) {
         if (k.known && k.game == game && same_format(k.file, file)) {
             states.push_back(&k);
-            there = there || (k.progress == progress && k.played == coming.played);
+            there = there || (k.progress == progress && k.stamp >= stamp && holds(k.file, content));
         }
     }
-    if (there) {
-        states.erase(states.begin());
+    if (!there) {
+        states.push_back(&coming);
     }
-    const Kept* const furthest =
-        *std::ranges::max_element(states, {}, [](const Kept* k) { return std::pair{k->progress, k->played}; });
-    const Kept* const latest = *std::ranges::max_element(states, {}, [](const Kept* k) { return k->played; });
+    const std::vector<const Kept*> stay = states_that_stay(states);
+    const auto stays = [&stay](const Kept* k) { return std::ranges::find(stay, k) != stay.end(); };
     // Only when this has worked: else the state that comes may be written over without a copy of it.
-    std::vector<fs::path> goes;
+    std::vector<Kept> goes;
     for (const Kept* k : states) {
-        if (k != furthest && k != latest && k != &coming) {
-            goes.push_back(k->file);
+        if (k != &coming && !stays(k)) {
+            goes.push_back(*k);
         }
     }
     const auto kept = [&] {
-        superseded_.insert(superseded_.end(), goes.begin(), goes.end());
+        superseded_.reserve(superseded_.size() + goes.size());
+        for (const Kept& k : goes) {
+            superseded_.emplace_back(k.file, k.stamp);
+        }
         return true;
     };
     if (there) {
         return kept();
     }
-    if (furthest != &coming && latest != &coming) {
+    if (!stays(&coming)) {
         if (who_ == SaveWriter::player && !(game == running_)) {  // it has a name somebody gave it
             own.in_the_way.why = InTheWay::Why::further_kept;
-            own.in_the_way.kept_stardate = furthest->progress.stardate;
+            own.in_the_way.kept_stardate = stay.back()->progress.stardate;
             return false;
         }
-        OPENMOO2_LOG_INFO("app", "{} is neither the furthest nor the latest state of its game: not kept",
-                          log::path_str(file));
+        OPENMOO2_LOG_INFO("app", "{}: a later kept state of its game has got as far, not kept", log::path_str(file));
         return kept();
     }
     const fs::path place = free_place(dir, file.extension());
@@ -458,10 +509,11 @@ bool Keeping::keep(const fs::path& file, const save::SaveContent& content, const
     std::vector<KeptGame> games = by_game(all, coming);
     if (games.size() + 1 > kKeptGames) {
         const std::size_t too_many = games.size() + 1 - kKeptGames;
-        std::erase_if(games, [&](const KeptGame& g) { return g.game == running_; });
+        std::erase_if(games, [&](const KeptGame& g) { return !g.broken && g.game == running_; });
         look_when_played(dir, games);
-        std::ranges::sort(games, {},
-                          [](const KeptGame& g) { return std::tuple{!young(g.furthest), g.played, g.furthest}; });
+        std::ranges::sort(games, {}, [](const KeptGame& g) {
+            return std::tuple{!g.broken, !young(g.furthest), g.played, g.furthest};
+        });
         for (std::size_t i = 0; i < std::min(too_many, games.size()); ++i) {
             goes.insert(goes.end(), games[i].files.begin(), games[i].files.end());
         }
@@ -470,7 +522,11 @@ bool Keeping::keep(const fs::path& file, const save::SaveContent& content, const
 }
 
 void Keeping::written() {
-    for (const fs::path& file : std::exchange(superseded_, {})) {
+    for (const auto& [file, stamp] : std::exchange(superseded_, {})) {
+        std::error_code ec;
+        if (fs::last_write_time(file, ec) != stamp || ec) {
+            continue;  // another program has used the number for something else meanwhile
+        }
         if (remove_kept(file)) {
             session_.own_files->files.erase(file);  // another state may get this number
         }
@@ -566,8 +622,9 @@ std::vector<fs::path> kept_files(const fs::path& dir) {
 
 namespace {
 
-// "<game>:<maps>:<attempt>:<stardate x 10>"; the game as the start of a hash, so no name stands in the settings.
-std::string declined_mark(const GameIdentity& game, const GameProgress& progress) {
+// "<game>:<time>"; the game as the start of a hash, so no name stands in the settings, the time in the units of the
+// file system.
+std::string declined_mark(const GameIdentity& game, fs::file_time_type stamp) {
     Sha256 sha;
     for (const auto& [x, y] : game.stars) {
         sha.update(std::format("{} {}\n", x, y));
@@ -577,8 +634,8 @@ std::string declined_mark(const GameIdentity& game, const GameProgress& progress
     }
     sha.update(game.campaign);
     constexpr std::size_t kLetters = 16;
-    return std::format("{}:{}:{}:{}", to_hex(sha.finish()).substr(0, kLetters), progress.maps, progress.attempt,
-                       progress.stardate);
+    return std::format("{}:{}", to_hex(sha.finish()).substr(0, kLetters),
+                       static_cast<std::int64_t>(stamp.time_since_epoch().count()));
 }
 
 std::vector<std::string_view> marks_in(std::string_view text) {
@@ -597,23 +654,16 @@ std::string_view game_of_mark(std::string_view mark) {
     return mark.substr(0, mark.find(':'));
 }
 
-// The progress in a mark; nothing when it is none.
-std::optional<GameProgress> progress_of_mark(std::string_view mark) {
-    std::array<std::int64_t, 3> numbers{};
-    for (std::int64_t& n : numbers) {
-        const std::size_t colon = mark.find(':');
-        if (colon == std::string_view::npos) {
-            return std::nullopt;
-        }
-        mark.remove_prefix(colon + 1);
-        const std::string_view digits = mark.substr(0, mark.find(':'));
-        if (const auto [end, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), n);
-            ec != std::errc{} || end != digits.data() + digits.size()) {
-            return std::nullopt;
-        }
+// The time in a mark; nothing when it is none.
+std::optional<std::int64_t> time_of_mark(std::string_view mark) {
+    const std::size_t colon = mark.find(':');
+    if (colon == std::string_view::npos) {
+        return std::nullopt;
     }
-    return GameProgress{numbers[0], numbers[1],
-                        static_cast<std::uint16_t>(std::clamp<std::int64_t>(numbers[2], 0, 65535))};
+    const std::string_view digits = mark.substr(colon + 1);
+    std::int64_t out = 0;
+    const auto [end, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), out);
+    return ec == std::errc{} && end == digits.data() + digits.size() ? std::optional{out} : std::nullopt;
 }
 
 }  // namespace
@@ -623,33 +673,36 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
     if (!mine.known) {
         return std::nullopt;
     }
-    std::optional<FurtherState> best;
+    std::vector<Kept> further;
     for (const fs::path& file : files_in(chosen.parent_path())) {
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         if (file == chosen || !same_format(file, chosen) ||
             !(is_kept_game(file) || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == "SAVE10")) {
             continue;
         }
-        const Kept other = look_at(file);
-        if (other.known && other.game == mine.game && other.progress > (best ? best->progress : mine.progress)) {
-            best = FurtherState{.file = file,
-                                .progress = other.progress,
-                                .chosen = mine.progress,
-                                .campaign = !mine.game.campaign.empty(),
-                                .mark = declined_mark(other.game, other.progress)};
+        if (Kept other = look_at(file); other.known && other.game == mine.game && other.progress > mine.progress) {
+            further.push_back(std::move(other));
         }
     }
-    if (!best) {
+    if (further.empty()) {
         return std::nullopt;
     }
-    for (const std::string_view mark : marks_in(session.options.declined_states)) {
-        if (const auto declined = progress_of_mark(mark);
-            declined && game_of_mark(mark) == game_of_mark(best->mark) && *declined >= best->progress) {
-            OPENMOO2_LOG_DEBUG("app", "continue: the further state {} was declined before", log::path_str(best->file));
+    // The one written last, not the furthest: that may be a dead end he has given up.
+    const Kept& best =
+        *std::ranges::max_element(further, {}, [](const Kept& k) { return std::pair{k.played, k.progress}; });
+    const std::string mark = declined_mark(best.game, best.stamp);
+    for (const std::string_view m : marks_in(session.options.declined_states)) {
+        if (const auto declined = time_of_mark(m);
+            declined && game_of_mark(m) == game_of_mark(mark) && *declined >= best.stamp.time_since_epoch().count()) {
+            OPENMOO2_LOG_DEBUG("app", "continue: the further state {} was declined before", log::path_str(best.file));
             return std::nullopt;
         }
     }
-    return best;
+    return FurtherState{.file = best.file,
+                        .progress = best.progress,
+                        .chosen = mine.progress,
+                        .campaign = !mine.game.campaign.empty(),
+                        .mark = mark};
 }
 
 std::string with_declined(std::string_view remembered, std::string_view mark) {
