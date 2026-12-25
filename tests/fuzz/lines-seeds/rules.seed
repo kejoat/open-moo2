@@ -1,0 +1,6 @@
+openmoo2-rules 1
+ruleset own
+value a.b -3
+table a.c 2 2
+  1 2
+  3 4

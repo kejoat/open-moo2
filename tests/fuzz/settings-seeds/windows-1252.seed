@@ -1,0 +1,11 @@
+# mine
+[sound]
+music_volume = 7
+[gameplay]
+skip_intro = true
+save_dir = D:/Games/Müller
+build_list = every | 5 9 trade | First
+build_list = none | | Second
+[somewhere]
+unknown = 3
+; end

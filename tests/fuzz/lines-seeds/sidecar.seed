@@ -1,0 +1,9 @@
+openmoo2-sidecar 3
+remake 0.1.0
+mode modern
+ruleset classic-1.31
+overlay own
+option fix.economy.one
+rules-hash cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+save-sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+command 0 research 0 41 96

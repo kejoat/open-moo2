@@ -1,0 +1,6 @@
+state = window
+maximized = false
+monitor = One
+monitor_place = 0 0 1920 1080
+window = 10 10 800 600
+resolution = auto
