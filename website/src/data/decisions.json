@@ -53,20 +53,6 @@
 			"why": "The large map is what one wants from it. A box is only open for a moment, and then it has to be easy to read."
 		},
 		{
-			"id": "Q94",
-			"when": "later",
-			"issue": 1021,
-			"title": "Your own pictures: should JPEG files work too?",
-			"asked": "2026-12-25",
-			"about": "The council hall reads a picture of your own from a folder beside your saved games, and the audience, the news and the invaders follow with the next versions. Today only PNG files work, because the program can read those by itself. Most picture programs and services can save PNG, but many give JPEG at first. For JPEG the program needs one more library, and a new one needs your yes. A JPEG file in the folder is not lost today: the log says that it has to be saved as PNG.",
-			"options": [
-				{ "key": "a", "name": "PNG only", "means": "Nothing new comes into the program. Whoever has a JPEG opens it once in a picture program and saves it as PNG." },
-				{ "key": "b", "name": "JPEG as well", "means": "We choose a small, well-known library, check its licence and its safety first, and tell you which one before it comes in." }
-			],
-			"recommend": "a",
-			"why": "Every additional reader of files from others is one more place that can have a fault, and saving as PNG takes a few seconds."
-		},
-		{
 			"id": "Q93",
 			"when": "later",
 			"issue": 1060,
@@ -238,6 +224,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S124", "issue": 1021, "date": "2026-12-25", "title": "Own pictures as JPEG", "decision": "JPEG files work as well as PNG (option b). We choose a small, well-known library, check its licence and safety first, and tell the owner which one before it comes in.", "effect": "A task of its own, issue 1177, after the own pictures for audience, news and invaders are on main." },
 		{ "id": "S123", "issue": 1032, "date": "2026-12-25", "title": "Computer players and ships with too many fighters", "decision": "A switch that repairs it, on in the Remake (option C, against our recommendation). Computer players count the larger fighters with their real space, so everybody designs ships by the same rules.", "effect": "New games of the Remake; Classic stays as the original. The computer players' fighter ships become weaker late in long games. In work: issue 1032." },
 		{ "id": "S122", "issue": 1055, "date": "2026-12-25", "title": "Galaxy map: Fill is preset for new players, and with Crisp the boxes stand at the top", "decision": "New players start with the setting Fill. Crisp stays an option; there the five boxes at the right stand at the top, and the free space is below them. No metal plates.", "effect": "The picture fills the window from the start. Whoever has the game already keeps their own setting." },
 		{ "id": "S121", "issue": 532, "date": "2026-12-25", "title": "Tutorial: the look is right, the home star comes to the middle", "decision": "The tutorial looks right as it is built. The map brings the home star to the middle, where it blinks, and goes back. The same movement shows the target of the fleet later. The offer at the first start of the program leads to this tutorial, and the old first tour goes.", "effect": "After the independent tester and the last repairs it comes into the game." },
