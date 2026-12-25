@@ -64,3 +64,7 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | decisions/q92-3.webp | The panel at different widths: Picture 1720 wide, for question Q92 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
 | decisions/q92-4.webp | The widest picture: The whole battle, for question Q92 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
 | decisions/q92-5.webp | The page to arrange it: Battle panel, page of the options, for question Q92 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q95-1.webp | A star's box, 1920x1080, smallest size of the map: A: the box keeps today's size, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q95-2.webp | A star's box, 1920x1080, smallest size of the map: B: the box follows the map, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q95-3.webp | The letters in their real size: A: today's size, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q95-4.webp | The letters in their real size: B: follows the map, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |

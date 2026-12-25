@@ -2,6 +2,30 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q95",
+			"when": "later",
+			"issue": 454,
+			"title": "A smaller picture shows more of the map: should the boxes get smaller too?",
+			"asked": "2026-12-25",
+			"about": "You will be able to choose how large the map, the battles and the long lists are shown, but only where a smaller size really shows more. This question is about the boxes over the map: a star, a fleet, the game menu, messages. A box shows nothing more when it is smaller, only its letters get smaller.",
+			"pictures": [
+				{ "title": "A star's box, 1920x1080, smallest size of the map", "note": "Real pictures, made half as large here.", "images": [
+					{ "file": "q95-1.webp", "label": "A: the box keeps today's size", "alt": "Galaxy map with many stars and a large box of one star system", "width": 960, "height": 540 },
+					{ "file": "q95-2.webp", "label": "B: the box follows the map", "alt": "The same map with a box half as large", "width": 960, "height": 540 }
+				] },
+				{ "title": "The letters in their real size", "note": "A part of the same two pictures, dot for dot.", "images": [
+					{ "file": "q95-3.webp", "label": "A: today's size", "alt": "Part of the large box, large letters", "width": 640, "height": 360 },
+					{ "file": "q95-4.webp", "label": "B: follows the map", "alt": "The small box, small letters", "width": 640, "height": 360 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Boxes keep today's size", "means": "The map shows more, and you read the boxes as before. On some screens an exact fit is not possible; at 3840x2160 with the middle size the boxes are a quarter smaller than today, still easy to read." },
+				{ "key": "b", "name": "Boxes follow the map", "means": "Everything has the same size. A box covers less of the map, but its letters are half as large on a 1920x1080 screen." }
+			],
+			"recommend": "a",
+			"why": "The large map is what one wants from it. A box is only open for a moment, and then it has to be easy to read."
+		},
+		{
 			"id": "Q94",
 			"when": "later",
 			"issue": 1021,
