@@ -272,6 +272,11 @@ const BattleTilePlace* BattleTilePlan::find(bool own, BattleContent what) const 
     return at == tiles.end() ? nullptr : &*at;
 }
 
+bool tab_for_want_of_room(const BattleTilePlan& plan, bool own, const BattleTile& wanted) noexcept {
+    const BattleTilePlace* place = plan.find(own, wanted.what);
+    return wanted.as == TileState::tile && place != nullptr && place->tabs.front() != wanted.what;
+}
+
 TabWordWidth tab_word_width(BattleContent what) noexcept {
     switch (what) {
         case ship:

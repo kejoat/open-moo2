@@ -8,9 +8,11 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/ui/battle_panel_preview.hpp"
 #include "openmoo2/ui/battle_panel_screen.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
@@ -185,6 +187,23 @@ Expected<std::shared_ptr<const ui::MetalArt>, std::string> dialog_art(Session& s
     return ui::load_metal_art(*session.assets);
 }
 
+// The small picture of a battle's panel (#1099); without it the page still works.
+std::shared_ptr<ui::BattlePanelPreview> panel_preview(Session& session, Language language) {
+    if (!session.assets || !session.rules) {
+        return nullptr;
+    }
+    auto preview =
+        ui::load_battle_panel_preview(*session.assets,
+                                      std::make_shared<const ui::PreviewRules>(ui::PreviewRules{
+                                          session.rules->combat, session.rules->tactical, session.rules->design}),
+                                      language);
+    if (!preview) {
+        OPENMOO2_LOG_WARN("app", "battle panel page: no picture of the panel: {}", preview.error());
+        return nullptr;
+    }
+    return *std::move(preview);
+}
+
 // What a click on an action row opens.
 ui::Transition open_window(Session& session, const SettingsHost& host, ui::SettingsScreen& page,
                            std::string_view what) {
@@ -207,13 +226,17 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
     }
     if (what == "battle_panel") {
         const ComfortFeatures& now = page.values().comforts;
-        const std::int32_t width =
-            host.canvas ? std::min(host.canvas().w, ui::kTacticalLargestCanvas.w) : ui::kScreenSize.w;
-        return ui::Transition::push(std::make_unique<ui::BattlePanelScreen>(
-            page.art(), now.battle_panel, width, now.battle_numbers, page.values().language,
+        const auto width = [&host] {
+            return host.canvas ? std::min(host.canvas().w, ui::kTacticalLargestCanvas.w) : ui::kScreenSize.w;
+        };
+        auto screen = std::make_unique<ui::BattlePanelScreen>(
+            page.art(), now.battle_panel, width(), now.battle_numbers, page.values().language,
             [&page](const BattlePanelTiles& tiles) {
                 page.change([&tiles](ComfortSettings& v) { v.comforts.battle_panel = tiles; });
-            }));
+            });
+        screen->set_width_now(width);
+        screen->set_preview(panel_preview(session, page.values().language));
+        return ui::Transition::push(std::move(screen));
     }
     return host.other ? host.other(what) : ui::Transition::stay();
 }

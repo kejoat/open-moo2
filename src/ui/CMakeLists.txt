@@ -72,6 +72,7 @@ openmoo2_add_module(ui
         src/fleets_screen.cpp
         src/fleet_panel.cpp src/ship_window.cpp src/battle_portrait.cpp src/battle_windows.cpp src/battle_tiles.cpp
         src/battle_tiles_view.cpp src/battle_letters.cpp src/battle_panel_screen.cpp
+        src/battle_panel_preview.cpp
         src/tactical_panel.cpp
         src/tactical_options.cpp
         src/tactical_anim.cpp
