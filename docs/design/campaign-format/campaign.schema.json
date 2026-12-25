@@ -24,7 +24,7 @@
         "ruler": { "type": "string", "pattern": "^(ask|[a-z0-9_]+(\\.[a-z0-9_]+)+)$" },
         "screens": {
           "enum": ["none", "new_game"],
-          "description": "new_game: the first map begins with the screens of a new game, set as this file says."
+          "description": "new_game: the first map begins with the screens of a new game, set as this file says. Needs a guide on that map that lets only the marked place react."
         }
       }
     },

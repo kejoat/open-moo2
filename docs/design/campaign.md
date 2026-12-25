@@ -713,7 +713,8 @@ shows. The marks are those of [`tutorial.md`](tutorial.md) ("Marks").
 
 **Other new parts:** the effect `remove_ships` (`who`) takes all ships of an empire that belong to no group, so an author can replace the ships of
 the start. `"screens": "new_game"` in `player` begins the campaign with the screens of a new game; they are set as the file says, the player confirms
-them and chooses a name and a banner.
+them and chooses a name and a banner. It needs a guide with `"only_marked": true` on that map: else the player could choose a difficulty, rules and a race that the campaign
+does not take, and nobody would tell him (#1086).
 
 **How it works.** `campaign/guide.hpp` is the model. Every screen answers `guide_place()` itself: where is this part, what has to be clicked, is it
 done (`ui/guide_places.*`). `app/campaign_guide.*` asks the screen on top, draws the box of `ui/tutorial_layer.*`, lets events through or not, and
