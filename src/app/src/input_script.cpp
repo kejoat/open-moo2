@@ -5,13 +5,12 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <optional>
 #include <utility>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 
@@ -360,12 +359,12 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
 }
 
 Expected<InputScript, std::string> load_input_script(const std::string& path, render::Size area) {
-    std::ifstream in(content::from_utf8(path), std::ios::binary);
-    if (!in) {
-        return Unexpected{std::format("cannot read the input script '{}'", path)};
+    constexpr std::uint64_t kMostBytes = 64ULL * 1024 * 1024;
+    const auto text = read_file_text(content::from_utf8(path), kMostBytes);
+    if (!text) {
+        return Unexpected{std::format("cannot read the input script '{}': {}", path, text.error().text())};
     }
-    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    return parse_input_script(text, path, area);
+    return parse_input_script(*text, path, area);
 }
 
 }  // namespace openmoo2::app

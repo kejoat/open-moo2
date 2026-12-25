@@ -36,7 +36,9 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
 - **Limits** (so a damaged or hostile file cannot make the reader allocate without bound): a file of at most 256 MiB,
   a record of at most 64 KiB, a table of at most 1,000,000 slots, a text section of at most 1 MiB (the message log 8 MiB), a text line of at
-  most 4,096 bytes. Every length is checked against the bytes that are left before it is used.
+  most 4,096 bytes, at most 1,000 sections (900 unknown ones). Every length is checked against the bytes that are left before it is used. The size of
+  a file is looked at before it is read, and only the first bytes say that it may be so large: any other file counts as an original save, at most
+  1 MiB; the sidecar beside one at most 64 MiB (`core/read_file.hpp`, #1061).
 - No compression in version 1 (a 1.31-sized game is 208 KB; a later minor version can add a compressed ancillary
   section kind, a compressed state would need a major version).
 

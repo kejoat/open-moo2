@@ -7,12 +7,12 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
-#include <fstream>
 #include <initializer_list>
 #include <limits>
 #include <system_error>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
@@ -28,6 +28,8 @@ using Pairs = std::vector<std::pair<std::string, std::string>>;
 constexpr std::size_t kStartSize = kRemakeMagic.size() + 4;  // magic + major + minor
 constexpr std::size_t kSectionHead = 8;                      // tag + u32 length
 constexpr std::size_t kMaxNameSize = 32;
+constexpr std::size_t kMaxSections = 1000;  // a game has about 30; the rest is room for newer programs
+constexpr std::size_t kMaxUnknownSections = kMaxSections - 100;  // so that our own have room beside them
 
 // Offsets of the parts of a 1.31 file that are not in save.hpp.
 constexpr std::size_t kStardateOffset = 0x29;  // u32 (save.hpp's header field is its low half)
@@ -399,6 +401,9 @@ private:
                 }
                 sums = true;
                 break;
+            }
+            if (sections_.size() == kMaxSections) {
+                return err(RemakeErrorCode::too_large, s.at, std::format("more than {} sections", kMaxSections));
             }
             sections_.push_back(s);
         }
@@ -1493,6 +1498,11 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!save.replay.empty()) {
         w.section(out, "rply", save.replay);
     }
+    if (save.unknown_sections.size() > kMaxUnknownSections) {
+        return Unexpected{
+            make_error(RemakeErrorCode::too_large, name, 0,
+                       std::format("{} kept sections, at most {}", save.unknown_sections.size(), kMaxUnknownSections))};
+    }
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
@@ -1791,25 +1801,13 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
 
 Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::path& path) {
     const std::string name = path.generic_string();
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in) {
-        return Unexpected{make_error(RemakeErrorCode::io, name, 0, "cannot open the file for reading")};
-    }
-    const std::streamoff end = in.tellg();
-    if (end < 0) {
-        return Unexpected{make_error(RemakeErrorCode::io, name, 0, "cannot determine the file size")};
-    }
-    if (static_cast<std::uint64_t>(end) > kRemakeMaxFileSize) {
-        return Unexpected{make_error(RemakeErrorCode::too_large, name, 0,
-                                     std::format("{} bytes, a Remake save holds at most {}", end, kRemakeMaxFileSize))};
-    }
-    Bytes data(static_cast<std::size_t>(end));
-    in.seekg(0);
-    in.read(reinterpret_cast<char*>(data.data()), end);  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-    if (!in) {
+    auto file = read_file_bytes(path, kRemakeMaxFileSize);
+    if (!file) {
+        const bool large = file.error().why == ReadError::Why::too_large;
         return Unexpected{
-            make_error(RemakeErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", end))};
+            make_error(large ? RemakeErrorCode::too_large : RemakeErrorCode::io, name, 0, file.error().text())};
     }
+    const Bytes& data = *file;
     OPENMOO2_LOG_DEBUG("save", "Remake save '{}': {} bytes read", log::path_str(path), data.size());
     return parse_remake_save(data, name);
 }

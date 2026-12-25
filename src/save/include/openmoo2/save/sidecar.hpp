@@ -139,6 +139,12 @@ struct Sidecar {
 [[nodiscard]] std::filesystem::path sidecar_path(const std::filesystem::path& save_path);
 // A missing file is not an error: it returns nullopt, and the save is then Classic.
 [[nodiscard]] Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path);
+// The same in two steps, for who needs the text too: none when there is no file, then what it says.
+[[nodiscard]] Expected<std::optional<std::string>, SidecarError> read_sidecar_text(const std::filesystem::path& path);
+[[nodiscard]] Expected<std::optional<Sidecar>, SidecarError> parse_sidecar_text(
+    const Expected<std::optional<std::string>, SidecarError>& text, const std::filesystem::path& path);
+// It holds the orders of the game, at most some megabytes of a very long one.
+inline constexpr std::uint64_t kMaxSidecarFile = 64ULL * 1024 * 1024;
 // Through a temporary file in the same folder that replaces `path` at the end.
 // `written` (when given) gets the text of the file.
 [[nodiscard]] std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar,

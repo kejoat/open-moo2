@@ -20,7 +20,6 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -86,6 +85,7 @@
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
@@ -424,14 +424,14 @@ std::string cache_key(const std::filesystem::path& dir) {
 // The complete lines of the cache file. A last line without its newline may be half written by another program (#311)
 // and is ignored.
 std::vector<std::string> cache_lines(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const auto read = read_file_text(file, kSmallFile);
+    const std::string_view text = read ? std::string_view{*read} : std::string_view{};
     std::vector<std::string> lines;
     std::size_t start = 0;
     for (std::size_t nl = text.find('\n'); nl != std::string::npos; nl = text.find('\n', start)) {
         // Versions before #311 wrote the file as text, on Windows with CR LF.
         const std::size_t end = nl > start && text[nl - 1] == '\r' ? nl - 1 : nl;
-        lines.push_back(text.substr(start, end - start));
+        lines.emplace_back(text.substr(start, end - start));
         start = nl + 1;
     }
     return lines;
@@ -951,9 +951,9 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
     const std::filesystem::path load_path = content::from_utf8(options.load);
-    // Read before the loader does: a file that changes in between is not remembered (#580).
-    std::optional<save::SaveContent> loaded_content = read_save_content(load_path);
-    auto save_read = save::load_save_with_sidecar(load_path);
+    // What was read is remembered (#580): the file may change later.
+    std::optional<save::SaveContent> loaded_content;
+    auto save_read = save::load_save_with_sidecar(load_path, &loaded_content);
     if (!save_read) {
         if (save_read.error().code == save::SaveErrorCode::newer_program) {
             OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
@@ -1031,9 +1031,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
     GameIdentity loaded_game = game_identity(save_read->save);  // of the file, before any fix-up
-    if (loaded_content && save::save_digest(loaded_content->save) != save_read->file_sha256) {
-        loaded_content.reset();
-    }
     if (!save_read->remake) {
         // Fix-ups the original applies when it loads one of its saves.
         save::apply_load_fixups(save_read->save);
@@ -3754,12 +3751,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_screen(const Op
     if (!session.assets) {
         open_assets(session);
     }
-    std::ifstream in(content::from_utf8(options.tactical), std::ios::binary);
-    if (!in) {
-        return Unexpected<std::string>{
-            std::format("tactical screen: cannot read the set-up file '{}'", options.tactical)};
+    constexpr std::uint64_t kMostBytes = 64ULL * 1024 * 1024;  // the state of a battle as text
+    const auto file = read_file_text(content::from_utf8(options.tactical), kMostBytes);
+    if (!file) {
+        return Unexpected<std::string>{std::format("tactical screen: cannot read the set-up file '{}': {}",
+                                                   options.tactical, file.error().text())};
     }
-    const std::string text{std::istreambuf_iterator<char>(in), {}};
+    const std::string& text = *file;
     if (text.rfind("openmoo2-tactical", 0) == 0) {
         return open_tactical_battle(options, session, text);
     }
@@ -4430,13 +4428,13 @@ sim::HallOfFame load_hall(const Session& session) {
     if (session.hall_file.empty()) {
         return hall;
     }
-    std::ifstream in(session.hall_file, std::ios::binary);
-    if (!in) {
-        OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}", log::path_str(session.hall_file));
+    const auto bytes = read_file_bytes(session.hall_file, kSmallFile);
+    if (!bytes) {
+        OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}: {}", log::path_str(session.hall_file),
+                           bytes.error().text());
         return session.default_hall.value_or(hall);
     }
-    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), {}};
-    auto parsed = sim::HallOfFame::parse(bytes);
+    auto parsed = sim::HallOfFame::parse(*bytes);
     if (!parsed) {
         OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.hall_file), parsed.error());
         return hall;

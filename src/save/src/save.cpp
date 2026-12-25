@@ -12,6 +12,7 @@
 
 #include "codec.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "tail_values.hpp"
@@ -535,20 +536,11 @@ void decode_record(Span b, Ship& out) {
 
 Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path) {
     const std::string name = path.generic_string();
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    if (!in) {
-        return Unexpected{make_error(SaveErrorCode::io, name, 0, "cannot open the file for reading")};
+    auto file = read_file_bytes(path, kMaxOriginalFile);
+    if (!file) {
+        return Unexpected{make_error(SaveErrorCode::io, name, 0, file.error().text())};
     }
-    const std::streamoff end = in.tellg();
-    if (end < 0) {
-        return Unexpected{make_error(SaveErrorCode::io, name, 0, "cannot determine the file size")};
-    }
-    Bytes data(static_cast<std::size_t>(end));
-    in.seekg(0);
-    in.read(reinterpret_cast<char*>(data.data()), end);  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-    if (!in) {
-        return Unexpected{make_error(SaveErrorCode::io, name, 0, std::format("read failed ({} bytes expected)", end))};
-    }
+    const Bytes& data = *file;
     OPENMOO2_LOG_DEBUG("save", "original save '{}': {} bytes read", log::path_str(path), data.size());
     return parse_save(data, name);
 }
