@@ -57,10 +57,12 @@ openmoo2-tool --json save dump SAVE1.GAM --all
 
 - **convert** (#157): IN's format decides the direction. **Import** (a 1.31 save): read like the program does (its
   sidecar `IN.openmoo2` is used when it belongs to IN), converted with `origin original-1.31` and the SHA-256 of IN.
+  A save of another size than 208,000 bytes is refused as in the program (`not-original-layout`); one that lacks only bytes at its very end gets them back.
   **Export** (a Remake save): the 1.31 file when the game fits the original's tables (`remake-does-not-fit` names what
   does not), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
   (mode `modern`, rule set, options, journal) so the remake loads it as the same game; without a recorded rules hash
-  (an import the program has not saved yet) no sidecar is written. IN is never changed; OUT and, when one is written,
+  (an import the program has not saved yet) no sidecar is written. What the original's save has no place for (message log, notes, waiting build
+  items, orders to explore, unread news, the recording) stays behind; `warnings` names it. IN is never changed; OUT and, when one is written,
   `OUT.openmoo2` must not exist unless `--overwrite` is given (`exists`), and IN and OUT must differ (`same-file`).
 
 ```
@@ -74,7 +76,7 @@ openmoo2-tool save convert GAME.omsave SAVE2.GAM
 | Code | When |
 |---|---|
 | 0 | ok |
-| 1 | the file is missing (`file-not-found`), too short (`too-short`), has an impossible table count (`count-out-of-range`) or cannot be read (`io`); a Remake save is refused (`remake-<reason>`: `not-remake-save`, `newer-format`, `truncated`, `checksum`, `bad-structure`, `unknown-section`, `bad-value`, `missing`, `newer-layout`, `too-large`, `does-not-fit`, `io`); `convert`: `exists`, `same-file` |
+| 1 | the file is missing (`file-not-found`), too short (`too-short`), has an impossible table count (`count-out-of-range`) or cannot be read (`io`); a Remake save is refused (`remake-<reason>`: `not-remake-save`, `newer-format`, `truncated`, `checksum`, `bad-structure`, `unknown-section`, `bad-value`, `missing`, `newer-layout`, `too-large`, `does-not-fit`, `io`); `convert`: `exists`, `same-file`, `not-original-layout` |
 | 2 | invalid command line (missing FILE, unknown option or region) |
 
 ## JSON (`--json`)
