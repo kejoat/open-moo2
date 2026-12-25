@@ -400,6 +400,20 @@ TEST_CASE("remake save: damaged and foreign files are refused with a reason", "[
 
 TEST_CASE("remake save: the writer refuses what would not parse back", "[save][remake]") {
     RemakeSave r = imported();
+    SECTION("waiting items, exploring ships and windows larger than their section may be (#1045)") {
+        const std::vector<std::string> many(kRemakeMaxTextSection / 8 + 1, "0 12 34");
+        for (const auto lines : {&RemakeSave::build_waits, &RemakeSave::scouts, &RemakeSave::windows}) {
+            RemakeSave large = r;
+            large.*lines = many;
+            const auto refused = serialize_remake_save(large, "x");
+            REQUIRE_FALSE(refused.has_value());
+            CHECK(refused.error().code == RemakeErrorCode::too_large);
+            (large.*lines).pop_back();  // exactly as much as may be
+            const auto fits = serialize_remake_save(large, "x");
+            REQUIRE(fits.has_value());
+            CHECK(parse_remake_save(*fits, "x").has_value());
+        }
+    }
     SECTION("bad version") {
         r.meta.remake_version = "1.2";
         CHECK_FALSE(serialize_remake_save(r).has_value());

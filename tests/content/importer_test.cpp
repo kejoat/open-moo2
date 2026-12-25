@@ -123,6 +123,14 @@ TEST_CASE("steam: libraryfolders.vdf, new and old format", "[content][import]") 
     REQUIRE(old_libs.size() == 1);
     CHECK(c::to_utf8(old_libs[0]) == "E:\\Games");
 
+    // A folder in the old encoding of Windows, and bytes that are no text: a path all the same (#1045).
+    REQUIRE_NOTHROW(c::parse_library_folders("\"LibraryFolders\"\n{\n\t\"1\"\t\"E:\\\\M\xFCller\"\n}\n"));
+#if defined(_WIN32)
+    CHECK(c::to_utf8(c::parse_library_folders("\"LibraryFolders\"\n{\n\t\"1\"\t\"E:\\\\M\xFCller\"\n}\n").at(0)) ==
+          "E:\\M\xC3\xBCller");
+#endif
+    CHECK_NOTHROW(c::from_utf8("\xED\xA0\x80\xFF"));
+
     CHECK(c::parse_library_folders("").empty());
     CHECK(c::parse_library_folders("\"libraryfolders\" { \"0\" { \"path\" \"unterminated").size() <= 1);
 }
