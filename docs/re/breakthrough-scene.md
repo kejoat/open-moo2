@@ -24,7 +24,9 @@ The applications come in the order of the field's table (4 per field, 0x17590E +
 
 ## Technologies captured with a colony (#1196)
 
-The routine 0x10D0DA (list, count, planet) shows the same room and loop (*static*, 1.31 English; the comparison with a capture is open):
+The routine 0x10D0DA (list, count, planet) shows the same room and loop (*static*, 1.31 English; the comparison with a capture is open). It is called
+at two places, both for a human who has taken a colony and only when he got something: 0xE8CA5 right after the ground battle's screen, 0xE8D3E right
+after mind control, both before the relations change:
 
 - **one** scene for all technologies of the list, a click goes on to the next one;
 - `SR_R<n>_TR.LBX` stands in place of `_SC` (a finished field) and `_SP` (the theft of a spy);
