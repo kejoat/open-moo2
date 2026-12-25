@@ -5199,7 +5199,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
-        if (const ui::Screen* top = stack.top()) {
+        // The Rules window has the menu's music; over a page of the settings (F10 in a battle) the music goes on.
+        if (const ui::Screen* top = stack.top(); top != nullptr && !stack.has("settings")) {
             game_audio.follow_screen(top->name(), top->music_theme());
         }
         for (const audio::EffectOrder& order : session.pending_effects) {
