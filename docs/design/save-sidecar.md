@@ -47,6 +47,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   the sidecar of before is copied to `<save>.openmoo2.old` (one line with the save's hash when there was none); then the new sidecar takes its place, then the save, then the `.old` file goes. A failure at any step
   puts back what was there and is an error for the player. Whenever the program ends, one whole game is there: when the sidecar is missing or does not belong to the save and the `.old` file does, the load takes that one. `settle_sidecar` puts it back in its place
   before anybody saves there, makes the backup of another game's save or moves the automatic saves on; a move (`move_save_with_sidecar`) keeps the same order. When it cannot be put back, the slot is not saved to, so it is never written over.
+- **Two programs** that write the same place in the same fraction of a second use the same temporary name (`<file>.tmp`). One of them may then read that its save failed. It is left so: a name for each program would leave files behind after every crash.
 - **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings and mods
   are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
 
