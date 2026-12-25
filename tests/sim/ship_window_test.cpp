@@ -86,3 +86,26 @@ TEST_CASE("ship window: the planet of a battle tells its troops and defences", "
     CHECK(g.tanks == 5);
     CHECK(g.defences == std::vector<int>{0x1A, 0x2F, 0x2A});
 }
+
+TEST_CASE("ship window: a whole ship without a drive has the full armour of its hull (#1047)", "[sim][ship-window]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = one_warship();
+    s.ships.w8(0, 0x16, 1);  // the plainest armour
+    const int full = campaign_ship_window(s, rules, 0).full_armour;
+    REQUIRE(full > 0);
+    s.ships.w8(0, kDrive, 0);
+    CHECK(campaign_ship_window(s, rules, 0).full_armour == full);
+    // In a battle the original takes such a ship for an orbital base; the switch tells them apart.
+    TacticalState battle;
+    battle.combat = CombatState(2, 1, 8, 1);
+    RecordTable& ships = battle.combat.ships;
+    ships.w16(1, 0x1E, 0);  // its ship record
+    ships.w8(1, sf::hull_class, 1);
+    ships.w8(1, sf::armour_type, 1);
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        battle.combat.fast_without_drive = fixed;
+        const int shown = combat_ship_window(battle, rules.combat, rules.design, 1).full_armour;
+        CHECK((shown == rules.design.hull[1][2]) == fixed);
+    }
+}
