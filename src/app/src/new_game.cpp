@@ -207,7 +207,7 @@ std::optional<sim::LastRace> last_custom_race(Session& session) {
     if (session.last_race || session.last_race_file.empty()) {
         return session.last_race;
     }
-    const auto text = read_file_text(session.last_race_file, kSmallFile);
+    const auto text = read_file_text(session.last_race_file, kSmallFile, kPatience);
     if (!text) {
         OPENMOO2_LOG_DEBUG("app", "no last custom race yet: {}: {}", log::path_str(session.last_race_file),
                            text.error().text());
