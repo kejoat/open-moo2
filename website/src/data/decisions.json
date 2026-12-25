@@ -39,6 +39,10 @@
 				{ "title": "The letters in their real size", "note": "A part of the same two pictures, dot for dot.", "images": [
 					{ "file": "q95-3.webp", "label": "A: today's size", "alt": "Part of the large box, large letters", "width": 640, "height": 360 },
 					{ "file": "q95-4.webp", "label": "B: follows the map", "alt": "The small box, small letters", "width": 640, "height": 360 }
+				] },
+				{ "title": "A very wide window, 5120x1440", "note": "Here both ways look the same: the box gets a third smaller together with the map, and the map uses the whole width.", "images": [
+					{ "file": "q95-5.webp", "label": "Today", "alt": "Very wide galaxy map as today with a large box", "width": 1600, "height": 450 },
+					{ "file": "q95-6.webp", "label": "With the smaller size", "alt": "Very wide galaxy map over the whole width with a smaller box", "width": 1600, "height": 450 }
 				] }
 			],
 			"options": [
