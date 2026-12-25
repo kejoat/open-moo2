@@ -144,6 +144,40 @@ TEST_CASE("tutorial box: it leaves the flying ships free as long as there is ano
     CHECK_FALSE(layer.crowded());
 }
 
+TEST_CASE("tutorial box: over a picture with smaller dots it keeps its size and its clicks (#454)", "[ui][tutorial]") {
+    const render::Size picture{1920, 1080};
+    const ui::BoxScale boxes = ui::BoxScale::over(picture, 2);
+    ui::TutorialLayer layer;
+    ui::TutorialBox box;
+    box.title = "1/2";
+    box.text = "Words";
+    box.buttons = {"Skip step", "End guide"};
+    box.close_fit = true;
+    box.keep.inside = {0, 0, picture.w, picture.h};
+    box.mark = ui::TutorialMark{.kind = ui::TutorialMarkKind::button, .place = {40, 900, 120, 40}};
+    layer.show(box, picture, boxes);
+    const ui::TutorialLayout at = layer.layout().value();
+    CHECK(at.box.w == ui::kTutorialBoxWidth);
+    CHECK(render::intersect(at.box, {0, 0, 960, 540}) == at.box);  // on the boxes' own picture
+    CHECK_FALSE(touches(boxes.to_whole(at.box), box.mark->place));
+    // The same place given by a box, in its larger dots.
+    ui::TutorialBox other = box;
+    other.mark->place = {20, 450, 60, 20};
+    other.mark->on_boxes = true;
+    layer.show(other, picture, boxes);
+    CHECK(layer.layout().value().box == at.box);
+    // What has to stay free is given in the picture's dots.
+    box.keep.rather = {boxes.to_whole(render::Rect{at.box.x + 5, at.box.y + 5, 10, 10})};
+    layer.show(box, picture, boxes);
+    CHECK_FALSE(touches(boxes.to_whole(layer.layout().value().box), box.keep.rather.front()));
+    // A button answers where it is seen, not at its place in the larger dots.
+    const render::Point button = middle(layer.layout().value().buttons[1]);
+    CHECK_FALSE(layer.handle(mouse(ui::InputEvent::Type::mouse_down, button)).taken);
+    const render::Point seen = boxes.to_whole(button);
+    CHECK(layer.handle(mouse(ui::InputEvent::Type::mouse_down, seen)).taken);
+    CHECK(layer.handle(mouse(ui::InputEvent::Type::mouse_up, seen)).button == 1U);
+}
+
 TEST_CASE("tutorial box: on the race relations it stands within one column of plates (#557)", "[ui][tutorial]") {
     for (const render::Size picture : {render::Size{640, 480}, {700, 480}, {854, 480}, {960, 540}, {1280, 720}}) {
         // The plates' outer edges; at 640 columns the pipe between them takes 312 to 327.

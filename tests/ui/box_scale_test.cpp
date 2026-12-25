@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -60,6 +61,37 @@ TEST_CASE("box scale: a place and back, also beside the picture", "[ui][picture-
             REQUIRE(s.to_box(s.to_whole(p)) == p);
         }
     }
+}
+
+namespace {
+
+// A box over another screen; nothing is drawn.
+class Popup final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "popup"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+
+}  // namespace
+
+TEST_CASE("box scale: a place of a box in the dots it is drawn with, and in the picture (#454, #532)",
+          "[ui][picture-size]") {
+    const BoxScale twice = BoxScale::over({1920, 1080}, 2);
+    Popup popup;
+    popup.set_canvas({1920, 1080}, twice, true);
+    CHECK(popup.on_boxes());
+    const Rect own{10, 20, 30, 40};
+    // 640x480 in the middle of the boxes' 960x540.
+    CHECK(popup.in_boxes(own) == Rect{170, 50, 30, 40});
+    CHECK(popup.in_picture(own) == Rect{340, 100, 60, 80});
+    CHECK(popup.in_frame(popup.in_picture(Point{10, 20})) == Point{10, 20});
+    // Without a chosen size it is one picture.
+    popup.set_canvas({960, 540});
+    CHECK_FALSE(popup.on_boxes());
+    CHECK(popup.in_boxes(own) == Rect{170, 50, 30, 40});
+    CHECK(popup.in_picture(own) == popup.in_boxes(own));
 }
 
 TEST_CASE("box scale: a box covers what it paints, everything else keeps the smaller dots", "[ui][picture-size]") {

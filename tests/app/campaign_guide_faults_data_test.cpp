@@ -3,10 +3,12 @@
 // The faults of the guide that its reader and its first tester found (#1069, #1079, #1080, #1085, #1087, #1088, #1097),
 // each played with the tutorial or a changed copy of it. Needs MOO2_LBX_DIR.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "../test_tmp.hpp"
@@ -331,45 +333,108 @@ TEST_CASE("guide faults: over the question for the new star's name the box speak
     CHECK(play.guide->running());
 }
 
+// A player who does only what the box says: NEXT, a click on the middle of what is marked, else anywhere. The guide
+// itself does nothing here, so a mark beside the place that reacts would hold him up for good.
 TEST_CASE(
-    "tutorial: in the battle a click on the middle of the mark counts, whichever pointer is shown (#1091, needs "
-    "MOO2_LBX_DIR)",
+    "tutorial: who clicks the middle of every mark reaches the end, at every size of the picture and with both "
+    "pointers (#1091, #454, needs MOO2_LBX_DIR)",
     "[app][campaign][tutorial][data]") {
     if (data_dir().empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    constexpr std::size_t kNear = 24, kFire = 25;
-    for (const std::int32_t width : {640, 1280}) {  // the original's panel, and the tiles
-        for (const bool system : {true, false}) {
-            CAPTURE(width, system);
-            Play play(data_dir(), folder("guide-pointer"), 0, 40);
-            play.surface.set_width(width);
-            play.stack.set_canvas({width, 480});
-            play.stack.set_system_pointer(system);
-            while (play.guide->step() < kNear && play.ticks < kMostTicks) {
-                play.step();
+    struct Way {
+        std::string_view name;
+        render::Size canvas;
+        ui::ScreenStack::Chosen chosen;
+        bool system;            // the system's pointer, else the original's pictures
+        bool changing = false;  // the player goes from one size to the other all the time
+    };
+    const ui::ScreenStack::Chosen twice{.now = true, .box_factor = 2, .other_canvases = true, .automatic = {960, 540}};
+    const ui::ScreenStack::Chosen once{.now = true, .box_factor = 1, .other_canvases = true, .automatic = {854, 480}};
+    const std::array<Way, 7> ways{{{"640x480", {640, 480}, {}, true},
+                                   {"640x480, original pointer", {640, 480}, {}, false},
+                                   {"1280x480 with tiles", {1280, 480}, {}, true},
+                                   {"1920x1080 at 1x, boxes twice as large", {1920, 1080}, twice, true},
+                                   {"the same, original pointer", {1920, 1080}, twice, false},
+                                   {"1280x720 at 1x, boxes in the same dots", {1280, 720}, once, true},
+                                   {"1920x1080, now 1x and now automatic", {1920, 1080}, twice, true, true}}};
+    for (std::size_t w = 0; w < ways.size(); ++w) {
+        const Way& way = ways[w];
+        CAPTURE(way.name);
+        const bool bombs = w % 2 == 1;
+        Play play(data_dir(), folder("guide-marks"), 0, 0);
+        play.stack.set_canvas(way.canvas, way.chosen);
+        play.stack.set_system_pointer(way.system);
+        const std::int32_t hot = way.system ? ui::kSystemPointerHot : ui::kBattlePointerHot;
+        bool won = false;
+        int clicks = 0, large = 0;
+        int same = 0, most = 0;  // clicks on one mark after the other, without anything new
+        std::string last;
+        std::string crowded;
+        for (int rest = 0; !play.over() && play.ticks < kMostTicks; ++rest) {
+            play.step();
+            won = won || (play.session.campaign && play.session.campaign->state.result == "won");
+            const ui::Screen& top = *play.stack.top();
+            if (!play.guide->running() && top.name() == "titled-box") {
+                play.stack.handle(key(ui::Key::enter));  // the last box
+                continue;
             }
-            REQUIRE(play.guide->step() == kNear);
-            // The point of the pointer that counts goes to the middle of what is marked.
-            const std::int32_t hot = system ? ui::kSystemPointerHot : ui::kBattlePointerHot;
-            int clicks = 0;
-            for (int rest = 0; play.guide->step() <= kFire && play.ticks < kMostTicks; ++rest) {
-                play.step();
-                const auto& box = play.guide->layer().shown();
-                if (!box || !box->mark || rest < 12) {
-                    continue;
+            const auto& box = play.guide->layer().shown();
+            if (rest < 12 || play.ticks % 4 != 0) {
+                continue;  // the box is made anew when the picture is drawn
+            }
+            if (!box) {  // a window that only tells something, where the guide is silent: a click closes it
+                if (top.name() == "notice-box") {
+                    const render::Size picture = play.stack.picture_size();
+                    click(play, {picture.w / 2, picture.h / 2});
+                    rest = 0;
                 }
-                const render::Rect at = box->mark->place;
-                // The small map belongs to the panel, where the corner of every pointer counts.
-                const bool panel = at.y >= 480 - 129;
-                const std::int32_t off = panel ? 0 : hot;
-                CHECK(click(play, {at.x + at.w / 2 - off, at.y + at.h / 2 - off}));
-                ++clicks;
-                rest = 0;
+                continue;
             }
-            CHECK(play.guide->step() == kFire + 1);
-            CHECK(clicks ==
-                  (width == 640 ? 3 : 2));  // the small map (not needed on a wide picture), the cell, the enemy
+            rest = 0;
+            if (++clicks % 3 == 0 && way.changing) {  // as from the page of the settings: this turn no click
+                const bool automatic = clicks % 2 == 0;
+                play.stack.set_canvas(automatic ? way.chosen.automatic : way.canvas,
+                                      automatic ? ui::ScreenStack::Chosen{} : way.chosen);
+                continue;
+            }
+            if (play.guide->layer().crowded()) {
+                crowded += std::to_string(play.guide->step() + 1) + " " + std::string{top.name()} + "; ";
+            }
+            const ui::BoxScale boxes = play.stack.box_scale();
+            large += boxes.factor > 1 ? 1 : 0;
+            if (box->buttons.front() == "Next") {
+                const render::Rect next = play.guide->layer().layout().value().buttons.front();
+                click(play, boxes.to_whole(render::Point{next.x + next.w / 2, next.y + next.h / 2}));
+                continue;
+            }
+            if (!box->mark) {
+                const render::Size picture = play.stack.picture_size();
+                click(play, {picture.w / 2, picture.h / 2});
+                continue;
+            }
+            const ui::TutorialMark& mark = bombs && !box->more_marks.empty() ? box->more_marks.back() : *box->mark;
+            const bool banners = mark.kind == ui::TutorialMarkKind::line && mark.parts.size() > 1;
+            const render::Rect place = banners ? mark.parts.back() : mark.place;
+            const render::Rect at = mark.on_boxes ? boxes.to_whole(place) : place;
+            const std::string here = std::to_string(play.guide->step()) + " " + std::string{top.name()} + " " +
+                                     std::to_string(at.x) + "," + std::to_string(at.y);
+            same = here == last ? same + 1 : 1;
+            most = std::max(most, same);
+            last = here;
+            // The point of the pointer that counts goes to the middle: on the field of a battle it is not the corner.
+            const bool field = top.name() == "tactical" && at.y < top.canvas_height() - 129;
+            const std::int32_t off = field ? hot : 0;
+            CHECK(click(play, {at.x + at.w / 2 - off, at.y + at.h / 2 - off}));
         }
+        INFO("stopped at step " << play.guide->step() + 1 << " on '" << play.stack.top()->name() << "' after " << clicks
+                                << " clicks; no room for the box at: " << crowded);
+        CHECK(play.over());
+        CHECK(won);
+        CHECK(crowded.empty());
+        // A click that counts is followed by up to four into the time the game needs: a picked line blinks, a turn
+        // runs.
+        CHECK(most <= 5);
+        CHECK((large > 0) == (way.chosen.box_factor > 1));
     }
 }
