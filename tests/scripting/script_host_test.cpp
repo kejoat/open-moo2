@@ -294,6 +294,36 @@ TEST_CASE("script host: a turn that is dropped while an order is carried out lea
     CHECK(host.start(GameMode::remake, "y", engine).empty());
 }
 
+TEST_CASE("script host: going back to a state from before a stop brings the events back", "[scripting]") {
+    FakeEngine engine;
+    engine.work = [](ApiSession&, const Limits&) { return EngineResult{.fault = Fault::error}; };
+    FakeCampaign campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    const ScriptState before = host.state();
+    host.notify(kTurnEnd, campaign);
+    REQUIRE(host.state().stop);
+    const ScriptState stopped = host.state();
+    CHECK_FALSE(host.wants(Event::turn_end));
+
+    host.restore(before);
+    CHECK_FALSE(host.state().stop);
+    CHECK(host.wants(Event::turn_end));
+    CHECK_FALSE(host.wants(Event::turn_start));  // only what the script listens to
+    engine.work = [](ApiSession& session, const Limits&) {
+        count_one(session);
+        return EngineResult{};
+    };
+    host.notify(kTurnEnd, campaign);
+    CHECK(campaign.counters["n"] == 1);
+
+    host.restore(stopped);  // and forward again
+    CHECK_FALSE(host.wants(Event::turn_end));
+    ScriptHost none;
+    none.restore(before);  // no script, no events
+    CHECK_FALSE(none.wants(Event::turn_end));
+}
+
 TEST_CASE("script host: what is not a text of a script is refused before anything runs", "[scripting][security]") {
     FakeEngine engine;
     const auto why = [&engine](std::string text) {
