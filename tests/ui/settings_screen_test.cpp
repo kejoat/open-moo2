@@ -526,6 +526,22 @@ TEST_CASE("settings: the number of auto-save files stays in its range", "[ui][se
     CHECK(v.comforts.autosave_slots == kAutosaveSlotsMin);
 }
 
+TEST_CASE("settings: a number of the player's own file is shown as it is (#1158)", "[ui][settings]") {
+    ComfortSettings v = default_comfort_settings();
+    const auto shown = [&v](std::string_view key, Language language) {
+        const auto row = std::ranges::find(ui::settings_rows(), key, &ui::SettingRow::key);
+        REQUIRE(row != ui::settings_rows().end());
+        return ui::setting_choice_text(v, *row, language);
+    };
+    CHECK(shown("run_limit", Language::english) == "20");
+    v.comforts.run_limit = 7;  // the choices are 5, 10, 20 ...
+    v.comforts.log_keep = 1500;
+    CHECK(shown("run_limit", Language::english) == "7");
+    CHECK(shown("log_keep", Language::german) == "1500");
+    v.fade_speed = 60;  // words stay words: the nearest one
+    CHECK(shown("fade_speed", Language::german) == "Langsam");
+}
+
 TEST_CASE("settings: keys move, change, scroll and leave", "[ui][settings]") {
     Fixture f;
     CHECK_FALSE(f.screen.focus());
