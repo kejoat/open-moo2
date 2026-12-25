@@ -124,6 +124,26 @@ TEST_CASE("tutorial box: a guide's box never vanishes, however full the screen i
     CHECK_FALSE(layer.crowded());
 }
 
+TEST_CASE("tutorial box: it leaves the flying ships free as long as there is another place (#532)", "[ui][tutorial]") {
+    ui::TutorialLayer layer;
+    ui::TutorialBox box;
+    box.title = "1/2";
+    box.text = "Words";
+    box.buttons = {"Skip step", "End guide"};
+    box.close_fit = true;
+    box.keep.inside = {0, 0, 640, 480};
+    layer.show(box, {640, 480});
+    const render::Rect usual = layer.layout().value().box;
+    box.keep.rather = {{usual.x + 20, usual.y + 20, 30, 30}};
+    layer.show(box, {640, 480});
+    CHECK(render::intersect(layer.layout().value().box, box.keep.rather.front()).empty());
+    CHECK_FALSE(layer.crowded());
+    box.keep.rather = {{0, 0, 640, 480}};  // everywhere: then it stands where it stood
+    layer.show(box, {640, 480});
+    CHECK(layer.layout().value().box == usual);
+    CHECK_FALSE(layer.crowded());
+}
+
 TEST_CASE("tutorial box: on the race relations it stands within one column of plates (#557)", "[ui][tutorial]") {
     for (const render::Size picture : {render::Size{640, 480}, {700, 480}, {854, 480}, {960, 540}, {1280, 720}}) {
         // The plates' outer edges; at 640 columns the pipe between them takes 312 to 327.

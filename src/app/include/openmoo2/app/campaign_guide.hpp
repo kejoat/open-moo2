@@ -62,6 +62,7 @@ private:
         std::vector<ui::GuideAnswer> answers{};  // one per button; in pixels of the picture
         bool anywhere = false;                   // a click anywhere goes on
         std::vector<render::Rect> keep{};
+        std::vector<render::Rect> rather{};  // free as long as there is another place for the box
         std::optional<render::Rect> inside{};
         [[nodiscard]] bool marked() const noexcept { return !answers.empty(); }
     };

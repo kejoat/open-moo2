@@ -297,8 +297,18 @@ std::optional<TutorialLayout> TutorialLayer::free_layout() const {
     for (const TutorialMark& more : box_->more_marks) {
         keep.box.push_back(more.place);
     }
-    return tutorial_layout(box_->mark ? std::optional{box_->mark->place} : std::nullopt, keep, screen_,
-                           box_->buttons.size(), turn_, sizes_, box_->close_fit ? corner_ : 0);
+    const auto within = [this](const TutorialKeep& free) {
+        return tutorial_layout(box_->mark ? std::optional{box_->mark->place} : std::nullopt, free, screen_,
+                               box_->buttons.size(), turn_, sizes_, box_->close_fit ? corner_ : 0);
+    };
+    if (!keep.rather.empty()) {
+        TutorialKeep more = keep;
+        more.box.insert(more.box.end(), keep.rather.begin(), keep.rather.end());
+        if (auto at = within(more)) {
+            return at;
+        }
+    }
+    return within(keep);
 }
 
 std::optional<TutorialLayout> TutorialLayer::layout() const {
@@ -360,7 +370,6 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     return answer;
 }
 
-// The mark of the place pointed at, then the box with heading, text and buttons.
 namespace {
 
 // The lines of a text in a box of this width.
@@ -378,6 +387,7 @@ bool tutorial_text_fits(const MetalArt& art, std::string_view text) {
                                [&](std::int32_t width) { return lines_of(painter, text, width) <= kTutorialLines; });
 }
 
+// The mark of the place pointed at, then the box with heading, text and buttons.
 void TutorialLayer::draw(Surface& surface) {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;
