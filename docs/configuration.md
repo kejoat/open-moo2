@@ -263,6 +263,7 @@ voice_volume = 100
 #    fix.economy.food_from_production: No production below zero for food
 #    fix.economy.job_memory: Colony output without remembered job values
 #    fix.economy.scrap_count: No ship too many scrapped for a debt
+#    fix.events.arrival_without_zoom: The map view decides no arrivals
 #    fix.events.diplomatic_events: Diplomatic events change relations
 #  * fix.events.finished_stays_finished: What is over stays over
 #    fix.events.flux_test: Comets really come

@@ -581,7 +581,7 @@ AiFleetEnv fleet_env(Ctx& c) {
     e.monster_names = ts.monster_names;
     e.galaxy_width = ts.galaxy_width;
     e.galaxy_height = ts.galaxy_height;
-    e.map_scale = ts.map_scale;
+    e.map_scale = c.r.small.fix_arrival_without_zoom ? 0 : ts.map_scale;  // 0 = the whole galaxy
     return e;
 }
 
