@@ -188,7 +188,8 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
     engine_ = &engine;
     text_ = std::move(text);
     limits_ = limits;
-    events_ = result.events & kAllEvents;
+    own_events_ = result.events & kAllEvents;
+    events_ = own_events_;
     OPENMOO2_LOG_INFO("scripting", "script started: {} bytes, events {:#x}, {} instructions", text_.size(), events_,
                       result.instructions);
     return {};
@@ -204,8 +205,8 @@ void ScriptHost::restore(ScriptState state) {
     state_.instructions = std::min(state_.instructions, limits_.instructions_per_turn);
     state_.messages = std::min(state_.messages, limits_.messages_per_turn);
     state_.commands = std::min(state_.commands, limits_.commands_per_turn);
+    events_ = state_.stop ? 0 : own_events_;  // a stop that came after this state is taken back, too
     if (state_.stop) {
-        events_ = 0;
         if (state_.stop->fault == Fault::none || state_.stop->fault > Fault::memory) {
             state_.stop->fault = Fault::error;
         }
