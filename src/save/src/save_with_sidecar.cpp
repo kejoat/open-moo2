@@ -5,8 +5,6 @@
 
 #include <algorithm>
 #include <format>
-#include <fstream>
-#include <iterator>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -62,16 +60,6 @@ std::string no_sidecar_line(std::span<const std::uint8_t> save_bytes) {
     return std::format("openmoo2-no-sidecar {}\n", save_digest(save_bytes));
 }
 
-// The bytes of a file; nullopt when it is missing or cannot be read.
-std::optional<std::string> bytes_in(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) {
-        return std::nullopt;
-    }
-    std::string out{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    return in.bad() ? std::nullopt : std::optional{std::move(out)};
-}
-
 // What the file `.old` says about a save with these bytes: nothing, or that the save was the last whole one (#992),
 // with its sidecar or without one.
 struct KeptSidecar {
@@ -84,7 +72,7 @@ KeptSidecar kept_sidecar(const std::filesystem::path& path, std::span<const std:
     if (!std::filesystem::is_regular_file(before, ec)) {
         return {};
     }
-    if (bytes_in(before) == no_sidecar_line(bytes)) {
+    if (read_whole_file(before) == no_sidecar_line(bytes)) {
         return {.belongs = true};
     }
     auto read = read_sidecar_file(before);
@@ -112,7 +100,7 @@ std::string replace_both(const std::filesystem::path& path, std::span<const std:
     const bool had_sidecar = std::filesystem::exists(companion, ec);
     std::string old;
     if (had_save || had_sidecar) {
-        const auto read = bytes_in(had_sidecar ? companion : path);
+        const auto read = read_whole_file(had_sidecar ? companion : path);
         if (!read) {
             return std::format("{}: cannot read the file", (had_sidecar ? companion : path).generic_string());
         }
@@ -163,7 +151,7 @@ SettledSidecar settle_sidecar(const std::filesystem::path& path) {
     }
     // A save, or `.old`, that is there but cannot be read (another program has it for itself): nobody knows whether
     // they belong together, so `.old` must stay.
-    const auto text = bytes_in(path);
+    const auto text = read_whole_file(path);
     if (!text) {
         return {.file = as_it_is(), .in_place = !std::filesystem::exists(path, ec)};
     }
@@ -172,7 +160,7 @@ SettledSidecar settle_sidecar(const std::filesystem::path& path) {
         std::filesystem::remove(before, ec);  // the saving had ended but for this
         return {.file = companion};
     }
-    if (!bytes_in(before)) {
+    if (!read_whole_file(before)) {
         return {.file = as_it_is(), .in_place = false};
     }
     const KeptSidecar kept = kept_sidecar(path, bytes);
@@ -211,7 +199,7 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
     const bool both = !own.file.empty() || std::filesystem::exists(sidecar_path(to), ec);
     if (both) {
         // As in replace_both: at every moment one of the two places has a whole game.
-        const auto text = bytes_in(own.file.empty() ? from : own.file);
+        const auto text = read_whole_file(own.file.empty() ? from : own.file);
         if (!text || replace_file(sidecar_of_before(to),
                                   bytes_of(own.file.empty() ? no_sidecar_line(bytes_of(*text)) : *text))) {
             return "its companion file cannot be copied";
@@ -243,15 +231,16 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
 
 Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::path& path) {
     log::hide_folder(path.parent_path());
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    const auto text = read_whole_file(path);
+    if (!text) {
         OPENMOO2_LOG_DEBUG("save", "'{}' cannot be opened", log::path_str(path));
         return Unexpected{SaveError{.code = SaveErrorCode::io,
                                     .file = path.string(),
                                     .offset = 0,
                                     .message = std::format("{}: cannot open the file", path.string())}};
     }
-    const Bytes bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::span<const std::uint8_t> content = bytes_of(*text);
+    const Bytes bytes(content.begin(), content.end());
     if (is_remake_save(bytes)) {
         return load_remake(bytes, path);
     }

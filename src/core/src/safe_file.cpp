@@ -3,6 +3,7 @@
 // Replacing files whole or not at all (safe_file.hpp).
 #include "openmoo2/core/safe_file.hpp"
 
+#include <array>
 #include <format>
 #include <fstream>
 #include <system_error>
@@ -109,6 +110,23 @@ std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::
         return problem;
     }
     return take_place(file);
+}
+
+std::optional<std::string> read_whole_file(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return std::nullopt;
+    }
+    std::string out;
+    std::array<char, 16384> part{};
+    while (in.read(part.data(), static_cast<std::streamsize>(part.size())) || in.gcount() > 0) {
+        out.append(part.data(), static_cast<std::size_t>(in.gcount()));
+    }
+    if (in.bad()) {
+        OPENMOO2_LOG_DEBUG("core", "'{}' could not be read after {} bytes", log::path_str(file), out.size());
+        return std::nullopt;
+    }
+    return out;
 }
 
 std::string file_problem_text(FileProblem problem, std::size_t bytes) {

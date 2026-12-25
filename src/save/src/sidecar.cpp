@@ -6,8 +6,6 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
-#include <fstream>
-#include <iterator>
 #include <system_error>
 
 #include "openmoo2/core/log.hpp"
@@ -294,11 +292,11 @@ Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::file
         OPENMOO2_LOG_TRACE("save", "no sidecar '{}'", log::path_str(path));
         return std::optional<Sidecar>{};
     }
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    const auto content = read_whole_file(path);
+    if (!content) {
         return Unexpected{fail(SidecarErrorCode::io, name, 0, "cannot open the file for reading")};
     }
-    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    const std::string& text = *content;
     OPENMOO2_LOG_DEBUG("save", "sidecar '{}': {} bytes read", log::path_str(path), text.size());
     auto sc = parse_sidecar(text, name);
     if (!sc) {
