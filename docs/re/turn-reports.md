@@ -165,7 +165,7 @@ numbers):
 | 16 plague | 72 (s 6), 73 (s 4), 74 (s 5) | colony = target, n1 = a |
 | 17 population boom | 76 (s 6), 78 (s 5); s 4 shows nothing | colony = target |
 | 18 research breakthrough | 80 | field = target |
-| 19 .. 23 monsters (amoeba, crystal, dragon, eel, hydra) | base + 0 (s 6: the target is cleared), + 1 (s 5 and a != -1), + 2 (s 5 and a = -1), + 3 (s 4 and target != -1: it attacked the star; the target is cleared except for kind 19). **The hydra (23) asks for state 3 where the others ask for 5, so its end is never told** | star = star of `planet(target)` (variant 3 only) |
+| 19 .. 23 monsters (amoeba, crystal, dragon, eel, hydra) | base + 0 (s 6: the target is cleared), + 1 (s 5 and a != -1), + 2 (s 5 and a = -1), + 3 (s 4 and target != -1: it attacked the star; the target is cleared except for kind 19). **The hydra (23) asks for state 3 where the others ask for 5, so its end is never told**, though both texts are in the data of all five languages (*file*, 2026-12-25); repair `fix.events.monster_end_told` (#998) | star = star of `planet(target)` (variant 3 only) |
 | 24 supernova | 104 (s 6), 105 (s 4), 106 (s 5, a < 1: averted), 107 (s 5: it happened) | star = target, n1 = timer (years), n2 = a (research still needed) |
 | 25 space anomaly | 110 (s 5), 111 (s 6) | star = target |
 | 26 warp beast, 27 warp funnel | 114 / 118 (s 5), 115 / 119 (s 6) | none |

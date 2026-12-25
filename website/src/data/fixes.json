@@ -6092,6 +6092,66 @@
 			]
 		},
 		{
+			"id": "fix.events.monster_end_told",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "News of the hydra's end",
+				"de": "Meldung vom Ende der Hydra"
+			},
+			"sees": {
+				"en": "A hydra came and attacked, the news told it. Then you hear nothing more of it: you do not learn whether somebody destroyed it or whether it left.",
+				"de": "Eine Hydra kam und griff an, die Nachrichten haben es gemeldet. Danach hörst du nichts mehr von ihr: ob jemand sie vernichtet hat oder ob sie fort ist, erfährst du nicht."
+			},
+			"when": {
+				"en": "When the hydra, one of five kinds of monsters that roam the galaxy, is destroyed or leaves. The end of the other kinds is told.",
+				"de": "Wenn die Hydra, eine von fünf Arten von Monstern, die durch die Galaxie ziehen, vernichtet wird oder fortzieht. Vom Ende der anderen Arten berichten die Nachrichten."
+			},
+			"right": {
+				"en": "The two texts are in the game's own files in every language, the program only looks for the wrong moment.",
+				"de": "Beide Texte liegen in jeder Sprache in den Dateien des Spiels, das Programm sucht nur den falschen Zeitpunkt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The news tells the end of the hydra like that of the others: beaten by an empire, or gone.",
+				"de": "Die Nachrichten melden das Ende der Hydra wie das der anderen: von einem Reich besiegt oder fort."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "B21"
+			},
+			"issue": 998,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 998
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 998,
+					"commit": null,
+					"note": {
+						"en": "On in the Remake; Classic stays silent like the original, its bug-fix menu offers it.",
+						"de": "Im Remake an; Classic schweigt wie das Original, sein Menü der Fehlerkorrekturen bietet es an."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.ui.panel_place",
 			"state": "switch",
 			"group": "screens",

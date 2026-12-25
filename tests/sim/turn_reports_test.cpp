@@ -121,6 +121,28 @@ TEST_CASE("news: variants of the kinds with a state") {
     CHECK(news_variant(32, 6, 0, [] { return 2; }) == 2);
     CHECK(news_variant(21, 5, -1, none) == 2);
     CHECK(news_variant(21, 5, 3, none) == 1);
+    // The fifth roaming monster is told when it comes and when it attacks a star; the original says nothing about its
+    // end, whoever beat it (#998; oracle 2026-12-24: 10 of 10 ends without a story, the four others have one).
+    CHECK(news_variant(23, 6, -1, none) == 0);
+    CHECK(news_variant(23, 4, -1, none) == 3);
+    for (const int beaten_by : {-1, 0, 1, 3, 40}) {
+        CHECK(news_variant(23, 5, beaten_by, none) == -1);
+        CHECK(news_variant(22, 5, beaten_by, none) == (beaten_by == -1 ? 2 : 1));
+        CHECK(news_variant(23, 5, beaten_by, none, true) == (beaten_by == -1 ? 2 : 1));  // with the repair
+    }
+}
+
+TEST_CASE("news: the end of the fifth monster is silent and draws nothing") {
+    RecordTable ev{kEventRecord, kEventSlotCount};
+    set_slot(ev, 23, 5, 0xFF, 0, 0xFFFF, 1, 0);
+    Rng r{1U};
+    CHECK(collect_news(ev, planets(), r).empty());
+    CHECK(r.seed() == 1U);
+    // fix.events.monster_end_told: the story "beaten", with the draw of its opening line.
+    const auto told = collect_news(ev, planets(), r, true, true);
+    REQUIRE(told.size() == 1);
+    CHECK(told[0].story_entry == news_story_entry(23, 1));
+    CHECK(r.seed() != 1U);
 }
 
 TEST_CASE("news: slot order, intro entries and the draws") {

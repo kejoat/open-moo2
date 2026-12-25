@@ -123,7 +123,7 @@ kinds only announce.
 * Kind 24 with `a` = 0 (no research at the star) ends as averted in the next turn.
 * Kind 13 is thrown away after the draw; kind 27 is born finished and never announced.
 * Kinds 19 .. 23, news: slot 19 goes from state 4 to 3 in the per-turn routine, so its attack, defeat and departure are never told; slot 23 tells
-  nothing at its end; the attack stories name the slot's subject, which is -1 there.
+  nothing at its end (repair: `fix.events.monster_end_told`); the attack stories name the slot's subject, which is -1 there.
 * A monster that attacks and falls together with the last defender (result 0 of the automatic battle) never closes its slot: that kind does not
   come again.
 

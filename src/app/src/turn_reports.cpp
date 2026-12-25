@@ -279,7 +279,8 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     auto tech_names = session.assets->tech_names();
     auto e_strings = session.assets->e_strings();
     const bool broadcast = session.options.event_news;  // without it no opening line is drawn at random
-    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, broadcast)) {
+    const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
+    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, broadcast, every_end)) {
         std::string story = message_entry(files, archive, static_cast<std::size_t>(it.story_entry));
         if (story.empty()) {
             continue;
