@@ -96,8 +96,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.events.monster_news",
          [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
         {"fix.events.monster_leaves_once", [](const TurnRules& r) { return r.movement.fix_monster_leaves_once; }},
-        {"fix.events.waste_for_all", [](const TurnRules& r) { return r.combat.fix_waste_for_all; }},
-        {"fix.events.arrival_without_zoom", [](const TurnRules& r) { return r.small.fix_arrival_without_zoom; }}};
+        {"fix.events.waste_for_all", [](const TurnRules& r) { return r.combat.fix_waste_for_all; }}};
     const auto none = with({});
     for (const auto& [id, flag] : flags) {
         INFO(id);

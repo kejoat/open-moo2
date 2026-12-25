@@ -117,7 +117,6 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_monster_news = on("fix.events.monster_news");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
     rules.small.fix_guardian_technologies = on("fix.ui.guardian_technologies");
-    rules.small.fix_arrival_without_zoom = on("fix.events.arrival_without_zoom");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

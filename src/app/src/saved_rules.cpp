@@ -87,7 +87,8 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const content::Game
     // the game is the same.
     std::vector<std::string> strange;
     for (const std::string& id : sc.options) {
-        if (!id.starts_with('-') && sim::find_rule_option(sim::rule_option_registry(), id) == nullptr) {
+        if (!id.starts_with('-') && !sim::retired_rule_option(id) &&
+            sim::find_rule_option(sim::rule_option_registry(), id) == nullptr) {
             strange.push_back(id);
         }
     }

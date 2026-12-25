@@ -1238,7 +1238,8 @@ void AiFleets::monster_moves() {
 int AiFleets::create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star) {
     auto& s = st();
     // The original computes the position in pixels of the galaxy map at its current zoom, so the zoom the player left
-    // the map at changes where the monster appears (quirk). `kIcon` is the size of the largest star icon a loaded game
+    // the map at changes where the monster appears (quirk). A game of this program always has the whole galaxy here.
+    // `kIcon` is the size of the largest star icon a loaded game
     // sets (a session that generated a new galaxy keeps 37 until the program ends).
     constexpr int kIcon = 33, kRight = 0x20E, kBottom = 0x1A4, kMargin = 0x15;
     const int scale = env_.map_scale > 0 ? env_.map_scale : std::max(env_.galaxy_height / 40, 10);

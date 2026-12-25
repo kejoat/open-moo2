@@ -36,8 +36,8 @@ inline constexpr std::size_t kRngSeedOffset = 0x257;           // generator stat
                                                            std::string_view name = "<save>");
 
 // What the original does once when it loads a file (sim::EconomyState::apply_load_fixups): above all it forgets the
-// wars and peaces agreed for the next turn change. Not part of to_economy_state(), or a running game would forget them
-// too. A file the economy cannot read stays as it is.
+// wars and peaces agreed for the next turn change, and the map shows the whole galaxy again. Not part of
+// to_economy_state(), or a running game would forget them too. A file the economy cannot read stays as it is.
 void apply_load_fixups(SaveFile& save);
 
 }  // namespace openmoo2::save

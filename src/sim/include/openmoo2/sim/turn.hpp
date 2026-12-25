@@ -235,8 +235,9 @@ struct TurnState {
     // The texts the monster design routines copy into a new monster's design (player's data, never in the rules):
     // owners 10..14.
     std::array<std::string, 5> monster_names{};
-    // Galaxy size in map units (save 0x31BE9 / 0x31BEB) and the zoom of the galaxy map the save was made with (0x32892,
-    // 0 = the whole galaxy): the position of an event's monster depends on them.
+    // Galaxy size in map units (save 0x31BE9 / 0x31BEB) and the scale of the galaxy map (0x32892, 0 = worked out from
+    // the size): the position of an event's monster depends on them. The original takes the zoom the player left the
+    // map at; here it is always the whole galaxy (save::show_whole_galaxy).
     int galaxy_width = 0;
     int galaxy_height = 0;
     int map_scale = 0;
