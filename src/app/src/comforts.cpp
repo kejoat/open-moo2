@@ -585,7 +585,7 @@ void Comforts::quick_save() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
         message("no folder for quick saves", "No folder for quick saves (--save-dir)",
-                "Kein Ordner für Schnellspeicherungen (--save-dir)");
+                "Kein Ordner zum Schnellspeichern (--save-dir)");
         OPENMOO2_LOG_DEBUG("app", "quick save refused: no folder");
         return;
     }
@@ -629,8 +629,8 @@ void Comforts::ask_quick_load() {
         const std::string words = held     ? held_save_text(session_, path)
                                   : !state ? damaged_save_text(session_, path)
                                            : std::string{};
-        message("quick save not readable", !words.empty() ? words : "The quick save cannot be loaded (see the log)",
-                !words.empty() ? words : "Der Schnellspeicherstand lässt sich nicht laden (siehe Protokoll)");
+        message("quick save not readable", !words.empty() ? words : "The quick save cannot be loaded (see the log file)",
+                !words.empty() ? words : "Der Schnellspeicherstand lässt sich nicht laden (siehe Logdatei)");
         return;
     }
     const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";

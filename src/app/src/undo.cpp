@@ -140,28 +140,28 @@ std::string_view undo_end_text(UndoEnd end, bool german) noexcept {
         case UndoEnd::nothing:
             break;
         case UndoEnd::turn:
-            return german ? "Nichts zurückzunehmen: Der Spielzug ist zu Ende."
-                          : "Nothing to take back: the turn has ended.";
+            return german ? "Das geht nicht mehr: Der Spielzug ist zu Ende."
+                          : "This cannot be taken back: the turn has ended.";
         case UndoEnd::settled:
-            return german ? "Nichts zurückzunehmen: Eine Frage zu einer neuen Kolonie ist beantwortet."
-                          : "Nothing to take back: a new colony was decided.";
+            return german ? "Das geht nicht mehr: Über eine neue Kolonie ist entschieden."
+                          : "This cannot be taken back: a new colony was decided.";
         case UndoEnd::answered:
-            return german ? "Nichts zurückzunehmen: Mit einem anderen Reich wurde gesprochen."
-                          : "Nothing to take back: another empire has heard you.";
+            return german ? "Das geht nicht mehr: Du hast mit einem anderen Reich gesprochen."
+                          : "This cannot be taken back: you have talked to another empire.";
         case UndoEnd::report:
-            return german ? "Nichts zurückzunehmen: Eine Meldung wurde gelesen."
-                          : "Nothing to take back: a report was read.";
+            return german ? "Das geht nicht mehr: Eine Meldung wurde gelesen."
+                          : "This cannot be taken back: a report was read.";
         case UndoEnd::chance:
-            return german ? "Nichts zurückzunehmen: Der Zufall hat schon entschieden."
-                          : "Nothing to take back: chance has decided.";
+            return german ? "Das geht nicht mehr: Der Zufall hat schon entschieden."
+                          : "This cannot be taken back: chance has decided.";
         case UndoEnd::choice:
-            return german ? "Nichts zurückzunehmen: Eine einmalige Wahl wurde getroffen."
-                          : "Nothing to take back: a choice was made for good.";
+            return german ? "Das geht nicht mehr: Du hast eine einmalige Wahl getroffen."
+                          : "This cannot be taken back: a choice was made for good.";
         case UndoEnd::changed:
-            return german ? "Nichts zurückzunehmen: Das Spiel hat sich inzwischen geändert."
-                          : "Nothing to take back: the game has changed since.";
+            return german ? "Das geht nicht mehr: Das Spiel hat sich inzwischen geändert."
+                          : "This cannot be taken back: the game has changed since.";
     }
-    return german ? "Kein Befehl zurückzunehmen." : "No order to take back.";
+    return german ? "Es gibt keinen Befehl, den du zurücknehmen kannst." : "There is no order to take back.";
 }
 
 void UndoHistory::reset() noexcept {

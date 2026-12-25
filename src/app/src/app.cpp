@@ -3170,7 +3170,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     bool tell_turn_save = false;
     if (!again && !no_saves && !session.turn_save_dir.empty()) {
         save::SaveFile copy = *session.save;
-        copy.header.description = session.language == Language::german ? "Vor dem Zugende" : "Auto-save";
+        copy.header.description = session.language == Language::german ? "Automatisch gespeichert" : "Auto-save";
         if (const std::string err =
                 write_turn_save(session, session.turn_save_dir, session.comforts.autosave_slots, copy);
             !err.empty()) {

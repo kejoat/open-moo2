@@ -831,7 +831,7 @@ private:
         OPENMOO2_LOG_DEBUG("app", "hot seat: player {} is called to the computer", empire);
         backdrop_ = hand_over_screen(session_, -1);
         return tells ? hand_over_screen(session_, empire, "There is news of a battle for you.",
-                                        "Es gibt Nachricht von einer Schlacht für dich.")
+                                        "Es gibt eine Nachricht über einen Kampf für dich.")
                      : hand_over_screen(session_, empire);
     }
     // The map of `reader` behind his window: where he left it, not where the one who ended the turn looks.
@@ -1014,10 +1014,10 @@ private:
         }
         const std::string_view text =
             session_.language == Language::german
-                ? "Der Kampf dieses Spielstands lässt sich mit dieser Fassung des Programms oder der Spieldaten nicht "
-                  "fortsetzen. Das Spiel geht vor dem Ende des Spielzugs weiter."
-                : "The battle of this save cannot go on with this version of the program or of the game data. The game "
-                  "goes on before the end of the turn.";
+                ? "Dieser Kampf wurde mit einer anderen Version des Programms oder der Spieldaten gespeichert und "
+                  "lässt sich nicht fortsetzen. Beende den Spielzug noch einmal, dann geht das Spiel weiter."
+                : "This battle was saved with another version of the program or of the game data and cannot go on. End "
+                  "the turn again to go on with the game.";
         return ui::Transition::restart(
             std::move(*map), std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, render::utf8_to_font_text(text),
                                                                    ui::kNoticeTextBaseMap));
