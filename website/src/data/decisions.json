@@ -25,34 +25,6 @@
 			"why": "It answers both questions at once: whose area it is, and where it ends."
 		},
 		{
-			"id": "Q95",
-			"when": "later",
-			"issue": 454,
-			"title": "A smaller picture shows more of the map: should the boxes get smaller too?",
-			"asked": "2026-12-25",
-			"about": "You will be able to choose how large the map, the battles and the long lists are shown, but only where a smaller size really shows more. This question is about the boxes over the map: a star, a fleet, the game menu, messages. A box shows nothing more when it is smaller, only its letters get smaller. To know: the choice of the size works with the display Crisp. New players start with Fill (S122), and there it can be seen in the settings but not used; whoever wants it switches to Crisp first.",
-			"pictures": [
-				{ "title": "A star's box, 1920x1080, smallest size of the map", "note": "Real pictures, made half as large here.", "images": [
-					{ "file": "q95-1.webp", "label": "A: the box keeps today's size", "alt": "Galaxy map with many stars and a large box of one star system", "width": 960, "height": 540 },
-					{ "file": "q95-2.webp", "label": "B: the box follows the map", "alt": "The same map with a box half as large", "width": 960, "height": 540 }
-				] },
-				{ "title": "The letters in their real size", "note": "A part of the same two pictures, dot for dot.", "images": [
-					{ "file": "q95-3.webp", "label": "A: today's size", "alt": "Part of the large box, large letters", "width": 640, "height": 360 },
-					{ "file": "q95-4.webp", "label": "B: follows the map", "alt": "The small box, small letters", "width": 640, "height": 360 }
-				] },
-				{ "title": "A very wide window, 5120x1440", "note": "Here both ways look the same: the box gets a third smaller together with the map, and the map uses the whole width.", "images": [
-					{ "file": "q95-5.webp", "label": "Today", "alt": "Very wide galaxy map as today with a large box", "width": 1600, "height": 450 },
-					{ "file": "q95-6.webp", "label": "With the smaller size", "alt": "Very wide galaxy map over the whole width with a smaller box", "width": 1600, "height": 450 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Boxes stay as large as possible", "means": "The map shows more, and you read the boxes as before. Exactly the same size is only possible on some screens. In windows with 1440 lines (2560x1440, 3440x1440, 5120x1440) the boxes get a third smaller together with the map, at 3840x2160 with the middle size a quarter; both are still easy to read. Keeping them larger there too would be a task of its own." },
-				{ "key": "b", "name": "Boxes follow the map", "means": "Everything has the same size. A box covers less of the map, but its letters are half as large on a 1920x1080 screen." }
-			],
-			"recommend": "a",
-			"why": "The large map is what one wants from it. A box is only open for a moment, and then it has to be easy to read."
-		},
-		{
 			"id": "Q93",
 			"when": "later",
 			"issue": 1060,
@@ -224,6 +196,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S125", "issue": 454, "date": "2026-12-25", "title": "Boxes over a smaller picture", "decision": "The boxes stay as large as possible, while the map shows more (option a).", "effect": "Part of the picture size, issue 454, planned for batch 142." },
 		{ "id": "S124", "issue": 1021, "date": "2026-12-25", "title": "Own pictures as JPEG", "decision": "JPEG files work as well as PNG (option b). We choose a small, well-known library, check its licence and safety first, and tell the owner which one before it comes in.", "effect": "A task of its own, issue 1177, after the own pictures for audience, news and invaders are on main." },
 		{ "id": "S123", "issue": 1032, "date": "2026-12-25", "title": "Computer players and ships with too many fighters", "decision": "A switch that repairs it, on in the Remake (option C, against our recommendation). Computer players count the larger fighters with their real space, so everybody designs ships by the same rules.", "effect": "New games of the Remake; Classic stays as the original. The computer players' fighter ships become weaker late in long games. In work: issue 1032." },
 		{ "id": "S122", "issue": 1055, "date": "2026-12-25", "title": "Galaxy map: Fill is preset for new players, and with Crisp the boxes stand at the top", "decision": "New players start with the setting Fill. Crisp stays an option; there the five boxes at the right stand at the top, and the free space is below them. No metal plates.", "effect": "The picture fills the window from the start. Whoever has the game already keeps their own setting." },
