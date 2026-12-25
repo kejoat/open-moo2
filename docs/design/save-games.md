@@ -128,7 +128,8 @@ The X of the window saves the game to slot 10, as leaving through the menu does.
 original in the place):
 
 1. The game goes to the file `CLOSED` in the same folder. The load lists show it among the other files. *Continue* of the Remake takes it while it is newer
-   than slot 10; Classic continues with slot 10 alone, as the original.
+   than slot 10, and never opens an older game without a word ([`held-files.md`](held-files.md) "Continue", #1114); Classic continues with slot 10
+   alone, as the original.
 2. When that fails too (full disk, folder gone), the window stays open and the game asks whether to leave anyway, with the reason, like the menu.
 
 **Nobody is asked** when the system ends the program: when Windows signs out or shuts down (`platform/session_end.hpp`), and after a signal on Linux.

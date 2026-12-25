@@ -162,8 +162,15 @@ struct SaveList {
 // (continue_slot). Returns why neither could be written, empty = one is.
 inline constexpr std::string_view kClosedSaveName = "CLOSED";
 [[nodiscard]] std::string write_closing_save(const Session& session);
-// What "Continue" loads: `slot` (slot 10 of the lists), in the Remake the second place when that is newer.
-[[nodiscard]] SaveSlot continue_slot(const Session& session, SaveSlot slot);
+// What "Continue" loads: `slot` (slot 10 of the lists), in the Remake the second place when that is newer. An older
+// game is never opened without a word (#1114).
+struct ContinueGame {
+    SaveSlot slot{};                       // the game to load; not `ready` = there is none, or none just now (`held`)
+    std::optional<SaveSlot> instead_of{};  // a newer file that cannot be loaded: the player is asked about `slot`
+};
+[[nodiscard]] ContinueGame continue_slot(const Session& session, SaveSlot slot);
+// That question, UTF-8.
+[[nodiscard]] std::string older_game_question(const Session& session, const ContinueGame& found);
 
 // The end of the name of a kept file, behind the whole name: SAVE10.omsave.backup, SAVE10.GAM.openmoo2.backup. No list
 // shows it.

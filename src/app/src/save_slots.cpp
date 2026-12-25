@@ -919,19 +919,55 @@ std::string write_closing_save(const Session& session) {
     return {};
 }
 
-SaveSlot continue_slot(const Session& session, SaveSlot slot) {
+ContinueGame continue_slot(const Session& session, SaveSlot slot) {
     if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
-        return slot;  // the original continues with slot 10 alone
+        return {.slot = std::move(slot)};  // the original continues with slot 10 alone
     }
     const fs::path file =
         find_file(files_of(session.save_dir), std::format("{}{}", kClosedSaveName, save::kRemakeSuffix));
+    if (file.empty()) {
+        return {.slot = std::move(slot)};
+    }
     std::error_code ec;
-    if (file.empty() ||
-        (slot.state == SlotState::ready && fs::last_write_time(file, ec) <= fs::last_write_time(slot.file, ec))) {
-        return slot;
+    const bool closed_first =
+        slot.state == SlotState::empty || fs::last_write_time(file, ec) > fs::last_write_time(slot.file, ec);
+    if (!closed_first && slot.state == SlotState::ready) {
+        return {.slot = std::move(slot)};
     }
     SaveSlot closed = read_save_slot(file, kAutoSaveSlot);
-    return closed.state == SlotState::ready ? closed : slot;
+    SaveSlot& newer = closed_first ? closed : slot;
+    SaveSlot& older = closed_first ? slot : closed;
+    const bool held = newer.state == SlotState::damaged && newer.trouble == SaveTrouble::held;
+    if (newer.state == SlotState::ready || held) {
+        return {.slot = std::move(newer)};  // a held one is free again in a moment
+    }
+    if (newer.state == SlotState::damaged && older.state == SlotState::ready) {
+        return {.slot = std::move(older), .instead_of = std::move(newer)};
+    }
+    return {.slot = std::move(slot)};
+}
+
+std::string older_game_question(const Session& session, const ContinueGame& found) {
+    const bool de = session.language == Language::german;
+    const SaveSlot& newer = found.instead_of ? *found.instead_of : found.slot;
+    const std::string name = content::to_utf8(newer.file.filename());
+    std::string why;
+    if (newer.newer) {
+        why = newer_save_text(session, newer.file);
+    } else if (!newer.needs[0].empty()) {
+        why = newer.needs.at(static_cast<std::size_t>(session.language));
+    } else if (newer.trouble == SaveTrouble::other_version) {
+        why = de ? std::format("Eine andere Version des Spiels hat {} geschrieben.", name)
+                 : std::format("Another version of the game wrote {}.", name);
+    } else {
+        why = de ? std::format("{} ist beschädigt oder unvollständig.", name)
+                 : std::format("{} is damaged or incomplete.", name);
+    }
+    const std::string other = content::to_utf8(found.slot.file.filename());
+    const std::string date = stardate_text(session, found.slot.stardate_x10);
+    return de ? std::format("{} Es gibt einen älteren Spielstand: {}, Sternzeit {}. Soll er geladen werden?", why,
+                            other, date)
+              : std::format("{} There is an older save: {}, stardate {}. Load it?", why, other, date);
 }
 
 // Two games of one seed with the same names count as one.

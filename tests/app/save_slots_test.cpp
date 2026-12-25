@@ -877,9 +877,9 @@ TEST_CASE("closing the window: a second place takes the game when slot 10 cannot
         REQUIRE(app::write_auto_save(g.session).empty());
         fs::last_write_time(second, fs::last_write_time(slot) + std::chrono::hours(1));
         const app::SaveSlot ten = app::read_save_slot(slot, app::kAutoSaveSlot);
-        CHECK(app::continue_slot(g.session, ten).file == (classic ? slot : second));
+        CHECK(app::continue_slot(g.session, ten).slot.file == (classic ? slot : second));
         fs::last_write_time(second, fs::last_write_time(slot) - std::chrono::hours(1));
-        CHECK(app::continue_slot(g.session, ten).file == slot);
+        CHECK(app::continue_slot(g.session, ten).slot.file == slot);
         // Another game in the second place is kept first (#556).
         fs::remove_all(slot);
         fs::create_directories(slot / "in-the-way");
@@ -932,7 +932,7 @@ TEST_CASE("the end of a game changes no save, also when the window is closed the
         CHECK(bytes_of(slot) == before);
         CHECK(app::main_menu_saves(g.session).can_continue);
         const app::SaveSlot ten = app::read_save_slot(slot, app::kAutoSaveSlot);
-        CHECK(app::continue_slot(g.session, ten).stardate_x10 == 35002);
+        CHECK(app::continue_slot(g.session, ten).slot.stardate_x10 == 35002);
         // Nor does it go to the second place when slot 10 is blocked.
         fs::remove_all(slot);
         fs::create_directories(slot / "in-the-way");
@@ -943,6 +943,83 @@ TEST_CASE("the end of a game changes no save, also when the window is closed the
         REQUIRE(app::load_game(g.options, g.session, content::from_utf8(g.options.load)).has_value());
         CHECK(app::close_program(g.options, g.session, true) == nullptr);
         CHECK(app::read_save_slot(slot, app::kAutoSaveSlot).stardate_x10 == 35001);
+    }
+}
+
+TEST_CASE("continue: an older game is never opened without a word (#1114)", "[app][saves]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "classic" : "remake"));
+        Game g = running_game(classic ? "openmoo2-continue-c" : "openmoo2-continue", mode);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        const fs::path slot = g.root / ("SAVE10" + suffix);
+        const fs::path second = g.root / ("CLOSED" + suffix);
+        fs::create_directories(slot / "in-the-way");
+        REQUIRE(app::write_closing_save(g.session).empty());
+        fs::remove_all(slot);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        const auto older = [](const fs::path& a, const fs::path& b) {
+            fs::last_write_time(a, fs::last_write_time(b) - std::chrono::hours(2));
+        };
+        const auto found = [&] { return app::continue_slot(g.session, app::read_save_slot(slot, app::kAutoSaveSlot)); };
+        older(second, slot);
+        const std::string whole = bytes_of(slot);
+        // Another program holds slot 10 for a moment.
+        {
+            const test::HeldFile held(slot);
+            if (!held.holds()) {
+                SKIP("this user may read everything");
+            }
+            const app::ContinueGame now = found();
+            CHECK(now.slot.file == slot);
+            CHECK(now.slot.trouble == app::SaveTrouble::held);
+            CHECK_FALSE(now.instead_of);
+            CHECK(app::main_menu_saves(g.session).can_continue == !classic);  // the click says why; Classic's is dark
+            CHECK(app::continue_game(g.options, g.session).kind == ui::Transition::Kind::stay);  // no data, no box
+        }
+        CHECK(found().slot.state == app::SlotState::ready);
+        // The second place is the newer one and held.
+        older(slot, second);
+        {
+            const test::HeldFile held(second);
+            CHECK(found().slot.file == (classic ? slot : second));
+            CHECK((found().slot.trouble == app::SaveTrouble::held) == !classic);
+            CHECK_FALSE(found().instead_of);
+        }
+        // The newer one is damaged: the player is asked about the older one, whichever it is.
+        for (const bool ten_damaged : {true, false}) {
+            const fs::path& bad = ten_damaged ? slot : second;
+            const fs::path& good = ten_damaged ? second : slot;
+            std::ofstream(good, std::ios::binary) << whole;
+            std::ofstream(bad, std::ios::binary) << whole.substr(0, whole.size() / 2);
+            older(good, bad);
+            const app::ContinueGame now = found();
+            if (classic) {
+                CHECK(now.slot.file == slot);
+                CHECK_FALSE(now.instead_of);
+                continue;
+            }
+            CHECK(now.slot.file == good);
+            CHECK(now.slot.state == app::SlotState::ready);
+            REQUIRE(now.instead_of);
+            CHECK(now.instead_of->file == bad);
+            CHECK(app::main_menu_saves(g.session).can_continue);
+            g.session.language = Language::english;
+            const std::string bad_name = ten_damaged ? "SAVE10.omsave" : "CLOSED.omsave";
+            const std::string good_name = ten_damaged ? "CLOSED.omsave" : "SAVE10.omsave";
+            CHECK(app::older_game_question(g.session, now) ==
+                  bad_name + " is damaged or incomplete. There is an older save: " + good_name +
+                      ", stardate 3500.1. Load it?");
+            g.session.language = Language::german;
+            const std::string german = app::older_game_question(g.session, now);
+            CHECK(german.starts_with(bad_name + " ist besch"));
+            CHECK(german.find(good_name + ", Sternzeit 3500") != std::string::npos);
+            CHECK(german.ends_with("Soll er geladen werden?"));
+        }
+        // Both damaged: nothing to continue.
+        std::ofstream(slot, std::ios::binary) << "x";
+        std::ofstream(second, std::ios::binary) << "x";
+        CHECK_FALSE(app::main_menu_saves(g.session).can_continue);
     }
 }
 
