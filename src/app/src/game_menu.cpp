@@ -155,12 +155,11 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
         return notice(session, render::utf8_to_font_text(newer_save_text(session, slot.file)));
     }
     if (slot.state == SlotState::network && session.program_mode != save::SidecarMode::classic) {
-        return notice(session,
-                      own_text(session,
-                               "This game was played over a network. All its players can go on at this computer: main "
-                               "menu, MULTI PLAYER, HOTSEAT, LOAD GAME.",
-                               "Dieses Spiel lief über ein Netzwerk. Alle können an diesem Computer weiterspielen: "
-                               "Hauptmenü, MEHRSPIELER, HOTSEAT, LOAD GAME."));
+        return notice(session, own_text(session,
+                                        "This game was played over a network. All its players can go on at this "
+                                        "computer: load it in the main menu under MULTI PLAYER, HOTSEAT.",
+                                        "Dieses Spiel lief über ein Netzwerk. Alle können an diesem Computer "
+                                        "weiterspielen: Lade es im Hauptmenü unter MEHRSPIELER, HOTSEAT."));
     }
     if (needs_rules(session, slot)) {
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
@@ -262,7 +261,7 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
         if (several && l.slots[row].game_mode == 0) {
             return notice(session,
                           own_text(session, "This is a game for one player. LOAD GAME in the main menu opens it.",
-                                   "Das ist ein Spiel für eine Person. LOAD GAME im Hauptmenü öffnet es."));
+                                   "Das ist ein Spiel für eine Person. SPIEL LADEN im Hauptmenü öffnet es."));
         }
         return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own, several);
     };
