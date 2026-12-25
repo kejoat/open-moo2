@@ -11273,6 +11273,63 @@
 			]
 		},
 		{
+			"id": "fix.ui.guardian_technologies",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "The prize names every technology",
+				"de": "Die Beute nennt jede Technologie"
+			},
+			"sees": {
+				"en": "You know a technology after the victory that nobody has told you of.",
+				"de": "Nach dem Sieg kennst du eine Technologie, von der dir niemand etwas gesagt hat."
+			},
+			"when": {
+				"en": "When the leader joins you, so with fewer than four ship officers.",
+				"de": "Wenn der Anführer sich dir anschließt, also mit weniger als vier Schiffsoffizieren."
+			},
+			"right": {
+				"en": "The window names everything you gain.",
+				"de": "Das Fenster nennt alles, was du gewinnst."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Puts the technologies of the leader at the top of the list.",
+				"de": "Setzt die Technologien des Anführers an den Anfang der Liste."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "154"
+			},
+			"issue": 828,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 828,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
