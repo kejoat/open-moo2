@@ -62,6 +62,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
     rules.economy.fix_spy_without_room = on("fix.colony.spy_without_room");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
+    rules.small.fix_refit_value = on("fix.design.refit_value");
     rules.endgame.fix_surrender_technologies = on("fix.diplomacy.surrender_technologies");
     rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");

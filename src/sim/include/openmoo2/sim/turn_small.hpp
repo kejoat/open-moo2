@@ -86,6 +86,9 @@ struct TurnSmallRules {
     bool refit_price_shown = false;
     // fix.design.refit_condition: REFIT needs what a small warship needs, not a second field (#782).
     bool fix_refit_condition = false;
+    // fix.design.refit_value: a finished refit is valued with the technologies of the ship's owner. The original asks
+    // for the person at the computer, who can be somebody else when several people play (#999).
+    bool fix_refit_value = false;
     // fix.ui.lone_repeat: NO to a special colonist with REPEAT BUILD on adds no marker to the queue
     // (#878).
     bool fix_lone_repeat = false;

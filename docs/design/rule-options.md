@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 125 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 130 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -271,6 +271,7 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.galaxy.neighbour_promise` | the planet promised within 4 parsecs of each home can be guarded or gone in the finished galaxy | see "The planet near each home" below | verified (original-bugs 2.8) |
 | `fix.newgame.advanced_start_lists` | stale records in the planet lists, and a round that not every empire can finish is taken back at the wrong planets, so empires start with different numbers of colonies | lists per empire, the round is taken back completely: every empire has the same number (`GalaxyOptions`) | verified (Q4) |
 | `fix.research.ai_quirks` | the AI compares the weight of a tier with a rival's tier and guesses research time with empire 0's points | tier with tier, its own points (`ResearchRules`) | verified (oracle, Q3) |
+| `fix.design.refit_value` | when a refit is finished the ship's cost is worked out with the technologies of the person at the computer (`set_up_economy`), who can be somebody else when several people play | with those of the owner (`TurnSmallRules::fix_refit_value`). Not recommended in Classic: scrapping and the next refit bring and cost another sum | verified (oracle, original-bugs B22) |
 | `fix.events.monster_end_told` | the news never tells that the last kind of the roaming monsters was destroyed or has left: `news_variant` gives nothing for event 23 at its end (`turn-reports.md`) | the two stories of the data come (`every_end`). Not recommended in Classic (owner, 2026-12-25: Classic stays silent); a news broadcast draws one number, so the random numbers after it differ | verified (oracle, original-bugs B21) |
 | `fix.ui.panel_after_order` | after a move the fleet panel often shows the ships that were just sent instead of the ones that stay (a grid place used as a rank in the ship table) | it shows the ships that stay, or the ordered ones when none stays. Recommended: display only | verified (original-bugs B10) |
 | `fix.ui.panel_place` | on the right side of the map the fleet panel stands at 527 less the width of the panel shown before (200 before the first): 2 pixels further right from the second opening on (`fleet-panel.md` "Opening and closing") | always the place of the first one (527 less its own width, 2 less for the small box). Recommended: display only | verified (B13, #285) |
