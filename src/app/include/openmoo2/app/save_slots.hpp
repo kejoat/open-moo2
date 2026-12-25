@@ -129,6 +129,11 @@ struct SaveList {
 // left it (`setup_end`), before it goes back to the galaxy seed. The slot's game of before is kept as its backup.
 [[nodiscard]] std::string write_new_game_save(const Session& session, std::uint32_t setup_end);
 
+// What the player reads when one of these two did not work, one or two whole sentences in his language (UTF-8); the
+// reason they return is for the log (#1084). A question may follow.
+[[nodiscard]] std::string slot_not_saved_text(const Session& session, int number);
+[[nodiscard]] std::string auto_not_saved_text(const Session& session);
+
 // The window is closed (#603): the game goes to slot 10, and when that cannot be written to a second place beside it,
 // the file kClosedSaveName. The lists show it, and "Continue" of the Remake takes it while it is newer than slot 10
 // (continue_slot). Returns why neither could be written, empty = one is.

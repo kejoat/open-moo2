@@ -642,6 +642,43 @@ TEST_CASE("leaving the program saves the running game in slot 10; Continue and L
     }
 }
 
+TEST_CASE("saves: when the game cannot be saved the player reads whole sentences in his language (#1084)",
+          "[app][saves]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        Game g = running_game(classic ? "openmoo2-not-saved-c" : "openmoo2-not-saved", mode);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        fs::create_directories(g.root / ("SAVE10" + suffix) / "in-the-way");
+        fs::create_directories(g.root / ("SAVE3" + suffix) / "in-the-way");
+        const std::string reason = app::write_auto_save(g.session);
+        REQUIRE_FALSE(reason.empty());
+        REQUIRE_FALSE(app::save_to_slot(g.session, 3, "x").empty());
+        g.session.language = Language::english;
+        CHECK(app::auto_not_saved_text(g.session) ==
+              "The game could not be saved. Perhaps the disk is full, or SAVE10" + suffix +
+                  " is write-protected or open in another program.");
+        CHECK(app::slot_not_saved_text(g.session, 3).find(" SAVE3" + suffix + " ") != std::string::npos);
+        g.session.language = Language::german;
+        CHECK(app::auto_not_saved_text(g.session) ==
+              "Das Spiel konnte nicht gespeichert werden. Vielleicht ist der Datentr\xC3\xA4ger voll, oder SAVE10" +
+                  suffix +
+                  " ist schreibgesch\xC3\xBCtzt oder in einem anderen Programm ge\xC3\xB6"
+                  "ffnet.");
+        // The two reasons that are known, in both languages.
+        std::ofstream(g.root / "ORION2.EXE", std::ios::binary) << "x";
+        for (const Language language : {Language::english, Language::german}) {
+            g.session.language = language;
+            g.session.save_dir = g.root;
+            const std::string original = app::auto_not_saved_text(g.session);
+            CHECK(original.find(language == Language::german ? "Originalspiel" : "original game") != std::string::npos);
+            CHECK(original.find("--save-dir") == std::string::npos);
+            g.session.save_dir.clear();
+            CHECK(app::auto_not_saved_text(g.session).ends_with(language == Language::german ? "Spielst\xC3\xA4nde."
+                                                                                             : "no save folder."));
+        }
+    }
+}
+
 TEST_CASE("closing the window: a second place takes the game when slot 10 cannot be written (#603)", "[app][saves]") {
     for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
         const bool classic = mode == save::SidecarMode::classic;
