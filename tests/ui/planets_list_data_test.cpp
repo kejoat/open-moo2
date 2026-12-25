@@ -147,6 +147,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
                 [&] { return std::make_unique<ui::PlanetsListScreen>(*view, *art); });
         }
         ui::PlanetsListScreen screen(*view, *art);
+        screen.set_original_orders(true);  // the captures show the original with its faults
         screen.set_both_kinds_faults(true);
         openmoo2::test::walk_held(screen);
         for (const ui::InputEvent& e : steps) {

@@ -3775,10 +3775,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
         return send_flow(session, ship, star, planet);
     });
-    screen->set_undo_handler([&session](const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet& planet) {
+    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    screen->set_undo_handler([&session, classic, list = screen.get()](const sim::PlanetsListShip& ship,
+                                                                      const sim::PlanetsListPlanet& planet) {
+        if (const auto back = undo_star(session, ship); classic && back && *back < ship.eta.size()) {
+            list->show_turns(ship.eta[*back]);
+        }
         return undo_send_flow(session, ship, planet);
     });
-    screen->set_original_icon_fields(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    screen->set_original_orders(classic);
     screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {

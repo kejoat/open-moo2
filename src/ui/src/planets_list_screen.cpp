@@ -38,7 +38,8 @@ constexpr std::size_t kHMaxPop = 0x143;
 constexpr std::size_t kHMinerals = 0x152;
 constexpr std::size_t kHBlackHole = 0x145;
 constexpr std::size_t kHUnexplored = 0x94;
-constexpr std::size_t kHBlockedByHole = 0x144;  // "... blocks travel to %s"
+constexpr std::size_t kHNoUndoColony = 0x149, kHNoUndoOutpost = 0x14A;  // the ship's order cannot be undone
+constexpr std::size_t kHBlockedByHole = 0x144;                          // "... blocks travel to %s"
 constexpr std::size_t kHCannotReach = 0x146;
 constexpr std::size_t kHUnreachableStar = 0x147;
 // 0x148 (out of range) exists in the record table but the remake's send mode does not use it yet.
@@ -433,7 +434,7 @@ ScanLine scan_line(const PlanetsListArt& art, const sim::PlanetsListView& view, 
         return line;  // the choice was taken back since the row was scanned: empty until the next row (seen 2026-12-24)
     }
     if (send && state.scan_by_ship) {
-        const std::int32_t eta = eta_of_nearest();
+        const std::int32_t eta = state.shown_turns >= 0 ? state.shown_turns : eta_of_nearest();
         line.colour = 2;
         if (!star.explored) {
             line.text = format_h(art.texts, kHEtaOnly + 1, eta);
@@ -1144,6 +1145,13 @@ void PlanetsListScreen::keep_choices(std::shared_ptr<PlanetsListChoices> kept) {
     }
 }
 
+void PlanetsListScreen::set_original_orders(bool on) {
+    original_orders_ = on;
+    if (on) {
+        leave_out_ordered_ships();
+    }
+}
+
 // At the opening one mark stands for ships of both kinds and it makes the field of the colony button; the field of the
 // outpost button waits until the fields are made again.
 void PlanetsListScreen::set_both_kinds_faults(bool on) {
@@ -1160,6 +1168,14 @@ void PlanetsListScreen::make_button_fields() {
     }
 }
 
+// The list looks for the nearest ships and leaves out those that have a course with an order.
+void PlanetsListScreen::leave_out_ordered_ships() {
+    left_out_.clear();
+    for (sim::PlanetsListShip& ship : view_.ships) {
+        ship.passed_over = !ship.free;
+        if (ship.passed_over) {
+            left_out_.push_back(ship.slot);
+        }
     }
 }
 
@@ -1198,9 +1214,7 @@ Transition PlanetsListScreen::handle(const InputEvent& event) {
     }
     if (state_.refiltered) {
         // The original looks for the nearest ships again and leaves out the ships that have a course with an order.
-        for (sim::PlanetsListShip& ship : view_.ships) {
-            ship.passed_over = !ship.free;
-        }
+        leave_out_ordered_ships();
         state_.looked_at = -1;
         state_.refiltered = false;
     }
@@ -1253,6 +1267,20 @@ void PlanetsListScreen::press_send(bool outpost) {
     other = 1;  // also without such a ship, as in the original
     state_.ship_button = outpost ? 1 : 0;
     OPENMOO2_LOG_DEBUG("ui", "planets list: SEND choice is now {}", state_.ship_button);
+}
+
+void PlanetsListScreen::hover_at(render::Point at) {
+    pointer_ = at;
+    state_.hover_row = -1;
+    if (at.x < kPlanetFieldLeft || at.x > kPlanetFieldRight + layout_.extra()) {
+        return;
+    }
+    for (std::size_t r = 0; r < layout_.rows() && state_.first + r < state_.list.order.size(); ++r) {
+        const std::int32_t delta = layout_.row_delta(r);
+        if (at.y >= kPlanetFieldTop + delta && at.y <= kPlanetFieldBottom + delta + layout_.row_growth(r)) {
+            state_.hover_row = static_cast<std::int32_t>(r);
+        }
+    }
 }
 
 // One input event: warning box, wheel, keys, scroll bar, row hover, then clicks.
@@ -1328,17 +1356,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     }
     // The row under the pointer.
     if (event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down) {
-        state_.hover_row = -1;
-        if (event.pos.x >= kPlanetFieldLeft && event.pos.x <= kPlanetFieldRight + dx) {
-            for (std::size_t r = 0; r < layout_.rows(); ++r) {
-                const std::int32_t delta = layout_.row_delta(r);
-                if (event.pos.y >= kPlanetFieldTop + delta &&
-                    event.pos.y <= kPlanetFieldBottom + delta + layout_.row_growth(r) &&
-                    state_.first + r < state_.list.order.size()) {
-                    state_.hover_row = static_cast<std::int32_t>(r);
-                }
-            }
-        }
+        hover_at(event.pos);
         scan_hovered_row();
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
@@ -1398,6 +1416,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                                    view_.ships[static_cast<std::size_t>(ship)].slot, row.planet, row.star);
                 Transition next = send_(view_.ships[static_cast<std::size_t>(ship)].slot, row.star, row.planet);
                 if (next.kind != Transition::Kind::stay) {
+                    state_.hover_row = -1;  // no row is lit under a box (seen 2026-12-24)
                     return next;
                 }
             }
@@ -1441,7 +1460,7 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
         for (std::size_t k = 0; k < 2; ++k) {
             const std::uint8_t kind = k == 0 ? 1 : 4;
             std::int32_t ship = -1;
-            if (original_icon_fields_) {
+            if (original_orders_) {
                 const std::int32_t left = k == 0 ? 100 - icon->size.w : 102;
                 const std::int32_t bottom = layout_.row_delta(r) + layout_.row_growth(r) + (k == 0 ? 82 : 84);
                 const render::Rect field{left, bottom - icon->size.h, icon->size.w + 1, icon->size.h + 1};
@@ -1458,12 +1477,19 @@ std::optional<Transition> PlanetsListScreen::icon_clicked(render::Point at) {
                 continue;
             }
             if (ship < 0) {
+                // The original's field takes the click and finds no ship: the order is one of an earlier visit.
                 OPENMOO2_LOG_DEBUG("ui", "planets list: the icon's field finds no ship for planet {}", planet.planet);
-                return Transition::stay();  // the original's field takes the click and finds no ship
+                state_.warning_open = true;
+                state_.warning = format_game_text(art_->texts.h_string(k == 0 ? kHNoUndoColony : kHNoUndoOutpost),
+                                                  std::array<FormatArg, 1>{std::string_view{planet.name}});
+                check_buttons_ = true;
+                state_.hover_row = -1;
+                return Transition::stay();
             }
             OPENMOO2_LOG_DEBUG("ui", "planets list: ship icon clicked, ship {} on the way to planet {}",
                                view_.ships[static_cast<std::size_t>(ship)].slot, planet.planet);
             check_buttons_ = true;
+            state_.hover_row = -1;
             return undo_(view_.ships[static_cast<std::size_t>(ship)], planet);
         }
     }
@@ -1498,14 +1524,26 @@ Transition PlanetsListScreen::tick() {
             art_ = std::move(fresh->art);
             check_buttons_ = true;
             state_.refiltered = false;
+            for (sim::PlanetsListShip& ship : view_.ships) {
+                ship.passed_over =
+                    original_orders_ && !ship.free && std::ranges::find(left_out_, ship.slot) != left_out_.end();
+            }
         }
     }
-    if (check_buttons_) {
+    if (check_buttons_ && !state_.warning_open) {
         planets_list_reset_buttons(state_, view_);
         // After a question the original looks at all ships of the chosen kind again, also at those with an order.
         state_.looked_at = state_.ship_button == 0 ? 0 : 1;
+        for (sim::PlanetsListShip& ship : view_.ships) {
+            if (original_orders_ && ship.passed_over && ship.kind == send_kind(state_.looked_at)) {
+                ship.passed_over = false;
+                std::erase(left_out_, ship.slot);
+            }
+        }
         make_button_fields();
         register_icon_fields();
+        state_.shown_turns = -1;
+        hover_at(pointer_);  // a key closed the box: the row under the pointer is lit again
         check_buttons_ = false;
     }
     return Transition::stay();
