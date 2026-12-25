@@ -172,6 +172,9 @@ void Movement::movement_pass() {
             s_.stars.set_mask(s, kStArrived, 0);
         }
     }
+    if (lr_.fix_navigator_at_once) {
+        follow_pilots();
+    }
     for (int i = 0; i < s_.num_ships; ++i) {
         const int mode = sh.u8(i, kShMode);
         if (mode != 1 && mode != 2) {
