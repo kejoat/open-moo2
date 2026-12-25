@@ -124,7 +124,8 @@ const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
 GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size,
                              std::optional<std::uint8_t> empires) noexcept {
     const auto wider_than = [&](std::int64_t hundredths) { return std::int64_t{width} * 100 > height * hundredths; };
-    constexpr std::uint8_t kLargeGalaxy = 2, kEnoughEmpires = 8;
+    constexpr std::uint8_t kLargeGalaxy = 2;
+    constexpr std::uint8_t kEnoughEmpires = 8;  // not an empire
     if (wider_than(310) && size >= kLargeGalaxy && empires.value_or(0) >= kEnoughEmpires) {
         return GalaxyShape::wide_32_9;
     }
