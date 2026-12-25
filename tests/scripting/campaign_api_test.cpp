@@ -168,8 +168,38 @@ TEST_CASE("script functions: a refused command says why and is not collected", "
     const auto answer = session.call(Function::give_money, std::vector<Value>{text("rival"), number(50)});
     REQUIRE(answer);
     CHECK(*answer == Value{false});
-    CHECK(session.refused() == campaign.refuse);
+    CHECK(session.refused() == "the game refuses it now");
     CHECK(session.commands().empty());
+}
+
+TEST_CASE("script functions: a script gets the same words whatever the game says", "[scripting][determinism]") {
+    std::vector<std::string> heard;
+    for (const char* words : {"the empire is out of the game", "Das Reich ist nicht mehr im Spiel", "C:/Users/x"}) {
+        class Speaking final : public CampaignAccess {
+        public:
+            std::string said;
+            bool wrong = false;
+            Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+                return wrong ? Expected<Value, std::string>{Value{said}} : Unexpected{said};
+            }
+            std::string refusal(const Command&) const override { return said; }
+            std::string apply(const Command&) override { return said; }
+        } campaign;
+        campaign.said = words;
+        ApiSession session(campaign);
+        const std::vector<Value> rival{text("rival"), number(5)};
+        heard.push_back(session.call(Function::buildings, rival).error());
+        campaign.wrong = true;
+        heard.push_back(session.call(Function::buildings, rival).error());
+        CHECK(*session.call(Function::give_money, rival) == Value{false});
+        heard.push_back(session.refused());
+    }
+    REQUIRE(heard.size() == 9);
+    CHECK(heard[0] == "game.buildings: the game has no answer to ('rival', 5)");
+    CHECK(heard[1] == "game.buildings: the game gave no valid answer");
+    for (std::size_t i = 3; i < heard.size(); ++i) {
+        CHECK(heard[i] == heard[i - 3]);
+    }
 }
 
 TEST_CASE("script functions: a wrong answer of the game is not handed on", "[scripting]") {
@@ -177,7 +207,7 @@ TEST_CASE("script functions: a wrong answer of the game is not handed on", "[scr
     ApiSession session(campaign);
     CHECK(*session.call(Function::treasury, std::vector<Value>{text("player")}) == number(120));
     CHECK_THAT(session.call(Function::treasury, std::vector<Value>{text("nobody")}).error(),
-               ContainsSubstring("no empire 'nobody'"));
+               ContainsSubstring("no answer to ('nobody')"));
     campaign.wrong_answers = true;
     CHECK_THAT(session.call(Function::treasury, std::vector<Value>{text("player")}).error(),
                ContainsSubstring("no valid answer"));
