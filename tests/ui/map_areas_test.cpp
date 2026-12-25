@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 
@@ -28,6 +29,13 @@ sim::StarSight star_of(std::uint16_t x, std::uint16_t y, std::uint8_t colour) {
             .owner_colour = colour};
 }
 
+// Whose area every pixel of the window is.
+ui::AreaField field_of(const sim::GalaxyView& view, const ui::MapViewport& viewport) {
+    ui::AreaField out;
+    ui::make_area_field(ui::area_plan(view, viewport, kWindow), out);
+    return out;
+}
+
 // Pixels that differ between two pictures.
 int changed(const ui::Surface& a, const ui::Surface& b) {
     int n = 0;
@@ -45,7 +53,7 @@ TEST_CASE("map areas: a place belongs to the nearest star of an empire, up to th
     sim::GalaxyView view;
     view.stars = {star_of(300, 300, 2), star_of(390, 300, 4)};
     const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
-    const ui::AreaField field = ui::area_field(view, viewport, kWindow);
+    const ui::AreaField field = field_of(view, viewport);
     const render::Point a = viewport.to_screen(300, 300);
     const render::Point b = viewport.to_screen(390, 300);
     CHECK(field.at(a) == 2);
@@ -60,7 +68,123 @@ TEST_CASE("map areas: a place belongs to the nearest star of an empire, up to th
     CHECK(field.at({a.x, a.y - reach - 1}) == ui::kNobodysArea);
     // Two stars of one empire make one area.
     view.stars[1].owner_colour = 2;
-    CHECK(ui::area_field(view, viewport, kWindow).at({(a.x + b.x) / 2 + 2, a.y}) == 2);
+    CHECK(field_of(view, viewport).at({(a.x + b.x) / 2 + 2, a.y}) == 2);
+}
+
+TEST_CASE("map areas: every pixel has the empire of its nearest star, whatever the stars and the zoom",
+          "[ui][overlay]") {
+    // Stars all over the place, some exactly above each other or at the same place, five empires.
+    sim::GalaxyView view;
+    std::uint32_t n = 7;
+    const auto next = [&](std::uint32_t most) {
+        n = n * 1103515245U + 12345U;
+        return static_cast<std::uint16_t>((n >> 16U) % most);
+    };
+    for (int i = 0; i < 90; ++i) {
+        view.stars.push_back(star_of(next(1500), next(1200), static_cast<std::uint8_t>(next(5))));
+    }
+    view.stars.push_back(star_of(700, 500, 1));
+    view.stars.push_back(star_of(700, 560, 2));
+    view.stars.push_back(star_of(700, 500, 3));
+    for (const double scale : {30.0, 14.7, 5.0}) {
+        ui::MapViewport viewport = ui::MapViewport::whole_galaxy(30, 3);
+        viewport.fine = ui::FineLook{.scale = scale, .corner = {600.3 - 10.0 * scale, 420.7 - 8.0 * scale}};
+        const ui::AreaPlan plan = ui::area_plan(view, viewport, kWindow);
+        ui::AreaField field;
+        ui::make_area_field(plan, field);
+        int wrong = 0;
+        for (std::int32_t y = kWindow.y1; y <= kWindow.y2; ++y) {
+            for (std::int32_t x = kWindow.x1; x <= kWindow.x2; ++x) {
+                double nearest = 1e18;
+                double other = 1e18;  // of another empire
+                std::uint8_t colour = ui::kNobodysArea;
+                for (const sim::StarSight& star : view.stars) {
+                    const ui::FinePoint c = viewport.to_screen_exactly(star.x, star.y);
+                    const double d = std::hypot(x + 0.5 - c.x, y + 0.5 - c.y);
+                    if (d < nearest) {
+                        other = star.owner_colour == colour ? other : nearest;
+                        nearest = d;
+                        colour = star.owner_colour;
+                    } else if (star.owner_colour != colour) {
+                        other = std::min(other, d);
+                    }
+                }
+                // Exactly on a border either side is right.
+                if (std::abs(nearest - plan.reach) < 0.51 || other - nearest < 1e-6) {
+                    continue;
+                }
+                const std::uint8_t wanted = nearest < plan.reach ? colour : ui::kNobodysArea;
+                wrong += field.at({x, y}) != wanted ? 1 : 0;
+                // Deep inside there is no line.
+                const std::size_t i = static_cast<std::size_t>(y - kWindow.y1) * 509 + static_cast<std::size_t>(x - 20);
+                if (nearest < plan.reach - plan.line - 1.0 && (other - nearest) / 2.0 > plan.line + 1.0) {
+                    wrong += field.line[i] != 0 ? 1 : 0;
+                }
+            }
+        }
+        INFO("scale " << scale);
+        CHECK(wrong == 0);
+    }
+}
+
+TEST_CASE("map areas: what was worked out is kept, and made anew as soon as anything changes", "[ui][overlay]") {
+    sim::GameState g;
+    g.empires = {{.colour = 3}, {.colour = 5}, {.colour = 9}};
+    g.empires[0].known = 0x02;
+    g.empires[1].known = 0x04;
+    for (const std::uint16_t x : std::array<std::uint16_t, 3>{200, 330, 460}) {
+        g.galaxy.stars.push_back({.name = "A", .x = x, .y = 300});
+    }
+    for (std::size_t i = 0; i < 3; ++i) {
+        g.galaxy.stars[i].colonies[i] = 1;
+    }
+    formats::Vga6Palette colours{};
+    for (std::size_t i = 0; i < colours.size(); ++i) {
+        colours[i] = {static_cast<std::uint8_t>(i % 64), static_cast<std::uint8_t>(i * 7 % 64),
+                      static_cast<std::uint8_t>(i * 13 % 64)};
+    }
+    ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    sim::PlayerId viewer = 0;
+    ui::AreaPainter kept;
+    const auto draw = [&](ui::AreaPainter& painter) {
+        auto s = std::make_unique<ui::Surface>();
+        s->set_palette(colours);
+        s->set_clip(kWindow);
+        painter.draw(*s, sim::galaxy_view(g, viewer), viewport);
+        return s;
+    };
+    auto last = draw(kept);
+    CHECK(kept.fields_made() == 1);
+    CHECK(changed(*last, *draw(kept)) == 0);
+    CHECK(kept.fields_made() == 1);  // nothing changed, nothing is worked out
+    // After every change the kept one draws what a fresh one does, and something else than before.
+    const auto anew = [&](const char* what, bool field) {
+        INFO(what);
+        const std::size_t before = kept.fields_made();
+        auto now = draw(kept);
+        ui::AreaPainter fresh;
+        CHECK(changed(*now, *draw(fresh)) == 0);
+        CHECK(changed(*now, *last) > 0);
+        CHECK(kept.fields_made() == before + (field ? 1 : 0));
+        last = std::move(now);
+    };
+    g.galaxy.stars[1].colonies[1] = 0;
+    g.galaxy.stars[1].colonies[0] = 1;
+    anew("another owner", true);
+    g.empires[0].known |= 0x04;
+    anew("a first contact", true);
+    viewport.x = 10;
+    anew("a scroll step", true);
+    viewport.scale = 10;
+    anew("a zoom step", true);
+    viewport.fine = ui::FineLook{.scale = 9.5, .corner = {10.0, 0.0}};
+    anew("the seamless zoom", true);
+    viewport.fine->corner.x = 10.4;
+    anew("a part of a pixel", true);
+    viewer = 1;
+    anew("another player at the same computer", true);
+    std::ranges::reverse(colours);
+    anew("another palette", false);  // the same areas in new colours
 }
 
 TEST_CASE("map areas: nothing the player does not know shows, not even as a bend in a border (#698)", "[ui][overlay]") {
@@ -76,9 +200,7 @@ TEST_CASE("map areas: nothing the player does not know shows, not even as a bend
     g.galaxy.stars[0].colonies[0] = 1;
     g.galaxy.stars[1].colonies[1] = 1;
     const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
-    const auto field = [&](sim::PlayerId viewer) {
-        return ui::area_field(sim::galaxy_view(g, viewer), viewport, kWindow);
-    };
+    const auto field = [&](sim::PlayerId viewer) { return field_of(sim::galaxy_view(g, viewer), viewport); };
     const auto before = field(0);
     REQUIRE(std::ranges::count(before.colour, std::uint8_t{3}) > 1000);
     REQUIRE(std::ranges::count(before.colour, std::uint8_t{5}) > 1000);
@@ -87,7 +209,7 @@ TEST_CASE("map areas: nothing the player does not know shows, not even as a bend
     g.galaxy.stars[3].explored_by = 0x01;
     g.galaxy.stars[1].colonies[2] = 4;  // and one beside the known empire
     CHECK(field(0).colour == before.colour);
-    CHECK(field(0).inside == before.inside);  // the border runs where it ran, to a part of a pixel
+    CHECK(field(0).line == before.line);  // the border runs where it ran, to a part of a pixel
     // The same place seen by the other player at the computer, who is that empire.
     const auto theirs = field(2);
     CHECK(theirs.colour != before.colour);

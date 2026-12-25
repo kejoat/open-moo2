@@ -1130,7 +1130,11 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
         }
     }
     if (areas) {
-        draw_map_areas(surface, view, viewport);
+        if (viewport.area_painter != nullptr) {
+            viewport.area_painter->draw(surface, view, viewport);
+        } else {
+            AreaPainter{}.draw(surface, view, viewport);
+        }
     }
     if (!viewport.lines_below_nebulae || areas) {
         draw_lines();
@@ -2202,6 +2206,10 @@ void GalaxyMapScreen::draw(Surface& surface) {
             }
         }
         viewport_.painter = &painter_;
+        if (!area_painter_) {
+            area_painter_ = std::make_shared<AreaPainter>();
+        }
+        viewport_.area_painter = area_painter_.get();
         if (seamless_shown_ && std::exchange(star_most_old_, false)) {
             star_most_ = star_limits(*art_, view_);
         }

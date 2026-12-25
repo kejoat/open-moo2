@@ -76,7 +76,8 @@ inline constexpr std::uint32_t kBlackHoleFramesPer600Ticks = 91;
 // colour takes the entry of the old one its picture is made from.
 [[nodiscard]] std::size_t fleet_icon_entry(std::uint8_t picture, std::size_t step) noexcept;
 
-struct StarSigns;  // map_star_names.hpp
+struct StarSigns;   // map_star_names.hpp
+class AreaPainter;  // map_areas.hpp
 
 // Where the seamless zoom looks (#600). MapViewport::scale is then only the scale whose letters are shown; how large
 // everything else is: map_growth.hpp.
@@ -111,6 +112,7 @@ struct MapViewport {
     // The signs beside the colours, placed already (while the map glides); null = placed anew.
     const std::vector<StarSigns>* signs = nullptr;
     const std::vector<float>* star_most = nullptr;  // star_limits (map_growth.hpp); null = no limits
+    AreaPainter* area_painter = nullptr;            // null = one for this drawing alone
     render::SmoothPainter* painter = nullptr;       // only with `fine`; null = one for this drawing alone
     std::optional<std::size_t> blink_star{};        // this star is shown at `blink_share` of its size (MapVisit)
     double blink_share = 1.0;
@@ -586,6 +588,7 @@ private:
     std::uint32_t pass_count_ = 0;  // passes of the original since the screen opened
     std::shared_ptr<const GalaxyMapArt> art_;
     render::SmoothPainter painter_{};  // for the pictures of art_
+    std::shared_ptr<AreaPainter> area_painter_{};
 };
 
 }  // namespace openmoo2::ui

@@ -27,7 +27,22 @@ constexpr std::array<std::uint8_t, 8> kAreaShade{148, 98, 111, 4, 61, 137, 46, 8
 // only for this entry of it, a brighter one: it fills one pixel in four of the area.
 constexpr std::uint8_t kNewAreaShade = 113;
 constexpr int kBehindPercent = 80;  // how much of a star or nebula behind the area is left
-constexpr int kLevels = 8;          // steps between a pixel without the border line and one fully on it
+constexpr int kLevels = kLineLevels;
+
+// The nearest star on a part of a row.
+struct Part {
+    double from = 0.0;
+    std::size_t star = 0;
+};
+
+constexpr float kDeep = 1e9F;  // no border near
+
+// The first pixel whose middle is at or after `x`.
+std::int32_t pixel_from(double x) noexcept {
+    return static_cast<std::int32_t>(std::ceil(std::clamp(x, -1e6, 1e6) - kHalfPixel));
+}
+
+}  // namespace
 
 // The colours of one empire's area.
 class AreaInk {
@@ -90,123 +105,196 @@ private:
     std::array<std::int16_t, static_cast<std::size_t>(kLevels) * 256> known_{};
 };
 
-// A held star on the canvas.
-struct Holder {
-    float x = 0.0F;
-    float y = 0.0F;
-    std::uint8_t colour = 0;
-};
-constexpr std::uint16_t kNone = 0xFFFF;
-
-// The nearest star of a pixel and the nearest one of another empire, with the squares of their distances.
-struct Nearest {
-    float first = std::numeric_limits<float>::max();
-    float other = std::numeric_limits<float>::max();
-    std::uint16_t star = kNone;
-    std::uint16_t rival = kNone;
-};
-
-}  // namespace
-
-// Every star claims the pixels of its disc that no nearer star has.
-AreaField area_field(const sim::GalaxyView& view, const MapViewport& viewport, render::ClipRect box) {
-    AreaField out{.box = box};
-    const std::int32_t width = box.x2 - box.x1 + 1;
-    const std::int32_t height = box.y2 - box.y1 + 1;
-    if (width <= 0 || height <= 0) {
-        return out;
-    }
-    const std::size_t pixels = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
-    std::vector<Nearest> nearest(pixels);
-    std::vector<Holder> holders;
+AreaPlan area_plan(const sim::GalaxyView& view, const MapViewport& viewport, render::ClipRect box) {
+    AreaPlan out{.box = box, .line = line_width(viewport)};
     const double scale =
         viewport.fine ? viewport.fine->scale : static_cast<double>(std::max<std::uint16_t>(viewport.scale, 1));
-    const double reach = kAreaParsecs * sim::kUnitsPerParsec * 10.0 / scale;
-    const double rim = reach + kHalfPixel;  // half a pixel more, for the soft edge of the line
+    out.reach = kAreaParsecs * sim::kUnitsPerParsec * 10.0 / scale;
     for (const sim::HeldStar& held : sim::held_stars(view)) {
         const sim::StarSight& star = view.stars[held.star];
         const FinePoint c = growing_place(viewport, star.x, star.y);
-        const auto id = static_cast<std::uint16_t>(holders.size());
-        holders.push_back({static_cast<float>(c.x), static_cast<float>(c.y), held.colour});
-        const auto pixel = [](double v) { return static_cast<std::int32_t>(std::floor(std::clamp(v, -1e6, 1e6))); };
-        const std::int32_t top = std::max(box.y1, pixel(c.y - rim));
-        const std::int32_t bottom = std::min(box.y2, pixel(c.y + rim));
-        for (std::int32_t y = top; y <= bottom; ++y) {
-            const double dy = y + kHalfPixel - c.y;
-            const double left_over = rim * rim - dy * dy;
-            if (left_over <= 0.0) {
-                continue;
-            }
-            const double half = std::sqrt(left_over);
-            const std::int32_t first = std::max(box.x1, pixel(c.x - half + kHalfPixel));
-            const std::int32_t last = std::min(box.x2, pixel(c.x + half - kHalfPixel));
-            Nearest* n = nearest.data() + static_cast<std::size_t>(y - box.y1) * static_cast<std::size_t>(width);
-            n += std::max(first - box.x1, 0);
-            const auto high = static_cast<float>(dy * dy);
-            auto dx = static_cast<float>(first + kHalfPixel - c.x);
-            for (std::int32_t x = first; x <= last; ++x, ++n, dx += 1.0F) {
-                const float d = dx * dx + high;
-                const bool same = n->star != kNone && holders[n->star].colour == held.colour;
-                if (d < n->first) {
-                    if (!same) {
-                        n->other = n->first;
-                        n->rival = n->star;
-                    }
-                    n->first = d;
-                    n->star = id;
-                } else if (!same && d < n->other) {
-                    n->other = d;
-                    n->rival = id;
-                }
-            }
+        const double far = out.reach + 1.0;
+        if (c.x + far >= box.x1 && c.x - far <= box.x2 + 1.0 && c.y + far >= box.y1 && c.y - far <= box.y2 + 1.0) {
+            out.stars.push_back({c.x, c.y, held.colour});
         }
     }
-    // The border: the rim of the disc or the line in the middle between the two stars, whichever is nearer.
-    out.colour.assign(pixels, kNobodysArea);
-    out.inside.assign(pixels, 0.0F);
-    for (std::size_t i = 0; i < pixels; ++i) {
-        const Nearest& n = nearest[i];
-        if (n.star == kNone) {
-            continue;
-        }
-        const Holder& own = holders[n.star];
-        float inside = static_cast<float>(reach) - std::sqrt(n.first);
-        if (n.rival != kNone) {
-            const Holder& rival = holders[n.rival];
-            const float apart = std::hypot(own.x - rival.x, own.y - rival.y);
-            inside = std::min(inside, (n.other - n.first) / (2.0F * std::max(apart, 1.0F)));
-        }
-        out.colour[i] = own.colour;
-        out.inside[i] = inside;
-    }
+    std::ranges::stable_sort(out.stars, {}, &AreaStar::x);
     return out;
 }
 
-void draw_map_areas(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport) {
+// Row by row. Along a row the squares of the distances to the stars are parabolas of the same shape, so the nearest
+// star changes at one place between two of them: the row falls into parts, one per star. The distance to the line in
+// the middle between two stars grows evenly along a row, so the pixels near a border are found without looking at the
+// others.
+void make_area_field(const AreaPlan& plan, AreaField& field) {
+    const render::ClipRect& box = plan.box;
+    field.box = box;
+    const std::int32_t width = box.x2 - box.x1 + 1;
+    const std::int32_t height = box.y2 - box.y1 + 1;
+    if (width <= 0 || height <= 0) {
+        field.colour.clear();
+        field.line.clear();
+        return;
+    }
+    const std::size_t pixels = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    field.colour.assign(pixels, kNobodysArea);
+    field.line.assign(pixels, 0);
+    const std::vector<AreaStar>& stars = plan.stars;
+    const double rim = plan.reach + kHalfPixel;  // half a pixel more, for the soft edge of the line
+    const double near = plan.line + kHalfPixel;  // from the border: farther in there is no line
+    // The stars of other empires near enough to share a border.
+    struct Rival {
+        std::size_t star = 0;
+        double apart = 1.0;
+    };
+    std::vector<std::vector<Rival>> rivals(stars.size());
+    for (std::size_t a = 0; a < stars.size(); ++a) {
+        for (std::size_t b = 0; b < stars.size(); ++b) {
+            const double apart = std::hypot(stars[a].x - stars[b].x, stars[a].y - stars[b].y);
+            if (stars[a].colour != stars[b].colour && apart >= 1.0 && apart < 2.0 * rim) {
+                rivals[a].push_back({b, apart});
+            }
+        }
+    }
+    std::vector<Part> parts;
+    std::vector<float> inside(static_cast<std::size_t>(width), kDeep);  // pixels to the border, where it is near
+    for (std::int32_t y = box.y1; y <= box.y2; ++y) {
+        const double row = y + kHalfPixel;
+        const auto high = [&](std::size_t k) { return (row - stars[k].y) * (row - stars[k].y); };
+        parts.clear();
+        for (std::size_t k = 0; k < stars.size(); ++k) {
+            if (high(k) >= rim * rim) {
+                continue;
+            }
+            // Where this star becomes nearer than the last part's; a part that would begin behind that place is gone.
+            double from = -std::numeric_limits<double>::infinity();
+            bool nowhere = false;
+            while (!parts.empty()) {
+                const AreaStar& last = stars[parts.back().star];
+                const double step = stars[k].x - last.x;
+                if (step <= 0.0) {  // exactly above each other
+                    if (high(k) >= high(parts.back().star)) {
+                        nowhere = true;
+                        break;
+                    }
+                    parts.pop_back();
+                    continue;
+                }
+                from = (last.x + stars[k].x) / 2.0 + (high(k) - high(parts.back().star)) / (2.0 * step);
+                if (from > parts.back().from) {
+                    break;
+                }
+                parts.pop_back();
+                from = -std::numeric_limits<double>::infinity();
+            }
+            if (!nowhere) {
+                parts.push_back({from, k});
+            }
+        }
+        const std::size_t begin = static_cast<std::size_t>(y - box.y1) * static_cast<std::size_t>(width);
+        for (std::size_t p = 0; p < parts.size(); ++p) {
+            const AreaStar& own = stars[parts[p].star];
+            const double high_here = high(parts[p].star);
+            const double half = std::sqrt(rim * rim - high_here);
+            const double to = p + 1 < parts.size() ? parts[p + 1].from : std::numeric_limits<double>::infinity();
+            const std::int32_t first = std::max(box.x1, pixel_from(std::max(own.x - half, parts[p].from)));
+            const std::int32_t last = std::min(box.x2, pixel_from(std::min(own.x + half, to)) - 1);
+            if (first > last) {
+                continue;
+            }
+            const auto at = [&](std::int32_t x) { return static_cast<std::size_t>(x - box.x1); };
+            std::fill_n(field.colour.begin() + static_cast<std::ptrdiff_t>(begin + at(first)), last - first + 1,
+                        own.colour);
+            const auto closer = [&](std::int32_t x, double distance) {
+                inside[at(x)] = std::min(inside[at(x)], static_cast<float>(distance));
+            };
+            // The rim of the disc, on both sides.
+            const double deep = plan.reach - near;
+            const double calm = deep > 0.0 && deep * deep > high_here ? std::sqrt(deep * deep - high_here) : 0.0;
+            const auto rim_at = [&](std::int32_t x) {
+                closer(x, plan.reach - std::hypot(x + kHalfPixel - own.x, row - own.y));
+            };
+            const std::int32_t left_end = std::min(last, pixel_from(own.x - calm));
+            const std::int32_t right_start = std::max(first, pixel_from(own.x + calm) - 1);
+            for (std::int32_t x = first; x <= left_end; ++x) {
+                rim_at(x);
+            }
+            for (std::int32_t x = std::max(right_start, left_end + 1); x <= last; ++x) {
+                rim_at(x);
+            }
+            // The lines in the middle to the stars of other empires.
+            for (const Rival& r : rivals[parts[p].star]) {
+                const AreaStar& other = stars[r.star];
+                const double slope = (own.x - other.x) / r.apart;
+                const double at_zero = (other.x * other.x - own.x * own.x + high(r.star) - high_here) / (2.0 * r.apart);
+                std::int32_t a = first;
+                std::int32_t b = last;
+                if (std::abs(slope) > 1e-9) {
+                    const double edge = (near - at_zero) / slope;  // here the line is just out of reach
+                    if (slope > 0.0) {
+                        b = std::min(b, pixel_from(edge));
+                    } else {
+                        a = std::max(a, pixel_from(edge) - 1);
+                    }
+                } else if (at_zero >= near) {
+                    continue;
+                }
+                for (std::int32_t x = a; x <= b; ++x) {
+                    closer(x, at_zero + slope * (x + kHalfPixel));
+                }
+            }
+            // How much of a pixel the line covers: it reaches from the border `line` pixels into the area.
+            for (std::int32_t x = first; x <= last; ++x) {
+                float& distance = inside[at(x)];
+                if (distance >= kDeep) {
+                    continue;
+                }
+                const float cover = std::min(distance + 0.5F, static_cast<float>(plan.line) - distance + 0.5F);
+                const int level = std::clamp(static_cast<int>(std::lround(cover * kLevels)), 0, kLevels);
+                field.line[begin + at(x)] = static_cast<std::uint8_t>(level);
+                if (level == 0 && distance < 0.0F) {
+                    field.colour[begin + at(x)] = kNobodysArea;
+                }
+                distance = kDeep;
+            }
+        }
+    }
+}
+
+AreaPainter::AreaPainter() = default;
+AreaPainter::~AreaPainter() = default;
+
+void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapViewport& viewport) {
     if (!surface.clip()) {
         return;
     }
-    const render::ClipRect clip = *surface.clip();
-    const AreaField field = area_field(view, viewport, clip);
-    const auto width = static_cast<float>(line_width(viewport));
-    std::array<std::unique_ptr<AreaInk>, kAllColours> inks{};
+    AreaPlan plan = area_plan(view, viewport, *surface.clip());
+    if (made_ == 0 || !(plan == plan_)) {
+        plan_ = std::move(plan);
+        make_area_field(plan_, field_);
+        ++made_;
+    }
+    if (inks_.empty() || !(palette_ == surface.palette())) {
+        palette_ = surface.palette();
+        inks_.clear();
+        inks_.resize(kAllColours);
+    }
+    const render::ClipRect& box = plan_.box;
     std::size_t i = 0;
-    for (std::int32_t y = clip.y1; y <= clip.y2; ++y) {
-        std::uint8_t* out = surface.pixels().row(y).data() + clip.x1;
-        for (std::int32_t x = clip.x1; x <= clip.x2; ++x, ++i, ++out) {
-            const std::uint8_t mine = field.colour[i];
+    for (std::int32_t y = box.y1; y <= box.y2; ++y) {
+        std::uint8_t* out = surface.pixels().row(y).data() + box.x1;
+        for (std::int32_t x = box.x1; x <= box.x2; ++x, ++i, ++out) {
+            const std::uint8_t mine = field_.colour[i];
             if (mine >= kAllColours) {
                 continue;
             }
-            if (!inks[mine]) {
-                inks[mine] = std::make_unique<AreaInk>(surface.palette(), mine);
+            std::unique_ptr<AreaInk>& ink = inks_[mine];
+            if (!ink) {
+                ink = std::make_unique<AreaInk>(palette_, mine);
             }
-            // How much of the pixel the line covers: it reaches from the border `width` pixels into the area.
-            const float inside = field.inside[i];
-            const float cover = std::min(inside + 0.5F, width - inside + 0.5F);
-            const int level = std::clamp(static_cast<int>(std::lround(cover * kLevels)), 0, kLevels);
-            if (level > 0 || (inside >= 0.0F && inks[mine]->fills(x, y))) {
-                *out = inks[mine]->on(*out, level);
+            const std::uint8_t level = field_.line[i];
+            if (level > 0 || ink->fills(x, y)) {
+                *out = ink->on(*out, level);
             }
         }
     }

@@ -106,7 +106,11 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
     mixed from the bright colour finds no dark green and no dark brown there, so it showed the area of one empire in the colour of another. For
     the five new colours the palette has only a brighter exact shade; it fills one pixel in four, which is as dark as the others. Only
     the first 192 palette entries are used, because boxes over the map change some of the others. The border is as wide as the other lines
-    of the map and grows with the seamless zoom (#905); its place is exact to a part of a pixel.
+    of the map and grows with the seamless zoom (#905); its place is exact to a part of a pixel. With red-green blindness the dark
+    shades of brown and red, and of green and yellow, look nearly the same; the setting for signs beside the colours (`access_signs`) puts the
+    empire's shape beside every name, so each area still says whose it is.
+  - **Speed:** every row falls into parts, one per star, and distances are worked out only next to a border (`make_area_field`). The result is
+    kept until a star, an owner, the place, the scale or the window changes, the mixed colours until the palette does (`AreaPainter`).
 - **L4** shows the speed the trip planner uses (the empire's drive, plus the best navigator among the ships), the
   shortest range and the sum of the command points (hull class + 1 for each ship; a ship built in this turn counts from
   the next one, as in the command summary). There is no money figure per fleet: a ship costs money only when the empire
