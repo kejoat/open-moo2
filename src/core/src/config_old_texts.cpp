@@ -192,6 +192,7 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Galaxy map: the turns until the first colony of a star finishes what it builds; a red ! = one builds\n"
     "# nothing.",
     "# Colonies list: what every colony has left of its food, industry and research after its own upkeep.",
+    "# German game data: three peoples have more natural German names on every screen. Saved games do not change.",
     "#    fix.ai.colony_worth_flags: AI rates colonies with its own traits",
     "#  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds",
     "#  * fix.colony.settler_job_check: Farmers sent by the fields of their new home",
