@@ -32,6 +32,13 @@ Beiträge sind unter der Beitragsvereinbarung des Projekts willkommen
 [`CLA-entity.md`](https://github.com/kejoat/open-moo2/blob/main/CLA-entity.md) für Organisationen); wie man beiträgt:
 [`CONTRIBUTING.md`](https://github.com/kejoat/open-moo2/blob/main/CONTRIBUTING.md) (alle Englisch).
 
+## Dank
+
+An **Lord Brazen** für den Fan-Patch 1.40 und an das **[MOO2 1.50 Project](https://moo2mod.com/)** für die Fan-Patches 1.50 und 1.51. Sie
+halten das Spiel seit vielen Jahren am Leben, und ihre öffentlichen Änderungslisten haben uns auf viele Fehler des
+Originals hingewiesen. Wir prüfen jeden davon selbst im Original und schreiben unsere eigene Reparatur; Code oder
+Texte der Patches stecken nicht in OpenMOO2. Sie sind am Projekt nicht beteiligt und stehen nicht dafür ein.
+
 ## Schriften und Bibliotheken dieser Seite
 
 | Teil | Wofür | Lizenz |

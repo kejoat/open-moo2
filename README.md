@@ -75,6 +75,13 @@ Settings: `openmoo2.ini` next to the program ([`docs/configuration.md`](docs/con
 
 Open work is tracked in [GitHub issues](https://github.com/kejoat/open-moo2/issues).
 
+## Thanks
+
+To **Lord Brazen** for the fan patch 1.40 and to the **[MOO2 1.50 Project](https://moo2mod.com/)** for the fan patches 1.50 and 1.51. For
+many years they have kept the game alive, and their public change lists pointed us to many faults of the original.
+We check every one of them in the original ourselves and write our own repair; no code and no text of the patches
+is used here. They have no part in OpenMOO2 and do not answer for it.
+
 ## License
 
 [AGPL-3.0-only](LICENSE) for this project's own code and documentation. A commercial license under other terms
