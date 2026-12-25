@@ -210,7 +210,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         }
         if (star.color == kBlackHole) {
             out.map.marker = 10;
-        } else if (star.color == kBrownStar) {
+        } else if (star.color == kBrownStar && !(has_home && options.owners_at_brown_stars)) {
             out.map.marker = 8;
         } else if (has_home) {
             out.map.marker = sim::colour_picture(save.players[owner].raw[kPlayerColourOffset]);

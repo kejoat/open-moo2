@@ -126,6 +126,7 @@ struct ViewOptions {
     // Repairs of what screens tell (docs/re/original-bugs.md 2.7); off = the original.
     bool count_seen_ships = false;       // fix.ui.hidden_ship_counts: a fleet's counts hold only ships the viewer sees
     bool name_unseen_guards = false;     // fix.ui.unseen_guard: who knows the galaxy is told of every monster at a star
+    bool owners_at_brown_stars = false;  // fix.ui.star_and_planet_icons: brown stars of the small maps, too
     bool planet_numbers = false;         // fix.ui.planet_numbers: upkeep and gravity as the economy counts them
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);

@@ -473,7 +473,12 @@ Expected<std::shared_ptr<const ColonyPanelArt>, std::string> load_colony_panel_a
         const sim::PanelPlanet& p = view.planets[s];
         const std::int32_t line = kSystemPanelAt.y + kSystemPanelPitch * static_cast<std::int32_t>(s);
         if (p.present) {
-            const std::size_t entry = p.kind == 3   ? kPlanetPictures + 5U * p.planet_type + p.size
+            // Climates 0, 1, 2 in the smallest size: the pictures that belong to them, by the colours of the larger
+            // ones.
+            constexpr std::array<std::size_t, 3> kTinyClimate{2, 0, 1};
+            const bool swapped = view.tiny_planets_sorted && p.size == 0 && p.planet_type < kTinyClimate.size();
+            const std::size_t climate = swapped ? kTinyClimate[p.planet_type] : p.planet_type;
+            const std::size_t entry = p.kind == 3   ? kPlanetPictures + 5U * climate + p.size
                                       : p.kind == 2 ? kGasGiantPicture
                                                     : kAsteroidsPicture;
             art->system.push_back(centred(load(kSystem, entry), {kPlanetX, line + 14}));

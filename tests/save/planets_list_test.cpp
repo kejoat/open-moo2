@@ -353,3 +353,21 @@ TEST_CASE("planets list: who knows the galaxy is told of a guard at an unvisited
     CHECK_FALSE(find(fixed, 0)->enemy_present);
     CHECK_FALSE(find(fixed, 0)->guarded);
 }
+
+TEST_CASE("small maps: a brown star shows its owner only with the repair (#860)", "[save][planets][fleets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[star_at(0) + 0x16] = 5;  // the viewer's own colony stands at a brown star
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto options = sim::view_options_from(repaired ? std::vector<std::string>{"fix.ui.star_and_planet_icons"}
+                                                             : std::vector<std::string>{});
+        CHECK(view_of(bytes, 0, options).stars[0].marker == (repaired ? 0 : 8));
+        CHECK(view_of(bytes, 0, options).stars[5].marker == 8);  // brown and nobody's
+        const auto fleets = save::to_fleets_view(*file, 0, "crafted", options);
+        REQUIRE(fleets);
+        CHECK(fleets->stars[0].marker == (repaired ? 0 : 8));
+        CHECK(fleets->stars[5].marker == 8);
+    }
+}

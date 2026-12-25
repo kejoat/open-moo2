@@ -75,6 +75,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.score_icons",
                                                      "fix.ui.scrap_message",
                                                      "fix.ui.ship_numbers",
+                                                     "fix.ui.star_and_planet_icons",
                                                      "fix.ui.troop_numbers",
                                                      "fix.ui.unseen_guard"};
     // Remake "Recommended" = every fix; those that change the results of play are not
@@ -180,6 +181,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.score_icons",
                                                      "fix.ui.scrap_message",
                                                      "fix.ui.ship_numbers",
+                                                     "fix.ui.star_and_planet_icons",
                                                      "fix.ui.troop_numbers",
                                                      "fix.ui.unseen_guard"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3), and a line in a window (#776).

@@ -46,7 +46,7 @@ std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId v
         }
         if (star.color == kBlackHole) {
             mark.marker = 10;
-        } else if (star.color == kBrownStar) {
+        } else if (star.color == kBrownStar && !(has_home && options.owners_at_brown_stars)) {
             mark.marker = 8;
         } else if (has_home) {
             mark.marker = sim::colour_picture(save.players[owner].raw[kPlayerColourOffset]);
