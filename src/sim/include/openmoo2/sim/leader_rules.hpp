@@ -59,6 +59,7 @@ struct LeaderRules {
     bool words_mind_reader_level = false;
     bool fix_navigator_text =
         false;  // fix.leaders.navigator_text: the panel names the speed a pilot really gives (#814)
+    bool fix_navigator_at_once = false;  // fix.leaders.navigator_at_once: a fleet under way follows its pilot (#815)
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);
