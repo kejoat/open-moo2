@@ -10,6 +10,36 @@ namespace openmoo2::sim {
 
 using namespace rule_read;
 
+namespace {
+
+// The changed picks of the hard levels: groups of a count and as many pairs "pick, value" as the group has places for.
+template <std::size_t R, std::size_t C>
+Expected<bool, std::string> pick_changes(const RuleFile& f, std::string_view name, const RuleMatrix<R, C>& m,
+                                         std::size_t group) {
+    const auto most = static_cast<std::int32_t>((group - 1) / 2);
+    for (std::size_t r = 0; r < R; ++r) {
+        for (std::size_t c = 0; c + group <= C; c += group) {
+            const std::int32_t count = m[r][c];
+            if (count < 0 || count > most) {
+                return Unexpected{at(*f.find(name), name) + " row " + std::to_string(r + 1) + " column " +
+                                  std::to_string(c + 1) + ": " + std::to_string(count) +
+                                  " changed picks, a group has 0.." + std::to_string(most)};
+            }
+            for (std::size_t k = 0; k < static_cast<std::size_t>(count); ++k) {
+                const std::int32_t pick = m[r][c + 1 + 2 * k];
+                if (pick < 0 || pick >= static_cast<std::int32_t>(kPickCount)) {
+                    return Unexpected{at(*f.find(name), name) + " row " + std::to_string(r + 1) + " column " +
+                                      std::to_string(c + 2 + 2 * k) + ": there is no pick " + std::to_string(pick) +
+                                      ", they go from 0 to " + std::to_string(kPickCount - 1)};
+                }
+            }
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
 Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile& f) {
     NewGameRules r;
     OPENMOO2_TRY(scalar(f, "newgame.races", r.races, 1, static_cast<std::int32_t>(kRaceRows)));
@@ -42,7 +72,9 @@ Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "newgame.skill_kind", r.skill_kind, 0, 2));
     OPENMOO2_TRY(row(f, "newgame.pick_remap", r.pick_remap, -128, 127));
     OPENMOO2_TRY(matrix(f, "newgame.race_custom", r.race_custom, -128, 127));
+    OPENMOO2_TRY(pick_changes(f, "newgame.race_custom", r.race_custom, kCustomGroup));
     OPENMOO2_TRY(matrix(f, "newgame.race_extra", r.race_extra, -128, 127));
+    OPENMOO2_TRY(pick_changes(f, "newgame.race_extra", r.race_extra, kExtraGroup));
     OPENMOO2_TRY(matrix(f, "newgame.ai_race_roll", r.ai_race_roll, 0, 5));
     OPENMOO2_LOG_TRACE("sim", "new game rules: read");
     return r;
