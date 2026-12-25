@@ -71,7 +71,7 @@ void draw_box_title(Surface& surface, const render::FontSet& fonts,
 // The whole box with flowing text or rows of two columns.
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows,
-                     std::int32_t right) {
+                     std::int32_t right, bool cut_names) {
     render::ParagraphStyle body;
     body.font = kNoticeFont;
     body.colours.fill(notice_text_ramp(art, surface, text_base));
@@ -93,7 +93,7 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
         name.colours = body.colours[0];
         draw_ranking(surface.pixels(), fonts, name,
                      {at.x + kRankingLeft, at.y + static_cast<std::int32_t>(layout.lines.size()) * layout.pitch},
-                     layout.pitch, parts, true);
+                     layout.pitch, parts, cut_names);
         return;
     }
     render::TextStyle cell;
@@ -181,7 +181,7 @@ void TitledBoxScreen::draw(Surface& surface) {
     if (!art_ || !fonts_) {
         return;
     }
-    draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_, rows_);
+    draw_titled_box(surface, *art_, *fonts_, title_, text_, text_base_, place_, rows_, 0, cut_names_);
 }
 
 }  // namespace openmoo2::ui
