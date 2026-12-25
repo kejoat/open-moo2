@@ -9,6 +9,8 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -16,8 +18,10 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 
@@ -243,6 +247,49 @@ TEST_CASE("app: a new ship that goes on to another star stands in orbit until th
     const auto kept = session.save;
     const auto revision = session.revision;
     CHECK(shown() == home);
+    // A fleet clicked while the map shows this is found again in the real game, whatever its number is there.
+    const auto map_now = [&] {
+        const auto state = app::map_game_state(session, *session.save, "map");
+        REQUIRE(state.has_value());
+        return sim::galaxy_view(*state, 0);
+    };
+    {
+        const sim::GalaxyView held = map_now();
+        const auto leaving = session.new_ships_unread.leaving;
+        std::vector<std::optional<std::uint16_t>> ships;
+        for (const sim::FleetSight& fleet : held.fleets) {
+            ships.push_back(app::ship_of_shown_fleet(session, fleet));
+        }
+        session.new_ships_unread.leaving.clear();
+        const sim::GalaxyView real = map_now();
+        session.new_ships_unread.leaving = leaving;
+        for (std::size_t icon = 0; icon < held.fleets.size(); ++icon) {
+            INFO("icon " << icon);
+            REQUIRE(ships[icon].has_value());
+            const auto now = save::fleet_of_slot(*session.save, real, *ships[icon]);
+            REQUIRE(now.has_value());
+            CHECK(real.fleets[*now].owner == held.fleets[icon].owner);
+            CHECK(real.fleets[*now].x == held.fleets[icon].x);
+            CHECK(real.fleets[*now].y == held.fleets[icon].y);
+        }
+        // Of a fleet with a ship that stays, that one: the panel opens for what is still in orbit there.
+        sim::FleetSight mixed;
+        for (std::uint16_t member = 0; member < 2; ++member) {
+            mixed.members.push_back(member);
+        }
+        std::vector<std::uint16_t> slots;
+        for (std::size_t s = 0; slots.size() < 2 && s < session.save->ships.size(); ++s) {
+            if (session.save->ships[s].mode <= 2) {
+                slots.push_back(static_cast<std::uint16_t>(s));
+            }
+        }
+        REQUIRE(slots.size() == 2);
+        session.new_ships_unread.leaving = {{.ship = slots[0]}};
+        CHECK(app::ship_of_shown_fleet(session, mixed) == std::optional{slots[1]});
+        session.new_ships_unread.leaving = {{.ship = slots[0]}, {.ship = slots[1]}};
+        CHECK(app::ship_of_shown_fleet(session, mixed) == std::optional{slots[0]});
+        session.new_ships_unread.leaving = leaving;
+    }
     // Another order than the one of the turn is shown at once.
     session.new_ships_unread.leaving[0].order = 0;
     CHECK(shown() == 1000 + to);
