@@ -94,7 +94,7 @@ TEST_CASE("start box: the reason and the folder of the log, in both languages (#
                                 folder});
     CHECK(app::start_box("no rule tables", logs, Language::german) ==
           app::StartBox{.title = "OpenMOO2",
-                        .text = "OpenMOO2 kann nicht starten.\n\nDer Grund (auf Englisch):\nno rule tables\n\n"
+                        .text = "OpenMOO2 kann nicht starten.\n\nDer Grund:\nno rule tables\n\n"
                                 "Mehr steht im Protokoll in diesem Ordner:\n" +
                                 folder});
     // No log yet; no reason known.
