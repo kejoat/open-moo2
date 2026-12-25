@@ -499,8 +499,8 @@
 			"state": "switch",
 			"group": "galaxy",
 			"title": {
-				"en": "Claiming a special keeps planet specials",
-				"de": "Beanspruchte Besonderheit lässt Planetenbesonderheiten"
+				"en": "Planets keep their special finds",
+				"de": "Planeten behalten ihre besonderen Funde"
 			},
 			"former": [
 				"fix.galaxy.special-claim-keeps-specials"
