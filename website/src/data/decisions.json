@@ -39,26 +39,6 @@
 			"why": "It answers both questions at once: whose area it is, and where it ends."
 		},
 		{
-			"id": "Q88",
-			"when": "later",
-			"issue": 1059,
-			"title": "German texts of the program: four words",
-			"asked": "2026-12-25",
-			"about": "Somebody with a good ear has read all our own texts in both languages. Most are fine. In German some things have two or three names, so we choose one for each and use it everywhere. Four of them are a matter of taste. It is only about our own German texts; the texts of the game itself do not change.",
-			"points": [
-				{ "title": "A turn", "rows": [{"label": "Proposal", "text": "\"Spielzug\" everywhere; \"Runde\" only in a battle."}] },
-				{ "title": "A small window with a message or a choice", "rows": [{"label": "Proposal", "text": "\"Fenster\" (not Box or Kasten)."}] },
-				{ "title": "What a repair does, in the explanation of the rules", "rows": [{"label": "Proposal", "text": "\"Behoben: ...\" (not \"Fix: ...\")."}] },
-				{ "title": "The player's own ready lists of buildings", "rows": [{"label": "Proposal", "text": "\"Bauvorlage\" (not Bauliste, because that is the list of one colony)."}] }
-			],
-			"options": [
-				{ "key": "a", "name": "Yes, all four", "means": "The four words are used everywhere from the next batches on." },
-				{ "key": "b", "name": "Other words", "means": "Write the number and the word you like better." }
-			],
-			"recommend": "a",
-			"why": "They are plain German words, and each stands for one thing only."
-		},
-		{
 			"id": "Q87",
 			"when": "later",
 			"issue": 1053,
@@ -126,6 +106,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S131", "issue": 1059, "date": "2026-12-25", "title": "German texts of the program: four words", "decision": "All four as proposed (option a): Spielzug for a turn (Runde only in a battle), Fenster for a small window, Behoben for what a repair does, Bauvorlage for the player's own lists of buildings.", "effect": "Our own German texts use them everywhere from batch 142 on. The texts of the game itself do not change." },
 		{ "id": "S130", "issue": 1094, "date": "2026-12-25", "title": "Changing rules in a running game", "decision": "Harmless changes can be switched in a running game, risky ones are locked (option a, the owner's idea). It counts for bug fixes and gameplay rules. A warning says that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before.", "effect": "Remake only. It replaces S23 (rules only before a game starts). What is not tested in a running game stays locked." },
 		{ "id": "S129", "issue": 992, "date": "2026-12-25", "title": "Classic: missing bug fixes of a game", "decision": "One sentence when the game is loaded (option a): the chosen bug fixes of this game are missing, and it goes on without them.", "effect": "It belongs to the bug-fix menu, the only thing Classic has beside the original. Whoever chose no bug fixes never sees it." },
 		{ "id": "S128", "issue": 996, "date": "2026-12-25", "title": "A refit in work that is taken out", "decision": "As in the original (option a): the game asks, and after YES the ship is gone.", "effect": "Nothing changes. A refit that was only just ordered and is taken back costs nothing in new games of the Remake." },
