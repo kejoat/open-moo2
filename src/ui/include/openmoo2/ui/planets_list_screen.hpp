@@ -125,6 +125,7 @@ struct PlanetsListState {
                                      // on last, -1 none (cleared when a sort or a restriction changes the list)
     bool refiltered = false;         // a restriction replaced the list since the ships were last looked at
     bool scan_by_ship = false;       // the scan came from a row a ship can reach: the line shows that ship's trip time
+    std::int32_t shown_turns = -1;   // or, while a question is open, this number instead; -1 none
     std::int8_t ship_button = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
     std::uint8_t colony_button = 0;  // the SEND buttons' frames: 0 unavailable, 1 available, 2 chosen
     std::uint8_t outpost_button = 0;
@@ -244,10 +245,15 @@ public:
     // handler gets the ship as the list knows it and the planet.
     using Undo = std::function<Transition(const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet& planet)>;
     void set_undo_handler(Undo undo) { undo_ = std::move(undo); }
+    // Classic, while the question about an order to undo is open: the line under the map shows the turns of the way
+    // back, because the original has one place for the trip it planned last (seen 2026-12-24).
+    void show_turns(std::int32_t turns) { state_.shown_turns = turns; }
     // Classic: the icons take clicks only after the list has sent a ship (or asked about one) during this visit, the
-    // outpost icon's mouse field lies beside its picture, and the row's nearest ship is meant. Remake (default): every
-    // icon takes a click where it is drawn and means the ship it stands for.
-    void set_original_icon_fields(bool on) noexcept { original_icon_fields_ = on; }
+    // outpost icon's mouse field lies beside its picture, and the row's nearest ship is meant. A ship that had its
+    // order when the list opened is nobody's nearest ship until the list looks at its kind again (after a question), so
+    // its icon only says that the order cannot be undone (#1002). Remake (default): every icon takes a click where it
+    // is drawn and means the ship it stands for.
+    void set_original_orders(bool on);
     // The original's faults with a colony ship and an outpost ship at the same time (fix.ui.planets_both_ships off).
     void set_both_kinds_faults(bool on);
     // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
@@ -278,6 +284,8 @@ private:
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
     void press_send(bool outpost);  // SEND COLONY SHIP or SEND OUTPOST SHIP
+    // The row at a place of the pointer.
+    void hover_at(render::Point at);
     // Scans the planet of the row under the pointer, once per row.
     void scan_hovered_row();
     [[nodiscard]] std::optional<Transition> icon_clicked(render::Point at);
@@ -292,9 +300,13 @@ private:
     Send send_{};
     Undo undo_{};
     void make_button_fields();
+    void leave_out_ordered_ships();
+    bool original_orders_ = false;
+    std::vector<std::uint16_t> left_out_{};  // Classic: slots of the ships that had an order when the list looked
     std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
-    bool check_buttons_ = false;  // a row was clicked: the SEND buttons are set again once the list is on top
+    bool check_buttons_ = false;     // a row was clicked: the SEND buttons are set again once the list is on top
+    render::Point pointer_{-1, -1};  // where the last mouse event was
     const OverlaySettings* overlays_ = nullptr;
     std::vector<std::int16_t> parsecs_{};
     PlanetsListLayout layout_{};

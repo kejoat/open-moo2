@@ -459,7 +459,7 @@ TEST_CASE("planets list: a click on a row's ship icon asks to undo the order", "
 
     // Classic: no mouse field before the list asked or sent something, then the row's nearest ship is meant.
     ui::PlanetsListScreen classic(view, art);
-    classic.set_original_icon_fields(true);
+    classic.set_original_orders(true);
     undone.clear();
     classic.set_undo_handler([&](const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet&) {
         undone.push_back(ship.slot);
@@ -573,6 +573,65 @@ TEST_CASE("planets list: the line under the map is empty once the choice is take
     move.type = ui::InputEvent::Type::mouse_move;
     screen.handle(move);
     CHECK_FALSE(screen.state().scan_by_ship);
+}
+
+TEST_CASE("planets list: Classic cannot take back an order of an earlier visit (#1002)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    auto icon = std::make_shared<render::Sprite>();
+    icon->size = {12, 10};
+    art->ship_icons[0] = icon;
+    std::vector<std::uint16_t> undone;
+    int sent = 0;
+    const auto open = [&](bool original) {
+        undone.clear();
+        sent = 0;
+        auto screen = std::make_unique<ui::PlanetsListScreen>(view, art);
+        screen->set_original_orders(original);
+        screen->set_undo_handler([&](const sim::PlanetsListShip& ship, const sim::PlanetsListPlanet&) {
+            undone.push_back(ship.slot);
+            return ui::Transition::stay();
+        });
+        screen->set_send_handler([&](std::uint16_t, std::uint16_t, std::uint16_t) {
+            ++sent;
+            return ui::Transition::stay();
+        });
+        return screen;
+    };
+    const auto click = [](ui::PlanetsListScreen& screen, std::uint16_t planet, std::int32_t x) {
+        screen.handle(row_click(screen, planet, x, x == 95 ? 78 : 60));
+        screen.tick();
+    };
+
+    SECTION("the order of a colony ship, an outpost ship is free") {
+        view.outpost_ship = true;
+        view.ships = {ordered(waiting(8, 1, 1), 0), waiting(9, 4, 1)};
+        const auto classic = open(true);
+        click(*classic, 3, 200);  // a question about the outpost ship: now the icons have fields
+        CHECK(sent == 1);
+        click(*classic, 0, 95);
+        CHECK(classic->state().warning_open);  // "cannot be undone"
+        CHECK(undone.empty());
+        classic->handle(key(ui::Key::escape));
+        CHECK_FALSE(classic->state().warning_open);
+        // Remake: the same click asks.
+        const auto remake = open(false);
+        click(*remake, 0, 95);
+        CHECK_FALSE(remake->state().warning_open);
+        CHECK(undone == std::vector<std::uint16_t>{8});
+    }
+    SECTION("the list looks at the colony ships again after a question about one of them") {
+        view.colony_ship = true;
+        view.ships = {ordered(waiting(8, 1, 1), 0), waiting(9, 1, 1, 0)};  // the free one cannot go to planet 0
+        const auto classic = open(true);
+        click(*classic, 0, 200);  // nobody's nearest ship: the row sends nothing
+        CHECK(sent == 0);
+        click(*classic, 3, 200);
+        CHECK(sent == 1);
+        click(*classic, 0, 95);
+        CHECK_FALSE(classic->state().warning_open);
+        CHECK(undone == std::vector<std::uint16_t>{8});
+    }
 }
 
 TEST_CASE("planets list: during the hyperspace flux no ship is offered (#1003)", "[ui][planets]") {

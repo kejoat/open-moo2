@@ -336,9 +336,13 @@ landing"). The remake asks and sends `ColoniseShip` ([`colonise-question.md`](co
 **Undoing an order** (`planets_list_undo_send`, *verified live* 2026-12-19, #235, unless noted). A click on a row's ship icon asks whether to take
 the order back (H 0x14d / 0x14e); YES sends the ship, without a planet to found a colony on, to the star it stands at, else to the nearest star with an
 own colony that is not blockaded ("nearest" = the fewest turns of the trip planner, the lowest star number among equals), else to the capital (*read* for the last two); NO changes
-nothing. **Only an order of this visit can be taken back:** when the list is opened anew, ships with an order are left out of the nearest ships (0x99AFA), so the row's icon finds no
-ship and a message says that the order cannot be undone (H 0x149 / 0x14a; *verified* 2026-12-24, #920: a ship in flight, one still at home with the order in the save, and one ordered,
-list left and opened again; without leaving the list the same click asks). The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
+nothing. **An order of an earlier visit cannot be taken back at once:** when the list is opened anew, ships with an order are left out of the nearest ships (0x99AFA), so the row's icon finds no
+ship and a message (the warning box with the lights) says that the order cannot be undone (H 0x149 / 0x14a; *verified* 2026-12-24, #920: a ship in flight, one still at home with the order in the save, and one ordered,
+list left and opened again; without leaving the list the same click asks). After every question of the list, also one answered with NO, it looks at **all** ships of the kind that is chosen then (0x9AF72): from then on
+the old order of that kind can be taken back, too (*verified* 2026-12-24, #1002: two colony ships, one ordered in the visit before; a question about the other one, NO, and the icon asks).
+While the question about undoing is open the line under the map shows the turns of the way back ("0 turns to" the row's star for a ship still in orbit), because the program has one place for the trip it
+planned last; under every box of the list no row is lit (*verified*, same session). Classic does the same
+(`PlanetsListScreen::set_original_orders`); the Remake takes back every order at any time. The ship meant is the row's nearest one of the icon's kind. **The icon has no mouse field when the list opens:** a click on it
 is then a click on the row. The fields are made only after a send or undo question of the list was closed, for the rows that show an icon at that moment
 (colony icon x 100 - w .. 100, outpost icon x 102 .. 102 + w; *verified* 2026-12-24, #920: 88 to 100 and 102 to 114, 11 high. The outpost ship's icon is drawn at x 18, so its field lies beside
 the name, not on the picture). The remake (`app::undo_send_flow`, `ui::PlanetsListScreen::set_undo_handler`):
