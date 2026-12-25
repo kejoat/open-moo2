@@ -1,6 +1,6 @@
 ---
 title: Komfort des Remakes
-description: Was das Remake an Komfort bietet - was jede Hilfe tut, ob sie am Anfang an ist und wie du sie schaltest, von Baulisten über Karteninfos bis zu besser unterscheidbaren Farben.
+description: Was das Remake an Komfort bietet - was jede Hilfe tut, ob sie am Anfang an ist und wie du sie schaltest, von Bauvorlagen über Karteninfos bis zu besser unterscheidbaren Farben.
 sidebar:
   order: 2
 ---
@@ -42,32 +42,32 @@ Version wird einmal so geordnet; deine Werte und eigenen Kommentare bleiben, und
 | --- | --- | --- | --- |
 | Kampfprognose | gute, ausgeglichene oder schlechte Chancen vor einem Angriff, siehe unten | aus | `battle_forecast` |
 | Voll getarnte Schiffe bleiben verborgen | im Kampf verrät der Zeiger keinen Gegner mit der besseren der beiden Tarnungen | an | `battle_hide_cloaked` |
-| Jeden Spielzug speichern | [eine eigene Datei vor dem Ende jedes Zuges](/open-moo2/de/play/saving/) | aus | `auto_save_every_turn` |
-| Schnellspeichern und Schnellladen | [F5 und F9](/open-moo2/de/play/saving/) | an | `quick_save` |
+| Jeden Spielzug speichern | [eine eigene Datei vor dem Ende jedes Spielzugs](/open-moo2/de/play/saving/) | aus | `auto_save_every_turn` |
+| Sofort speichern und laden | [F5 und F9](/open-moo2/de/play/saving/) | an | `quick_save` |
 | Im Kampf speichern | [Escape öffnet das Menü, F5 speichert](/open-moo2/de/play/saving/#im-kampf) | an | `save_in_battle` |
-| Frage bei vergessenem Auftrag | Nachfrage am Zugende, wenn eine Kolonie nichts baut oder nichts erforscht wird | an | `turn_warning` |
+| Frage bei vergessenem Auftrag | Nachfrage am Ende des Spielzugs, wenn eine Kolonie nichts baut oder nichts erforscht wird | an | `turn_warning` |
 | Spielzüge durchlaufen | Umschalt + T, siehe unten | aus | `run_turns` |
 | Kampf: alle Schiffe warten | Umschalt + W: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor; nur mit [Schiffsinitiative](/open-moo2/de/rules/space-battle/#schiffsinitiative) | aus | `battle_wait_all` |
-| Baulisten | Q, siehe unten | an | `build_lists` |
+| Bauvorlagen | Q, siehe unten | an | `build_lists` |
 | Schiffe erkunden selbstständig | E, siehe unten | an | `scouts` |
 | Befehle zurücknehmen | [U](/open-moo2/de/play/saving/#einen-befehl-zurücknehmen) | an | `undo_orders` |
 | Spiel aufzeichnen | damit du es [mit V noch einmal ansehen](/open-moo2/de/play/saving/#eine-partie-noch-einmal-ansehen) kannst | an | `replays` |
 
-### Baulisten
+### Bauvorlagen
 
-Drücke **Q** bei einer Kolonie, in ihrer Bauliste oder in der Kolonieliste. Hier legst du eigene Listen an: eine Reihe von
+Drücke **Q** bei einer Kolonie, in ihrer Bauliste oder in der Kolonieliste. Hier legst du Bauvorlagen an: eine Reihe von
 Gebäuden mit einem Namen, die du einer oder vielen Kolonien gibst. Schiffe und Spione gehen darin nicht.
 
 - Was eine Kolonie schon hat oder baut, wird ausgelassen.
-- Was sie noch nicht bauen kann, wartet und wird in dem Zug bestellt, in dem es möglich wird.
-- Eine Liste kann **von selbst an neue Kolonien** gehen: an alle oder nur an die mit reichen oder armen Mineralien.
+- Was sie noch nicht bauen kann, wartet und wird in dem Spielzug bestellt, in dem es möglich wird.
+- Eine Vorlage kann **von selbst an neue Kolonien** gehen: an alle oder nur an die mit reichen oder armen Mineralien.
   Außenposten und eroberte Kolonien bekommen keine.
-- Listen gehören zum Programm. Sie sind also auch in der nächsten Partie da. Mehrere Personen an einem Computer teilen
+- Vorlagen gehören zum Programm. Sie sind also auch in der nächsten Partie da. Mehrere Personen an einem Computer teilen
   sie sich.
 
 ### Spielzüge durchlaufen
 
-Am Anfang aus: Du schaltest es mit F10 auf der Seite "Spiel" ein. Dann beendet Umschalt + T einen Zug nach dem anderen, höchstens 20
+Am Anfang aus: Du schaltest es mit F10 auf der Seite "Spiel" ein. Dann beendet Umschalt + T einen Spielzug nach dem anderen, höchstens 20
 (einstellbar bis 100). Jede Taste und jeder Klick hält an.
 Es hält auch von selbst. Acht Schalter unter der Überschrift "Was einen Durchlauf anhält" legen fest wofür: Ankünfte,
 fremde Flotten bei deinen Kolonien, Kämpfe, Diplomatie, Anführer, Spione, Ereignisse und die Übersicht. Am Anfang sind
@@ -75,7 +75,7 @@ alle acht an.
 
 ### Schiffe, die selbst erkunden
 
-Markiere Kriegsschiffe und drücke **E**. Zu Beginn jedes Zuges fliegt jedes zum unerforschten Stern mit dem kürzesten
+Markiere Kriegsschiffe und drücke **E**. Zu Beginn jedes Spielzugs fliegt jedes zum unerforschten Stern mit dem kürzesten
 Weg. Sterne, an denen du ein Monster oder einen Feind kennst, meidet es. Was du nicht gesehen hast, kann es nicht meiden,
 es kann also trotzdem etwas passieren. Ein Befehl von Hand beendet das Erkunden.
 
@@ -124,9 +124,9 @@ ausgehen.
 | Nach Namen suchen | J, dann einen Teil des Namens tippen | an | `find_by_name` |
 | Notizen auf der Karte | B im Sternfenster: ein Zeichen und bis zu 60 Buchstaben | an | `map_notes` |
 | Steuersatz | der Steuersatz steht auf der Sternenkarte bei deinem Geld | an | `map_tax_rate` |
-| Forschung: Chance | das Fenster der Forschungswahl zeigt die Chance jedes Projekts, das im nächsten Zug fertig werden kann, neben seinen Punkten | an | `research_chance` |
-| Meldungsprotokoll | M: Meldungen der letzten Züge, ein Klick führt zum Ort | an | `message_log` |
-| Siedler in der Übersicht | unter den Meldungen: deine Kolonisten unterwegs zwischen zwei Sternen und der Zug ihrer Ankunft; auch im Informationsschirm (I) | an | `summary_settlers` |
+| Forschung: Chance | das Fenster der Forschungswahl zeigt die Chance jedes Projekts, das im nächsten Spielzug fertig werden kann, neben seinen Punkten | an | `research_chance` |
+| Meldungsprotokoll | M: Meldungen der letzten Spielzüge, ein Klick führt zum Ort | an | `message_log` |
+| Siedler in der Übersicht | unter den Meldungen: deine Kolonisten unterwegs zwischen zwei Sternen und der Spielzug ihrer Ankunft; auch im Informationsschirm (I) | an | `summary_settlers` |
 | Namen auf der Anführerkarte | [breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): deine Kolonien und ihre Anführer mit Namen auf der Sternenkarte; Taste N im Bildschirm der Anführer | an | `leaders_map_names` |
 | Steckbrief der Anführer | [sehr breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): ein Anführer ausführlich, mit der Wirkung jeder Fähigkeit; Taste K im Bildschirm der Anführer | an | `leaders_card` |
 | Mitgebrachte Technologie | [Bildschirm der Anführer](/open-moo2/de/rules/leaders/#angebote): "+ Tech" auf dem Bild eines Anführers im Angebot, der eine für dich neue Technologie mitbringt; die Namen stehen in der Kurzhilfe und beim Anwerben | an | `leaders_gifts` |
@@ -143,19 +143,19 @@ Sie stehen auf derselben Seite und sind am Anfang alle **aus**.
 | Karte | wie weit deine Kolonien sehen | `overlay_scan_range` |
 | Karte | Zahl deiner Kolonien an einem Stern | `overlay_colony_badges` |
 | Karte | Zahl der Schiffe neben einer Flotte ab zwei Schiffen | `overlay_fleet_ships` |
-| Karte | Züge bis zur Ankunft deiner nächsten Flotte | `overlay_arrivals` |
-| Karte | Züge, die eine noch nicht gestartete Flotte brauchen wird | `overlay_order_turns` |
+| Karte | Spielzüge bis zur Ankunft deiner nächsten Flotte | `overlay_arrivals` |
+| Karte | Spielzüge, die eine noch nicht gestartete Flotte brauchen wird | `overlay_order_turns` |
 | Karte | wie weit deine Schiffe kommen | `overlay_ship_range` |
 | Karte | ein Fragezeichen an unerforschten Sternen | `overlay_unexplored` |
 | Karte | Sterne, an denen eine Kolonie schrumpft, voll ist oder wächst | `overlay_colony_state` |
-| Karte | Züge, bis die erste Kolonie eines Sterns ihren Auftrag fertig hat; ein rotes !, wo eine nichts baut | `overlay_production` |
+| Karte | Spielzüge, bis die erste Kolonie eines Sterns ihren Auftrag fertig hat; ein rotes !, wo eine nichts baut | `overlay_production` |
 | Kolonieliste | Bevölkerung, Grenze und Wachstum | `overlay_list_growth` |
 | Kolonieliste | Nahrung, Industrie und Forschung als Zahlen, ohne den Eigenbedarf der Kolonie | `overlay_list_net` |
 | Planetenliste | Entfernung zu deiner nächsten Kolonie | `overlay_distances` |
 | Flotten | Geschwindigkeit, Reichweite und Kommandopunkte | `overlay_fleet_figures` |
-| Forschung | erwartete Züge jedes Projekts | `overlay_research_turns` |
+| Forschung | erwartete Spielzüge jedes Projekts | `overlay_research_turns` |
 
-Gut für den Anfang: die Reichweite deiner Schiffe, der Zustand der Kolonien und die Züge der Forschungsprojekte.
+Gut für den Anfang: die Reichweite deiner Schiffe, der Zustand der Kolonien und die Spielzüge der Forschungsprojekte.
 
 ## Seite "Barrierefreiheit"
 
@@ -225,4 +225,4 @@ Im Original ändern drei dieser Schalter Kämpfe: die Schiffsinitiative, der Hal
 Animationen. Mit der Korrektur "Kampfregeln unabhängig vom Bildschirm" ändern die Animationen nichts, und der Halt gilt nur für
 Schiffe, die du selbst lenkst. Im Remake ist sie am Anfang an, in Classic aus.
 
-<PageNotes checked="in OpenMOO2, Stand 2026-12-25 (Seiten, Namen und Anfangswerte aus dem Programm und der Datei, die es schreibt)." words="Einstellungen, Optionen, openmoo2.ini, F10, Bauliste, Vorlage, automatisch erkunden, Kundschafter, farbenblind, Farbschwäche, Barrierefreiheit, Breitbild, Röhrenmonitor, Vollbild, Monitor, Auflösung, Hilfen" />
+<PageNotes checked="in OpenMOO2, Stand 2026-12-25 (Seiten, Namen und Anfangswerte aus dem Programm und der Datei, die es schreibt)." words="Einstellungen, Optionen, openmoo2.ini, F10, Bauvorlage, Bauliste, Vorlage, automatisch erkunden, Kundschafter, farbenblind, Farbschwäche, Barrierefreiheit, Breitbild, Röhrenmonitor, Vollbild, Monitor, Auflösung, Hilfen" />
