@@ -88,6 +88,9 @@ struct TutorialSize {
                                                             std::span<const TutorialSize> sizes = {},
                                                             std::size_t corner = 0);
 
+// Whether a text (UTF-8) fits into the largest box a guide may have; a longer one would be cut.
+[[nodiscard]] bool tutorial_text_fits(const MetalArt& art, std::string_view text);
+
 // The tutorial's box above all screens.
 class TutorialLayer {
 public:

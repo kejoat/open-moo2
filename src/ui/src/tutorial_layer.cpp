@@ -382,6 +382,23 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
 }
 
 // The mark of the place pointed at, then the box with heading, text and buttons.
+namespace {
+
+// The lines of a text in a box of this width.
+std::size_t lines_of(const NativePainter& painter, std::string_view text, std::int32_t width) {
+    const std::int32_t room = shape_of({.width = width}, 2).panel.list().w - 2 * kTextPad;
+    return painter.wrap({.font = 2}, text, room).size();
+}
+
+}  // namespace
+
+bool tutorial_text_fits(const MetalArt& art, std::string_view text) {
+    Surface surface;
+    const NativePainter painter(surface, art.palette, art.fonts.get());
+    return std::ranges::any_of(kFitWidths,
+                               [&](std::int32_t width) { return lines_of(painter, text, width) <= kTutorialLines; });
+}
+
 void TutorialLayer::draw(Surface& surface) {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;
@@ -390,8 +407,7 @@ void TutorialLayer::draw(Surface& surface) {
     if (box_->close_fit && sizes_.empty()) {
         const NativePainter painter(surface, art_->palette, art_->fonts.get());
         for (const std::int32_t width : kFitWidths) {
-            const std::int32_t room = shape_of({.width = width}, 2).panel.list().w - 2 * kTextPad;
-            const std::size_t lines = painter.wrap({.font = 2}, box_->text, room).size();
+            const std::size_t lines = lines_of(painter, box_->text, width);
             if (lines <= kTutorialLines) {
                 sizes_.push_back({width, std::max<std::size_t>(lines, 1)});
             }
