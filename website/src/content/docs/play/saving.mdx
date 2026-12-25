@@ -26,7 +26,8 @@ To switch "Save every turn" on: F10, page "Gameplay", "Saving". There you also c
 to 10. With five files you can go back five turns.
 
 :::caution
-- Saving over a used slot does **not** ask.
+- Saving over a used slot does **not** ask. Only the Remake does, when it
+  [cannot keep](#kept-games) what is there.
 - Loading from the menu starts at once. Turns you have not saved are lost.
 - Do not keep a game in slot 10: the program overwrites it.
 :::
@@ -59,33 +60,44 @@ A short message says so in both cases.
 ## When something goes wrong
 
 - Closing the window during a game saves to slot 10, like leaving through the menu. If that fails, the game goes to a
-  second file, `CLOSED`, which the load list shows. If that fails too, the window stays open and the game asks.
+  second file, `CLOSED`, which the load list shows. If that fails too, the window stays open and the game asks. In the Remake
+  the automatic save of every 4th turn goes to `CLOSED`, too, when slot 10 is not free.
+- **Only looked at a save?** When you load one in the Remake and leave without playing, slot 10 stays as it was.
 - **Closing the window at the end of a game,** during the film, the score or the hall of fame, saves nothing. The automatic save
   from before the end stays.
-- **What would be written over is kept:** the save of another game, in the Remake also another way of your own. Of each game
-  the end of every way you have played stays, up to five; with more the shortest one goes. That holds for up to ten games;
-  when one more comes, the one that was not played for the longest time becomes a backup file. The load list of the Remake
-  shows all of them on the page "kept".
-- When you load a save in the Remake only to look at it and leave again, nothing is saved.
-- When a game cannot be kept, for example because the disk is full, the Remake asks before you save to a slot in use.
-- **You were further already:** when a later state of your game is there, Continue asks which one you want to go on with.
-- In Classic the kept games are in the folder of the saves as `KEPT1.GAM`, `KEPT2.GAM` and so on. Close the game and copy,
-  for example, `KEPT2.GAM` and `KEPT2.GAM.openmoo2` to the names of a free slot, `SAVE9.GAM` and `SAVE9.GAM.openmoo2`; then
-  the game is in the list.
 - **When the game cannot be saved,** a box says so and names what may be the cause: the disk is full, or the file is
   write-protected or open in another program. The save that was there before is still whole.
 - **When a save cannot be read,** the Remake says whether it is damaged, was written by another version, or is only in use by
-  another program. In that case try again in a moment. Classic shows the original's own sentence.
+  another program, such as a virus scanner or a backup. In that case try again in a moment. Even then Continue does not open an
+  older game without asking. Classic shows the original's own sentence.
+- OpenMOO2 never writes over a file that another program is using.
 - **A save of the original that does not have the usual size** is not loaded, in neither mode, and the box says why: that game
   could never be saved again. Newer saves of the community patch 1.50 can be of that kind.
-- **Another program holds a file** for a moment, such as a virus scanner or a backup: the game waits up to a second, then
-  the Remake says so. It never writes over a file it cannot read. Continue does not open an older game without asking.
 - In the original, a save over a damaged slot keeps the mark for a damaged file in its name, although it is sound.
   Delete the old text before you type the new name; the first Backspace clears all of it.
 - [Several people at one computer](/open-moo2/play/hotseat/) save and load the same way; the save remembers who has
   already played.
 - "Needs other rules" in the list marks a save made with a mod or a rule set that you do not have now. It is not loaded, and
   the file stays as it is.
+
+## Kept games
+
+**What would be written over is kept.** Before the program writes over the save of another game, it keeps that save. The Remake does
+the same when you have gone another way in your own game.
+
+> **Example.** You lost a war in turn 200, went back to turn 150 and are in turn 190 now. These are two ways, and the end of each
+> stays. A save from turn 100 is not kept: it lies on the way.
+
+- **In the Remake** the load list has a page "kept" as soon as there is one. Each line names the file, the ruler and the race. You load it
+  like any other save. The backups, also those of older versions, stand at the end of the list.
+- **In Classic** they lie in the [folder of the saves](#where-the-files-are) as `KEPT1.GAM`, `KEPT2.GAM` and so on. Close the game
+  and copy, for example, `KEPT2.GAM` and `KEPT2.GAM.openmoo2` to the names of a free slot, `SAVE9.GAM` and `SAVE9.GAM.openmoo2`.
+  Then the game is in the list.
+- **You were further already?** Then Continue in the main menu of the Remake asks whether you want to go on with the later state.
+- **There is room for ten games,** with up to five ways of each; with more, the shortest way goes. When an eleventh game comes, the
+  one you have not played for the longest time makes room, and before that a game you left in its first ten turns. It becomes a
+  backup, a file with `.backup` at the end of its name.
+- **When no copy can be made,** for example because the disk is full, the Remake asks before you save to that slot.
 
 ## Saves of the original
 

@@ -26,7 +26,8 @@ Das Menü öffnest du mit **G** oder Escape auf der Karte oder mit dem Knopf gan
 dieser Dateien bleiben, 1 bis 10. Mit fünf Dateien kannst du fünf Spielzüge zurück.
 
 :::caution[Vorsicht]
-- Beim Überschreiben eines belegten Platzes fragt das Spiel **nicht** nach.
+- Beim Überschreiben eines belegten Platzes fragt das Spiel **nicht** nach. Nur das Remake fragt, wenn es nicht
+  [aufheben](#aufgehobene-partien) kann, was dort liegt.
 - Laden aus dem Menü beginnt sofort. Nicht gespeicherte Spielzüge sind weg.
 - Lass nichts Wichtiges auf Platz 10: Das Programm überschreibt ihn.
 :::
@@ -61,30 +62,20 @@ Eine kurze Meldung sagt es in beiden Fällen.
 
 - Wird das Fenster während einer Partie geschlossen, speichert das Spiel auf Platz 10, wie beim Beenden über das Menü.
   Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
-  Fenster offen und das Spiel fragt.
+  Fenster offen und das Spiel fragt. Im Remake geht auch der automatische Spielstand jedes 4. Spielzugs nach `CLOSED`, wenn Platz 10
+  nicht frei ist.
+- **Einen Spielstand nur angesehen?** Lädst du im Remake einen und verlässt das Spiel, ohne zu spielen, bleibt Platz 10, wie er war.
 - **Schließt du das Fenster am Ende einer Partie,** beim Film, bei den Punkten oder in der Ruhmeshalle, wird nichts gespeichert. Der
   automatische Spielstand von vor dem Ende bleibt.
-- **Was überschrieben würde, wird aufgehoben:** der Spielstand einer anderen Partie, im Remake auch ein anderer Weg deiner
-  eigenen. Von jeder Partie bleibt das Ende jedes Weges, den du gespielt hast, bis zu fünf; sind es mehr, geht der kürzeste.
-  Das gilt für bis zu zehn Partien; kommt noch eine dazu, wird die am längsten nicht gespielte zu einer Sicherungsdatei. Die
-  Ladeliste des Remakes zeigt alle auf der Seite "aufgehoben".
-- Lädst du im Remake einen Spielstand nur zum Nachsehen und verlässt das Spiel wieder, wird nichts gespeichert.
-- Lässt sich eine Partie nicht aufheben, etwa weil die Platte voll ist, fragt das Remake, bevor du auf einem belegten Platz
-  speicherst.
-- **Du warst schon weiter:** Liegt von deiner Partie ein späterer Stand da, fragt das Fortsetzen im Hauptmenü, mit welchem du
-  weiterspielen willst.
-- In Classic liegen die aufgehobenen Partien als `KEPT1.GAM`, `KEPT2.GAM` und so weiter im Ordner der Spielstände. Beende das
-  Spiel und kopiere zum Beispiel `KEPT2.GAM` und `KEPT2.GAM.openmoo2` auf die Namen eines freien Platzes, `SAVE9.GAM` und
-  `SAVE9.GAM.openmoo2`; dann steht die Partie in der Liste.
 - **Lässt sich das Spiel nicht speichern,** sagt ein Fenster das und nennt, woran es liegen kann: Der Datenträger ist voll,
   oder die Datei ist schreibgeschützt oder in einem anderen Programm geöffnet. Der Spielstand von vorher ist noch ganz.
 - **Lässt sich ein Spielstand nicht lesen,** sagt das Remake, ob er beschädigt ist, von einer anderen Version stammt oder nur
-  gerade von einem anderen Programm benutzt wird. Dann versuch es gleich noch einmal. Classic zeigt den Satz des Originals.
+  gerade von einem anderen Programm benutzt wird, etwa einem Virenschutz oder einer Datensicherung. Dann versuch es gleich noch
+  einmal. Das Fortsetzen im Hauptmenü öffnet auch dann keine ältere Partie, ohne zu fragen. Classic zeigt den Satz des
+  Originals.
+- Über eine Datei, die ein anderes Programm gerade benutzt, schreibt OpenMOO2 nie.
 - **Ein Spielstand des Originals, der nicht die übliche Größe hat,** wird in keinem Modus geladen, und das Fenster sagt, warum:
   Diese Partie ließe sich nie mehr speichern. Neuere Spielstände des Community-Patches 1.50 können so sein.
-- **Ein anderes Programm hält eine Datei** kurz fest, etwa ein Virenschutz oder eine Datensicherung: Das Spiel wartet bis
-  zu einer Sekunde, dann sagt es das Remake. Über eine Datei, die es nicht lesen kann, schreibt es nie. Das Fortsetzen im
-  Hauptmenü öffnet keine ältere Partie, ohne zu fragen.
 - Im Original behält ein Spielstand, der über einen beschädigten Platz gespeichert wird, die Kennzeichnung als
   beschädigt im Namen, obwohl er in Ordnung ist. Lösche den alten Text, bevor du den neuen Namen tippst; die erste
   Rücktaste löscht alles.
@@ -92,6 +83,25 @@ Eine kurze Meldung sagt es in beiden Fällen.
   schon gespielt hat.
 - "Braucht andere Regeln" in der Liste kennzeichnet einen Spielstand mit einer Mod oder Regeln, die du gerade nicht hast. Er
   wird nicht geladen, und die Datei bleibt, wie sie ist.
+
+## Aufgehobene Partien
+
+**Was überschrieben würde, wird aufgehoben.** Bevor das Programm den Spielstand einer anderen Partie überschreibt, hebt es ihn auf. Das
+Remake macht das auch, wenn du in deiner eigenen Partie einen anderen Weg gegangen bist.
+
+> **Beispiel.** Du hast in Spielzug 200 einen Krieg verloren, bist zu Spielzug 150 zurückgegangen und jetzt in Spielzug 190. Das sind
+> zwei Wege, und das Ende von beiden bleibt. Ein Spielstand aus Spielzug 100 wird nicht aufgehoben: Er liegt auf dem Weg.
+
+- **Im Remake** hat die Ladeliste eine Seite "aufgehoben", sobald es eine gibt. Jede Zeile nennt die Datei, den Herrscher und das Volk. Du lädst
+  sie wie jeden anderen Spielstand. Die Sicherungen, auch die von älteren Versionen, stehen am Ende der Liste.
+- **In Classic** liegen sie als `KEPT1.GAM`, `KEPT2.GAM` und so weiter im [Ordner der Spielstände](#wo-die-dateien-liegen). Beende
+  das Spiel und kopiere zum Beispiel `KEPT2.GAM` und `KEPT2.GAM.openmoo2` auf die Namen eines freien Platzes, `SAVE9.GAM` und
+  `SAVE9.GAM.openmoo2`. Dann steht die Partie in der Liste.
+- **Du warst schon weiter?** Dann fragt das Fortsetzen im Hauptmenü des Remakes, ob du mit dem späteren Stand weiterspielen willst.
+- **Platz ist für zehn Partien,** mit bis zu fünf Wegen von jeder; sind es mehr, geht der kürzeste. Kommt eine elfte Partie dazu,
+  macht die Platz, die du am längsten nicht gespielt hast, und noch davor eine, die du in den ersten zehn Spielzügen verlassen hast. Sie
+  wird zu einer Sicherung, einer Datei mit `.backup` am Ende des Namens.
+- **Ist keine Kopie möglich,** etwa weil der Datenträger voll ist, fragt das Remake, bevor du auf diesem Platz speicherst.
 
 ## Spielstände des Originals
 
