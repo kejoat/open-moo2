@@ -30,7 +30,7 @@ StartBox start_box(std::string_view reason, const std::filesystem::path& logs, L
     StartBox box{.title = "OpenMOO2", .text = de ? "OpenMOO2 kann nicht starten." : "OpenMOO2 cannot start."};
     if (!reason.empty()) {
         const std::string words = log::untrusted(reason, kMostLetters);
-        box.text += std::format("\n\n{}\n{}", de ? "Der Grund (auf Englisch):" : "The reason:", words);
+        box.text += std::format("\n\n{}\n{}", de ? "Der Grund:" : "The reason:", words);
     }
     if (!logs.empty()) {
         box.text += std::format(
