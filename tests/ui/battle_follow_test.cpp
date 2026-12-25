@@ -159,6 +159,30 @@ TEST_CASE("battle: at the end of the field the edge of the picture is good enoug
     CHECK(p.moves->list.back().order.kind == Kind::done);  // no order for nothing
 }
 
+TEST_CASE("battle: a pointer that has left the window scrolls nothing (#1154)", "[ui][tactical]") {
+    const Played p{ComfortFeatures{}};
+    const auto point = [&p](render::Point at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = at;
+        p.screen->handle(e);
+    };
+    const auto wait = [&p] {
+        for (int k = 0; k < 40; ++k) {
+            p.screen->tick();
+        }
+    };
+    const render::Point before = p.view();
+    point({2, 200});  // the last place Windows tells on the way out
+    p.screen->pointer_left();
+    wait();
+    CHECK(p.view() == before);
+    point({2, 200});  // back at the edge
+    wait();
+    CHECK(p.view().x < before.x);
+    CHECK(p.view().y == before.y);
+}
+
 TEST_CASE("battle: a wide picture goes to a ship behind the panel as well (#1096)", "[ui][tactical][wide]") {
     const Played p{ComfortFeatures{}, {1280, 480}};
     const render::Point before = p.view();
