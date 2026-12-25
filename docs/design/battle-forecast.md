@@ -59,7 +59,11 @@ The range of the mines leaves out the best and the worst tenth of the 48 runs.
 
 `sim::forecast_battle` copies the campaign tables for every run, reduces the other empire's ships and its colony to what
 is known and calls the campaign's automatic battle on the copy with a generator of its own with fixed seeds, so the same
-sides give the same words. The campaign's battle tells how many ships the minefield took (`CampaignCombatEnv::minefield`).
+sides give the same words. It fights with the rule switches of the game, as the turn does. The campaign's battle tells
+how many ships the minefield took (`CampaignCombatEnv::minefield`).
+
+Below the attack window at most eight lines have room beside its CLOSE; what is more goes to the pointer's box, first the
+last line, then the heading (`app::fit_rows`).
 
 | What | Where |
 |---|---|
@@ -69,25 +73,25 @@ sides give the same words. The campaign's battle tells how many ships the minefi
 
 ## How often it is right
 
-Measured 2026-12-25 in games the computer players play among themselves (48 starts, up to 450 turns; in a second set
-of 34 starts every empire had a minefield at every star, because the computer players built none). Before every automatic battle of an
-empire three things were asked: the forecast as it was (ships only), the forecast with the seen defences, and 48 battles
-with everything as it really stood. "Right" = the same word as those 48 battles give; "opposite" = good instead of poor
-or the other way round.
+Measured 2026-12-25 in games the computer players play among themselves, with the Remake's recommended switches (48
+starts, up to 450 turns; a second set of 36 starts with minefields put at the stars, because the computer players built
+none). Before every automatic battle of an empire three things were asked: the forecast as it was (ships only, without
+the switches of the game), the words of today's program for the same battle, and 48 battles with everything as it really
+stood. "Right" = the same word as those 48 battles give; "opposite" = good instead of poor or the other way round.
 
-| Battles | Number | Ships only: a word at all / right / opposite | With defences: right / opposite |
+| Battles | Number | As it was: a word at all / right / opposite | Today: right / opposite |
 |---|---|---|---|
-| all of the first set | 3,113 | 833 / 84 % / 11 % | 98 % / 0.3 % |
-| fleet against fleet | 248 | 248 / 89 % / 3 % | 89 % / 3 % |
-| colony without defences | 2,434 | 375 / 96 % / 0.3 % | 99 % / 0 % |
-| colony with defences | 431 | 210 / 55 % / 40 % | 98 % / 0.2 % |
-| minefield (second set) | 133 | 85 / 8 % / 41 % | 95 % / 0 % |
+| all of the first set | 3,278 | 760 / 84 % / 9 % | 99 % / 0.2 % |
+| fleet against fleet | 226 | 226 / 89 % / 2 % | 90 % / 2 % |
+| colony without defences | 2,632 | 379 / 96 % / 0.8 % | 99 % / 0.1 % |
+| colony with defences | 420 | 155 / 50 % / 41 % | 98 % / 0 % |
+| minefield (second set) | 183 | 109 / 8 % / 51 % | 90 % / 0 % |
 
-Ships only had no word for a colony without a ship. What is still wrong comes from what the player cannot know:
-officers, damage and special devices of the other ships, planet shields, troops. The longest of 40 estimates
-from real saves took 3 to 20 ms, depending on how busy the PC was (before: 17 ms). A window with several colonies asks
-once for each.
+The old forecast had no word for a colony without a ship. What is still wrong comes from what the player cannot know:
+officers, damage and special devices of the other ships, planet shields, troops. The longest of 40 estimates from real
+saves took 3 to 20 ms, depending on how busy the PC was (before: 17 ms). A window with several colonies asks once for
+each.
 
 Tests: `tests/sim/battle_forecast_test.cpp` (what is not known changes nothing); `tests/app/forecast_test.cpp` (the same
-for the lines on the screen; with real saves, needs `MOO2_LBX_DIR` and `OPENMOO2_SCOUT_SAVES`, that the tables and the
-generator are unchanged).
+for the lines on the screen, a switch of the game that changes the word; with real saves, that the tables and the
+generator are unchanged: needs `MOO2_LBX_DIR` and `OPENMOO2_SCOUT_SAVES`).
