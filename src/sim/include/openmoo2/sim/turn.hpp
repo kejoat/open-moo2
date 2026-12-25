@@ -305,6 +305,8 @@ struct TurnState {
 // +0xCF9, 350 bytes each), rescales the arrays when a value outgrows the scale, and advances `history_index`.
 // Public for the synthetic test.
 void record_history(TurnState& state, const EconomyRules& economy);
+// The cost of all buildings of each empire: the second graph, and the news' ranking by production.
+[[nodiscard]] PerEmpire<std::uint32_t> building_worth(const TurnState& state, const EconomyRules& economy);
 
 // The report probe the original's map screen runs for the human empires after a turn: when nothing is pending
 // (stardate not 3500.0, no pending leader offer, no empire flag +0x30, no pending

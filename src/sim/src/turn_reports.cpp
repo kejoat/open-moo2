@@ -4,6 +4,7 @@
 // summary with their record form and the warning of an invader wave.
 #include "openmoo2/sim/turn_reports.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <utility>
 
@@ -172,6 +173,48 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
         items.push_back(it);
     }
     return items;
+}
+
+// The empires of the news' ranking, see the header.
+std::vector<int> news_ranking(const TurnState& state, const EconomyRules& economy, int by) {
+    constexpr int kEliminated = 0x24, kPopulation = 0xA6, kKnownCost = 0x224;
+    constexpr int kShipSize = 0x10, kShipOwner = 0x63, kShipMode = 0x64;
+    if (by < 0 || by > 3) {
+        return {};
+    }
+    const PerEmpire<std::uint32_t> worth = by == 0 ? building_worth(state, economy) : PerEmpire<std::uint32_t>{};
+    const auto value = [&](int empire) -> std::int32_t {
+        switch (by) {
+            case 0:
+                return static_cast<std::int32_t>(empire_entry(worth, empire));
+            case 1:
+                return state.players.i16(empire, kPopulation);
+            case 2:
+                return static_cast<std::int32_t>(state.players.u32(empire, kKnownCost));
+            default: {
+                std::int32_t sum = 0;
+                for (int s = 0; s < state.num_ships; ++s) {
+                    if (state.ships.i8(s, kShipOwner) == empire && state.ships.i8(s, kShipMode) < 2) {
+                        sum += state.ships.u8(s, kShipSize) + 1;
+                    }
+                }
+                return sum;
+            }
+        }
+    };
+    std::vector<std::pair<std::int32_t, int>> order;
+    for (int p = 0; p < std::min(state.num_players, layout_of(state.players).slots); ++p) {
+        if (state.players.u8(p, kEliminated) == 0) {
+            order.emplace_back(value(p), p);
+        }
+    }
+    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<int> best;
+    for (std::size_t i = 0; i < std::min(order.size(), kRankedEmpires); ++i) {
+        best.push_back(order[i].second);
+    }
+    OPENMOO2_LOG_TRACE("sim", "news: ranking by {}: {} of {} empires", by, best.size(), order.size());
+    return best;
 }
 
 // Message records of the turn summary.
