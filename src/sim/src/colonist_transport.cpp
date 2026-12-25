@@ -215,13 +215,16 @@ void pick_up(TurnState& ts, int c, int pop) {
 }
 
 // The new-job check of the colony the colonist leaves (docs/re/colony-jobs.md): the job is changed before it goes. With
-// fix.colony.settler_job_check that of colony `at`, with `coming` colonists of this order on their way.
+// fix.colony.settler_job_check that of colony `at`, with `coming` colonists of this order on their way; it asks for a
+// field for those who farm already, too, when they are put onto the farmers there (the original asks nothing then).
 CommandResult change_job(TurnState& ts, int c, int pop, int job, bool& changed, int at, int coming) {
+    constexpr int kFarmers = 0;
     const std::uint32_t w = ts.colonies.u32(c, cPopList + 4 * pop);
-    if (job == kKeepJob || pop_job(w) == job) {
+    const bool same = pop_job(w) == job;
+    if (job == kKeepJob || (same && (at < 0 || job != kFarmers))) {
         return {};
     }
-    if (CommandResult r = check_new_job(layout_of(ts.players), ts.colonies, c, pop, job, at, coming); !r.ok()) {
+    if (CommandResult r = check_new_job(layout_of(ts.players), ts.colonies, c, pop, job, at, coming); !r.ok() || same) {
         return r;
     }
     ts.colonies.w32(c, cPopList + 4 * pop, (w & ~(3U << 7)) | (static_cast<std::uint32_t>(job) << 7));
