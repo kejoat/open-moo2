@@ -141,11 +141,11 @@ TEST_CASE("leaders: two common skills are printed without a percent sign, the ta
           "[ui][leaders]") {
     const Rules rules = classic_rules();
     // A recording plays only with the same rules number, so the exception must not stand in the table.
-    for (const std::size_t skill : {4, 5}) {
+    for (const std::size_t skill : {4U, 5U}) {
         CHECK(rules.leaders.skills[skill][5] == 2);
         CHECK(ui::leader_skill_value(rules.leaders, skill, 20) == "+20");
     }
-    for (const std::size_t skill : {44, 45, 48, 49, 50, 51}) {
+    for (const std::size_t skill : {44U, 45U, 48U, 49U, 50U, 51U}) {
         CHECK(rules.leaders.skills[skill][5] == 2);
         CHECK(ui::leader_skill_value(rules.leaders, skill, 20) == "+20%");
     }
