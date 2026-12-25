@@ -505,7 +505,7 @@ private:
              std::format(
                  "When the collected points reach the cost of a field, it is not finished yet. From then on every turn "
                  "has a chance of success, and it grows with the points above the cost: a tenth more than the cost "
-                 "gives 10 %, twice the cost 100 %. {} A new target keeps the points collected so far.",
+                 "gives 10%, twice the cost 100%. {} A new target keeps the points collected so far.",
                  kept ? "When it succeeds, only the cost is used up: the points above it count for the next "
                         "field, as the rules of this game say."
                       : "When it succeeds, the points are used up, also those above the cost."),

@@ -2790,8 +2790,8 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Effects do not change a battle",
-				"de": "Effekte ändern keinen Kampf"
+				"en": "Combat effects use no random numbers",
+				"de": "Kampfeffekte ohne Zufallszahlen"
 			},
 			"sees": {
 				"en": "The same battle ends differently, depending on how the explosions are shown.",
@@ -6546,8 +6546,8 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "Right picture for a custom race",
-				"de": "Richtiges Bild beim eigenen Volk"
+				"en": "Right button for a custom race",
+				"de": "Richtiger Knopf für ein eigenes Volk"
 			},
 			"former": [
 				"fix.ui.custom-race-picture-after-escape"

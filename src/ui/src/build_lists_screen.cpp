@@ -168,7 +168,7 @@ render::Rect build_edit_item_rect(std::size_t visible_row) noexcept {
     return span_rect(visible_row + 2, kItemLeft - 4, kScrollLeft - 2);
 }
 render::Rect build_edit_button_rect(std::size_t index) noexcept {
-    // "From queue" and "Annehmen" need the room.
+    // "From queue" and "Übernehmen" need the room.
     return button_of(index, std::array<std::int32_t, 4>{134, 92, 120, 100});
 }
 render::Rect build_targets_button_rect(std::size_t index) noexcept {

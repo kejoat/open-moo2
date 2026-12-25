@@ -65,10 +65,10 @@ inline constexpr std::array<OverlayFlag, 9> kMoreOverlayFlags{{
      "Galaxy map: shows at your stars whether a colony shrinks, is full or grows.",
      "Sternenkarte: zeigt an deinen Sternen, ob eine Kolonie schrumpft, voll ist oder wächst."},
     {"overlay_production", &OverlaySettings::production, "Turns still to build", "Restliche Bauzeit",
-     "Galaxy map: the turns until a colony of the star has finished what it builds. A red ! means: a colony builds "
-     "nothing.",
-     "Sternenkarte: die Spielzüge, bis eine Kolonie des Sterns ihren Auftrag fertig hat. Ein rotes ! heißt: Eine "
-     "Kolonie baut nichts."},
+     "Galaxy map: the turns until the next colony of the star has finished what it builds. A red ! means: a colony "
+     "builds nothing.",
+     "Sternenkarte: die Spielzüge, bis die nächste Kolonie des Sterns ihren Auftrag fertig hat. Ein rotes ! heißt: "
+     "Eine Kolonie baut nichts."},
     {"overlay_order_turns", &OverlaySettings::order_turns, "Travel time of new orders", "Reisezeit neuer Befehle",
      "Galaxy map: how many turns a fleet will need that has its order but has not left yet.",
      "Sternenkarte: wie viele Spielzüge eine Flotte brauchen wird, die ihren Befehl hat, aber noch nicht unterwegs "

@@ -233,7 +233,7 @@ voice_volume = 100
 #    fix.combat.captured_retreat: A captured ship does not retreat
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.defence_range_at_moment: Defensive fire at the real distance
-#    fix.combat.explosion_draws: Effects do not change a battle
+#    fix.combat.explosion_draws: Combat effects use no random numbers
 #    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
 #    fix.combat.fighter_aim_point: Fighters strike alike from every side
 #    fix.combat.fighter_beam_maximum: Fighter beams keep their maximum
@@ -304,7 +304,7 @@ voice_volume = 100
 #  * fix.ui.planets_both_ships: Planets list with both kinds of ships
 #  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
-#  * fix.ui.race_selection_custom_button: Right picture for a custom race
+#  * fix.ui.race_selection_custom_button: Right button for a custom race
 #  * fix.ui.redraw_bounds_checks: No crashes while drawing
 #  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
@@ -762,8 +762,8 @@ overlay_colony_badges = false
 # Only in the Remake.
 overlay_colony_state = false
 
-# Galaxy map: the turns until a colony of the star has finished what it builds. A red ! means: a colony builds
-# nothing.
+# Galaxy map: the turns until the next colony of the star has finished what it builds. A red ! means: a colony
+# builds nothing.
 # Values: true or false. Default: false. Example: overlay_production = true
 # Only in the Remake.
 overlay_production = false

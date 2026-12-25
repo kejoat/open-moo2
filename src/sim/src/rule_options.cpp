@@ -30,13 +30,14 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "Kolonie. Computergegner spielen dadurch anders."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
      "Siedlungsbasis nur mit freiem Planeten",
-     "1.31: you can build a settlement base although no planet of the star is free; it is then scrapped. When the star "
-     "is full, other finished bases vanish without a word, and giving up one gives up all. Fix: the base needs a free "
-     "planet or your own outpost, each base asks for itself, and a message tells what was scrapped.",
-     "1.31: Du kannst eine Siedlungsbasis bauen, obwohl beim Stern kein Planet frei ist; sie wird dann verschrottet. "
-     "Ist der Stern voll, verschwinden andere fertige Basen ohne ein Wort, und wer eine aufgibt, verliert alle. Fix: "
-     "Sie braucht einen freien Planeten oder deinen eigenen Außenposten, jede Basis fragt für sich, und Verschrottetes "
-     "wird gemeldet."},
+     "1.31: you can build a settlement base although only another empire's outpost is left at the star; it is then "
+     "scrapped. When the star is full, other finished bases vanish without a word, and giving up one gives up all. "
+     "Fix: the base needs a free planet or your own outpost, each base asks for itself, and a message tells what was "
+     "scrapped.",
+     "1.31: Du kannst eine Siedlungsbasis bauen, obwohl beim Stern nur noch ein fremder Außenposten ist; sie wird dann "
+     "verschrottet. Ist der Stern voll, verschwinden andere fertige Basen ohne ein Wort, und wer eine aufgibt, "
+     "verliert alle. Fix: Sie braucht einen freien Planeten oder deinen eigenen Außenposten, jede Basis fragt für "
+     "sich, und Verschrottetes wird gemeldet."},
     {"fix.colony.bought_item_locked", F, true, true, "Nothing goes before a bought item",
      "Nichts kommt vor einen gekauften Auftrag",
      "1.31: pick up a line of the build queue, buy the first item, then add another one: it goes before the bought "
@@ -152,13 +153,14 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "Fix: the distance and the side at that moment count. Changes battles.",
      "1.31: Auf ein vorbeifliegendes Schiff wird geschossen, als stünde es noch am Anfang seines Zuges; es "
      "wird kaum getroffen. Fix: Entfernung und Seite in diesem Augenblick zählen. Ändert Kämpfe."},
-    {"fix.combat.explosion_draws", F, false, true, "Effects do not change a battle", "Effekte ändern keinen Kampf",
-     "1.31: the same battle ends differently with the combat effects on or off, because ships shaken by an explosion "
-     "use up random numbers of the battle. Fix: pictures and sounds change nothing any more, and an exploding ship is "
-     "gone before its blast hits. Changes battle results.",
-     "1.31: Derselbe Kampf endet mit und ohne Kampfeffekte verschieden, weil Schiffe, die bei einer Explosion wackeln, "
-     "Zufallszahlen des Kampfes verbrauchen. Fix: Bilder und Klänge ändern nichts mehr, und ein explodierendes Schiff "
-     "ist weg, bevor seine Druckwelle trifft. Ändert Kampfergebnisse."},
+    {"fix.combat.explosion_draws", F, false, true, "Combat effects use no random numbers",
+     "Kampfeffekte ohne Zufallszahlen",
+     "1.31: explosions and some other effects use up random numbers of the battle, so the same battle ends differently "
+     "with the combat effects on or off. Fix: pictures and sounds use up none, and an exploding ship is gone before "
+     "its blast hits. Changes battle results.",
+     "1.31: Explosionen und einige andere Effekte verbrauchen Zufallszahlen des Kampfes, daher endet derselbe Kampf "
+     "mit und ohne Kampfeffekte verschieden. Fix: Bilder und Klänge verbrauchen keine mehr, und ein explodierendes "
+     "Schiff ist weg, bevor seine Druckwelle trifft. Ändert Kampfergebnisse."},
     {"fix.combat.fast_ships_without_drive", F, false, true, "Fast ships fight without a drive",
      "Schnelle Schiffe kämpfen ohne Antrieb",
      "1.31: a race with fast ships reaches other stars before it has a drive, but in a battle such a ship stands still "
@@ -265,11 +267,11 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
      "1.31: with the combat effects off, weapons fire in every direction and beams shoot down no missiles or fighters. "
-     "Moving the view can also change the computer player's next move. Fix: the rules with the effects on always hold. "
-     "Changes battle results.",
+     "The speed of the animations and moving the view can change a battle, too. Fix: the rules with the effects on and "
+     "at normal speed always hold. Changes battle results.",
      "1.31: Sind die Kampfeffekte aus, feuern Waffen in jede Richtung, und Strahlen schießen weder Raketen noch Jäger "
-     "ab. Auch das Verschieben der Ansicht kann den nächsten Zug des Computergegners ändern. Fix: Es gelten immer die "
-     "Regeln mit Effekten. Ändert Kampfergebnisse."},
+     "ab. Auch das Tempo der Animationen und das Verschieben der Ansicht können einen Kampf ändern. Fix: Es gelten "
+     "immer die Regeln mit Effekten und normalem Tempo. Ändert Kampfergebnisse."},
     {"fix.combat.ship_without_shots", F, false, true, "Unarmed ships are not passed over",
      "Unbewaffnete Schiffe werden nicht übergangen",
      "1.31: after its last step a ship without loaded weapons is done at once; with the last ship the whole turn is "
@@ -301,10 +303,10 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "Klick darauf lässt die Drehung zu Ende gehen."},
     {"fix.design.miniaturization_loop", F, true, true, "No hang while a ship is designed",
      "Kein Hängen beim Entwerfen eines Schiffs",
-     "1.31: the game hangs in ship design when a part belongs to a research field that points to itself. No real part "
-     "does. Fix: the game goes on.",
-     "1.31: Das Spiel hängt beim Entwerfen, wenn ein Bauteil zu einem Forschungsgebiet gehört, das auf sich selbst "
-     "verweist. Kein echtes Bauteil tut das. Fix: Das Spiel geht weiter."},
+     "1.31: the game would hang in ship design if the research field that points to itself ever counted as done. No "
+     "game does that. Fix: the design goes on.",
+     "1.31: Das Spiel würde beim Entwerfen hängen, wenn das Forschungsgebiet, das auf sich selbst verweist, je als "
+     "erforscht gälte. Das kommt in keinem Spiel vor. Fix: Der Entwurf geht weiter."},
     {"fix.design.refit_condition", F, true, true, "Refit as soon as warships can be built",
      "Umrüsten, sobald Kriegsschiffe gebaut werden können",
      "1.31: after an early start you can build warships for some time before you may refit one, because that needs a "
@@ -653,12 +655,12 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "Planet mehr frei ist. Fix: Auftrag und Wiederholung wandern gemeinsam, nichts geht verloren, und die Liste ist "
      "aktuell.",
      true},
-    {"fix.ui.race_selection_custom_button", F, true, true, "Right picture for a custom race",
-     "Richtiges Bild beim eigenen Volk",
-     "1.31: after Escape the button for a custom race shows the wrong picture. This cannot happen in OpenMOO2, so the "
-     "switch changes nothing.",
-     "1.31: Nach Escape zeigt der Knopf für ein eigenes Volk das falsche Bild. In OpenMOO2 kann das nicht geschehen, "
-     "der Schalter ändert nichts."},
+    {"fix.ui.race_selection_custom_button", F, true, true, "Right button for a custom race",
+     "Richtiger Knopf für ein eigenes Volk",
+     "1.31: after Escape the button for a custom race carries the label of the last race. Fix: it keeps its own. Only "
+     "in Classic: the Remake has no Escape there.",
+     "1.31: Nach Escape trägt der Knopf für ein eigenes Volk die Aufschrift des letzten Volkes. Fix: Er behält seine "
+     "eigene. Nur in Classic: Das Remake hat dort kein Escape."},
     {"fix.ui.redraw_bounds_checks", F, true, true, "No crashes while drawing", "Keine Abstürze beim Zeichnen",
      "1.31: in 14 places the game can draw outside the screen and crash. This cannot happen in OpenMOO2, so the switch "
      "changes nothing.",
