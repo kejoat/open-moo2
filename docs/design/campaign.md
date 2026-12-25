@@ -525,6 +525,8 @@ can.
   `fix.newgame.advanced_start_lists`). A repair of the generator that comes later is not among them; an author who wants it names it
   in `options`. `tests/campaign/options_test.cpp` turns red when a new one comes, so that somebody decides. All other repairs
   (colonies, battles, screens) are those of today's "recommended", also in such a map. A map with `"seed": "random"` takes today's.
+- **The shape of the galaxy** is named by the author (`opt.galaxy.wide`, `_21_9`, `_32_9`). `opt.galaxy.fit_window` is refused: it
+  follows the player's window, and a map of a campaign is the same for everybody (#1083).
 - **Loss of money** stops at 0; an empire in debt loses nothing more. **An event's `end_map`** counts before goals and
   failures of the same turn.
 - **No hall of fame** for a campaign; the campaign's own best list is step 12. "Play on" after a victory and the change of the
