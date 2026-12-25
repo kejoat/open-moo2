@@ -662,7 +662,12 @@ bool finish_staged_import(const fs::path& data_dir) {
     }
     try {
         (void)read_manifest(stage);
-    } catch (const ImportError& e) {  // not written by an import that got this far: the old data stays
+    } catch (const ImportError& e) {
+        if (e.key() == "manifest-held") {  // another program holds the list: the next start goes on with it (#1113)
+            OPENMOO2_LOG_WARN("content", "the exchange of the data waits: {}", log::untrusted(e.what()));
+            return false;
+        }
+        // Not written by an import that got this far: the old data stays.
         OPENMOO2_LOG_WARN("content", "the waiting import is not usable: {}", log::untrusted(e.what()));
         fs::remove(stage / std::string(kManifestName), ec);
         return false;
