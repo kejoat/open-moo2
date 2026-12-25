@@ -52,6 +52,12 @@ enum class EventEffectKind : std::uint8_t {
     colony_dies,        // colony, -1
     ship_lost_of,       // empire
 };
+// The loot of the pirates (kind 15) from the slot's two values: the original has a signed word and nothing (-1) behind
+// it; with fix.events.pirate_loot the second one is the high word.
+[[nodiscard]] constexpr int loot_of(int low, int high) noexcept {
+    return high < 0 ? static_cast<std::int16_t>(low) : (high << 16) | (low & 0xFFFF);
+}
+
 struct EventEffect {
     EventEffectKind kind{};
     std::vector<std::int32_t> v{};
