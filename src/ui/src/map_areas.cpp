@@ -21,11 +21,13 @@ namespace {
 constexpr double kHalfPixel = 0.5;
 // The dark shade of each old empire colour that an area has where nothing is behind it: entries of the map's palette
 // chosen by their hue, dark enough for the names in the same colour. A tint mixed from the bright colour finds no dark
-// green and no dark brown in it and shows another empire's colour.
-constexpr std::array<std::uint8_t, 8> kAreaShade{148, 98, 111, 4, 61, 137, 46, 85};
-// The new colours are made from the green row, as everywhere (EmpireInk). The palette has an exact shade of all five
-// only for this entry of it, a brighter one: it fills one pixel in four of the area.
-constexpr std::uint8_t kNewAreaShade = 113;
+// green and no dark brown in it and shows another empire's colour. None is the colour of a line (map_lines.hpp), or the
+// line would be gone inside the area.
+constexpr std::uint8_t kGreenShade = 113;
+constexpr std::array<std::uint8_t, 8> kAreaShade{148, 98, kGreenShade, 3, 61, 137, 46, 85};
+// All darker greens of the palette are colours of lines, so this one is brighter than the other shades and fills only
+// one pixel in four of the area. The new colours are made from the green row, as everywhere (EmpireInk): the same for
+// them.
 constexpr int kBehindPercent = 80;  // how much of a star or nebula behind the area is left
 constexpr int kLevels = kLineLevels;
 
@@ -44,14 +46,21 @@ std::int32_t pixel_from(double x) noexcept {
 
 }  // namespace
 
+AreaShade area_shade(const formats::Vga6Palette& palette, std::uint8_t colour) {
+    const EmpireInk ink(palette, kMapEmpires, colour);
+    const std::uint8_t entry = kAreaShade[ink.row()];
+    return {.entry = ink(entry), .sparse = entry == kGreenShade};
+}
+
 // The colours of one empire's area.
 class AreaInk {
 public:
-    AreaInk(const formats::Vga6Palette& palette, std::uint8_t colour)
-        : palette_(&palette), sparse_(is_new_colour(colour)) {
+    AreaInk(const formats::Vga6Palette& palette, std::uint8_t colour) : palette_(&palette) {
         const EmpireInk ink(palette, kMapEmpires, colour);
         line_ = ink(kEmpireText[ink.row()][1]);
-        shade_ = ink(sparse_ ? kNewAreaShade : kAreaShade[ink.row()]);
+        const AreaShade area = area_shade(palette, colour);
+        shade_ = area.entry;
+        sparse_ = area.sparse;
         known_.fill(kUnset);
     }
     // Whether this pixel of the area shows its shade.

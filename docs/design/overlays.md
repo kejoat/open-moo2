@@ -103,12 +103,15 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
   - **Order:** above the nebulae, below lines, names, stars, fleets and every other overlay. With the layer on the lines always come after the
     nebulae.
   - **Colours:** the border has the colour of the names. Inside each empire has a dark shade of its own from the map's palette, chosen by its hue: a tint
-    mixed from the bright colour finds no dark green and no dark brown there, so it showed the area of one empire in the colour of another. For
-    the five new colours the palette has only a brighter exact shade; it fills one pixel in four, which is as dark as the others. Only
+    mixed from the bright colour finds no dark green and no dark brown there, so it showed the area of one empire in the colour of another. No
+    shade is the colour of a line that lies over it (`ui/map_lines.hpp` has them all, a test compares), or the line would be gone there. All
+    darker greens of the palette are colours of lines: green and the five new colours have a brighter shade that fills one pixel in four,
+    which is as dark as the others. The wormhole lines' own grey is about as dark as the shades, so they are lighter while the layer is on. Only
     the first 192 palette entries are used, because boxes over the map change some of the others. The border is as wide as the other lines
     of the map and grows with the seamless zoom (#905); its place is exact to a part of a pixel. With red-green blindness the dark
-    shades of brown and red, and of green and yellow, look nearly the same; the setting for signs beside the colours (`access_signs`) puts the
-    empire's shape beside every name, so each area still says whose it is.
+    shades of brown and red look nearly the same; the setting for signs beside the colours (`access_signs`) puts the
+    empire's shape beside every name, so each area still says whose it is, and the one for lines in blue and orange (`access_line_colours`) keeps the
+    green lines visible on brown, orange and yellow.
   - **Speed:** every row falls into parts, one per star, and distances are worked out only next to a border (`make_area_field`). The result is
     kept until a star, an owner, the place, the scale or the window changes, the mixed colours until the palette does (`AreaPainter`).
 - **L4** shows the speed the trip planner uses (the empire's drive, plus the best navigator among the ships), the

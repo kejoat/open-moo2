@@ -57,6 +57,13 @@ struct AreaField {
 // Works the field out anew; it keeps the memory `field` has.
 void make_area_field(const AreaPlan& plan, AreaField& field);
 
+// The palette entry an empire's area is filled with where nothing is behind it; sparse = only one pixel in four of it.
+struct AreaShade {
+    std::uint8_t entry = 0;
+    bool sparse = false;
+};
+[[nodiscard]] AreaShade area_shade(const formats::Vga6Palette& palette, std::uint8_t colour);
+
 class AreaInk;
 
 // Draws the areas inside the surface's clip and keeps what stays the same: the field while its plan is the same (the

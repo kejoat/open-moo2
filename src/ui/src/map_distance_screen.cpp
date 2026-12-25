@@ -5,6 +5,7 @@
 #include "map_star_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/pattern_line.hpp"
+#include "openmoo2/ui/map_lines.hpp"
 
 namespace openmoo2::ui {
 namespace {

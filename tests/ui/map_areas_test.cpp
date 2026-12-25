@@ -10,9 +10,15 @@
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <string>
 
+#include "colour_sight.hpp"
 #include "galaxy_fixture.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/map_lines.hpp"
 
 using namespace openmoo2;
 
@@ -69,6 +75,126 @@ TEST_CASE("map areas: a place belongs to the nearest star of an empire, up to th
     // Two stars of one empire make one area.
     view.stars[1].owner_colour = 2;
     CHECK(field_of(view, viewport).at({(a.x + b.x) / 2 + 2, a.y}) == 2);
+}
+
+TEST_CASE("map areas: a border line runs along the rim and between two empires (#698)", "[ui][overlay]") {
+    sim::GalaxyView view;
+    view.stars = {star_of(300, 300, 2), star_of(390, 300, 4)};
+    const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+    const ui::AreaField field = field_of(view, viewport);
+    const auto line = [&](render::Point p) {
+        return field.line[static_cast<std::size_t>(p.y - kWindow.y1) * 509 + static_cast<std::size_t>(p.x - 20)];
+    };
+    const render::Point a = viewport.to_screen(300, 300);
+    const render::Point b = viewport.to_screen(390, 300);
+    // To the left and up of the first star the area ends in the middle of nowhere, to the right at the other empire.
+    render::Point left = a;
+    while (field.at({left.x - 1, left.y}) == 2) {
+        --left.x;
+    }
+    render::Point top = a;
+    while (field.at({top.x, top.y - 1}) == 2) {
+        --top.y;
+    }
+    render::Point middle = a;
+    while (field.at({middle.x + 1, middle.y}) == 2) {
+        ++middle.x;
+    }
+    CHECK(std::abs(middle.x - (a.x + b.x) / 2) <= 1);
+    CHECK(field.at({middle.x + 1, middle.y}) == 4);
+    CHECK(std::max(line(left), line({left.x + 1, left.y})) >= ui::kLineLevels / 2);
+    CHECK(std::max(line(top), line({top.x, top.y + 1})) >= ui::kLineLevels / 2);
+    // Each of the two empires has its own line there.
+    CHECK(std::max(line(middle), line({middle.x - 1, middle.y})) >= ui::kLineLevels / 2);
+    CHECK(std::max(line({middle.x + 1, middle.y}), line({middle.x + 2, middle.y})) >= ui::kLineLevels / 2);
+    CHECK(line(a) == 0);
+}
+
+TEST_CASE("map areas: the lines of the map are drawn above every empire's area (#698)", "[ui][galaxy][overlay]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-map-areas-lines"));
+    ui::Assets assets(files);
+    for (std::uint8_t colour = 0; colour < ui::kAllColours; ++colour) {
+        INFO("empire colour " << static_cast<int>(colour));
+        sim::GalaxyView view;
+        view.width = 759;
+        view.height = 600;
+        view.stars = {star_of(300, 300, colour), star_of(390, 300, colour)};
+        const auto art = ui::load_galaxy_map_art(assets, view);
+        REQUIRE(art);
+        const ui::MapViewport viewport = ui::MapViewport::whole_galaxy(15, 1);
+        ui::MapOverlays overlays;
+        overlays.settings.areas = true;
+        const auto pixels_of = [&](std::uint8_t entry) {
+            ui::Surface s;
+            ui::draw_galaxy_map(s, **art, view, viewport, {}, &overlays);
+            const render::Point a = viewport.to_screen(300, 300);
+            const render::Point b = viewport.to_screen(390, 300);
+            int n = 0;
+            for (std::int32_t x = a.x; x <= b.x; ++x) {
+                n += s.pixels().at({x, a.y}) == entry ? 1 : 0;
+            }
+            return n;
+        };
+        const int before = pixels_of(ui::kWormholeOnAreasPattern[0]);
+        view.stars[0].wormhole_to = 1;
+        CHECK(pixels_of(ui::kWormholeOnAreasPattern[0]) > before + 20);
+    }
+}
+
+TEST_CASE("map areas: no shade has the colour of a line that can lie over it (#698)", "[ui][overlay]") {
+    const formats::Vga6Palette any{};  // the entries of the old colours do not depend on the palette
+    for (std::uint8_t colour = 0; colour < ui::kDataColours; ++colour) {
+        const std::uint8_t shade = ui::area_shade(any, colour).entry;
+        for (const render::LinePattern& line : ui::kLinesOnAreas) {
+            INFO("empire colour " << static_cast<int>(colour) << ", shade " << static_cast<int>(shade));
+            CHECK(std::ranges::count(line, shade) == 0);
+        }
+    }
+}
+
+TEST_CASE(
+    "map areas: every line can be told from every empire's shade, also with red-green blindness "
+    "(needs MOO2_LBX_DIR)",
+    "[ui][overlay][access][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto font = assets.font_palette(0);  // the galaxy map's
+    REQUIRE(font);
+    const formats::Vga6Palette& palette = (*font)->colours;
+    ui::Surface surface;
+    surface.set_palette(palette);
+    // How far the best visible part of a line is from a shade; dashes have dark and bright parts.
+    const auto seen = [&](const render::LinePattern& line, const ui::AreaShade& shade, test::Eye eye) {
+        double best = 0;
+        for (const std::uint8_t entry : line) {
+            best = std::max(best, test::distance(palette[entry], palette[shade.entry], eye));
+        }
+        return best;
+    };
+    for (std::uint8_t colour = 0; colour < ui::kAllColours; ++colour) {
+        const ui::AreaShade shade = ui::area_shade(palette, colour);
+        INFO("empire colour " << static_cast<int>(colour) << ", shade " << static_cast<int>(shade.entry));
+        for (const render::LinePattern& line : ui::kLinesOnAreas) {
+            CHECK(std::ranges::count(line, shade.entry) == 0);
+            CHECK(seen(line, shade, test::Eye::normal) > 20.0);
+        }
+        CHECK(test::distance(ui::kShipRangeColour, palette[shade.entry], test::Eye::normal) > 20.0);
+        // With red-green blindness the wormhole lines stay visible as they are. Green lines over the brown shades do
+        // not (about 5): for them there are the lines in blue and orange.
+        for (const test::Eye eye : {test::Eye::protan, test::Eye::deutan}) {
+            CHECK(seen(ui::kWormholeOnAreasPattern, shade, eye) > 20.0);
+            ui::set_access_look({.line_colours = true});
+            for (const bool good : {true, false}) {
+                CHECK(seen(ui::access_line(surface, good, ui::kOwnLinePattern), shade, eye) > 20.0);
+            }
+            CHECK(seen(ui::access_line(surface, true, ui::kScanPattern), shade, eye) > 20.0);
+            ui::set_access_look({});
+        }
+    }
 }
 
 TEST_CASE("map areas: every pixel has the empire of its nearest star, whatever the stars and the zoom",

@@ -23,6 +23,7 @@
 #include "openmoo2/ui/map_areas.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_growth.hpp"
+#include "openmoo2/ui/map_lines.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 
@@ -248,12 +249,6 @@ constexpr std::uint8_t kStardateColours[3] = {14, 23, 15};  // slot 0, slots 1 a
 constexpr render::Point kStardateCentre{580, 29};           // centre x and top y of the stardate text
 constexpr std::int32_t kStarSpriteWidths[6] = {33, 29, 25, 23, 21, 17};
 
-// Pattern of the movement lines (docs/re/galaxy-map.md "Movement lines") of fleets that are not the viewer's.
-constexpr render::LinePattern kForeignLinePattern = {73, 74, 77, 79, 79, 77, 74, 73};
-// Wormhole lines are solid, in palette index 4 (docs/re/galaxy-map.md "Wormhole lines").
-constexpr render::LinePattern kWormholePattern = {4, 4, 4, 4, 4, 4, 4, 4};
-constexpr render::LinePattern kRelocationPattern = {110, 111, 112, 112, 110, 111, 112, 112};
-
 // The text format has one "%d" for the turns left.
 std::string format_eta(const std::string& format, std::int32_t turns) {
     std::string out = format;
@@ -414,7 +409,7 @@ void draw_growing_line(Surface& surface, render::SmoothPainter& painter, const M
 // Wormhole lines (docs/re/galaxy-map.md "Wormhole lines"): from every star that shows its wormhole to the star at the
 // other end, in star-table order, so a pair whose ends are both shown is drawn twice (the same pixels).
 void draw_wormhole_lines(Surface& surface, render::SmoothPainter* painter, const sim::GalaxyView& view,
-                         const MapViewport& viewport) {
+                         const MapViewport& viewport, const render::LinePattern& pattern) {
     for (const sim::StarSight& s : view.stars) {
         if (s.wormhole_to >= view.stars.size()) {
             continue;
@@ -422,11 +417,11 @@ void draw_wormhole_lines(Surface& surface, render::SmoothPainter* painter, const
         const sim::StarSight& partner = view.stars[s.wormhole_to];
         if (painter != nullptr) {
             draw_growing_line(surface, *painter, viewport, growing_place(viewport, s.x, s.y),
-                              growing_place(viewport, partner.x, partner.y), kWormholePattern);
+                              growing_place(viewport, partner.x, partner.y), pattern);
             continue;
         }
         render::draw_pattern_line(surface.pixels(), viewport.to_screen(s.x, s.y),
-                                  viewport.to_screen(partner.x, partner.y), kWormholePattern, 0, &*surface.clip());
+                                  viewport.to_screen(partner.x, partner.y), pattern, 0, &*surface.clip());
     }
 }
 
@@ -589,9 +584,6 @@ std::vector<render::Rect> fleet_boxes(const GalaxyMapArt& art, const sim::Galaxy
 }
 
 // ---- Overlays (#170) ----
-
-// The scanner range outline is a solid line in the green of the own movement lines.
-constexpr render::LinePattern kScanPattern = {111, 111, 111, 111, 111, 111, 111, 111};
 
 // Small text in the colours of the viewer's empire (as its star names); `place` says where, from its size.
 void overlay_text(Surface& surface, const GalaxyMapArt& art, std::uint8_t colour, std::size_t font,
@@ -1111,14 +1103,14 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     // Nebulae: top-left corner at their galaxy coordinates.
     const std::size_t step = viewport.sprite_step();
     surface.set_clip(area);
+    const bool areas = overlays != nullptr && overlays->settings.areas;
     const auto draw_lines = [&] {
-        draw_wormhole_lines(surface, painter, view, viewport);
+        draw_wormhole_lines(surface, painter, view, viewport, areas ? kWormholeOnAreasPattern : kWormholePattern);
         if (viewport.relocation_lines) {
             draw_relocation_lines(surface, painter, view, viewport);
         }
     };
     // With the areas on, the lines always come after the nebulae: they lie above the areas.
-    const bool areas = overlays != nullptr && overlays->settings.areas;
     if (viewport.lines_below_nebulae && !areas) {
         draw_lines();
     }
