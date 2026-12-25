@@ -4687,7 +4687,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     if (!settings_file.empty()) {
         LoadedConfig loaded = settings.load();
         settings_mistakes = std::move(loaded.mistakes);
-        settings_unread = std::move(loaded.unread);
+        settings_unread = cli_options.settings_unread ? settings_file : std::move(loaded.unread);
         for (const std::string& w : loaded.warnings) {
             OPENMOO2_LOG_WARN("config", "{}", w);
         }
@@ -4698,6 +4698,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const bool classic_mode = cli_options.presentation == Presentation::classic;
     ComfortSettings comfort = effective_comfort_settings(stored, classic_mode);
     Options options = cli_options;
+    options.settings_unread = !settings_unread.empty();
     if (options.monitor_look) {
         comfort.monitor.preset = *options.monitor_look;  // over the file, never written back
     }

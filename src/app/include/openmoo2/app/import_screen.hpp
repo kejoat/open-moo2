@@ -29,6 +29,7 @@ struct ImportScreenHost {
     // Set when the screen was opened again from the settings of the running program: leaving (Cancel, Esc) goes back to
     // the game with nothing changed, and after a successful import the only way on is `start_game` (a restart).
     std::function<ui::Transition()> leave{};
+    std::string warning{};  // takes the place of the first sentences, UTF-8
     // Accessibility (#297), offered on the first start: with `keep_access` set, the page after the import shows the
     // switches (starting at `access`) and hands every change over.
     AccessSettings access{};

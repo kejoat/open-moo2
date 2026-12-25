@@ -440,7 +440,8 @@ void ImportScreen::draw(ui::Surface& surface) {
     text({16, 14}, title, kHeadScale, kAccent);
     fb.fill_rect({16, 40, 608, 1}, kBorder);
     if (view_.phase == FlowPhase::choose) {
-        const std::vector<std::string> intro = render::plain_wrap(t.intro, 608, kBodyScale);
+        const std::vector<std::string> intro =
+            render::plain_wrap(host_.warning.empty() ? t.intro : std::string_view{host_.warning}, 608, kBodyScale);
         for (std::size_t i = 0; i < intro.size() && i < 4; ++i) {
             text({16, 48 + static_cast<std::int32_t>(i) * kBodyLine}, intro[i], kBodyScale, kText);
         }
