@@ -18,7 +18,6 @@
 // wording of a message is known from a capture, so every tick and every wording is tried: one must equal the capture in
 // every pixel except the `ignore` rectangles.
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -28,7 +27,6 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <vector>
 
 #include "../ui/diff_dump.hpp"
@@ -105,12 +103,11 @@ void click(ui::ScreenStack& stack, std::int32_t x, std::int32_t y) {
     }
 }
 
-// A turn runs in its own thread while the map stays on top: give it real time before the next click, however busy the
-// machine is. Most clicks run no turn, so the wait ends when nothing has happened for a moment.
+// The turn itself is over, or waits for an answer, when its button returns (turn_run.hpp); only the screens need their
+// ticks until the next window stands there. No real time: a busy machine gives the same pictures (#1192).
 void wait_for_turn(ui::ScreenStack& stack) {
     const std::string_view before = stack.empty() ? std::string_view{} : stack.top()->name();
-    for (int ms = 0; before == "galaxy-map" && ms < 3000 && !stack.empty() && stack.top()->name() == before; ++ms) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    for (int t = 0; before == "galaxy-map" && t < 3000 && !stack.empty() && stack.top()->name() == before; ++t) {
         stack.tick();
     }
 }
@@ -231,8 +228,7 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
                 wait_for_turn(stack);
             }
             if (settle && !stack.empty() && stack.top()->name() != "tactical") {  // a click in a battle runs no turn
-                for (int ms = 0; ms < 3000 && !stack.empty() && stack.top() == covered; ++ms) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                for (int t = 0; t < 3000 && !stack.empty() && stack.top() == covered; ++t) {
                     stack.tick();
                 }
             }

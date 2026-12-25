@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_player.hpp"
@@ -358,7 +359,7 @@ TEST_CASE("replay: a played game is played again byte for byte (needs MOO2_SAVE_
         SKIP("MOO2_SAVE_DIR or MOO2_LBX_DIR is not set");
     }
     const auto rules = load_rules();
-    const fs::path work = fs::temp_directory_path() / "openmoo2-replay-test";
+    const fs::path work = test::unique_root("openmoo2-replay-test");  // two runs at the same time (#1167)
     fs::create_directories(work);
     int played = 0;
     int with_jobs = 0;
