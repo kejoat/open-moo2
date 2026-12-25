@@ -19,7 +19,15 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 162> kRegistry{{
+constexpr std::array<RuleOptionDef, 163> kRegistry{{
+    {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
+     "Charaktere passen zu den Volkseigenschaften",
+     "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
+     "attack, better ship defence and much food count for nothing. Fix: every pick counts. Different opponents in "
+     "every new game.",
+     "1.31: Ziele, Schiffe und Waffen, die ein Computergegner bevorzugt, werden aus seinen Volkseigenschaften gelost, "
+     "aber besserer Schiffsangriff, bessere Schiffsverteidigung und viel Nahrung zählen nichts. Fix: Jede Eigenschaft "
+     "zählt. Andere Gegner in jedem neuen Spiel."},
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "

@@ -91,7 +91,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.unseen_guard"};
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
-    const std::vector<std::string> implemented_fixes{"fix.ai.colony_worth_flags",
+    const std::vector<std::string> implemented_fixes{"fix.ai.character_picks",
+                                                     "fix.ai.colony_worth_flags",
                                                      "fix.colony.base_needs_place",
                                                      "fix.colony.bought_item_locked",
                                                      "fix.colony.foreign_outpost_safe",

@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "openmoo2/sim/council_rules.hpp"
+#include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -27,6 +28,8 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
 // one).
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept;
 void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) noexcept;
+// The rules of a new game.
+void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled) noexcept;
 // The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with
 // `opt.galaxy.no_orion` there is no Orion score entry.
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept;

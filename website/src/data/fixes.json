@@ -11047,6 +11047,62 @@
 			]
 		},
 		{
+			"id": "fix.ai.character_picks",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Characters fit the race picks",
+				"de": "Charaktere passen zu den Volkseigenschaften"
+			},
+			"sees": {
+				"en": "A race of born gunners plays like any other.",
+				"de": "Ein Volk geborener Schützen spielt wie jede andere."
+			},
+			"when": {
+				"en": "At the start of every game, for races with these picks.",
+				"de": "Beim Start jedes Spiels, für Völker mit diesen Eigenschaften."
+			},
+			"right": {
+				"en": "The program has weights for these picks, it only asks for the wrong values.",
+				"de": "Das Programm hat Gewichte für diese Eigenschaften, es fragt nur nach den falschen Werten."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Asks for the values the picks really have.",
+				"de": "Fragt nach den Werten, die die Eigenschaften wirklich haben."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "157"
+			},
+			"issue": 829,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 829,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
