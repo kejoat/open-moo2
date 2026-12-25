@@ -34,10 +34,11 @@ constexpr std::size_t kSpySkill = 44, kFormat = 5;  // how the value of a skill 
 
 // The switches this file asks for. Each is turned on alone, so a screen that listens to the wrong one is found.
 const std::vector<std::string>& switches() {
-    static const std::vector<std::string> kIds{"fix.ui.spy_points",          "fix.ui.serious_reports",
-                                               "fix.ui.scrap_message",       "fix.ui.fleet_scroll_bar",
-                                               "fix.ui.relocate_unexplored", "fix.ui.race_traits_all",
-                                               "fix.ui.message_to_colony",   "fix.ui.planets_both_ships"};
+    static const std::vector<std::string> kIds{
+        "fix.ui.spy_points",         "fix.ui.serious_reports",     "fix.ui.scrap_message",
+        "fix.ui.fleet_scroll_bar",   "fix.ui.relocate_unexplored", "fix.ui.race_traits_all",
+        "fix.ui.message_to_colony",  "fix.ui.planets_both_ships",  "fix.ui.planet_numbers",
+        "fix.ui.hidden_ship_counts", "fix.ui.unseen_guard",        "fix.ui.star_and_planet_icons"};
     return kIds;
 }
 
@@ -91,18 +92,24 @@ void check_each(app::Session& s, const Asked& screens) {
 
 }  // namespace
 
-TEST_CASE("switches of screens: spies in points, serious reports, the boxes of the fleets screen", "[app][rules]") {
+TEST_CASE("switches of screens: spies in points, serious reports, fleets, what the views tell", "[app][rules]") {
     app::Session s = made_up_game();
-    check_each(s,
-               {{"fix.ui.spy_points",
-                 [](app::Session& g) {
-                     return app::shown_leader_rules(g).skills[kSpySkill][kFormat] !=
-                            app::leader_rules_of(g).skills[kSpySkill][kFormat];
-                 }},
-                {"fix.ui.serious_reports", [](app::Session& g) { return app::summary_opens(g, *g.save); }},
-                {"fix.ui.scrap_message", [](app::Session& g) { return app::fleets_hooks(g).fix_scrap_message; }},
-                {"fix.ui.fleet_scroll_bar", [](app::Session& g) { return app::fleets_hooks(g).fix_scroll_bar; }},
-                {"fix.ui.relocate_unexplored", [](app::Session& g) { return app::fleets_hooks(g).fix_relocate_all; }}});
+    check_each(
+        s,
+        {{"fix.ui.spy_points",
+          [](app::Session& g) {
+              return app::shown_leader_rules(g).skills[kSpySkill][kFormat] !=
+                     app::leader_rules_of(g).skills[kSpySkill][kFormat];
+          }},
+         {"fix.ui.serious_reports", [](app::Session& g) { return app::summary_opens(g, *g.save); }},
+         {"fix.ui.scrap_message", [](app::Session& g) { return app::fleets_hooks(g).fix_scrap_message; }},
+         {"fix.ui.fleet_scroll_bar", [](app::Session& g) { return app::fleets_hooks(g).fix_scroll_bar; }},
+         {"fix.ui.relocate_unexplored", [](app::Session& g) { return app::fleets_hooks(g).fix_relocate_all; }},
+         {"fix.ui.planet_numbers", [](app::Session& g) { return app::session_view_options(g).planet_numbers; }},
+         {"fix.ui.hidden_ship_counts", [](app::Session& g) { return app::session_view_options(g).count_seen_ships; }},
+         {"fix.ui.unseen_guard", [](app::Session& g) { return app::session_view_options(g).name_unseen_guards; }},
+         {"fix.ui.star_and_planet_icons",
+          [](app::Session& g) { return app::session_view_options(g).owners_at_brown_stars; }}});
 }
 
 TEST_CASE("switches of screens: information, races and planets (needs MOO2_LBX_DIR)", "[app][rules][data]") {
