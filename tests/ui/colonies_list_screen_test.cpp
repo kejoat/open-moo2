@@ -12,6 +12,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
 #include "openmoo2/ui/colony_sorts.hpp"
+#include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
@@ -1051,6 +1052,22 @@ TEST_CASE("colonies list sorts: a wide canvas holds all eleven buttons side by s
         }
     }
     CHECK(ui::ColoniesListLayout::for_width(640, true).sort_x(3) == ui::kListSortX[3]);
+}
+
+// #1131: two German words ran together in the narrow row. A word that fits in no tier would come back too wide.
+TEST_CASE("colonies list sorts: a gap stands between neighbouring words in both languages", "[ui][colonies][wide]") {
+    for (const bool german : {false, true}) {
+        for (const auto& widths : {ui::kExtraSortWidth, ui::kRowSortWidth, ui::kNarrowSortWidth}) {
+            for (std::size_t i = 0; i < widths.size(); ++i) {
+                const std::string word(ui::further_sort_word(i, german));
+                CAPTURE(word, widths[i]);
+                const std::int32_t room = widths[i] - ui::kSortWordRoom;
+                CHECK(ui::fitted_word(word, ui::kTabLetters, room).size.w <= room);
+                // Not in the two narrowest tiers either, whose strokes are thinner than those beside them.
+                CHECK(ui::letter_word(word, ui::kTabLetters, 2).size.w <= room);
+            }
+        }
+    }
 }
 
 TEST_CASE("colonies list sorts: in one row every button reacts over its whole width", "[ui][colonies][wide]") {
