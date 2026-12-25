@@ -101,22 +101,34 @@ The setting "Shape" gets five steps. All of them have the same area and number o
 | 32:9 | `opt.galaxy.wide_32_9` | 7/4 x 4/7 | 3.87 : 1 | 3.93 at 5120x1440 |
 | Fits my window | `opt.galaxy.fit_window` | one of the above | | |
 
-**Measured** with the real generator, 1000 seeds a row, 2 to 13 empires, every size:
-- A map is always found, at most 35 tries of 50. `most_empires` therefore holds for every shape.
-- Nearest star, nearest home and the share of stars per home stay. A placement grid adapted to the shape gains nothing, so the grid
+**Measured** with the real generator, 1000 seeds a row, every size, with 3 to 8 and with 13 empires (small: up to 8):
+- A map is always found, at most 35 tries of 50 (medium as a dense cluster, 11 empires). `most_empires` holds for every shape.
+- The nearest star stays, and the homes share the stars about as evenly as before. The nearest home stays within 7 % from 5 empires
+  on; with 2 to 4 it can be a third farther at 32:9. A placement grid adapted to the shape gains nothing, so the grid
   stays, too.
-- The mean way between two stars grows by 5 to 6 % (16:9), 14 to 15 % (21:9) and 33 to 35 % (32:9), the longest by 8 to 11, 21 to 27
+- Fewer stars lie near a home (within 9 parsecs): in a small galaxy 17 to 25 % fewer at 32:9 and 4 to 11 % at 21:9, in the larger
+  ones at most 11 % and 8 %.
+- The mean way between two stars grows by 5 to 6 % (16:9), 14 to 15 % (21:9) and 33 to 36 % (32:9), the longest by 8 to 11, 21 to 27
   and 47 to 59 %.
-- Homes with only one rival beside them, with 5 empires, in the order 1.27, 16:9, 21:9, 32:9: small galaxy 9, 13, 21, 33 %; medium
-  3, 2, 11, 37 %. With 8 empires: small 12, 12, 12, 18; medium 5, 5, 6, 12; large 3, 2, 2, 9; huge 2, 2, 1, 4. With 13 no difference.
+- Homes with only one rival beside them, in percent, for 1.27 / 16:9 / 21:9 / 32:9:
 
-So 21:9 plays like the shapes of today. 32:9 is a long strip: in a small or medium galaxy with few empires every third one sits at an
-end with one neighbour. It can be chosen in every size, and the window says in the small and medium one: a long, narrow galaxy, longer
-ways, fewer neighbours.
+| Empires | Small | Medium | Large | Huge |
+|---|---|---|---|---|
+| 3 | 11 / 34 / 57 / 67 | 0 / 47 / 67 / 67 | 0 / 45 / 67 / 67 | 0 / 39 / 67 / 67 |
+| 4 | 12 / 20 / 29 / 46 | 3 / 8 / 26 / 50 | 1 / 7 / 24 / 50 | 0 / 2 / 21 / 50 |
+| 5 | 9 / 13 / 21 / 33 | 3 / 2 / 11 / 37 | 4 / 0 / 9 / 37 | 5 / 0 / 3 / 37 |
+| 6 | 9 / 10 / 16 / 26 | 4 / 3 / 6 / 22 | 3 / 1 / 3 / 21 | 2 / 0 / 1 / 20 |
+| 7 | 11 / 10 / 13 / 21 | 5 / 5 / 7 / 16 | 3 / 2 / 3 / 13 | 2 / 3 / 0 / 10 |
+| 8 | 12 / 12 / 12 / 18 | 5 / 5 / 6 / 12 | 3 / 2 / 2 / 9 | 2 / 2 / 1 / 4 |
+| 13 | not possible | 6 / 6 / 6 / 7 | 3 / 3 / 3 / 3 | 2 / 2 / 2 / 1 |
+
+So the number of empires decides, not the size. From 5 empires on 21:9 plays nearly like the shapes of today. 32:9 is a long strip: with
+5 empires every third one or more sits at an end with one neighbour, in every size. It can be chosen in every size and with every
+number, and the window says what it is: a long, narrow galaxy, longer ways, fewer neighbours.
 
 **"Fits my window"** is decided once, when the game is started, from the map area of the window at that moment (`MapLayout::area`, not
-the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), in a small or medium galaxy
-21:9 at most. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
+the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), but 32:9 only
+in a large or huge galaxy with 8 empires or more, else 21:9. A random number of empires (#705) counts as fewer, or the shape would tell it. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
 shape and never the window: the same seed and settings give the same map on every computer. What is remembered for the next new game
 is "fits my window". The window of the settings says which shape it is now ("fits my window: 21:9"). In no preset; Classic never.
 
