@@ -300,7 +300,7 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
 | 0x66, 0x67 | war against the third; 0x67 pays for it | (goods,) war | - | - |
 | 0x68 | an end of the treaty with the third | it ends | the treaty with the asking empire ends | - |
 | 0x69 | goods | pays, "pleased" | nothing (a relation event the original sends to the human changes nothing) | 0x26 / 0x25 |
-| 0x6A | goods, or war | pays, "pleased" | **the empire declares war at once**; when it had picked a planet (+0x837), that becomes the goal of its next war instead and no reply comes (*verified (oracle)* 2026-12-25: the plan +0x7C7 and its reason +0x7C9 are written, no declaration) | 0x26 / 0xB3 |
+| 0x6A | goods, or war | pays, "pleased" | **the empire declares war at once**; when it had picked a planet (+0x837), that becomes the goal of its next war (+0x7C7, reason +0x7C9), there is no war yet and no reply comes (*verified* with the recorded game of 2026-12-19 in which two empires demand and are refused, one without and one with a pick: war and reply 0xB3 for the first, the plan and silence for the second; the remake's save is equal byte for byte. Played games get there: the asking routine 0x53EDB on recorded games as they are gave 7 such demands with a pick in 1,362 calls, oracle 2026-12-25) | 0x26 / 0xB3 |
 | 0x7D | nothing | - | - | - |
 
 - Every answer first moves the gift memory (+0x827, `remember_gift`): yes +1, no -1 (0x276E6). **Quirk of the exchange:** the routine looks at the
