@@ -36,6 +36,7 @@
 #include "openmoo2/ui/options_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "running_game.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -294,12 +295,12 @@ TEST_CASE("menus: held files and Continue over the main menu (#1113, #1114, need
             fs::create_directories(p.session.save_dir);
             const fs::path ten = p.session.save_dir / ("SAVE10" + suffix);
             const fs::path closed = p.session.save_dir / "CLOSED.omsave";
-            auto game = save::parse_save(test::loadable_galaxy_save_bytes(3), "s.gam");
-            REQUIRE(game.has_value());
-            game->header.stardate_x10 = 35012;
             save::Sidecar settings;
             settings.mode = save::SidecarMode::modern;
-            REQUIRE(save::write_remake_game(closed, *game, settings, save::kOriginNewGame, {}).empty());
+            const std::string error = save::write_remake_game(closed, test::saves::synthetic_game(3, 35012), settings,
+                                                              save::kOriginNewGame, {});
+            INFO(error);
+            REQUIRE(error.empty());
             std::ofstream(ten, std::ios::binary) << "half a save";
             fs::last_write_time(closed, fs::last_write_time(ten) - std::chrono::hours(2));
             {
@@ -345,20 +346,17 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             const std::string suffix = classic ? ".GAM" : ".omsave";
             // Another game (seed 5) and two states of this one (seed 3).
             const auto put = [&](const std::string& name, std::uint32_t seed, int date, int hours_ago) {
-                auto game = save::parse_save(test::loadable_galaxy_save_bytes(seed), "s.gam");
-                REQUIRE(game.has_value());
-                game->header.header_u32_0 = save::kFormatVersion;
-                game->header.colony_slot_high_water = 10;
-                game->header.raw[0x102] = 2;  // difficulty
-                game->header.stardate_x10 = static_cast<std::uint16_t>(date);
-                game->header.description = "played";
+                save::SaveFile game = test::saves::synthetic_game(seed, static_cast<std::uint16_t>(date));
+                game.header.description = "played";
                 const fs::path file = dir / (name + suffix);
                 if (classic) {
-                    REQUIRE(save::write_original_save_file(file, *game).has_value());
+                    REQUIRE(save::write_original_save_file(file, game).has_value());
                 } else {
                     save::Sidecar settings;
                     settings.mode = save::SidecarMode::modern;
-                    REQUIRE(save::write_remake_game(file, *game, settings, save::kOriginNewGame, {}).empty());
+                    const std::string error = save::write_remake_game(file, game, settings, save::kOriginNewGame, {});
+                    INFO(error);
+                    REQUIRE(error.empty());
                 }
                 fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hours_ago));
             };
