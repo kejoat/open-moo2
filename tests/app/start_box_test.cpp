@@ -141,9 +141,13 @@ TEST_CASE("start box: a run that ends before its first picture leaves its reason
     options.frames = 1;
     options.window_size = {640, 480};
     options.rules_dir = content::to_utf8(test::unique_root("start-box") / "no-rules-here");
-    CHECK(app::run(options) == 1);
-    CHECK_FALSE(app::picture_shown());
-    CHECK(app::start_failure().find("no-rules-here") != std::string::npos);
+    for (const bool again : {false, true}) {  // the second time after a game that was shown, as after another import
+        INFO("again: " << again);
+        CHECK(app::run(options) == 1);
+        CHECK_FALSE(app::picture_shown());
+        CHECK(app::start_failure().find("no-rules-here") != std::string::npos);
+        app::note_picture_shown();
+    }
     app::note_picture_shown();  // from here on an error is none of the start
     app::note_start_failure("later");
     CHECK(app::start_failure().find("later") == std::string::npos);

@@ -5823,11 +5823,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         if (const auto film = stack.film()) {
             const FilmStage::Shown shown = film_stage.compose(*film, window.output_size());
             window.present_film(shown.picture, shown.place, shown.fresh);
+            note_picture_shown();
             scene_stage.forget();
         } else if (scene.picture != nullptr) {
             film_stage.forget();
             const SceneStage::Shown shown = compose_scene(original_pointer);
             window.present_film(shown.picture, scene_place.place, shown.fresh);
+            note_picture_shown();
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
@@ -5874,6 +5876,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
 int run(const Options& cli_options) {
     Options options = cli_options;
     bool restart = false;
+    // Each start stands for itself (#1093): the window of the import is no picture of the game, and neither is the game
+    // that ran before another copy of the data was chosen.
+    const auto new_start = [] {
+        g_picture_shown = false;
+        g_start_failure.clear();
+    };
+    new_start();
     int code = run_once(options, restart);
     while (restart && code == 0) {
         // The player imported another copy from the settings: the same program again, now with the new data. What
@@ -5886,6 +5895,7 @@ int run(const Options& cli_options) {
         options.input_script.clear();
         options.snap_at.clear();
         OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
+        new_start();
         code = run_once(options, restart);
     }
     return code;
