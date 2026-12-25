@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,6 +33,22 @@ struct NewsStory {
     std::string text{};   // the story, placeholders filled
     friend bool operator==(const NewsStory&, const NewsStory&) = default;
 };
+
+// A story with a ranking (kind 31): the headline, then lines of three names, each behind a tab. The text stays one
+// string, so it travels through a save like every other story. No names: the headline alone.
+[[nodiscard]] std::string with_ranking(std::string_view headline, std::span<const std::string> names);
+
+// Such a text in its parts; a text without a ranking is all headline.
+struct RankedText {
+    std::string headline{};
+    std::vector<std::vector<std::string>> rows{};
+};
+[[nodiscard]] RankedText ranked_text(std::string_view text);
+
+// Draws the lines of a ranking, the first name at `at`. `cut`: a name that would run into the next one is cut off with
+// a full stop (Remake); the original prints them over each other.
+void draw_ranking(render::Framebuffer8& pixels, const render::FontSet& fonts, const render::TextStyle& style,
+                  render::Point at, std::int32_t pitch, const RankedText& text, bool cut);
 
 // Pictures and stories of one broadcast.
 struct NewsArt {
@@ -95,7 +113,8 @@ private:
     std::int32_t clock_ = 0;
 };
 
-// The page over the studio's picture (the surface holds it already): the monitor picture and the text.
-void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page);
+// The page over the studio's picture (the surface holds it already): the monitor picture and the text; `cut_names`: as
+// in draw_ranking.
+void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool cut_names = false);
 
 }  // namespace openmoo2::ui
