@@ -255,6 +255,46 @@ TEST_CASE("saves: a damaged file is named as such and leaves the running game al
     CHECK(g.session.game_mode == save::SidecarMode::modern);
 }
 
+TEST_CASE("saves: the player reads in his language what is wrong with a file, the log the technical reason (#1057)",
+          "[app][saves]") {
+    Game g = running_game("openmoo2-slots-plain", save::SidecarMode::modern);
+    REQUIRE(app::save_to_slot(g.session, 1, "whole").empty());
+    const std::string whole = bytes_of(g.root / "SAVE1.omsave");
+    std::string changed = whole;
+    changed[changed.size() / 2] ^= 1;
+    std::ofstream(g.root / "SAVE2.omsave", std::ios::binary) << whole.substr(0, whole.size() / 2);
+    std::ofstream(g.root / "SAVE3.omsave", std::ios::binary) << "";
+    std::ofstream(g.root / "SAVE4.omsave", std::ios::binary) << changed;
+    std::ofstream(g.root / "SAVE5.GAM", std::ios::binary) << "not a save";
+    const auto lists = app::list_saves(g.session);
+    for (std::size_t i = 1; i <= 4; ++i) {
+        const app::SaveSlot& slot = lists.front().slots[i];
+        INFO(slot.file.filename() << ": " << slot.problem);
+        CHECK(slot.state == app::SlotState::damaged);
+        CHECK(slot.trouble == app::SaveTrouble::damaged);
+        CHECK_FALSE(slot.problem.empty());
+        g.session.language = Language::english;
+        CHECK(app::unreadable_save_text(g.session, slot) == "The file is damaged or incomplete. Use another save.");
+        g.session.language = Language::german;
+        CHECK(app::unreadable_save_text(g.session, slot) ==
+              "Die Datei ist besch\xC3\xA4"
+              "digt oder unvollst\xC3\xA4ndig. Nimm einen anderen Spielstand.");
+    }
+    // The other two reasons have words of their own, without anything of the technical one.
+    app::SaveSlot slot = lists.front().slots[1];
+    for (const auto trouble : {app::SaveTrouble::held, app::SaveTrouble::other_version}) {
+        slot.trouble = trouble;
+        for (const Language language : {Language::english, Language::german}) {
+            g.session.language = language;
+            const std::string text = app::unreadable_save_text(g.session, slot);
+            CHECK(text.find(slot.problem) == std::string::npos);
+            CHECK(text.find("offset") == std::string::npos);
+            CHECK((text.find("SAVE2.omsave") != std::string::npos) == (trouble == app::SaveTrouble::held));
+            CHECK(text.ends_with('.'));
+        }
+    }
+}
+
 TEST_CASE("saves: a save that is refused late leaves everything of the running game (#578)", "[app][saves]") {
     Game g = running_game("openmoo2-slots-late", save::SidecarMode::modern);
     app::Session& s = g.session;
