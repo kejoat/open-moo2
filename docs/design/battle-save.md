@@ -149,7 +149,7 @@ keeps the original's way: every window over the map of the human who was asked f
 | ships without weapons are lost | their owner | his map | news |
 | film of the beaten guardian and the box with what it left behind | the winner | his map (the film fills the screen) | news |
 | space battle with one human | that human | own picture | a decision |
-| space battle of two humans | both | own picture | nobody is called |
+| space battle of two humans | both | own picture | nobody is called; who decides after it is called, both sat there |
 | an attack is announced; the report of a computed battle; the result of a bombing | everybody | console | |
 | ground battle; the other films | everybody | own picture | |
 | a call, "your empire has fallen", "it is your turn", choice of the next player | whom it names | console | |

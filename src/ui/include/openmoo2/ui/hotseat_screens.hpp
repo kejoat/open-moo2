@@ -193,7 +193,9 @@ struct NextPlayerArt {
     Assets& assets, const std::vector<SeatRow>& rows);
 
 // Remake: the console without anything of the game, with a line for the human who has to come to the computer (a
-// question of a battle while the turn runs); any click or key closes it. Without a line it only hides the map.
+// question of a battle while the turn runs); any click or key closes it, after a moment in which it takes none. Without
+// a line it only hides the map.
+inline constexpr int kCallDeafTicks = 20;  // a third of a second
 class HandOverScreen final : public Screen {
 public:
     // `follow`: what a key or click leads to; unset = the screen below.
@@ -207,6 +209,7 @@ public:
           sides_(pipe_frame_sides(art_.console)) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "hand-over"; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
@@ -220,6 +223,8 @@ private:
     std::string ruler_;
     std::string line_;
     std::uint8_t banner_;
+    bool pressed_ = false;  // the left button went down on this screen
+    int ticks_ = 0;         // since it is shown
     FrameSides sides_;
 };
 [[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(
