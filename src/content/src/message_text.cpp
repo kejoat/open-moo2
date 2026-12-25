@@ -64,6 +64,10 @@ constexpr std::array kGerman{
     Template{"archive-bad-name", "{0}: der Eintrag {1} hat einen unsicheren oder doppelten Dateinamen."},
     Template{"archive-nothing-needed", "Das Archiv {0} enthält keine der noch gebrauchten Dateien."},
     Template{"archive-no-lbx", "Im Archiv {0} gibt es keine *.LBX-Spieldateien ({1} Einträge)."},
+    Template{"unpack-too-large",
+             "{0} würde {1} Dateien mit {2} MiB ergeben, weit mehr als das Spiel hat. Es wird nichts "
+             "entpackt."},
+    Template{"unpack-no-room", "Zum Entpacken von {0} sind {1} MiB im Ordner {2} nötig, frei sind {3} MiB."},
     Template{"cannot-create-scratch", "Der Arbeitsordner {0} kann nicht angelegt werden: {1}"},
     Template{"image-nothing-needed", "Das Disc-Abbild {0} enthält keine der noch gebrauchten Dateien."},
     Template{"image-no-lbx",

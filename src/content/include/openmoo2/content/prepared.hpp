@@ -6,6 +6,8 @@
 // scratch folder, which is removed again when the object goes away. Executables in an archive are never extracted. The
 // image is only read. The scratch folder needs about as much space as the LBX files (the retail CD: ~330 MB); it lives
 // in $OPENMOO2_SCRATCH_DIR or the system temp folder unless the caller names one.
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -15,13 +17,18 @@
 
 namespace openmoo2::content {
 
+// What a source may unpack to: some times what the largest one has (the retail CD: about 330 MB in 150 files).
+inline constexpr std::uint64_t kMostUnpackedBytes = 1024ULL * 1024 * 1024;
+inline constexpr std::size_t kMostUnpackedFiles = 1000;
+
 // How a source is unpacked.
 struct PrepareOptions {
     std::filesystem::path scratch_dir{};  // base folder for the extraction; default_scratch_dir() if empty
     // Only extract files whose upper-case name satisfies this (all LBX files if empty); folders are never filtered.
     std::function<bool(std::string_view)> keep{};
-    ProgressFn progress{};  // stage "extract"
-    FileFn on_file{};       // the file being extracted (may throw ImportError("cancelled"))
+    ProgressFn progress{};                          // stage "extract"
+    FileFn on_file{};                               // the file being extracted (may throw ImportError("cancelled"))
+    std::uint64_t most_bytes = kMostUnpackedBytes;  // more than this is refused before anything is written
 };
 
 // A source ready to read; owns its scratch folder.
