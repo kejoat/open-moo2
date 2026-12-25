@@ -1,0 +1,775 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The repairs of the reported faults of leaders and events (#811 to #830): without the switch the original's behaviour,
+// with it the documented change. The original's side is compared in whole turns by the group turn-steps-leaders-events.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/espionage.hpp"
+#include "openmoo2/sim/events.hpp"
+#include "openmoo2/sim/movement.hpp"
+#include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/ship_design.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
+#include "tactical_cases.inc"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+// The classic rules with these switches on, on the heap (issue #232).
+std::unique_ptr<TurnRules> with(const std::vector<std::string>& ids) {
+    static const std::unique_ptr<const TurnRules> classic = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto rules = TurnRules::from_rule_file(*file);
+        REQUIRE(rules.has_value());
+        return std::make_unique<const TurnRules>(*rules);
+    }();
+    auto r = std::make_unique<TurnRules>(*classic);
+    apply_rule_fixes(*r, ids);
+    return r;
+}
+
+constexpr int kEmployer = 0x3A, kStatus = 0x39, kTravel = 0x37, kPlace = 0x35, kKind = 0x23, kExperience = 0x24;
+constexpr int kSkills = 0x26, kPilot = 0x2B;  // the common skills; the byte with the pilot's two bits
+constexpr std::uint32_t kSpyHunter = 1, kBetterSpyHunter = 2, kMindReader = 0x10000, kBetterMindReader = 0x20000;
+
+// Leader `lid` serves `empire` with these common skills at experience `xp`; all others are free.
+void leader(RecordTable& t, int lid, int empire, std::uint32_t skills, int xp = 0) {
+    for (int k = 0; k < t.count(); ++k) {
+        if (t.i8(k, kEmployer) == 0 && k != lid && t.u32(k, kSkills) == 0) {
+            t.w8(k, kEmployer, 0xFF);
+        }
+    }
+    t.w8(lid, kEmployer, empire);
+    t.w8(lid, kStatus, 1);
+    t.w8(lid, kTravel, 0);
+    t.w32(lid, kSkills, skills);
+    t.w16(lid, kExperience, xp);
+}
+
+}  // namespace
+
+TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][fixes]") {
+    using Flag = std::function<bool(const TurnRules&)>;
+    const std::map<std::string, Flag> flags{
+        {"fix.leaders.spy_hunter", [](const TurnRules& r) { return r.espionage.fix_spy_hunter; }},
+        {"fix.leaders.mind_reader_level", [](const TurnRules& r) { return r.espionage.fix_mind_reader_level; }},
+        {"fix.leaders.mind_reader_guard", [](const TurnRules& r) { return r.leaders.fix_mind_reader_guard; }},
+        {"fix.leaders.navigator_text", [](const TurnRules& r) { return r.leaders.fix_navigator_text; }},
+        {"fix.leaders.navigator_at_once", [](const TurnRules& r) { return r.leaders.fix_navigator_at_once; }},
+        {"fix.leaders.captured_on_the_way", [](const TurnRules& r) { return r.combat.fix_captured_on_the_way; }},
+        {"fix.diplomacy.relation_overflow", [](const TurnRules& r) { return r.diplomacy.fix_relation_overflow; }},
+        {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},
+        {"fix.diplomacy.human_exchange_list", [](const TurnRules& r) { return r.diplomacy.fix_human_exchange_list; }},
+        {"fix.combat.bombing_loads", [](const TurnRules& r) { return r.combat.fix_bombing_loads; }},
+        {"fix.ui.guardian_technologies", [](const TurnRules& r) { return r.small.fix_guardian_technologies; }},
+        {"fix.combat.minefield_winner", [](const TurnRules& r) { return r.combat.fix_minefield_winner; }},
+        {"fix.design.largest_class_simple", [](const TurnRules& r) { return r.design.fix_largest_class_simple; }},
+        {"fix.events.diplomatic_events", [](const TurnRules& r) { return r.events.fix_diplomatic_events; }},
+        {"fix.events.pirate_loot", [](const TurnRules& r) { return r.events.fix_pirate_loot; }},
+        {"fix.events.supernova_no_research", [](const TurnRules& r) { return r.events.fix_supernova_no_research; }},
+        {"fix.events.finished_stays_finished", [](const TurnRules& r) { return r.events.fix_finished_events; }},
+        {"fix.events.flux_test", [](const TurnRules& r) { return r.events.fix_flux_test; }},
+        {"fix.events.monster_news",
+         [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
+        {"fix.events.monster_leaves_once", [](const TurnRules& r) { return r.movement.fix_monster_leaves_once; }},
+        {"fix.events.waste_for_all", [](const TurnRules& r) { return r.combat.fix_waste_for_all; }},
+        {"fix.events.arrival_without_zoom", [](const TurnRules& r) { return r.small.fix_arrival_without_zoom; }}};
+    const auto none = with({});
+    for (const auto& [id, flag] : flags) {
+        INFO(id);
+        CHECK_FALSE(flag(*none));
+        const auto one = with({id});
+        for (const auto& [other, value] : flags) {
+            CHECK(value(*one) == (other == id));
+        }
+    }
+    // The order of the windows is asked for by the program itself (turn_prompt), the news of the hydra's end (#998) by
+    // the news; the technologies of a surrender are older (#775).
+    const std::vector<std::string_view> elsewhere{"fix.leaders.discovery_first", "fix.events.monster_end_told",
+                                                  "fix.diplomacy.surrender_technologies"};
+    for (const RuleOptionDef& d : rule_option_registry()) {  // none of these areas is forgotten here
+        const bool ours =
+            d.id.starts_with("fix.leaders.") || d.id.starts_with("fix.events.") || d.id.starts_with("fix.diplomacy.");
+        INFO(d.id);
+        CHECK((!ours || std::ranges::find(elsewhere, d.id) != elsewhere.end() || flags.contains(std::string{d.id})));
+    }
+}
+
+TEST_CASE("leader fixes: the plain spy hunter finds spies, the mind reader counts his full level (#811, #813)",
+          "[sim][fixes]") {
+    const auto off = with({});
+    const auto on = with({"fix.leaders.spy_hunter", "fix.leaders.mind_reader_level"});
+    const auto make = [](std::uint32_t skills, int xp) {
+        auto s = std::make_unique<EspionageState>();
+        s->dip.core.num_players = 2;
+        s->dip.core.rng.set_seed(0x1234567U);
+        leader(s->leaders, 5, 0, skills, xp);
+        return s;
+    };
+    // 400 turns against 20 spies of empire 1 in the empire of the leader.
+    const auto caught = [&](const TurnRules& r, std::uint32_t skills) {
+        auto s = make(skills, 0);
+        Espionage e(*s, r.espionage, r.diplomacy, r.research, r.economy);
+        int n = 0;
+        for (int turn = 0; turn < 400; ++turn) {
+            e.set_spies(1, 0, 20);
+            e.leader_pass();
+            n += static_cast<int>(20 - e.spies(1, 0));
+        }
+        return n;
+    };
+    CHECK(caught(*off, kSpyHunter) == 0);
+    const int plain = caught(*on, kSpyHunter);
+    CHECK(plain > 0);
+    CHECK(plain < 24);  // 2 % of 400 are 8
+    CHECK(caught(*off, kBetterSpyHunter) == caught(*on, kBetterSpyHunter));
+    const auto defence = [&](const TurnRules& r, std::uint32_t skills, int xp) {
+        auto s = make(skills, xp);
+        Espionage e(*s, r.espionage, r.diplomacy, r.research, r.economy);
+        Espionage::I attack = 0;
+        Espionage::I def = 0;
+        REQUIRE(e.skills_of(0, attack, def));
+        auto bare = make(0, xp);
+        Espionage without(*bare, r.espionage, r.diplomacy, r.research, r.economy);
+        Espionage::I none = 0;
+        REQUIRE(without.skills_of(0, attack, none));
+        return def - none;
+    };
+    CHECK(defence(*off, kMindReader, 0) == 0);
+    CHECK(defence(*on, kMindReader, 0) == 2);
+    CHECK(defence(*off, kBetterMindReader, 200) == 6);  // level 2, counted from 0
+    CHECK(defence(*on, kBetterMindReader, 200) == 9);
+}
+
+namespace {
+
+constexpr int kStar = 2, kPlanet = 5, kColony = 0;
+
+// Empire 1 owns colony 0 on planet 5 at star 2 (three pops); a cruiser of empire 0, which reads minds, is in orbit.
+std::unique_ptr<EconomyState> siege(bool human) {
+    auto out = std::make_unique<EconomyState>();
+    EconomyState& s = *out;
+    s.rng.set_seed(0x2468ACE1U);
+    s.num_players = 2;
+    s.difficulty = 2;
+    for (int i = 0; i < kShipSlotCount; ++i) {
+        s.ships.w8(i, 0x64, 5);
+        s.ships.w16(i, 0x65, 0xFFFF);
+    }
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+        s.colonies.w16(c, 2, 0xFFFF);
+    }
+    for (int st = 0; st < 6; ++st) {
+        for (int k = 0; k < 5; ++k) {
+            s.stars.w16(st, 0x4A + 2 * k, 0xFFFF);
+        }
+        for (int e = 0; e < 8; ++e) {
+            s.stars.w8(st, 0x42 + e, 0xFF);
+        }
+    }
+    for (int p = 0; p < 2; ++p) {
+        s.players.w8(p, 0x28, p == 1 && human ? 100 : 0);
+        s.players.w16(p, 0x29, 0xFFFF);
+    }
+    s.stars.w16(kStar, 0x4A, kPlanet);
+    s.planets.w16(kPlanet, 0, kColony);
+    s.planets.w8(kPlanet, 2, kStar);
+    s.planets.w8(kPlanet, 5, 2);
+    s.planets.w8(kPlanet, 8, 8);  // a mild climate
+    s.planets.w8(kPlanet, 0xB, 2);
+    s.colonies.w8(kColony, 0, 1);
+    s.colonies.w16(kColony, 2, kPlanet);
+    s.colonies.w8(kColony, 0xA, 12);
+    for (int k = 0; k < 12; ++k) {
+        s.colonies.w32(kColony, 0xC + 4 * k, 1U | (1U << 4));
+    }
+    for (int k = 0; k < 7; ++k) {
+        s.colonies.w16(kColony, 0x115 + 2 * k, 0xFFFF);
+    }
+    s.players.w16(1, 0x29, kPlanet);
+    s.players.w8(0, 0x8B8, 1);
+    s.num_colonies = 1;
+    s.ships.w8(0, 0x63, 0);
+    s.ships.w8(0, 0x64, 0);
+    s.ships.w16(0, 0x65, kStar);
+    s.ships.w8(0, 0x10, 2);
+    s.ships.w16(0, 0x74, 0xFFFF);
+    s.num_ships = 1;
+    return out;
+}
+ColonyAttackRules attack_rules(const TurnRules& r) {
+    return ColonyAttackRules{&r.economy, &r.combat, &r.design, &r.ai, &r.leaders};
+}
+
+}  // namespace
+
+TEST_CASE("leader fixes: mind readers keep a colony from being taken over, spy hunters do not (#812)", "[sim][fixes]") {
+    const auto off = with({});
+    const auto on = with({"fix.leaders.mind_reader_guard"});
+    const auto possible = [](const TurnRules& r, std::uint32_t skills) {
+        auto s = siege(false);
+        leader(s->leaders, 5, 1, skills);
+        s->leaders.w8(5, kKind, 1);
+        s->leaders.w16(5, kPlace, kStar);
+        const CampaignCombatEnv combat;
+        ColonyAttack attack(*s, attack_rules(r), ColonyAttackEnv{}, combat, 6, 1);
+        return attack.mind_control_possible(0, kColony);
+    };
+    CHECK(possible(*off, 0));
+    CHECK_FALSE(possible(*off, kSpyHunter));
+    CHECK(possible(*off, kMindReader));
+    CHECK(possible(*off, kBetterMindReader));
+    CHECK(possible(*on, 0));
+    CHECK(possible(*on, kSpyHunter));
+    CHECK_FALSE(possible(*on, kMindReader));
+    CHECK_FALSE(possible(*on, kBetterMindReader));
+}
+
+TEST_CASE("event fixes: a monster of the first kind lays every planet waste (#826)", "[sim][fixes]") {
+    constexpr int kClimate = 8;
+    const auto climate_after = [](const TurnRules& r, bool human) {
+        auto s = siege(human);
+        const int monster = kLayout8.code(SpecialOwner::monster_1);
+        s->ships.w8(0, 0x63, monster);
+        s->ships.w8(0, 0x13, 2);
+        s->ships.w16(0, 0x1C, 0x2D);  // its weapon
+        s->ships.w8(0, 0x1E, 2);
+        s->ships.w8(0, 0x1F, 2);
+        s->ships.w8(0, 0x20, 0xF);
+        ColonyAttackEnv hits;
+        hits.tactical_bombardment = [](const std::vector<int>&, int, BombRecord& rec) { rec[3] = 3; };
+        const CampaignCombatEnv combat;
+        BattlePresence presence;
+        presence.player.resize(6);
+        presence.nonplayer.resize(6);
+        presence.needs.resize(6);
+        ColonyAttack attack(*s, attack_rules(r), hits, combat, 6, 0);
+        attack.run({0}, 1, kColony, presence, kStar);
+        INFO("pops left " << s->colonies.i16(kColony, 0xA));
+        CHECK(s->colonies.u8(kColony, 0) == 1);  // the colony lives on
+        return static_cast<int>(s->planets.u8(kPlanet, kClimate));
+    };
+    const auto off = with({});
+    const auto on = with({"fix.events.waste_for_all"});
+    CHECK(climate_after(*off, true) == 0);
+    CHECK(climate_after(*off, false) == 8);
+    CHECK(climate_after(*on, true) == 0);
+    CHECK(climate_after(*on, false) == 0);
+}
+
+TEST_CASE("leader fixes: a fleet under way flies with the pilot it has (#815)", "[sim][fixes]") {
+    constexpr int kSpeed = 0x6C, kFree = 0x6B, kLeft = 0x6D, kOfficer = 0x74, kEmpireSpeed = 0x5A0;
+    // Two ships of empire 0 fly from star 0 to star 1, 600 units away; the pilot sits on the second one.
+    const auto make = [](bool pilot) {
+        auto out = std::make_unique<MovementState>();
+        MovementState& s = *out;
+        s.num_ships = 2;
+        s.num_stars = 2;
+        s.num_players = 1;
+        s.stars.w16(1, 0xF, 600);
+        for (int st = 0; st < 2; ++st) {  // no wormholes; the empire has a colony at both ends
+            s.stars.w8(st, 0x29, 0xFF);
+            s.stars.set_mask(st, 0x38, 1);
+        }
+        for (int i = 0; i < 2; ++i) {
+            s.ships.w8(i, 0x64, 0);
+            s.ships.w16(i, kOfficer, 0xFFFF);
+        }
+        s.players.w8(0, kEmpireSpeed, 2);
+        s.players.w8(0, 0x324, 100);
+        leader(s.leaders, 5, 0, 0, 0);
+        s.leaders.w8(5, kPilot, 2);  // the better skill: +1 at the first level, +2 from the fourth on
+        s.leaders.w16(5, kPlace, 1);
+        if (pilot) {
+            s.ships.w16(1, kOfficer, 5);
+        }
+        return out;
+    };
+    const auto fly = [](MovementState& s, const TurnRules& r) {
+        Movement m(s, r.movement, r.leaders);
+        std::array<std::uint8_t, kTripSize> trip{};
+        const auto planned = m.plan_trip({0, 1}, 1);
+        REQUIRE(planned.has_value());
+        trip = *planned;
+        m.set_destination({0, 1}, 1, trip);
+    };
+    const auto off = with({});
+    const auto on = with({"fix.leaders.navigator_at_once"});
+    for (const TurnRules* r : {off.get(), on.get()}) {
+        const bool fixed = r == on.get();
+        INFO("fixed " << fixed);
+        auto s = make(true);
+        fly(*s, *r);
+        Movement m(*s, r->movement, r->leaders);
+        CHECK(s->ships.u8(0, kSpeed) == 3);
+        m.movement_pass();
+        CHECK(s->ships.u8(0, kSpeed) == 3);  // nothing has changed
+        const int left = s->ships.u8(0, kLeft);
+        s->leaders.w16(5, kExperience, 400);  // the fourth level
+        m.movement_pass();
+        CHECK(s->ships.u8(0, kSpeed) == (fixed ? 4 : 3));
+        CHECK((s->ships.u8(0, kLeft) < left - 1) == fixed);
+        s->ships.w16(1, kOfficer, 0xFFFF);  // he leaves
+        m.movement_pass();
+        for (const int ship : {0, 1}) {
+            CHECK(s->ships.u8(ship, kSpeed) == (fixed ? 2 : 3));
+            CHECK((s->ships.u8(ship, kFree) == 0) == fixed);
+        }
+        // A fleet that got its order before the switch was on (a game taken over) keeps its speed, until the pilot
+        // goes.
+        auto old = make(true);
+        old->leaders.w16(5, kExperience, 400);
+        fly(*old, *off);
+        CHECK(old->ships.u8(0, kSpeed) == 4);
+        CHECK(old->ships.u8(0, kFree) == 1);
+        Movement later(*old, r->movement, r->leaders);
+        later.movement_pass();
+        CHECK(old->ships.u8(0, kSpeed) == 4);
+        old->ships.w16(1, kOfficer, 0xFFFF);
+        later.movement_pass();
+        CHECK(old->ships.u8(0, kSpeed) == (fixed ? 2 : 4));
+        // One joins on the way.
+        auto t = make(false);
+        fly(*t, *r);
+        Movement n(*t, r->movement, r->leaders);
+        t->ships.w16(1, kOfficer, 5);
+        n.movement_pass();
+        CHECK(t->ships.u8(0, kSpeed) == (fixed ? 3 : 2));
+        CHECK(t->ships.u16(0, 0x67) == t->ships.u16(1, 0x67));
+    }
+}
+
+TEST_CASE("leader fixes: who travels to a ship that is taken goes home (#816)", "[sim][tactical][fixes]") {
+    const auto off = with({});
+    const auto on = with({"fix.leaders.captured_on_the_way"});
+    const auto sent_home = [](const TurnRules& r, bool taken, int travel) {
+        const auto file = parse_tactical_state(tactical_cases::kBattles[0].state);
+        REQUIRE(file.has_value());
+        TacticalSetup setup;
+        setup.state = file->state;
+        CombatState& c = setup.state.combat;
+        for (int i = 1; i < c.count; ++i) {
+            c.ships.w8(i, sf::removed, i < 3 ? 0 : 5);
+            c.ships.w8(i, sf::departed, 0);
+            c.ships.w8(i, sf::retreating, 0);
+            c.ships.w16(i, sf::leader, -1);
+            c.ships.w16(i, 0x1E, i < 3 ? i : -1);
+            c.ships.w8(i, sf::drive, 1);
+            c.ships.w16(i, sf::speed, 5);
+        }
+        // Ship 1 belonged to the defender; at the end the attacker has it.
+        c.ships.w8(1, sf::owner, taken ? c.attacker_player : c.defender_player);
+        c.ships.w8(1, sf::original_owner, c.defender_player);
+        c.ship_tab.w8(1, 0x63, c.defender_player);
+        c.ship_tab.w16(1, 0x74, 7);
+        c.leaders.w8(7, kEmployer, c.defender_player);
+        c.leaders.w8(7, kTravel, travel);
+        c.colony_slot = -1;
+        BattleFight fight;
+        fight.star = 0;
+        fight.colony = -1;
+        fight.fa = {2};
+        fight.fd = {1};
+        setup.attackers = fight.fa;
+        setup.defenders = fight.fd;
+        TacticalCampaign campaign;
+        campaign.combat = &r.combat;
+        campaign.tactical = &r.tactical;
+        campaign.design = &r.design;
+        campaign.setup = &r.tactical_setup;
+        campaign.num_players = c.players.count();
+        TacticalCampaignEnv env;
+        std::vector<int> home;
+        env.officer_pool = [&home](int lid) { home.push_back(lid); };
+        EconomyState tables;
+        (void)tactical_end_of_combat(tables, setup, fight, taken ? 1 : -1, campaign, env);
+        return home;
+    };
+    CHECK(sent_home(*off, true, 3).empty());
+    CHECK(sent_home(*on, true, 3) == std::vector<int>{7});
+    CHECK(sent_home(*on, false, 3).empty());  // the ship stays ours
+}
+
+namespace {
+
+// Three empires with a colony each at a star of its own; events are possible, nothing runs.
+std::unique_ptr<EventWorld> galaxy(std::uint32_t seed, int turn) {
+    auto out = std::make_unique<EventWorld>();
+    EventWorld& w = *out;
+    w.num_players = 3;
+    w.num_colonies = 3;
+    w.num_stars = 3;
+    w.stardate = 35000 + turn;
+    w.last_event = 35000;
+    w.delay = 100;
+    w.difficulty = 2;
+    w.rng.set_seed(seed);
+    for (int st = 0; st < 3; ++st) {
+        for (int k = 0; k < 5; ++k) {
+            w.stars.w16(st, 0x4A + 2 * k, k == 0 ? st : 0xFFFF);
+        }
+        w.stars.w8(st, 0x14, st);
+        w.stars.set_mask(st, 0x38, 1 << st);
+        w.planets.w16(st, 0, st);
+        w.planets.w8(st, 2, st);
+        w.planets.w8(st, 8, 5);
+        w.colonies.w8(st, 0, st);
+        w.colonies.w16(st, 2, st);
+        w.colonies.w8(st, 0xA, 10);
+        w.players.w16(st, 0x5E8, 10 + 20 * st);
+        w.players.w32(st, 0x32, 100000);
+        for (int o = 0; o < 3; ++o) {
+            w.players.w8(st, 0x584 + o, 1);
+        }
+    }
+    Events(w, with({})->events).reset_slots();
+    w.last_event = 35000;
+    w.delay = 100;
+    return out;
+}
+constexpr int kState = 1, kTimer = 2, kTarget = 3, kValue = 5, kRest = 7;
+
+}  // namespace
+
+TEST_CASE("event fixes: what is over stays over (#823, #827)", "[sim][fixes]") {
+    // A plague whose last points are done this turn, in 400 turns with other random numbers.
+    const auto ended = [](const TurnRules& r, int kind) {
+        int n = 0;
+        for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+            auto w = galaxy(seed * 7919U, 300);
+            w->events.w8(kind, 0, 0);
+            w->events.w8(kind, kState, ev_running);
+            w->events.w8(kind, kTimer, 10);
+            w->events.w16(kind, kTarget, 0);
+            w->events.w16(kind, kValue, 0);
+            w->events.w16(kind, kRest, 50);
+            Events(*w, r.events).turn_effects();
+            n += w->events.u8(kind, kState) == ev_done_news ? 1 : 0;
+        }
+        return n;
+    };
+    const auto off = with({});
+    const auto on = with({"fix.events.finished_stays_finished"});
+    for (const int kind : {2, 16}) {
+        INFO("kind " << kind);
+        const int before = ended(*off, kind);
+        CHECK(before < 395);
+        CHECK(before > 360);
+        CHECK(ended(*on, kind) == 400);
+    }
+}
+
+TEST_CASE("event fixes: comets, monsters, relations, stars without research (#819, #822, #824)", "[sim][fixes]") {
+    struct Seen {
+        std::map<int, int> kinds{};
+        int free_star = 0;           // exploding stars that ask for no work
+        std::map<int, int> other{};  // the second empire of the diplomatic events
+    };
+    const auto create = [](const TurnRules& r, int turn, bool flux) {
+        Seen out;
+        for (std::uint32_t seed = 1; seed <= 3000; ++seed) {
+            auto w = galaxy(seed * 104729U, turn);
+            if (flux) {
+                w->events.w8(9, kState, ev_running);
+            }
+            Events(*w, r.events).determine_event();
+            for (int k = 0; k < 28; ++k) {
+                if (k != 9 && w->events.u8(k, kState) != ev_free) {
+                    ++out.kinds[k];
+                }
+            }
+            out.free_star += w->events.u8(24, kState) == ev_new && w->events.i16(24, kValue) < 1 ? 1 : 0;
+            if (w->events.u8(4, kState) == ev_new) {
+                ++out.other[w->events.i16(4, kTarget)];
+            }
+        }
+        return out;
+    };
+    const auto off = with({});
+    const auto on = with({"fix.events.flux_test", "fix.events.supernova_no_research", "fix.events.diplomatic_events"});
+    const auto monsters = [](Seen& s) { return s.kinds[19] + s.kinds[20] + s.kinds[21] + s.kinds[22] + s.kinds[23]; };
+    Seen calm = create(*off, 400, false);
+    Seen storm = create(*off, 60, true);
+    CHECK(calm.kinds[2] == 0);
+    CHECK(monsters(storm) > 0);
+    CHECK(calm.free_star > 0);
+    CHECK(calm.other.size() == 1);  // always empire 0
+    CHECK(calm.other.contains(0));
+    Seen calm_now = create(*on, 400, false);
+    Seen storm_now = create(*on, 400, true);
+    Seen early_now = create(*on, 60, false);
+    CHECK(calm_now.kinds[2] > 0);
+    CHECK(monsters(calm_now) > 0);
+    CHECK(storm_now.kinds[2] == 0);
+    CHECK(monsters(storm_now) == 0);
+    CHECK(monsters(early_now) == 0);
+    CHECK(calm_now.kinds[24] > 0);
+    CHECK(calm_now.free_star == 0);
+    CHECK(calm_now.other.size() == 2);  // the third one is the largest empire, which every such event hits here
+    // Both empires are told, the original asks the second one alone.
+    for (const auto& [rules, asked] : {std::pair{off.get(), 1}, std::pair{on.get(), 2}}) {
+        auto w = galaxy(1, 300);
+        w->events.w8(4, 0, 2);
+        w->events.w8(4, kState, ev_new);
+        w->events.w16(4, kTarget, 1);
+        Events(*w, rules->events).turn_effects();
+        CHECK(std::ranges::count(w->effects, EventEffectKind::relation, &EventEffect::kind) == asked);
+    }
+}
+
+TEST_CASE("event fixes: pirates never bring money (#821)", "[sim][fixes]") {
+    // The money left and the loot the news name, for raids on this treasury.
+    const auto raid = [](const TurnRules& r, std::uint32_t money) {
+        std::vector<std::pair<std::int64_t, int>> out;
+        for (std::uint32_t seed = 1; seed <= 6000; ++seed) {
+            auto w = galaxy(seed * 15485863U, 300);
+            for (int p = 0; p < 3; ++p) {
+                w->players.w32(p, 0x32, money);
+            }
+            Events e(*w, r.events);
+            e.determine_event();
+            if (w->events.u8(15, kState) != ev_new) {
+                continue;
+            }
+            const int victim = w->events.u8(15, 0);
+            const auto told = story_args(15, ev_done_news, victim, 0, 0, w->events.i16(15, kValue),
+                                         w->events.i16(15, kRest), w->planets);
+            e.turn_effects();
+            out.emplace_back(static_cast<std::int32_t>(w->players.u32(victim, 0x32)), told.n1.value_or(0));
+        }
+        REQUIRE(out.size() > 5);
+        return out;
+    };
+    const auto off = with({});
+    const auto on = with({"fix.events.pirate_loot"});
+    const auto rich = raid(*off, 100000);
+    CHECK(std::ranges::any_of(rich, [](const auto& r) { return r.first > 100000; }));
+    for (const std::uint32_t money : {20000U, 100000U, 1000000U}) {
+        for (const auto& [left, loot] : raid(*on, money)) {
+            CHECK(left + loot == money);
+            CHECK(loot >= static_cast<int>(money / 100 * 30));
+            CHECK(loot <= static_cast<int>(money / 100 * 51));
+        }
+    }
+    CHECK(raid(*on, 20000) == raid(*off, 20000));
+}
+
+TEST_CASE("event fixes: every deed of a monster is told once (#825)", "[sim][fixes]") {
+    // Turn ends as the game does them: the deeds of the battles (step 25), the event step (28), the deeds of the supply
+    // step (29), then the news. What is told: kind of story and empire.
+    const auto on = with({"fix.events.monster_news"});
+    const auto off = with({});
+    using Told = std::vector<std::pair<int, int>>;
+    using Deeds = std::vector<std::array<int, 3>>;
+    const auto play = [](const TurnRules& r, int type, const Deeds& battles, const Deeds& supply,
+                         bool every_end = true) {
+        auto w = galaxy(5, 300);
+        const int k = 19 + type - kLayout8.code(SpecialOwner::monster_1);
+        w->events.w8(k, kState, ev_running);
+        w->events.w8(k, kTimer, 0xFF);
+        Told out;
+        const auto write = [&](const Deeds& deeds) {
+            for (const auto& d : deeds) {
+                monster_event(w->events, kLayout8, type, d[0], d[1], r.events.fix_monster_news ? d[2] : kNoMonsterFix);
+            }
+        };
+        for (int turn = 0; turn < 4; ++turn) {
+            write(turn == 0 ? battles : Deeds{});
+            Events(*w, r.events).turn_effects();
+            write(turn == 0 ? supply : Deeds{});
+            for (const NewsItem& n : collect_news(w->events, w->planets, w->rng, false, every_end)) {
+                out.emplace_back(n.variant, n.args.subject);
+            }
+        }
+        CHECK(w->events.u8(k, kState) == ev_done);
+        return out;
+    };
+    constexpr int kAttack = 3, kBeaten = 1, kGone = 2;
+    const std::array<int, 3> bombs{1, -1, 1}, beaten{-1, 2, -1}, gone{-1, -1, -1};  // empire 1 owns planet 1
+    for (int type = 10; type <= 14; ++type) {
+        INFO("owner " << type);
+        CHECK(play(*on, type, {bombs, gone}, {}) == Told{{kAttack, 1}, {kGone, 1}});
+        CHECK(play(*on, type, {bombs}, {gone}) ==
+              Told{{kAttack, 1}, {kGone, 1}});  // it leaves between step 28 and the news
+        CHECK(play(*on, type, {bombs}, {gone, gone}) == Told{{kAttack, 1}, {kGone, 1}});
+        CHECK(play(*on, type, {beaten}, {}) == Told{{kBeaten, 2}});
+        CHECK(play(*on, type, {gone}, {}) == Told{{kGone, -1}});
+        CHECK(play(*on, type, {}, {gone}) == Told{{kGone, -1}});
+    }
+    // The end of the last kind has no story in the original; only fix.events.monster_end_told tells it (#998).
+    CHECK(play(*on, 14, {bombs}, {gone}, false) == Told{{kAttack, 1}});
+    CHECK(play(*on, 14, {beaten}, {}, false).empty());
+    CHECK(play(*on, 13, {bombs}, {gone}, false) == Told{{kAttack, 1}, {kGone, 1}});
+    CHECK(play(*off, 11, {bombs, gone}, {}).size() == 1);  // only that it is gone
+    CHECK(play(*off, 10, {beaten}, {}).empty());
+}
+
+TEST_CASE("diplomacy fixes: a big change of a relation stops at the limit (#820)", "[sim][fixes]") {
+    const auto off = with({});
+    const auto on = with({"fix.diplomacy.relation_overflow"});
+    // The opinion of empire 1 about the human after a change, starting at `before`.
+    const auto after = [](const TurnRules& r, int before, int change) {
+        auto s = std::make_unique<DiplomacyState>();
+        s->core.num_players = 2;
+        s->core.players.w8(0, dip::kCtl, 100);
+        s->core.players.w8(1, dip::kPers, 2);
+        s->core.players.w8(0, dip::kContact + 1, 1);
+        s->core.players.w8(1, dip::kContact, 1);
+        s->core.players.w8(1, dip::kAtt, before);
+        s->core.players.w8(0, dip::kAtt + 1, before);
+        Diplomacy d(*s, r.diplomacy, r.research);
+        d.relation_event(change, 0, 1, 11, 0, 0);
+        CHECK(s->core.players.i8(0, dip::kAtt + 1) == s->core.players.i8(1, dip::kAtt));
+        return static_cast<int>(s->core.players.i8(1, dip::kAtt));
+    };
+    CHECK(after(*off, 30, -60) == -90);
+    CHECK(after(*off, 30, -135) == 16);  // -240 in one byte
+    CHECK(after(*on, 30, -60) == -90);
+    CHECK(after(*on, 30, -135) == -100);
+    for (int before = -100; before <= 65; before += 5) {
+        int last = 101;
+        for (int change = -5; change >= -400; change -= 5) {
+            const int now = after(*on, before, change);
+            CHECK(now <= last);  // more harm never makes friends
+            last = now;
+        }
+    }
+}
+
+TEST_CASE("diplomacy fixes: two humans see what a computer empire has no use for (#869)", "[sim][fixes]") {
+    constexpr int kTechs = 0x117, kKnown = 3, kCanLearn = 1;
+    const auto off = with({});
+    const auto on = with({"fix.diplomacy.human_exchange_list"});
+    const auto list = [](const TurnRules& r, int control) {
+        auto s = std::make_unique<DiplomacyState>();
+        s->core.num_players = 2;
+        for (int p = 0; p < 2; ++p) {
+            s->core.players.w8(p, dip::kCtl, control);
+            s->core.players.w8(p, dip::kPers, control);
+        }
+        for (int k = 1; k < 204; ++k) {  // empire 0 knows everything, empire 1 every second thing
+            s->core.players.w8(0, kTechs + k, kKnown);
+            s->core.players.w8(1, kTechs + k, k % 2 == 0 ? kKnown : kCanLearn);
+        }
+        Diplomacy d(*s, r.diplomacy, r.research);
+        return d.tech_offer_list(1, 0, 0, 0x7FFFFFFF, true);
+    };
+    constexpr int kHuman = 100, kComputer = 2;
+    const auto before = list(*off, kHuman);
+    const auto now = list(*on, kHuman);
+    REQUIRE(now.size() > before.size());
+    CHECK(std::equal(before.begin(), before.end(), now.begin()));  // the old part keeps its order
+    CHECK(std::all_of(now.begin() + static_cast<std::ptrdiff_t>(before.size()), now.end(),
+                      [](const auto& e) { return e.second == 0 && e.first % 2 == 1; }));
+    CHECK(list(*on, kComputer) == list(*off, kComputer));
+}
+
+TEST_CASE("computer player fixes: every race pick counts for the characters (#829)", "[sim][fixes]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto classic = NewGameRules::from_rule_file(*file);
+    REQUIRE(classic.has_value());
+    NewGameRules fixed = *classic;
+    const std::vector<std::string> ids{"fix.ai.character_picks"};
+    apply_rule_fixes(fixed, ids);
+    REQUIRE(fixed.fix_character_picks);
+    // How many of 500 characters differ from those without the pick; the number of draws stays.
+    const auto changed = [](const NewGameRules& r, std::size_t pick, int value) {
+        int n = 0;
+        for (std::uint32_t seed = 1; seed <= 500; ++seed) {
+            std::array<std::vector<PlayerSetup>, 2> players{std::vector<PlayerSetup>(2), std::vector<PlayerSetup>(2)};
+            players[1][1].picks[pick] = static_cast<std::uint8_t>(value);
+            std::array<Rng, 2> rng{Rng(seed * 104729U), Rng(seed * 104729U)};
+            for (std::size_t k = 0; k < 2; ++k) {
+                ai_init(rng.at(k), r, 2, players.at(k));
+            }
+            const PlayerSetup& a = players[0][1];  // the first one is taken for the human
+            const PlayerSetup& b = players[1][1];
+            n += a.objective != b.objective || a.class_mix != b.class_mix || a.theme != b.theme ? 1 : 0;
+            CHECK(rng[0].seed() == rng[1].seed());
+        }
+        return n;
+    };
+    struct Pick {
+        std::size_t pick;
+        int value;
+        bool counted;  // by the original
+    };
+    for (const Pick& p : {Pick{2, 2, true}, Pick{2, 4, false}, Pick{6, 25, false}, Pick{6, 50, false},
+                          Pick{7, 20, false}, Pick{7, 50, true}, Pick{8, 10, true}}) {
+        INFO("pick " << p.pick << " = " << p.value);
+        CHECK((changed(*classic, p.pick, p.value) > 0) == p.counted);
+        CHECK(changed(fixed, p.pick, p.value) > 0);
+    }
+}
+
+TEST_CASE("design fixes: the largest class follows the simple rule in simple battles (#834)", "[sim][fixes]") {
+    const std::vector<std::string> names{"Qa0", "Qb1", "Qc2", "Qd3", "Qe4", "Qf5"};
+    constexpr int kSlots = 0x326, kRecord = 99, kCost = 0x5E, kTechs = 0x117;
+    const auto off = with({});
+    const auto on = with({"fix.design.largest_class_simple"});
+    // Slot 5 after the order for the largest class, with a support design in it before.
+    const auto slot = [&](const TurnRules& r, int tactical_off) {
+        auto s = std::make_unique<EconomyState>();
+        s->num_players = 1;
+        for (int k = 1; k < 204; ++k) {
+            s->players.w8(0, kTechs + k, 3);
+        }
+        Ai ai(*s, r.economy, r.ai);
+        AiDesignEnv tables;
+        tables.design = &r.design;
+        tables.crew = &r.crew;
+        tables.hull_names = names;
+        tables.tactical_off = tactical_off;
+        ai.set_design_env(&tables);
+        ai.load_support_design(0, 1);
+        ai.load_largest_design(0);
+        ai.set_design_env(nullptr);
+        std::vector<std::uint8_t> out;
+        for (int k = 0; k < kRecord; ++k) {
+            out.push_back(static_cast<std::uint8_t>(s->players.u8(0, kSlots + 5 * kRecord + k)));
+        }
+        return out;
+    };
+    DesignState plain;
+    plain.players = RecordTable(kPlayerRecord, 1);
+    plain.num_players = 1;
+    plain.stardate = AiDesignEnv{}.stardate;
+    for (int k = 1; k < 204; ++k) {
+        plain.players.w8(0, kTechs + k, 3);
+    }
+    ShipDesign(on->design, plain).auto_strategic_design(0, 5, names);
+    std::vector<std::uint8_t> simple;
+    for (int k = 0; k < kRecord; ++k) {
+        simple.push_back(static_cast<std::uint8_t>(plain.players.u8(0, kSlots + 5 * kRecord + k)));
+    }
+    CHECK(simple.at(0x10) == 5);
+    CHECK((simple.at(kCost) | simple.at(kCost + 1) << 8) > 0);
+    CHECK(slot(*on, 1) == simple);
+    CHECK(slot(*off, 1) != simple);
+    CHECK(slot(*on, 0) == slot(*off, 0));  // tactical battles: no change
+}
