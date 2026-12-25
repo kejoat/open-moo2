@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 131> kRegistry{{
+constexpr std::array<RuleOptionDef, 132> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -599,6 +599,13 @@ constexpr std::array<RuleOptionDef, 131> kRegistry{{
      "einem vollen Planeten NEIN, kommt trotzdem das Wort für die Wiederholung in die Bauliste; es wiederholt dann "
      "nichts oder den falschen Auftrag. Fix: NEIN fügt nichts hinzu.",
      true},
+    {"fix.ui.message_to_colony", F, true, true, "Message of the information screen leads to its colony",
+     "Meldung im Informationsfenster führt zur Kolonie",
+     "1.31: a click on a message about one of your colonies in the turn summary of the information screen closes the "
+     "screen and shows the map. Fix: it opens the colony. The summary that opens by itself after a turn always did.",
+     "1.31: Ein Klick auf eine Meldung über eine deiner Kolonien in der Rundenübersicht des Informationsfensters "
+     "schließt das Fenster und zeigt die Karte. Fix: Er öffnet die Kolonie. Die Übersicht, die nach einer Runde von "
+     "selbst aufgeht, tat das schon immer."},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "
