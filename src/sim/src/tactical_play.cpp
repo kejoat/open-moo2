@@ -1089,8 +1089,11 @@ void TacticalBattle::rotate(int i, int facing, int px, int py) {
             }
         }
         if (c_.is_dead(i) == 0) {
-            const int x = s16(s_.view_x * 20 + px);
-            const int y = s16(s_.view_y * 20 + py);
+            // 1.31 adds the view of now to a place on the screen from before the turn: once a shot has moved the view,
+            // the defensive fire looks for the ship elsewhere. With fix.combat.screen_independent_rules: where it is.
+            const bool own_place = options_.screen_independent_rules;
+            const int x = own_place ? S.u8(i, sf::grid_x) * 20 : s16(s_.view_x * 20 + px);
+            const int y = own_place ? S.u8(i, sf::grid_y) * 20 : s16(s_.view_y * 20 + py);
             overwatch(i, x, y, x, y);
         }
     }
@@ -1988,7 +1991,8 @@ void TacticalBattle::repair_ship(int i, int pct) {
 int TacticalBattle::self_destruct(int i) {
     const RecordTable& S = ships();
     i = s16(i);
-    if (layout_of(s_.combat.players).from_guardian(S.u8(i, sf::owner)) || i == 0 || c_.is_base(i)) {
+    // Without a drive there is nothing to blow up, whether the record is a base or a ship.
+    if (layout_of(s_.combat.players).from_guardian(S.u8(i, sf::owner)) || i == 0 || S.u8(i, sf::drive) == 0) {
         return 0;
     }
     const int own = S.u8(i, sf::owner);
