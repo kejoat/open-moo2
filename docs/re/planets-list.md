@@ -232,7 +232,8 @@ line equal, own and foreign star). With a SEND button chosen the line shows trav
   *Verified* for "colony ship present" (frame 2 / 0) and "no ship" (0 / 0).
 - **The outpost button is dead when the list opens** (*verified* 2026-12-24, #920; a fault of the original): the check at the opening (0x99E07) writes the mark "colony ship found"
   for an outpost ship too, so the button gets no click field and no key `O`, although it is lit. With a colony ship and an outpost ship free a click on it does nothing. The fields
-  are made anew when a question or notice of an order was closed; then the button and its key work. With only outpost ships the choice is right by itself.
+  are made anew when a question or notice of an order was closed; then the button and its key work. With only outpost ships the choice is right by itself. Repair: `fix.ui.planets_both_ships` (#1000; the letters
+  and the line on the map below belong to it). After such a question a button that is lit without a free ship of its kind has no field either (*static*).
 - Clicking an available SEND button chooses it (frame 2; the other button gets frame 1 even when it has no ship) and sets
   the send choice (0 colony, 1 outpost); clicking the chosen one makes it available again and the choice -1. The choice
   decides which ships the trip times and the row colour state 2 refer to (*verified* 2026-12-24); the line on the map see "Route line". While the hyperspace-flux event runs both are dark and

@@ -1070,8 +1070,26 @@ PlanetsListScreen::PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<
 void PlanetsListScreen::keep_choices(std::shared_ptr<PlanetsListChoices> kept) {
     kept_ = std::move(kept);
     if (kept_) {
+        const bool faults = state_.both_kinds_faults;
         state_ = planets_list_initial_state(view_, *kept_);
+        set_both_kinds_faults(faults);
         OPENMOO2_LOG_DEBUG("ui", "planets list: opened with the last sort order {}", static_cast<int>(kept_->sort));
+// At the opening one mark stands for ships of both kinds and it makes the field of the colony button; the field of the
+// outpost button waits until the fields are made again.
+void PlanetsListScreen::set_both_kinds_faults(bool on) {
+    state_.both_kinds_faults = on;
+    state_.colony_field = !on || view_.colony_ship || view_.outpost_ship;
+    state_.outpost_field = !on;
+}
+
+// The fields of the SEND buttons, made again after a question of the list.
+void PlanetsListScreen::make_button_fields() {
+    if (state_.both_kinds_faults) {
+        state_.colony_field = view_.colony_ship;
+        state_.outpost_field = view_.outpost_ship;
+    }
+}
+
     }
 }
 
@@ -1146,6 +1164,10 @@ Transition PlanetsListScreen::handle_input(const InputEvent& event) {
 void PlanetsListScreen::press_send(bool outpost) {
     std::uint8_t& button = outpost ? state_.outpost_button : state_.colony_button;
     std::uint8_t& other = outpost ? state_.colony_button : state_.outpost_button;
+    if (!(outpost ? state_.outpost_field : state_.colony_field)) {
+        OPENMOO2_LOG_DEBUG("ui", "planets list: the {} button has no field", outpost ? "outpost" : "colony");
+        return;
+    }
     if (button == 0) {
         OPENMOO2_LOG_DEBUG("ui", "planets list: {} button is unavailable", outpost ? "outpost" : "colony");
         return;
@@ -1409,6 +1431,7 @@ Transition PlanetsListScreen::tick() {
     }
     if (check_buttons_) {
         planets_list_reset_buttons(state_, view_);
+        make_button_fields();
         register_icon_fields();
         check_buttons_ = false;
     }

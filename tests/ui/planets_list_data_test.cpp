@@ -147,6 +147,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
                 [&] { return std::make_unique<ui::PlanetsListScreen>(*view, *art); });
         }
         ui::PlanetsListScreen screen(*view, *art);
+        screen.set_both_kinds_faults(true);
         openmoo2::test::walk_held(screen);
         for (const ui::InputEvent& e : steps) {
             screen.handle(e);
@@ -193,7 +194,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
             state.route_phase = look % 8;
             state.letter_phase = 2 * (look / 8 % 3) - 1;
             state.star_frame = static_cast<std::size_t>(look / 24);
-            ui::draw_planets_list(surface, **art, *view, state);
+            ui::draw_planets_list(surface, **art, screen.view(), state);
             compare();
         };
         int best = 0;

@@ -128,6 +128,11 @@ struct PlanetsListState {
     std::int8_t ship_button = -1;    // -1 no SEND button chosen, 0 colony ships, 1 outpost ships
     std::uint8_t colony_button = 0;  // the SEND buttons' frames: 0 unavailable, 1 available, 2 chosen
     std::uint8_t outpost_button = 0;
+    bool colony_field = true;  // the SEND buttons take a click and their key (always, but for `both_kinds_faults`)
+    bool outpost_field = true;
+    // The original's faults with ships of both kinds (docs/re/planets-list.md "Buttons", "Ship icons and map markers"),
+    // off with fix.ui.planets_both_ships: a lit button without a field, letters on each other, the route line's start.
+    bool both_kinds_faults = false;
     std::int32_t route_phase = 0;   // the marching colours of the route line: 0..7
     std::int32_t letter_phase = 1;  // the glow of the ships' letters: 1, 3, 1, -1, 1 ...
     std::int32_t letter_step = 1;
@@ -226,6 +231,8 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }
+    [[nodiscard]] const sim::PlanetsListView& view() const noexcept { return view_; }
+    [[nodiscard]] const PlanetsListArt& art() const noexcept { return *art_; }
 
     // A click on a row while a SEND button is chosen orders the nearest ship of that kind to the row's planet
     // (docs/re/planets-list.md "Sending ships"): the handler gets the ship's slot, the star and the planet number.
@@ -240,6 +247,8 @@ public:
     // outpost icon's mouse field lies beside its picture, and the row's nearest ship is meant. Remake (default): every
     // icon takes a click where it is drawn and means the ship it stands for.
     void set_original_icon_fields(bool on) noexcept { original_icon_fields_ = on; }
+    // The original's faults with a colony ship and an outpost ship at the same time (fix.ui.planets_both_ships off).
+    void set_both_kinds_faults(bool on);
     // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
     void keep_choices(std::shared_ptr<PlanetsListChoices> kept);
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
@@ -281,7 +290,7 @@ private:
     BarHold bar_hold_{};
     Send send_{};
     Undo undo_{};
-    bool original_icon_fields_ = false;
+    void make_button_fields();
     std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
     bool check_buttons_ = false;  // a row was clicked: the SEND buttons are set again once the list is on top
