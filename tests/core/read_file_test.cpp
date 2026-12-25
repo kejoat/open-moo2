@@ -4,10 +4,13 @@
 #include "openmoo2/core/read_file.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 
 #if !defined(_WIN32)
@@ -47,4 +50,47 @@ TEST_CASE("read file: the whole of it, or why not (#1061)", "[core][files]") {
     CHECK(read_file_text(dir / "pipe", kSmallFile).error().why == Why::no_file);
     CHECK(first_file_bytes(dir / "pipe", 4).empty());
 #endif
+}
+
+TEST_CASE("read file: one that another program holds is waited for and never counts as missing (#1113)",
+          "[core][files]") {
+    using namespace std::chrono_literals;
+    using Why = ReadError::Why;
+    const fs::path dir = test::unique_root("read-file-held");
+    fs::create_directories(dir);
+    const fs::path file = dir / "mine.txt";
+    std::ofstream(file, std::ios::binary) << "mine";
+    const auto since = [](std::chrono::steady_clock::time_point start) {
+        return std::chrono::steady_clock::now() - start;
+    };
+    {
+        const test::HeldFile held(file);
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        CHECK(read_file_text(file, 100).error().why == Why::unreadable);
+        CHECK(first_file_bytes(file, 4).empty());
+        const auto start = std::chrono::steady_clock::now();
+        CHECK(read_file_bytes(file, 100, 200ms).error().why == Why::unreadable);
+        CHECK(since(start) >= 200ms);
+    }
+    // The other program lets go while we wait.
+    {
+        test::HeldFile held(file);
+        std::thread other([&held] {
+            std::this_thread::sleep_for(200ms);
+            held.release();
+        });
+        const auto read = read_file_text(file, 100, 60s);
+        other.join();
+        REQUIRE(read.has_value());
+        CHECK(*read == "mine");
+    }
+    // Nobody waits for one that is missing, too large or a folder.
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(read_file_text(dir / "none.txt", 100, 60s).error().why == Why::missing);
+    CHECK(read_file_text(file, 1, 60s).error().why == Why::too_large);
+    CHECK(read_file_text(dir, 100, 60s).error().why == Why::no_file);
+    CHECK(read_file_text(file, 100, 60s).has_value());
+    CHECK(since(start) < 30s);
 }
