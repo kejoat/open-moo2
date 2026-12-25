@@ -88,7 +88,7 @@ stood. "Right" = the same word as those 48 battles give; "opposite" = good inste
 | minefield (second set) | 183 | 109 / 8 % / 51 % | 90 % / 0 % |
 
 A spot check after the battle repairs of batch 140 (978 battles): 96 % right at 78 colonies with defences, 92 % at 93
-minefields, no opposite word at either.
+minefields, no opposite word at either. Not measured again since a minefield that destroys all attackers counts as a victory (#833).
 
 The old forecast had no word for a colony without a ship. What is still wrong comes from what the player cannot know:
 officers, damage and special devices of the other ships, planet shields, troops. The longest of 40 estimates from real

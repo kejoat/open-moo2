@@ -54,9 +54,9 @@ struct TurnSmallRules {
     bool fix_claimed_system_keeps_planets = false;
     // fix.colony.repeat_cancel_after_purchase: a build queue order may not drop the repeat marker of slot 1 while
     // slot 0 was bought this turn (the order is refused as bought_item_locked).
+    bool fix_repeat_cancel_after_purchase = false;
     // fix.ui.relocate_unexplored: all relocations at once go only where a single one may go.
     bool fix_relocate_all = false;
-    bool fix_repeat_cancel_after_purchase = false;
     // fix.turn.economy_step_first: the turn runs the player economy step (31) right before the colony step (22), as
     // 1.40b23 does; the ten steps in between keep their order. A completed building, freighter fleet or spy then pays
     // no money back (EconomyState::completion_pays_back); here the remake differs from 1.40b23 on purpose (#495).
