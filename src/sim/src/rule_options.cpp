@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 159> kRegistry{{
+constexpr std::array<RuleOptionDef, 160> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -375,6 +375,12 @@ constexpr std::array<RuleOptionDef, 159> kRegistry{{
      "players.",
      "1.31: Geht das Geld aus, werden Schiffe verschrottet, bis es reicht, aber der Unterhalt des letzten zählt noch "
      "mit; ab und zu geht daher ein Schiff mehr als nötig. Fix: nur so viele wie nötig. Auch bei den Computergegnern."},
+    {"fix.events.arrival_without_zoom", F, false, true, "The map view decides no arrivals",
+     "Der Kartenausschnitt entscheidet keine Ankunft",
+     "1.31: where wandering monsters and invaders appear, when they arrive and all luck after that depend on how far "
+     "you have zoomed the map. Fix: always as on the map of the whole galaxy.",
+     "1.31: Wo wandernde Monster und Eindringlinge auftauchen, wann sie ankommen und alles Glück danach hängen davon "
+     "ab, wie weit du in die Karte hineingezoomt hast. Fix: immer wie auf der Karte der ganzen Galaxie."},
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
