@@ -720,7 +720,7 @@ public:
             }
             window_for(human_of(worker_->battle()));
             if (human_of(worker_->battle()) < 0) {
-                at_computer_ = -1;  // two humans fight it, both sit there: who decides next is called first (#1128)
+                at_computer_ = -1;  // two humans fight it, both sit there: who decides next is called first (#1169)
             }
             if (auto screen = battle_screen()) {
                 return ui::Transition::push(std::move(screen));
