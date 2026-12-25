@@ -2424,6 +2424,13 @@ private:
             if (it != home_planets_.end()) {
                 *it = fresh;
             }
+            // The home colonies are listed already (own rule tables: the shipped ones never get here).
+            for (auto& colony : colonies_) {
+                if (colony.second == b) {
+                    colony.second = fresh;
+                    break;  // a number given anew is never above the old one: do not look at it again
+                }
+            }
             for (int k = 0; k < kPlanetRec; ++k) {
                 planets_.at(uz(fresh * kPlanetRec + k)) = copy.at(uz(rec + k));
             }

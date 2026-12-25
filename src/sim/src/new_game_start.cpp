@@ -289,7 +289,9 @@ void customise_race(Rng& rng, const NewGameRules& rules, std::uint8_t race, std:
     if (difficulty < rules.custom_first_difficulty || race >= kRaceRows) {
         return;
     }
-    const auto level = static_cast<std::size_t>(difficulty - rules.custom_first_difficulty);
+    // The tables have two levels; a rule table that begins earlier uses the second one for all above it.
+    const auto level =
+        std::min(static_cast<std::size_t>(difficulty - rules.custom_first_difficulty), kCustomLevels - 1);
     const auto v = static_cast<std::size_t>(rng.rnd(static_cast<std::uint32_t>(rules.custom_variants)) - 1U);
     const std::size_t base = v * 17 + level * 85;
     const auto& custom = rules.race_custom[race];
