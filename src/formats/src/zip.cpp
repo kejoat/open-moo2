@@ -42,6 +42,8 @@ std::uint32_t le32(std::span<const std::uint8_t> b, std::size_t at) {
 
 // Packed data may have so many bytes more than twice the file's size.
 constexpr std::uint64_t kPackedMore = 64 * 1024;
+// Stands for a size that did not fit into 32 bits (zip64); such an entry is refused when it is read.
+constexpr std::uint64_t kZip64Size = 0xFFFFFFFFU;
 
 }  // namespace
 
@@ -120,6 +122,7 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         return Unexpected<DiscError>{*err};
     }
     ZipArchive zip(source);
+    std::uint64_t packed = 0;  // bytes of all entries together
     std::size_t p = 0;
     for (std::uint32_t i = 0; i < total; ++i) {
         if (cd.size() - p < 46 || le32(cd, p) != 0x02014B50U) {
@@ -132,6 +135,7 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         e.crc32 = le32(cd, p + 16);
         e.compressed_size = le32(cd, p + 20);
         e.size = le32(cd, p + 24);
+        packed += e.compressed_size == kZip64Size ? 0 : e.compressed_size;
         const std::size_t nlen = le16(cd, p + 28);
         const std::size_t xlen = le16(cd, p + 30);
         const std::size_t clen = le16(cd, p + 32);
@@ -147,6 +151,11 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         }
         zip.entries_.push_back(std::move(e));
         p += 46 + nlen + xlen + clen;
+    }
+    if (packed > source->size()) {
+        return fail(DiscErrorCode::bad_filesystem,
+                    std::format("{}: the packed data of its {} entries would be {} bytes, the archive has {}", name,
+                                total, packed, source->size()));
     }
     OPENMOO2_LOG_DEBUG("formats", "zip {}: {} entries, {} bytes", log::untrusted(name), zip.entries_.size(),
                        source->size());
@@ -178,7 +187,12 @@ DiscResult<std::vector<std::uint8_t>> ZipArchive::read(const ZipEntry& entry) co
                     std::format("{}: the data ({} bytes at offset {}) lies outside the archive of {} bytes", where,
                                 entry.compressed_size, data_at, source_->size()));
     }
-    // The packed data of a file are never much larger than the file; what is, is not even read.
+    // Packed data are as long as their file when it is only stored, and else never much larger; what is not so, is not
+    // even read.
+    if (entry.method == 0 && entry.compressed_size != entry.size) {
+        return fail(DiscErrorCode::bad_filesystem, std::format("{}: stored size {} differs from the size {}", where,
+                                                               entry.compressed_size, entry.size));
+    }
     if (entry.method == 8 && entry.compressed_size > (2 * entry.size) + kPackedMore) {
         return fail(DiscErrorCode::bad_filesystem, std::format("{}: {} packed bytes for a file of {} bytes", where,
                                                                entry.compressed_size, entry.size));
@@ -189,10 +203,6 @@ DiscResult<std::vector<std::uint8_t>> ZipArchive::read(const ZipEntry& entry) co
     }
     std::vector<std::uint8_t> out;
     if (entry.method == 0) {
-        if (raw.size() != entry.size) {
-            return fail(DiscErrorCode::bad_filesystem,
-                        std::format("{}: stored size {} differs from the size {}", where, raw.size(), entry.size));
-        }
         out = std::move(raw);
     } else {
         auto inflated = inflate_raw(raw, entry.size, where);

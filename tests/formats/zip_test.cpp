@@ -6,7 +6,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,6 +45,68 @@ const std::vector<std::uint8_t> kFixed{0x4b, 0x4c, 0x4a, 0x4e, 0x44, 0x45, 0x0a,
 // A byte source over bytes in memory.
 std::shared_ptr<const ByteSource> memory(const std::vector<std::uint8_t>& bytes) {
     return std::make_shared<MemorySource>("test.zip", bytes);
+}
+
+// The same, and it counts the bytes that are read from it.
+class CountingSource final : public ByteSource {
+public:
+    explicit CountingSource(const std::vector<std::uint8_t>& bytes) : bytes_("test.zip", bytes) {}
+    [[nodiscard]] std::uint64_t size() const noexcept override { return bytes_.size(); }
+    [[nodiscard]] const std::string& name() const noexcept override { return bytes_.name(); }
+    [[nodiscard]] DiscStatus read(std::uint64_t offset, std::span<std::uint8_t> out) const override {
+        count += out.size();
+        return bytes_.read(offset, out);
+    }
+    mutable std::uint64_t count = 0;
+
+private:
+    MemorySource bytes_;
+};
+
+// Changes a 32-bit number in place.
+void set32(std::vector<std::uint8_t>& bytes, std::size_t at, std::size_t value) {
+    for (std::size_t k = 0; k < 4; ++k) {
+        bytes[at + k] = static_cast<std::uint8_t>(value >> (8 * k));
+    }
+}
+std::size_t get32(const std::vector<std::uint8_t>& bytes, std::size_t at) {
+    std::size_t out = 0;
+    for (std::size_t k = 0; k < 4; ++k) {
+        out |= std::size_t{bytes[at + k]} << (8 * k);
+    }
+    return out;
+}
+
+// The archive of one entry (its name begins with a letter and a digit) with `count` entries that share its data.
+std::vector<std::uint8_t> shared_by(int count, const std::vector<std::uint8_t>& one) {
+    const std::size_t end = one.size() - 22;
+    const std::size_t directory = get32(one, end + 16);
+    std::vector<std::uint8_t> out(one.begin(), one.begin() + static_cast<std::ptrdiff_t>(directory));
+    for (int i = 0; i < count; ++i) {
+        std::vector<std::uint8_t> entry(one.begin() + static_cast<std::ptrdiff_t>(directory),
+                                        one.begin() + static_cast<std::ptrdiff_t>(end));
+        entry[46] = static_cast<std::uint8_t>('A' + (i / 10));
+        entry[47] = static_cast<std::uint8_t>('0' + (i % 10));
+        out.insert(out.end(), entry.begin(), entry.end());
+    }
+    const std::size_t length = out.size() - directory;
+    out.insert(out.end(), one.begin() + static_cast<std::ptrdiff_t>(end), one.end());
+    out[out.size() - 14] = out[out.size() - 12] = static_cast<std::uint8_t>(count);
+    set32(out, out.size() - 10, length);
+    return out;
+}
+
+// The same archive behind a program that unpacks it by itself, its places corrected.
+std::vector<std::uint8_t> behind_program(std::size_t program, std::vector<std::uint8_t> zip) {
+    const std::size_t end = zip.size() - 22;
+    const std::size_t directory = get32(zip, end + 16);
+    for (std::size_t p = directory; p < end;) {
+        set32(zip, p + 42, get32(zip, p + 42) + program);
+        p += 46 + zip[p + 28] + (std::size_t{zip[p + 29]} << 8);
+    }
+    set32(zip, end + 16, directory + program);
+    zip.insert(zip.begin(), program, 0x4D);
+    return zip;
 }
 
 }  // namespace
@@ -181,4 +245,52 @@ TEST_CASE("zip: packed data that are far larger than their file are refused befo
     const auto r = zip->read(zip->entries()[0]);
     REQUIRE_FALSE(r.has_value());
     CHECK(r.error().message.find("packed bytes") != std::string::npos);
+}
+
+TEST_CASE("zip: a stored entry with an untrue size is refused before its data are read", "[formats][zip]") {
+    std::vector<std::uint8_t> bytes = build_zip({{"A.LBX", std::vector<std::uint8_t>(5000, 7), {}}});
+    const auto honest = std::make_shared<CountingSource>(bytes);
+    auto zip = ZipArchive::open(honest);
+    REQUIRE(zip.has_value());
+    const std::uint64_t before = honest->count;
+    CHECK(zip->read(zip->entries()[0])->size() == 5000);
+    CHECK(honest->count - before == 5030);  // the header of the entry and its data
+    set32(bytes, get32(bytes, bytes.size() - 6) + 24, 3);
+    const auto untrue = std::make_shared<CountingSource>(bytes);
+    zip = ZipArchive::open(untrue);
+    REQUIRE(zip.has_value());
+    const std::uint64_t opened = untrue->count;
+    const auto r = zip->read(zip->entries()[0]);
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().message.find("differs from the size 3") != std::string::npos);
+    CHECK(untrue->count - opened <= 30);
+}
+
+TEST_CASE("zip: all packed sizes together never exceed the archive", "[formats][zip]") {
+    // Many files that share one honest piece of data.
+    const std::vector<std::uint8_t> one = build_zip({{"A0.LBX", long_text(), kDynamic}});
+    const auto source = std::make_shared<CountingSource>(shared_by(40, one));
+    const auto shared = ZipArchive::open(source);
+    REQUIRE_FALSE(shared.has_value());
+    CHECK(shared.error().message.find("40 entries") != std::string::npos);
+    CHECK(source->count < 2 * source->size());  // the end and the directory, no data of an entry
+    // Each with its own data they open, and so does the archive with a program in front.
+    std::vector<ZipItem> items;
+    for (int i = 0; i < 40; ++i) {
+        items.push_back({"A" + std::to_string(i) + ".LBX", long_text(), kDynamic});
+    }
+    const std::vector<std::uint8_t> own = build_zip(items);
+    for (const auto& bytes : {own, behind_program(20'000, own)}) {
+        auto zip = ZipArchive::open(memory(bytes));
+        REQUIRE(zip.has_value());
+        REQUIRE(zip->entries().size() == 40);
+        CHECK(*zip->read(zip->entries()[39]) == long_text());
+    }
+    // One file whose size stands elsewhere (zip64) does not count: the others are still read.
+    std::vector<std::uint8_t> large = own;
+    set32(large, get32(large, large.size() - 6) + 20, 0xFFFFFFFFU);
+    auto zip = ZipArchive::open(memory(large));
+    REQUIRE(zip.has_value());
+    CHECK_FALSE(zip->read(zip->entries()[0]).has_value());
+    CHECK(*zip->read(zip->entries()[1]) == long_text());
 }
