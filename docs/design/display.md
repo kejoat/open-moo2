@@ -81,6 +81,13 @@ So "Automatic", the monitor's own resolution, is the default and the sharpest. A
 size (`render::present_at`) and enlarged with its shape kept; it changes the shape and how much of the map fits. The list has
 the monitor's own sizes, each once whatever its refresh rates, from 640x480 up to below its own.
 
+## When the graphics driver is reset
+
+A new driver, a driver that crashed or a switched graphics chip takes every texture away, sometimes the whole device. The window then makes the
+textures anew, and when the next picture fails again the renderer, at most four times within about two seconds (`platform/frame_tries.hpp`). The
+game itself is not touched, and a film goes on where it is. Only when all of that fails does the drawing end the program.
+Tested with uploads that fail on purpose (`Window::fail_uploads_unseen`); not seen yet with a real reset of a graphics card.
+
 ## In the code
 
 | Part | Where |
@@ -88,6 +95,7 @@ the monitor's own sizes, each once whatever its refresh rates, from 640x480 up t
 | which monitor, place, size, lists, keys: pure functions | `platform/display_plan.*` |
 | what a key, the settings, a drag or a lost monitor does | `platform/display_control.*`, through the interface `DisplayDevice` |
 | SDL behind that interface | `SdlDisplay` in `platform/src/window.cpp` |
+| a picture that fails: what is made anew, tries and pauses | `platform/frame_tries.*`, used by `Window::show` |
 | `window.ini`, who decides at a start, a choice in the settings that changes `openmoo2.ini` | `app/display_store.*` |
 | the settings: rows, texts, notes and logic in one block | `app::DisplayRows` (`app/display_rows.*`), for any page; the page Graphics shows it, `SettingsScreen::set_refresh` keeps it current |
 
