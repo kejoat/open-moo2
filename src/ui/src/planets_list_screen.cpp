@@ -429,6 +429,9 @@ ScanLine scan_line(const PlanetsListArt& art, const sim::PlanetsListView& view, 
         line.font = 1;
         return line;
     }
+    if (!send && state.scan_by_ship) {
+        return line;  // the choice was taken back since the row was scanned: empty until the next row (seen 2026-12-24)
+    }
     if (send && state.scan_by_ship) {
         const std::int32_t eta = eta_of_nearest();
         line.colour = 2;
@@ -535,26 +538,76 @@ std::int32_t rough_distance(render::Point a, render::Point b) {
     return std::max(across, down) + std::min(across, down) / 2;
 }
 
+// Whether the route line is that of an outpost ship. It is drawn without a chosen SEND button, too (0x9BC46, seen
+// 2026-12-24): then a colony ship's, or an outpost ship's when no colony ship is free. The original asks for a button
+// that is lit where it means the chosen one: with both kinds free the line is the other kind's.
+bool route_of_outpost_ship(const sim::PlanetsListView& view, const PlanetsListState& state) {
+    if (state.both_kinds_faults) {
+        const bool colony =
+            state.colony_button == 1 || (state.outpost_button != 1 && (view.colony_ship || !view.outpost_ship));
+        return !colony;
+    }
+    const bool send = state.ship_button == 0 || state.ship_button == 1;
+    return send ? state.ship_button == 1 : !view.colony_ship && view.outpost_ship;
+}
+
+// The ship the original's route line starts at: a row has one field for both kinds, so it is the ship whose trip to the
+// star was entered last (as the best of its kind so far) when the list looked at its ships; `otherwise` without one.
+const sim::PlanetsListShip& last_looked_at(const sim::PlanetsListView& view, const PlanetsListState& state,
+                                           std::size_t star, const sim::PlanetsListShip& otherwise) {
+    const sim::PlanetsListShip* last = nullptr;
+    for (const bool every_kind : {state.looked_at < 0, true}) {
+        std::array<std::int32_t, 2> best{-1, -1};
+        for (const sim::PlanetsListShip& ship : view.ships) {
+            const bool outpost = ship.kind == 4;
+            if (ship.passed_over || star >= ship.eta.size() || ship.eta[star] == 255 ||
+                (!every_kind && outpost != (state.looked_at == 1))) {
+                continue;
+            }
+            const std::int32_t cost = ship.eta[star] + ship.weight;
+            std::int32_t& least = best[outpost ? 1 : 0];
+            if (least < 0 || cost < least) {
+                least = cost;
+                last = &ship;
+            }
+        }
+        if (last != nullptr) {
+            return *last;
+        }
+    }
+    return otherwise;
+}
+
 // The route line of the nearest ship to the scanned star: below the frame, the letters and the stars.
 void draw_route(Surface& surface, const sim::PlanetsListView& view, const PlanetsListState& state,
                 const render::Rect& box) {
     constexpr render::LinePattern kPattern{0xE2, 0xE3, 0xE4, 0xE5, 0xE4, 0xE3, 0xE3, 0xE2};
-    const bool send = state.ship_button == 0 || state.ship_button == 1;
-    if (!send || state.scanned_star < 0 || static_cast<std::size_t>(state.scanned_star) >= view.stars.size()) {
+    if (state.scanned_star < 0 || static_cast<std::size_t>(state.scanned_star) >= view.stars.size()) {
         return;
     }
     const auto star = static_cast<std::size_t>(state.scanned_star);
-    const std::int32_t ship_at = sim::nearest_ship(view, send_kind(state.ship_button), star);
+    const bool outpost = route_of_outpost_ship(view, state);
+    const std::int32_t ship_at = sim::nearest_ship(view, outpost ? 4 : 1, star);
     if (ship_at < 0 || !star_listed(state, view, star)) {
         return;
     }
     const sim::PlanetsListShip& ship = view.ships[static_cast<std::size_t>(ship_at)];
-    const render::Point from = map_point_at(view, ship.x, ship.y, box);
+    const sim::PlanetsListShip& start = state.both_kinds_faults ? last_looked_at(view, state, star, ship) : ship;
+    const render::Point from = map_point_at(view, start.x, start.y, box);
     const render::Point to = map_star_at(view, star, box);
     // Not for a ship with a colony to found; only for more than 10 pixels. The line starts under the ship's letter.
     if (ship.free && rough_distance({from.x - 1, from.y - 3}, {to.x + 2, to.y + 1}) > 10) {
-        render::movement_line(surface.pixels(), {from.x + (state.ship_button == 1 ? 7 : 6), from.y - 1}, to, kPattern,
+        render::movement_line(surface.pixels(), {from.x + (outpost ? 7 : 6), from.y - 1}, to, kPattern,
                               state.route_phase, &*surface.clip());
+    }
+}
+
+// The box of colour 1 behind the letters at `pen`.
+void fill_letter_box(Surface& surface, render::Point pen, std::int32_t width, std::int32_t height) {
+    for (std::int32_t y = pen.y; y <= pen.y + height; ++y) {
+        for (std::int32_t x = pen.x; x <= pen.x + width; ++x) {
+            surface.pixels().put({x, y}, 1);
+        }
     }
 }
 
@@ -572,6 +625,24 @@ void draw_ship_letters(Surface& surface, const PlanetsListArt& art, const sim::P
             kSteady[static_cast<std::size_t>(std::clamp(state.letter_phase + i, 1, 7))];
     }
     const std::int32_t height = face_height(*art.fonts, kShipLetterFont);
+    if (state.both_kinds_faults) {
+        // The original meant "oc" where both kinds wait, but its list has one entry for each ship: the letters stand on
+        // each other, in a box only the last one shows.
+        for (const sim::PlanetsListShip& ship : view.ships) {
+            if (!ship.free) {
+                continue;
+            }
+            const render::Point at = map_point_at(view, ship.x, ship.y, box);
+            const render::Point pen{at.x + 5, at.y - 4};
+            const std::string_view letter = ship.kind == 1 ? "c" : "o";
+            const render::TextStyle style = make_style(kShipLetterFont, state.scan_by_ship ? glowing : kSteady);
+            if (state.scan_by_ship) {
+                fill_letter_box(surface, pen, render::text_width(*art.fonts, style, letter), height);
+            }
+            render::draw_text(surface.pixels(), *art.fonts, style, pen, letter, &*surface.clip());
+        }
+        return;
+    }
     for (std::size_t i = 0; i < view.ships.size(); ++i) {
         const sim::PlanetsListShip& ship = view.ships[i];
         const auto same_place = [&](const sim::PlanetsListShip& other) {
@@ -600,11 +671,7 @@ void draw_ship_letters(Surface& surface, const PlanetsListArt& art, const sim::P
             continue;
         }
         const std::int32_t width = render::text_width(*art.fonts, steady, both);
-        for (std::int32_t y = pen.y; y <= pen.y + height; ++y) {
-            for (std::int32_t x = pen.x; x <= pen.x + width; ++x) {
-                surface.pixels().put({x, y}, 1);
-            }
-        }
+        fill_letter_box(surface, pen, width, height);
         const render::TextStyle glow = make_style(kShipLetterFont, glowing);
         if (both.size() == 1) {
             render::draw_text(surface.pixels(), *art.fonts, glow, pen, both, &*surface.clip());
@@ -1074,6 +1141,9 @@ void PlanetsListScreen::keep_choices(std::shared_ptr<PlanetsListChoices> kept) {
         state_ = planets_list_initial_state(view_, *kept_);
         set_both_kinds_faults(faults);
         OPENMOO2_LOG_DEBUG("ui", "planets list: opened with the last sort order {}", static_cast<int>(kept_->sort));
+    }
+}
+
 // At the opening one mark stands for ships of both kinds and it makes the field of the colony button; the field of the
 // outpost button waits until the fields are made again.
 void PlanetsListScreen::set_both_kinds_faults(bool on) {
@@ -1131,6 +1201,7 @@ Transition PlanetsListScreen::handle(const InputEvent& event) {
         for (sim::PlanetsListShip& ship : view_.ships) {
             ship.passed_over = !ship.free;
         }
+        state_.looked_at = -1;
         state_.refiltered = false;
     }
     return next;
@@ -1431,6 +1502,8 @@ Transition PlanetsListScreen::tick() {
     }
     if (check_buttons_) {
         planets_list_reset_buttons(state_, view_);
+        // After a question the original looks at all ships of the chosen kind again, also at those with an order.
+        state_.looked_at = state_.ship_button == 0 ? 0 : 1;
         make_button_fields();
         register_icon_fields();
         check_buttons_ = false;

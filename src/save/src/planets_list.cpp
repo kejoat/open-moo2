@@ -14,6 +14,7 @@
 #include "openmoo2/save/trip_planner.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
@@ -143,6 +144,38 @@ const Ship* monster_at(const Context& c, std::size_t s) {
         }
     }
     return nullptr;
+}
+
+// The viewer's ships that can still move, in the order of the original's ship stacks (0x5D41E, 0x5DDE0): a stack is the
+// ships at one place with the same star word, the stacks stand in the order of their first ship in the table; inside a
+// stack the warships, the colony ships, the transports, the outpost ships.
+std::vector<std::size_t> ships_by_stack(const SaveFile& save, sim::PlayerId viewer) {
+    std::vector<std::vector<sim::FleetsShip>> stacks;
+    for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
+        const Ship& ship = save.ships[slot];
+        if (!ship.used() || ship.owner != viewer || ship.mode >= 3) {
+            continue;
+        }
+        const auto here = std::ranges::find_if(stacks, [&](const std::vector<sim::FleetsShip>& stack) {
+            const Ship& first = save.ships[stack.front().slot];
+            return first.star_or_trip == ship.star_or_trip && first.x == ship.x && first.y == ship.y;
+        });
+        auto& stack = here != stacks.end() ? *here : stacks.emplace_back();
+        sim::FleetsShip entry;
+        entry.slot = static_cast<std::uint16_t>(slot);
+        entry.picture = ship.raw[kShipPictureOffset];
+        entry.hull = ship.raw[kShipHullOffset];
+        entry.kind = ship.raw[kShipKindOffset];
+        stack.push_back(std::move(entry));
+    }
+    std::vector<std::size_t> slots;
+    for (auto& stack : stacks) {
+        sim::sort_fleet_ships(stack);
+        for (const sim::FleetsShip& ship : stack) {
+            slots.push_back(ship.slot);
+        }
+    }
+    return slots;
 }
 
 // The ship is in orbit, or ordered to a star without an order to settle a planet there.
@@ -329,11 +362,10 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     }
 
     // The viewer's colony and outpost ships with their travel time to every star.
-    for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
+    for (const std::size_t slot : ships_by_stack(save, viewer)) {
         const Ship& ship = save.ships[slot];
         const std::uint8_t kind = ship.raw[kShipKindOffset];
-        if (!ship.used() || ship.owner != viewer || (kind != kColonyShipKind && kind != kOutpostShipKind) ||
-            ship.mode >= 3) {
+        if (kind != kColonyShipKind && kind != kOutpostShipKind) {
             continue;
         }
         // The summary of the original holds every such ship; the free ones light the SEND buttons.

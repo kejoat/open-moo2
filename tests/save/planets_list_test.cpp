@@ -241,6 +241,31 @@ TEST_CASE("planets list: the star map marks home stars, brown stars and black ho
     CHECK(v.map_scale == 15);
 }
 
+TEST_CASE("planets list: the ships stand in the order of the original's ship stacks (#1001)", "[save][planets]") {
+    save::Bytes b = crafted_save();
+    const auto ship = [&](std::size_t slot, std::uint8_t kind, std::uint16_t star, std::uint16_t x) {
+        const std::size_t at = save::kShipOffset + slot * save::kShipSize;
+        std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(at), save::kShipSize, std::uint8_t{0});
+        b[at] = 'S';
+        b[at + 0x11] = kind;
+        put16(b, at + 0x65, star);
+        put16(b, at + 0x67, x);
+    };
+    ship(0, 0, 0, 10);  // a warship at star 0 makes that place the first one
+    ship(1, 4, 1, 50);  // an outpost ship at star 1
+    ship(2, 4, 0, 10);  // at star 0 an outpost ship before a colony ship in the table
+    ship(3, 1, 0, 10);
+    ship(4, 1, 1, 50);
+    const auto slots = [&] {
+        std::vector<int> out;
+        for (const sim::PlanetsListShip& s : view_of(b).ships) {
+            out.push_back(s.slot);
+        }
+        return out;
+    };
+    CHECK(slots() == std::vector<int>{3, 2, 4, 1});
+}
+
 TEST_CASE("planets list: the hyperspace flux stops every trip but those of a race that flies through it (#1003)",
           "[save][planets]") {
     save::Bytes b = crafted_save();
