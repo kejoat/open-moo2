@@ -59,12 +59,12 @@ const std::array<StepInfo, kTurnStepCount> kSteps = {{
     {12, "ai_empire_needs", K::ported,
      "needs pass (#140) on the ship strengths of step 5 (hook ai_ship_strengths overrides)"},
     {13, "ai_colony_planner_pass", K::partial,
-     "colony planners (#140) and the empire building planner with its ship design draws; the AI's late-game refit "
-     "(ship upgrade cheat, after stardate 3503.5) is not"},
+     "colony planners (#140), the empire building planner with its ship design draws and the late refit of a waiting "
+     "ship (after stardate 3503.5; no recorded turn is late enough to compare it)"},
     {14, "ai_fleet_pass", K::ported,
      "AI fleet planner (missions, colony ships, defence, transports) and monsters (#192)"},
     {15, "ai_colonise_pass", K::ported, "colony bases and colony ships settle free planets (#141)"},
-    {16, "ai_research_pass", K::partial, "target choice ported; the 100 rating draws are a hook (ai_ratings)"},
+    {16, "ai_research_pass", K::partial, "target choice and the rating draws before it (hook ai_ratings overrides)"},
     {17, "ships_remove_dead", K::ported, "frees the ships in mode 7 and 8, last first (#141)"},
     {18, "reports_clear", K::partial,
      "the empire flags are cleared; the report queue and the colonize-check flags are not"},
