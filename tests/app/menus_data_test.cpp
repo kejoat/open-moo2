@@ -228,7 +228,7 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
     p.stack.push(std::move(*list));
     const std::string page = p.top();
     ui::InputEvent click;
-    click.pos = {320, 61};
+    click.pos = {320, 89};  // in the main menu the list stands in the middle
     const auto first_row = [&] {
         click.type = ui::InputEvent::Type::mouse_down;
         p.stack.handle(click);
