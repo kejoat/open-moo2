@@ -92,11 +92,10 @@ ui::Transition question(Session& session, std::string text, const std::function<
     return box ? ui::Transition::push(std::move(box)) : yes();  // without the box the player gets what was asked for
 }
 
-// "The game could not be saved: ... Leave anyway?"
-std::string leave_words(const Session& session, const std::string& err) {
-    return std::format("{} {} {}",
-                       own_text(session, "The game could not be saved:", "Das Spiel konnte nicht gespeichert werden:"),
-                       render::utf8_to_font_text(err), own_text(session, "Leave anyway?", "Trotzdem beenden?"));
+// "The game could not be saved. ... Leave anyway?" (#1084)
+std::string leave_words(const Session& session) {
+    return std::format("{} {}", render::utf8_to_font_text(auto_not_saved_text(session)),
+                       own_text(session, "Leave anyway?", "Trotzdem beenden?"));
 }
 
 // A whole game that needs a mod or rule set this program does not have (#936). Classic keeps the original's mark.
@@ -222,10 +221,7 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
 // The notice after a save that failed.
 ui::Transition not_saved(Session& session, int number, const std::string& err) {
     OPENMOO2_LOG_WARN("app", "save slot {}: {}", number, err);
-    return notice(
-        session,
-        std::format("{} {}", own_text(session, "The game was not saved:", "Das Spiel wurde nicht gespeichert:"),
-                    render::utf8_to_font_text(err)));
+    return notice(session, render::utf8_to_font_text(slot_not_saved_text(session, number)));
 }
 
 // From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
@@ -305,7 +301,7 @@ ui::Transition leave_program(const Options& options, Session& session) {
     if (!session.assets) {
         return ui::Transition::quit();
     }
-    return question(session, leave_words(session, err), [] { return ui::Transition::quit(); });
+    return question(session, leave_words(session), [] { return ui::Transition::quit(); });
 }
 
 // The X of the window: slot 10, the second place, then the question.
@@ -322,7 +318,7 @@ std::unique_ptr<ui::Screen> close_program(const Options& options, Session& sessi
     const bool asks = may_ask && !run_by_machine(options) && session.assets != nullptr;
     OPENMOO2_LOG_ERROR("app", "the game could not be saved while the window was closed: {}; the player is asked: {}",
                        err, asks);
-    return asks ? question_box(session, leave_words(session, err),
+    return asks ? question_box(session, leave_words(session),
                                [standing = std::move(standing)] { return ui::Transition::quit(); })
                 : nullptr;
 }
