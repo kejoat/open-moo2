@@ -382,3 +382,55 @@ TEST_CASE("leaders screen: a star without an own colony is not chosen by turning
     screen.handle(key('c'));
     CHECK(screen.state().chosen == 3);
 }
+
+TEST_CASE("leaders screen: a star of the small map takes the pointer on 12 x 13 pixels, a fleet's icon lies over it",
+          "[ui][leaders]") {
+    sim::LeadersView view = two_leaders();
+    view.map_scale = 15;
+    view.fleets.map_scale = 15;
+    for (std::int32_t k = 0; k < 2; ++k) {
+        sim::LeadersStar star;
+        star.map.x = static_cast<std::uint16_t>(100 + 200 * k);
+        star.map.y = 100;
+        view.stars.push_back(star);
+        view.fleets.stars.push_back(star.map);
+    }
+    view.has_colony = {true, true};
+    view.capital_star = 0;
+    sim::FleetSight fleet;
+    fleet.spot = sim::FleetSpot::star_primary;
+    fleet.star = 1;
+    view.fleets.icons = {fleet};
+    view.fleets.ships.resize(1);
+    auto fleets = std::make_shared<ui::FleetsArt>();
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {11, 10};
+    for (auto& frames : fleets->small_icons) {
+        frames[0] = picture;
+    }
+    auto art = std::make_shared<ui::LeadersArt>();
+    art->fleets = fleets;
+    ui::LeadersScreen screen(view, art);
+    openmoo2::test::walk_held(screen);
+    // Read from the original's table: the field of a star at (445, 269) is x 439..450, y 263..275.
+    const render::Point star = ui::leaders_star_at(view, 1, ui::LeadersLayout{});
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, star.x - 6, star.y + 6));
+    CHECK(screen.state().scanned == 1);
+    // The icon of the fleet covers a corner of the field: there the line under the map tells the fleet, on both pages.
+    const render::Point icon = ui::fleets_icon_at(view.fleets, *fleets, 0, ui::kLeaderFleetMap);
+    const render::Point over{icon.x + 1, icon.y + 8};
+    REQUIRE(render::Rect{star.x - 6, star.y - 6, 12, 13}.contains(over));
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, over.x, over.y));
+    CHECK(screen.state().scanned == -1);
+    CHECK(screen.state().scanned_icon == 0);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, over.x, over.y));  // the colony page only names it
+    CHECK(screen.state().star == 0);
+    CHECK(screen.state().chosen == 0);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_down, star.x - 6, star.y + 6));
+    CHECK(screen.state().star == 1);
+    CHECK(screen.state().scanned == 1);
+    CHECK(screen.state().scanned_icon == -1);
+    screen.handle(mouse(ui::InputEvent::Type::mouse_move, over.x, over.y));
+    screen.handle(key('s'));  // another page forgets what was scanned
+    CHECK(screen.state().scanned_icon == -1);
+}

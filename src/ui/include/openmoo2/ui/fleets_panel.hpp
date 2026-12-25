@@ -47,7 +47,8 @@ struct FleetsTexts {
 void draw_fleets_star_line(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view, std::size_t star,
                            const std::optional<sim::MovePlan>& plan);
 // The same place for a scanned fleet icon.
-void draw_fleets_icon_line(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view, std::size_t icon);
+void draw_fleets_icon_line(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view, std::size_t icon,
+                           render::Rect box = {0x43, 0xF8, 0xC7, 0x15});
 
 // The data panel of a ship; `portrait` is its officer's picture (null = none), `taller` the rows the panel is longer.
 void draw_fleets_ship_panel(Surface& surface, const FleetsTexts& texts, const sim::FleetsView& view,

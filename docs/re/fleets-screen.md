@@ -80,7 +80,11 @@ star line, ship data panel, movement lines, scroll bar, grid cells (hover box, s
   size (w, h): slot 0 `(A + 4, B - 3 - h / 2)`; slot 1 `(A - w / 2, B - 3 - h / 2)`; slot 2 `(A - w, B - 5)`; slots 3 and 4 `(A - w, B - 5 + h)`; slot 5
   `(x0 + (px * 10 / S) * 1000 / 1659 - w / 2, y0 + (py * 10 / S) * 1000 / 2197 - h / 2)` for the ship's galaxy position (px, py).
   Slot 0 *verified* in all captures; slots 1, 2 and 5 *verified* in two saves with ordered and travelling fleets (every pixel but the movement lines equal); slots 3 and 4 *static*.
-- Clicking: a star's field is 6 x 6, the box around the scanned star 11 x 12 in colour 0x71. A click on a fleet icon shows that fleet, also
+- Clicking: a star's field is **12 x 13**, from 6 left of and 6 above to 5 right of and 6 below its place, which is computed with the divisors + 1 (1660,
+  2198), so it can lie one pixel beside the marker's middle (*verified* 2026-12-25, field table of one save, all 36 stars; the leaders screen's map has the same rule with 1592 and
+  2367). In the table the **icons of the fleets come first**, then the cells of the grid, then the stars in table order, and the first hit counts: over the corner that an
+  icon covers the line tells the fleet and a click takes the fleet (*verified* 2026-12-25, also while RELOCATE is on). The remake does the same; where two stars' fields overlap, Classic takes the first
+  one, the Remake the star whose middle is nearer, because its galaxies can be more crowded. The box around the scanned star is 11 x 12 in colour 0x71. A click on a fleet icon shows that fleet, also
   another empire's.
 
 ## Lines (verified)

@@ -13,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -68,6 +69,14 @@ struct FleetsMapLayout {
     std::int32_t divisor_y = 0;
 };
 inline constexpr FleetsMapLayout kFleetsMapLayout{kFleetsMapBox, 506000 / 305, 400000 / 182};
+
+// The mouse field of a star on such a map, 12 x 13 pixels around the star's place `x`, `y` in the galaxy. Its scale
+// differs a little from the marker's, as in the original.
+[[nodiscard]] render::Rect small_map_star_field(const FleetsMapLayout& map, std::int32_t map_scale, std::int32_t x,
+                                                std::int32_t y);
+// Which of the stars' fields has the pointer, -1 none. Where they overlap the original takes the first one of its
+// table (`first_counts`), the Remake the star whose middle is nearest: its galaxies can be much more crowded.
+[[nodiscard]] std::int32_t star_field_at(std::span<const render::Rect> fields, render::Point at, bool first_counts);
 
 // The pictures and texts of the fleets screen.
 struct FleetsArt {
@@ -137,8 +146,8 @@ void draw_damage_bar(Surface& surface, const sim::FleetsShip& ship, render::Poin
 [[nodiscard]] bool fleets_shows_own(const sim::FleetsView& view, const FleetsState& state);
 // The top-left corner of a grid cell (0..19) at 640 columns.
 [[nodiscard]] render::Point fleets_cell_at(std::int32_t cell);
-// The top-left corner of the 6 x 6 field of a star the pointer can hit; the lines end in its middle.
-[[nodiscard]] render::Point fleets_star_field(const sim::FleetsView& view, std::size_t index);
+// The field of a star the pointer can hit; the lines end in its middle.
+[[nodiscard]] render::Rect fleets_star_field(const sim::FleetsView& view, std::size_t index);
 
 // The map position of a star's marker centre.
 [[nodiscard]] render::Point fleets_star_at(const sim::FleetsView& view, std::size_t index);
@@ -189,6 +198,7 @@ struct FleetsHooks {
     std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
     bool fix_scrap_message = true;  // fix.ui.scrap_message: no message without a technology, each named once
     bool fix_scroll_bar = true;     // fix.ui.fleet_scroll_bar: right after another fleet, too
+    bool original_fields = false;   // Classic: of two stars close together the first of the table takes the pointer
 };
 
 // The fleets screen: scan fleets and stars, mark ships, move, relocate and scrap.

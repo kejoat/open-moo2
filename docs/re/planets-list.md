@@ -205,7 +205,7 @@ home star cleared) opens the planets list with a byte-identical picture to the u
 before the list shows them (#155). The remake recomputes them too.
 
 **Scanned star.** The pointer moving onto a row (its field) sets the scanned star to the star of the row's planet; a left
-click on a star's 6 x 6 field of the map (at the marker's top-left) sets it to that star and, when more than 8 planets are
+click on a star's 6 x 6 field of the map (from 2 left of and above its place, computed with the divisors + 1, *verified* 2026-12-25 with the field table) sets it to that star and, when more than 8 planets are
 listed, scrolls the list to the star's first listed planet, with the bar pass above (*verified*; a star with no listed planet
 opens the warning box, "Warning box", *verified*; with 8 or fewer planets listed a click on a star only scans it; *verified*
 that the pointer resting on a map star does not scan it). It stays when the pointer leaves, and is cleared when a sort button is pressed or a restriction replaces the

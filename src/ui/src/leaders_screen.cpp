@@ -12,6 +12,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/fleets_panel.hpp"
 #include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
@@ -710,6 +711,12 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x + middle, kLeaderStarLineAt.y + 1 + upper,
                            line);
         }
+    }
+
+    // The fleet of the map the pointer is on: its ships, in the original's box for this line (0x957E3).
+    if (art.fleets && state.scanned_icon >= 0) {
+        draw_fleets_icon_line(surface, art.fleets->texts, view.fleets, static_cast<std::size_t>(state.scanned_icon),
+                              {0x16C + middle, 0x19C + layout.down(), 0xCB, 0x15});
     }
 
     // The star the pointer is on: a box (colour 0x71) and its line under the map (the original keeps it after the
