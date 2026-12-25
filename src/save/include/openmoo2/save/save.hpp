@@ -82,6 +82,7 @@ enum class SaveErrorCode : std::uint8_t {
     not_original_layout,  // writing for the original: the save is not a 1.31 file the original would load
     remake_save,          // a Remake save (remake_save.hpp) that cannot be read or does not fit the simulation
     newer_program,        // a Remake save with parts this program does not know: written by a newer one
+    held,                 // the file or its sidecar is there and cannot be read now: another program has it for itself
 };
 // Why a save is refused.
 [[nodiscard]] std::string_view to_string(SaveErrorCode code) noexcept;

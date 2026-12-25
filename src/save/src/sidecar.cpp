@@ -104,6 +104,8 @@ std::string_view to_string(SidecarErrorCode code) noexcept {
             return "missing-key";
         case SidecarErrorCode::inconsistent:
             return "inconsistent";
+        case SidecarErrorCode::held:
+            return "held";
     }
     return "?";
 }
@@ -294,7 +296,9 @@ Expected<std::optional<std::string>, SidecarError> read_sidecar_text(const std::
             OPENMOO2_LOG_TRACE("save", "no sidecar '{}'", log::path_str(path));
             return std::optional<std::string>{};
         }
-        return Unexpected{fail(SidecarErrorCode::io, path_to_text(path), 0, text.error().text())};
+        const bool held = text.error().why == ReadError::Why::unreadable;
+        return Unexpected{
+            fail(held ? SidecarErrorCode::held : SidecarErrorCode::io, path_to_text(path), 0, text.error().text())};
     }
     OPENMOO2_LOG_DEBUG("save", "sidecar '{}': {} bytes read", log::path_str(path), text->size());
     return std::optional<std::string>{std::move(*text)};
