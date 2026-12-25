@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 143> kRegistry{{
+constexpr std::array<RuleOptionDef, 144> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -460,6 +460,11 @@ constexpr std::array<RuleOptionDef, 143> kRegistry{{
      "derselben Sitzung behält die gesenkten Kosten. Fix: Die Tabellen werden in den Einstellungen des Spiels "
      "(Sidecar oder Remake-Spielstand) gespeichert und beim Laden wiederhergestellt; ein neues Spiel beginnt mit den "
      "Regeltabellen. Keine Wirkung auf ein Spiel, das nicht geladen wird."},
+    {"fix.leaders.spy_hunter", F, false, true, "Every spy hunter finds spies", "Jeder Spionjäger findet Spione",
+     "1.31: only leaders with the better form of the skill against spies ever catch one. Fix: the plain form works "
+     "too, with 2 % per level and turn (the better one has 3 %). More spies are lost.",
+     "1.31: Nur Anführer mit der besseren Form der Fähigkeit gegen Spione fangen je einen. Fix: Auch die einfache "
+     "Form wirkt, mit 2 % je Stufe und Zug (die bessere hat 3 %). Es gehen mehr Spione verloren."},
     {"fix.newgame.advanced_start_lists", F, false, true, "Fair colonies for an advanced start",
      "Gerechte Kolonien beim fortgeschrittenen Start",
      "1.31: an advanced start can skip good planets near a home, and when one empire finds no further planet the "

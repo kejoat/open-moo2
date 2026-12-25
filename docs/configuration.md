@@ -274,6 +274,7 @@ voice_volume = 100
 #    fix.galaxy.neighbour_promise: A planet to settle near every home
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.invaders.tables_in_save: Invaders' tables in the save
+#    fix.leaders.spy_hunter: Every spy hunter finds spies
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
 #  * fix.newgame.mutation_choices: Prices when race picks are chosen again
 #  * fix.popup.colony_numbers: Numbers explained on the colony screen

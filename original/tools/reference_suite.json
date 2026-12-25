@@ -592,6 +592,16 @@
    }
   },
   {
+   "id": "turn-steps-leaders-events",
+   "why": "turns with the reported faults of leaders, events and relations as the original does them (#652, #811)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/bugs-652"
+   }
+  },
+  {
    "id": "turn-steps-bases",
    "why": "step 15 of saves with building 11 in colonies of computer empires (--change bases)",
    "tests": [
