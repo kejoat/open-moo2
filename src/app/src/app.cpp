@@ -886,7 +886,9 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             }
             if (!begin.empty() && !save::is_remake_save(begin)) {
                 OPENMOO2_LOG_INFO("app", "{} holds no save: it is written over", log::path_str(path));
-                keep_unknown_file(session, path);
+                if (!keep_unknown_file(session, path)) {
+                    return std::format("{} cannot be kept and is not written over", content::to_utf8(path));
+                }
             }
         }
     }
