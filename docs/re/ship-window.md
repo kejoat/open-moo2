@@ -36,6 +36,11 @@ Combat on and off.
 
 `0x36470` triples the drive's hit points for special **0x1B** (not 0x1F, as the remake had it). *Verified*: the window shows them.
 
+**A ship without a drive ends the program** (*verified* 2026-12-25, #1047: two right clicks in the running game; in the oracle the division at 0x4CF97 stops, with the drives back it does not): the speed is
+scaled by the drive's hit points, and without a drive there are none. An early warship of a race with the fast-ships trait is such a ship ([`original-bugs.md`](original-bugs.md) Q21). The remake shows the window in
+both modes, with the armour of the ship's own hull. In a battle the window works, but the original takes every record without a drive for an orbital base (0x31310) and prints that one's
+full armour, so a whole ship looks damaged; the remake does so only without `fix.combat.fast_ships_without_drive`.
+
 ## Layout
 
 Positions are relative to (159, 46). Pictures: `COMBAT.LBX` 5 (the frame, drawn last, at (-9, -9)) and 11
