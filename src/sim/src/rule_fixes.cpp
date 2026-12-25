@@ -39,6 +39,15 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
     rules.keep_surplus = on("opt.research.keep_surplus");
 }
 
+
+void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept {
+    const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_spy_hunter = on("fix.leaders.spy_hunter");
+}
+
+    rules.words_spy_hunter = on("fix.leaders.spy_hunter");
+}
+
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     apply_rule_fixes(rules.research, enabled);
@@ -69,6 +78,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");
     rules.picks_again.fix_owned_price = on("fix.newgame.mutation_choices");
+    apply_rule_fixes(rules.espionage, enabled);
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }

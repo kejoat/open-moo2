@@ -105,7 +105,8 @@ constexpr std::array<PresetTexts, 4> kPresets{{
      {"Recommended", "Empfohlen"},
      {"Every correction that does not change how the game plays.",
       "Alle Korrekturen, die den Spielverlauf nicht ändern."},
-     {"Every correction and the rule changes we suggest.", "Alle Korrekturen und die vorgeschlagenen Änderungen."}},
+     {"Every correction we recommend, and some rule changes.",
+      "Alle Korrekturen, die wir empfehlen, und einige Änderungen."}},
     {sim::RulePreset::custom,
      {"Custom", "Eigene"},
      {"Your own choice: switch single options in the list.",
@@ -119,7 +120,7 @@ struct Group {
     Bilingual title;
     std::array<std::string_view, 4> areas;  // the middle part of the option ids
 };
-constexpr std::array<Group, 9> kGroups{{
+constexpr std::array<Group, 10> kGroups{{
     {{"Galaxy", "Galaxie"}, {"galaxy", "newgame", "specials"}},
     {{"Computer players", "Computergegner"}, {"ai"}},
     {{"Colonies", "Kolonien"}, {"colony", "economy"}},
@@ -127,6 +128,7 @@ constexpr std::array<Group, 9> kGroups{{
     {{"Fleets", "Flotten"}, {"fleets", "movement"}},
     {{"Ships and combat", "Schiffe und Kampf"}, {"combat", "design", "invaders"}},
     {{"Events", "Ereignisse"}, {"council", "diplomacy", "events", "turn"}},
+    {{"Leaders and spies", "Anführer und Spione"}, {"leaders"}},
     {{"Screens", "Bildschirme"}, {"ui", "popup", "view"}},
     {{"Other", "Weiteres"}, {}},
 }};
