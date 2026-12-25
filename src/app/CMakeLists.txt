@@ -11,6 +11,7 @@ openmoo2_add_module(app
         src/settings_notice.cpp
         src/file_notices.cpp
         src/hall_store.cpp
+        src/kept_games.cpp
         src/auto_turn.cpp
         src/battle_log.cpp
         src/battle_questions.cpp

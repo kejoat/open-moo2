@@ -626,6 +626,20 @@ void record_collected(Session& session) {
 }
 }  // namespace
 
+// The automatic save at the start of a turn went to the second place (kClosedSaveName): nothing is lost, so one line in
+// the message list is enough.
+void tell_second_place(Session& session) {
+    if (!session.comforts.message_log || !session.save || human_empires(session) != 1) {
+        return;
+    }
+    session.log.add({.turn = static_cast<std::int32_t>(session.save->header.stardate_x10 + 1 - kFirstStardate),
+                     .text = tr(session,
+                                "The automatic save is in the file CLOSED: slot 10 was not free. CONTINUE in the main "
+                                "menu finds it.",
+                                "Der automatische Spielstand liegt in der Datei CLOSED: Platz 10 war nicht frei. "
+                                "CONTINUE im Hauptmenü findet ihn.")});
+}
+
 // Fills the log and the run's stop list; skipped with several humans or when nobody asks.
 void record_turn_events(Session& session) {
     session.run.pending.clear();

@@ -124,6 +124,8 @@ public:
     // box, so the screen below sees no gap. Without it the box just closes.
     using FollowUp = std::function<Transition(bool yes)>;
     void set_follow_up(FollowUp follow_up) { follow_up_ = std::move(follow_up); }
+    // Whether ENTER is a YES; off where he may just have pressed it for something else.
+    void set_enter_counts(bool on) noexcept { enter_counts_ = on; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }  // the question asked
     // The help of a question that has one.
     void set_help(ScreenHelp help) { help_ = std::move(help); }
@@ -152,6 +154,7 @@ private:
     std::uint8_t text_base_ = kConfirmTextBase;
     std::array<std::shared_ptr<const render::Sprite>, 2> held_{};  // YES and NO pressed, in the screen's colours
     FollowUp follow_up_{};
+    bool enter_counts_ = true;
     ScreenHelp help_{};
     bool beside_game_ = false;
 };

@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace openmoo2 {
@@ -74,9 +75,10 @@ struct GameOptions {
     // Tactical battles: both sides act in one turn, in falling initiative (#228). Classic only: in the Remake a rule of
     // the game (#940, app/moved_settings.hpp).
     bool ship_initiative = false;
-    int last_slot = 0;        // the save slot used last (1 .. 10), 0 = none
-    BattleSwitches battle{};  // not on the settings page: switched in the battle itself
-    LastNewGame new_game{};   // nor these: the page before a new game writes them
+    int last_slot = 0;              // the save slot used last (1 .. 10), 0 = none
+    BattleSwitches battle{};        // not on the settings page: switched in the battle itself
+    LastNewGame new_game{};         // nor these: the page before a new game writes them
+    std::string declined_states{};  // nor this: the further states "Continue" is not to offer again (#1122)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };
