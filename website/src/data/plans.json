@@ -11,7 +11,7 @@
 {"id": "import", "en": "Installing and importing", "de": "Installation und Import"}
 ],
 "reviewed": 636,
-"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646],
+"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1094],
 "plans": [
 {"theme": "campaign", "issues": [287, 620, 621], "en": "Campaigns: linked maps with goals and a final score", "de": "Kampagnen: verbundene Karten mit Zielen und einer Schlusswertung"},
 {"theme": "campaign", "issues": [289], "en": "A first campaign with a story of its own", "de": "Eine erste Kampagne mit eigener Geschichte"},
@@ -64,7 +64,7 @@
 {"theme": "players", "issues": [440], "en": "Battle settings agreed before a network game", "de": "Kampfeinstellungen, die vor einem Netzwerkspiel vereinbart werden"},
 {"theme": "rules", "issues": [604], "en": "Two more faults of the original in the bug-fix menu", "de": "Zwei weitere Fehler des Originals im Fehlermenü"},
 {"theme": "rules", "issues": [252, 334, 335, 336, 337, 338, 340], "en": "Space battles with all animations, options and sounds", "de": "Raumkämpfe mit allen Animationen, Optionen und Klängen"},
-{"theme": "rules", "issues": [303], "en": "A forecast before you attack", "de": "Eine Vorhersage, bevor du angreifst"},
+{"theme": "rules", "issues": [888, 303], "en": "A forecast before you attack that also counts defences and minefields", "de": "Eine Vorhersage, bevor du angreifst, die auch Verteidigung und Minenfelder mitzählt"},
 {"theme": "rules", "issues": [207], "en": "The council, victory and defeat, and the final score", "de": "Der Rat, Sieg und Niederlage, und die Schlusswertung"},
 {"theme": "rules", "issues": [705], "en": "A random number of opponents in a new game", "de": "Eine zufällige Zahl von Gegnern im neuen Spiel"},
 {"theme": "rules", "issues": [706], "en": "If you like: research beyond a breakthrough is not lost", "de": "Auf Wunsch: Forschung über einen Durchbruch hinaus geht nicht verloren"},
@@ -75,6 +75,21 @@
 {"theme": "mods", "issues": [310], "en": "More languages", "de": "Weitere Sprachen"},
 {"theme": "mods", "issues": [31], "en": "Tools for fans who want to look into the game's files", "de": "Werkzeuge für Fans, die in die Spieldateien schauen wollen"},
 {"theme": "import", "issues": [292], "en": "First start with an import screen, a Windows setup and a Linux package", "de": "Erster Start mit Importbildschirm, Windows-Installation und Linux-Paket"},
-{"theme": "import", "issues": [584], "en": "An older copy together with the official patch becomes version 1.31", "de": "Eine ältere Kopie wird zusammen mit dem offiziellen Patch zur Version 1.31"}
+{"theme": "import", "issues": [584], "en": "An older copy together with the official patch becomes version 1.31", "de": "Eine ältere Kopie wird zusammen mit dem offiziellen Patch zur Version 1.31"},
+{"theme": "campaign", "issues": [994], "en": "Campaigns begin with the usual windows of a new game", "de": "Kampagnen beginnen mit den gewohnten Fenstern eines neuen Spiels"},
+{"theme": "campaign", "issues": [1010], "en": "The tutorial shows you where your home planet is", "de": "Das Tutorial zeigt dir, wo dein Heimatplanet ist"},
+{"theme": "empires", "issues": [1083], "en": "Galaxies in the shape of a wide screen", "de": "Galaxien in der Form eines breiten Bildschirms"},
+{"theme": "screen", "issues": [1005, 1006, 905], "en": "The seamless zoom comes closer, and the map gets depth", "de": "Der stufenlose Zoom kommt näher heran, und die Karte bekommt Tiefe"},
+{"theme": "screen", "issues": [1015, 1099], "en": "A calm battle panel that you can arrange yourself", "de": "Eine ruhige Kampfleiste, die du dir selbst einrichten kannst"},
+{"theme": "screen", "issues": [1021, 904], "en": "Your own pictures for the council, audiences and the news", "de": "Eigene Bilder für Rat, Audienzen und Nachrichten"},
+{"theme": "screen", "issues": [1055], "en": "The galaxy map without dark strips when the picture is higher", "de": "Die Sternenkarte ohne dunkle Streifen, wenn das Bild höher ist"},
+{"theme": "comfort", "issues": [902], "en": "Settings pages with Accept, Default and Cancel", "de": "Einstellungsseiten mit Übernehmen, Standard und Abbrechen"},
+{"theme": "comfort", "issues": [1009], "en": "A small sign shows which leaders bring new technologies", "de": "Ein kleines Zeichen zeigt, welche Anführer neue Technologien mitbringen"},
+{"theme": "comfort", "issues": [1053], "en": "The new keys are shown where you need them", "de": "Die neuen Tasten stehen dort, wo du sie brauchst"},
+{"theme": "comfort", "issues": [1092], "en": "The game tells you when it does not understand a line of your settings file", "de": "Das Spiel sagt dir, wenn es eine Zeile deiner Einstellungsdatei nicht versteht"},
+{"theme": "comfort", "issues": [1096], "en": "In a battle the view goes to the next ship when you cannot see it", "de": "Im Kampf springt das Bild zum nächsten Schiff, wenn du es nicht siehst"},
+{"theme": "rules", "issues": [1062], "en": "Settling on a foreign outpost has a rule of its own", "de": "Das Siedeln auf fremden Außenposten hat eine eigene Regel"},
+{"theme": "mods", "issues": [1051], "en": "More natural German names for three peoples", "de": "Natürlichere deutsche Namen für drei Völker"},
+{"theme": "import", "issues": [1093], "en": "When the game cannot start, it tells you why", "de": "Wenn das Spiel nicht starten kann, sagt es dir, warum"}
 ]
 }
