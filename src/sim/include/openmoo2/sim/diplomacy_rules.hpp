@@ -28,6 +28,9 @@ struct DiplomacyRules {
     std::array<std::int32_t, kDipRaces * kDipRaces> race_attitude{};  // [race of holder * 14 + race of other]
     std::array<std::int32_t, 6> wish_start{};                         // by personality 0..5
 
+    // Set per game, not read from files (rule_fixes.hpp).
+    bool fix_relation_overflow = false;    // fix.diplomacy.relation_overflow: a big change stops at the limit (#820)
+
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);
 };

@@ -338,7 +338,10 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
             amt = cdiv(amt, (difficulty() >> 1) + 1);
         }
         if (amt != 0) {
-            set8(subj, kAtt, other, u8(subj, kAtt, other) + amt);
+            // The original adds in one byte and looks at the limits afterwards, so a big change wraps round.
+            const I next = r_.fix_relation_overflow ? std::clamp<I>(i8(subj, kAtt, other) + amt, -100, 100)
+                                                    : u8(subj, kAtt, other) + amt;
+            set8(subj, kAtt, other, next);
             clamp_att(subj, other);
             for (int j = 0; j < 3; ++j) {
                 set_rel(subj, j, other, rel(subj, j, other) + amt);
