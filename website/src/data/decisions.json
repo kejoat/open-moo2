@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q97",
+			"when": "later",
+			"issue": 1032,
+			"title": "Computer players put more into ships with fighters than fits: should that be repaired?",
+			"asked": "2026-12-25",
+			"about": "When a computer player designs a ship with one of the two larger kinds of fighters, the original counts them with the space of the smallest kind. The space that is left over in this way is filled with other weapons, so such a ship carries a little more than a player could put into it. We have measured what that means: in 800 battles on each of four levels of technology, ships of the same price that keep to the rules won only about one battle in six against those that do not. It happens rarely: in 20 games of 150 turns not once, and in 20 longer games of 300 turns in 58 of 14,476 designs, the first in turn 202. Every repair makes the computer players weaker, never stronger.",
+			"options": [
+				{ "key": "a", "name": "Leave it as it is", "means": "No new line in the rules. The fault stays described in the list of known faults, with the reason why it is kept. Computer players keep this small advantage late in long games." },
+				{ "key": "b", "name": "A switch, off at first", "means": "Whoever wants strict rules for everybody can switch it on. In most games nothing would change." },
+				{ "key": "c", "name": "A switch, on in the Remake", "means": "Everybody plays by the same rules. The computer players' fighter ships become clearly weaker late in long games." }
+			],
+			"recommend": "a",
+			"why": "The computer players need every bit of strength late in a game, the fault almost never shows, and one more switch would be a line that changes nothing in most games."
+		},
+		{
 			"id": "Q96",
 			"when": "later",
 			"issue": 698,
