@@ -648,7 +648,7 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(s.ships.u8(4, 0x5C) == 7);             // the design's bytes
         CHECK(s.players.u8(kPlayer, 0x515) == 'R');  // design slot 5 holds the chosen design
         CHECK(s.ships.u8(4, 0x63) == kPlayer);
-        CHECK(s.ships.u16(4, 0x5E) >= 0);
+        CHECK(s.ships.u16(4, 0x5E) == 0);  // the price of the refit (PRICE)
         // The text form carries the refit and parses back to the same command.
         const Command again = refit_queue(7, 3, true);
         CHECK(to_text(again) == "build-queue 0 0 0 -107 -1 -1 -1 -1 -1 -1 refit 7 3 1");
