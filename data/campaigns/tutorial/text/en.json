@@ -1,6 +1,6 @@
 {
   "step.options.1": "Welcome! This small practice game shows you in about fifteen minutes how to play. Press NEXT.",
-  "step.options.2": "Here you set up a new game. For your first one all is easy and small. From now on click what glows orange or stands in white corners, here ACCEPT. SKIP STEP does a step for you.",
+  "step.options.2": "Here you set up a new game. For your first one all is easy and small. From now on click what glows or stands in white corners, here ACCEPT. SKIP STEP does a step for you.",
   "step.rules.1": "These rules repair faults of the original game. The recommended ones are switched on, so you need not change anything. Press ACCEPT.",
   "step.race.1": "Choose the race you will lead. The marked one makes friends easily, and its government, democracy, helps research. It is easy to play.",
   "step.ruler.1": "The others will know you by this name. Type your own or keep it, then press ACCEPT.",
@@ -22,14 +22,14 @@
   "note.scout_ship": "This is your scout. Click it: only a chosen ship can fly.",
   "note.send_scout": "Click the marked star; it is the nearest one. The flight takes two turns.",
   "step.scout.1": "Look around before you send settlers. Beside your home star stands a small ship, your scout. Click it.",
-  "step.turns_1.1": "All orders are given. Press TURN. Then one turn passes: the ships fly, and all empires move at the same time. Your scout needs two turns.",
+  "step.turns_1.1": "All orders are given. Press TURN until your scout arrives; that takes two turns. In every turn the ships fly, and all empires move at the same time.",
   "note.arrived": "Your scout has arrived: three planets, and nobody lives here. Press CLOSE.",
   "note.not_here": "Your new colony ship could settle here at home. Your scout has found something better. Press CLOSE.",
   "note.send_colony": "You want to send your colony ship. Press SEND COLONY SHIP.",
-  "note.best": "The marked planet is the best one here: it can grow food, it is rich in minerals and it has much room. Click it.",
+  "note.best": "The marked planet is the best one here: it can grow food, it is rich in minerals and it has room for the most people. Click it.",
   "note.yes": "Press YES, and your settlers set off.",
   "step.settle.1": "Your scout has found planets. For this practice game you get a colony ship with settlers. Press PLANETS and choose the best planet for them.",
-  "step.turns_2.1": "Your colony ship is on its way and needs two turns. Press TURN until it arrives.",
+  "step.turns_2.1": "Your colony ship is on its way. Press TURN until it arrives; that takes two turns.",
   "step.found.1": "Press YES to found your second colony. It brings more people and industry, and your ships can fly farther from here.",
   "note.landing": "Your first settlers land. Click to go on.",
   "note.star_2": "This star is yours now. Give it a name or keep this one, then press ACCEPT.",
@@ -44,7 +44,7 @@
   "step.audience.1": "Get to know your neighbour. Press RACES below.",
   "note.declare": "Now you learn to fight. Your neighbour owns a good planet with hardly any defence. Press DECLARE WAR; the war begins with the next turn.",
   "note.war_yes": "Think twice: a war is easier to begin than to end. Here it is right, press YES.",
-  "step.war.1": "Now you learn to fight. Press RACES below.",
+  "step.war.1": "Now back to your neighbour. Press RACES below.",
   "note.strike": "Click the marked ship. All four fly together, because the warships protect the transports.",
   "note.target": "Click the marked star; the flight takes three turns. Before you had the new colony it was too far away.",
   "step.fleet.1": "Your target is your neighbour's star. For this practice game you get two warships and two transports with soldiers. They wait at your home star. Click them.",
@@ -75,5 +75,5 @@
   "ship.sentry": "Guard 1",
   "ship.picket": "Guard 2",
   "end.title": "The tutorial ends here",
-  "end.text": "You have put people to work, chosen research, founded a colony, met an empire and won a battle. Every game is made of these things. You win it when you beat all others or when the council elects you ruler.\n\nNow start a NEW GAME, small and easy like this one. If you want to lead the battles yourself, switch on TACTICAL COMBAT there. A right click explains most things, F1 lists the keys."
+  "end.text": "You have put people to work, chosen research, founded a colony, met an empire and won a battle. Every game is made of these things. You usually win it when you beat all others or when the council elects you ruler.\n\nNow start a NEW GAME of your own. Make it small there, with three empires as here. If you want to lead the battles yourself, switch on TACTICAL COMBAT. A right click explains most things, F1 lists the keys."
 }
