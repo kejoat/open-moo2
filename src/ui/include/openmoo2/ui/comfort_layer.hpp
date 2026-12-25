@@ -19,7 +19,8 @@
 namespace openmoo2::ui {
 
 inline constexpr std::int32_t kTooltipDelayTicks = 30;  // half a second of rest
-inline constexpr std::int32_t kMessageTicks = 150;      // two and a half seconds
+inline constexpr std::int32_t kMessageTicks = 150;      // two and a half seconds, the shortest a message stays
+inline constexpr std::int32_t kMessageLetterTicks = 4;  // a longer one: fifteen letters a second
 inline constexpr std::int32_t kHintTextWidth = 230;     // longer lines are wrapped
 
 // The frame of a hint box for a text of the given size: below and right of `at`, moved so that it stays inside the

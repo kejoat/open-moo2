@@ -198,7 +198,7 @@ void ComfortLayer::message(std::string text, std::vector<render::Rect> about) {
     message_about_ = std::move(about);
     OPENMOO2_LOG_DEBUG("ui", "message shown: {} characters", text.size());
     message_ = std::move(text);
-    message_ticks_ = kMessageTicks;
+    message_ticks_ = std::max(kMessageTicks, static_cast<std::int32_t>(message_.size()) * kMessageLetterTicks);
 }
 
 // A moved pointer restarts the wait for a tooltip.

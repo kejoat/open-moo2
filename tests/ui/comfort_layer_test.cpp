@@ -97,4 +97,12 @@ TEST_CASE("comfort layer: a tooltip waits for the pointer to rest and leaves wit
         layer.tick();
     }
     CHECK(layer.shown_message().empty());
+    // A whole sentence stays until it can be read (#1084).
+    const std::string sentence(180, 'x');
+    layer.message(sentence);
+    for (int i = 0; i < 180 * ui::kMessageLetterTicks; ++i) {
+        REQUIRE(layer.shown_message() == sentence);
+        layer.tick();
+    }
+    CHECK(layer.shown_message().empty());
 }
