@@ -90,6 +90,17 @@ constexpr std::array<Group, 5> kAccents{
     {{0x0300, 0x036F}, {0x1AB0, 0x1AFF}, {0x1DC0, 0x1DFF}, {0x20D0, 0x20FF}, {0xFE20, 0xFE2F}}};
 constexpr int kMaxAccents = 2;  // on one letter, enough for every language
 
+// Characters that leave a gap. So many of them in one line that what stands behind them is out of sight are refused.
+constexpr std::array<Group, 8> kBlanks{{{0x09, 0x09},
+                                        {0x20, 0x20},
+                                        {0xA0, 0xA0},
+                                        {0x1680, 0x1680},
+                                        {0x2000, 0x200A},
+                                        {0x202F, 0x202F},
+                                        {0x205F, 0x205F},
+                                        {0x3000, 0x3000}}};
+constexpr std::size_t kMaxBlanks = 200;
+
 }  // namespace
 
 std::string_view to_string(Fault fault) noexcept {
@@ -113,6 +124,8 @@ std::string check_script_text(std::string_view text) {
     if (text.starts_with('\x1b')) {
         return "the script is compiled code, only text is allowed";
     }
+    std::size_t blanks = 0;  // in a row until here
+    int accents = 0;         // since the last letter
     for (std::size_t at = 0; at < text.size();) {
         if (text[at] == '\0') {
             return std::format("the script has a zero byte at {}", at);
@@ -127,6 +140,21 @@ std::string check_script_text(std::string_view text) {
         }
         if (within(kControls, code) && !plain_space(text, at)) {
             return std::format("the script has a control character at byte {} (U+{:04X})", at, code);
+        }
+        if (within(kInvisible, code) && !plain_space(text, at)) {
+            return std::format("the script has a character that nobody sees at byte {} (U+{:04X})", at, code);
+        }
+        accents = within(kAccents, code) ? accents + 1 : 0;
+        if (accents > kMaxAccents) {
+            return std::format("the script has more than {} accents on one letter at byte {}", kMaxAccents, at);
+        }
+        if (within(kBlanks, code)) {
+            ++blanks;
+        } else if (blanks > kMaxBlanks && code != '\n' && code != '\r') {
+            return std::format("the script has {} blanks in a row before byte {}, at most {} are allowed", blanks, at,
+                               kMaxBlanks);
+        } else {
+            blanks = 0;
         }
         at += length;
     }

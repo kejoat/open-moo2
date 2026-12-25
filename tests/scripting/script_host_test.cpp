@@ -414,9 +414,21 @@ TEST_CASE("script host: what is not a text of a script is refused before anythin
         CHECK_THAT(why(control), ContainsSubstring("control character at byte 1 (U+"));
     }
     CHECK_THAT(why("x\n\ry"), ContainsSubstring("control character at byte 2 (U+000D)"));
+    // Characters that nobody sees: without width, fillers, soft hyphen, choices of variants, signs for labels.
+    for (const char* unseen : {"x\xE2\x80\x8B", "x\xE2\x81\xA0", "x\xE3\x85\xA4", "x\xC2\xAD", "x\xEF\xB8\x8F",
+                               "x\xF3\xA0\x80\xA0", "x\xEF\xBB\xBF", "x\xE2\xA0\x80"}) {
+        CHECK_THAT(why(unseen), ContainsSubstring("nobody sees at byte 1 (U+"));
+    }
+    CHECK_THAT(why("--[\xE2\x81\xA0[ off\nact.end_map('x')\n--]]"), ContainsSubstring("byte 3 (U+2060)"));
+    // Something far behind the end of what an editor shows, and piles of accents that cover other lines.
+    CHECK_THAT(why("local a" + std::string(201, ' ') + "b"), ContainsSubstring("201 blanks in a row before byte 208"));
+    CHECK_THAT(why("--" + std::string(5000, '\t') + "b"), ContainsSubstring("5000 blanks"));
+    CHECK_THAT(why("-- a\xCC\x81\xCC\x82\xCC\x83"), ContainsSubstring("accents on one letter at byte 8"));
     CHECK(engine.loads == 0);
     CHECK(check_script_text("local x = 1\t-- one\n\r\nlocal y = 2\r\n\tlocal z = 3\n").empty());
     CHECK(why("-- \xC3\xA4 \xE2\x82\xAC \xF0\x9F\x98\x80").empty());
+    CHECK(check_script_text("a" + std::string(200, ' ') + "b -- a\xCC\x81\xCC\x82\n" + std::string(900, ' ') + "\r\n")
+              .empty());
     CHECK(why(std::string(kMaxScriptBytes, ' ')).empty());
     CHECK(engine.loads == 2);
 }
