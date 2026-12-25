@@ -7,14 +7,18 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <string>
 
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -137,6 +141,71 @@ TEST_CASE("app: a quick save brings the game back as it was", "[app][comforts]")
     REQUIRE(map.has_value());
     CHECK((*map)->name() == "galaxy-map");
     CHECK(g.session.save->header.stardate_x10 == written->header.stardate_x10);
+}
+
+TEST_CASE("app: F5 saves in every window of a game and says where it cannot (#1133)", "[app][comforts][saves]") {
+    // A window that closes at any key: it must not get the F5.
+    class Window final : public ui::Screen {
+    public:
+        explicit Window(std::string name) : name_(std::move(name)) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+        ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::pop(); }
+        void draw(ui::Surface& /*surface*/) override {}
+
+    private:
+        std::string name_;
+    };
+    Game g;
+    setup(g, "openmoo2-f5-windows");
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map.has_value());
+    g.session.game_mode = save::SidecarMode::modern;
+    g.session.comforts = ComfortFeatures{};
+    g.session.language = Language::english;
+    const ComfortSettings settings;
+    ui::ScreenStack stack;
+    stack.push(std::move(*map));
+    app::Comforts comforts(g.options, g.session, stack, settings);
+    const fs::path path = app::quick_save_path(g.options, g.session);
+    // Presses F5 in the window; whether it was taken there.
+    const auto f5 = [&](const std::string& window) {
+        stack.push(std::make_unique<Window>(window));
+        std::error_code ec;
+        fs::remove(path, ec);
+        ui::InputEvent e;
+        e.key = ui::Key::function;
+        e.number = 5;
+        const bool taken = comforts.key(e);
+        CHECK(stack.top()->name() == window);
+        stack.request(ui::Transition::pop());
+        return taken;
+    };
+    for (const std::string window : {"council", "notice-box", "battle-target", "next-player", "audience"}) {
+        INFO(window);
+        CHECK(f5(window));
+        CHECK(fs::exists(path));
+        CHECK(comforts.layer().shown_message() == "Game saved");
+    }
+    // In a turn that waits the save holds the turn, unless the player has switched that off.
+    g.session.turn = std::make_shared<app::TurnRecord>();
+    g.session.turn->waits = true;
+    CHECK(f5("council"));
+    const auto held = save::load_save_with_sidecar(path);
+    REQUIRE(held.has_value());
+    REQUIRE(held->sidecar.has_value());
+    CHECK_FALSE(held->sidecar->turn.empty());
+    g.session.comforts.save_in_battle = false;
+    CHECK(f5("council"));
+    CHECK_FALSE(fs::exists(path));
+    CHECK(comforts.layer().shown_message() == "Saving inside a turn is switched off");
+    g.session.turn.reset();
+    // The game is over: the screens of its end say so. Before a game the key belongs to the screens.
+    g.session.in_game = false;
+    CHECK(f5("score"));
+    CHECK(comforts.layer().shown_message() == "There is no game to save");
+    CHECK_FALSE(f5("race-select"));
+    CHECK_FALSE(f5("tactical"));  // --tactical: a battle that belongs to no game
+    CHECK_FALSE(fs::exists(path));
 }
 
 TEST_CASE("app: a quick save has a name in the language of the game", "[app][comforts]") {

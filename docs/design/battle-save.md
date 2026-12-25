@@ -22,7 +22,7 @@ when that palette changes. A new menu that may open over another screen draws th
 notices) recolour their own pictures, as before. The menu opens over the map and over a space battle only.
 
 **The other pauses of a turn** (whom to attack, what to do with a beaten colony, a bombing, the reports) are saved in
-the same way when the window is closed there: the game opens with the same question.
+the same way when the window is closed there or F5 is pressed (#1133): the game opens with the same question.
 
 **A ground battle** is a film of a fight that is decided already. F5 works there; the loaded game shows it from its
 beginning, with the same end. Nothing more is worth the effort for a scene of a few seconds.

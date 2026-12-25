@@ -17,25 +17,25 @@ new screen before it has had a tick.
 
 ## The states
 
-F5 and F9 work on the map, its lists and boxes and in a battle only; everywhere else they do nothing. "Before" = the save holds the game before the turn and
-the section `TURN`.
+**F5** (Remake) saves in every state what closing the window saves there, into the file of the quick save (#1133); the exceptions stand in the column. F9 loads
+on the map, its lists and boxes and in a battle only. "Before" = the save holds the game before the turn and the section `TURN`.
 
-| State | Screen | The answer counts | F5 / F9 | Window closed: slot 10 holds | Escape |
+| State | Screen | The answer counts | F5 | Window closed: slot 10 holds | Escape |
 |---|---|---|---|---|---|
-| question about forgotten orders | `confirm-box` | at the click | no | the game | no turn |
-| a person is called to the computer | `hand-over`, `next-player` | - | no | before, or the game with who was not told yet | - |
-| whom to attack, with its notices and the question about a treaty | `battle-target`, `notice-box`, `confirm-box` | with the next tick of `turn-battles` | no | before, the same question | no attack |
-| what to do with a beaten colony; a bombing | `colony-popup` | the same; every bomb at once | no | before, bombs that have fallen count | leaves the colony alone |
-| a monster asks for money | `monster-demand` | the same | no | before, the same question | not paid |
-| attack announced, report, bombing, ships lost, film, ground battle, speech of a leader | `battle-attacked`, `combat-report`, `bombing-report`, `notice-box`, `event-clip`, `ground-combat`, `audience` | nothing to answer; the turn goes on when it closes | ground battle only | before, the same window | closes |
-| space battle | `tactical` | every order at once | yes, Remake | before, with every order | game menu |
-| council | `council` | when the screen closes, not at the vote | no | before, the council from its beginning | goes on |
-| windows that tell: invaders, news, reports, arrival, leader's level, spies, statement, summary | `invader-room`, `news`, `notice-box`, `arrival-report`, `leader-notice`, `science`, `audience`, `turn-summary` | read when it **opens** | no | the game before the window (Remake) | closes |
-| windows that ask: landing, research, race picks, leader, settling, request of an empire, idle or conquered colony | `landing`, `research-advisor`, `picks-again`, `leader-offer`, `confirm-box`, `planet-choice`, `audience`, `colony` | with the order it gives | colony only | the game; the question comes again | refuses, or nothing where an answer is needed |
+| question about forgotten orders | `confirm-box` | at the click | yes | the game | no turn |
+| a person is called to the computer | `hand-over`, `next-player` | - | yes | before, or the game with who was not told yet | - |
+| whom to attack, with its notices and the question about a treaty | `battle-target`, `notice-box`, `confirm-box` | with the next tick of `turn-battles` | yes | before, the same question | no attack |
+| what to do with a beaten colony; a bombing | `colony-popup` | the same; every bomb at once | yes | before, bombs that have fallen count | leaves the colony alone |
+| a monster asks for money | `monster-demand` | the same | yes | before, the same question | not paid |
+| attack announced, report, bombing, ships lost, film, ground battle, speech of a leader | `battle-attacked`, `combat-report`, `bombing-report`, `notice-box`, `event-clip`, `ground-combat`, `audience` | nothing to answer; the turn goes on when it closes | yes, not in a film | before, the same window | closes |
+| space battle | `tactical` | every order at once | yes, F9 too | before, with every order | game menu |
+| council | `council` | when the screen closes, not at the vote | yes | before, the council from its beginning | goes on |
+| windows that tell: invaders, news, reports, arrival, leader's level, spies, statement, summary | `invader-room`, `news`, `notice-box`, `arrival-report`, `leader-notice`, `science`, `audience`, `turn-summary` | read when it **opens** | yes | the game before the window (Remake) | closes |
+| windows that ask: landing, research, race picks, leader, settling, request of an empire, idle or conquered colony | `landing`, `research-advisor`, `picks-again`, `leader-offer`, `confirm-box`, `planet-choice`, `audience`, `colony` | with the order it gives | yes | the game; the question comes again | refuses, or nothing where an answer is needed |
 | between two windows | `galaxy-map` with a start prompt, one tick | - | - | the game before the last window | - |
 | a window waits for a missing file | `galaxy-map`, `windows_held` | TURN shows it again | yes | the game, the window comes again | game menu |
-| turns that follow by themselves | `run-turns`, `turn-note` | any key stops them | no | the game | stops |
-| end of the game | `video`, `score`, `hall-of-fame` | - | no | **nothing is written** (#1130) | goes on |
+| turns that follow by themselves | `run-turns`, `turn-note` | any key stops them | stops them | the game | stops |
+| end of the game | `video`, `score`, `hall-of-fame` | - | says that there is no game | **nothing is written** (#1130) | goes on |
 
 F10 opens the pages of the settings over every state but films and help boxes; saving, loading, a new game and quitting are dimmed there. Loading another game
 is therefore possible on the map, its lists and in a battle: the turn is dropped where it stands. The switches of a battle cannot be changed in the settings
