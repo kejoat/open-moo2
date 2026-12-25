@@ -48,6 +48,8 @@ Diplomacy theme: when a diplomacy session is prepared the game stores two themes
 generator (HD 14-16), the **hostile** one. Every message carries a mark (byte 4 of its entry in the archive: 1 friendly, 47 of the 180; 0 hostile), which chooses the theme (0x1DDE6, 0x1D0D5).
 *Verified* 2026-12-24 with two states of one game: a friendly greeting of race 2 played track 103, the greeting of the same empire at war 114. **The music changes in the middle of a conversation:** with the
 friendly empire 103 went on through the greeting and an accepted treaty, and the answer that refused a demand started 114 at once. The theme starts when the diplomacy screen draws its first frame; leaving the screen fades it and starts background music again (*verified* 2026-12-24).
+Remake, both modes: `AudienceScreen::music_theme` follows the mark of the empire's last message (`AudienceArt::friendly`), `AudienceView::hostile_theme` is the draw (#1004). Other texts of the scene (menus, the
+sentences of a talk of two humans) carry no mark and leave the music alone: while the other human answers, the track goes on (*verified* 2026-12-24, one talk recorded). Every change of the sides draws the hostile theme anew.
 
 The council screen asks for its cue (`council`, HD 19), the room of the invaders for `antaran_room` (HD 20); the everyday
 screens bring the background music back after them. The small films of events are silent like the full-screen clips (#793, #794).

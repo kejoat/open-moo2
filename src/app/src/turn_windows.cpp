@@ -61,7 +61,6 @@ constexpr std::size_t kEStringTreaty = 0x275;    // + treaty number
 // JIMTEXT2: the words for a trade and a research treaty, a system and a tribute as goods.
 constexpr std::size_t kWordTrade = 73, kWordResearch = 74, kGoodsSystem = 58, kGoodsTribute = 72;
 constexpr int kExchangeRequest = 0x65;  // the empire wants a technology and offers a choice of others
-constexpr std::uint32_t kSceneMusic = 3;
 constexpr std::string_view kWords = "JIMTEXT2.LBX";
 
 // A window that cannot be shown: log why and go on.
@@ -239,7 +238,9 @@ void add_facts(Session& session, const sim::TurnState& state, sim::AudienceView&
 
 // The scene shows one text of the empire and no menu. `rng`: the generator as the scene finds it.
 void make_statement(sim::AudienceView& view, sim::Rng rng, int message, std::uint8_t wordings) {
-    view.pick = sim::draw_message_scene(rng, wordings).wording;
+    const sim::MessageDraws draws = sim::draw_message_scene(rng, wordings);
+    view.pick = draws.wording;
+    view.hostile_theme = static_cast<std::uint8_t>(sim::kFirstHostileTheme + draws.tune);
     view.statement = true;
     view.talks = false;
     view.refusal_message = static_cast<std::uint8_t>(message);
@@ -400,7 +401,7 @@ Window message_window(Session& session) {
         sim::Rng rng = state->rng;  // the order draws from the game's generator; a copy tells now what that will be
         if (question) {
             // The music, the wording of the message (prepared, not shown yet), the greeting's, then the request's.
-            (void)rng.rnd(kSceneMusic);
+            view->hostile_theme = sim::draw_hostile_theme(rng);
             (void)rng.next_raw();
             view->greeting_wording = rng.seed();
             (void)rng.next_raw();

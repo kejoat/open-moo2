@@ -100,7 +100,8 @@ public:
                                                              std::string_view name = "<entry>");
 
 // A diplomacy entry: a set of alternative wordings of one message. Header byte 1 is the number of used slots (the
-// used slots are contiguous from slot 0), header byte 0 a 0/1 flag of unknown meaning. The game draws one slot at
+// used slots are contiguous from slot 0), header byte 0 the mood: 1 friendly words, 0 hostile
+// ones, which chooses the music of an audience (docs/re/game-audio.md "Diplomacy theme"). The game draws one slot at
 // random; the remake does that in the simulation, not here.
 struct DiplomacyEntry {
     std::uint8_t flag = 0;

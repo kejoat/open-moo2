@@ -227,6 +227,54 @@ TEST_CASE("audience scene: the entries send commands through the handlers", "[ui
     CHECK(screen.state().message == "no");
 }
 
+TEST_CASE("audience scene: hostile words play another music than friendly ones (#1004)", "[ui][audience][diplomacy]") {
+    auto texts = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    texts->friendly = {{0x80, true}, {0x81, false}, {0x85, true}, {0x82, false}};
+    texts->replies[0x82] = {"never"};
+    sim::AudienceView v = talking_view();
+    v.race = 2;
+    v.hostile_theme = 15;
+    CHECK(ui::AudienceScreen(v, texts).music_theme() == 3);  // the theme of the race
+    sim::AudienceView enemy = v;
+    enemy.dislikes = true;  // the greeting 0x81
+    CHECK(ui::AudienceScreen(enemy, texts).music_theme() == 15);
+    sim::AudienceView statement = v;  // an empire that comes by itself
+    statement.statement = true;
+    statement.talks = false;
+    statement.refusal_message = 0x82;
+    CHECK(ui::AudienceScreen(statement, texts).music_theme() == 15);
+    // It changes in the middle of a talk with the empire's words, and only then.
+    ui::AudienceScreen screen(v, texts);
+    std::uint8_t reply = 0x85;
+    ui::AudienceHandlers h;
+    h.send = [&](const sim::Command&, bool) {
+        sim::CommandResult r;
+        r.answer = 1;
+        r.reply = reply;
+        return r;
+    };
+    h.refresh = [&] {
+        sim::AudienceView fresh = v;
+        fresh.hostile_theme = 16;  // looked up again later: the scene keeps its own
+        return std::optional<sim::AudienceView>{fresh};
+    };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    const auto propose = [&] {
+        screen.handle(click_at(60, entry_y(0)));
+        screen.handle(click_at(60, entry_y(0)));
+    };
+    propose();
+    CHECK(screen.state().message == "trade signed");
+    CHECK(screen.music_theme() == 3);
+    reply = 0x82;
+    propose();
+    CHECK(screen.state().message == "never");
+    CHECK(screen.music_theme() == 15);
+    screen.handle(click_at(60, entry_y(0)));  // another menu: the line is empty, the music stays
+    CHECK(screen.music_theme() == 15);
+}
+
 TEST_CASE("audience scene: a counter-offer is asked before it is sent", "[ui][audience][diplomacy]") {
     ui::AudienceScreen screen(talking_view(), art_with_menus());
     std::vector<std::string> sent;
@@ -777,6 +825,7 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     art->better_wanted = "wants more";
     sim::AudienceView talk = talking_view();
     talk.offers.gift_systems = {4};  // no technology, no money: their lines are left out
+    art->friendly[0x8A] = false;
     ui::AudienceScreen screen(talk, art);
     std::vector<std::string> sent;
     ui::HumanAnswer answered;
@@ -791,7 +840,10 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
         return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(talk, art)};
     };
     int changes = 0;
-    h.sides_changed = [&] { ++changes; };
+    h.sides_changed = [&]() -> std::uint8_t {
+        ++changes;
+        return static_cast<std::uint8_t>(14 + changes % 3);
+    };
     h.describe_system = [](std::int32_t) {
         return ui::AudienceSystem{
             .name = "star", .heading = "ask", .accept = "yes", .reject = "no", .question = "this?"};
@@ -812,7 +864,8 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     screen.handle(click_at(60, entry_y(1)));  // cancel: the proposal is refused
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "declined propose 0 2 7 0");
-    CHECK(changes == 2);  // to the other human and back (#411)
+    CHECK(changes == 2);                    // to the other human and back (#411)
+    CHECK(screen.music_theme() == 14 + 2);  // a hostile answer plays the theme drawn when the sides changed back
     CHECK(screen.state().level == ui::AudienceLevel::main);
     ask_for_more();
     screen.handle(click_at(60, entry_y(0)));
