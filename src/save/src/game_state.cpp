@@ -344,7 +344,8 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
                                                            state.empires.size(), save.players.size()));
     }
     for (std::size_t i = 0; i < g.stars.size(); ++i) {
-        if (g.stars[i].name.size() > 14) {
+        // A name that fills its whole field in the file stays as it is; only a new one has to leave room for the end.
+        if (g.stars[i].name.size() > 14 && g.stars[i].name != save.stars[i].name) {
             return range_error(kStarOffset + i * kStarSize,
                                std::format("star {}: name '{}' has {} characters, a star name holds at most 14", i,
                                            g.stars[i].name, g.stars[i].name.size()));
