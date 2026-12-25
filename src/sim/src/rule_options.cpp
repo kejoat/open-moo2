@@ -183,7 +183,8 @@ constexpr std::array<RuleOptionDef, 126> kRegistry{{
      "as destroyed when the battle is over. Fix: it comes home with its damage and its officer. Changes such battles.",
      "1.31: Zerstört feindliches Feuer die Hälfte des Antriebs eines Schiffs, während es einen Kampf verlässt, "
      "entkommt das Schiff, zählt nach dem Kampf aber als zerstört. Fix: Es kommt beschädigt und mit seinem Offizier "
-     "davon. Ändert solche Kämpfe."},
+     "davon. Ändert solche Kämpfe.",
+     true},
     {"fix.combat.frozen_ship_out", F, false, true, "Frozen ships are out of the battle",
      "Eingefrorene Schiffe sind aus dem Kampf",
      "1.31: a ship in suspended time can be boarded, and its jammer and its block against retreats go on "
