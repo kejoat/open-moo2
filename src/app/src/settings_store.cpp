@@ -15,6 +15,7 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::app {
@@ -153,6 +154,19 @@ std::string write_over(const fs::path& file, const std::string& bytes, bool as_i
     return write_text(file, text);
 }
 
+// What the log says about a file whose bytes are no UTF-8 (#1045); empty for every other one.
+std::string encoding_note(const fs::path& file, const std::string& bytes) {
+    const std::size_t line = first_line_not_utf8(bytes);
+    if (line == 0) {
+        return {};
+    }
+    return std::format(
+        "'{}' is not written as UTF-8 (line {}); {}. Save the file as UTF-8 to be sure of its umlauts "
+        "and accents",
+        content::to_utf8(file), line,
+        kNamesAreText ? "such lines are read in the old encoding of this Windows" : "such lines count as they are");
+}
+
 // A file the player protected is not to be changed; replacing it would work on some systems all the same.
 bool write_protected(const fs::path& file) {
     std::error_code ec;
@@ -236,11 +250,8 @@ LoadedConfig load_config(const fs::path& file) {
                         content::to_utf8(file)));
         return out;
     }
-    if (const std::size_t line = first_line_not_utf8(*text); line != 0) {
-        out.warnings.push_back(
-            std::format("'{}' is not written as UTF-8 (line {}); such lines are read in the old encoding of Windows. "
-                        "Save the file as UTF-8 to be sure of its umlauts and accents",
-                        content::to_utf8(file), line));
+    if (std::string note = encoding_note(file, *text); !note.empty()) {
+        out.warnings.push_back(std::move(note));
     }
     ConfigParse parsed = parse_config(*plain);
     out.config = std::move(parsed.config);
@@ -270,6 +281,9 @@ ConfigCreation create_config(const ConfigLocation& at) {
             out.problems.push_back(std::format("cannot read '{}', so '{}' is not written yet and the defaults are used",
                                                content::to_utf8(older), content::to_utf8(at.file)));
             return out;
+        }
+        if (std::string note = encoding_note(older, *bytes); !note.empty()) {
+            out.problems.push_back(std::move(note));
         }
         ConfigParse parsed = parse_config(*text);
         // Its comments and unknown lines come along; when that cannot be done safely, its values alone.
@@ -343,6 +357,9 @@ ConfigCreation rearrange_file(const fs::path& file) {
             fs::remove(backup, ec);
         }
         return leave(error);
+    }
+    if (std::string note = encoding_note(backup, *bytes); !note.empty()) {
+        out.problems.push_back(std::move(note));  // the new file is UTF-8: nobody else would say it
     }
     out.done.push_back(
         std::format("'{}' put into the sections of this version; every setting, comment and unknown line "

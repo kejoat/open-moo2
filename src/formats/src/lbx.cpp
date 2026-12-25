@@ -9,6 +9,7 @@
 #include <limits>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::formats {
 namespace {
@@ -331,7 +332,7 @@ Expected<LbxArchive, LbxError> parse_lbx_archive(Span data, std::string_view nam
 }
 
 Expected<LbxFile, LbxError> read_lbx_file(const std::filesystem::path& path) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) {
         return Unexpected{make_error(LbxErrorCode::io, name, 0, "cannot open the file for reading")};
@@ -351,7 +352,7 @@ Expected<LbxFile, LbxError> read_lbx_file(const std::filesystem::path& path) {
 }
 
 Expected<LbxFileKind, LbxError> check_lbx_layout(const std::filesystem::path& path) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) {
         return Unexpected{make_error(LbxErrorCode::io, name, 0, "cannot open the file for reading")};

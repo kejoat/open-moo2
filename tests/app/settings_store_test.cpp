@@ -15,6 +15,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 
@@ -492,9 +493,8 @@ TEST_CASE("configuration store: a file in UTF-16 or with old line ends counts, a
     CHECK(copies() == 0);
 }
 
-TEST_CASE(
-    "configuration store: a line in the old encoding of Windows counts, and the file is copied before a change (#1045)",
-    "[app][config]") {
+TEST_CASE("configuration store: a line that is no UTF-8 counts, and the file is copied before a change (#1045)",
+          "[app][config]") {
     const fs::path dir = test::unique_root("config-old-encoding");
     const fs::path file = dir / "openmoo2.ini";
     // Written by the program, then changed with an old editor: one line of each kind.
@@ -505,14 +505,47 @@ TEST_CASE(
     REQUIRE(loaded.warnings.size() == 1);  // the log says which line it is
     CHECK(loaded.warnings.front().find("line 5") != std::string::npos);
     CHECK(loaded.config.comfort.music_volume == 7);
-    CHECK(loaded.config.comfort.save_dir == "D:/Spiele/M\xC3\xBCller");
-    CHECK(app::save_folder({}, loaded.config.comfort) == fs::path{std::u8string{u8"D:/Spiele/M\u00FCller"}});
+    // On Windows the letter of this computer's old encoding; elsewhere the very bytes, for a folder is called so there.
+    const std::string folder = kNamesAreText ? from_old_encoding("D:/Spiele/M\xFCller") : "D:/Spiele/M\xFCller";
+    CHECK(loaded.config.comfort.save_dir == folder);
+    CHECK(app::save_folder({}, loaded.config.comfort) == path_from_text(folder));
     CHECK(read(file) == bytes);  // reading changes nothing
     ComfortSettings changed = loaded.config.comfort;
     changed.music_volume = 8;
     CHECK(app::save_settings(file, changed).empty());
-    CHECK(read(dir / "openmoo2-old.ini") == bytes);
     CHECK(read(file).find("# mine: \xC3\xA4") != std::string::npos);
-    CHECK(app::load_config(file).warnings.empty());
-    CHECK(app::load_config(file).config.comfort.save_dir == "D:/Spiele/M\xC3\xBCller");
+    CHECK(app::load_config(file).config.comfort.save_dir == folder);
+    if constexpr (kNamesAreText) {
+        CHECK(read(dir / "openmoo2-old.ini") == bytes);
+        CHECK(is_utf8(read(file)));
+        CHECK(app::load_config(file).warnings.empty());
+    } else {
+        CHECK_FALSE(fs::exists(dir / "openmoo2-old.ini"));
+    }
+}
+
+TEST_CASE(
+    "configuration store: a file of an older version in an old encoding is put in order, and one line says it (#1045)",
+    "[app][config]") {
+    const fs::path dir = test::unique_root("config-old-order");
+    const auto notes = [](const app::ConfigCreation& done) {
+        return std::ranges::count_if(done.problems, [](const std::string& problem) {
+            return problem.find("not written as UTF-8 (line 2)") != std::string::npos;
+        });
+    };
+    const std::string bytes = "music_volume = 7\nsave_dir = D:/M\xFCller\n";
+    write(dir / "openmoo2.ini", bytes);
+    CHECK(notes(app::rearrange_file(dir / "openmoo2.ini")) == 1);
+    CHECK(read(dir / "openmoo2-old.ini") == bytes);
+    CHECK(app::load_config(dir / "openmoo2.ini").config.comfort.music_volume == 7);
+    if constexpr (kNamesAreText) {
+        CHECK(app::load_config(dir / "openmoo2.ini").warnings.empty());
+    }
+    // Taken over from another place.
+    write(dir / "older" / "openmoo2.ini", bytes);
+    app::ConfigLocation at;
+    at.file = dir / "new" / "openmoo2.ini";
+    at.older = {dir / "older" / "openmoo2.ini"};
+    CHECK(notes(app::create_config(at)) == 1);
+    CHECK(app::load_config(at.file).config.comfort.music_volume == 7);
 }
