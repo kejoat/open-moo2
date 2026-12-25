@@ -118,6 +118,10 @@ void send(Session& session, ScoutReport& report) {
             continue;
         }
         const Scout scout = *entry;
+        if (!choice.star && choice.wait) {
+            OPENMOO2_LOG_DEBUG("app", "scouts: ship {} waits: nobody can travel now", ship);
+            continue;  // tried again at the next turn
+        }
         if (!choice.star) {
             OPENMOO2_LOG_DEBUG("app", "scouts: no star left for ship {}, {} guarded", ship, choice.guarded);
             session.scouts.erase(entry);
