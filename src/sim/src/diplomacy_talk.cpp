@@ -938,7 +938,7 @@ void Diplomacy::ai_ask_human() {
         }
         for (int k = 0; k < n(); ++k) {
             if (u8(a, kBond, k) != 0) {
-                const bool within = rnd(100) <= s16(table(r_.break_peace_pct, temper(a, k)));
+                const bool within = rnd(100) <= s16(table(r_.ask_despite_bond_pct, temper(a, k)));
                 if (!within && kind[static_cast<std::size_t>(k)] != 0) {
                     set8(a, kV816, 0, rnd(20) + 0x14);
                     OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} stays silent towards {} for a while", a, k);
