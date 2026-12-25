@@ -349,7 +349,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `build_list` | the player's lists, changed with their own window |
 | `game_last_slot`, `new_game_*`, `last_rules_classic`, `tutorial_offered`, `tutorial_step` | the program's memory |
 
-The rule options themselves (81 fixes, 34 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (134 fixes, 35 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Open
