@@ -10194,6 +10194,62 @@
 			]
 		},
 		{
+			"id": "fix.leaders.navigator_at_once",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "A fleet follows its pilot at once",
+				"de": "Eine Flotte folgt ihrem Navigator sofort"
+			},
+			"sees": {
+				"en": "A pilot joins a fleet under way and it gets no faster. One who leaves right after the order goes on helping it.",
+				"de": "Ein Navigator stößt zu einer Flotte unterwegs, und sie wird nicht schneller. Einer, der gleich nach dem Befehl geht, hilft ihr weiter."
+			},
+			"when": {
+				"en": "Whenever the pilot of a fleet under way changes. So one pilot can start many fleets one after the other.",
+				"de": "Immer wenn der Navigator einer Flotte unterwegs wechselt. So kann ein Navigator viele Flotten nacheinander losschicken."
+			},
+			"right": {
+				"en": "The bonus belongs to the pilot on board.",
+				"de": "Der Bonus gehört zum Navigator an Bord."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Looks at the pilots of every fleet under way before it flies on, and corrects its speed and its turns left.",
+				"de": "Sieht vor jedem Weiterflug nach den Navigatoren einer Flotte und berichtigt ihr Tempo und die restlichen Züge."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "137"
+			},
+			"issue": 815,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 815,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",

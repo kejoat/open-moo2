@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 147> kRegistry{{
+constexpr std::array<RuleOptionDef, 148> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -474,6 +474,12 @@ constexpr std::array<RuleOptionDef, 147> kRegistry{{
      "the first level. Fix: the number shown. Spy defence rises by 2 or 3.",
      "1.31: Ein Gedankenleser gibt die Spionageabwehr einer Stufe weniger, als der Anführer-Schirm zeigt, auf der "
      "ersten Stufe gar nichts. Fix: die gezeigte Zahl. Die Spionageabwehr steigt um 2 oder 3."},
+    {"fix.leaders.navigator_at_once", F, false, true, "A fleet follows its pilot at once",
+     "Eine Flotte folgt ihrem Navigator sofort",
+     "1.31: a fleet under way keeps the speed it had when it got the order, also when its pilot leaves, arrives or "
+     "gets better. Fix: every turn it flies with the pilot it has. Changes arrival times.",
+     "1.31: Eine Flotte unterwegs behält das Tempo vom Augenblick des Befehls, auch wenn ihr Navigator geht, ankommt "
+     "oder besser wird. Fix: Sie fliegt in jedem Zug mit dem Navigator, den sie hat. Ändert Ankunftszeiten."},
     {"fix.leaders.navigator_text", F, true, true, "A pilot's real speed is shown", "Das wahre Tempo eines Navigators",
      "1.31: from the third level on the leaders screen shows more speed for a pilot than his fleet really gets. Fix: "
      "the number that counts. Display only.",

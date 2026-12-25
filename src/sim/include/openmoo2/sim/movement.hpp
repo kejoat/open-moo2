@@ -126,6 +126,8 @@ public:
     void set_destination(const std::vector<int>& ships, int dest, const std::array<std::uint8_t, kTripSize>& trip);
     // false = the original's trip loop would not end.
     [[nodiscard]] bool recompute_etas(int skip_owner);
+    void follow_pilots();
+    [[nodiscard]] std::optional<int> turns_to(int ship, int dest) const;
 
     // ---- retreat and supply recall ----
     void remove_ship(int slot);
