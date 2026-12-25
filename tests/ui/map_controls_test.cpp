@@ -272,6 +272,12 @@ TEST_CASE("galaxy map: the original's keys are there only in Classic", "[ui][gal
                                                                              {'t', "turn"}}) {
         map->handle(letter(key));
         CHECK(opened == name);
+        // A field of the original has its key as a capital letter (0x11c83d): Shift makes no difference, TURN included.
+        opened.clear();
+        ui::InputEvent capital = letter(key);
+        capital.shift = true;
+        map->handle(capital);
+        CHECK(opened == name);
     }
     map->handle(function_key(4));
     CHECK(opened == "relocations");
