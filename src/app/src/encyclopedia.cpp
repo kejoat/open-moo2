@@ -505,15 +505,17 @@ private:
         // What a breakthrough takes depends on the rules of the game (#706).
         const bool kept = rule_option_on(session_, "opt.research.keep_surplus");
         rule("Research breakthrough", "Durchbruch in der Forschung",
-             std::format("A field is not finished just because the collected points reach its cost. Every turn after "
-                         "that there is a chance: the points above the cost as a percentage of the cost. {} A new "
-                         "target keeps the points collected so far.",
-                         kept ? "When it succeeds, only the cost is used up: the points above it count for the next "
-                                "field, as the rules of this game say."
-                              : "When it succeeds, the points are used up, also those above the cost."),
-             std::format("Ein Gebiet ist nicht schon dann fertig, wenn die Punkte seine Kosten erreichen. In jedem Zug "
-                         "danach gibt es eine Chance: die Punkte über den Kosten in Prozent der Kosten. {} Bei einem "
-                         "neuen Ziel bleiben die bisher gesammelten erhalten.",
+             std::format(
+                 "When the collected points reach the cost of a field, it is not finished yet. From then on every turn "
+                 "has a chance of success, and it grows with the points above the cost: a tenth more than the cost "
+                 "gives 10%, twice the cost 100%. {} A new target keeps the points collected so far.",
+                 kept ? "When it succeeds, only the cost is used up: the points above it count for the next "
+                        "field, as the rules of this game say."
+                      : "When it succeeds, the points are used up, also those above the cost."),
+             std::format("Erreichen die gesammelten Punkte die Kosten eines Gebiets, ist es noch nicht fertig. Von da "
+                         "an gibt es in jedem Zug eine Chance, und sie wächst mit den Punkten über den Kosten: ein "
+                         "Zehntel mehr als die Kosten gibt 10 %, das Doppelte der Kosten 100 %. {} Bei einem neuen "
+                         "Ziel bleiben die bisher gesammelten Punkte erhalten.",
                          kept ? "Gelingt es, sind nur die Kosten verbraucht: Die Punkte darüber zählen für das nächste "
                                 "Gebiet, so wollen es die Regeln dieses Spiels."
                               : "Gelingt es, sind die Punkte verbraucht, auch die überzähligen."));
@@ -533,13 +535,13 @@ private:
                     {word(ui::kPlanetClimateWords[c]) + ":", std::format("+{} %", e.maintenance_percent[c])});
             }
         }
-        rule("Upkeep on hostile worlds", "Unterhalt auf feindlichen Welten",
-             "Buildings on these climates cost more upkeep every turn.",
-             "Gebäude kosten auf diesen Klimas in jedem Zug mehr Unterhalt.", std::move(upkeep));
+        rule("Upkeep in harsh climates", "Unterhalt in rauen Klimazonen",
+             "Buildings cost more upkeep every turn in these climates.",
+             "Gebäude kosten in diesen Klimazonen in jedem Zug mehr Unterhalt.", std::move(upkeep));
         rule("Largest population", "Größte Bevölkerung",
              "The largest population of a planet is the base of its size times the percentage of its climate. Some "
              "abilities, buildings and technologies add to it.",
-             "Die größte Bevölkerung eines Planeten ist die Grundzahl seiner Größe mal den Prozentsatz seines Klimas. "
+             "Die größte Bevölkerung eines Planeten ist die Grundzahl seiner Größe mal dem Prozentsatz seines Klimas. "
              "Manche Eigenschaften, Gebäude und Technologien erhöhen sie.");
         rule("Trade goods", "Handelswaren",
              "A colony that builds trade goods, or nothing, turns the industry it does not need into money: two points "

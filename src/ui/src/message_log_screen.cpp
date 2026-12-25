@@ -408,9 +408,10 @@ void MessageLogScreen::draw(Surface& surface) {
                 text += hint;
             }
         } else {
-            constexpr Bilingual kHint{"Point at a message to read it. 1 to 7 and the switches show or hide a kind.",
-                                      "Zeige auf eine Meldung, um sie zu lesen. 1 bis 7 und die Schalter blenden eine "
-                                      "Art ein oder aus."};
+            constexpr Bilingual kHint{
+                "Point at a message to read all of it. The keys 1 to 7 and the switches show or hide a kind.",
+                "Zeige auf eine Meldung, um sie ganz zu lesen. Die Tasten 1 bis 7 und die Schalter blenden eine Art "
+                "ein oder aus."};
             text = std::string{kHint.in(language_)};
         }
         const auto lines = painter.wrap(kHelp, text, kHelpWidth);
