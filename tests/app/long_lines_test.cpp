@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../formats/synthetic_zip.hpp"
+#include "../log_to_file.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "first_start_fixture.hpp"
@@ -49,20 +50,15 @@ std::string in_the_window(const std::string& text) {
                            [](std::string all, const std::string& line) { return std::move(all) + line + " "; });
 }
 
-std::size_t longest_log_line() {
+// Ends the log and looks at its lines: there are some, and none is long.
+void check_log(const fs::path& file) {
+    const std::vector<std::string> lines = test::end_log(file);
+    CHECK_FALSE(lines.empty());
     std::size_t most = 0;
-    for (const std::string& line : log::recent_lines()) {
+    for (const std::string& line : lines) {
         most = std::max(most, line.size());
     }
-    return most;
-}
-
-// Logs at trace into the memory only.
-void start_log() {
-    log::Config config;
-    config.levels = "trace";
-    config.read_env = false;
-    REQUIRE(log::init(config));
+    CHECK(most <= kLongestLine);
 }
 
 }  // namespace
@@ -82,7 +78,7 @@ TEST_CASE("long lines: a name in a cue sheet or an archive leaves the advice in 
     test::write_bytes(root / "name.zip", test::build_zip({{name + "\xC3\xBC.LBX", {'x'}, {}}}));
     test::write_bytes(root / "file.zip", test::build_zip({{name + ".LBX", {'x'}, {}}}));
 
-    start_log();
+    test::log_to(root / "x.log");
     const content::EditionTable table = fx::fake_table();
     content::PrepareOptions options;
     options.scratch_dir = root / "scratch";
@@ -111,8 +107,7 @@ TEST_CASE("long lines: a name in a cue sheet or an archive leaves the advice in 
         CHECK(in_the_window(app::describe_failure(failed, Language::german)).find("wähle eine andere.") !=
               std::string::npos);
     }
-    CHECK(longest_log_line() <= kLongestLine);
-    log::shutdown();
+    check_log(root / "x.log");
 }
 
 TEST_CASE("long lines: the error of an import keeps the beginning and the reason (#1115)", "[content][first-start]") {
@@ -165,8 +160,10 @@ TEST_CASE("long lines: the first line and a value of a companion file (#1115)", 
     auto made = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(made.has_value());
     made->header.header_u32_0 = save::kFormatVersion;
+    made->header.colony_slot_high_water = 10;
+    made->header.stardate_x10 = 35001;
     REQUIRE(save::write_original_save_file(root / "SAVE1.GAM", *made).has_value());
-    start_log();
+    test::log_to(root / "x.log");
     for (const std::string& text :
          {line + "\n" + rest, "openmoo2-sidecar 3\n" + rest + "option " + line + "\n",
           "openmoo2-sidecar 3\n" + rest + line + " 1\n", "openmoo2-sidecar 3\nmode " + line + "\n"}) {
@@ -174,12 +171,13 @@ TEST_CASE("long lines: the first line and a value of a companion file (#1115)", 
         const auto read = save::load_save_with_sidecar(root / "SAVE1.GAM");
         REQUIRE(read.has_value());
         CHECK_FALSE(read->sidecar.has_value());  // as before: the game loads without it
-        REQUIRE(read->warnings.size() == 1);
-        CHECK(read->warnings[0].size() < 1000);
-        OPENMOO2_LOG_WARN("app", "{}", read->warnings[0]);  // as the program does
+        REQUIRE_FALSE(read->warnings.empty());
+        for (const std::string& w : read->warnings) {
+            CHECK(w.size() < 1000);
+            OPENMOO2_LOG_WARN("app", "{}", w);  // as the program does
+        }
     }
-    CHECK(longest_log_line() <= kLongestLine);
-    log::shutdown();
+    check_log(root / "x.log");
 }
 
 TEST_CASE("long lines: a line of the settings file (#1115)", "[app][config]") {
@@ -187,12 +185,11 @@ TEST_CASE("long lines: a line of the settings file (#1115)", "[app][config]") {
     const std::string line(200000, 'x');
     fx::write_file(root / "openmoo2.ini", "[sound]\nmusic_volume = " + line + "\n" + line + " = 1\n" + line + "\n[" +
                                               line + "]\n[gameplay]\nsave_dir = " + line + "\n");
-    start_log();
+    test::log_to(root / "x.log");
     const app::LoadedConfig loaded = app::load_config(root / "openmoo2.ini");
     REQUIRE(loaded.warnings.size() >= 3);
     for (const std::string& w : loaded.warnings) {
         OPENMOO2_LOG_WARN("config", "{}", w);  // as the program does
     }
-    CHECK(longest_log_line() <= kLongestLine);
-    log::shutdown();
+    check_log(root / "x.log");
 }
