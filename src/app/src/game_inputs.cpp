@@ -267,18 +267,26 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
                 return {"A question of the game cannot be shown", "Press TURN to see it again.",
                         "Eine Frage des Spiels lässt sich nicht zeigen",
                         "Beende den Spielzug, dann kommt sie noch einmal."};
+            case DataStop::end:
+                return {"The game is over, but its end cannot be shown", "Press TURN to see it.",
+                        "Das Spiel ist zu Ende, aber der Schluss lässt sich nicht zeigen",
+                        "Beende den Spielzug, um ihn zu sehen."};
             case DataStop::start:
                 break;
         }
         return {"This does not work now", "Please try again.", "Das geht gerade nicht",
                 "Bitte versuche es noch einmal."};
     }();
-    session.data_notice = render::utf8_to_font_text(
-        session.language == Language::german
-            ? std::format("{}: Die Datei {} der Spieldaten ist nicht lesbar. Dein Spiel ist unverändert. {}", w.german,
-                          file, w.german_end)
-            : std::format("{}: the file {} of the game data cannot be read. Your game is unchanged. {}", w.english,
-                          file, w.english_end));
+    // The last turn of a game did run.
+    const bool german = session.language == Language::german;
+    const std::string_view kept = what == DataStop::end ? ""
+                                  : german              ? "Dein Spiel ist unverändert. "
+                                                        : "Your game is unchanged. ";
+    session.data_notice =
+        render::utf8_to_font_text(german ? std::format("{}: Die Datei {} der Spieldaten ist nicht lesbar. {}{}",
+                                                       w.german, file, kept, w.german_end)
+                                         : std::format("{}: the file {} of the game data cannot be read. {}{}",
+                                                       w.english, file, kept, w.english_end));
     OPENMOO2_LOG_WARN("app", "a notice about the data file {} is shown: {}", file, error);
     return true;
 }
@@ -300,6 +308,17 @@ bool hold_question(Session& session, std::string_view error) {
     }
     session.windows_held = true;
     return true;
+}
+
+void hold_end(Session& session, std::string_view error) {
+    if (!tell_data_stop(session, DataStop::end, error)) {
+        session.data_notice = render::utf8_to_font_text(std::format(
+            "{}: {}",
+            session.language == Language::german ? "Das Spiel ist zu Ende, aber der Schluss lässt sich nicht zeigen"
+                                                 : "The game is over, but its end cannot be shown",
+            error));
+    }
+    session.windows_held = true;  // the windows of the last turn do not come instead of it
 }
 
 }  // namespace openmoo2::app

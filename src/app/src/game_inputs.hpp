@@ -36,7 +36,7 @@ namespace openmoo2::app {
 void look_for_missing_file(Session& session);
 
 // What did not happen because of the file.
-enum class DataStop : std::uint8_t { turn, order, question, start };
+enum class DataStop : std::uint8_t { turn, order, question, start, end };
 // Puts the notice for the player into the session (Session::data_notice) when the error is about a file of the data.
 // True = it was about such a file.
 bool tell_data_stop(Session& session, DataStop what, std::string_view error);
@@ -45,5 +45,7 @@ void tell_turn_failed(Session& session, std::string_view error, bool ran);
 // A question of the game that cannot be shown stays open: the player is told, and TURN asks again.
 // False = not because of a file of the data.
 bool hold_question(Session& session, std::string_view error);
+// The end of the game cannot be shown (#1146): the player is told why, whatever the reason, and TURN tries again.
+void hold_end(Session& session, std::string_view error);
 
 }  // namespace openmoo2::app

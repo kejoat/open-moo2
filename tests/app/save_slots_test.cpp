@@ -991,6 +991,53 @@ TEST_CASE("continue: an older game is never opened without a word (#1114)", "[ap
     }
 }
 
+TEST_CASE("the end of a game whose pictures are missing says so, and TURN shows it when they are back (#1146)",
+          "[app][endgame]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "classic" : "remake"));
+        Game g = running_game(classic ? "openmoo2-silent-end-c" : "openmoo2-silent-end", mode);
+        const std::string err = app::end_turn(g.session);  // the made-up game has no human: every turn ends it
+        INFO(err);
+        REQUIRE(err.empty());
+        REQUIRE(g.session.game_end.has_value());
+        const std::size_t scores = g.session.end_scores.size();
+        const auto ended = g.session.save;
+        g.session.language = Language::english;
+        REQUIRE_FALSE(app::open_end_of_game(g.session, {}).has_value());
+        CHECK(g.session.data_notice.starts_with("The game is over"));
+        CHECK(g.session.data_notice.find("SCORE.LBX") != std::string::npos);
+        CHECK(g.session.data_notice.find("unchanged") == std::string::npos);
+        // The map again: TURN ends no further turn, it says the same as long as the file is away.
+        auto screen = app::build_galaxy_map(g.session, "game");
+        REQUIRE(screen);
+        auto* map = dynamic_cast<ui::GalaxyMapScreen*>(screen->get());
+        REQUIRE(map != nullptr);
+        g.session.data_notice.clear();
+        g.session.language = Language::german;
+        CHECK(map->press_turn().kind == ui::Transition::Kind::stay);
+        CHECK(g.session.data_notice.starts_with("Das Spiel ist zu Ende"));
+        CHECK(g.session.data_notice.find("SCORE.LBX") != std::string::npos);
+        CHECK(g.session.save == ended);
+        REQUIRE(g.session.game_end.has_value());
+        CHECK(g.session.end_scores.size() == scores);
+        // A second file is missing: the notice names that one.
+        write_end_pictures(g.data);
+        fs::rename(g.data / "RACEICON.LBX", g.data / "RACEICON.away");
+        CHECK(map->press_turn().kind == ui::Transition::Kind::stay);
+        CHECK(g.session.data_notice.find("RACEICON.LBX") != std::string::npos);
+        // All are back: the end comes, of the same turn.
+        fs::rename(g.data / "RACEICON.away", g.data / "RACEICON.LBX");
+        const ui::Transition shown = map->press_turn();
+        CHECK(shown.kind == ui::Transition::Kind::replace);
+        REQUIRE(shown.next);
+        CHECK(shown.next->name() == "score");
+        CHECK(g.session.data_notice.empty());
+        CHECK(g.session.save == ended);
+        CHECK_FALSE(g.session.game_end.has_value());
+    }
+}
+
 // Runs the whole program on the game's start save with an input script; `save_dir` as given on the command line.
 int run_script(const Game& g, const std::string& text, bool classic, const std::string& save_dir,
                const std::string& auto_save_dir = {}) {
