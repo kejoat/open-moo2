@@ -341,6 +341,84 @@ TEST_CASE("open windows: the whole program closed at every window goes on with t
     CHECK(answered == games);
 }
 
+TEST_CASE("open windows: the landing of a new colony comes back until its star has been named or not (#1145)",
+          "[app][reports][open-windows][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    // A planet with a colony of the viewer that is the only colonised body of its star.
+    const auto lonely = [](const app::Session& s) -> std::optional<std::uint16_t> {
+        for (const save::Star& star : s.save->stars) {
+            int bodies = 0;
+            std::optional<std::uint16_t> own;
+            for (const std::uint16_t p : star.orbit) {
+                if (p < s.save->planets.size() && s.save->planets[p].colony < s.save->colonies.size()) {
+                    ++bodies;
+                    const save::Colony& c = s.save->colonies[s.save->planets[p].colony];
+                    own = c.owner == s.viewer ? std::optional{p} : std::nullopt;
+                }
+            }
+            if (bodies == 1 && own) {
+                return own;
+            }
+        }
+        return std::nullopt;
+    };
+    int games = 0;
+    for (const fs::path& path : case_saves(file)) {
+        INFO(path.filename().string());
+        const fs::path folder = test::unique_root("openmoo2-open-landing");
+        fs::create_directories(folder);
+        auto g = open(path, data, rules, folder);
+        const auto planet = app::hotseat_game(g->session) ? std::nullopt : lonely(g->session);
+        if (!planet || g->session.save->header.stardate_x10 == 35000) {
+            fs::remove_all(folder);
+            continue;
+        }
+        const auto again = [&] {
+            const std::string error = app::write_auto_save(g->session);
+            INFO(error);
+            REQUIRE(error.empty());
+            g.reset();
+            g = open(folder / "SAVE10.omsave", data, rules, folder);
+        };
+        g->session.pending_landing = planet;
+        auto map = app::build_galaxy_map(g->session, "landing");
+        REQUIRE(map);
+        app::arm_research_prompt(g->session, **map);
+        g->stack.request(ui::Transition::restart(std::move(*map)));
+        REQUIRE(next_window(*g));
+        REQUIRE(g->shown() == "landing");
+        again();  // closed during the scene
+        REQUIRE(next_window(*g));
+        REQUIRE(g->shown() == "landing");
+        g->give("click 320 300");  // the prompt over the scene
+        g->run(3);
+        again();  // closed at the prompt
+        REQUIRE(next_window(*g));
+        REQUIRE(g->shown() == "landing");
+        g->give("click 320 300");
+        g->run(3);
+        const auto unnamed = g->session.save;
+        g->give("key escape");  // the prompt goes, the old name stays; the bare scene would not mind the key
+        for (int n = 0; n < 100 && g->shown() == "landing"; ++n) {
+            g->run(1);
+        }
+        CHECK(g->shown() != "landing");
+        CHECK(g->session.save == unnamed);
+        again();  // the question was answered: it does not come again
+        CHECK_FALSE(g->session.pending_landing);
+        ++games;
+        fs::remove_all(folder);
+    }
+    CHECK(games > 0);
+}
+
 TEST_CASE("open windows: a window open while the program is closed comes back (#554)",
           "[app][reports][open-windows][data]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
