@@ -41,7 +41,7 @@ A renamed id goes into `former`. A switch that is taken out of the program gets 
 | `play` | changes results of play: `no`, `only_then` (only where the fault would strike), `yes` (every game) |
 | `default` | `remake` and `classic` ("Recommended"): `on`, `off`, `none` (not offered) |
 | `evidence` | `mark` `verified` (running original or its own routines), `static` (only read) or `unknown`; `how` `played`, `routine`, `reading`, `patch`; `date`; `doc`; `ref` = row in `original-bugs.md`; `note` |
-| `issue`, `commit`, `built` | the issue, the commit and the day of the repair |
+| `issue`, `commit`, `built` | the issue, the commit and the day of the repair: `built` is the day the commit itself carries (author date, in its own time zone), not the day the work began; an old line of the `history` keeps its day |
 | `history` | lines with `date`, `event`, `issue`, and if needed `decision`, `commit`, `note` |
 | `gaps` | what is not known: `basis`, `reason`, `evidence`, `evidence.date`, `history` |
 
