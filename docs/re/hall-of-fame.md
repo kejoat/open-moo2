@@ -14,6 +14,8 @@ shows one message in a box over the score screen (the box of the planets list's 
 click, the hall of fame table; a last click ends it and the game returns to the main menu. The box comes only when the score
 enters the table; a score below every entry goes from the page straight to the table. The remake builds the same
 sequence as one `ui::ScreenChain` (`app::open_end_of_game`): clips (only when a sound sink exists), page, box and table, then the main menu.
+When a file of the page or the table cannot be read, the player is told which one, in both modes, and TURN shows the end as soon as the file is
+back (#1146). What the original does without the file was not tried.
 
 **What plays when** (*live* 2026-12-23, prepared saves, #235):
 
