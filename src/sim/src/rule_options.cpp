@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 152> kRegistry{{
+constexpr std::array<RuleOptionDef, 153> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -390,6 +390,11 @@ constexpr std::array<RuleOptionDef, 152> kRegistry{{
      "wenn sie angreift, aber durch ein Versehen nie, dass sie vernichtet wurde oder fort ist, obwohl die Texte da "
      "sind. Fix: Die Nachrichten melden es.",
      true},
+    {"fix.events.pirate_loot", F, true, true, "Pirates never bring money", "Piraten bringen kein Geld",
+     "1.31: with more than about 65,000 BC the loot of a pirate raid is worked out wrong, and you can even gain money "
+     "by it. Fix: always 30 to 50 % of the money, as with less.",
+     "1.31: Hast du mehr als etwa 65.000 BC, rechnet das Spiel die Beute eines Piratenüberfalls falsch, und du kannst "
+     "dabei sogar Geld gewinnen. Fix: immer 30 bis 50 % des Geldes, wie bei weniger."},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",

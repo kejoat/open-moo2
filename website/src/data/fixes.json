@@ -10420,6 +10420,63 @@
 			]
 		},
 		{
+			"id": "fix.events.pirate_loot",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Pirates never bring money",
+				"de": "Piraten bringen kein Geld"
+			},
+			"sees": {
+				"en": "Pirates rob you, and you have more money than before.",
+				"de": "Piraten rauben dich aus, und du hast mehr Geld als vorher."
+			},
+			"when": {
+				"en": "Only with a very full treasury, above about 65,000 BC.",
+				"de": "Nur bei sehr voller Kasse, ab etwa 65.000 BC."
+			},
+			"right": {
+				"en": "30 to 50 % are lost, as with a smaller treasury.",
+				"de": "30 bis 50 % sind weg, wie bei einer kleineren Kasse."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Keeps the whole amount.",
+				"de": "Behält den ganzen Betrag."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "144"
+			},
+			"issue": 821,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 821,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
