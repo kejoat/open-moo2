@@ -74,7 +74,9 @@ struct FleetSight {
     std::uint16_t x = 0;           // galaxy position of the ships (used for in_transit)
     std::uint16_t y = 0;
     std::uint16_t ships = 0;  // ships of the fleet that are seen
-    FleetCounts counts{};     // all ships of the owner at the head ship's position (the star system popup's tooltip)
+    // All ships of the owner at the head ship's position (the star system popup's tooltip, the line of the fleets
+    // screen); with ViewOptions::count_seen_ships those the viewer sees.
+    FleetCounts counts{};
     std::string head_name{};  // name of the fleet's first ship (the tooltip of a monster fleet)
     // Movement line (docs/re/galaxy-map.md "Movement lines"): the star it runs to, kNoStar when the viewer sees none.
     std::uint16_t line_to = kNoStar;
@@ -121,6 +123,8 @@ void fill_system_fleets(StarSystemView& view, const GalaxyView& galaxy);
 // stealth value of 500 (1.31 only counts a damaged one, so a working device hides nothing).
 struct ViewOptions {
     bool cloaked_ships_stay_hidden = false;
+    // Repairs of what screens tell (docs/re/original-bugs.md 2.7); off = the original.
+    bool count_seen_ships = false;       // fix.ui.hidden_ship_counts: a fleet's counts hold only ships the viewer sees
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 

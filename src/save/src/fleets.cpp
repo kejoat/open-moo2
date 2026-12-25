@@ -26,8 +26,8 @@ constexpr std::size_t kLeaderTimerOffset = 0x37;  // leader: turns until it arri
 constexpr std::size_t kRelocationOffset = 0x54;   // star: u16 per empire, the star its new ships go to
 
 // The small star map's stars (the same markers as the planets list: docs/re/planets-list.md "Star map").
-std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing,
-                                           MapShift shift) {
+std::vector<sim::PlanetsMapStar> map_stars(const SaveFile& save, sim::PlayerId viewer, bool all_seeing, MapShift shift,
+                                           const sim::ViewOptions& options) {
     std::vector<sim::PlanetsMapStar> out;
     const std::size_t count = std::min<std::size_t>(save.star_count, save.stars.size());
     for (std::size_t s = 0; s < count; ++s) {
@@ -124,7 +124,8 @@ int star_mark(const SaveFile& save, const Star& star, sim::PlayerId viewer, bool
     return best;
 }
 
-Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer, std::string_view name) {
+Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer, std::string_view name,
+                                                    const sim::ViewOptions& options) {
     if (viewer >= save.player_count || viewer >= save.players.size()) {
         return Unexpected{
             SaveError{.code = SaveErrorCode::count_out_of_range,
@@ -141,7 +142,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
         return Unexpected{block.error()};
     }
     // Stars and names first, then the ships of every icon the viewer sees.
-    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer);
+    const sim::GalaxyView seen = sim::galaxy_view(*game, viewer, options);
     const Player& me = save.players[viewer];
     // A lore officer shows the owners as the race pick does (seen in the original, #675).
     const bool all_seeing = me.raw[kPlayerAllSeeingOffset] != 0 || me.raw[kPlayerGalacticLoreOffset] != 0;
@@ -150,7 +151,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     out.viewer = viewer;
     out.map_scale = block->whole_galaxy_scale;
     const MapShift shift = small_map_shift(*block);
-    out.stars = map_stars(save, viewer, all_seeing, shift);
+    out.stars = map_stars(save, viewer, all_seeing, shift, options);
     out.star_facts = star_facts(save, viewer, all_seeing, out.stars);
     for (std::size_t p = 0; p < save.players.size() && p < save.player_count; ++p) {
         out.race_names.push_back(save.players[p].race);

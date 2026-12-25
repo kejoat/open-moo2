@@ -35,7 +35,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session
     OPENMOO2_LOG_TRACE("app", "monster demand for player {} at star {}", q.human, q.star);
     auto e = session.assets->e_strings();
     auto art = ui::load_monster_demand_art(*session.assets, game.players.size() > ui::kDataColours);
-    auto map = save::to_colonies_list_view(game, static_cast<std::uint16_t>(q.human), session.rules->economy);
+    auto map = save::to_colonies_list_view(game, static_cast<std::uint16_t>(q.human), session.rules->economy,
+                                           session.save_name, session_view_options(session));
     if (!e || !art || !map) {
         return Unexpected<std::string>{!e ? e.error() : !art ? art.error() : map.error().message};
     }
