@@ -3,6 +3,8 @@
 // Replacing files whole or not at all (safe_file.hpp).
 #include "openmoo2/core/safe_file.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <format>
 #include <fstream>
 #include <system_error>
@@ -26,6 +28,21 @@
 
 namespace openmoo2 {
 namespace {
+
+// The room DiskFullAfter leaves; the largest number = nobody asks.
+constexpr std::uint64_t kEnough = UINT64_MAX;
+std::atomic<std::uint64_t> room{kEnough};
+
+// How many of `wanted` bytes still fit.
+std::size_t fitting(std::size_t wanted) noexcept {
+    const std::uint64_t left = room.load();
+    if (left == kEnough) {
+        return wanted;
+    }
+    const std::uint64_t fits = std::min<std::uint64_t>(left, wanted);
+    room.store(left - fits);
+    return static_cast<std::size_t>(fits);
+}
 
 std::filesystem::path beside(const std::filesystem::path& file) {
     std::filesystem::path out = file;
@@ -72,11 +89,12 @@ bool flush_to_disk(const std::filesystem::path& file) {
 
 std::optional<FileProblem> write_beside(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
     const std::filesystem::path temp = beside(file);
+    const std::size_t fits = fitting(bytes.size());
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-              static_cast<std::streamsize>(bytes.size()));
+              static_cast<std::streamsize>(fits));
     out.close();
-    if (!out || !flush_to_disk(temp)) {
+    if (!out || fits < bytes.size() || !flush_to_disk(temp)) {
         OPENMOO2_LOG_DEBUG("core", "'{}': {} bytes could not be written", log::path_str(temp), bytes.size());
         drop_beside(file);
         return FileProblem::write;
@@ -114,6 +132,13 @@ std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::
 std::string file_problem_text(FileProblem problem, std::size_t bytes) {
     return problem == FileProblem::write ? std::format("cannot write {} bytes", bytes)
                                          : std::string{"cannot replace the file with the written copy"};
+}
+
+DiskFullAfter::DiskFullAfter(std::uint64_t bytes) noexcept {
+    room.store(bytes);
+}
+DiskFullAfter::~DiskFullAfter() {
+    room.store(kEnough);
 }
 
 std::span<const std::uint8_t> bytes_of(std::string_view text) noexcept {

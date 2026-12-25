@@ -47,3 +47,23 @@ TEST_CASE("safe file: the new content takes the old one's place, and a failure l
     CHECK_FALSE(fs::exists(dir / "taken.tmp"));
     CHECK(text_of(file) == "two");
 }
+
+TEST_CASE("safe file: a disk that is full after some bytes costs nothing of the file of before (#1110)", "[core]") {
+    const fs::path dir = test::unique_root("openmoo2-safe-file-full");
+    fs::create_directories(dir);
+    const fs::path file = dir / "a.txt";
+    REQUIRE_FALSE(replace_file(file, bytes_of("before")).has_value());
+    for (const std::uint64_t room : {0U, 1U, 4U}) {
+        const DiskFullAfter full(room);
+        CHECK(replace_file(file, bytes_of("after")) == FileProblem::write);
+        CHECK(text_of(file) == "before");
+        CHECK(std::distance(fs::directory_iterator(dir), fs::directory_iterator()) == 1);
+    }
+    {
+        const DiskFullAfter full(8);  // enough for the first, not for the second
+        CHECK_FALSE(replace_file(file, bytes_of("after")).has_value());
+        CHECK(replace_file(file, bytes_of("later")) == FileProblem::write);
+    }
+    CHECK(text_of(file) == "after");
+    CHECK_FALSE(replace_file(file, bytes_of("later")).has_value());
+}

@@ -721,8 +721,8 @@ std::string save_to_slot(Session& session, int number, std::string_view name) {
     return err;
 }
 
-// The sentences for a game that did not get to SAVEn of `dir` (#1084).
-static std::string not_saved_text(const Session& session, const fs::path& dir, int number) {
+// The sentences for a game that did not get to the file `stem` of `dir` (#1084).
+static std::string not_saved_text(const Session& session, const fs::path& dir, std::string_view stem) {
     const bool de = session.language == Language::german;
     const std::string_view what = de ? "Das Spiel konnte nicht gespeichert werden" : "The game could not be saved";
     if (campaign_forbids_saving(session)) {
@@ -736,7 +736,7 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, i
                            de ? "Der Ordner für Spielstände gehört zum Originalspiel, und dort schreibt OpenMOO2 nie."
                               : "the save folder belongs to the original game, and OpenMOO2 never writes there.");
     }
-    const std::string name = content::to_utf8(game_save_path(session, {}, std::format("SAVE{}", number)));
+    const std::string name = content::to_utf8(game_save_path(session, {}, stem));
     return de ? std::format(
                     "{}. Vielleicht ist der Datenträger voll, oder {} ist schreibgeschützt oder in einem anderen "
                     "Programm geöffnet.",
@@ -746,12 +746,22 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, i
 }
 
 std::string slot_not_saved_text(const Session& session, int number) {
-    return not_saved_text(session, session.save_dir, number);
+    return not_saved_text(session, session.save_dir, std::format("SAVE{}", number));
 }
 
 std::string auto_not_saved_text(const Session& session) {
     return not_saved_text(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir,
-                          kAutoSaveSlot);
+                          std::format("SAVE{}", kAutoSaveSlot));
+}
+
+std::string turn_not_saved_text(const Session& session) {
+    return std::format(
+        "{} {}", not_saved_text(session, session.turn_save_dir, "AUTOSAVE"),
+        session.language == Language::german
+            ? "Von den älteren automatischen Spielständen geht keiner verloren. Diese Meldung kommt erst "
+              "wieder, wenn das Speichern inzwischen geklappt hat."
+            : "None of the older automatic saves is lost. This message comes again only "
+              "after saving has worked in between.");
 }
 
 fs::path auto_save_folder(const Session& session) {
@@ -909,40 +919,82 @@ void keep_unknown_file(const Session& session, const fs::path& file) {
     }
 }
 
-void shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
-    const auto file = [&](int slot) {
-        return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
-    };
-    // The save with its sidecar, both or neither (#992).
-    const auto move = [&session](const fs::path& from, const fs::path& to) {
-        if (const std::string err = save::move_save_with_sidecar(from, to); !err.empty()) {
-            OPENMOO2_LOG_WARN("app", "auto-save: cannot move {} to {}: {}", log::path_str(from), log::path_str(to),
-                              err);
-            return;
-        }
-        // What is remembered of the file goes with it; its content is compared again at its next use.
-        auto& own = session.own_files->files;
-        own.erase(to);
-        if (auto node = own.extract(from)) {
-            node.key() = to;
-            own.insert(std::move(node));
-        }
-        OPENMOO2_LOG_DEBUG("app", "auto-save {} moved to {}", log::path_str(from), log::path_str(to));
-    };
-    // Only the last file is lost, and only when one moves onto it.
+// The files of the save of every turn: 1 = AUTOSAVE, 2 = AUTOSAVE2 and so on. 0 = the new one until it has its place.
+static fs::path turn_save_file(const Session& session, const fs::path& dir, int slot) {
+    return game_save_path(session, dir, slot == 1 ? std::string{"AUTOSAVE"} : std::format("AUTOSAVE{}", slot));
+}
+
+// Moves a save with its sidecar, both or neither (#992); false when it had to stay.
+static bool move_turn_save(const Session& session, const fs::path& from, const fs::path& to) {
+    if (const std::string err = save::move_save_with_sidecar(from, to); !err.empty()) {
+        OPENMOO2_LOG_WARN("app", "auto-save: cannot move {} to {}: {}", log::path_str(from), log::path_str(to), err);
+        return false;
+    }
+    // What is remembered of the file goes with it; its content is compared again at its next use.
+    auto& own = session.own_files->files;
+    own.erase(to);
+    if (auto node = own.extract(from)) {
+        node.key() = to;
+        own.insert(std::move(node));
+    }
+    OPENMOO2_LOG_DEBUG("app", "auto-save {} moved to {}", log::path_str(from), log::path_str(to));
+    return true;
+}
+
+bool shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
     const int last = std::clamp(slots, 1, kAutosaveSlotsMax);
-    std::error_code last_ec;
-    if (last == 1 || fs::exists(file(last - 1), last_ec)) {
-        keep_other_game(session, file(last));
+    // Only the files below the first gap move, so the last one is lost only when every place is taken (#1110).
+    int free = 1;
+    std::error_code ec;
+    while (free <= last && fs::exists(turn_save_file(session, dir, free), ec)) {
+        ++free;
     }
-    // From the oldest to the newest, so that no file is overwritten before it has moved.
-    for (int slot = std::min(slots, kAutosaveSlotsMax); slot > 1; --slot) {
-        std::error_code ec;
-        if (!fs::exists(file(slot - 1), ec)) {
-            continue;
+    if (ec) {
+        OPENMOO2_LOG_WARN("app", "auto-save: cannot look at {}: {}", log::path_str(turn_save_file(session, dir, free)),
+                          ec.message());
+        return false;
+    }
+    if (free > last) {
+        free = last;
+        if (!keep_other_game(session, turn_save_file(session, dir, last))) {
+            return false;
         }
-        move(file(slot - 1), file(slot));
     }
+    // From the oldest to the newest; the first that cannot move stops all, else the next one would take its place.
+    for (int slot = free; slot > 1; --slot) {
+        if (!move_turn_save(session, turn_save_file(session, dir, slot - 1), turn_save_file(session, dir, slot))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string write_turn_save(const Session& session, const fs::path& dir, int slots, const save::SaveFile& game) {
+    if (std::string problem = prepare_folder(dir); !problem.empty()) {
+        return problem;
+    }
+    // The new save is whole on the disk before an older one moves or goes (#1110).
+    const fs::path fresh = turn_save_file(session, dir, 0);
+    const auto take_in = [&] {
+        return shift_auto_saves(session, dir, slots) && move_turn_save(session, fresh, turn_save_file(session, dir, 1));
+    };
+    // One of an earlier turn that did not get its place: the program ended there, or a file was held.
+    if (std::error_code ec; fs::exists(fresh, ec)) {
+        const bool whole = [&] {
+            const log::Quiet quiet;
+            return save::load_save_with_sidecar(fresh).has_value();
+        }();
+        if (!(whole && take_in()) && !keep_other_game(session, fresh)) {
+            return std::format("{} holds another game that cannot be kept", content::to_utf8(fresh.filename()));
+        }
+    }
+    if (std::string err = write_game_save(session, game, fresh); !err.empty()) {
+        return short_message(std::move(err), fresh);
+    }
+    if (!take_in()) {
+        OPENMOO2_LOG_WARN("app", "the newest auto-save stays at {}", log::path_str(fresh));
+    }
+    return {};
 }
 
 fs::path quick_save_path(const Options& options, const Session& session) {
