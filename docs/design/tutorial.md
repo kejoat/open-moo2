@@ -72,7 +72,7 @@ What the campaign file prepares:
 | 21 | 5 | fleet | the four new ships, the target star | transports need escort; before the colony it was out of reach |
 | 22 | 5-7 | turns_4 | TURN, three times | - |
 | 23 | 7 | target | the planet | its two guards fight with it; the game refuses the fleet of an owner who has a colony there |
-| 24 | 7 | battle | reads two pages | whose turn it is; weapons, shield, armour, structure |
+| 24 | 7 | battle | reads two pages | whose turn it is; the ship, its weapons, how much it can still take |
 | 25 | 7 | near | the dot on the radar, the marked cell | near shots hit more often and harder |
 | 26 | 7 | fire | the enemy | all weapons that reach fire at once |
 | 27 | 7 | done | DONE | one ship after the other |
@@ -83,7 +83,7 @@ What the campaign file prepares:
 | 32 | 7-8 | result | watches | - |
 
 Changed against the list the owner saw before: the scout is the only ship at first, the colony ship and the warships come when they are needed; the two guards stand
-there from the start; the shields are a part of step 24; the battle is one round.
+there from the start; step 24 no longer speaks of shields, nothing in this battle needs them; the battle is one round.
 
 **Where the home star is** (#1010): when the star map appears, it comes closer until the home star stands large in the middle; the star blinks three times and the map goes
 back to where it was. The box and its mark come after that. A click or a key ends it at once. It is `"look_at"` of the step, a part of the format
