@@ -252,7 +252,29 @@ bool CampaignGuide::moved() {
     return now != *started_;
 }
 
+// A step of the screens before a map does not wait for them when the map began without them: a second attempt, a loaded
+// game (#1085). The question for the name of the home star comes with the map or not at all.
+bool CampaignGuide::passed_by(const campaign::GuideStep& step) const {
+    constexpr std::string_view kStarName = "home-star-prompt";
+    constexpr int kComesWithMap = 60;
+    if (!session_.campaign || step.way.empty()) {
+        return false;
+    }
+    bool name = false;
+    for (const campaign::GuidePlace& place : step.way) {
+        if (place.screen == kStarName) {
+            name = true;
+        } else if (!among(kPipes, place.screen)) {
+            return false;
+        }
+    }
+    return !name || map_alone_ >= kComesWithMap;
+}
+
 bool CampaignGuide::done(const campaign::GuideStep& step) {
+    if (passed_by(step)) {
+        return true;
+    }
     const std::string_view screen = stack_.top()->name();
     const auto open = [this](std::string_view name) { return stack_.holds(name); };
     // A step of a battle ends with it, however it was fought.
@@ -370,6 +392,7 @@ void CampaignGuide::tick() {
     if (!running() || stack_.finished() || stack_.empty() || stack_.fading()) {
         return;
     }
+    map_alone_ = stack_.top()->name() == "galaxy-map" ? map_alone_ + 1 : 0;
     // A new map brings its state along; a step may end by what was there already.
     while (const campaign::GuideStep* step = current()) {
         if (!done(*step)) {
