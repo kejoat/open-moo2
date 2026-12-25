@@ -633,7 +633,7 @@ void Comforts::ask_quick_load() {
     const std::string text = quick_load_question(session_, state->stardate_x10, running);
     const auto standing = std::make_shared<int>(0);  // lives as long as the question
     load_question_ = standing;
-    stack_.push(std::make_unique<ui::ConfirmBoxScreen>(
+    auto question = std::make_unique<ui::ConfirmBoxScreen>(
         std::move(*art), fonts(), render::utf8_to_font_text(text),
         [this, path, standing](bool yes) {
             OPENMOO2_LOG_DEBUG("app", "quick load of {}: yes={}", log::path_str(path), yes);
@@ -641,7 +641,9 @@ void Comforts::ask_quick_load() {
                 load_now_ = path;
             }
         },
-        ui::box_text_base(ui::kQuestionKindBase, 0)));
+        ui::box_text_base(ui::kQuestionKindBase, 0));
+    question->set_beside_game();
+    stack_.push(std::move(question));
 }
 
 // Ctrl+Z: takes the last order back where that is safe.

@@ -126,7 +126,6 @@ private:
     bool blocked_ = false;    // it went down where nothing reacts: so does its release
     std::int64_t ticks_ = 0;  // since the program started
     std::string told_{};      // the text the log told last
-    std::string question_{};  // our own question about leaving
     // The game is read once per state.
     std::unique_ptr<sim::TurnState> state_{};
     std::shared_ptr<const save::SaveFile> state_of_{};
