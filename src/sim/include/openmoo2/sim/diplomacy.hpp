@@ -153,7 +153,8 @@ public:
 
     // ---- events and treaty changes (sections 2 and 4) ----
     // `subj` judges an action of `other` (amount, kind of event); -10000 only tells a human.
-    void relation_event(I amount, I other, I subj, I kind, I x1 = 0, I x2 = 0);
+    // `limits`: a big change stops at the limits of a relation also without fix.diplomacy.relation_overflow.
+    void relation_event(I amount, I other, I subj, I kind, I x1 = 0, I x2 = 0, bool limits = false);
     // End one agreement, with the penalty for the side that ends it.
     void end_research(int a, int b);
     void end_trade(int a, int b);

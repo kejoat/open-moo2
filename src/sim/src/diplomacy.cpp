@@ -239,7 +239,7 @@ void Diplomacy::notify_allies(I other, I subj, I x1) {
     }
 }
 
-void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I x2) {
+void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I x2, bool limits) {
     amount = s16(amount);
     kind = s16(kind);
     const I other64 = s16(other_in);
@@ -339,8 +339,8 @@ void Diplomacy::relation_event(I amount, I other_in, I subj_in, I kind, I x1, I 
         }
         if (amt != 0) {
             // The original adds in one byte and looks at the limits afterwards, so a big change wraps round.
-            const I next = r_.fix_relation_overflow ? std::clamp<I>(i8(subj, kAtt, other) + amt, -100, 100)
-                                                    : u8(subj, kAtt, other) + amt;
+            const I next = r_.fix_relation_overflow || limits ? std::clamp<I>(i8(subj, kAtt, other) + amt, -100, 100)
+                                                              : u8(subj, kAtt, other) + amt;
             set8(subj, kAtt, other, next);
             clamp_att(subj, other);
             for (int j = 0; j < 3; ++j) {
