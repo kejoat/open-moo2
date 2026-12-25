@@ -802,6 +802,25 @@ void AiFleets::reach_table() {
             }
         }
     }
+    // A warship that a campaign holds is not in the list, because nobody orders it, but it is strength at its own star
+    // for everybody (docs/design/campaign.md section 19). Without a campaign there is none.
+    const auto& sh = st().ships;
+    for (int i = st().num_ships - 1; i >= 0; --i) {
+        const int owner = sh.i8(i, kShOwner);
+        const int star = sh.i16(i, kShLoc);
+        if (!ship_held(sh, i) || sh.u8(i, kShKind) != 0 || sh.u8(i, kShMode) != 0 || owner < 0 ||
+            owner >= st().num_players || star < 0 || star >= env_.num_stars) {
+            continue;
+        }
+        const auto& tbl = st().stars.u8(star, kSNebula) != 0 ? ai_.nebula_strengths() : ai_.strengths();
+        for (int foe = st().num_players - 1; foe >= 0; --foe) {
+            const std::size_t idx = rows.at(i, foe);
+            const std::uint32_t v = foe != owner && idx < tbl.size() ? tbl[idx] : 0U;
+            for (int slot = 0; slot < kAiTurns; ++slot) {
+                add32(r, 4 * rows.foe_turn(star, owner, foe, slot), v);
+            }
+        }
+    }
 }
 
 // Per star and empire: what its colonies there are worth and how threatened they are.

@@ -18,6 +18,7 @@
 #include "ai_support.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/sim/ai_fleets.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
@@ -141,6 +142,15 @@ TEST_CASE("ai fleet data: warship list, fleet index, sighting and ship turns of 
     // no ranges (no colonies): no travel turns, no reach
     CHECK(fd.turns[0] == 0xFF);
     CHECK(u16_at(fd.reach, 0) == 0);
+
+    // A campaign holds the second warship: it takes no order, but everybody counts it at its star, now and later.
+    const auto at_star_2 = [&](int turn) { return u16_at(fd.reach, 4 * fd.rows.foe_turn(2, 1, 0, turn)); };
+    ai.strengths().assign(fd.rows.at(s.num_ships, 0), 7);  // every ship as strong as that against everybody
+    s.ships.set_mark(1, ship_mark(0, true));
+    fleets.data_tables();
+    CHECK(fd.ship_list_count == 2);
+    CHECK(at_star_2(0) == 7);
+    CHECK(at_star_2(9) == 7);
 }
 
 TEST_CASE("ai fleet data: the C++ data pass tables reproduce the model on the player's saves", "[ai][fleets][data]") {
