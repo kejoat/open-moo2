@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 140> kRegistry{{
+constexpr std::array<RuleOptionDef, 141> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -752,6 +752,11 @@ constexpr std::array<RuleOptionDef, 140> kRegistry{{
      "1.31: Das Verschrotten eines erbeuteten Schiffs kann eine neue Technologie melden, ohne eine zu nennen, oder"
      " dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung.",
      true},
+    {"fix.ui.serious_reports", F, true, true, "Forced sales are serious reports", "Notverkäufe sind wichtige Meldungen",
+     "1.31: with \"only serious reports\" the summary of the turn stays closed when ships, buildings or leaders had "
+     "to go for want of money. Fix: it opens for them.",
+     "1.31: Mit „nur Wichtiges“ bleibt die Übersicht der Runde zu, wenn Schiffe, Gebäude oder Anführer aus "
+     "Geldmangel gehen mussten. Fix: Sie öffnet sich dafür."},
     {"fix.ui.ship_numbers", F, true, true, "Numbers of a ship", "Zahlen eines Schiffs",
      "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window "
      "halves a race's defense against missiles, shows negative structure with Tactical Combat off, and adds a "
