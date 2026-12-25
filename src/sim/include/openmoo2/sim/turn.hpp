@@ -428,6 +428,11 @@ struct TurnHooks {
     // `replay` = the side blocks and the generator state before the fight (what the ground combat screen replays).
     std::function<void(TurnState&, EconomyState& tables, int colony, int attacker, bool won, const InvasionResult&)>
         invasion_shown{};
+    // Step 25, after the human `attacker` has taken a colony by its troops or by mind control: the technologies he got
+    // with it, in the order they were drawn, one to four (the original shows them in the laboratory, #1196). No effect
+    // on the simulation, no draw.
+    std::function<void(TurnState&, EconomyState& tables, int colony, int attacker, const std::vector<int>& techs)>
+        techs_captured{};
     // Stands in for the bombardment of a beaten colony with Tactical Combat on (0x42781, sim::tactical_bombardment):
     // fills +2..+7 of the record (bomb and biological hits). Without a hook the routine runs.
     std::function<void(TurnState&, EconomyState& tables, const std::vector<int>& fleet, BombRecord& rec)>

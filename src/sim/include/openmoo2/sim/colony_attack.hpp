@@ -116,6 +116,8 @@ struct ColonyAttackEnv {
     std::function<void(const InvasionResult&)> ground_replay{};
     // Just before the "bombing" screen: the record the results box lists (#278).
     std::function<void(const BombRecord&)> bomb_replay{};
+    // Just before the "captured_tech" screen: the technologies the human `attacker` got with `colony` (#1196).
+    std::function<void(int colony, int attacker, const InvasionResult&)> techs_replay{};
 };
 
 // The rule tables of an attack.

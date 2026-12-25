@@ -117,7 +117,7 @@ bool to_council(Game& g, const std::vector<render::Point>& clicks) {
             if (fought++ % 60 == 2) {
                 g.click({300, 373});  // AUTO; again only when the battle has not ended for long
             }
-        } else if (g.shown() == "ground-combat") {
+        } else if (g.shown() == "ground-combat" || g.shown() == "science") {
             g.click({320, 240});
         } else if (g.shown() != "council" && g.shown() != "turn-battles" && next < clicks.size()) {
             g.click(clicks[next++]);
