@@ -139,6 +139,36 @@ TEST_CASE("battle windows: Classic has none and finds cloaked ships as the origi
     }
 }
 
+// In its own turn, too: no name, picture, speed or list, only that it is hidden (#1154).
+TEST_CASE("battle windows: the panel tells nothing of a hidden ship that has its turn", "[ui][tactical]") {
+    Played p(1280);
+    sim::TacticalState& s = *p.state;
+    auto& S = s.combat.ships;
+    const int viewer = p.screen->setup().viewer;
+    const int foe = p.foe();
+    REQUIRE(foe > 0);
+    S.w16(foe, sf::weapon(0, sf::w_id), 3);
+    const auto told = [&] { return ui::tactical_panel(s, nullptr, classic().combat, nullptr, {}, foe, false, {}); };
+    for (const int state : {0, 1}) {  // seen, half cloaked
+        S.w8(foe, sf::cloak_state, state);
+        ui::TacticalPanel panel = told();
+        CHECK_FALSE(ui::hide_battle_turn(panel, s, foe, viewer, Language::english));
+        CHECK(panel.left.ship == foe);
+        CHECK_FALSE(panel.lines.empty());
+        CHECK_FALSE(panel.systems.empty());
+        CHECK(panel.instead.empty());
+    }
+    S.w8(foe, sf::cloak_state, 4);
+    ui::TacticalPanel own = told();
+    CHECK_FALSE(ui::hide_battle_turn(own, s, foe, S.u8(foe, sf::owner), Language::english));  // to its owner it is
+    ui::TacticalPanel panel = told();
+    CHECK(ui::hide_battle_turn(panel, s, foe, viewer, Language::german));
+    CHECK(panel.left == ui::TacticalPanelShip{});
+    CHECK(panel.lines.empty());
+    CHECK(panel.systems.empty());
+    CHECK(panel.instead == "Getarnt");
+}
+
 // The ship pointed at last stays in the target's tiles while the pointer is on the panel, but not when it hides.
 TEST_CASE("battle windows: a ship that hides is not given away by the panel", "[ui][tactical][wide]") {
     for (const bool hide : {true, false}) {

@@ -464,7 +464,8 @@ As it comes (H ship, A and W weapons with and without numbers, C crew, S special
   distance, legal). Missiles, torpedoes and bombs have no chance; missiles show the damage at the start (two kinds lose some on
   the way). Fighters and devices show nothing. 
 - **A click in the list of ships** gives that ship the turn. With ship initiative the order is fixed: a notice says so (#1154).
-- **Cloaked enemy ships** are left out of every window, whatever `battle_hide_cloaked` says; the list of ships has only the viewer's.
+- **Cloaked enemy ships** are left out of every window, whatever `battle_hide_cloaked` says; the list of ships has only the viewer's. When such a ship has its turn, the own side's tiles say "Cloaked"; its name,
+  picture and speed are left out as well with `battle_hide_cloaked`, also in the panel without tiles (`hide_battle_turn`, #1154). The dot on the radar stays, as in the original (#470).
 - **Look:** edges and rows are the columns of the original's systems window, its plain column repeated; the colours of the tabs are those of the original's two painted tabs.
 - **Wider than the field:** the field has 81 cells, 1620 columns. On a wider canvas (up to 2560) it stands in the middle between two dotted lines, with stars beside it, and the panel goes on to both edges. A canvas higher than its 68 rows does the same ([`tall-screens.md`](tall-screens.md) "Step 10").
 
