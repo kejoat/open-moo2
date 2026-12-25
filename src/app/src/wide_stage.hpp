@@ -15,6 +15,10 @@
 #include "openmoo2/ui/backdrop.hpp"
 #include "openmoo2/ui/surface.hpp"
 
+namespace openmoo2::ui {
+class ScreenStack;
+}
+
 namespace openmoo2::app {
 
 // True when the run follows the widescreen setting or --canvas-width. Runs with scripted input or screenshots keep the
@@ -46,6 +50,18 @@ using ShowsMore = std::function<bool(render::Size canvas, render::Size than, boo
 // out for.
 [[nodiscard]] std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting,
                                       int picture_size) noexcept;
+
+// Tells the screen on top where the pointer is when the picture has got another size under a hand that rests (#454).
+// During a fade the screen stack passes nothing on, so the news waits for its end.
+class PointerNews {
+public:
+    void size_changed() noexcept { wanted_ = true; }
+    // Every frame, with the pointer's place in the picture as it is now. True: the screen has heard of it.
+    bool tell(ui::ScreenStack& stack, render::Point at);
+
+private:
+    bool wanted_ = false;
+};
 
 // Top-left corner of a picture in the middle of a stage.
 [[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture) noexcept;

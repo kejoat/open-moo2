@@ -6,6 +6,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/ui/pointer.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -119,6 +120,18 @@ std::int32_t box_factor(render::Size area, const Options& options, Widescreen se
     };
     const std::int32_t shown = scale(picture_size);
     return shown > 0 ? std::max(scale(0) / shown, 1) : 1;
+}
+
+bool PointerNews::tell(ui::ScreenStack& stack, render::Point at) {
+    if (!wanted_ || stack.fading()) {
+        return false;
+    }
+    wanted_ = false;
+    ui::InputEvent moved;
+    moved.type = ui::InputEvent::Type::mouse_move;
+    moved.pos = at;
+    stack.handle(moved);
+    return true;
 }
 
 // Where the picture of the screens stands on the stage.

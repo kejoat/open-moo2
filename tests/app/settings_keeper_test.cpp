@@ -154,6 +154,9 @@ TEST_CASE("settings cancel: every setting of every page comes back, the file sta
                 for (std::size_t down = 0; down <= i; ++down) {
                     page->handle(key(ui::Key::down));
                 }
+                if (row.key == "picture_size") {  // dimmed with every other use of a wide window
+                    page->change([](ComfortSettings& v) { v.widescreen = Widescreen::crisp; });
+                }
                 const int before = run.acted;
                 page->handle(key(ui::Key::left));
                 page->handle(key(ui::Key::right));
@@ -296,11 +299,12 @@ TEST_CASE("settings cancel: the picture size with Accept, Default and Cancel (#4
         CHECK(bytes(run.file).find("picture_size = auto\r\n") != std::string::npos);
     }
     {  // a step and Accept
-        const auto page = run.open(ui::SettingsPage::graphics);
+        Running other("picture-step", "[graphics]\r\nwidescreen = crisp\r\n");
+        const auto page = other.open(ui::SettingsPage::graphics);
         step(*page);
         click(*page, ui::PageButton::accept);
-        CHECK(run.comfort.picture_size == 3);
-        CHECK(bytes(run.file).find("picture_size = 3\r\n") != std::string::npos);
+        CHECK(other.comfort.picture_size == 3);
+        CHECK(bytes(other.file).find("picture_size = 3\r\n") != std::string::npos);
     }
 }
 

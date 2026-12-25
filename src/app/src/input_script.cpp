@@ -308,6 +308,14 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             se.event.type = ui::InputEvent::Type::mouse_wheel;
             se.event.button = ui::MouseButton::middle;
             se.event.wheel = rows;
+        } else if (cmd == "window_click") {
+            if (w.size() != 5) {
+                return fail("'window_click' takes x y");
+            }
+            constexpr std::int32_t kMost = render::kMaxFramebufferSide;
+            render::Point at;
+            err = parse_point(w[3], w[4], {kMost, kMost}, at);
+            se.in_window = at;
         } else if (cmd == "close") {
             if (w.size() != 3) {
                 err = "'close' takes nothing more";
@@ -326,8 +334,10 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             }
             se.window = {static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)};
         } else {
-            return fail(std::format(
-                "unknown command '{}' (key, text, numlock, click, press, release, move, wheel, close, window)", cmd));
+            return fail(
+                std::format("unknown command '{}' (key, text, numlock, click, press, release, move, wheel, "
+                            "window_click, close, window)",
+                            cmd));
         }
         if (!err.empty()) {
             return fail(err);

@@ -28,6 +28,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "battle_questions.hpp"
@@ -5320,8 +5321,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         bool operator==(const WantedSize&) const = default;
     };
     const auto wanted_size = [&] {
-        const auto shows_more = [&](render::Size canvas, render::Size than, bool than_automatic) {
-            return stack.shows_more(canvas, than, than_automatic);
+        const auto shows_more = [&](render::Size finer, render::Size than, bool than_automatic) {
+            return stack.shows_more(finer, than, than_automatic);
         };
         const bool fills_height = stack.fills_height();
         return WantedSize{fills_height, fills_height ? 0
@@ -5344,7 +5345,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             wide_canvas(options, comfort.widescreen, now),
             {.now = now.chosen,
              .box_factor = now.chosen ? box_factor(picture_area(), options, comfort.widescreen, laid_for.step) : 1,
-             .other_canvases = comfort.picture_size > 0 && wide});
+             .other_canvases = comfort.picture_size > 0 && wide,
+             .automatic = wide_canvas(options, comfort.widescreen, at_scale(false, 0))});
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
             OPENMOO2_LOG_INFO("app", "canvas {}x{}, scale {}, dest {},{} {}x{}", now.logical.w, now.logical.h,
@@ -5364,19 +5366,28 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
     std::optional<render::Point> mouse_in_window;  // the same in window pixels; none = it came from a script
     // Again, for another window, setting or screen: the pointer stays where the hand has it. A screen that stands at
-    // another scale than the one before hears where that is.
+    // another scale than the one before hears where that is, after a fade when it has ended: during it the stack passes
+    // nothing on.
+    render::Size laid_window = window.output_size();
+    PointerNews pointer_news;
     const auto lay_out_again = [&] {
         const render::Presentation before = p;
+        auto* const page = dynamic_cast<ui::SettingsScreen*>(stack.top());
+        const std::optional<render::Point> on_page =
+            page != nullptr && mouse ? std::optional{page->in_frame(on_picture(*mouse))} : std::nullopt;
         p = lay_out();
-        if (!mouse_in_window || p == before) {
-            return;
+        const render::Size window_before = std::exchange(laid_window, window.output_size());
+        if (mouse_in_window && !(p == before)) {
+            mouse = render::window_to_logical(p, *mouse_in_window);
+            if (page != nullptr) {  // one of its lines did it: that line stays under the pointer
+                page->resized(window_before == laid_window ? on_page : std::nullopt, on_picture(*mouse));
+            }
+            if (before.chosen || p.chosen) {
+                pointer_news.size_changed();
+            }
         }
-        mouse = render::window_to_logical(p, *mouse_in_window);
-        if (before.chosen || p.chosen) {
-            ui::InputEvent moved;
-            moved.type = ui::InputEvent::Type::mouse_move;
-            moved.pos = on_picture(*mouse);
-            stack.handle(moved);
+        if (mouse) {
+            pointer_news.tell(stack, on_picture(*mouse));
         }
     };
     // Before an input: with a chosen size the input before it may have opened a screen at another scale (#454).
@@ -5558,7 +5569,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             }
             if (next.unseen()) {  // as from the keyboard: SDL reports it in the next frame
                 window.take_text(!stack.empty() && stack.top()->takes_text());
-                if (next.pad_key != 0) {
+                if (next.in_window) {
+                    window.click_unseen(*next.in_window);
+                } else if (next.pad_key != 0) {
                     window.press_unseen(next.pad_key, next.pad_modifiers, next.num_lock);
                 } else {
                     window.type_unseen(next.character);

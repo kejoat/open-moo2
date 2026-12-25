@@ -323,4 +323,16 @@ TEST_CASE("a character counts once: as text while a field is open, else as a key
     window.take_text(false);
     window.type_unseen('x');
     CHECK(got().empty());
+    // And click: at a pixel of the window, as with the mouse (#454).
+    window.click_unseen({100, 50});
+    std::vector<platform::EventType> clicked;
+    for (const platform::Event& e : window.poll_events()) {
+        if (e.type == platform::EventType::mouse_move || e.type == platform::EventType::mouse_down ||
+            e.type == platform::EventType::mouse_up) {
+            clicked.push_back(e.type);
+            CHECK(e.pos == render::Point{100, 50});
+        }
+    }
+    CHECK(clicked ==
+          std::vector{platform::EventType::mouse_move, platform::EventType::mouse_down, platform::EventType::mouse_up});
 }
