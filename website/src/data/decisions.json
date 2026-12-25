@@ -30,7 +30,7 @@
 			"issue": 454,
 			"title": "A smaller picture shows more of the map: should the boxes get smaller too?",
 			"asked": "2026-12-25",
-			"about": "You will be able to choose how large the map, the battles and the long lists are shown, but only where a smaller size really shows more. This question is about the boxes over the map: a star, a fleet, the game menu, messages. A box shows nothing more when it is smaller, only its letters get smaller.",
+			"about": "You will be able to choose how large the map, the battles and the long lists are shown, but only where a smaller size really shows more. This question is about the boxes over the map: a star, a fleet, the game menu, messages. A box shows nothing more when it is smaller, only its letters get smaller. To know: the choice of the size works with the display Crisp. New players start with Fill (S122), and there it can be seen in the settings but not used; whoever wants it switches to Crisp first.",
 			"pictures": [
 				{ "title": "A star's box, 1920x1080, smallest size of the map", "note": "Real pictures, made half as large here.", "images": [
 					{ "file": "q95-1.webp", "label": "A: the box keeps today's size", "alt": "Galaxy map with many stars and a large box of one star system", "width": 960, "height": 540 },
