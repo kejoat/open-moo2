@@ -199,6 +199,9 @@ TEST_CASE("the windows after a turn equal DOSBox captures of the original", "[ap
         options.data_dir = dir;
         app::Session session;
         session.rules = shared_rules;
+        // The original's pictures: Classic, else the save taken over gets the repairs the Remake always had (#1052).
+        session.game_mode = save::SidecarMode::classic;
+        session.program_mode = save::SidecarMode::classic;
         session.options.animations = animations;
         session.game_menu = [] { return ui::Transition::stay(); };  // the GAME button can be pressed
         auto map = app::open_galaxy_map(options, session);
