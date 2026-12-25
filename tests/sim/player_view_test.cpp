@@ -235,14 +235,24 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
     g.empires[0].all_seeing = false;
 
-    // opt.view.cloaked_ships_stay_hidden: an installed device hides the ship (the 1.40b23 view); off keeps 1.31
+    // opt.view.cloaked_ships_stay_hidden: a device that works hides the ship, a broken one no more (#1153); off keeps
+    // 1.31, where it is the other way round
     g.ships[0].damaged = {};
     for (const unsigned bit : {6U, 23U, 31U}) {
         g.ships[0].specials = {};
         g.ships[0].specials[bit / 8] = static_cast<std::uint8_t>(1U << (bit % 8));
         CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
         CHECK(sim::galaxy_view(g, 0, sim::ViewOptions{}).fleets.size() == 1);
-        CHECK(sim::galaxy_view(g, 0, sim::view_options_from({"opt.view.cloaked_ships_stay_hidden"})).fleets.empty());
+        const auto hides = sim::view_options_from({"opt.view.cloaked_ships_stay_hidden"});
+        CHECK(sim::galaxy_view(g, 0, hides).fleets.empty());
+        g.ships[0].damaged = g.ships[0].specials;
+        CHECK(sim::galaxy_view(g, 0).fleets.empty());
+        CHECK(sim::galaxy_view(g, 0, hides).fleets.size() == 1);
+        // Another device that still works hides it all the same.
+        const unsigned other = bit == 6U ? 23U : 6U;
+        g.ships[0].specials[other / 8] = static_cast<std::uint8_t>(1U << (other % 8));
+        CHECK(sim::galaxy_view(g, 0, hides).fleets.empty());
+        g.ships[0].damaged = {};
     }
     CHECK_FALSE(sim::view_options_from({"fix.popup.colony_ship_count"}).cloaked_ships_stay_hidden);
     g.ships[0].specials = {};

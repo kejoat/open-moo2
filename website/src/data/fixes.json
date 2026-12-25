@@ -7945,6 +7945,15 @@
 						"en": "Switched off at first, because it was decided as an optional rule.",
 						"de": "Anfangs aus, weil es als wählbare Regel entschieden wurde."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1153,
+					"note": {
+						"en": "A ship whose device is destroyed can be seen. Before, the option hid it as the original does, which looks at the damaged devices.",
+						"de": "Ein Schiff, dessen Gerät zerstört ist, ist zu sehen. Bisher verbarg die Option es wie das Original, das auf die beschädigten Geräte sieht."
+					}
 				}
 			]
 		},
