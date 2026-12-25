@@ -698,11 +698,12 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
 | any condition of section 4 | as there | it is true in the game as it is now, also between two turns |
 
 **What reacts** (`"only_marked": true`, the default): the marked place, the buttons of the box, right clicks that explain, the pointer. Always allowed:
-the menu of the game (GAME, Escape on the map and in a battle), F1, F10, Alt+F4 and the window's X, and Escape or RETURN from a screen the player
+the menu of the game (GAME, Escape on the map and in a battle), help and settings (F1 and F10, or the key the player has given to help), Alt+F4 and the window's X, and Escape or RETURN from a screen the player
 opened. Everything else does nothing; the mark and the box light up once. **Nobody gets stuck:** a window the step says nothing about (a report, a
 question of the game) reacts as always and has no box; a question belongs to the step only when a screen of its way asks it, and never when it is one of the
 program (leave, load, another copy of the game: `ConfirmBoxScreen::set_beside_game`, #1069); a screen that is not on the way marks its own way back; and when the marked thing is not in
-sight, nothing is locked. `"only_marked": false` only shows and locks nothing.
+sight, nothing is locked. When the ships a step wants to send are gone (scrapped, lost), the guide says so and ends; where nothing is saved it asks whether to go back
+to the main menu (#1079). `"only_marked": false` only shows and locks nothing.
 
 **The box** never lies over the marked place, over the parts of the screen it speaks of, or over a ship in a battle; when there is no room only the mark
 shows. The marks are those of [`tutorial.md`](tutorial.md) ("Marks").
