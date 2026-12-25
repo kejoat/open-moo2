@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::viewer {
 namespace {
@@ -72,7 +73,7 @@ Catalog::Catalog(fs::path dir) : dir_(std::move(dir)) {
         if (!it->is_regular_file(ec2)) {
             continue;
         }
-        const std::string name = upper_ascii(it->path().filename().string());
+        const std::string name = upper_ascii(listed_name(it->path()).value_or(""));
         if (name.size() > 4 && name.ends_with(".LBX")) {
             archives_.push_back({name, it->file_size(ec2), it->path()});
         }

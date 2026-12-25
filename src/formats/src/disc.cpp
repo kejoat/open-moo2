@@ -12,6 +12,7 @@
 #include <optional>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::formats {
 namespace {
@@ -66,8 +67,7 @@ std::string upper(std::string_view s) {
 }
 
 std::string path_text(const std::filesystem::path& p) {
-    const std::u8string u = p.u8string();
-    return {reinterpret_cast<const char*>(u.data()), u.size()};
+    return path_to_text(p);
 }
 
 std::string extension_of(const std::filesystem::path& p) {

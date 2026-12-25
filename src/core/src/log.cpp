@@ -22,6 +22,7 @@
 
 #include "log_internal.hpp"
 #include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -593,8 +594,7 @@ std::vector<std::string> recent_lines() {
 std::string path_str(const std::filesystem::path& path) {
     std::filesystem::path native = path;
     native.make_preferred();
-    const std::u8string text = native.u8string();
-    return {text.begin(), text.end()};
+    return path_to_text(native);
 }
 
 std::string untrusted(std::string_view text, std::size_t max_bytes) {

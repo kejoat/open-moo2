@@ -32,25 +32,25 @@ std::vector<std::filesystem::path> rule_files(const std::filesystem::path& dir, 
 Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::path& dir) {
     std::error_code ec;
     if (!std::filesystem::is_directory(dir, ec)) {
-        return Unexpected{"rule set folder not found: " + dir.string()};
+        return Unexpected{"rule set folder not found: " + to_utf8(dir)};
     }
     const std::vector<std::filesystem::path> files = rule_files(dir, ec);
     if (ec) {
-        return Unexpected{"cannot list " + dir.string() + ": " + ec.message()};
+        return Unexpected{"cannot list " + to_utf8(dir) + ": " + ec.message()};
     }
     if (files.empty()) {
-        return Unexpected{"no *.rules file in " + dir.string()};
+        return Unexpected{"no *.rules file in " + to_utf8(dir)};
     }
     std::vector<RuleFile> out;
     for (const auto& f : files) {
         std::ifstream in(f, std::ios::binary);
         if (!in) {
-            return Unexpected{"cannot open " + f.string()};
+            return Unexpected{"cannot open " + to_utf8(f)};
         }
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        auto parsed = RuleFile::parse(text, f.filename().string());
+        auto parsed = RuleFile::parse(text, to_utf8(f.filename()));
         if (!parsed) {
-            return Unexpected{dir.string() + ": " + parsed.error()};
+            return Unexpected{to_utf8(dir) + ": " + parsed.error()};
         }
         out.push_back(std::move(*parsed));
     }
@@ -240,7 +240,7 @@ Expected<std::filesystem::path, std::string> find_rule_root(const std::filesyste
             OPENMOO2_LOG_DEBUG("content", "rule tables of --rules: {}", log::path_str(explicit_root));
             return explicit_root;
         }
-        return Unexpected{"rule tables: the folder '" + explicit_root.string() + "' (--rules) does not hold the set '" +
+        return Unexpected{"rule tables: the folder '" + to_utf8(explicit_root) + "' (--rules) does not hold the set '" +
                           std::string(kClassicRuleSet) + "'"};
     }
     if (const std::string given = environment_variable("OPENMOO2_RULES_DIR"); !given.empty()) {
@@ -260,7 +260,7 @@ Expected<std::filesystem::path, std::string> find_rule_root(const std::filesyste
             OPENMOO2_LOG_DEBUG("content", "rule tables: {}", log::path_str(candidate));
             return candidate;
         }
-        tried += "\n  " + candidate.string();
+        tried += "\n  " + to_utf8(candidate);
         const std::filesystem::path parent = dir.parent_path();
         if (parent == dir) {
             break;
