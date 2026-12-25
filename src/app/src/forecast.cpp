@@ -54,9 +54,7 @@ std::optional<StarSight> sight_of(const Session& session, const save::SaveFile& 
         return std::nullopt;
     }
     // The map's rule options: a ship that stays hidden there must not show here either.
-    const auto options = active_rule_options(session);
-    const sim::GalaxyView view = sim::galaxy_view(
-        *state, viewer, sim::view_options_from(std::vector<std::string>(options.begin(), options.end())));
+    const sim::GalaxyView view = sim::galaxy_view(*state, viewer, session_view_options(session));
     StarSight out{.system = std::move(*system)};
     sim::fill_system_fleets(out.system, view);
     // The view numbers only the ships on the map.

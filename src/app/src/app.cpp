@@ -1160,7 +1160,9 @@ static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules&
 // The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
 sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
-    return sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
+    sim::ViewOptions out = sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
+    out.orders_of_others_hidden = session.game_mode == save::SidecarMode::modern;
+    return out;
 }
 
 // The viewer's view of the loaded save; nullopt without one.
