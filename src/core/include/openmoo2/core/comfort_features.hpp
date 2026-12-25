@@ -53,6 +53,7 @@ struct ComfortFeatures {
     BattlePanelTiles battle_panel{};  // which tiles, in which order
     bool battle_hide_cloaked = true;  // the pointer does not find a cloaked enemy ship (#470)
     bool battle_wait_all = true;      // Shift + W: all own ships let the enemy's act first (#699)
+    bool battle_follow = true;  // the view goes to the ship whose turn has come if it is not well in sight (#1096)
     // The leaders screen on a wide window (#469).
     bool leader_names = true;  // names of the own colonies and their leaders on its star map
     bool leader_card = true;   // everything about one leader, where the window is very wide
@@ -108,6 +109,7 @@ struct ComfortFeatures {
                 .battle_panel = {},
                 .battle_hide_cloaked = false,
                 .battle_wait_all = false,
+                .battle_follow = false,
                 .leader_names = false,
                 .leader_card = false,
                 .leader_gifts = false,
@@ -144,7 +146,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
@@ -229,6 +231,9 @@ inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
     {"battle_wait_all", &ComfortFeatures::battle_wait_all, "Battle: all ships wait", "Kampf: alle Schiffe warten",
      "{battle_wait_all}: your ships that have not acted yet let the enemy's go first. Needs ship initiative.",
      "{battle_wait_all}: deine Schiffe, die noch nicht dran waren, lassen die Gegner vor. Nur mit Schiffsinitiative."},
+    {"battle_follow", &ComfortFeatures::battle_follow, "Battle: view follows the turn", "Kampf: Bild folgt dem Zug",
+     "The view goes to your ship whose turn has come when it is not well in sight, and only then.",
+     "Das Bild geht zu deinem Schiff, das an der Reihe ist, wenn es nicht gut zu sehen ist, und nur dann."},
     {"battle_hide_cloaked", &ComfortFeatures::battle_hide_cloaked, "Fully cloaked ships stay hidden",
      "Voll getarnte Schiffe bleiben verborgen",
      "The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship "

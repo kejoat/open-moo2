@@ -961,6 +961,7 @@ void TacticalScreen::start() {
     if (r.battle) {  // goes on after loading
         battle_ = std::move(r.battle);
         rounds_ = r.rounds;
+        looked_after_ = r.state.current;  // the view is the saved one
         camera_->restore(r.moves ? r.moves->camera : sim::TacticalCameraMemory{});
     } else {
         battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
@@ -1037,6 +1038,26 @@ TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer
     return next;
 }
 
+// The Remake's comfort: when the turn of another ship of a player comes and it is not clearly in the picture, the view
+// goes to it, as with a click on its portrait. The original does this only for the first ship of a side's turn, or with
+// ship initiative (0x455a4). An order like the player's own, so saves and recordings know it. True: it was given.
+bool TacticalScreen::bring_into_view() {
+    if (!waiting() || run_->comforts == nullptr || !run_->comforts->battle_follow) {
+        return false;
+    }
+    const sim::TacticalState& s = run_->state;
+    if (s.current == looked_after_ || std::ranges::find(to_pass_, s.current) != to_pass_.end()) {
+        return false;  // seen to, or it only passes its turn on
+    }
+    looked_after_ = s.current;
+    if (camera_->clearly_shows_current(s)) {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "battle screen: the view goes to ship {}, whose turn has come", s.current);
+    static_cast<void>(show_current());
+    return true;
+}
+
 // The drawn set-up follows the state.
 void TacticalScreen::update() {
     const sim::TacticalState& s = run_->state;
@@ -1046,6 +1067,9 @@ void TacticalScreen::update() {
     const std::int32_t tick = setup_.tick;
     if (battle_) {
         camera_->settle(s);
+        if (bring_into_view()) {
+            return;  // the order has brought the screen up to date
+        }
         if (run_->moves) {
             run_->moves->camera = camera_->memory();
         }
@@ -1148,6 +1172,7 @@ void TacticalScreen::advance() {
     // With the animations on, what is to be seen comes as their frames, also over the end of a round.
     const bool framed = player_ && !fast_ && run_->state.effects != 0;
     while (battle_->unsupported().empty()) {
+        looked_after_ = -1;
         note_move({.kind = sim::TacticalMove::Kind::step});
         const auto step = battle_->step();
         if (step == sim::TacticalBattle::Step::round_over) {

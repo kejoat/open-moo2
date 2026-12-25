@@ -52,6 +52,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K22 | **A hall of the council from the player's own picture**, with a seat for every voter (#904, [`own-pictures.md`](own-pictures.md)) | low: for who has such a picture | M | on | **built, a trial** (`own_pictures`) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
+| K22 | **The view follows the turn in a battle** | medium: ships that have drifted apart are found | S | on | **built** (`battle_follow`, #1096, below) |
 | K22 | **Technology a leader brings**, before the hire: a sign on the portrait, the names in the tooltip, in the hire box and on the card (#704, #1009, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
 | K22 | **One key fills the free ship designs** (key F on the design screen) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
 | K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
@@ -169,6 +170,20 @@ enemy come closer first, but with ten ships it takes ten presses, one after each
 - **On at first** (decision S87, 2026-12-24): nothing happens without the key. Why Shift + W: it stands beside the original's W, as
   Shift + T beside T; with the switch off, and in Classic, it is the plain WAIT it always was. Own key: `key_battle_wait_all`.
 - Code: `TacticalScreen::let_all_wait`, `TacticalBattle::others_to_act`; tests `tests/ui/battle_wait_all_test.cpp`.
+
+## The view follows the turn in a battle (#1096)
+
+The original moves the view only to the first ship of a side's turn, or to every ship with ship initiative (*verified* in its routine by the
+oracle, [`../re/tactical-ai.md`](../re/tactical-ai.md) section 3). After DONE the next ship can stand outside the picture or behind the panel.
+
+- When the turn of another ship of a player comes, the view goes to it if it is not **clearly in the picture**: a part of it outside, behind the
+  panel, or in the row or column of cells at the very edge (where the field ends there, the edge is good enough). Else nothing moves.
+- It is the click on the ship's portrait, given by the program: an order of the original that a saved battle and a recording know already. No random
+  number, no other state of the battle than the view. With `fix.combat.screen_independent_rules` (recommended) no rule reads the view; without it a view
+  moved this way counts like one the player has moved himself ([`../re/original-bugs.md`](../re/original-bugs.md) Q9).
+- Not for ships the computer plays, not for ships that only wait (Shift + W), not when a saved battle is loaded, and not again after the player has scrolled away.
+- **On at first**; with the setting off, and in Classic, the view stays as in the original.
+- Code: `TacticalScreen::bring_into_view`, `TacticalCamera::clearly_shows_current`; tests `tests/ui/battle_follow_test.cpp`.
 
 ## More sort keys of the colonies list (#436, #466)
 

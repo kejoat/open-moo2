@@ -893,6 +893,11 @@ battle_shields = false
 # Values: true or false. Default: false. Example: battle_grid = true
 battle_grid = false
 
+# The view goes to your ship whose turn has come when it is not well in sight, and only then.
+# Values: true or false. Default: true. Example: battle_follow = false
+# Only in the Remake.
+battle_follow = true
+
 # Wide window: your ship at the left, the target at the right, in tiles with tabs. Off = the parts of the
 # original.
 # Values: true or false. Default: true. Example: battle_tiles = false

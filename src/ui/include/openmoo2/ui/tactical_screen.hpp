@@ -377,6 +377,7 @@ private:
     void pass_on();          // WAIT for the ships of `to_pass_`
     void note_boxes();       // writes down how many boxes still wait, for a save
     void update();
+    bool bring_into_view();  // the Remake: the ship whose turn has come is looked at (#1096)
     void finish_if_over();
     void scroll_at_edge();
     Transition press_auto();
@@ -429,6 +430,7 @@ private:
     BattleOpenTabs open_tabs_{};     // of the tiles of a wide panel
     // The ship the pointer was on last: the target's tiles show it while the pointer is on the panel, for their tabs.
     std::optional<std::pair<int, int>> pointed_at_{};  // the ship, and whose turn it was
+    int looked_after_ = -1;       // the ship whose turn it is and that bring_into_view() has seen to
     std::vector<int> to_pass_{};  // ships that get WAIT when they come up in this round (let_all_wait)
     int scrolled_ = 0;            // passes the pointer has been at the screen's edge
     bool ended_ = false;

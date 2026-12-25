@@ -315,11 +315,12 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Battle | 30 | where a ship can move | `battle_moves` | B |
 |  | 31 | shield sides | `battle_shields` | B |
 |  | 32 | grid | `battle_grid` | B |
-|  | 33 | battle panel in tiles | `battle_tiles` | new (#1015) |
-|  | 34 | weapons with numbers | `battle_numbers` | F |
-|  | 35 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, and arrows for the order | (opens a window) | new (#1015) |
+|  | 33 | the view follows the turn | `battle_follow` | new (#1096) |
+|  | 34 | battle panel in tiles | `battle_tiles` | new (#1015) |
+|  | 35 | weapons with numbers | `battle_numbers` | F |
+|  | 36 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, and arrows for the order | (opens a window) | new (#1015) |
 
-35 rows, 7 headings.
+36 rows, 7 headings.
 
 ### Accessibility
 
