@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <map>
 #include <optional>
+#include <utility>
 #include <variant>
 
 #include "game_inputs.hpp"
@@ -278,12 +280,25 @@ void restore_scouts(Session& session) {
     if (!session.sidecar) {
         return;
     }
+    // One entry for a ship, the last one (#1064).
+    std::map<std::pair<std::uint8_t, std::uint16_t>, std::size_t> known;
+    std::size_t left_out = 0;
     for (const std::string& line : session.sidecar->scouts) {
-        if (const auto scout = parse_scout(line)) {
+        const auto scout = parse_scout(line);
+        if (!scout) {
+            ++left_out;
+            continue;
+        }
+        const auto [at, fresh] = known.try_emplace({scout->empire, scout->ship}, session.scouts.size());
+        if (fresh) {
             session.scouts.push_back(*scout);
         } else {
-            OPENMOO2_LOG_WARN("app", "exploring ships: a line is not understood and is left out");
+            session.scouts[at->second] = *scout;
+            ++left_out;
         }
+    }
+    if (left_out > 0) {
+        OPENMOO2_LOG_WARN("app", "exploring ships: {} lines are not understood or name a ship twice", left_out);
     }
 }
 
