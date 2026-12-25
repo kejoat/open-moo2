@@ -682,8 +682,8 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
     // was.
     state.colony_button = 0;
     state.outpost_button = 0;
-    if (state.list.order.empty()) {
-        return;
+    if (state.list.order.empty() || view.hyperspace_flux) {
+        return;  // nothing to send a ship to, or no ship may start (#1003)
     }
     if (view.colony_ship) {
         state.ship_button = 0;

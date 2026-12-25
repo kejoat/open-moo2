@@ -3729,6 +3729,9 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
     auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy);
     if (view) {
         ui::name_planet_guards(*view, *session.assets);
+        if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic) {
+            sim::offer_fast_ships(*view);
+        }
     }
     auto state = view && !view->ships.empty() ? planner_state(session) : std::nullopt;
     if (!state) {

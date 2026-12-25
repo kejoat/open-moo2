@@ -83,7 +83,14 @@ struct PlanetsListView {
     bool colony_ship = false;     // the viewer has a colony ship that could be sent: the SEND COLONY SHIP button is lit
     bool outpost_ship = false;    // the same for outpost ships
     std::vector<PlanetsListShip> ships{};  // the viewer's colony and outpost ships, in ship-table order
+    // The hyperspace flux runs: the SEND buttons are dark and nothing is offered, in the original also to a race whose
+    // ships fly through it (#1003).
+    bool hyperspace_flux = false;
+    bool flies_through_flux = false;  // such a race (its ships have trip times then, others have none)
 };
+
+// The Remake's way: a race whose ships fly through the hyperspace flux is offered them all the time.
+void offer_fast_ships(PlanetsListView& view) noexcept;
 
 // The ship the SEND button of `kind` (1 colony, 4 outpost) would send to the planets of `star`: the smallest trip time
 // plus the ship's weight (free ships first, then ships with a move order, then ships on the way); the first of equal
