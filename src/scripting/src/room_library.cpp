@@ -257,6 +257,7 @@ int room_string_format(lua_State* lua) {
     const char* raw = luaL_checklstring(lua, 1, &length);
     const std::string_view format(raw, length);
     std::uint64_t cost = length / 4;
+    const int last = lua_gettop(lua);
     int argument = 1;
     for (std::size_t i = 0; i < format.size(); ++i) {
         if (format[i] != '%') {
@@ -274,7 +275,9 @@ int room_string_format(lua_State* lua) {
         if (i >= format.size()) {
             break;  // Lua reports the broken format
         }
-        ++argument;
+        if (++argument > last) {
+            break;  // Lua reports the missing argument
+        }
         if (format[i] == 'p') {
             return luaL_error(lua, "string.format: '%%p' is not allowed");
         }
