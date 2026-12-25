@@ -322,7 +322,8 @@ constexpr std::array<RuleOptionDef, 132> kRegistry{{
      "owner. The cost decides what scrapping brings and what the next refit costs.",
      "1.31: Ist ein Umbau fertig, werden die Kosten des Schiffs mit den Technologien dessen berechnet, der am Computer "
      "sitzt, auch wenn das Schiff jemand anderem gehört. Nur bei mehreren Spielern an einem Computer. Fix: mit denen "
-     "des Besitzers. Von den Kosten hängt ab, was das Verschrotten bringt und was der nächste Umbau kostet."},
+     "des Besitzers. Von den Kosten hängt ab, was das Verschrotten bringt und was der nächste Umbau kostet.",
+     true},
     {"fix.design.tech_of_player_zero", F, false, true, "AI ship design uses the right technologies",
      "KI-Schiffsentwurf mit den richtigen Technologien",
      "1.31: some steps of the AI's ship design always look at the first player's technologies. Fix: at the AI's "
@@ -365,7 +366,8 @@ constexpr std::array<RuleOptionDef, 132> kRegistry{{
      "by a slip never that it was destroyed or has left, although the texts are there. Fix: the news tells it.",
      "1.31: Fünf Arten von Monstern können durch die Galaxie ziehen. Die Nachrichten melden, wenn die Hydra kommt und "
      "wenn sie angreift, aber durch ein Versehen nie, dass sie vernichtet wurde oder fort ist, obwohl die Texte da "
-     "sind. Fix: Die Nachrichten melden es."},
+     "sind. Fix: Die Nachrichten melden es.",
+     true},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
@@ -605,7 +607,8 @@ constexpr std::array<RuleOptionDef, 132> kRegistry{{
      "screen and shows the map. Fix: it opens the colony. The summary that opens by itself after a turn always did.",
      "1.31: Ein Klick auf eine Meldung über eine deiner Kolonien in der Rundenübersicht des Informationsfensters "
      "schließt das Fenster und zeigt die Karte. Fix: Er öffnet die Kolonie. Die Übersicht, die nach einer Runde von "
-     "selbst aufgeht, tat das schon immer."},
+     "selbst aufgeht, tat das schon immer.",
+     true},
     {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
      "Modem-Info-Schaltfläche gesperrt",
      "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "
@@ -649,7 +652,8 @@ constexpr std::array<RuleOptionDef, 132> kRegistry{{
      "1.31: Sind ein Kolonieschiff und ein Außenpostenschiff zugleich frei, leuchtet in der Planetenliste der Knopf "
      "für Außenpostenschiffe, nimmt aber keinen Klick an, bis eine Frage der Liste geschlossen wurde; auf der kleinen "
      "Karte stehen ihre Buchstaben aufeinander und die Linie beginnt beim falschen Schiff. Fix: Knopf, Buchstaben und "
-     "Linie stimmen."},
+     "Linie stimmen.",
+     true},
     {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
      "Kommandopunkte nach einer Landung richtig",
      "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "
