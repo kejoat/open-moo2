@@ -198,6 +198,7 @@ LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patienc
         return out;
     }
     out.found = true;
+    out.config = silent_file_config();  // as above
     const std::optional<std::string> plain = config_text(*text);
     if (!plain) {
         out.warnings.push_back(

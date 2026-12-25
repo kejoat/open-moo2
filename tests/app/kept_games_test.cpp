@@ -28,7 +28,7 @@
 #include "running_game.hpp"
 
 using namespace openmoo2;
-using namespace openmoo2::test;
+using namespace openmoo2::test::saves;
 namespace fs = std::filesystem;
 
 namespace {

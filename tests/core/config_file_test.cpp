@@ -239,13 +239,13 @@ TEST_CASE("config file: only what the program has changed goes into a file other
     CHECK(update_config(text, known, now, {}).find("mine = 1\n") != std::string::npos);
     // What the file does not have comes from the program: a file that was emptied gets everything back.
     CHECK(parse_config(update_config("", known, now, {})).config == now);
-    // A program that knows nothing but the defaults keeps what an old line of the file stands for.
-    PlayerConfig old;
+    // A program that could not read the file at its start keeps what an old line of the file stands for.
+    PlayerConfig old = silent_file_config();
     old.comfort.music_volume = 3;
     const std::string first = "battle_crew = false\n";
     const PlayerConfig meant = parse_config(first).config;
     CHECK_FALSE(meant == PlayerConfig{});
-    const PlayerConfig after = parse_config(update_config(first, {}, old, {})).config;
+    const PlayerConfig after = parse_config(update_config(first, silent_file_config(), old, {})).config;
     CHECK(after.comfort.music_volume == 3);
     PlayerConfig wanted = meant;
     wanted.comfort.music_volume = 3;
