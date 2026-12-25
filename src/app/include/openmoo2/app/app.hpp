@@ -177,7 +177,8 @@ struct Session {
     // settings file (unset in tests).
     GameOptions options{};
     std::function<void(const GameOptions&)> remember_options{};
-    // A game is open: loaded or started, and not left for the main menu.
+    // A game is open: loaded or started, and neither over (open_end_of_game) nor left for the main menu. Only then the
+    // program saves by itself when the player leaves or closes the window.
     bool in_game = false;
     // What the GAME button of the map opens (set by run(), game_menu.hpp); unset = nothing.
     std::function<ui::Transition()> game_menu{};
@@ -496,7 +497,9 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 
 // The screen sequence of the end of the game for `session.game_end` (for every empire in `session.end_scores`
 // the clips of the ending, its score screen and the hall of fame), entering each score into the hall file. `finish` is
-// what follows the last screen (the main menu in the program). Clears `session.game_end`. Errors name the missing data.
+// what follows the last screen (the main menu in the program). Clears `session.game_end`, and `session.in_game`: the
+// end of a game changes no save, also when the window is closed there (#1130). Errors name the missing data; the game
+// then stays open, since the player goes on with it.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 
