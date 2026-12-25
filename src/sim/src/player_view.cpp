@@ -540,6 +540,7 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
     o.name_unseen_guards = on("fix.ui.unseen_guard");
     o.owners_at_brown_stars = on("fix.ui.star_and_planet_icons");
     o.planet_numbers = on("fix.ui.planet_numbers");
+    o.left_over_production = on("fix.colony.bought_item_locked");
     return o;
 }
 

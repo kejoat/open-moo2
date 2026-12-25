@@ -12,8 +12,11 @@
 
 namespace openmoo2::save {
 
-// The colony must be a used slot (the callers checked it with to_colony_view).
-[[nodiscard]] sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony);
+// The colony must be a used slot (the callers checked it with to_colony_view). `left_over_counts`
+// (sim::ViewOptions::left_over_production): production left over from a bought item that is gone is added to the
+// progress of the first item; else the item counts as bought, as in 1.31.
+[[nodiscard]] sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std::uint16_t colony,
+                                        bool left_over_counts = false);
 
 // Name and look of `item`, a queue code or the last completed item of `colony`; no cost and no time.
 [[nodiscard]] sim::QueueHead queue_item(const SaveFile& save, std::uint16_t colony, std::int16_t item);
@@ -21,10 +24,11 @@ namespace openmoo2::save {
 // The planet's place among the star's planets: the occupied orbit slots up to and including its own (1-based).
 [[nodiscard]] std::size_t planet_place(const Star& star, std::uint16_t planet) noexcept;
 
-// The colony screen's panel for one colony.
+// The colony screen's panel for one colony; `left_over_counts` as in queue_head.
 [[nodiscard]] Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& save,
                                                                              const sim::EconomyRules& rules,
                                                                              std::uint16_t colony, sim::PlayerId viewer,
-                                                                             std::string_view name = "<save>");
+                                                                             std::string_view name = "<save>",
+                                                                             bool left_over_counts = false);
 
 }  // namespace openmoo2::save

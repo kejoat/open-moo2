@@ -217,6 +217,8 @@ public:
     // ---- for the AI planner (docs/re/ai-colonies.md) ----
     // Production factor in quarters (4 = no penalty) of a pop of `race` on the colony's planet.
     [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
+    // The bought production that is left over from such an item, 0 when the first item is the bought one.
+    [[nodiscard]] int left_over_production(int c) const;
     // A pop's job base before the floor (job 0 food in half units, 1 industry, 2 research), as a signed 16-bit value.
     // With the job memory of the turn on, the remembered value.
     [[nodiscard]] int race_base(int c, int job, int race) const;

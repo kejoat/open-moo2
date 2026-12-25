@@ -479,7 +479,11 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
     if (CommandResult r = check_colony(st, player, c); !r.ok()) {
         return r;
     }
-    if (st.colonies.u16(c, cCarry) != 0) {
+    Economy economy(st, rules.economy);
+    // With the rule the production left over from an item that is gone is no purchase of this one: it counts like its
+    // progress, and the player pays for the rest (#1180).
+    const int left_over = rules.small.fix_bought_item_locked ? economy.left_over_production(c) : 0;
+    if (st.colonies.u16(c, cCarry) != 0 && left_over == 0) {
         return refuse(CommandRefusal::already_bought, std::format("colony {}: already bought this turn ({} production)",
                                                                   c, st.colonies.u16(c, cCarry)));
     }
@@ -487,9 +491,9 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
     if (st.stars.mask_has(star, kStarBlockade, player)) {
         return refuse(CommandRefusal::blockaded, std::format("colony {}: star {} is blockaded", c, star));
     }
-    Economy economy(st, rules.economy);
     const int q = st.colonies.i16(c, cQueue0);
-    const int to_buy = q == kQueueTradeGoods || q == kQueueHousing ? 0 : economy.cost_to_buy(c);
+    const int done = st.colonies.i16(c, cProgress) + left_over;
+    const int to_buy = q == kQueueTradeGoods || q == kQueueHousing ? 0 : economy.cost_to_buy(c, q, done);
     if (to_buy <= 0) {
         return refuse(CommandRefusal::not_buyable, std::format("colony {}: item {} cannot be bought", c, q));
     }
@@ -501,9 +505,9 @@ CommandResult buy_production(EconomyState& st, const TurnRules& rules, PlayerId 
             to_buy - treasury);
     }
     const int cost = s16(economy.item_cost(c, q));
-    const int bought = s16(cost - st.colonies.i16(c, cProgress));
+    const int bought = s16(cost - done);
     st.players.w32(player, pTreasury, static_cast<std::int64_t>(treasury) - to_buy);
-    st.colonies.w16(c, cCarry, bought);
+    st.colonies.w16(c, cCarry, left_over + bought);
     Ai(st, rules.economy, rules.ai).colony_calculation(c);
     OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: bought {} production of item {} for {} of {} BC", c, player,
                        bought, q, to_buy, treasury);

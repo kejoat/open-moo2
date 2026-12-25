@@ -12,6 +12,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
