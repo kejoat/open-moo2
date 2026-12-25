@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q91",
+			"when": "later",
+			"issue": 996,
+			"title": "A refit that has run for some turns is taken out: what about the ship?",
+			"asked": "2026-12-25",
+			"about": "In the next version of the Remake a refit costs no ship any more when you cancel it in the same visit to the build screen. This question is about a refit that was ordered in an earlier turn and is taken out of the list later. In the original the game asks first, and after YES the ship is gone. The production already spent stays with the colony in either case.",
+			"options": [
+				{ "key": "a", "name": "As in the original", "means": "The game asks, and after YES the ship is gone." },
+				{ "key": "b", "name": "The ship comes back", "means": "It returns with its old design, crew and officer. For that the Remake has to keep the old design in the saved game." }
+			],
+			"recommend": "a",
+			"why": "The game asks before it happens, so nobody loses a ship without knowing it, and the ship is already in pieces in the yard."
+		},
+		{
 			"id": "Q90",
 			"when": "later",
 			"issue": 1094,
