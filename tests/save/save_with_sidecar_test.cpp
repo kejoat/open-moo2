@@ -20,6 +20,7 @@
 
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -456,6 +457,23 @@ TEST_CASE("save+sidecar: a file that is no save does not keep its place for ever
     REQUIRE(write_save_with_sidecar(file, games.game, games.settings).empty());
     CHECK(names_in(file.parent_path()) == std::vector<std::string>{"A.GAM", "A.GAM.openmoo2"});
     games.check_whole(file, false);
+}
+
+TEST_CASE("save+sidecar: a large Remake save that another program holds is not called too large (#1061)",
+          "[save][remake-save]") {
+    const fs::path dir = test::unique_root("openmoo2-sidecar-held-large");
+    fs::create_directories(dir);
+    const fs::path file = dir / "A.omsave";
+    write_text(file, std::string{kRemakeMagic});
+    fs::resize_file(file, 2 * kMaxOriginalFile);
+    const Locked lock(file);
+    if (!lock.holds()) {
+        SKIP("this user may read everything");
+    }
+    const auto loaded = load_save_with_sidecar(file);
+    REQUIRE_FALSE(loaded.has_value());
+    INFO(loaded.error().message);
+    CHECK(loaded.error().message.ends_with(ReadError{}.text()));
 }
 
 TEST_CASE("save+sidecar: a save that cannot be moved stays whole, and so does the one in its way (#992)",
