@@ -192,6 +192,125 @@ void raid(sim::TurnState& s, int empire, int victim, int first_star = 72) {
     }
 }
 
+// Every empire has met every other and is at war with it. Done before a turn, and again right before its battles (step
+// 24 changes nothing by itself): the computer players may make peace in between.
+void all_at_war(sim::TurnState& s) {
+    constexpr int kContact = 0x584, kTreaty = 0x627, kWar = 5;
+    for (int p = 0; p < s.num_players; ++p) {
+        for (int q = 0; q < s.num_players; ++q) {
+            if (p != q) {
+                s.players.w8_of(p, kContact, q, 1);
+                s.players.w8_of(p, kTreaty, q, kWar);
+            }
+        }
+    }
+}
+
+// A game without random events and invaders: a monster at a meeting's star or a lost ship would come between.
+void no_surprises(save::NewGameStateInput& in) {
+    in.settings.random_events = false;
+    in.settings.antarans = false;
+}
+
+// Two fleets that meet: the sides and the star.
+struct Meeting {
+    int strong = 0, weak = 0, star = 0;
+};
+
+// Armed ships of every empire meet an unarmed one of another empire (`step` further on) at a star of its own from
+// `first_star` on, where nobody lives and no ship is. A computer player attacks a weaker fleet of an enemy there
+// whatever the dice say (a colony only when its bombs suffice), so every meeting has to become a battle. Ships of
+// earlier meetings are taken away (and raiders that are copies of them, so the raids come after this). Fails when there
+// is no room for all.
+std::vector<Meeting> meet(sim::TurnState& s, int step, int first_star) {
+    constexpr int kOwner = 0x63, kDesigner = 0x5D, kKind = 0x11, kMode = 0x64, kStar = 0x65, kFree = 5, kArmed = 2;
+    constexpr int kOfficer = 0x74, kStarX = 0xF, kStarY = 0x11, kClass = 0x16, kBlackHole = 6, kColonised = 0x38;
+    constexpr int kWeapon = 0x1C, kWeapons = 8, kWeaponSize = 8;  // id, two counts, arc
+    constexpr int kStrongBeam = 4;            // 30 points a shot (design.weapon), a shield takes 10 at most
+    constexpr int kName = 0, kMark = 0x515A;  // the name "ZQ" tells the ships put there
+    int model = -1;
+    for (int i = 0; i < s.num_ships; ++i) {
+        if (s.ships.u8(i, kMode) != kFree && s.ships.u16(i, kName) == kMark) {
+            s.ships.w8(i, kMode, kFree);
+        } else if (s.ships.u8(i, kMode) != kFree && s.ships.u8(i, kKind) == 0 && s.ships.i8(i, kOwner) >= 0 &&
+                   s.ships.i8(i, kOwner) < s.num_players) {
+            model = i;
+        }
+    }
+    REQUIRE(model >= 0);
+    const auto put = [&](int owner, int star, int beams) {
+        int slot = 0;
+        while (slot < s.num_ships && s.ships.u8(slot, kMode) != kFree) {
+            ++slot;
+        }
+        REQUIRE(slot < sim::kShipSlotCount);
+        for (int k = 0; k < sim::kShipRecord; ++k) {
+            s.ships.w8(slot, k, s.ships.u8(model, k));
+        }
+        for (int k = 0; k < kWeapons * kWeaponSize; ++k) {
+            s.ships.w8(slot, kWeapon + k, 0);
+        }
+        if (beams > 0) {  // all round, and stronger than every shield: else a later technology makes the fleet harmless
+            s.ships.w16(slot, kWeapon, kStrongBeam);
+            s.ships.w8(slot, kWeapon + 2, beams);
+            s.ships.w8(slot, kWeapon + 3, beams);
+            s.ships.w8(slot, kWeapon + 4, 0x0F);
+        }
+        s.ships.w8(slot, kOwner, owner);
+        s.ships.w8(slot, kDesigner, owner);
+        s.ships.w8(slot, kMode, 0);
+        s.ships.w16(slot, kStar, star);
+        s.ships.w16(slot, kStar + 2, s.stars.u16(star, kStarX));
+        s.ships.w16(slot, kStar + 4, s.stars.u16(star, kStarY));
+        s.ships.w16(slot, kOfficer, 0xFFFF);
+        s.ships.w16(slot, kName, kMark);
+        s.num_ships = std::max(s.num_ships, slot + 1);
+    };
+    const auto alone = [&s](int star) {
+        for (int e = 0; e < s.num_players; ++e) {
+            if (s.stars.mask_has(star, kColonised, e)) {
+                return false;
+            }
+        }
+        for (int c = 0; c < s.num_colonies; ++c) {
+            if (s.colonies.i8(c, 0) != -1 && s.planets.u8(s.colonies.u16(c, 2), 2) == star) {
+                return false;
+            }
+        }
+        for (int i = 0; i < s.num_ships; ++i) {
+            if (s.ships.u8(i, kMode) != kFree && s.ships.i16(i, kStar) == star) {
+                return false;
+            }
+        }
+        return s.stars.u8(star, kClass) != kBlackHole;
+    };
+    std::vector<Meeting> out;
+    int star = first_star;
+    for (int p = 0; p < s.num_players; ++p) {
+        while (star < s.num_stars && !alone(star)) {
+            ++star;
+        }
+        INFO("meeting " << p << " of " << s.num_players << ", stars " << s.num_stars);
+        REQUIRE(star < s.num_stars);
+        const Meeting m{.strong = p, .weak = (p + step) % s.num_players, .star = star};
+        for (int k = 0; k < kArmed; ++k) {
+            put(m.strong, star, 20);
+        }
+        put(m.weak, star, 0);
+        out.push_back(m);
+    }
+    return out;
+}
+
+// Whether a battle of these two sides at their star is among the effects of the turn.
+bool fought(const sim::TurnState& s, const Meeting& m) {
+    constexpr int kBattle = 1;  // kind of an effect of source "battles": attacker, defender, star, colony, result
+    return std::ranges::any_of(s.effects, [&m](const sim::TurnEffect& e) {
+        return e.source == "battles" && e.v.at(0) == kBattle && e.v.at(1) == m.strong && e.v.at(2) == m.weak &&
+               e.v.at(3) == m.star;
+    });
+}
+
 }  // namespace
 
 TEST_CASE("large galaxy: the option is registered as a Remake rule change in no preset", "[galaxy][large]") {
@@ -660,8 +779,8 @@ TEST_CASE("more stars: the largest wide galaxy runs 20 turns and survives the sa
 }
 
 // Computer empires at war with each other for 100 turns: the battles and blockades of the turn reach the stars above
-// the original's 72 (#475, #476). How many battles one game has is chance (1 to 27 over 24 seeds), so up to
-// three games are added up.
+// the original's 72 (#475, #476). How many battles a game has by itself is chance (1 to 27 over 24 seeds), so every
+// tenth turn each empire meets an enemy at such a star: these battles have to come.
 TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the high stars too (#475)",
           "[galaxy][large][save]") {
     const auto file =
@@ -670,57 +789,48 @@ TEST_CASE("more stars: 100 turns of war in the largest wide galaxy fight at the 
     const auto all_rules = sim::TurnRules::from_rule_file(*file);  // the fights need the design and combat rules too
     REQUIRE(all_rules.has_value());
     const sim::TurnRules& tr = *all_rules;
-    constexpr int kControl = 0x28, kContact = 0x584, kTreaty = 0x627, kWar = 5, kBlocked = 0x2A, kOriginalStars = 72;
-    constexpr int kBattle = 1;  // kind of an effect of source "battles": attacker, defender, star, colony, result
+    constexpr int kControl = 0x28, kBlocked = 0x2A, kOriginalStars = 72;
     // Every tenth turn the raiders appear before the computer players look at the map, and no fleet gets orders.
+    std::vector<Meeting> meetings;
     sim::TurnHooks raids;
-    raids.replace[sim::kStepTurnProgressSlices] = [](sim::TurnState& s) {
+    raids.replace[sim::kStepTurnProgressSlices] = [&meetings](sim::TurnState& s) {
+        meetings = meet(s, 3, kOriginalStars);
         for (int p = 0; p < 8; ++p) {
             raid(s, p, (p + 1) % 8);
         }
     };
     raids.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};
     raids.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};  // they are far from home
+    raids.replace[sim::kStepFrameStackPop] = all_at_war;                 // right before the battles
     const sim::TurnHooks none;
-    int low_battles = 0, high_battles = 0, high_blockades = 0;
-    for (const std::uint32_t seed : {0x2468ACE0U, 0x01234567U, 0x02468ACEU}) {
-        if (high_battles > 10 && high_blockades > 10) {
-            break;  // enough seen
+    int high_battles = 0, high_blockades = 0;
+    auto in = make_input(8, 3, 0x2468ACE0U, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+    no_surprises(in);
+    auto built = save::build_new_game_save(in, "war");
+    REQUIRE(built.has_value());
+    auto state = save::to_turn_state(*built, "war");
+    REQUIRE(state.has_value());
+    state->players.w8(0, kControl, 0);  // no human
+    for (int turn = 0; turn < 100; ++turn) {
+        all_at_war(*state);
+        meetings.clear();
+        const sim::TurnReport report = sim::run_turn(*state, tr, turn % 10 == 5 ? raids : none);
+        INFO("turn " << turn << ": " << report.error);
+        REQUIRE(report.ok);
+        for (const Meeting& m : meetings) {
+            INFO("empires " << m.strong << " and " << m.weak << " at star " << m.star);
+            CHECK(fought(*state, m));
+            ++high_battles;
         }
-        INFO("seed " << seed);
-        auto in = make_input(8, 3, seed, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
-        auto built = save::build_new_game_save(in, "war");
-        REQUIRE(built.has_value());
-        auto state = save::to_turn_state(*built, "war");
-        REQUIRE(state.has_value());
-        state->players.w8(0, kControl, 0);  // no human
-        for (int turn = 0; turn < 100; ++turn) {
-            for (int p = 0; p < 8; ++p) {
-                for (int q = 0; q < 8; ++q) {
-                    if (p != q) {
-                        state->players.w8(p, kContact + q, 1);
-                        state->players.w8(p, kTreaty + q, kWar);
-                    }
-                }
-            }
-            const sim::TurnReport report = sim::run_turn(*state, tr, turn % 10 == 5 ? raids : none);
-            INFO("turn " << turn << ": " << report.error);
-            REQUIRE(report.ok);
-            for (const sim::TurnEffect& e : state->effects) {
-                if (e.source == "battles" && e.v.at(0) == kBattle) {
-                    ++(e.v.at(3) < kOriginalStars ? low_battles : high_battles);
-                }
-            }
-            state->effects.clear();
-            for (int star = kOriginalStars; star < state->num_stars; ++star) {
-                high_blockades += state->stars.u8(star, kBlocked) != 0 ? 1 : 0;
-            }
+        state->effects.clear();
+        for (int star = kOriginalStars; star < state->num_stars; ++star) {
+            high_blockades += state->stars.u8(star, kBlocked) != 0 ? 1 : 0;
         }
-        CHECK(state->stars.faults() == 0);
-        CHECK(state->planets.faults() == 0);
     }
-    CAPTURE(low_battles, high_battles, high_blockades);
-    CHECK(high_battles > 10);
+    CHECK(state->stars.faults() == 0);
+    CHECK(state->planets.faults() == 0);
+    CAPTURE(high_blockades);
+    CHECK(high_battles == 80);  // ten times eight, each of them checked
     CHECK(high_blockades > 10);
 }
 
@@ -731,9 +841,9 @@ TEST_CASE("wide game: 13 empires at war, straight through and with saving and lo
     REQUIRE(file.has_value());
     const auto tr = sim::TurnRules::from_rule_file(*file);
     REQUIRE(tr.has_value());
-    constexpr int kControl = 0x28, kContact = 0x584, kTreaty = 0x627, kWar = 5, kEmpires = 13;  // not an empire's
-    constexpr int kBattle = 1;  // kind of an effect of source "battles": attacker, defender, ...
-    const auto in = make_input(8, 3, 0x2468ACE0U, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+    constexpr int kControl = 0x28, kEmpires = 13;  // not an empire's
+    auto in = make_input(8, 3, 0x2468ACE0U, {"opt.galaxy.triple_stars", "opt.galaxy.wide"});
+    no_surprises(in);
     auto built = save::build_new_game_save(in, "wide");
     REQUIRE(built.has_value());
     save::SaveFile game = test::many_empires(*built);
@@ -743,34 +853,34 @@ TEST_CASE("wide game: 13 empires at war, straight through and with saving and lo
     auto left = save::to_turn_state(game, "left");
     REQUIRE(through.has_value());
     REQUIRE(left.has_value());
+    // Every tenth turn raiders appear at colonies, and every empire meets an enemy: with 13 empires and a step of 5
+    // each of the empires 8 to 12 is once the stronger and once the weaker side.
+    std::vector<Meeting> meetings;
     sim::TurnHooks raids;
-    raids.replace[sim::kStepTurnProgressSlices] = [](sim::TurnState& s) {
+    raids.replace[sim::kStepTurnProgressSlices] = [&meetings](sim::TurnState& s) {
+        meetings = meet(s, 5, 0);
         for (int p = 0; p < s.num_players; ++p) {
             raid(s, p, (p + 5) % s.num_players, 0);
         }
     };
     raids.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};
     raids.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};
+    raids.replace[sim::kStepFrameStackPop] = all_at_war;  // right before the battles
     const sim::TurnHooks none;
-    int high_battles = 0;  // of the empires 8 to 12
+    int high_battles = 0;  // with one of the empires 8 to 12
     for (int turn = 0; turn < 60; ++turn) {
         INFO("turn " << turn);
         for (sim::TurnState* s : {&*through, &*left}) {
-            for (int p = 0; p < s->num_players; ++p) {
-                for (int q = 0; q < s->num_players; ++q) {
-                    if (p != q) {
-                        s->players.w8_of(p, kContact, q, 1);
-                        s->players.w8_of(p, kTreaty, q, kWar);
-                    }
-                }
-            }
+            all_at_war(*s);
+            meetings.clear();
             const sim::TurnReport report = sim::run_turn(*s, *tr, turn % 10 == 5 ? raids : none);
             INFO(report.error);
             REQUIRE(report.ok);
-        }
-        for (const sim::TurnEffect& e : through->effects) {
-            const auto high = [&e](std::size_t k) { return e.v.at(k) > 7 && e.v.at(k) < kEmpires; };
-            high_battles += e.source == "battles" && e.v.at(0) == kBattle && (high(1) || high(2)) ? 1 : 0;
+            for (const Meeting& m : meetings) {
+                INFO("empires " << m.strong << " and " << m.weak << " at star " << m.star);
+                CHECK(fought(*s, m));
+                high_battles += s == &*through && (m.strong > 7 || m.weak > 7) ? 1 : 0;
+            }
         }
         through->effects.clear();
         left->effects.clear();
@@ -802,8 +912,7 @@ TEST_CASE("wide game: 13 empires at war, straight through and with saving and lo
     // No access outside these tables. (The player table counts reads of "nobody", as in a game with 8 empires.)
     CHECK(through->stars.faults() == 0);
     CHECK(through->colonies.faults() == 0);
-    CAPTURE(high_battles);
-    CHECK(high_battles > 10);
+    CHECK(high_battles == 60);  // six times the ten pairs with such an empire, each of them checked
 }
 
 TEST_CASE("wide game: the same game in the original's records and in those for 13 empires (#573)",
