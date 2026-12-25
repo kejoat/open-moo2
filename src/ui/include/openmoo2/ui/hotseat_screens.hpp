@@ -192,10 +192,11 @@ struct NextPlayerArt {
 [[nodiscard]] Expected<std::shared_ptr<const NextPlayerArt>, std::string> load_next_player_art(
     Assets& assets, const std::vector<SeatRow>& rows);
 
+// So many ticks the call to the next human takes no input: what comes then was meant for the screen before it.
+inline constexpr int kCallDeafTicks = 20;  // a third of a second
 // Remake: the console without anything of the game, with a line for the human who has to come to the computer (a
 // question of a battle while the turn runs); any click or key closes it, after a moment in which it takes none. Without
 // a line it only hides the map.
-inline constexpr int kCallDeafTicks = 20;  // a third of a second
 class HandOverScreen final : public Screen {
 public:
     // `follow`: what a key or click leads to; unset = the screen below.
