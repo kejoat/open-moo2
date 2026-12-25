@@ -569,6 +569,10 @@ private:
                                    "incomplete; update OpenMOO2",
                                    tag, kRemakeFormatMajor, kRemakeFormatMinor));
         }
+        if (out_.unknown_sections.size() == kMaxUnknownSections) {  // what can be loaded can be saved again
+            return err(RemakeErrorCode::too_large, s.at,
+                       std::format("more than {} sections that are unknown here", kMaxUnknownSections));
+        }
         OPENMOO2_LOG_DEBUG("save", "section {} is unknown here: its {} bytes are kept as they are", tag,
                            s.payload.size());
         out_.unknown_sections.push_back({.tag = s.tag, .payload = Bytes(s.payload.begin(), s.payload.end())});
