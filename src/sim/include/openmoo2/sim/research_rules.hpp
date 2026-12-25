@@ -18,6 +18,7 @@ inline constexpr int kResearchApps = 212;       // app ids 0..211
 inline constexpr int kResearchKinds = 42;       // technology kinds 0..41
 inline constexpr int kResearchTiers = 23;       // tier weights 0..22
 inline constexpr int kFirstRepeatField = 0x4B;  // fields 0x4B..0x52 are the repeatable ones that end every chain
+inline constexpr int kUnreachableField = 0x4A;  // no branch leads to it: its technologies come only from others
 inline constexpr int kResearchColumns = 8;      // branches of the human choice dialog
 
 // The research.* tables.

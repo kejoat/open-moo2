@@ -56,7 +56,7 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
                               std::to_string(r.app_field[k]) + ", flag " + std::to_string(r.app_flag[k]) + ", kind " +
                               std::to_string(r.app_kind[k]) + " outside the tables"};
         }
-        if (r.app_field[k] == 0 || r.app_field[k] == 0x4A || r.app_field[k] < 0) {
+        if (r.app_field[k] == 0 || r.app_field[k] == kUnreachableField || r.app_field[k] < 0) {
             continue;  // start techs, the unused field and never researchable apps have no slot
         }
         auto& slots = r.field_apps[static_cast<std::size_t>(r.app_field[k])];
