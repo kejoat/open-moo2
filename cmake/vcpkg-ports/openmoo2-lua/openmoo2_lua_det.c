@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lua.h"
@@ -35,6 +36,22 @@ double openmoo2_lua_numpow(lua_State *L, double a, double b) {
     if (n != 0) x *= x;
   }
   return negative ? 1.0 / r : r;
+}
+
+double openmoo2_lua_str2number(const char *s, char **end) {
+  /* strtod skips what the language of the system calls a space, so it gets the text behind the spaces. */
+  const char *start = s;
+  char *stop;
+  double value;
+  while (openmoo2_lua_class((unsigned char)*start, 's')) start++;
+  if (openmoo2_lua_class((unsigned char)*start, 'd') || *start == '+' || *start == '-' || *start == '.') {
+    value = strtod(start, &stop);
+  } else { /* no number at all */
+    value = 0.0;
+    stop = (char *)start;
+  }
+  if (end != NULL) *end = (stop == start) ? (char *)s : stop; /* nothing read: as strtod says it */
+  return value;
 }
 
 int openmoo2_lua_nonfinite2str(char *buff, size_t size, double n) {

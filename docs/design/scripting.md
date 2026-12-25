@@ -105,6 +105,7 @@ computer players, monsters and the game's events, allowed and forbidden things.
 
 From Lua itself: `assert error ipairs next pairs pcall xpcall select type tostring tonumber rawequal rawget rawset rawlen
 getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`. `print` writes into the log.
+`string.format` takes no `%p`, and no `#` for `%g`.
 
 ## 4. Limits
 
@@ -188,7 +189,7 @@ What ordinary scripts need, with compiling, for an event in which they do someth
   `std::from_chars`. A longer text than 500 letters is no number, because some libraries read only the first 768 digits.
 - Fractions are allowed inside a script (`+ - * /`, whole powers and `math.sqrt` are exact by IEEE 754; `sin`, `exp`,
   `log` are missing). **Only whole numbers** pass to the game: `3.0` is refused, `7 // 2` is right.
-- Letters are ASCII and texts are ordered by bytes, whatever language the system has. If a library has switched the
+- Letters and spaces are ASCII and texts are ordered by bytes, whatever language the system has. If a library has switched the
   decimal point to a comma, no room is made.
 
 ## 6. Cost without a script
