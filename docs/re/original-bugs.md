@@ -212,7 +212,7 @@ Rec. = in Classic "Recommended". Without the switches Classic does as the origin
 | 150 | kind 16: 0x206A2 | In 5 % of the cases the healed plague goes on for a turn, with the news that 0 or fewer points are missing | with 146 | - |
 | 151 | kinds 13, 27: 0x2230A | Mutiny is switched off in the original; the warp funnel is made but over at once, without news or effect | - | - |
 | 154 | prize 0x980DB | The leader found with the guardian brings a technology that the window does not name; "nothing" was never seen | `fix.ui.guardian_technologies` | y |
-| 157 | 0x589D6 | Characters of computer players ignore some race picks; their fighters are not smaller than allowed, their ships even carry more of them than fits (#1032) | `fix.ai.character_picks` | n |
+| 157 | 0x589D6 | Characters of computer players ignore some race picks; their fighters are not smaller than allowed, their ships even carry more of them than fits (#1032, [`ship-design.md`](ship-design.md) section 10) | `fix.ai.character_picks` (the picks), `fix.ai.fighter_space` (the space) | n |
 | 158 | 0x616A5, 0x4528F | **Refuted:** Computer ships with the engine upgrade get the bonus once, like human ones | - | - |
 | 160 | monster place 0xA1762 | Where wandering monsters and invaders appear, when they arrive and all later luck depend on the zoom of the map | `fix.events.arrival_without_zoom` | n |
 | 161 | gift 0x53723 (its four calls), answer 0x5272D | **Refuted** (first taken for confirmed: the check had exchanged giver and taker): a gift marks the pair in the record of the empire that gets it, the answer looks into the giver's own record. So the thanks for a gift never comes with an accepted proposal, 0 of 400 | - | - |

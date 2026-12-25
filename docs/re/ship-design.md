@@ -190,6 +190,19 @@ Helpers (all in `labels.csv`, `ai_design_*`):
   the first empire whose byte +0x24 is 0 (the human in normal games); its shield level (0x5f871) and drive enter the beam choice.
 - **Fighters** (0x601ac): the first of weapon ids 29, 30 whose technology (tech #83, #31) is known and of which at least one fits, else
   weapon id 31; stacks of 20. The returned space is always priced with weapon id 31.
+  So (without `fix.ai.fighter_space`) ids 29 and 30 (base space 80 and 60) are charged with the 30 of id 31, and the rest is spent a second time on other weapons.
+  **Measured in OpenMOO2** (#1032, 2026-12-25, with and without the switch, which charges the real space; designs of kinds 1 and 4 with these
+  weapons, equal prices, sides swapped, 800 battles per row, AUTO on both sides, technologies up to the tier):
+
+  | Weapon, tier | Space used: as is / charged right / kinds without fighters | Battles won with the right space | Against a third fleet: as is / charged right |
+  |---|---|---|---|
+  | 30, 10 | 111 % / 88 % / 88 % | 166 of 800 | 473 / 374 |
+  | 29, 14 | 103 % / 78 % / 78 % | 113 of 800 | 584 / 372 |
+  | 29, 22 | 101 % / 77 % / 77 % | 127 of 800 | 628 / 469 |
+
+  The number of fighters is the same both ways; the other weapons get 26 to 30 % less space. The ships are not only overfull ones: many
+  just fill space that other designs leave empty. How often: in 20 games of 150 turns 0 of 7,227 designs (none of the computer empires knew
+  tech #31 or #83), in the same games over 300 turns 58 of 14,476 designs and 32 of 1,534 ships, in three games, first in turn 202.
 - **Bombs** (0x608af / 0x60a5d): bomb weapons (kind 3, not flagged 0x80) sorted by tier; the first whose tier plus
   miniaturization level (at most 5) reaches `(2 x tier of kind 0x21 + 2) / 3 + tier of kind 10` is taken, else the highest. Stacks of 99, ammunition byte 10.
 - **Missiles** (0x60362 / 0x60779): missile and torpedo weapons known, sorted by tier. Those whose top damage is below the rival's
