@@ -1926,7 +1926,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.whole_status = session.game_mode == save::SidecarMode::modern;  // no text over the box's frame
     hooks.movable = session.game_mode == save::SidecarMode::classic;
     for (const sim::StarSight& s : map.view().stars) {
-        hooks.stars.push_back({s.name, s.explored});
+        hooks.stars.push_back({s.name, s.explored, s.spectral == sim::StarClass::black_hole});
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
