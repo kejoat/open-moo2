@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <utility>
 
@@ -231,6 +232,32 @@ bool add_split_off(std::span<const RuleOptionDef> registry, Entries& list) {
     return added;
 }
 
+// What a load takes of the names in a file: each once, and only so many that this program does not know. Our own
+// switches come to them, and a save has room for 1024 names: a game that was loaded can be saved again (#1064).
+std::vector<std::string> usable_names(std::span<const RuleOptionDef> registry, const std::vector<std::string>& saved) {
+    constexpr std::size_t kMostUnknown = 512;
+    std::vector<std::string> out;
+    std::set<std::string_view> seen;
+    std::size_t unknown = 0;
+    for (const std::string& entry : saved) {
+        std::string_view id = entry;
+        if (id.starts_with(kLeftOut)) {
+            id.remove_prefix(1);
+        }
+        const bool room = find_rule_option(registry, id) != nullptr || unknown < kMostUnknown;
+        if (!room || !seen.insert(entry).second) {
+            continue;
+        }
+        unknown += find_rule_option(registry, id) == nullptr ? 1 : 0;
+        out.push_back(entry);
+    }
+    if (out.size() < saved.size()) {
+        OPENMOO2_LOG_WARN("sim", "rules of the save: {} of {} names stand there twice or are too many unknown ones",
+                          saved.size() - out.size(), saved.size());
+    }
+    return out;
+}
+
 }  // namespace
 
 std::vector<std::string> remembered_form(std::span<const RuleOptionDef> registry, RuleMode mode,
@@ -293,7 +320,8 @@ std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
 }
 
 std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
-                                            const std::vector<std::string>& saved) {
+                                            const std::vector<std::string>& in_the_file) {
+    const std::vector<std::string> saved = usable_names(registry, in_the_file);
     Entries list = entries_of(saved);
     const std::size_t named = list.on.size();
     const bool parts = add_split_off(registry, list);  // before the others: it looks at what the player ticked
