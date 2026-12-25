@@ -35,7 +35,7 @@ enum class MusicCue : std::uint8_t {
     event,
     council,
     antaran_room,
-    diplomacy,  // race theme of the other empire (HD 1-16), looped
+    diplomacy,  // race theme of the other empire (HD 1-13) or a dark one for hostile words (HD 14-16), looped
 };
 
 // Sound effects by their SOUND.LBX entry number (1..68). Only effects with a known role have a name here.
@@ -120,7 +120,8 @@ struct MusicPlan {
 };
 
 // The plan of a cue; `pick(n)` returns a number in 0..n-1 (the random choice of the original, injected for tests).
-// `theme` is the diplomacy theme (the other empire's race index + 1, 1..16); other cues ignore it. Silence has no plan.
+// `theme` is the diplomacy theme (the other empire's race index + 1, or 14..16 for hostile words); other cues ignore
+// it. Silence has no plan.
 [[nodiscard]] std::optional<MusicPlan> plan_music(MusicCue cue, int theme,
                                                   const std::function<unsigned(unsigned)>& pick);
 

@@ -96,6 +96,7 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     CHECK(audio::cue_for_screen("invader-room") == MusicCue::antaran_room);
     CHECK(audio::cue_for_screen("event-clip") == MusicCue::silence);
     CHECK_FALSE(audio::cue_for_screen("settings").has_value());
+    CHECK_FALSE(audio::cue_for_screen("human-answer").has_value());  // the talk's music goes on (recorded, #1004)
     CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
     CHECK_FALSE(audio::cue_for_screen("no-such-screen").has_value());
 }

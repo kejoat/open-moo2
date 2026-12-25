@@ -126,7 +126,8 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
         const bool lists = sim::audience_builds_lists(*turn, viewer, static_cast<int>(other));
         sim::Rng opening = turn->rng;
         opening.set_log(nullptr);
-        for (int k = 0; k < (lists ? 3 : 2); ++k) {
+        view.hostile_theme = sim::draw_hostile_theme(opening);
+        for (int k = 0; k < (lists ? 2 : 1); ++k) {
             (void)opening.next_raw();
         }
         view.greeting_wording = opening.seed();

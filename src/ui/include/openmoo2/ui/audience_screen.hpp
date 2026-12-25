@@ -113,6 +113,7 @@ struct AudienceArt {
     std::string previous_page{}, next_page{}, cancel{};
     std::vector<std::string> tech_names{};              // the technology names, application a is entry 83 + a
     std::map<int, std::vector<std::string>> replies{};  // message number -> its wordings
+    std::map<int, bool> friendly{};                     // message number -> friendly words, else hostile ones
 };
 
 // Which menu is shown.
@@ -213,8 +214,9 @@ struct AudienceHandlers {
     std::function<std::unique_ptr<Screen>(const sim::Command&, const std::vector<std::uint16_t>& choices,
                                           render::Point pointer, HumanAnswer answered)>
         ask_human{};
-    // The scene with another human changes sides (also back): the original draws the music of the room again.
-    std::function<void()> sides_changed{};
+    // The scene with another human changes sides (also back): the original draws the music for hostile words again. The
+    // other side's scene has no words of the empire, so the music that plays goes on there (recorded 2026-12-24).
+    std::function<std::uint8_t()> sides_changed{};
     std::function<AudienceSystem(std::int32_t star)> describe_system{};  // what the question about a system shows
     std::function<std::shared_ptr<void>()> other_answers{};  // that question: the other human sits there while it lives
 };
@@ -268,9 +270,10 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] const render::Framebuffer8* side_picture() const override;
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
-    // The theme of the other empire's race (standard races 0..12 = themes 1..13; any other race has none).
+    // While the empire's words are friendly the theme of its race (standard races 0..12 = themes 1..13; any other race
+    // has none), with hostile words the dark one the scene has drawn: it changes in the middle of a talk (#1004).
     [[nodiscard]] int music_theme() const noexcept override {
-        return view_.race < 13 ? view_.race + 1 : 0;  // not an empire: a race
+        return hostile_words_ ? view_.hostile_theme : view_.race < 13 ? view_.race + 1 : 0;  // not an empire: a race
     }
 
     [[nodiscard]] const AudienceState& state() const noexcept { return state_; }
@@ -300,7 +303,8 @@ private:
     // A human wants a better offer: what is added, the system question, the refusal.
     void begin_better(const sim::Command& proposal);
     void restart_scene();
-    void sides_changed() const;
+    void note_mood(int number);
+    void sides_changed();
     void finish_better(std::int32_t value);
     void decline_better();
     void ask_system(const sim::Command& proposal);
@@ -348,10 +352,11 @@ private:
     bool escape_leaves_ = true;
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
-    int shown_message_ = 0;      // the number of the message on screen (a repeat becomes the plain refusal)
-    bool last_words_ = false;    // one more message (the empire ends the talks) follows the reply on screen
-    bool leave_ = false;         // the audience ends without another message (surrender)
-    std::uint32_t wording_ = 0;  // the generator for the wording of that message
+    int shown_message_ = 0;       // the number of the message on screen (a repeat becomes the plain refusal)
+    bool hostile_words_ = false;  // the last message of the empire was a hostile one
+    bool last_words_ = false;     // one more message (the empire ends the talks) follows the reply on screen
+    bool leave_ = false;          // the audience ends without another message (surrender)
+    std::uint32_t wording_ = 0;   // the generator for the wording of that message
     // The list being picked from: its source menu, the kind of the demand / gift, the values and the shown page.
     bool pick_is_demand_ = true;
     bool pick_is_exchange_ = false;  // the list is the exchange's: the values are line numbers of view_.offers.exchange

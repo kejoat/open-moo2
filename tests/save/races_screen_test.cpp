@@ -4,8 +4,10 @@
 // facts of a panel (docs/re/diplomacy-screen.md).
 #include "openmoo2/save/races_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -198,6 +200,23 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
         (void)rng.next_raw();
     }
     CHECK(v.greeting_wording == rng.seed());
+    // The first of them picks the music for hostile words (#1004): one of the themes 14, 15 and 16.
+    std::vector<int> themes;
+    for (std::uint32_t seed = 1; seed < 0xF0000000U; seed += 0x07654321U) {
+        save::Bytes other = b;
+        for (std::size_t k = 0; k < 4; ++k) {
+            other[save::kRngSeedOffset + k] = static_cast<std::uint8_t>(seed >> (8 * k));
+        }
+        const auto file = save::parse_save(other, "crafted");
+        REQUIRE(file);
+        const auto drawn = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted");
+        REQUIRE(drawn);
+        sim::Rng first(seed);
+        CHECK(drawn->hostile_theme == 13 + first.rnd(3));
+        themes.push_back(drawn->hostile_theme);
+    }
+    CHECK(std::ranges::min(themes) == 14);
+    CHECK(std::ranges::max(themes) == 16);
     CHECK(v.talks);
     CHECK_FALSE(v.dislikes);
     // no treaty at all: proposals, demand, gift, declare war and good bye are usable, breaking is not

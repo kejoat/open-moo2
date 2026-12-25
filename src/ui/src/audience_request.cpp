@@ -64,6 +64,7 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
     if (!asked) {
         return asked.error();
     }
+    art.friendly[view.request.message] = asked->flag != 0;
     if (asked->used_slots > 0) {
         const auto count = static_cast<std::uint32_t>(asked->used_slots);
         sim::Rng rng(view.request.wording);
@@ -75,6 +76,7 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
         if (!reply) {
             return reply.error();
         }
+        art.friendly[n] = reply->flag != 0;
         auto& texts = art.replies[n];
         texts.clear();
         for (std::size_t k = 0; k < reply->used_slots; ++k) {
@@ -104,6 +106,7 @@ void AudienceScreen::open_request() {
     OPENMOO2_LOG_DEBUG("ui", "audience: request message {} of empire {} is put to the player", view_.request.message,
                        view_.empire);
     state_.message = art_->request_text;
+    note_mood(view_.request.message);
     request_ = Request::asked;
     if (view_.request.message == kNoQuestion) {
         return;
