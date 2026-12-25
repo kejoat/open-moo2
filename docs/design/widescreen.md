@@ -465,6 +465,10 @@ As it comes (H ship, A and W weapons with and without numbers, C crew, S special
 - **Look:** edges and rows are the columns of the original's systems window, its plain column repeated; the colours of the tabs are those of the original's two painted tabs.
 - **Wider than the field:** the field has 81 cells, 1620 columns. On a wider canvas (up to 2560) it stands in the middle between two dotted lines, with stars beside it, and the panel goes on to both edges.
 
+**While something is chosen.** The ship under the pointer stays in the target's tiles while BOARD or SCAN is lit, as its marines decide whom to board; no weapon line is lit for it then, and a
+hidden ship is not told of (#1124). The lists of ships still to move and of special systems scroll with the wheel where they have more than eight entries: the last line says how many
+follow, the first one how many stand above (#1125, #1126). With the next ship's turn both begin at the top again.
+
 **The picture on the page (#1099).** Below the two lists the page shows the panel as a battle would draw it now: `BattlePanelPreview` (`ui/battle_panel_preview.hpp`) draws an
 invented battle with `draw_battle_tiles` at the width the game's window gives a battle, and makes it smaller (every small pixel is the mean of those it stands for, in the
 nearest colour of the page's palette). It is drawn anew when a list or the window changes. An orange frame marks a tab that would be a tile if there were room, in the colour of its
