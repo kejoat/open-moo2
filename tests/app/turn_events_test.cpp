@@ -12,12 +12,15 @@
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/scouts.hpp"
+#include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2;
 
@@ -257,4 +260,35 @@ TEST_CASE("turn events: an old line leads to its own fleet, else to the star (#1
     next->ships[kShip].owner = 2;
     s.save = std::move(next);
     CHECK(star());
+}
+
+TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269)", "[app][log][reports]") {
+    app::Session s = game();
+    s.game_mode = save::SidecarMode::modern;
+    auto state = save::to_turn_state(*s.save);
+    REQUIRE(state.has_value());
+    state->effects.push_back({25, sim::kMindTaken, {9, 0, 1}});  // from the human to empire 1
+    state->effects.push_back({25, sim::kMindTaken, {9, 1, 2}});  // between two computer empires
+    app::tell_mind_control(s, *state);
+    REQUIRE(s.pending_reports.size() == 1);
+    CHECK(s.pending_reports[0].find("mind control (Blues)") != std::string::npos);
+    s.pending_reports.clear();
+    // Classic is silent, as the original.
+    s.game_mode = save::SidecarMode::classic;
+    app::tell_mind_control(s, *state);
+    CHECK(s.pending_reports.empty());
+    // Several people: it waits for the one who lost the colony, and leaves him the news of the turn.
+    s.game_mode = save::SidecarMode::modern;
+    auto seats = std::make_shared<save::SaveFile>(*s.save);
+    save::set_game_mode(*seats, save::GameMode::hotseat);
+    s.save = std::move(seats);
+    app::tell_mind_control(s, *state);
+    CHECK(s.pending_reports.empty());
+    REQUIRE(s.loaded_windows.size() == 1);
+    CHECK(s.loaded_windows[0].empire == 0);
+    s.pending_news = {{.kind = 6, .intro = "a", .text = "b"}};
+    app::restore_waiting_windows(s);
+    CHECK(s.pending_reports.size() == 1);
+    CHECK(s.pending_news.size() == 1);
+    CHECK(s.loaded_windows.empty());
 }

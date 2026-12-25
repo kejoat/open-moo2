@@ -305,6 +305,8 @@ struct TurnState {
 // +0xCF9, 350 bytes each), rescales the arrays when a value outgrows the scale, and advances `history_index`.
 // Public for the synthetic test.
 void record_history(TurnState& state, const EconomyRules& economy);
+// Source of the turn effect of a colony taken by mind control: planet, former and new owner.
+inline constexpr const char* kMindTaken = "mind-control";
 // The cost of all buildings of each empire: the second graph, and the news' ranking by production.
 [[nodiscard]] PerEmpire<std::uint32_t> building_worth(const TurnState& state, const EconomyRules& economy);
 
