@@ -55,4 +55,8 @@ struct LeaderRules {
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);
 };
 
+// The same rules for the screens, with the spy skills' values printed as points: "+4" instead of "+4%"
+// (fix.ui.spy_points). They are added to a roll of 1 to 100.
+[[nodiscard]] LeaderRules with_spy_points(LeaderRules rules);
+
 }  // namespace openmoo2::sim

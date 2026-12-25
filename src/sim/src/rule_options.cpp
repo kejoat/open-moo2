@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 139> kRegistry{{
+constexpr std::array<RuleOptionDef, 140> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -759,6 +759,11 @@ constexpr std::array<RuleOptionDef, 139> kRegistry{{
      "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
      "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, zeigt ohne taktischen Kampf negative Struktur"
      " und zählt den Schild eines Schiffs zu dem eines Planeten. Fix: die Werte der Schlacht."},
+    {"fix.ui.spy_points", F, true, true, "Spy bonuses in points", "Spionageboni in Punkten",
+     "1.31: bonuses of spies have a percent sign, but they are points added to a roll of 1 to 100. Fix: a plus "
+     "sign and no percent.",
+     "1.31: Die Boni von Spionen haben ein Prozentzeichen, sind aber Punkte, die zu einem Wurf von 1 bis 100 "
+     "gezählt werden. Fix: ein Pluszeichen und kein Prozent."},
     {"fix.ui.star_and_planet_icons", F, true, true, "Marks of brown stars and icons of tiny planets",
      "Zeichen brauner Sterne und winziger Planeten",
      "1.31: on the small maps a brown star never shows its owner, and in the colony's list of planets the smallest"
