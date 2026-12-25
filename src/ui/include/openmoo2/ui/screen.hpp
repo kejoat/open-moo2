@@ -223,6 +223,9 @@ public:
     // Whether the original's pointer pictures have the dots of this screen, also where boxes have larger ones (#454):
     // in a battle they are as large as its cells and their middle counts.
     [[nodiscard]] virtual bool pointer_in_own_dots() const noexcept { return false; }
+    // The pointer is no longer over the window; the next mouse event brings it back. A screen that does something for
+    // as long as the pointer stays at a place (the battle scrolls at its edge) stops then.
+    virtual void pointer_left() {}
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // What a key does in the original where the remake's own use of it is a convenience (Classic,
