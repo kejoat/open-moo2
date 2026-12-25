@@ -222,3 +222,32 @@ TEST_CASE("configuration file: every key the key page can bind reads back", "[co
         }
     }
 }
+
+TEST_CASE("config file: only what the program has changed goes into a file others may have changed (#1113)",
+          "[core][config]") {
+    PlayerConfig known;
+    known.comfort.music_volume = 40;
+    PlayerConfig now = known;
+    now.comfort.effects_volume = 5;
+    // Somebody has changed two other settings and a comment meanwhile.
+    const std::string text = "# new\nmusic_volume = 12\neffects_volume = 100\nskip_intro = true\nmine = 1\n";
+    const PlayerConfig read = parse_config(update_config(text, known, now, {})).config;
+    CHECK(read.comfort.music_volume == 12);
+    CHECK(read.comfort.effects_volume == 5);
+    CHECK(read.comfort.skip_intro);
+    CHECK(update_config(text, known, now, {}).starts_with("# new\nmusic_volume = 12\n"));
+    CHECK(update_config(text, known, now, {}).find("mine = 1\n") != std::string::npos);
+    // What the file does not have comes from the program: a file that was emptied gets everything back.
+    CHECK(parse_config(update_config("", known, now, {})).config == now);
+    // A program that knows nothing but the defaults keeps what an old line of the file stands for.
+    PlayerConfig old;
+    old.comfort.music_volume = 3;
+    const std::string first = "battle_crew = false\n";
+    const PlayerConfig meant = parse_config(first).config;
+    CHECK_FALSE(meant == PlayerConfig{});
+    const PlayerConfig after = parse_config(update_config(first, {}, old, {})).config;
+    CHECK(after.comfort.music_volume == 3);
+    PlayerConfig wanted = meant;
+    wanted.comfort.music_volume = 3;
+    CHECK(after == wanted);
+}

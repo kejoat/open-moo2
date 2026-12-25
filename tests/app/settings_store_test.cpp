@@ -11,10 +11,12 @@
 #include <fstream>
 #include <iterator>
 
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
@@ -33,6 +35,13 @@ void write(const fs::path& file, std::string_view text) {
 std::string read(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// One run of the program: it reads the file and saves these settings.
+std::string save_settings(const fs::path& file, const ComfortSettings& settings) {
+    app::SettingsFile run(file);
+    (void)run.load();
+    return run.save(settings);
 }
 
 app::Options parsed(std::initializer_list<std::string_view> args) {
@@ -87,7 +96,7 @@ TEST_CASE("configuration store: saving creates the folder and reads back", "[app
     s.music_volume = 40;
     s.skip_intro = true;
     s.fade_speed = 200;
-    CHECK(app::save_settings(file, s).empty());
+    CHECK(save_settings(file, s).empty());
     CHECK_FALSE(fs::exists(fs::path(file) += ".tmp"));
     const app::LoadedConfig l = app::load_config(file);
     CHECK(l.found);
@@ -101,7 +110,7 @@ TEST_CASE("configuration store: saving keeps the player's comments, unknown line
     write(file, "# my own words\nmode = classic\nmusic_volume = 10\nfuture_key = 5\nlog_detailed = on\n");
     ComfortSettings s = app::load_config(file).config.comfort;
     s.music_volume = 70;
-    CHECK(app::save_settings(file, s).empty());
+    CHECK(save_settings(file, s).empty());
     const std::string text = read(file);
     CHECK(text.starts_with("# my own words\nmode = classic\n"));
     std::size_t at = 0;
@@ -464,7 +473,7 @@ TEST_CASE("configuration store: a file in UTF-16 or with old line ends counts, a
         CHECK(read(file) == bytes);  // reading changes nothing
         ComfortSettings changed = loaded.config.comfort;
         changed.music_volume = 8;
-        CHECK(app::save_settings(file, changed).empty());
+        CHECK(save_settings(file, changed).empty());
         CHECK(app::load_config(file).config.comfort.music_volume == 8);
         CHECK(read(file).find("# mine: \xC3\xA4") != std::string::npos);
         CHECK(read(dir / "openmoo2-old.ini") == bytes);
@@ -479,7 +488,7 @@ TEST_CASE("configuration store: a file in UTF-16 or with old line ends counts, a
         CHECK(read(file) == bytes);
         ComfortSettings changed;
         changed.music_volume = 8;
-        CHECK(app::save_settings(file, changed).empty());
+        CHECK(save_settings(file, changed).empty());
         CHECK(app::load_config(file).warnings.empty());
         CHECK(app::load_config(file).config.comfort.music_volume == 8);
         CHECK(read(dir / "openmoo2-old.ini") == bytes);
@@ -489,7 +498,7 @@ TEST_CASE("configuration store: a file in UTF-16 or with old line ends counts, a
     put(plain);
     ComfortSettings changed = app::load_config(file).config.comfort;
     changed.music_volume = 9;
-    CHECK(app::save_settings(file, changed).empty());
+    CHECK(save_settings(file, changed).empty());
     CHECK(copies() == 0);
 }
 
@@ -512,7 +521,7 @@ TEST_CASE("configuration store: a line that is no UTF-8 counts, and the file is 
     CHECK(read(file) == bytes);  // reading changes nothing
     ComfortSettings changed = loaded.config.comfort;
     changed.music_volume = 8;
-    CHECK(app::save_settings(file, changed).empty());
+    CHECK(save_settings(file, changed).empty());
     CHECK(read(file).find("# mine: \xC3\xA4") != std::string::npos);
     CHECK(app::load_config(file).config.comfort.save_dir == folder);
     if constexpr (kNamesAreText) {
@@ -548,4 +557,152 @@ TEST_CASE(
     at.older = {dir / "older" / "openmoo2.ini"};
     CHECK(notes(app::create_config(at)) == 1);
     CHECK(app::load_config(at.file).config.comfort.music_volume == 7);
+}
+
+TEST_CASE("settings file: one that another program holds at the start keeps the player's settings (#1113)",
+          "[app][config]") {
+    const fs::path dir = test::unique_root("settings-held");
+    const fs::path file = dir / "openmoo2.ini";
+    const std::string mine = "# mine\n[sound]\nmusic_volume = 7\nlanguage = de\nmy_line = 5\n";
+    write(file, mine);
+    app::SettingsFile run(file);
+    ComfortSettings now;
+    {
+        const test::HeldFile held(file);
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        const app::LoadedConfig loaded = run.load();
+        CHECK(loaded.found);
+        CHECK(loaded.unread == file);
+        CHECK(loaded.warnings.size() == 1);
+        CHECK(loaded.config == PlayerConfig{});  // the defaults count
+        now = loaded.config.comfort;
+        CHECK_FALSE(run.misses(now));
+        // Still held: nothing is written, and the change is not forgotten.
+        now.game.last_slot = 4;
+        CHECK_FALSE(run.save(now).empty());
+        CHECK(run.misses(now));
+        CHECK_FALSE(app::change_program_settings(file, [](ProgramSettings& p) { p.vsync = false; }).empty());
+    }
+    CHECK(read(file) == mine);
+    // Free again: only what this run has changed.
+    now.skip_intro = true;
+    CHECK(run.save(now).empty());
+    CHECK_FALSE(run.misses(now));
+    ComfortSettings after = app::load_config(file).config.comfort;
+    CHECK(after.music_volume == 7);
+    CHECK(after.language == Language::german);
+    CHECK(after.language_chosen);
+    CHECK(after.game.last_slot == 4);
+    CHECK(after.skip_intro);
+    CHECK(read(file).starts_with("# mine\n"));
+    CHECK(read(file).find("my_line = 5\n") != std::string::npos);
+    // And what the player himself changes from now on counts.
+    now.music_volume = 60;
+    CHECK(run.save(now).empty());
+    CHECK(app::load_config(file).config.comfort.music_volume == 60);
+    CHECK(app::load_config(file).config.comfort.language == Language::german);
+    CHECK(std::distance(fs::directory_iterator(dir), fs::directory_iterator()) == 1);
+}
+
+TEST_CASE("settings file: what somebody else writes while the program runs stays (#1113)", "[app][config]") {
+    const fs::path dir = test::unique_root("settings-shared");
+    const fs::path file = dir / "openmoo2.ini";
+    write(file, format_config({}));
+    app::SettingsFile first(file);
+    app::SettingsFile second(file);
+    ComfortSettings a = first.load().config.comfort;
+    ComfortSettings b = second.load().config.comfort;
+    a.music_volume = 11;
+    b.effects_volume = 22;
+    b.game.last_slot = 3;
+    CHECK(first.save(a).empty());
+    CHECK(second.save(b).empty());
+    a.skip_intro = true;
+    CHECK(first.save(a).empty());
+    const ComfortSettings both = app::load_config(file).config.comfort;
+    CHECK(both.music_volume == 11);
+    CHECK(both.effects_volume == 22);
+    CHECK(both.game.last_slot == 3);
+    CHECK(both.skip_intro);
+    // Emptied, or gone: the program has everything it read at the start.
+    write(file, "");
+    a.fade_speed = 200;
+    CHECK(first.save(a).empty());
+    CHECK(app::load_config(file).config.comfort == a);
+    fs::remove(file);
+    a.fade_speed = 50;
+    CHECK(first.save(a).empty());
+    CHECK(app::load_config(file).config.comfort == a);
+    // An older encoding, put there meanwhile: kept as it was, as at the start (#669, #1045).
+    const std::string old_ends = "# mine\r[sound]\rmusic_volume = 7\r";
+    write(file, old_ends);
+    a.skip_intro = false;
+    CHECK(first.save(a).empty());
+    CHECK(read(dir / "openmoo2-old.ini") == old_ends);
+    CHECK(app::load_config(file).config.comfort.music_volume == 7);
+    CHECK_FALSE(app::load_config(file).config.comfort.skip_intro);
+}
+
+TEST_CASE("settings file: a full disk and an end in the middle leave the file of before (#1113)", "[app][config]") {
+    const fs::path dir = test::unique_root("settings-full");
+    const fs::path file = dir / "openmoo2.ini";
+    const std::string old_ends = "# mine\r[sound]\rmusic_volume = 7\r";  // needs a copy before a change
+    const std::string plain = format_config({});
+    for (const std::string& before : {plain, old_ends}) {
+        fs::remove_all(dir);
+        write(file, before);
+        app::SettingsFile run(file);
+        ComfortSettings now = run.load().config.comfort;
+        now.music_volume = 33;
+        for (const std::size_t room : {std::size_t{0}, std::size_t{20}, old_ends.size(), std::size_t{5000}}) {
+            const DiskFullAfter disk(room);
+            CHECK_FALSE(run.save(now).empty());
+            CHECK(read(file) == before);
+            CHECK(run.misses(now));
+        }
+        // A program that ended while it wrote: the unfinished file beside it does no harm.
+        write(fs::path(file) += ".tmp", "[sou");
+        CHECK(app::load_config(file).config.comfort.music_volume ==
+              parse_config(*config_text(before)).config.comfort.music_volume);
+        CHECK(run.save(now).empty());
+        CHECK_FALSE(fs::exists(fs::path(file) += ".tmp"));
+        CHECK(app::load_config(file).config.comfort.music_volume == 33);
+        CHECK(fs::exists(dir / "openmoo2-old.ini") == (before == old_ends));
+    }
+}
+
+TEST_CASE("settings file: an older place that cannot be read is taken over later, never forgotten (#1113)",
+          "[app][config]") {
+    const fs::path dir = test::unique_root("settings-older-held");
+    app::ConfigLocation at;
+    at.file = dir / "new" / "openmoo2.ini";
+    at.older = {dir / "older" / "openmoo2.ini"};
+    write(at.older.front(), "music_volume = 7\nmode = classic\n");
+    fs::path unread;
+    ComfortSettings now;
+    {
+        const test::HeldFile held(at.older.front());
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        const app::ConfigCreation creation = app::create_config(at);
+        CHECK(creation.unread == at.older.front());
+        CHECK(creation.done.empty());
+        CHECK_FALSE(fs::exists(at.file));
+        unread = creation.unread;
+        app::SettingsFile run(at.file, unread);
+        CHECK(run.load().unread == unread);
+        now.skip_intro = true;
+        CHECK_FALSE(run.save(now).empty());
+        CHECK_FALSE(fs::exists(at.file));  // else the older file would never be looked at again
+    }
+    app::SettingsFile run(at.file, unread);
+    (void)run.load();
+    CHECK(run.save(now).empty());
+    const PlayerConfig after = app::load_config(at.file).config;
+    CHECK(after.comfort.music_volume == 7);
+    CHECK(after.comfort.skip_intro);
+    CHECK(after.program.mode == GameMode::classic);
 }

@@ -115,6 +115,10 @@ using RuleNames = std::span<const RuleName>;
 // `text` (an existing file) with the values of `config`. Only lines whose value changes are touched: comments, order,
 // line ends and unknown lines stay. Missing keys are added to their section with their comment.
 [[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& config, RuleNames rules = {});
+// The same for a file that others may have changed, or that could not be read before (#1113): only what differs between
+// `known`, what the program took the file to say, and `config` is written; every other line stays as it is now.
+[[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& known, const PlayerConfig& config,
+                                        RuleNames rules);
 
 // A file of a version before #601 in the sections and the order of this one. Every value, every comment of the player
 // and every line the program does not know stays: comments with their setting, unknown lines with the setting above

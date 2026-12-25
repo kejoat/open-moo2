@@ -1395,19 +1395,29 @@ std::string format_config(const PlayerConfig& config, RuleNames rules) {
 }
 
 std::string update_config(std::string_view text, const PlayerConfig& config, RuleNames rules) {
-    // Only keys that are missing or whose value differs from what the file says now are touched.
+    return update_config(text, parse_config(text).config, config, rules);
+}
+
+std::string update_config(std::string_view text, const PlayerConfig& known, const PlayerConfig& config,
+                          RuleNames rules) {
+    // Only keys that are missing or that have changed since `known` are touched.
     const PlayerConfig before = parse_config(text).config;
+    const PlayerConfig standard;
     TextLines file = split_lines(text);
     for (const Key& key : table()) {
         if (key.old) {
             continue;
         }
         const Lines wanted = key.write(config);
+        const Lines last = key.write(known);
         const bool present = std::ranges::find(file.lines, &key, &Line::key) != file.lines.end();
         if (!present) {
+            // What the program knows of it; without knowing more than the default, what the file means (a line of an
+            // older version may stand for this key).
+            const bool ours = wanted != last || last != key.write(standard);
             OPENMOO2_LOG_TRACE("core", "configuration: key {} added", key.name);
-            add_key(file.lines, key, wanted, rules);
-        } else if (key.write(before) != wanted) {
+            add_key(file.lines, key, ours ? wanted : key.write(before), rules);
+        } else if (wanted != last && wanted != key.write(before)) {
             OPENMOO2_LOG_DEBUG("core", "configuration: key {} changed", key.name);
             change_key(file.lines, key, wanted);
         }
