@@ -158,6 +158,8 @@ Both on in the Remake's "Recommended", off in Classic, where the menu of the bug
    owner may move any option.
    Did the Remake already do what the switch does? Then set `remake_always` too, or running games get the fault of the original
    that they never had.
+   Is there no switch, and the same orders give another game than before? Then raise `kTurnCalculation`, so that recordings know it
+   ([`replay.md`](replay.md) "Another version of the program").
 4. A repair of a fault of the original gets its entry in the register ([`fix-register.md`](fix-register.md)); any other
    `opt.*` id goes into its `no_repair` list. `scripts/ci/check_fix_register.py` refuses a switch without one.
 5. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.

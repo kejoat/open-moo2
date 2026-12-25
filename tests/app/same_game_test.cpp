@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -30,6 +32,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -38,9 +41,11 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/events.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_calculation.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -113,6 +118,7 @@ public:
         s.save_name = "same game";
         s.in_game = true;
         app::apply_settings(s, effective_comfort_settings(stored, classic));
+        s.first_of_april = false;  // a turn must not depend on the day of the test (#941)
     }
 
     // Everything of the game that a save keeps and the rules read.
@@ -352,7 +358,8 @@ TEST_CASE("same game: Classic keeps the original's settings that count (#939, #9
     const fs::path data = test::make_galaxy_data("openmoo2-same-game-classic");
     const save::SaveFile game = warlike_game(1);
     const Course as = course_of(data, game, {}, {}, true);
-    for (const std::string_view name : {"game_event_news", "ship_initiative", "battle_missile_warning", "battle_fast"}) {
+    for (const std::string_view name :
+         {"game_event_news", "ship_initiative", "battle_missile_warning", "battle_fast"}) {
         INFO(name);
         CHECK(differs_after(data, game, {}, changed([&](std::string_view k) { return k == name; }), true, as) >= 0);
     }
@@ -369,8 +376,10 @@ namespace {
 
 // Two humans at one computer give the same orders in the same sequence; then the first or the second ends the turn
 // last.
+// `look` sees the game after every turn.
 std::vector<std::uint8_t> play_together(const fs::path& data, const std::vector<std::string>& rules,
-                                        std::uint16_t ends_last) {
+                                        std::uint16_t ends_last,
+                                        const std::function<void(const app::Session&)>& look = {}) {
     Program p(data, warlike_game(2), rules, {});
     REQUIRE(app::hotseat_game(p.s));
     const auto sit = [&p](std::uint16_t empire) {
@@ -391,6 +400,9 @@ std::vector<std::uint8_t> play_together(const fs::path& data, const std::vector<
             (void)app::finish_seat(p.s);
         }
         p.end_turn();
+        if (look) {
+            look(p.s);
+        }
     }
     // Who sits there is no part of the question: the first human again.
     sit(0);
@@ -487,10 +499,12 @@ TEST_CASE("same game: a recording knows its build and how its news were drawn (#
     };
     const auto now = record_of({}, false);
     app::ReplayRecord record = *now->s.replay.record();
-    CHECK(record.version == full_version());
+    CHECK(record.version == app::this_replay_program());
     CHECK(plays(now->s, record));
     const std::string plain = full_version().substr(0, full_version().find(' '));
-    for (const std::string& by : {plain, plain + " build 0123456789"}) {
+    const std::string other = plain + " build 0123456789";
+    const std::string alike = std::format("{} turns {}", other, sim::kTurnCalculation);
+    for (const std::string& by : {plain, other, alike}) {
         INFO(by);
         record.version = by;
         CHECK(plays(now->s, record));
@@ -503,8 +517,11 @@ TEST_CASE("same game: a recording knows its build and how its news were drawn (#
     INFO(problem);
     CHECK(problem.find("0123456789") != std::string::npos);
     CHECK(problem.find(std::string{build_number()}) != std::string::npos);
-    record.version = "0.0.0 build " + std::string{build_number()};
+    // Another version: with the number of its turns it is played like every other program's, without one it is refused.
+    record.version = std::format("0.0.0 build {}", build_number());
     CHECK_FALSE(app::ReplayPlayer::open(now->s, record).has_value());
+    record.version = std::format("0.0.0 build 0123456789 turns {}", sim::kTurnCalculation);
+    CHECK(app::ReplayPlayer::open(now->s, record).has_value());
 
     // Recorded before #939 with the news switched off.
     const auto before = record_of(changed([](std::string_view key) { return key == "game_event_news"; }), true);
@@ -514,6 +531,615 @@ TEST_CASE("same game: a recording knows its build and how its news were drawn (#
         e.options = static_cast<std::uint16_t>(e.options & ~(1U << kPackedNewsDrawn));
     }
     CHECK(plays(before->s, record));
+}
+
+namespace {
+
+// ---- a recording that another program goes on with (#1102) ---------------------------------------------------------
+
+// A game that is recorded; the human gives orders, but no turn asks him for a decision.
+std::unique_ptr<Program> recorded(const fs::path& data) {
+    auto p = std::make_unique<Program>(data, warlike_game(1), recommended_rules(), ComfortSettings{});
+    p->humans_attack = false;
+    p->s.replay.load(p->s, {});
+    REQUIRE(p->s.replay.recording());
+    CHECK(p->s.replay.record()->version == app::this_replay_program());
+    return p;
+}
+
+void play(Program& p, int turns) {
+    (void)play_alone(p, turns, [](int, const std::vector<std::uint8_t>&) { return true; });
+}
+
+// The game is saved, and this program loads it again. `change` sees the recording as it stands in the file.
+void save_and_load(Program& p, const std::function<void(app::ReplayRecord&)>& change = {}) {
+    auto saved = app::parse_replay(p.s.replay.encode(p.s, *p.s.save));
+    REQUIRE(saved.has_value());
+    if (change) {
+        change(saved->record);
+    }
+    p.s.replay.load(p.s, app::encode_replay(saved->record, saved->end));
+    REQUIRE(p.s.replay.recording());
+}
+
+// What was recorded until now was the work of a program whose turns have the number `turns` (0 = none).
+void by_another_program(Program& p, std::uint32_t turns) {
+    save_and_load(p, [turns](app::ReplayRecord& record) {
+        const std::string version = app::read_replay_program(record.version).version;
+        const std::string other = turns == 0 ? version : std::format("{} build 0123456789 turns {}", version, turns);
+        std::string* last = &record.version;
+        for (app::ReplayEntry& e : record.entries) {
+            if (e.kind == app::ReplayEntry::Kind::program) {
+                last = nullptr;
+                auto part = app::parse_replay_part(e.data);
+                REQUIRE(part.has_value());
+                part->version = other;
+                e.data = app::encode_replay_part(*part);
+            }
+        }
+        if (last != nullptr) {
+            *last = other;
+        }
+    });
+}
+
+// The player starts the program with other rule tables, or with his own again, and loads the game.
+void with_tables(Program& p, const std::string& hash) {
+    auto other = std::make_shared<content::GameRules>(*p.s.rules);
+    other->rules_hash = hash;
+    p.s.rules = std::move(other);
+    save_and_load(p);
+}
+
+// The recorded entries that begin a part: with a game of their own, and only with a name.
+std::pair<int, int> parts_of(const app::ReplayRecord& record) {
+    std::pair<int, int> out{0, 0};
+    for (const app::ReplayEntry& e : record.entries) {
+        if (e.kind == app::ReplayEntry::Kind::program) {
+            const auto part = app::parse_replay_part(e.data);
+            REQUIRE(part.has_value());
+            ++(part->start.empty() ? out.second : out.first);
+        }
+    }
+    return out;
+}
+
+std::unique_ptr<app::ReplayPlayer> watch(const app::Session& running, const app::ReplayRecord& record) {
+    auto player = app::ReplayPlayer::open(running, record);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    return std::move(*player);
+}
+
+// Every turn one after the other: nothing is jumped over.
+bool all_turns(app::ReplayPlayer& player) {
+    while (player.turn() + 1 < player.turns()) {
+        if (!player.next_turn()) {
+            return false;
+        }
+    }
+    return player.problem().empty();
+}
+
+// Entry `n` of a kind says something else than what comes out.
+app::ReplayRecord spoilt(app::ReplayRecord record, app::ReplayEntry::Kind kind, std::size_t n) {
+    std::size_t seen = 0;
+    for (app::ReplayEntry& e : record.entries) {
+        if (e.kind == kind && seen++ == n) {
+            e.rng ^= 1U;
+            e.after[0] = static_cast<std::uint8_t>(e.after[0] ^ 1U);
+            return record;
+        }
+    }
+    FAIL("the recording has no such entry");
+    return record;
+}
+
+}  // namespace
+
+TEST_CASE("replay: a recording says which program calculated its turns (#1102)", "[app][replay]") {
+    const app::ReplayProgram here = app::read_replay_program(app::this_replay_program());
+    CHECK("OpenMOO2 " + here.version == version_string());
+    CHECK(here.build == build_number());
+    CHECK(here.turns == sim::kTurnCalculation);
+    const app::ReplayProgram older = app::read_replay_program("0.1.0 build 3f2a91c04d");
+    CHECK(older.version == "0.1.0");
+    CHECK(older.build == "3f2a91c04d");
+    CHECK(older.turns == 0);
+    CHECK(app::read_replay_program("0.1.0").version == "0.1.0");
+    CHECK(app::read_replay_program("0.1.0").build.empty());
+    CHECK(app::read_replay_program("").version.empty());
+    CHECK(app::read_replay_program("1.0.0 turns x").turns == 0);
+    // A part comes back as it was; a cut one is damage.
+    const app::ReplayPart part{.version = "a", .rules_hash = "b", .invader_prices = "", .start = {1, 2, 3}};
+    const app::ReplayBytes bytes = app::encode_replay_part(part);
+    const auto back = app::parse_replay_part(bytes);
+    REQUIRE(back.has_value());
+    CHECK(back->version == "a");
+    CHECK(back->start == part.start);
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        CHECK_FALSE(app::parse_replay_part(std::span{bytes}.first(size)).has_value());
+    }
+}
+
+TEST_CASE("replay: another program goes on with a recorded game (#1102)", "[app][replay][same-game]") {
+    using Kind = app::ReplayEntry::Kind;
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-programs");
+    const auto p = recorded(data);
+    const std::string own = p->s.rules->rules_hash;
+    const std::string other(64, 'a');
+    const auto record = [&p]() -> const app::ReplayRecord& { return *p->s.replay.record(); };
+
+    SECTION("another build that calculates alike leaves its name only") {
+        play(*p, 6);
+        by_another_program(*p, sim::kTurnCalculation);
+        play(*p, 6);
+        CHECK(parts_of(record()) == std::pair{0, 1});
+        const auto player = watch(p->s, record());
+        CHECK(player->notice().empty());
+        CHECK(player->turns() == 13);
+        CHECK(all_turns(*player));
+        const auto stops = watch(p->s, spoilt(record(), Kind::turn, 2));
+        CHECK_FALSE(stops->go_to(12));
+        CHECK(stops->problem().find("0123456789") != std::string::npos);  // it is a fault, and both builds are named
+        CHECK_FALSE(stops->goes_on_at().has_value());
+        CHECK_FALSE(stops->go_to(12));
+        CHECK(stops->turn() == 2);
+    }
+    SECTION("turns calculated differently: tried, told before, and watched on from the change") {
+        for (const std::uint32_t number : {0U, sim::kTurnCalculation + 1}) {
+            CAPTURE(number);
+            const auto q = recorded(data);
+            play(*q, 6);
+            by_another_program(*q, number);
+            play(*q, 6);
+            const app::ReplayRecord& two = *q->s.replay.record();
+            CHECK(parts_of(two) == std::pair{1, 0});
+            // Here both calculate alike in truth: the whole game can be watched, after one sentence.
+            const auto player = watch(q->s, two);
+            CHECK_FALSE(player->notice().empty());
+            CHECK(player->turns() == 13);
+            CHECK(all_turns(*player));
+            CHECK(player->go_to(3));
+            CHECK(player->turn() == 3);
+            CHECK(player->problem().empty());
+            // A turn that comes out differently: a plain sentence without check numbers, and +1 goes on at the change.
+            const auto stops = watch(q->s, spoilt(two, Kind::turn, 2));
+            CHECK_FALSE(stops->go_to(12));  // nothing is jumped over unseen
+            CHECK(stops->turn() == 2);
+            INFO(stops->problem());
+            CHECK(stops->problem().find("instead of") == std::string::npos);
+            CHECK(stops->problem().find("+1") != std::string::npos);
+            REQUIRE(stops->goes_on_at().has_value());
+            CHECK(*stops->goes_on_at() == 6);
+            CHECK(stops->go_to(stops->turn() + 1));
+            CHECK(stops->turn() == 6);
+            CHECK(stops->problem().empty());
+            CHECK(stops->go_to(12));
+            CHECK(stops->go_to(8));
+            CHECK(stops->turn() == 8);
+            CHECK(stops->go_to(1));
+            CHECK_FALSE(stops->go_to(3));
+            // Behind the last change this very program calculated: a difference there is a fault.
+            const auto late = watch(q->s, spoilt(two, Kind::turn, 9));
+            CHECK_FALSE(late->go_to(12));
+            CHECK(late->turn() == 9);
+            CHECK(late->problem().find("instead of") != std::string::npos);
+            CHECK_FALSE(late->goes_on_at().has_value());
+        }
+    }
+    SECTION("a stop in the very turn in which the program was changed") {
+        for (const int before : {0, 4}) {
+            CAPTURE(before);
+            const auto q = recorded(data);
+            play(*q, before);
+            q->give_orders(0, 3);  // orders, the save in the middle of the turn, the other program
+            const auto orders = static_cast<std::size_t>(
+                std::ranges::count(q->s.replay.record()->entries, Kind::order, &app::ReplayEntry::kind));
+            REQUIRE(orders > 0);
+            by_another_program(*q, 0);
+            play(*q, 5);
+            const auto turn = static_cast<std::size_t>(before);
+            const auto stops = watch(q->s, spoilt(*q->s.replay.record(), Kind::order, orders - 1));
+            CHECK_FALSE(stops->go_to(turn + 5));
+            CHECK(stops->turn() == turn);
+            INFO(stops->problem());
+            CHECK(stops->problem().find("+1") != std::string::npos);
+            CHECK(stops->goes_on_at() == turn);
+            CHECK(stops->go_to(turn + 1));
+            CHECK(stops->turn() == turn + 1);
+            CHECK(stops->go_to(turn + 5));
+            CHECK(stops->go_to(turn + 2));
+            // The turn itself is shown as it began, not from the middle on.
+            CHECK(stops->go_to(turn));
+            CHECK(stops->problem().empty());
+            (void)stops->next_turn();
+            CHECK(stops->turn() == turn);  // the same stop again
+            CHECK_FALSE(stops->problem().empty());
+        }
+    }
+    SECTION("an update brings new rule tables: the running game is recorded anew from there") {
+        // The game began with the tables of the program before; nobody has those any more.
+        auto before = std::make_shared<content::GameRules>(*p->s.rules);
+        before->rules_hash = other;
+        p->s.rules = before;
+        p->s.replay.load(p->s, {});
+        play(*p, 6);
+        with_tables(*p, own);
+        play(*p, 6);
+        CHECK(parts_of(record()) == std::pair{1, 0});
+        const auto player = watch(p->s, record());
+        INFO(player->notice());
+        CHECK(player->notice().find("begins at stardate 3500.6") != std::string::npos);
+        CHECK(player->notice().find("other rule tables than the program has now") != std::string::npos);
+        CHECK(player->turns() == 7);
+        CHECK(all_turns(*player));
+        // Before the first turn with the new tables there is one picture to see, with the same sentence.
+        const auto q = recorded(data);
+        q->s.rules = before;
+        q->s.replay.load(q->s, {});
+        play(*q, 3);
+        with_tables(*q, own);
+        const auto one = watch(q->s, *q->s.replay.record());
+        CHECK(one->turns() == 1);
+        CHECK_FALSE(one->notice().empty());
+        CHECK(one->problem().empty());
+        // Nothing of the old part is thrown away: it still stands in the save.
+        const auto saved = app::parse_replay(p->s.replay.encode(p->s, *p->s.save));
+        REQUIRE(saved.has_value());
+        CHECK(std::ranges::count(saved->record.entries, Kind::turn, &app::ReplayEntry::kind) == 12);
+    }
+    SECTION("the update comes while the switch is off, or in Classic: the recording goes on unseen (#989)") {
+        play(*p, 4);
+        const ComfortFeatures on = p->s.comforts;
+        p->s.comforts = ComfortFeatures::none();  // as Classic has them, too
+        with_tables(*p, other);
+        CHECK(p->s.replay.recording());
+        play(*p, 3);
+        save_and_load(*p);
+        p->s.comforts = on;
+        save_and_load(*p);
+        play(*p, 2);
+        CHECK(parts_of(record()) == std::pair{1, 0});
+        const auto player = watch(p->s, record());
+        CHECK(player->notice().find("begins at stardate 3500.4") != std::string::npos);
+        CHECK(player->turns() == 6);  // three unseen turns and two more
+        CHECK(all_turns(*player));
+        // Back at the tables of before, the first four can still be watched.
+        with_tables(*p, own);
+        const auto back = watch(p->s, record());
+        CHECK(back->notice().empty());
+        CHECK(back->turns() == 10);
+        CHECK(back->go_to(4));
+        CHECK_FALSE(back->go_to(5));
+        // Without a recording in the save none begins.
+        p->s.comforts = ComfortFeatures::none();
+        p->s.replay.load(p->s, {});
+        CHECK_FALSE(p->s.replay.recording());
+    }
+    SECTION("other rule tables at the beginning are left out") {
+        with_tables(*p, other);
+        play(*p, 6);
+        with_tables(*p, own);
+        play(*p, 6);
+        const auto player = watch(p->s, record());
+        INFO(player->notice());
+        // The part with the program's own tables before it had no turn.
+        CHECK(player->turns() == 13);
+        CHECK_FALSE(player->go_to(12));
+        CHECK(player->turn() == 0);
+        CHECK(player->problem().find("other rule tables") != std::string::npos);
+        CHECK(player->goes_on_at() == 6U);
+        CHECK(player->go_to(1));
+        CHECK(player->turn() == 6);
+        CHECK(player->go_to(12));
+
+        app::ReplayRecord foreign = record();
+        foreign.rules_hash = other;  // a recording that began with them
+        const auto left = watch(p->s, foreign);
+        INFO(left->notice());
+        CHECK(left->notice().find("begins at stardate") != std::string::npos);
+        CHECK(left->notice().find("other rule tables") != std::string::npos);
+        CHECK(left->turns() == 7);
+        CHECK(all_turns(*left));
+        // Only such turns: refused, with a sentence.
+        foreign.entries.resize(3);
+        CHECK_FALSE(app::ReplayPlayer::open(p->s, foreign).has_value());
+    }
+    SECTION("other rule tables in the middle are a stop, what fits before them stays") {
+        for (const int between : {0, 2}) {
+            CAPTURE(between);
+            const auto q = recorded(data);
+            play(*q, 6);
+            with_tables(*q, other);
+            play(*q, between);
+            with_tables(*q, own);
+            play(*q, 6);
+            const auto player = watch(q->s, *q->s.replay.record());
+            CHECK(player->notice().empty());
+            CHECK(player->go_to(6));
+            if (between == 0) {
+                CHECK(all_turns(*player));
+            } else {
+                CHECK_FALSE(player->go_to(9));
+                CHECK(player->turn() == 6);
+                CHECK(player->goes_on_at() == 8U);
+                CHECK(player->go_to(7));
+                CHECK(player->turn() == 8);
+                CHECK(player->go_to(14));
+                CHECK(player->go_to(5));
+                CHECK(player->turn() == 5);
+            }
+        }
+    }
+    SECTION("data in another language are such a part, too") {
+        play(*p, 3);
+        save_and_load(*p, [](app::ReplayRecord& r) { ++r.language; });
+        play(*p, 3);
+        CHECK(parts_of(record()) == std::pair{1, 0});
+        const auto player = watch(p->s, record());
+        INFO(player->notice());
+        CHECK(player->notice().find("another language") != std::string::npos);
+        CHECK(player->turns() == 4);
+        CHECK(all_turns(*player));
+    }
+    SECTION("saved and loaded by the same program: nothing is added") {
+        play(*p, 2);
+        save_and_load(*p);
+        play(*p, 2);
+        save_and_load(*p);
+        CHECK(parts_of(record()) == std::pair{0, 0});
+        CHECK(all_turns(*watch(p->s, record())));
+    }
+    SECTION("an order that comes out differently without a random number shows at the change of the program") {
+        play(*p, 2);
+        p->give_orders(0, 3);
+        by_another_program(*p, sim::kTurnCalculation + 1);
+        play(*p, 2);
+        app::ReplayRecord wrong = record();
+        for (app::ReplayEntry& e : wrong.entries) {
+            if (e.kind == Kind::program) {
+                auto part = app::parse_replay_part(e.data);
+                REQUIRE(part.has_value());
+                app::ReplayBytes image(wrong.image_size, 0);
+                REQUIRE(app::apply_replay_patch(image, part->start));
+                image[0x25D + 0x20] =
+                    static_cast<std::uint8_t>(image[0x25D + 0x20] ^ 1U);  // a byte of the first colony
+                part->start = app::replay_patch(app::ReplayBytes(image.size(), 0), image);
+                e.data = app::encode_replay_part(*part);
+            }
+        }
+        wrong.version = app::this_replay_program();  // as if this very program had calculated it
+        const auto player = watch(p->s, wrong);
+        CHECK_FALSE(player->go_to(4));
+        CHECK(player->turn() == 2);
+        CHECK(player->problem().find("checksum") != std::string::npos);
+    }
+}
+
+TEST_CASE("replay: a recording is held to the game it belongs to (#1116)", "[app][replay][limits]") {
+    using Kind = app::ReplayEntry::Kind;
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-limits");
+    const auto p = recorded(data);
+    play(*p, 2);
+    const auto good = app::parse_replay(p->s.replay.encode(p->s, *p->s.save));
+    REQUIRE(good.has_value());
+    const auto entries_after_load = [&](const app::ReplayRecord& record) {
+        app::ReplayRecorder recorder;
+        recorder.load(p->s, app::encode_replay(record, good->end));
+        REQUIRE(recorder.recording());
+        return recorder.record()->entries.size();
+    };
+    CHECK(entries_after_load(good->record) == good->record.entries.size());
+    // Another size or shape than the game's: a new recording starts.
+    for (const auto& change : std::vector<std::function<void(app::ReplayRecord&)>>{
+             [](app::ReplayRecord& r) { ++r.image_size; }, [](app::ReplayRecord& r) { --r.star_slots; },
+             [](app::ReplayRecord& r) { ++r.planet_slots; }, [](app::ReplayRecord& r) { r.wide = !r.wide; }}) {
+        app::ReplayRecord other = good->record;
+        change(other);
+        CHECK(entries_after_load(other) == 0);
+    }
+    // Very many entries: refused when no turn ends between them, else opened at once, and played in slices.
+    const auto many = [&](std::size_t count, const app::ReplayBytes& start) {
+        app::ReplayRecord r = good->record;
+        const app::ReplayPart part{.version = r.version,
+                                   .rules_hash = r.rules_hash,
+                                   .language = r.language,
+                                   .invader_prices = "",
+                                   .start = start};
+        r.entries.insert(r.entries.begin(), count,
+                         app::ReplayEntry{.kind = Kind::program, .data = app::encode_replay_part(part)});
+        return r;
+    };
+    CHECK_FALSE(app::parse_replay(app::encode_replay(many(20'001, {}), good->end)).has_value());
+    const auto begun = std::chrono::steady_clock::now();
+    const auto player = watch(p->s, many(19'000, {0, 0}));
+    CHECK(std::chrono::steady_clock::now() - begun < std::chrono::seconds(20));  // generous: also with sanitizers
+    player->aim(1);
+    CHECK_FALSE(player->play_on());  // the first of them holds no game: a stop with a sentence
+    CHECK_FALSE(player->problem().empty());
+    const auto long_way = watch(p->s, many(500, {}));
+    long_way->aim(2);
+    int slices = 1;
+    while (long_way->play_on()) {
+        ++slices;
+    }
+    CHECK(slices > 5);
+    CHECK(long_way->turn() == 2);
+}
+
+// The message of 1 April hangs on the computer's date and stands in the save (#941).
+TEST_CASE("replay: a turn with the message of 1 April is played on every day (#941)", "[app][replay][same-game]") {
+    using Kind = app::ReplayEntry::Kind;
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-april");
+    for (const bool april : {false, true}) {
+        CAPTURE(april);
+        const auto p = recorded(data);
+        p->s.first_of_april = april;
+        play(*p, 26);  // over stardate 3502.4
+        const app::ReplayRecord& record = *p->s.replay.record();
+        CHECK(std::ranges::count(record.entries, Kind::taken, &app::ReplayEntry::kind) == (april ? 1 : 0));
+        const auto player = watch(p->s, record);
+        CHECK(all_turns(*player));
+        INFO(player->problem());
+        CHECK(player->turn() == 26);
+    }
+}
+
+namespace {
+
+// ---- the guard of sim::kTurnCalculation (#1102) --------------------------------------------------------------------
+
+using Results = std::vector<std::pair<std::string, std::string>>;
+
+// What tests/app/turn_calculation.txt holds: the number, the rule tables, the options of three recorded games as a save
+// writes them, and the check numbers of what those games became.
+struct TurnRecordFile {
+    std::uint32_t number = 0;
+    std::string rules{};
+    std::vector<std::string> recommended{};
+    std::vector<std::string> none{};
+    Results results{};
+};
+
+const fs::path kTurnFile = fs::path(OPENMOO2_SOURCE_DIR) / "tests" / "app" / "turn_calculation.txt";
+
+TurnRecordFile read_turn_file() {
+    TurnRecordFile out;
+    std::ifstream in(kTurnFile);
+    REQUIRE(in);
+    for (std::string line; std::getline(in, line);) {
+        std::erase(line, '\r');
+        const std::size_t space = line.find(' ');
+        if (line.empty() || line.front() == '#' || space == std::string::npos) {
+            continue;
+        }
+        const std::string key = line.substr(0, space);
+        const std::string value = line.substr(space + 1);
+        if (key == "number") {
+            out.number = static_cast<std::uint32_t>(std::stoul(value));
+        } else if (key == "rules") {
+            out.rules = value;
+        } else if (key == "recommended") {
+            out.recommended.push_back(value);
+        } else if (key == "none") {
+            out.none.push_back(value);
+        } else {
+            out.results.emplace_back(key, value);
+        }
+    }
+    return out;
+}
+
+// The games of the guard, each as one check number over all its turns. The options are those of the file: a switch that
+// comes later is not in them, as it is not in a game recorded before it.
+Results play_the_guard(const TurnRecordFile& file) {
+    const fs::path data = test::make_galaxy_data("openmoo2-turn-calculation");
+    const auto rules_of = [](const std::vector<std::string>& saved) {
+        return sim::read_saved_options(sim::rule_option_registry(), saved);
+    };
+    const auto start = [&](std::size_t humans) {
+        Program p(data, warlike_game(humans), {}, {});
+        return to_hex(app::replay_digest(app::replay_image(*p.s.save)));
+    };
+    Results out{{"start-one", start(1)}, {"start-two", start(2)}};
+    // One check number over all turns so far, noted after every tenth.
+    struct Sum {
+        std::string name{};
+        Results& out;
+        Sha256 sha{};
+        int turns = 0;
+        void operator()(const app::Session& s) {
+            sha.update(app::replay_image(*s.save));
+            if (++turns % 10 == 0) {
+                out.emplace_back(std::format("{}-{}", name, turns), to_hex(Sha256{sha}.finish()));
+            }
+        }
+    };
+    const auto alone = [&](const std::string& name, const std::vector<std::string>& options) {
+        Program p(data, warlike_game(1), rules_of(options), {});
+        Sum sum{.name = name, .out = out};
+        (void)play_alone(p, kTurns, [&](int, const std::vector<std::uint8_t>&) {
+            sum(p.s);
+            return true;
+        });
+    };
+    alone("alone-recommended", file.recommended);
+    alone("alone-none", file.none);
+    Sum two{.name = "two-humans", .out = out};
+    (void)play_together(data, rules_of(file.recommended), 1, [&](const app::Session& s) { two(s); });
+    return out;
+}
+
+}  // namespace
+
+// Fails when the same orders on the same save give another game than they did, and says what to do about it.
+TEST_CASE("turns: whoever changes how they are calculated raises the number (#1102)", "[app][same-game][turns]") {
+    const TurnRecordFile file = read_turn_file();
+    REQUIRE(file.recommended.size() > 30);
+    REQUIRE(file.none.size() > 5);
+    const std::string rules_now =
+        Program(test::make_galaxy_data("openmoo2-turn-number"), warlike_game(1), {}, {}).s.rules->rules_hash;
+    const bool same_tables = rules_now == file.rules;
+    const Results now = play_the_guard(file);
+    const std::string renew =
+        "run openmoo2_tests \"[.write-turn-calculation]\" and commit tests/app/turn_calculation.txt";
+    const auto is_start = [](const auto& result) { return result.first.starts_with("start-"); };
+    const auto first = std::ranges::mismatch(now, file.results);
+    if (now != file.results && same_tables && file.number == sim::kTurnCalculation) {
+        REQUIRE(first.in1 != now.end());
+        if (is_start(*first.in1)) {
+            FAIL("THE GAMES OF THIS TEST BEGIN OTHERWISE ("
+                 << first.in1->first
+                 << "): a new game, the map or a helper of the tests changed, not "
+                    "a turn. Do NOT raise kTurnCalculation for that; "
+                 << renew
+                 << ". Did a turn change as well? Then see to it first, with the "
+                    "old beginning.");
+        }
+        FAIL("THE SAME ORDERS GIVE ANOTHER GAME THAN BEFORE ("
+             << first.in1->first
+             << " is the first that differs), with the same switches and "
+                "rule tables. Not meant? Then this is a fault, or the "
+                "change needs a switch (docs/design/rule-options.md). "
+                "Meant? Then raise kTurnCalculation in "
+                "src/sim/include/openmoo2/sim/turn_calculation.hpp, so that "
+                "recordings of before say so, and "
+             << renew);
+    }
+    INFO("The number, a rule table or a game changed: " << renew);
+    CHECK(file.number == sim::kTurnCalculation);
+    CHECK(same_tables);
+    CHECK(now == file.results);
+}
+
+// Writes the file anew: the numbers of today, and the options as a game that begins today has them.
+TEST_CASE("turns: write tests/app/turn_calculation.txt", "[.write-turn-calculation]") {
+    TurnRecordFile file;
+    const auto registry = sim::rule_option_registry();
+    file.recommended = sim::saved_options(registry, recommended_rules());
+    file.none = sim::saved_options(registry, {});
+    file.rules = Program(test::make_galaxy_data("openmoo2-turn-number"), warlike_game(1), {}, {}).s.rules->rules_hash;
+    std::string text =
+        "# How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, "
+        "docs/design/replay.md).\n"
+        "# Written by openmoo2_tests \"[.write-turn-calculation]\", read by tests/app/same_game_test.cpp. Three "
+        "made-up\n"
+        "# games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth "
+        "turn.\n";
+    text += std::format("number {}\nrules {}\n", sim::kTurnCalculation, file.rules);
+    for (const std::string& id : file.recommended) {
+        text += std::format("recommended {}\n", id);
+    }
+    for (const std::string& id : file.none) {
+        text += std::format("none {}\n", id);
+    }
+    for (const auto& [name, digest] : play_the_guard(file)) {
+        text += std::format("{} {}\n", name, digest);
+    }
+    std::ofstream out(kTurnFile, std::ios::binary);
+    out << text;
+    REQUIRE(out.good());
 }
 
 // The player's own data: real texts, pictures and saves. Every save plays `kDataTurns` turns with the defaults and with

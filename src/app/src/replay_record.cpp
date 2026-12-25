@@ -5,6 +5,7 @@
 #include "openmoo2/app/replay_record.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <format>
 #include <limits>
 #include <string_view>
@@ -16,6 +17,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
+#include "openmoo2/sim/turn_calculation.hpp"
 #include "openmoo2/ui/assets.hpp"
 
 namespace openmoo2::app {
@@ -26,6 +28,7 @@ constexpr std::string_view kMagic = "RPL1";
 constexpr std::string_view kWideMagic = "RPL2";  // of a game for 13 empires; the rest is the same
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
+constexpr std::size_t kMaxInTurn = 20'000;  // entries between two ends of a turn: far more than people give orders
 constexpr std::size_t kMaxRecord = std::size_t{128} << 20U;  // half of the largest Remake save
 constexpr std::uint64_t kMaxOptions = 1024;
 constexpr std::uint64_t kAny = 0xFFFF'FFFF;
@@ -119,6 +122,13 @@ private:
     bool ok_ = true;
 };
 
+// The size and the tables of a game never change while it is recorded, so a recording has those of its game.
+bool same_shape(const ReplayRecord& record, const save::SaveFile& game, std::size_t image_size) {
+    const save::SaveLayout layout = save::SaveLayout::of(game);
+    return record.image_size == image_size && record.planet_slots == layout.planet_slots &&
+           record.star_slots == layout.star_slots && record.wide == layout.wide;
+}
+
 // Only a Remake game can be recorded.
 bool can_record(const Session& session) {
     return session.game_mode == save::SidecarMode::modern && session.save && session.rules;
@@ -181,6 +191,52 @@ Sha256Digest replay_digest(std::span<const std::uint8_t> image) {
     Sha256 sha;
     sha.update(image);
     return sha.finish();
+}
+
+ReplayProgram read_replay_program(std::string_view text) {
+    ReplayProgram out;
+    // From the end: " turns 1", then " build 3f2a91c04d"; what is left is the version.
+    const auto cut = [&text](std::string_view word) -> std::string_view {
+        const std::size_t at = text.find(word);
+        if (at == std::string_view::npos) {
+            return {};
+        }
+        const std::string_view value = text.substr(at + word.size());
+        text = text.substr(0, at);
+        return value;
+    };
+    const std::string_view turns = cut(" turns ");
+    if (std::from_chars(turns.data(), turns.data() + turns.size(), out.turns).ec != std::errc{}) {
+        out.turns = 0;
+    }
+    out.build = cut(" build ");
+    out.version = text;
+    return out;
+}
+
+std::string this_replay_program() {
+    return std::format("{} turns {}", full_version(), sim::kTurnCalculation);
+}
+
+ReplayBytes encode_replay_part(const ReplayPart& part) {
+    ReplayBytes out;
+    put_text(out, part.version);
+    put_text(out, part.rules_hash);
+    put_number(out, part.language);
+    put_text(out, part.invader_prices);
+    put_bytes(out, part.start);
+    return out;
+}
+
+std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data) {
+    Reader in(data);
+    ReplayPart part;
+    part.version = in.text();
+    part.rules_hash = in.text();
+    part.language = in.upto(kAny);
+    part.invader_prices = in.text(kMaxPrices);
+    part.start = in.bytes();
+    return in.ok() && in.at_end() ? std::optional{std::move(part)} : std::nullopt;
 }
 
 // The record as bytes, with the digest of the last state.
@@ -252,10 +308,11 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     if (!in.ok() || count > kMaxEntries) {
         return damaged("header");
     }
+    std::size_t in_turn = 0;
     for (std::uint64_t n = 0; n < count && in.ok(); ++n) {
         ReplayEntry e;
         const std::uint8_t kind = in.byte();
-        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::jobs)) {
+        if (kind > static_cast<std::uint8_t>(ReplayEntry::Kind::program)) {
             return damaged("entry kind");
         }
         e.kind = static_cast<ReplayEntry::Kind>(kind);
@@ -271,10 +328,16 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
             e.over = in.byte() != 0;
             e.invader_prices = in.text(kMaxPrices);
             e.after = in.digest();
+            in_turn = 0;
+        } else if (++in_turn > kMaxInTurn) {
+            return damaged("entries of a turn");
         }
         if (in.ok() && e.kind == ReplayEntry::Kind::jobs &&
             !jobs_from_text(std::string{e.data.begin(), e.data.end()})) {
             return damaged("job values");
+        }
+        if (in.ok() && e.kind == ReplayEntry::Kind::program && !parse_replay_part(e.data)) {
+            return damaged("program");
         }
         r.entries.push_back(std::move(e));
     }
@@ -301,7 +364,7 @@ void ReplayRecorder::start(const Session& session) {
     }
     const save::SaveLayout layout = save::SaveLayout::of(*session.save);
     ReplayRecord r;
-    r.version = full_version();
+    r.version = this_replay_program();
     r.rules_hash = session.rules->rules_hash;
     if (session.assets) {
         r.language = static_cast<std::uint32_t>(session.assets->language());
@@ -332,18 +395,55 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
         auto read = parse_replay(bytes);
         if (!read) {
             OPENMOO2_LOG_WARN("app", "replay: {}; the recording is given up", read.error());
-        } else if (const ReplayBytes image = replay_image(*session.save); replay_digest(image) != read->end) {
+        } else if (const ReplayBytes image = replay_image(*session.save);
+                   replay_digest(image) != read->end || !same_shape(read->record, *session.save, image.size())) {
             OPENMOO2_LOG_WARN("app", "replay: the recording ends with another game; it is given up");
         } else {
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
             anchor_ = session.save;
+            take_over(session);
             return;
         }
     }
     if (session.comforts.replays) {
         start(session);
     }
+}
+
+// Who recorded last, and is it another program than this one?
+void ReplayRecorder::take_over(const Session& session) {
+    ReplayPart last{.version = record_->version, .rules_hash = record_->rules_hash, .language = record_->language};
+    for (const ReplayEntry& e : record_->entries) {
+        if (auto part = e.kind == ReplayEntry::Kind::program ? parse_replay_part(e.data) : std::nullopt) {
+            last = std::move(*part);
+        }
+    }
+    ReplayPart here{
+        .version = this_replay_program(),
+        .rules_hash = session.rules->rules_hash,
+        .language = session.assets ? static_cast<std::uint32_t>(session.assets->language()) : last.language};
+    if (last.version == here.version && last.rules_hash == here.rules_hash && last.language == here.language) {
+        return;
+    }
+    const bool otherwise = read_replay_program(last.version).turns != sim::kTurnCalculation;
+    const bool new_start = otherwise || last.rules_hash != here.rules_hash || last.language != here.language;
+    if (new_start) {
+        const ReplayBytes image = replay_image(*session.save);
+        here.start = replay_patch(ReplayBytes(image.size(), 0), image);
+        if (session.invader_prices) {
+            here.invader_prices = format_invader_prices(*session.invader_prices);
+        }
+        player_fresh_ = true;  // whoever plays it takes this image
+    }
+    OPENMOO2_LOG_INFO("app", "replay: recorded so far by {}, now by {}{}", log::untrusted(last.version), here.version,
+                      !new_start  ? ""
+                      : otherwise ? "; turns are calculated differently, it can be watched anew from here"
+                                  : "; other rule tables or data, it can be watched anew from here");
+    record_->entries.push_back({.kind = ReplayEntry::Kind::program,
+                                .stardate = session.save->header.stardate_x10,
+                                .rng = session.save->header.rng_seed,
+                                .data = encode_replay_part(here)});
 }
 
 // Records changes made outside of orders and turns since the last entry.
