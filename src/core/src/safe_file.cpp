@@ -8,8 +8,10 @@
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -129,9 +131,64 @@ std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::
     return take_place(file);
 }
 
+Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
+    constexpr int kMostCopies = 99;
+    for (int n = 1; n <= kMostCopies; ++n) {
+        std::filesystem::path name = file.parent_path() / file.stem();
+        name += n == 1 ? "-old" : std::format("-old-{}", n);
+        name += file.extension();
+        const auto there = read_file_bytes(name, bytes.size());
+        if (there && std::ranges::equal(*there, bytes)) {
+            return OldCopy{.file = std::move(name)};
+        }
+        if (there || there.error().why != ReadError::Why::missing) {
+            continue;  // another copy, or one that cannot be read
+        }
+        if (const auto problem = replace_file(name, bytes)) {
+            return Unexpected{std::format("its copy: {}", file_problem_text(*problem, bytes.size()))};
+        }
+        const auto written = read_file_bytes(name, bytes.size());
+        if (!written || !std::ranges::equal(*written, bytes)) {
+            std::error_code ec;
+            std::filesystem::remove(name, ec);
+            return Unexpected<std::string>{"its copy is not complete"};
+        }
+        OPENMOO2_LOG_INFO("core", "'{}' as it was is kept as '{}'", log::path_str(file),
+                          log::path_str(name.filename()));
+        return OldCopy{.file = std::move(name), .made = true};
+    }
+    return Unexpected<std::string>{"no free name for a copy beside it"};
+}
+
+std::optional<FileProblem> replace_known_file(const std::filesystem::path& file,
+                                              std::optional<std::span<const std::uint8_t>> known,
+                                              std::span<const std::uint8_t> bytes, std::chrono::milliseconds patience) {
+    constexpr std::uint64_t kMostBytes = 64ULL * 1024 * 1024;  // no file written this way is nearly as large
+    const auto now = read_file_bytes(file, kMostBytes, patience);
+    if (!now && now.error().why != ReadError::Why::missing) {
+        return FileProblem::held;
+    }
+    if (now && !(known && std::ranges::equal(*known, *now))) {
+        if (const auto kept = keep_old_copy(file, *now); !kept) {
+            OPENMOO2_LOG_WARN("core", "'{}' is not replaced: {}", log::path_str(file), kept.error());
+            return FileProblem::copy;
+        }
+    }
+    return replace_file(file, bytes);
+}
+
 std::string file_problem_text(FileProblem problem, std::size_t bytes) {
-    return problem == FileProblem::write ? std::format("cannot write {} bytes", bytes)
-                                         : std::string{"cannot replace the file with the written copy"};
+    switch (problem) {
+        case FileProblem::write:
+            return std::format("cannot write {} bytes", bytes);
+        case FileProblem::held:
+            return "the file there cannot be read, so nothing is written over it";
+        case FileProblem::copy:
+            return "no copy of the file of before could be kept, so nothing is written over it";
+        case FileProblem::replace:
+            break;
+    }
+    return "cannot replace the file with the written copy";
 }
 
 DiskFullAfter::DiskFullAfter(std::uint64_t bytes) noexcept {

@@ -3,11 +3,13 @@
 #pragma once
 // The configuration file openmoo2.ini on the disk (#318, docs/configuration.md): where it lies, the first start with
 // its take-over of an older settings.ini, reading and saving. Its text is core/config_file.hpp.
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/options.hpp"
@@ -49,10 +51,12 @@ struct LoadedConfig {
     std::vector<std::string> warnings{};    // problems of the file's lines, or why it could not be read
     std::vector<ConfigMistake> mistakes{};  // the lines that are not understood
     bool found = false;                     // the file existed
+    std::filesystem::path unread{};         // the file, when it is there and cannot be read now
 };
 
-// A missing file is no problem (defaults, found = false); an unreadable one gives defaults and a warning.
-[[nodiscard]] LoadedConfig load_config(const std::filesystem::path& file);
+// A missing file is no problem (defaults, found = false); an unreadable one gives defaults and a warning, after
+// `patience` (core/read_file.hpp).
+[[nodiscard]] LoadedConfig load_config(const std::filesystem::path& file, std::chrono::milliseconds patience = {});
 // A larger one is no configuration file.
 inline constexpr std::uint64_t kMostSettingsBytes = 16ULL * 1024 * 1024;
 
@@ -61,6 +65,7 @@ inline constexpr std::uint64_t kMostSettingsBytes = 16ULL * 1024 * 1024;
 struct ConfigCreation {
     std::vector<std::string> done{};
     std::vector<std::string> problems{};
+    std::filesystem::path unread{};  // the older file that cannot be read now, so nothing is written yet
 };
 [[nodiscard]] ConfigCreation create_config(const ConfigLocation& at);
 
@@ -72,14 +77,35 @@ struct ConfigCreation {
 // The rule options for the comment in the file.
 [[nodiscard]] RuleNames rule_names();
 
-// Changes settings of the program in `file`, as save_settings. An empty path or a missing file: nothing happens.
+// Changes settings of the program in `file`, as SettingsFile::save. An empty path or a missing file: nothing happens.
 [[nodiscard]] std::string change_program_settings(const std::filesystem::path& file,
                                                   const std::function<void(ProgramSettings&)>& change);
 
-// Puts the comfort settings into `file` (creating it when missing). Comments, order, unknown lines and what the player
-// set in the other sections stay. Goes through a temporary file, so a crash never leaves half a file. Returns the error
-// text (file and reason), empty on success.
-[[nodiscard]] std::string save_settings(const std::filesystem::path& file, const ComfortSettings& settings);
+// The configuration file of one run of the program and what this run knows of it (#1113, docs/design/held-files.md).
+// Only what this run has changed is written: a file that could not be read at the start keeps the player's settings,
+// and what an editor or a second program has written meanwhile stays.
+class SettingsFile {
+public:
+    SettingsFile() = default;  // none: nothing is read and nothing is written
+    // `older`: a file that is still to be taken over when `file` is missing (ConfigCreation::unread).
+    explicit SettingsFile(std::filesystem::path file, std::filesystem::path older = {})
+        : file_(std::move(file)), older_(std::move(older)) {}
+    [[nodiscard]] const std::filesystem::path& path() const noexcept { return file_; }
+
+    // load_config; what it says is known from now on.
+    [[nodiscard]] LoadedConfig load();
+    // Puts what differs in `settings` from what is known into the file (creating it when missing). Comments, order,
+    // unknown lines and the other sections stay. Goes through a temporary file, so a crash never leaves half a file.
+    // Returns the error text (file and reason), empty on success; after an error the next call tries it again.
+    [[nodiscard]] std::string save(const ComfortSettings& settings, std::chrono::milliseconds patience = {});
+    // Whether something of `settings` has not got into the file yet.
+    [[nodiscard]] bool misses(const ComfortSettings& settings) const { return !file_.empty() && !(settings == known_); }
+
+private:
+    std::filesystem::path file_{};
+    std::filesystem::path older_{};
+    ComfortSettings known_{};
+};
 
 // Writes `text` to `file` through a temporary file; the error text, empty on success.
 [[nodiscard]] std::string replace_file(const std::filesystem::path& file, const std::string& text);

@@ -3,7 +3,10 @@
 #pragma once
 // Files that are replaced whole or not at all (#992): the new content is written beside the old file under a temporary
 // name, the program waits until the disk has it, and then it takes the old one's place in one step. So neither a full
-// disk nor a crash nor a power failure costs the file of before.
+// disk nor a crash nor a power failure costs the file of before. And the rule for every file of the player (#1113,
+// docs/design/held-files.md): what is there and cannot be read is neither missing nor damaged, and nothing is written
+// over it; over a content the writer does not know, only with a copy beside it.
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -12,12 +15,16 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/expected.hpp"
+
 namespace openmoo2 {
 
 // What went wrong; the file of before is untouched and no temporary file is left behind.
 enum class FileProblem : std::uint8_t {
     write,    // the new content could not be written: no room, no right to write in the folder
     replace,  // it could not take the old file's place: write-protected, or another program has it open
+    held,     // the file of before cannot be read, so nothing is written over it
+    copy,     // no copy of the file of before could be kept
 };
 
 // Waits until the disk has everything written to the file. False = the disk said that it could not take it (full, a
@@ -34,6 +41,22 @@ void drop_beside(const std::filesystem::path& file) noexcept;
 // Both steps for one file.
 [[nodiscard]] std::optional<FileProblem> replace_file(const std::filesystem::path& file,
                                                       std::span<const std::uint8_t> bytes);
+
+// Keeps `bytes`, what `file` holds now, beside it as `<name>-old<ending>`, then `-old-2` and so on. A copy that has
+// these very bytes already is enough. The error text when none can be kept.
+struct OldCopy {
+    std::filesystem::path file{};
+    bool made = false;  // by this call
+};
+[[nodiscard]] Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file,
+                                                           std::span<const std::uint8_t> bytes);
+
+// replace_file by the rule above. `known`: what the writer read there and understood; nullopt = nothing, e.g. a damaged
+// file. When the file holds anything else now, a copy is kept first. `patience`: read_file.hpp.
+[[nodiscard]] std::optional<FileProblem> replace_known_file(const std::filesystem::path& file,
+                                                            std::optional<std::span<const std::uint8_t>> known,
+                                                            std::span<const std::uint8_t> bytes,
+                                                            std::chrono::milliseconds patience = {});
 
 // What a message says about a file of `bytes` bytes that was not written.
 [[nodiscard]] std::string file_problem_text(FileProblem problem, std::size_t bytes);

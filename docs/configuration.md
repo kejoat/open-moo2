@@ -8,6 +8,11 @@ systems it counts as it is, as the name of a folder does there. Before the progr
 one as `openmoo2-old.ini`. A file that is no text at all is kept the same way and replaced by a whole new
 one.
 
+The program writes only the lines whose setting has changed since its start. So what you or a second program change in the
+file meanwhile stays, and so does a file that another program (a virus scanner, a backup) held while the game started: the
+defaults count for that run, the Remake says so, and your settings are there again at the next start (#1113,
+[`design/held-files.md`](design/held-files.md)).
+
 A line that is not understood does no harm: its default counts, and the log names the line. In the Remake a notice after
 the start says it, too, once for each change of such lines (`settings-notice.txt` beside the hall of fame remembers it;
 #1092).
