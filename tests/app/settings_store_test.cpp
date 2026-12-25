@@ -81,7 +81,7 @@ TEST_CASE("configuration store: only a new player gets the new preset of widescr
     write(file, "music_volume = 30\n");
     ComfortSettings s = app::load_config(file).config.comfort;
     s.music_volume = 70;
-    CHECK(app::save_settings(file, s).empty());
+    CHECK(save_settings(file, s).empty());
     CHECK(read(file).find("\nwidescreen = crisp\n") != std::string::npos);
     // The settings of an older place come along.
     const app::ConfigLocation moved{.file = dir / "moved" / "openmoo2.ini", .older = {dir / "older.ini"}};

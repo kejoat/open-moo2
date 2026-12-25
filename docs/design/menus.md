@@ -347,7 +347,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
 | `build_list` | the player's lists, changed with their own window |
-| `game_last_slot`, `new_game_*`, `last_rules_classic`, `tutorial_offered`, `tutorial_step` | the program's memory |
+| `game_last_slot`, `game_declined_states`, `new_game_*`, `last_rules_classic`, `tutorial_offered`, `tutorial_step` | the program's memory |
 
 The rule options themselves (134 fixes, 35 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
