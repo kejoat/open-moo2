@@ -160,6 +160,7 @@ best of three runs; Linux inside of WSL). The goal was at most 0.5 s for an even
 | One event of a small script | 0.1 ms, 22,700 instructions with the price of an event | |
 | One event without a script | about 1 ns | |
 | Deepest stack of the test program after all attacks | 180 KB of 1 MB | not measured |
+| Deepest stack of a script on a thread of its own (2026-12-25) | 228 KB; 656 KB in a debug build | not measured |
 
 Before the repairs of #657 to #660, eight attacks did not end within 10 seconds (some of them never), and about twenty
 more took 1 to 17 seconds per event.
@@ -207,6 +208,10 @@ byte of a save can change.
 into the limits. `start()` and `restore()` do nothing while `notify()` runs: a campaign that goes to the next map because
 of `end_map` starts the next script afterwards.
 
+A host is neither copied nor moved: the game keeps, copies and saves its state only. What the campaign throws while it
+answers a question, checks an order or carries one out goes past the script, which can neither catch nor read it. A
+`std::exception` stops the script; any other one, as the program uses it to leave a turn, comes out of `notify()`.
+
 ## 8. What the room does not protect against
 
 - **A bad story.** A script can use every order of the list: take the player's money, start wars, end the map. It can
@@ -241,7 +246,9 @@ of `end_map` starts the next script afterwards.
 1. Two independent security reviews are done and their finds are repaired (#945 to #984). A third look at these repairs by
    somebody else (#1023, `tests/scripting/room/third_look_test.cpp`) confirms them except for rests of #984 and #981 (#1041 to
    #1043). In the test build with Lua's own checks one check failed when a limit was reached while variables were being
-   closed (#1058). All four are repaired. Somebody else looks at these last repairs before the room is used.
+   closed (#1058). All four are repaired. Two readers looked at the whole room and at these repairs on 2026-12-25; what they
+   found is repaired as well (#1137 to #1139 and a rest of #1043). Somebody else reads these last repairs before the room is
+   used.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
    and German.
 3. The fuzzer in the regular runs of the server.
@@ -251,5 +258,15 @@ of `end_map` starts the next script afterwards.
    battle computes its turn anew from the start when it is loaded (`TurnWorker` in `app/src/turn_run.cpp`), and a player
    can drop a turn there. The script's state goes back with the game each time, or orders and limits count twice. A turn
    runs on a thread of its own: the depth of the stack above has to be measured there, on top of what the turn uses.
-   A question never waits for a window: only `std::exception` may leave `ask()`, Lua would swallow anything else.
+   A question never waits for a window.
+   What the step has to keep to besides:
+   - **An exception of the game ends the event.** After one that leaves the turn, `restore()` puts back the state from
+     before the turn. After a `std::exception` the script is stopped for the rest of the map, also when the fault was the
+     game's: in a game of several players that has to be told to the others.
+   - **The thread that runs scripts gets a stated size of its stack:** 228 KB for the script (656 KB in debug builds, both
+     measured on Windows) and on top what the turn uses, which nobody has measured yet; 2 MB leaves it more than 1 MB. On
+     macOS a new thread has only 512 KB when nobody states a size, and a debug build does not fit into that.
+   - A stop that the PC caused (no memory, another C library) needs a mark of its own: in a game of several players one PC
+     would go on without the script. The same holds for another version of the prices and limits of section 4.
+   - The room checks every amount, not the sum of a turn: `apply()` keeps to the largest numbers of the game.
 5. macOS: the reference script has not been compared there (no build for it yet).
