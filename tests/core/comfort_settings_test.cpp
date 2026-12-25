@@ -90,6 +90,8 @@ TEST_CASE("comfort settings: the save folder and the original's switches round-t
     CHECK(classic.save_dir == s.save_dir);
     CHECK(classic.game == s.game);
     CHECK(parse_comfort_settings("game_last_slot = 11\n").warnings.size() == 1);
+    CHECK(parse_comfort_settings("game_declined_states = 0123456789abcdef:0:0:35200 a:1:2:3\n").warnings.empty());
+    CHECK(parse_comfort_settings("game_declined_states = somebody's name\n").warnings.size() == 1);
     // A number that no page can show keeps the default (#952).
     const ComfortParse wrong = parse_comfort_settings("new_game_players = 14\nnew_game_difficulty = 5\n");
     CHECK(wrong.warnings.size() == 2);
