@@ -81,7 +81,7 @@ TEST_CASE("seats: the name a save gets by itself tells nothing about an empire w
         app::Session s = game_of(humans);
         CHECK(app::default_save_name(s) == "Turn 125, stardate 3512.4");
         s.language = Language::german;
-        CHECK(app::default_save_name(s) == "Zug 125, Sternzeit 3512,4");
+        CHECK(app::default_save_name(s) == "Spielzug 125, Sternzeit 3512,4");
         app::Session classic = game_of(humans, save::SidecarMode::classic);
         CHECK(app::default_save_name(classic).starts_with("Ann, Testers, "));
     }

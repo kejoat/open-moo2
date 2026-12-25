@@ -327,7 +327,7 @@ std::vector<SettingRow> make_rows() {
         kSlotChoices});
     rows.push_back(action_row("open:replay", {"Watch the game again...", "Spiel ansehen..."},
         {"Plays this game again from its first recorded turn, only to watch. Also the key {replay} on the map.",
-         "Spielt dieses Spiel ab dem ersten aufgezeichneten Zug noch einmal, nur zum Zusehen. Auch Taste {replay}."}));
+         "Spielt dieses Spiel ab dem ersten aufgezeichneten Spielzug noch einmal, nur zum Zusehen. Auch Taste {replay}."}));
     rows.push_back({"language", SettingKind::choice, {"Language", "Sprache"},
         {"The language of the screens OpenMOO2 adds. The texts of the game come from your game data.",
          "Die Sprache der Fenster, die OpenMOO2 hinzufügt. Die Texte des Spiels kommen aus deinen Spieldaten."},

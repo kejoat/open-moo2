@@ -65,7 +65,7 @@ public:
                              std::format("{} {} ansparen", n, c_.money_unit));
             case ConditionKind::income:
                 return named(who, std::format("Earn {} {} per turn", n, c_.money_unit),
-                             std::format("{} {} pro Zug einnehmen", n, c_.money_unit));
+                             std::format("{} {} je Spielzug einnehmen", n, c_.money_unit));
             case ConditionKind::technology: {
                 const std::string what = data(names().technology, c.number);
                 return named(who, std::format("Know the technology {}", what),
@@ -122,7 +122,7 @@ public:
     // " , 5 turns in a row", or nothing.
     std::string held(const Number& turns) const {
         const std::int64_t n = turns.at(c_.level);
-        return n > 1 ? pick(std::format(", {} turns in a row", n), std::format(", {} Züge hintereinander", n))
+        return n > 1 ? pick(std::format(", {} turns in a row", n), std::format(", {} Spielzüge hintereinander", n))
                      : std::string{};
     }
     std::string until(const Number& turn) const {

@@ -649,7 +649,7 @@ std::string default_save_name(Session& session) {
         constexpr int kFirstStardate = 35000;
         const int date = session.save->header.stardate_x10;
         return render::utf8_to_font_text(std::format(
-            "{} {}, {} {}", session.language == Language::german ? "Zug" : "Turn", date - kFirstStardate + 1,
+            "{} {}, {} {}", session.language == Language::german ? "Spielzug" : "Turn", date - kFirstStardate + 1,
             session.language == Language::german ? "Sternzeit" : "stardate", stardate_text(session, date)));
     }
     const save::Player& p = session.save->players[session.viewer];

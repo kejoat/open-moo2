@@ -134,7 +134,7 @@ bool ReplayPlayer::fail(const ReplayEntry& entry, std::uint32_t got) {
                       : std::format("checksum {} instead of {}", to_hex(now).substr(0, 8),
                                     to_hex(entry.after).substr(0, 8));
     }
-    problem_ = std::format("{} {} ({} {}): {}.", german ? "Abweichung in Zug" : "Difference in turn", turn_ + 1,
+    problem_ = std::format("{} {} ({} {}): {}.", german ? "Abweichung in Spielzug" : "Difference in turn", turn_ + 1,
                            german ? "Sternzeit" : "stardate", stardate_text(shadow_, entry.stardate), what);
     OPENMOO2_LOG_WARN("app", "replay: {}", problem_);
     return false;

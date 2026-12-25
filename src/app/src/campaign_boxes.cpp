@@ -138,7 +138,7 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
     }
     if (goal.hold_turns > 1 && progress.held > 0) {
         out += std::format("{}{} {} {} {}", out.empty() ? "" : ", ", progress.held, words("of", "von"), goal.hold_turns,
-                           words("turns", "Zügen"));
+                           words("turns", "Spielzügen"));
     }
     return out;
 }
@@ -302,7 +302,7 @@ std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame
                                 campaign::failure_sentence(words.texts, map.failures[i], words.context));
         }
     }
-    text += std::format("\n\n{}: {}", say("Turns", "Züge"), result.turns);
+    text += std::format("\n\n{}: {}", say("Turns", "Spielzüge"), result.turns);
     if (game.package->campaign.saving != campaign::Saving::never && result.result != sim::kMissionLost) {
         const std::string medal = result.medal == campaign::Medal::gold     ? say("gold", "Gold")
                                   : result.medal == campaign::Medal::silver ? say("silver", "Silber")
@@ -333,9 +333,9 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     for (const campaign::MapResult& r : run.results) {
         const campaign::Station* map = package.campaign.station(r.station);
         text += std::format("\n- {}: {} {}, {} {}", map != nullptr ? words.say(map->title) : r.station, r.turns,
-                            say("turns", "Züge"), r.points, say("points", "Punkte"));
+                            say("turns", "Spielzüge"), r.points, say("points", "Punkte"));
     }
-    text += std::format("\n\n{}: {}\n{}: {}\n{}: {} ({} %)", say("Turns in all", "Züge zusammen"), score.turns,
+    text += std::format("\n\n{}: {}\n{}: {}\n{}: {} ({} %)", say("Turns in all", "Spielzüge zusammen"), score.turns,
                         say("Points of the ending", "Punkte für das Ende"), score.ending, say("Result", "Ergebnis"),
                         score.total, score.percent);
     out.push_back({say("The campaign is over", "Die Kampagne ist zu Ende"), std::move(text)});

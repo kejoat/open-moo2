@@ -43,8 +43,8 @@ constexpr std::array<TutorialEntry, kTutorialSteps> kSteps{{
      {{{"galaxy-map", P::own_fleet}, {"fleet-panel", P::none}}}},
     {S::settle,
      "Found a second colony: send a colony ship to a star with a free planet and confirm. This may take some turns.",
-     "Gründe eine zweite Kolonie: Schicke ein Kolonieschiff zu einem Stern mit freiem Planeten und bestätige. Das "
-     "kann einige Züge dauern.",
+     "Gründe eine zweite Kolonie: Schicke ein Kolonieschiff zu einem Stern mit freiem Planeten und bestätige. Das kann "
+     "einige Spielzüge dauern.",
      {{{"galaxy-map", P::colony_fleet}, {"fleet-panel", P::none}}}},
     {S::turn,
      "When all orders are given, end the turn with the glowing button. Then production and ships move on.",

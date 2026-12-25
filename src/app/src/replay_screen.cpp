@@ -198,7 +198,7 @@ std::string ReplayScreen::status() const {
     }
     const std::uint32_t stardate = s.save ? s.save->header.stardate_x10 : 0;
     std::string out = std::format("{}: {} {}/{}, {} {}", de ? "Wiederholung, nur zum Zusehen" : "Replay, watching only",
-                                  de ? "Zug" : "turn", player_->turn() + 1, player_->turns(),
+                                  de ? "Spielzug" : "turn", player_->turn() + 1, player_->turns(),
                                   de ? "Sternzeit" : "stardate", stardate_text(s, stardate));
     if (view_ == kReplayViewAll) {
         out += de ? ", ganze Karte" : ", whole map";
