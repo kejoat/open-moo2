@@ -68,3 +68,7 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | decisions/q95-2.webp | A star's box, 1920x1080, smallest size of the map: B: the box follows the map, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
 | decisions/q95-3.webp | The letters in their real size: A: today's size, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
 | decisions/q95-4.webp | The letters in their real size: B: follows the map, for question Q95 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q96-1.webp | The same map in all ways: A: border and dark shade, for question Q96 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q96-2.webp | The same map in all ways: B: border only, for question Q96 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q96-3.webp | The same map in all ways: C: dark shade only, for question Q96 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
+| decisions/q96-4.webp | The same map in all ways: Without it, as today, for question Q96 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-25 |
