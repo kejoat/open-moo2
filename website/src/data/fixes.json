@@ -10705,6 +10705,120 @@
 			]
 		},
 		{
+			"id": "fix.events.monster_leaves_once",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Monsters stay and wander on",
+				"de": "Monster bleiben und ziehen weiter"
+			},
+			"sees": {
+				"en": "A monster comes, attacks once or not at all, and is gone.",
+				"de": "Ein Monster kommt, greift einmal an oder gar nicht und ist weg."
+			},
+			"when": {
+				"en": "With nearly every wandering monster.",
+				"de": "Bei fast jedem wandernden Monster."
+			},
+			"right": {
+				"en": "Probably one roll a turn: the game has a routine for the next target that is hardly ever reached.",
+				"de": "Vermutlich ein Wurf je Zug: Das Spiel hat eine Routine für das nächste Ziel, die kaum je erreicht wird."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Lets the monster roll once, after the battles.",
+				"de": "Lässt das Monster einmal würfeln, nach den Kämpfen."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "149"
+			},
+			"issue": 826,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 826,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.events.waste_for_all",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Monsters lay every world waste",
+				"de": "Monster verwüsten jede Welt"
+			},
+			"sees": {
+				"en": "Your planet is a dead rock after the visit, that of a computer player goes on as before.",
+				"de": "Dein Planet ist nach dem Besuch ein toter Felsen, der eines Computergegners bleibt, wie er war."
+			},
+			"when": {
+				"en": "With the first kind of wandering monster, whenever it does damage and the colony lives on.",
+				"de": "Bei der ersten Art wandernder Monster, wenn sie Schaden anrichtet und die Kolonie weiterlebt."
+			},
+			"right": {
+				"en": "The same for everybody.",
+				"de": "Für alle dasselbe."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Changes the planet of a computer player too.",
+				"de": "Ändert auch den Planeten eines Computergegners."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "149"
+			},
+			"issue": 826,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 826,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",

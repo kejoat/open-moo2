@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 157> kRegistry{{
+constexpr std::array<RuleOptionDef, 159> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -400,6 +400,15 @@ constexpr std::array<RuleOptionDef, 157> kRegistry{{
      "wenn sie angreift, aber durch ein Versehen nie, dass sie vernichtet wurde oder fort ist, obwohl die Texte da "
      "sind. Fix: Die Nachrichten melden es.",
      true},
+    {"fix.events.monster_leaves_once", F, false, true, "Monsters stay and wander on",
+     "Monster bleiben und ziehen weiter",
+     "1.31: a wandering monster rolls whether it leaves once after the battles and again for every empire, so it "
+     "nearly always vanishes in the turn it arrives. Fix: one roll a turn; if it stays it flies on to the next star. "
+     "Monsters become much more dangerous. Not recommended for now, in neither mode: nobody has tried how dangerous.",
+     "1.31: Ein wanderndes Monster würfelt nach den Kämpfen, ob es abzieht, und dann für jedes Reich noch einmal, und "
+     "so verschwindet es fast immer im Zug seiner Ankunft. Fix: ein Wurf je Zug; bleibt es, fliegt es zum nächsten "
+     "Stern weiter. Monster werden viel gefährlicher. Vorerst in keinem Modus empfohlen: Wie gefährlich, hat noch "
+     "niemand ausprobiert."},
     {"fix.events.monster_news", F, true, true, "Every deed of a monster is told",
      "Jede Tat eines Monsters wird gemeldet",
      "1.31: attacks and defeats of wandering monsters are often missing in the news, some name no empire, and a "
@@ -420,6 +429,11 @@ constexpr std::array<RuleOptionDef, 157> kRegistry{{
      "1.31: Die Arbeit zur Rettung eines explodierenden Sterns wird aus der dortigen Forschung berechnet. Ohne "
      "Forschung ist sie 0, und die Gefahr ist im nächsten Zug vorbei. Fix: mindestens 5 Forschungspunkte für jeden "
      "Zug, der bleibt."},
+    {"fix.events.waste_for_all", F, false, true, "Monsters lay every world waste", "Monster verwüsten jede Welt",
+     "1.31: one kind of monster turns the planet of a colony that survives its attack into a dead rock, but only "
+     "yours, never that of a computer player. Fix: all alike.",
+     "1.31: Eine Art von Monstern macht aus dem Planeten einer Kolonie, die ihren Angriff überlebt, einen toten "
+     "Felsen, aber nur aus deinem, nie aus dem eines Computergegners. Fix: alle gleich."},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
@@ -1056,9 +1070,10 @@ constexpr std::array<RuleOptionDef, 157> kRegistry{{
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 2> kHeldBack{
+constexpr std::array<std::string_view, 3> kHeldBack{
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
+    "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
 };
 
 // The ids a preset switches on, sorted.
