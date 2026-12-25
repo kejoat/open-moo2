@@ -8,6 +8,7 @@
 #include <iostream>
 #include <sstream>
 
+#include "../held_file.hpp"
 #include "older_copy_fixture.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/first_start.hpp"
@@ -393,6 +394,13 @@ TEST_CASE("import: over an earlier import everything or nothing", "[content][imp
         fs::create_directories(root / "data" / c::kReplacedFolder);
         fs::rename(root / "data" / "HELP.LBX", root / "data" / c::kReplacedFolder / "HELP.LBX");
         fs::rename(stage / "HELP.LBX", root / "data" / "HELP.LBX");
+        {  // while another program holds the list nothing is taken away (#1113)
+            const openmoo2::test::HeldFile lock(stage / c::kManifestName);
+            if (lock.holds()) {
+                CHECK_FALSE(c::finish_staged_import(root / "data"));
+            }
+        }
+        CHECK(fs::exists(stage / c::kManifestName));
         CHECK(c::finish_staged_import(root / "data"));
         CHECK(o::archives(root / "data") == o::expected(after));
         CHECK(c::verify_data(root / "data").passed());
