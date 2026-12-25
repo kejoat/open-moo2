@@ -375,6 +375,36 @@ TEST_CASE("leader orders: the answer to an offer after the turn", "[leaders][com
           CommandRefusal::cannot_afford);
 }
 
+TEST_CASE("leader orders: a hero who takes the last place sends the waiting offer away (#1155)", "[leaders][fixes]") {
+    constexpr int kThird = 13, kHero = 14, kWaiting = 15, kStar = 2;
+    const auto found = [&](bool fix, int own) {
+        TurnRules rules = classic_rules();
+        rules.leaders.fix_discovery_first = fix;
+        TurnState s = state();
+        leader(s, kOffer, 1, 0xFF, 0xFF, 0xFFFF);
+        if (own == 3) {  // with the two of the state: the hero takes the last place
+            leader(s, kThird, 1, 0, 0, 0xFFFF);
+        }
+        leader(s, kHero, 1, 5, 0xFF, kStar);
+        leader(s, kWaiting, 1, 0xFF, 0, 0xFFFF);
+        s.players.w8(0, 0x5A1, kWaiting);
+        LeaderState ls;
+        ls.leaders = s.leaders;
+        ls.players = s.players;
+        ls.stars = s.stars;
+        ls.ships = s.ships;
+        ls.num_players = s.num_players;
+        ls.num_stars = s.num_stars;
+        CHECK(Leaders(ls, rules.leaders).rescue_marooned(kStar, 0));
+        CHECK(ls.leaders.u8(kHero, 0x3A) == 0);
+        CHECK(ls.leaders.u8(kHero, 0x39) == 0);
+        return std::pair{ls.players.u8(0, 0x5A1), ls.leaders.u8(kWaiting, 0x3A)};
+    };
+    CHECK(found(true, 3) == std::pair{0xFF, 0xFF});        // nobody asks, and he can be offered again later
+    CHECK(found(true, 2) == std::pair{kWaiting + 0, 0});   // a place is left: he is asked for
+    CHECK(found(false, 3) == std::pair{kWaiting + 0, 0});  // 1.31 asks before the discovery, its routine knows nothing
+}
+
 TEST_CASE("leader orders: the text form round-trips and names what does not fit", "[leaders][commands]") {
     const Command c =
         orders({{LeaderAction::hire, 12}, {LeaderAction::pool, 3}, assign(10, 7), {LeaderAction::dismiss, 4}});
