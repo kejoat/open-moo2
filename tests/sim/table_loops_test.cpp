@@ -172,10 +172,10 @@ TEST_CASE("galaxy generator: the shipped tables stay far below the limits of the
         s.size = static_cast<std::uint8_t>(i % 4);
         s.age = static_cast<std::uint8_t>(i % 3);
         s.races = picky(static_cast<std::uint8_t>(i % 2 == 0 ? 8 : 2 + i % 7));
-        // Every fifth map larger, every fifth narrower, some for 13 empires.
+        // Every fifth map larger, every fifth narrower, some for 13 empires; every shape with every size.
         s.options.star_step = static_cast<std::uint8_t>(i % 5 == 0 ? 1 + i % 3 : 0);
         s.options.star_cluster = i % 5 == 1;
-        s.options.wide = i % 7 == 0;
+        s.options.shape = static_cast<sim::GalaxyShape>(i / 4 % 4);
         if (s.options.star_step == 3 && s.size > 1) {
             s.races = picky(13);
         }

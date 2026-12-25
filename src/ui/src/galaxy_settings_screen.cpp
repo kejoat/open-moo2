@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <format>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -35,6 +37,10 @@ constexpr Bilingual kTitle{"Galaxy", "Galaxie"};
 constexpr Bilingual kBack{"Back", "Zurück"};
 constexpr Bilingual kOriginal{"Original", "Original"};
 constexpr Bilingual kAccept{"Accept", "Weiter"};
+constexpr Bilingual kLongGalaxy{
+    "32:9 is a long, narrow galaxy: the ways are longer, and with few empires many have only one neighbour.",
+    "32:9 ist eine lange, schmale Galaxie: Die Wege sind länger, und bei wenigen Reichen haben viele nur einen "
+    "Nachbarn."};
 
 // The scroll bar's arrow, turned from up / down to left / right.
 PixelImage lying(const PixelImage& upright) {
@@ -128,6 +134,28 @@ void GalaxySettingsScreen::step_empires(int by) {
     }
     buttons_.enable(3, !room_->random);
     buttons_.enable(4, room_->random || room_->players() < room_->most);
+}
+
+// The window decides at the start, so the sentence follows it; a long strip is another game and says so.
+std::string GalaxySettingsScreen::shape_note() const {
+    const auto on = [this](std::string_view id) { return std::ranges::binary_search(enabled_, id); };
+    const bool fits = on(sim::kFitWindow);
+    if (fits && !shape_now_) {
+        return {};
+    }
+    const sim::GalaxyShape shape = fits                                                 ? shape_now_()
+                                   : on(sim::shape_option(sim::GalaxyShape::wide_32_9)) ? sim::GalaxyShape::wide_32_9
+                                                                                        : sim::GalaxyShape::original;
+    std::string out;
+    if (fits) {
+        out = language_ == Language::german
+                  ? std::format("Mit deinem Fenster, wie es jetzt ist: {}.", sim::shape_name(shape))
+                  : std::format("With your window as it is now: {}.", sim::shape_name(shape));
+    }
+    if (shape == sim::GalaxyShape::wide_32_9) {
+        out += (out.empty() ? "" : " ") + std::string{kLongGalaxy.in(language_)};
+    }
+    return out;
 }
 
 // Back to the original's values.
@@ -339,8 +367,12 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     head.font = 3;
     painter.text(head, {kNameX, kHelpTop}, empires ? kEmpireTitle.in(language_) : (de ? shown.name_de : shown.name_en));
     const TextLook text = rules_option_look(art.palette, false, false);
-    const auto lines =
-        painter.wrap(text, empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en), kHelpWidth);
+    std::string words{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
+    if (!empires && &shown == sim::galaxy_setting_of(sim::kFitWindow)) {
+        const std::string about = shape_note();
+        words += about.empty() ? about : ' ' + about;
+    }
+    const auto lines = painter.wrap(text, words, kHelpWidth);
     const std::int32_t first = kHelpTop + kHelpPitch + 3;
     // The last line belongs to the sentence about the number of empires, when there is one.
     const std::string note = room_ ? empire_note(*room_, language_) : std::string{};
