@@ -36,20 +36,29 @@ TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]
     CHECK(odd.find('\x1B') == std::string::npos);
     CHECK(odd.size() < 200);
     CHECK(odd.ends_with("It has no effect."));
-    m = {{.line = 3}, {.line = 12}};
+    m = {{.line = 3, .known_setting = true}, {.line = 12, .known_setting = true}};
     CHECK(app::settings_notice(m, file, Language::english) ==
           "Lines 3 and 12 in openmoo2.ini are not understood. The defaults count for their settings.");
+    m.back().known_setting = false;
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Lines 3 and 12 in openmoo2.ini are not understood. The defaults count for the settings among them, the "
+          "other lines have no effect.");
+    CHECK(app::settings_notice(m, file, Language::german)
+              .ends_with("die \xC3\xBC"
+                         "brigen Zeilen haben keine Wirkung."));
+    m.front().known_setting = false;
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Lines 3 and 12 in openmoo2.ini are not understood. They have no effect.");
     m = {{.line = 3}, {.line = 5}, {.line = 7}, {.line = 9}, {.line = 11}, {.line = 13}, {.line = 15}};
     CHECK(app::settings_notice(m, file, Language::german) ==
-          "Die Zeilen 3, 5, 7, 9, 11 und 2 weitere in openmoo2.ini werden nicht verstanden. F\xC3\xBCr ihre "
-          "Einstellungen gelten die Standardwerte.");
+          "Die Zeilen 3, 5, 7, 9, 11 und 2 weitere in openmoo2.ini werden nicht verstanden. Sie haben keine Wirkung.");
     CHECK(app::settings_notice({}, file, Language::english).empty());
 }
 
 TEST_CASE("settings notice: once for each change of the lines (#1092)", "[app][config]") {
     const std::filesystem::path dir = test::unique_root("settings-notice");
     std::filesystem::create_directories(dir);
-    const std::filesystem::path told = dir / "settings-notice.txt";
+    const std::filesystem::path told = dir / "not-there-yet" / "settings-notice.txt";
     std::vector<ConfigMistake> m{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
     CHECK(app::settings_notice_due(m, told));
     CHECK(app::settings_notice_due(m, told));  // asking alone is not telling
