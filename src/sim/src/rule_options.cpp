@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 148> kRegistry{{
+constexpr std::array<RuleOptionDef, 149> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -460,6 +460,12 @@ constexpr std::array<RuleOptionDef, 148> kRegistry{{
      "derselben Sitzung behält die gesenkten Kosten. Fix: Die Tabellen werden in den Einstellungen des Spiels "
      "(Sidecar oder Remake-Spielstand) gespeichert und beim Laden wiederhergestellt; ein neues Spiel beginnt mit den "
      "Regeltabellen. Keine Wirkung auf ein Spiel, das nicht geladen wird."},
+    {"fix.leaders.captured_on_the_way", F, true, true, "No leader for a ship that was taken",
+     "Kein Anführer für ein erobertes Schiff",
+     "1.31: a leader still on the way to a ship that the enemy captures travels on, arrives there and serves the "
+     "enemy, while you pay. Fix: such a leader comes back, as when the ship is destroyed.",
+     "1.31: Ein Anführer, der noch auf dem Weg zu einem Schiff ist, das der Feind erobert, reist weiter, kommt dort "
+     "an und dient dem Feind, während du zahlst. Fix: Er kommt zurück, wie bei der Zerstörung des Schiffs."},
     {"fix.leaders.mind_reader_guard", F, false, true, "Mind readers protect a colony",
      "Gedankenleser schützen eine Kolonie",
      "1.31: a leader who hunts spies keeps a colony from being taken over by mind control, a mind reader does not, "
