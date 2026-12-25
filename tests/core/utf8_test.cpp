@@ -50,7 +50,7 @@ TEST_CASE("utf-8: the old encoding of Windows (#1045)", "[core][utf8]") {
     CHECK(from_code_page("M\xFCller \x80", 1252) == from_windows_1252("M\xFCller \x80"));
     CHECK(from_code_page("", 1250) == "");
     CHECK_FALSE(from_code_page("x\x81", 932).has_value());  // half a character
-    CHECK_FALSE(from_code_page("x", 1).has_value());        // no encoding
+    CHECK_FALSE(from_code_page("x", 12345).has_value());    // no encoding
 #else
     CHECK_FALSE(from_code_page("x", 1250).has_value());
     CHECK(to_valid_utf8("M\xFCller") == "M\xC3\xBCller");
