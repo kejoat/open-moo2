@@ -87,6 +87,9 @@ stood. "Right" = the same word as those 48 battles give; "opposite" = good inste
 | colony with defences | 420 | 155 / 50 % / 41 % | 98 % / 0 % |
 | minefield (second set) | 183 | 109 / 8 % / 51 % | 90 % / 0 % |
 
+A spot check after the battle repairs of batch 140 (978 battles): 96 % right at 78 colonies with defences, 92 % at 93
+minefields, no opposite word at either.
+
 The old forecast had no word for a colony without a ship. What is still wrong comes from what the player cannot know:
 officers, damage and special devices of the other ships, planet shields, troops. The longest of 40 estimates from real
 saves took 3 to 20 ms, depending on how busy the PC was (before: 17 ms). A window with several colonies asks once for
