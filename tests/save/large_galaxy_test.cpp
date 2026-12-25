@@ -848,6 +848,16 @@ TEST_CASE("wide game: 13 empires at war, straight through and with saving and lo
     REQUIRE(built.has_value());
     save::SaveFile game = test::many_empires(*built);
     REQUIRE(game.player_count == kEmpires);
+    for (std::size_t e = 0; e < kEmpires; ++e) {  // the added empires, too: their capital is a colony of their own
+        INFO("empire " << e);
+        constexpr std::size_t kCapital = 0x29;
+        const auto& raw = game.players[e].raw;
+        const auto planet =
+            static_cast<std::size_t>(raw[kCapital]) + 256U * static_cast<std::size_t>(raw[kCapital + 1]);
+        REQUIRE(planet < game.planets.size());
+        REQUIRE(game.planets[planet].colony < game.colonies.size());
+        CHECK(game.colonies[game.planets[planet].colony].owner == e);
+    }
     game.players[0].raw[kControl] = 0;  // no human
     auto through = save::to_turn_state(game, "through");
     auto left = save::to_turn_state(game, "left");

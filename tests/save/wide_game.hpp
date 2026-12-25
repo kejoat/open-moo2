@@ -90,6 +90,7 @@ inline save::SaveFile many_empires(const save::SaveFile& from, int empires = 13)
         s.colonies.w8(slot, 0, e);
         s.colonies.w16(slot, 2, planet);
         s.planets.w16(planet, 0, slot);
+        s.players.w16(e, 0x29, planet);  // its capital, not that of the empire it was copied from (#1090)
         for (int k = 0; k < s.colonies.u8(slot, 0x0A); ++k) {
             const std::uint32_t word = s.colonies.u32(slot, 0x0C + 4 * k);
             const bool own = sim::EmpireLayout::kind_of(word) == like;
