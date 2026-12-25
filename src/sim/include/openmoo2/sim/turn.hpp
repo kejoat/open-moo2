@@ -353,6 +353,9 @@ struct TurnReport {
     std::vector<StepRun> runs{};
     bool ok = true;     // false when a port reported that the original would not have finished
     std::string error;  // names the step and the port
+    // The empires before their new ships were counted: the original counts them when the player is through the windows
+    // of the turn, so until then its map shows these numbers (docs/re/turn-reports.md section 1).
+    RecordTable players_before_reports{};
 };
 
 // Where the program and the tests step in: the player's decisions, what to show, stand-ins for a step. Empty hooks play

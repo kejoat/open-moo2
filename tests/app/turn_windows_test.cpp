@@ -2,16 +2,20 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // When the map asks for the windows after a turn (docs/re/turn-reports.md section 1): after a turn and after loading,
 // also when only one of them waits. Synthetic save; what each window shows: turn_windows_data_test.cpp.
+#include "../../src/app/src/turn_windows.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <functional>
 #include <memory>
 
+#include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -22,8 +26,9 @@ namespace {
 
 constexpr std::size_t kTargetField = 0x321, kOffer = 0x5A1, kBreakthrough = 0x30, kMessageToMe = 0x657;
 
-// A quiet game in the middle of a campaign, changed by `what`; the turn's own rule decides about the reports bit.
-bool asks(app::Session& session, app::Options& options, bool loaded, const std::function<void(sim::TurnState&)>& what) {
+// The session gets a quiet game in the middle of a campaign, changed by `what`; the turn's own rule decides about the
+// reports bit.
+void quiet_game(app::Session& session, app::Options& options, const std::function<void(sim::TurnState&)>& what) {
     auto map = app::open_galaxy_map(options, session);
     REQUIRE(map);
     save::SaveFile quiet = *session.save;
@@ -63,6 +68,11 @@ bool asks(app::Session& session, app::Options& options, bool loaded, const std::
     sim::update_reports_done(*state);
     REQUIRE_FALSE(save::apply_turn_state(quiet, *state));
     session.save = std::make_shared<const save::SaveFile>(std::move(quiet));
+}
+
+// Whether the map of such a game asks for a window.
+bool asks(app::Session& session, app::Options& options, bool loaded, const std::function<void(sim::TurnState&)>& what) {
+    quiet_game(session, options, what);
     auto fresh = app::build_galaxy_map(session, "quiet");
     REQUIRE(fresh);
     if (loaded) {
@@ -108,4 +118,59 @@ TEST_CASE("app: a window that waits alone is asked for after a turn and after lo
             t.colonies.w16(0, 0x115, 0xFFFF);
         }));
     }
+}
+
+TEST_CASE("app: the map counts the new ships when the player is through the windows of the turn (#968)",
+          "[app][reports]") {
+    app::Options options;
+    const auto data = test::make_galaxy_data("openmoo2-new-ships");
+    const auto file = data / "SAVE1.GAM";
+    test::write_galaxy_file(file, test::loadable_galaxy_save_bytes());
+    options.load = file.string();
+    options.data_dir = data.string();
+    app::Session session;
+    auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
+    REQUIRE(rules);
+    session.rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    REQUIRE(app::open_galaxy_map(options, session));
+    session.viewer = 0;
+    constexpr int kUsed = 0x3C, kHull = 0x10, kKind = 0x11, kOwner = 0x63, kMode = 0x64, kNew = 0x80;
+    int hull = -1;
+    // The first turn of a new game, after which the colony without orders waits. `fresh`: a warship was completed in
+    // it.
+    const auto used_after = [&](bool fresh) {
+        auto game = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new");
+        REQUIRE(game.has_value());
+        auto state = save::to_turn_state(*game, "new");
+        REQUIRE(state.has_value());
+        hull = -1;
+        for (int s = 0; s < state->num_ships; ++s) {
+            if (state->ships.u8(s, kOwner) != 0) {
+                continue;
+            }
+            if (state->ships.u8(s, kKind) != 0) {  // no colony ship: no star asks whether to settle
+                state->ships.w8(s, kMode, 5);
+                state->ships.w16(s, kMode + 1, 0xFFFF);
+            } else if (hull < 0) {
+                hull = state->ships.u8(s, kHull);
+                state->ships.w8(s, kNew, fresh ? 1 : 0);
+            }
+        }
+        REQUIRE(hull >= 0);
+        REQUIRE_FALSE(save::apply_turn_state(*game, *state, "new"));
+        session.save = std::make_shared<const save::SaveFile>(std::move(*game));
+        const std::string error = app::end_turn(session);
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(app::turn_windows_wait(session));
+        const auto after = save::to_turn_state(*session.save, "after");
+        REQUIRE(after.has_value());
+        return after->players.i16(0, kUsed);
+    };
+    const int used = used_after(false);
+    CHECK(session.new_ships_unread.command_used == 0);
+    CHECK(used_after(true) == used);  // the rules count the new ship at the end of the turn ...
+    CHECK(session.new_ships_unread.command_used == hull + 1);  // ... and the map leaves it out under the windows
+    app::finish_turn_windows(session);
+    CHECK(session.new_ships_unread.command_used == 0);
 }
