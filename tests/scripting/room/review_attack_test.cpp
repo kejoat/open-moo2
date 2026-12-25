@@ -248,11 +248,10 @@ TEST_CASE("script room review: a turn can have any number of instructions left",
     for (std::uint64_t rest = 1; rest <= 20'000; rest += rest < 6'000 ? 1 : 13) {
         const std::uint64_t used = Limits{}.instructions_per_turn - kEventCost - rest;
         host.restore({.turn = 3, .instructions = used});
-        ScriptHost loaded = host;  // restore() of a stopped script leaves it stopped, so each rest has its own host
-        loaded.notify({.event = Event::turn_end, .turn = 3}, campaign);
-        answered += loaded.state().stop ? 0 : 1;
+        host.notify({.event = Event::turn_end, .turn = 3}, campaign);
+        answered += host.state().stop ? 0 : 1;
         if (rest < kLeastInstructions) {
-            CHECK(loaded.state().stop == ScriptStop{.fault = Fault::instructions, .event = Event::turn_end, .turn = 3});
+            CHECK(host.state().stop == ScriptStop{.fault = Fault::instructions, .event = Event::turn_end, .turn = 3});
         }
     }
     CHECK(answered > 1000);
