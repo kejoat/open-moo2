@@ -453,6 +453,8 @@ void Espionage::leader_pass() {
         I chance = 0;
         if ((s_.leaders.u8(lid, kLSkillChance) & 0x02) != 0) {
             chance = 3 * (leader_level(lid) + 1);
+        } else if (r_.fix_spy_hunter && (s_.leaders.u8(lid, kLSkillChance) & 0x01) != 0) {
+            chance = 2 * (leader_level(lid) + 1);  // the original asks for the better skill twice
         }
         if (chance == 0) {
             continue;
