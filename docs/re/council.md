@@ -110,8 +110,8 @@ diplomacy relation event, so they only act on AI candidates with contact, and no
 * **An offer is no hand-over yet (#1184).** A computer empire that gives up a star in a battle (step 25) leaves 8 + the attacker's number there (16 + in a
   game for 13 empires); step 5 of the next turn decides about it. When a ruling is refused in the same turn, the pass after the council would take the
   offer for the number of an empire. The remake leaves offers to step 5, in both modes; what the original does with one there is not known (*read only*).
-  A save of such a game stays refused (a colony has an owner that does not exist): the hand-over wrote over the number of the former owner in every place
-  (owner, origin of the people, mark), and step 5 would have to ask of that empire whether the star may be given at all.
+  In a save that already has such an owner the star goes to the empire it was offered to, else to the computer empire with the most colonies: step 5 asks more (whether the
+  star may be given away), but the number of the former owner is written over in every place, so that cannot be asked any more.
 
 ## 6. The end of the game (`turn_advance` 0x13870, oracle with the screens and clips recorded)
 

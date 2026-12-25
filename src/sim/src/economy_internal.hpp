@@ -21,6 +21,10 @@ inline constexpr int cOwner = 0x00, cPlanet = 0x02, cInactive = 0x06, cMorale = 
                      cInfantry = 0x130, cTanks = 0x132, cTankCounter = 0x134, cInfantryCounter = 0x135,
                      cBuildings = 0x136;
 
+// The words a colony's list has. A 43rd one would lie on the growth numbers behind the list, and a save with it is
+// refused (save/links.hpp), so nobody gets in.
+inline constexpr int kPopPlaces = 42;
+
 inline constexpr int jobFood = 0, jobIndustry = 1, jobResearch = 2;
 
 // Technology ids the pass tests (player byte +0x117 + id == 3).

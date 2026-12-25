@@ -4,6 +4,7 @@
 // is found, rests in records not in use are not, and no real save has one (needs MOO2_SAVE_DIR).
 #include "openmoo2/save/links.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
@@ -11,6 +12,8 @@
 #include <string>
 
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -42,6 +45,8 @@ SaveFile a_game() {
     save->colonies[2].planet = 7;
     save->colonies[2].population = 0;
     empty_build_list(save->colonies[2]);
+    save->colonies[2].queue.fill(-1);  // the named fields win when a record is written, as for a wide game
+    save->colonies[2].pop_job.fill(0x211);
     save->ships[4].mode = 0;
     save->ships[4].star_or_trip = 3;
     save->ships[4].owner = 1;
@@ -234,6 +239,181 @@ TEST_CASE("save links: every damaged link is found", "[save][links]") {
     CHECK(*link == want);
 }
 
+namespace {
+
+// Colony 2 with `people` colonists, the words of the first 60 those of a farmer.
+void crowd(SaveFile& s, int people) {
+    Colony& c = s.colonies[2];
+    c.population = static_cast<std::uint8_t>(people);
+    c.raw[0x0A] = static_cast<std::uint8_t>(people);
+    for (int k = 0; k < std::min(people, 60); ++k) {
+        put16(c.raw, 0x0C + 4 * static_cast<std::size_t>(k), 0x0211);
+        put16(c.raw, 0x0E + 4 * static_cast<std::size_t>(k), 0);
+    }
+}
+// The same growth for every kind in colony 2, the named fields too: they win when a record is written.
+void set_growth(SaveFile& s, std::uint16_t growth) {
+    Colony& c = s.colonies[2];
+    for (std::size_t k = 0; k < 10; ++k) {
+        put16(c.raw, 0xB4 + 2 * k, growth);
+    }
+    c.growth_acc_race.fill(growth);
+}
+
+}  // namespace
+
+TEST_CASE("save links: colonists without a place are taken away and what they covered is put right (#1183)",
+          "[save][links]") {
+    SaveFile s = a_game();
+    set_growth(s, 256);
+    if (GENERATE(false, true)) {
+        auto wide = widen_save(s, "wide");
+        REQUIRE(wide.has_value());
+        s = std::move(*wide);
+    }
+    const int people = GENERATE(43, 44, 51, 60, 61, 99, 255);
+    CAPTURE(people, is_wide(s));
+    // From 0xFC on nothing is worked out anew, and only a file nobody played has so many: that stays.
+    const std::size_t end = std::min<std::size_t>(0xB4 + 4 * static_cast<std::size_t>(people - 42), 0xFC);
+    crowd(s, people);
+    const auto before = s.colonies[2].raw;
+    const auto gone = take_surplus_away(s);
+    REQUIRE(gone.size() == 1);
+    CHECK(gone[0] == CrowdedColony{.colony = 2, .owner = 1, .people = static_cast<std::uint8_t>(people)});
+    const Colony& c = s.colonies[2];
+    CHECK(c.population == 42);
+    CHECK(c.raw[0x0A] == 42);
+    for (std::size_t at = 0; at < c.raw.size(); ++at) {
+        const int want = at == 0x0A               ? 42
+                         : at < 0xB4 || at >= end ? before[at]
+                         : at == 0xDC             ? 0xFF  // the age, which stops there
+                                                  : 0;
+        INFO("byte " << at);
+        CHECK(static_cast<int>(c.raw[at]) == want);
+    }
+    CHECK(c.growth_acc_race[0] == 0);
+    CHECK_FALSE(broken_link(s).has_value());
+    CHECK(take_surplus_away(s).empty());
+}
+
+TEST_CASE("save links: only colonies above 42 people are touched, and impossible growth starts again (#1183)",
+          "[save][links]") {
+    SaveFile s = a_game();
+    set_growth(s, 300);
+    SECTION("exactly full") {
+        crowd(s, 42);
+        const auto before = s.colonies[2].raw;
+        CHECK(take_surplus_away(s).empty());
+        CHECK(s.colonies[2].raw == before);
+        CHECK_FALSE(broken_link(s).has_value());
+    }
+    SECTION("growth no colony has") {
+        crowd(s, 43);
+        put16(s.colonies[2].raw, 0xB4 + 2 * 5, GENERATE(std::uint16_t{1000}, std::uint16_t{0xFFFF}));
+        CHECK(take_surplus_away(s).size() == 1);
+        CHECK(s.colonies[2].growth_acc_race == std::array<std::uint16_t, 8>{0, 0, 300, 300, 300, 0, 300, 300});
+        CHECK_FALSE(broken_link(s).has_value());
+    }
+    SECTION("a free slot and slots behind those in use") {
+        crowd(s, 43);
+        s.colonies[2].owner = kColonyFreeOwner;
+        s.colonies[6] = s.colonies[2];
+        s.colonies[6].owner = 1;
+        CHECK(take_surplus_away(s).empty());
+        CHECK(s.colonies[6].population == 43);
+    }
+}
+
+TEST_CASE("save links: a colony with the mark of an offer as its owner goes to the empire it was offered to (#1184)",
+          "[save][links]") {
+    SaveFile s = a_game();
+    const bool wide = GENERATE(false, true);
+    if (wide) {
+        auto w = widen_save(s, "wide");
+        REQUIRE(w.has_value());
+        s = std::move(*w);
+    }
+    CAPTURE(wide);
+    const int offered = wide ? 16 : 8;
+    const auto give = [&](int owner) {
+        s.colonies[2].owner = static_cast<std::uint8_t>(owner);
+        s.colonies[2].raw[0] = s.colonies[2].owner;
+    };
+    s.players[3].raw[0x24] = 0;
+    SECTION("to an empire of the game") {
+        give(offered + 3);
+        REQUIRE(broken_link(s).has_value());
+        CHECK(take_up_offers(s) == std::vector<std::uint8_t>{3});
+        CHECK(s.colonies[2].owner == 3);
+        CHECK(s.colonies[2].raw[0] == 3);
+        CHECK(sim::empire_mask_has(s.stars[3].raw, 0x33, 3));
+        CHECK(sim::empire_mask_has(s.stars[3].raw, 0x38, 3));
+        CHECK_FALSE(broken_link(s).has_value());
+        CHECK(take_up_offers(s).empty());
+    }
+    SECTION("to one that is out of the game: the computer empire with the most colonies takes it") {
+        s.players[3].raw[0x24] = 1;
+        for (const std::size_t e : {0U, 1U, 2U}) {
+            s.players[e].raw[0x24] = 0;
+            s.players[e].raw[0x28] = e == 0 ? 100 : 0;  // empire 0 is a human
+        }
+        s.colonies[3].owner = s.colonies[4].owner = 0;
+        s.colonies[3].planet = s.colonies[4].planet = s.colonies[1].planet = 9;
+        s.colonies[1].owner = 2;
+        for (const std::size_t c : {1U, 3U, 4U}) {
+            s.colonies[c].population = 0;
+            empty_build_list(s.colonies[c]);
+        }
+        s.colonies[2].population = 2;
+        put16(s.colonies[2].raw, 0x0C, 0x0235);  // of kind 5, at home in empire 3
+        put16(s.colonies[2].raw, 0x0E, 0);
+        put16(s.colonies[2].raw, 0x10, 0x0211);  // at home in empire 1
+        put16(s.colonies[2].raw, 0x12, 0);
+        give(offered + 3);
+        CHECK(take_up_offers(s) == std::vector<std::uint8_t>{2});
+        CHECK(s.colonies[2].owner == 2);
+        CHECK(static_cast<int>(s.colonies[2].raw[0x0C]) == 0x25);
+        CHECK(s.colonies[2].pop_job[0] == 0x225);
+        CHECK(static_cast<int>(s.colonies[2].raw[0x10]) == 0x11);
+        CHECK_FALSE(broken_link(s).has_value());
+    }
+    SECTION("to nobody, and to a number that is none") {
+        for (std::size_t e = 0; e < s.players.size(); ++e) {
+            s.players[e].raw[0x24] = 1;
+        }
+        for (const int owner : {offered + 3, offered + s.player_count, 200, 7}) {
+            give(owner);
+            INFO("owner " << owner);
+            CHECK(take_up_offers(s).empty());
+            CHECK(s.colonies[2].owner == owner);
+            CHECK(broken_link(s).has_value());
+        }
+    }
+}
+
+TEST_CASE("save links: a colonist of a kind that does not exist becomes one of the colony's owner (#1183)",
+          "[save][links]") {
+    SaveFile s = a_game();
+    s.colonies[2].population = 20;
+    for (std::size_t k = 0; k < 20; ++k) {
+        put16(s.colonies[2].raw, 0x0C + 4 * k, 0x0279);  // natives, the last kind
+        put16(s.colonies[2].raw, 0x0E + 4 * k, 0);
+    }
+    CHECK(mend_kinds(s).empty());
+    put16(s.colonies[2].raw, 0x0C + 4 * 3, 0x03DE);  // the rest of a growth number: kind 14, no job
+    put16(s.colonies[2].raw, 0x0C + 4 * 19, 0x010B);
+    put16(s.colonies[2].raw, 0x0E + 4 * 19, 700);
+    REQUIRE(broken_link(s).has_value());
+    CHECK(mend_kinds(s) == std::vector<std::uint8_t>{1});
+    CHECK(s.colonies[2].pop_job[3] == 0x291);  // a worker of empire 1
+    CHECK(static_cast<int>(s.colonies[2].raw[0x0C + 4 * 3]) == 0x91);
+    CHECK(static_cast<int>(s.colonies[2].raw[0x0C + 4 * 19]) == 0x11);
+    CHECK(static_cast<int>(s.colonies[2].raw[0x0D + 4 * 19]) == 3);  // a scientist stays one
+    CHECK(static_cast<int>(s.colonies[2].raw[0x0E + 4 * 19]) == 0);
+    CHECK(static_cast<int>(s.colonies[2].raw[0x0C]) == 0x79);
+    CHECK_FALSE(broken_link(s).has_value());
+}
+
 TEST_CASE("save links: real saves have no broken link (needs MOO2_SAVE_DIR)", "[save][links][data]") {
     const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
     if (dir.empty()) {
@@ -251,6 +431,10 @@ TEST_CASE("save links: real saves have no broken link (needs MOO2_SAVE_DIR)", "[
         ++seen;
         INFO(entry.path().filename().string());
         CHECK_FALSE(broken_link(*save).has_value());
+        SaveFile copy = *save;
+        CHECK(take_surplus_away(copy).empty());
+        CHECK(take_up_offers(copy).empty());
+        CHECK(mend_kinds(copy).empty());
     }
     CHECK(seen > 0);
 }

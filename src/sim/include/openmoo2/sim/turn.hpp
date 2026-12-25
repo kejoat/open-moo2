@@ -322,6 +322,9 @@ void take_seat(TurnState& state, const TurnRules& rules, PlayerId player);
 // map comes back, so also after a hired leader made the empire see everything (docs/re/leaders.md section 4).
 void refresh_owner_marks(TurnState& state, const TurnRules& rules);
 
+// Every colony of `player` and the sums of the empire are calculated again, as after an order that touches them all.
+void recalculate_empire(TurnState& state, const TurnRules& rules, int player);
+
 // Marks the stars without a colonise question on the way to the first star that has one (commands_colonise.cpp);
 // returns whether a star asks.
 bool mark_settled_stars(TurnState& state, int player, bool settlers_together = false);

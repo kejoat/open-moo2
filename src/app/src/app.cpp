@@ -898,6 +898,53 @@ std::filesystem::path game_save_path(const Session& session, const std::filesyst
     return dir / file;
 }
 
+// Declared here, defined with the turn further down.
+static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
+                                                       std::span<const std::string> options = {});
+
+// Works out anew what the empires make whose colonies lost their surplus (`crowded`) or were put right otherwise
+// (`mended`), and says so in the log. Only colonies of humans stay in `crowded`: nobody is told about the others.
+// Returns what went wrong.
+static std::string calculate_mended(const Session& session, save::LoadedSave& loaded,
+                                    std::vector<save::CrowdedColony>& crowded, const std::vector<std::uint8_t>& mended,
+                                    const std::string& name) {
+    constexpr std::size_t kControl = 0x28;
+    constexpr std::uint8_t kHuman = 100;
+    for (const save::CrowdedColony& c : crowded) {
+        OPENMOO2_LOG_WARN("app",
+                          "{}: colony {} of empire {} had {} colonists and has places for 42; the others are gone",
+                          log::path_str(content::from_utf8(name)), c.colony, c.owner, c.people);
+    }
+    if (session.rules) {
+        auto state = save::to_turn_state(loaded.save, name);
+        if (!state) {
+            return state.error().message;
+        }
+        std::span<const std::string> options;
+        if (loaded.sidecar) {
+            options = loaded.sidecar->options;
+        }
+        const auto rules = make_turn_rules(*session.rules, options);
+        std::set<int> owners(mended.begin(), mended.end());
+        for (const save::CrowdedColony& c : crowded) {
+            owners.insert(c.owner);
+        }
+        for (const int owner : owners) {
+            sim::recalculate_empire(*state, *rules, owner);
+        }
+        if (!mended.empty()) {
+            sim::refresh_owner_marks(*state, *rules);
+        }
+        if (const auto error = save::apply_turn_state(loaded.save, *state, name)) {
+            return error->message;
+        }
+    }
+    std::erase_if(crowded, [&loaded](const save::CrowdedColony& c) {
+        return c.owner >= loaded.save.players.size() || loaded.save.players[c.owner].raw[kControl] != kHuman;
+    });
+    return {};
+}
+
 // Loads the save of options.load into the session and returns the galaxy map (hot seat: the next player's screen);
 // the message says what failed.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
@@ -913,6 +960,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         return Unexpected<std::string>{save_read.error().message};
     }
+    // What faults of older versions left in a game is put right before anything looks at it: offered colonies first,
+    // for the others name owners (#1184), then colonists above the 42 a colony has places for, and what they left
+    // (#1183).
+    std::vector<std::uint8_t> mended = save::take_up_offers(save_read->save);
+    std::vector<save::CrowdedColony> crowded = save::take_surplus_away(save_read->save);
+    const std::vector<std::uint8_t> kinds = save::mend_kinds(save_read->save);
+    mended.insert(mended.end(), kinds.begin(), kinds.end());
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
     if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
         save::is_wide(save_read->save)) {
@@ -1023,6 +1077,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_WARN("app", "{}", text);
         return Unexpected<std::string>{std::move(text)};
     }
+    if (!crowded.empty() || !mended.empty()) {
+        if (const std::string error = calculate_mended(session, *save_read, crowded, mended, options.load);
+            !error.empty()) {
+            OPENMOO2_LOG_WARN("app", "{}", error);
+            return Unexpected<std::string>{error};
+        }
+    }
     auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The recording belongs to the file as it was read, before anything below touches the copy in memory.
     const auto as_read = std::make_shared<const save::SaveFile>(*save);
@@ -1062,6 +1123,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     if (loaded_content) {
         remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game));
+    }
+    if (remake_run) {  // Classic has the lines in its log
+        session.surplus_gone = std::move(crowded);
     }
     session.campaign = std::move(campaign);
     session.rules_choice_pending = offer_rules;
@@ -1154,9 +1218,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     return map;
 }
 
-// Declared here, defined with the turn further down.
-static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
-                                                       std::span<const std::string> options = {});
 // The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
 sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
@@ -5657,6 +5718,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 std::exchange(session.rules_notice, {}).at(static_cast<std::size_t>(session.language)));
             if (auto box = note_box(session, text); box.next) {
                 stack.push(std::move(box.next));
+            }
+        }
+        // Colonists for whom a colony of the loaded game had no place are gone (#1183).
+        if (!session.surplus_gone.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+            if (const std::string text = surplus_text(session); !text.empty()) {
+                if (auto box = note_box(session, text); box.next) {
+                    stack.push(std::move(box.next));
+                }
             }
         }
         // The notice about older English texts waits for the start videos.
