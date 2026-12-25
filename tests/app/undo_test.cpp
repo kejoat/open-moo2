@@ -104,8 +104,9 @@ TEST_CASE("undo: every order is sorted in, those that tell or answer something e
     CHECK(end_of(sim::ReadReport{}) == UndoEnd::report);
     CHECK(end_of(sim::AnswerLeaderOffer{}) == UndoEnd::choice);
     CHECK(end_of(sim::ChoosePicksAgain{}) == UndoEnd::choice);
+    CHECK(end_of(sim::OpenBuildScreen{}) == UndoEnd::choice);
     CHECK(app::undo_end_of({.player = 0, .order = sim::SetTaxRate{}, .consent = true}) == UndoEnd::answered);
-    static_assert(std::variant_size_v<decltype(sim::Command::order)> == 37, "add the new order above");
+    static_assert(std::variant_size_v<decltype(sim::Command::order)> == 38, "add the new order above");
 }
 
 TEST_CASE("undo: a step puts back the save, the journal, what waits and the last destination", "[app][undo]") {

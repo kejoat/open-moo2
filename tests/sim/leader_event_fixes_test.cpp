@@ -17,6 +17,7 @@
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/colony_attack.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/events.hpp"
@@ -724,6 +725,63 @@ TEST_CASE("computer player fixes: every race pick counts for the characters (#82
         INFO("pick " << p.pick << " = " << p.value);
         CHECK((changed(*classic, p.pick, p.value) > 0) == p.counted);
         CHECK(changed(fixed, p.pick, p.value) > 0);
+    }
+}
+
+TEST_CASE("build screen: with simple battles the design of the largest class is made afresh (#1031)", "[commands]") {
+    constexpr int kSlot = 0x515, kTechs = 0x117, kHull = 0x10, kSupportKind = 0x11;
+    const auto off = with({});
+    const auto on = with({"fix.design.largest_class_simple"});
+    const auto game = [](int tactical_off) {
+        auto s = std::make_unique<TurnState>();
+        s->num_players = 1;
+        s->options.tactical_combat_off = tactical_off;
+        s->hull_names = {"Qa0", "Qb1", "Qc2", "Qd3", "Qe4", "Qf5"};
+        s->rng.set_seed(0x2468ACE1U);
+        s->players.w8(0, dip::kCtl, 100);
+        for (int k = 1; k < 204; ++k) {
+            s->players.w8(0, kTechs + k, 3);
+        }
+        s->players.w8(0, kSlot + kSupportKind, 1);  // an order for a colony ship left its design there
+        return s;
+    };
+    const Command opens{.player = 0, .order = OpenBuildScreen{}};
+    CHECK(to_text(opens) == "build-screen 0");
+    const auto back = parse_command("build-screen 0");
+    REQUIRE(back);
+    CHECK(*back == opens);
+    CHECK_FALSE(parse_command("build-screen 0 1"));
+    auto s = game(1);
+    REQUIRE(apply_command(*s, *off, opens).ok());
+    CHECK(s->players.u8(0, kSlot) == 'Q');
+    CHECK(s->players.u8(0, kSlot + 1) == 'f');
+    CHECK(s->players.u8(0, kSlot + kHull) == 5);
+    CHECK(s->players.u8(0, kSlot + kSupportKind) == 0);
+    CHECK(s->rng.seed() != game(1)->rng.seed());  // it draws, as the original does
+    // The same as the planner's design of the computer players (0x56460), from the same numbers.
+    auto e = std::make_unique<EconomyState>();
+    e->num_players = 1;
+    e->players = game(1)->players;
+    e->rng.set_seed(0x2468ACE1U);
+    Ai ai(*e, off->economy, off->ai);
+    AiDesignEnv tables;
+    tables.design = &off->design;
+    tables.crew = &off->crew;
+    tables.hull_names = s->hull_names;
+    tables.no_design_global = s->no_design_global;
+    tables.current_player = s->current_player;
+    tables.stardate = static_cast<int>(s->stardate);
+    ai.set_design_env(&tables);
+    ai.store_top_class_design(0);
+    CHECK(e->players.bytes() == s->players.bytes());
+    CHECK(e->rng.seed() == s->rng.seed());
+    // With tactical battles, or with the repair, nothing is made and nothing is drawn.
+    for (const auto& [rules, tactical_off] : {std::pair{off.get(), 0}, std::pair{on.get(), 1}}) {
+        auto t = game(tactical_off);
+        const auto before = t->players.bytes();
+        CHECK(apply_command(*t, *rules, opens).refusal == CommandRefusal::unsupported);
+        CHECK(t->players.bytes() == before);
+        CHECK(t->rng.seed() == game(tactical_off)->rng.seed());
     }
 }
 

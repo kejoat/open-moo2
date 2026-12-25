@@ -70,7 +70,8 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
     } else if constexpr (std::is_same_v<T, sim::ReadReport>) {
         return ends(UndoEnd::report);
     } else {
-        static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain>, "an order without an undo rule");
+        static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain, sim::OpenBuildScreen>,
+                      "an order without an undo rule");
         return ends(UndoEnd::choice);
     }
 };

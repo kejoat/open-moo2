@@ -291,6 +291,33 @@ void officer_to_pool(EconomyState& st, int leader) {
     st.leaders.w16(leader, kLeaderTarget, 0xFFFF);
 }
 
+// The design of the largest class as the build screen of the original makes it, into slot 5 (OpenBuildScreen).
+CommandResult open_build_screen_order(TurnState& ts, const TurnRules& rules, PlayerId player) {
+    if (ts.options.tactical_combat_off == 0 || rules.design.fix_largest_class_simple) {
+        return refuse(
+            CommandRefusal::unsupported,
+            std::format("the build screen of empire {} makes no design: tactical battles {}, simple design of "
+                        "the largest class {}",
+                        player, ts.options.tactical_combat_off == 0 ? "on" : "off",
+                        rules.design.fix_largest_class_simple ? "on" : "off"));
+    }
+    Ai ai(ts.economy_shell, rules.economy, rules.ai);
+    AiDesignEnv texts;
+    texts.design = &rules.design;
+    texts.crew = &rules.crew;
+    texts.hull_names = ts.hull_names;
+    texts.ship_names = &ts.ship_names;
+    texts.tactical_off = ts.options.tactical_combat_off;
+    texts.no_design_global = ts.no_design_global;
+    texts.current_player = ts.current_player;
+    texts.stardate = static_cast<int>(ts.stardate);
+    ai.set_design_env(&texts);
+    ai.store_top_class_design(player);
+    ai.set_design_env(nullptr);
+    return {.refusal = CommandRefusal::none,
+            .message = std::format("empire {}: the design of the largest class is made afresh", player)};
+}
+
 CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId player, const SetBuildQueue& order) {
     EconomyState& st = ts.economy_shell;
     const int c = order.colony;
@@ -947,6 +974,8 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
                 return set_build_queue(state, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, BuyProduction>) {
                 return buy_production(st, rules, command.player, order);
+            } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
+                return open_build_screen_order(state, rules, command.player);
             } else if constexpr (std::is_same_v<T, MoveColonists>) {
                 return move_colonists(st, rules, command.player, order);
             } else if constexpr (std::is_same_v<T, SellBuilding>) {
@@ -1145,6 +1174,8 @@ std::string to_text(const Command& command) {
                 return std::format("leader-offer {} {}", command.player, order.accept ? 1 : 0);
             } else if constexpr (std::is_same_v<T, ExchangeTech>) {
                 return std::format("exchange {} {} {} {}", command.player, order.other, order.give, order.take);
+            } else if constexpr (std::is_same_v<T, OpenBuildScreen>) {
+                return std::format("build-screen {}", command.player);
             } else if constexpr (std::is_same_v<T, TalkScene>) {
                 return std::format("talk {} {} {}", command.player, order.other, order.opens ? 1 : 0);
             } else if constexpr (std::is_same_v<T, MoveShips>) {
@@ -1274,6 +1305,10 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     } else if (kind == "break" || kind == "war" || kind == "spy-mode" || kind == "talk") {
         if (words.size() != 4) {
             return bad_count(3);
+        }
+    } else if (kind == "build-screen") {
+        if (words.size() != 2) {
+            return bad_count(1);
         }
     } else if (kind == "surrender" || kind == "ignore" || kind == "tax" || kind == "scrap-freighters") {
         if (words.size() != 3) {
@@ -1440,6 +1475,11 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         out.player = static_cast<PlayerId>(*player);
         out.order = StoreDesign{
             .slot = static_cast<std::uint8_t>(*slot), .design = std::move(*design), .filled = kind == "design-fill"};
+        return out;
+    }
+    if (kind == "build-screen") {
+        out.player = static_cast<PlayerId>(*player);
+        out.order = OpenBuildScreen{};
         return out;
     }
     if (kind == "talk") {
