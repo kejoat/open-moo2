@@ -7,8 +7,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "fake_campaign.hpp"
@@ -322,6 +324,69 @@ TEST_CASE("script host: going back to a state from before a stop brings the even
     ScriptHost none;
     none.restore(before);  // no script, no events
     CHECK_FALSE(none.wants(Event::turn_end));
+}
+
+// A copy made while an order is carried out would be busy for ever, and a host put in the place of another one would go
+// around the check of start().
+static_assert(!std::is_copy_constructible_v<ScriptHost> && !std::is_copy_assignable_v<ScriptHost>);
+static_assert(!std::is_move_constructible_v<ScriptHost> && !std::is_move_assignable_v<ScriptHost>);
+
+TEST_CASE("script host: a host that goes away takes its orders with it", "[scripting]") {
+    // A campaign that makes everything anew for the next map while an order is still carried out.
+    struct TurnLeft {};
+    enum class Way : std::uint8_t { goes_on, fails, leaves };
+    class NextMap final : public CampaignAccess {
+    public:
+        std::optional<ScriptHost> host;
+        ScriptEngine* engine = nullptr;
+        Way way = Way::goes_on;
+        int applied = 0;
+        std::string answer = "not started";
+        Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            return Value{std::int64_t{0}};
+        }
+        std::string refusal(const Command&) const override { return {}; }
+        std::string apply(const Command&) override {
+            if (++applied > 1) {
+                return {};
+            }
+            host.emplace();
+            answer = host->start(GameMode::remake, "next", *engine);
+            if (way == Way::fails) {
+                throw std::runtime_error("the game failed");
+            }
+            if (way == Way::leaves) {
+                throw TurnLeft{};
+            }
+            return {};
+        }
+    };
+    FakeEngine engine;
+    engine.work = [](ApiSession& session, const Limits&) {
+        count_one(session);
+        count_one(session);
+        count_one(session);
+        return EngineResult{.instructions = 1000};
+    };
+    for (const Way way : {Way::goes_on, Way::fails, Way::leaves}) {
+        NextMap campaign;
+        campaign.engine = &engine;
+        campaign.way = way;
+        campaign.host.emplace();
+        REQUIRE(campaign.host->start(GameMode::remake, "x", engine).empty());
+        if (way == Way::leaves) {
+            CHECK_THROWS_AS(campaign.host->notify(kTurnEnd, campaign), TurnLeft);
+        } else {
+            campaign.host->notify(kTurnEnd, campaign);
+        }
+        CHECK(campaign.applied == 1);
+        // The next script has nothing of the last one and is free.
+        CHECK(campaign.answer.empty());
+        CHECK(campaign.host->state() == ScriptState{});
+        campaign.host->notify(kTurnEnd, campaign);
+        CHECK(campaign.applied == 4);
+        CHECK(campaign.host->start(GameMode::remake, "x", engine).empty());
+    }
 }
 
 TEST_CASE("script host: what is not a text of a script is refused before anything runs", "[scripting][security]") {

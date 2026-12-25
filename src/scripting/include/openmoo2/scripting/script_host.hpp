@@ -97,6 +97,13 @@ struct ScriptState {
 
 class ScriptHost {
 public:
+    ScriptHost() = default;
+    // Neither copied nor moved, because notify() may be running in it. What a game keeps, copies and saves is state().
+    ScriptHost(const ScriptHost&) = delete;
+    ScriptHost& operator=(const ScriptHost&) = delete;
+    // May go away while notify() runs, when an order leads to the next map: the orders behind that one are dropped.
+    ~ScriptHost();
+
     // Loads the script. Returns "" when it runs, else a sentence why not, in fixed words; then there is no script.
     // `engine` must live as long as the host. In Classic nothing is looked at, the engine is never called. Refused
     // while notify() runs: a campaign that changes the map because of a command starts the next script after notify().
@@ -127,7 +134,7 @@ private:
 
     std::uint32_t events_ = 0;      // one bit per event the script listens to; 0 = no script, or stopped
     std::uint32_t own_events_ = 0;  // the same, also while the script is stopped
-    bool running_ = false;
+    bool* gone_ = nullptr;          // set while notify() runs, which reads there whether this host still exists
     ScriptEngine* engine_ = nullptr;
     std::string text_;
     Limits limits_;

@@ -160,12 +160,25 @@ std::string describe(const ScriptStop& stop) {
     return std::format("script stopped in turn {} at {}: {}", stop.turn, to_string(stop.event), to_string(stop.fault));
 }
 
+ScriptHost::~ScriptHost() {
+    if (gone_ != nullptr) {
+        *gone_ = true;
+    }
+}
+
 std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits) {
-    if (running_) {
+    if (gone_ != nullptr) {
         OPENMOO2_LOG_ERROR("scripting", "script not started: the last one is still busy; start it after notify()");
         return "another script is still busy";
     }
-    *this = ScriptHost{};
+    events_ = 0;
+    own_events_ = 0;
+    engine_ = nullptr;
+    text_.clear();
+    limits_ = {};
+    state_ = {};
+    detail_.clear();
+    printed_ = 0;
     if (mode == GameMode::classic) {
         return "Classic runs no scripts";
     }
@@ -196,7 +209,7 @@ std::string ScriptHost::start(GameMode mode, std::string text, ScriptEngine& eng
 }
 
 void ScriptHost::restore(ScriptState state) {
-    if (running_) {
+    if (gone_ != nullptr) {
         OPENMOO2_LOG_ERROR("scripting",
                            "state of a script not taken over: the script is busy; restore it after notify()");
         return;
@@ -217,7 +230,7 @@ void ScriptHost::restore(ScriptState state) {
 }
 
 void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
-    if (running_) {
+    if (gone_ != nullptr) {
         // A command of the script caused this moment. Answering it here could go round in circles for ever.
         OPENMOO2_LOG_WARN("scripting", "event {} in turn {} dropped: the script is still busy", to_string(event.event),
                           event.turn);
@@ -238,17 +251,24 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     }
 
     // Busy until this function is left, on every way out: a turn that the player drops while an order is carried out
-    // leaves by an exception of the program's own, which is no std::exception and goes on from here.
+    // leaves by an exception of the program's own, which is no std::exception and goes on from here. When the host
+    // itself went away in the meantime (`gone`), nothing of it may be touched: another one may stand in its place.
     struct Busy {
-        explicit Busy(bool& flag) : flag_(flag) { flag_ = true; }
+        Busy(bool*& place, bool& gone) : place_(place), gone_(gone) { place_ = &gone_; }
         Busy(const Busy&) = delete;
         Busy& operator=(const Busy&) = delete;
-        ~Busy() { flag_ = false; }
+        ~Busy() {
+            if (!gone_) {
+                place_ = nullptr;
+            }
+        }
 
     private:
-        bool& flag_;
+        bool*& place_;
+        bool& gone_;
     };
-    const Busy busy(running_);
+    bool gone = false;
+    const Busy busy(gone_, gone);
     ApiSession session(campaign, limits_.messages_per_turn - state_.messages,
                        limits_.commands_per_turn - state_.commands);
     EngineResult result;
@@ -256,6 +276,9 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
         result = engine_->run(text_, event, session, limits);
     } catch (const std::exception& error) {
         result = {.fault = Fault::error, .message = std::format("the script cannot be run: {}", error.what())};
+    }
+    if (gone) {
+        return;
     }
     // At most the limit, although the last look at the count comes a little late: restore() must change nothing.
     state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn - used);
@@ -273,12 +296,23 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     try {
         for (const Command& command : session.commands()) {
             const std::string why = campaign.apply(command);
+            if (gone) {
+                OPENMOO2_LOG_INFO("scripting",
+                                  "the script went away with its order {}; what it ordered after it is dropped",
+                                  info(command.function).name);
+                return;
+            }
             if (!why.empty()) {
                 OPENMOO2_LOG_WARN("scripting", "command {} in turn {} refused: {}", info(command.function).name,
                                   event.turn, clean_text(why, kMaxDetailBytes));
             }
         }
     } catch (const std::exception& error) {
+        if (gone) {
+            OPENMOO2_LOG_ERROR("scripting", "a command of a script that went away with it could not be carried out: {}",
+                               log::untrusted(error.what(), kMaxDetailBytes));
+            return;
+        }
         stop(Fault::error, event, std::format("a command could not be carried out: {}", error.what()), "");
         return;
     }
