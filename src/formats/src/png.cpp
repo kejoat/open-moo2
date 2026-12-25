@@ -150,9 +150,40 @@ std::string codes(BitReader& in, Bytes& out, std::size_t max_size, const Huffman
     }
 }
 
+// The two codes of a block.
+struct BlockCodes {
+    Huffman lit;
+    Huffman dist;
+};
+// The fixed ones, always the same, so they are built once.
+const BlockCodes& fixed_codes() {
+    static const BlockCodes fixed = [] {
+        BlockCodes c;
+        std::array<std::uint8_t, 288> l{};
+        std::fill(l.begin(), l.begin() + 144, std::uint8_t{8});
+        std::fill(l.begin() + 144, l.begin() + 256, std::uint8_t{9});
+        std::fill(l.begin() + 256, l.begin() + 280, std::uint8_t{7});
+        std::fill(l.begin() + 280, l.end(), std::uint8_t{8});
+        build(c.lit, l);
+        std::array<std::uint8_t, 30> d{};
+        d.fill(5);
+        build(c.dist, d);
+        return c;
+    }();
+    return fixed;
+}
+
+// Every block costs time, also one that holds nothing. No encoder makes blocks of less than about 127 bytes on average,
+// but some end a row with an empty one: so many blocks are free, then each needs so many bytes of output.
+constexpr std::size_t kFreeBlocks = 1024;
+constexpr std::size_t kLeastBlockBytes = 100;
+
 std::string inflate_raw(BitReader& in, Bytes& out, std::size_t max_size) {
     bool last = false;
-    while (!last) {
+    for (std::size_t blocks = 0; !last; ++blocks) {
+        if (blocks > kFreeBlocks + (out.size() / kLeastBlockBytes)) {
+            return std::format("{} blocks for {} bytes, no encoder writes that", blocks, out.size());
+        }
         last = in.get(1) != 0;
         const std::uint32_t type = in.get(2);
         if (in.overrun) {
@@ -180,19 +211,10 @@ std::string inflate_raw(BitReader& in, Bytes& out, std::size_t max_size) {
                        in.data.begin() + static_cast<std::ptrdiff_t>(in.pos + len));
             in.pos += len;
         } else if (type == 1 || type == 2) {
-            Huffman lit;
-            Huffman dist;
-            if (type == 1) {
-                std::array<std::uint8_t, 288> l{};
-                std::fill(l.begin(), l.begin() + 144, std::uint8_t{8});
-                std::fill(l.begin() + 144, l.begin() + 256, std::uint8_t{9});
-                std::fill(l.begin() + 256, l.begin() + 280, std::uint8_t{7});
-                std::fill(l.begin() + 280, l.end(), std::uint8_t{8});
-                build(lit, l);
-                std::array<std::uint8_t, 30> d{};
-                d.fill(5);
-                build(dist, d);
-            } else {
+            BlockCodes own;
+            if (type == 2) {
+                Huffman& lit = own.lit;
+                Huffman& dist = own.dist;
                 const std::size_t nlen = in.get(5) + 257;
                 const std::size_t ndist = in.get(5) + 1;
                 const std::size_t ncode = in.get(4) + 4;
@@ -248,7 +270,8 @@ std::string inflate_raw(BitReader& in, Bytes& out, std::size_t max_size) {
                     return "over-subscribed literal or distance code";
                 }
             }
-            if (const std::string e = codes(in, out, max_size, lit, dist); !e.empty()) {
+            const BlockCodes& used = type == 1 ? fixed_codes() : own;
+            if (const std::string e = codes(in, out, max_size, used.lit, used.dist); !e.empty()) {
                 return e;
             }
         } else {
