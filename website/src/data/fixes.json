@@ -1962,8 +1962,8 @@
 			"state": "switch",
 			"group": "research",
 			"title": {
-				"en": "Research chain self loop",
-				"de": "Selbstschleife der Forschungskette"
+				"en": "No hang after a lucky research event",
+				"de": "Kein Hängen nach einem Glücksfall der Forschung"
 			},
 			"sees": {
 				"en": "The game hangs at the end of a turn after a lucky research event.",
