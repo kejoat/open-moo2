@@ -65,6 +65,10 @@ public:
     // Nothing moves any more: the ship whose turn it is must be seen when it is another one, or at another place.
     void settle(const sim::TacticalState& state);
 
+    // Whether the ship whose turn it is stands clearly in the picture: all of it above the panel and not in the cells
+    // at the very edge. Where the field ends there, the edge is as good as it gets.
+    [[nodiscard]] bool clearly_shows_current(const sim::TacticalState& state) const;
+
     // The player scrolls by `by` cells. Returns how far the battle's own view has to go along to stay inside.
     render::Point scroll(render::Point by, const sim::TacticalState& state);
     // The battle has moved its view for the player: do not take that for a jump.
