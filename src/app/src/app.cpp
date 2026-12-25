@@ -3427,12 +3427,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
     }
     const auto& rules = *session.rules;
-    auto view = save::to_audience_view(*session.save, session.viewer, empire, rules.diplomacy, rules.research);
+    auto view =
+        save::to_audience_view(*session.save, session.viewer, empire, diplomacy_rules_of(session), rules.research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name,
-                                                   session_view_options(session))) {
+    if (const auto error = save::add_system_offers(*view, *session.save, *session_turn_rules(session),
+                                                   session.save_name, session_view_options(session))) {
         return Unexpected<std::string>{error->message};
     }
     limit_talk(session, empire, *view);
@@ -3460,18 +3461,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         if (!preview) {
             return issue_command(session, command);
         }
-        auto result =
-            save::preview_command(*session.save, *make_turn_rules(*session.rules), command, session.save_name);
+        auto result = save::preview_command(*session.save, *session_turn_rules(session), command, session.save_name);
         if (!result) {
             return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = result.error().message};
         }
         return *result;
     };
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
-        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
+        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, diplomacy_rules_of(session),
                                             session.rules->research);
-        if (!fresh || save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules),
-                                              session.save_name, session_view_options(session))) {
+        if (!fresh || save::add_system_offers(*fresh, *session.save, *session_turn_rules(session), session.save_name,
+                                              session_view_options(session))) {
             return std::nullopt;
         }
         limit_talk(session, empire, *fresh);
@@ -4047,6 +4047,12 @@ bool rule_option_on(const Session& session, std::string_view id) {
 
 sim::LeaderRules leader_rules_of(const Session& session) {
     sim::LeaderRules rules = session.rules->leaders;
+    sim::apply_rule_fixes(rules, active_rule_options(session));
+    return rules;
+}
+
+sim::DiplomacyRules diplomacy_rules_of(const Session& session) {
+    sim::DiplomacyRules rules = session.rules->diplomacy;
     sim::apply_rule_fixes(rules, active_rule_options(session));
     return rules;
 }

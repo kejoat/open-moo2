@@ -28,6 +28,8 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
 // one).
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept;
 void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) noexcept;
+// Those of diplomacy, for the lists of an audience.
+void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept;
 // The rules of a new game.
 void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled) noexcept;
 // The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with

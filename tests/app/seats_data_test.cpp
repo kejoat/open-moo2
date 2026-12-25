@@ -21,6 +21,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "seat_table.hpp"
@@ -313,4 +314,37 @@ TEST_CASE("hotseat: who answers in a talk sits at the computer until the talk go
         t->stack.reset(nullptr);  // broken off: every screen closes
         CHECK(t->here() == asker);
     }
+}
+
+// The lists come from the screen the player sees, not from the routine alone: once they were made without the switches
+// of the game.
+TEST_CASE("hotseat: the lists of a talk hold what a computer player has no use for, with the bug fix (#869)",
+          "[app][hotseat][data]") {
+    constexpr std::size_t kTechs = 0x117, kTechCount = 204;
+    constexpr std::uint8_t kKnown = 3, kCanLearn = 1;
+    const Given given;
+    const auto listed = [&given](const std::vector<std::string>& options) {
+        const auto t = given.open(given.made([](save::SaveFile& game) {
+            for (std::size_t k = 1; k < kTechCount; ++k) {  // the other human knows every second technology
+                game.players[0].raw[kTechs + k] = kKnown;
+                game.players[1].raw[kTechs + k] = k % 2 == 0 ? kKnown : kCanLearn;
+            }
+        }));
+        if (!t->session.sidecar) {
+            t->session.sidecar.emplace();
+        }
+        t->session.sidecar->options = options;
+        t->sit(0);
+        auto scene = app::open_audience_screen(t->session, 1);
+        INFO((scene ? std::string{} : scene.error()));
+        REQUIRE(scene);
+        const auto* audience = dynamic_cast<const ui::AudienceScreen*>(scene->get());
+        REQUIRE(audience != nullptr);
+        return audience->view().offers.gift_techs;
+    };
+    const auto before = listed({});
+    const auto now = listed({"fix.diplomacy.human_exchange_list"});
+    REQUIRE_FALSE(before.empty());
+    REQUIRE(now.size() > before.size());
+    CHECK(std::equal(before.begin(), before.end(), now.begin()));
 }
