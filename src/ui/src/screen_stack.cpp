@@ -148,6 +148,9 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
         return;
     }
     OPENMOO2_LOG_INFO("ui", "screen '{}' opened ({} open)", screen->name(), screens_.size() + 1);
+    for (const auto& below : screens_) {
+        below->other_opens();
+    }
     screens_.push_back(std::move(screen));
     holding_ = false;
     kept_.reset();
