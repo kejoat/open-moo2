@@ -898,8 +898,8 @@ TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#10
         {826, 460, k16, k16, k16},                      // 1920x1080
         {826, 520, k16, k16, k16},                      // 1920x1200
         {1014, 400, k21, k21, k16},                     // 3440x1440
-        {1572, 400, GalaxyShape::wide_32_9, k21, k16},  // a map over the whole width of 5120x1440 (#454)
-        {1142, 400, k21, k21, k16},                     // 5120x1440 today: the canvas ends at 1280 columns
+        {2426, 640, GalaxyShape::wide_32_9, k21, k16},  // 5120x1440 at picture size 2
+        {1142, 400, k21, k21, k16},                     // 5120x1440 at the automatic size
     };
     for (const Window& w : windows) {
         for (std::uint8_t size = 0; size < 4; ++size) {

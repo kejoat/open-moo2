@@ -45,6 +45,11 @@ using ShowsMore = std::function<bool(render::Size canvas, render::Size than, boo
 [[nodiscard]] render::Size wide_canvas(const Options& options, Widescreen setting,
                                        const render::Presentation& presentation) noexcept;
 
+// The canvas the map gets with the size the player has chosen, whatever screen is open now: it shows more by every step
+// (ui::GalaxyMapScreen::shows_more). A menu may stand at another scale, so its canvas says nothing about the map
+// (#1083: the galaxy that fits the window).
+[[nodiscard]] render::Size map_canvas(render::Size area, const Options& options, Widescreen setting, int picture_size);
+
 // How many dots of the picture a dot of a box over it takes (ui::BoxScale): boxes keep the automatic size, as far as
 // that is a whole multiple of the size the player has chosen, and are never larger. `area`: what the picture is laid
 // out for.

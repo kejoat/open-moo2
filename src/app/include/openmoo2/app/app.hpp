@@ -177,9 +177,10 @@ struct Session {
     // settings file (unset in tests).
     GameOptions options{};
     std::function<void(const GameOptions&)> remember_options{};
-    // The canvas a wide screen has in the window as it is now (set by run()); unset = the original's 640x480. A new
-    // game asks once, for the galaxy that fits the window (#1083).
-    std::function<render::Size()> canvas{};
+    // The canvas the galaxy map has in the window as it is now and at the size the player has chosen (set by run(),
+    // wide_stage.hpp); unset = the original's 640x480. A new game asks once, for the galaxy that fits the window
+    // (#1083).
+    std::function<render::Size()> map_canvas{};
     // A game is open: loaded or started, and not left for the main menu.
     bool in_game = false;
     // What the GAME button of the map opens (set by run(), game_menu.hpp); unset = nothing.
