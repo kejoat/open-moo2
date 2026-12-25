@@ -42,7 +42,7 @@
 				] }
 			],
 			"options": [
-				{ "key": "a", "name": "Boxes keep today's size", "means": "The map shows more, and you read the boxes as before. On some screens an exact fit is not possible; at 3840x2160 with the middle size the boxes are a quarter smaller than today, still easy to read." },
+				{ "key": "a", "name": "Boxes stay as large as possible", "means": "The map shows more, and you read the boxes as before. Exactly the same size is only possible on some screens. In windows with 1440 lines (2560x1440, 3440x1440, 5120x1440) the boxes get a third smaller together with the map, at 3840x2160 with the middle size a quarter; both are still easy to read. Keeping them larger there too would be a task of its own." },
 				{ "key": "b", "name": "Boxes follow the map", "means": "Everything has the same size. A box covers less of the map, but its letters are half as large on a 1920x1080 screen." }
 			],
 			"recommend": "a",
