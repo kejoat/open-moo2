@@ -44,12 +44,14 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_spy_hunter = on("fix.leaders.spy_hunter");
+    rules.fix_mind_reader_level = on("fix.leaders.mind_reader_level");
 }
 
 void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_mind_reader_guard = on("fix.leaders.mind_reader_guard");
     rules.words_spy_hunter = on("fix.leaders.spy_hunter");
+    rules.words_mind_reader_level = on("fix.leaders.mind_reader_level");
 }
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
