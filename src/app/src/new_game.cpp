@@ -249,12 +249,6 @@ std::string stored_race(Session& session, const std::string& name, std::uint8_t 
     return natural_names(session) && own && natural_name(*own, picture) == name ? std::string{*own} : name;
 }
 
-// From the race selection of a game for one Escape leads to the options in Classic (0x5C510); the Remake never had
-// that. From the sheet and from the choice of a picture it leads to the race selection in both.
-bool races_lead_to_options(const Session& session) {
-    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
-}
-
 // How the race selection is reached: from the options, or back with Escape. `sheet`: from a race sheet that was opened
 // with one of the pictures.
 enum class RaceWay : std::uint8_t { forward, back, sheet };
@@ -435,8 +429,8 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
         });
     if (humans) {
         race_screen->set_seat(races_taken(humans), back_to_humans(options, session, humans));
-    } else if (races_lead_to_options(session)) {
-        race_screen->set_seat({}, [] { return ui::Transition::pop().fading(true, true); });  // the options are below
+    } else {  // a game for one: the options are below (0x5C510)
+        race_screen->set_seat({}, [] { return ui::Transition::pop().fading(true, true); });
     }
     if (way != RaceWay::forward) {
         return ui::Transition::replace(std::move(race_screen));  // the same screen in the original: no fade
@@ -510,12 +504,13 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     const sim::RuleMode mode =
         session.game_mode == save::SidecarMode::classic ? sim::RuleMode::classic : sim::RuleMode::remake;
     const auto registry = sim::rule_option_registry();
-    // A copy: BACK returns to the options screen with the number chosen there.
+    // A copy: BACK returns to the options screen with the number chosen there; ACCEPT takes the one of this window
+    // along, for whoever comes back to that page with Escape.
     const auto empires = room ? std::make_shared<sim::EmpireRoom>(*room) : nullptr;
     sim::RememberedRules remembered = remembered_choice(session, mode);
     auto window = std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, mode, std::move(remembered.enabled),
-        [&options, &session, accepted, humans, mode, registry,
+        [&options, &session, accepted, humans, mode, registry, room,
          empires](const std::vector<std::string>& chosen) -> ui::Transition {
             auto valid = sim::validate_rule_options(registry, mode, chosen);
             if (!valid) {
@@ -538,6 +533,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
             if (empires) {
                 settings.players = empires->players();
                 settings.random_players = empires->random;
+                *room = *empires;
                 remember_new_game(session, settings, empires->wanted);  // the window can change the number
                 OPENMOO2_LOG_INFO("app", "new game: {} empires, {} wanted, random {}, the galaxy has room for {}",
                                   settings.players, empires->wanted, empires->random, empires->most);

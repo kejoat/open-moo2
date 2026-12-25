@@ -19,6 +19,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/last_race.hpp"
+#include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/ship_window.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -139,8 +140,7 @@ TEST_CASE("ship window of the map: only the original keeps the word captured aft
     CHECK(window_pixels(session) == plain);
 }
 
-TEST_CASE("race selection: Escape goes back a step, in the Remake up to the races (#900, needs MOO2_LBX_DIR)",
-          "[app][newgame][data]") {
+TEST_CASE("race selection: Escape goes back a step in both modes (#900, needs MOO2_LBX_DIR)", "[app][newgame][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
@@ -168,8 +168,53 @@ TEST_CASE("race selection: Escape goes back a step, in the Remake up to the race
         CHECK(game.stack.top()->name() == "race-select");
         CHECK_FALSE(choosing_picture(game));
         press(game.stack, ui::Key::escape);
-        CHECK(game.stack.top()->name() == (classic ? "new-game-options" : "race-select"));
+        CHECK(game.stack.top()->name() == "new-game-options");
+        // From there the way goes on as before.
+        click(game.stack, kAcceptOptions);
+        press(game.stack, ui::Key::enter);
+        CHECK(game.stack.top()->name() == "race-select");
     }
+}
+
+TEST_CASE("race selection: Escape shows the options with the number of empires chosen last (#1178, needs MOO2_LBX_DIR)",
+          "[app][newgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto options_of = [](Menu& game) {
+        INFO("screen " << game.stack.top()->name());
+        REQUIRE(game.stack.top()->name() == "new-game-options");
+        return dynamic_cast<const ui::NewGameOptionsScreen&>(*game.stack.top()).state().settings;
+    };
+    // One empire fewer in the Galaxy window over the Rules window, taken there.
+    const auto one_fewer = [](Menu& game) {
+        click(game.stack, kAcceptOptions);
+        press(game.stack, ui::Key::character, 'g');
+        REQUIRE(dynamic_cast<const ui::GalaxySettingsScreen*>(game.stack.top()) != nullptr);
+        const render::Rect fewer = ui::galaxy_arrow_rect(0);
+        click(game.stack, {fewer.x + fewer.w / 2, fewer.y + fewer.h / 2});
+        press(game.stack, ui::Key::enter);
+    };
+    Menu game(dir, save::SidecarMode::modern);
+    press(game.stack, ui::Key::character, 'n');
+    const auto first = options_of(game);
+    one_fewer(game);
+    press(game.stack, ui::Key::escape);  // BACK: nothing of the window counts
+    CHECK(options_of(game).players == first.players);
+    one_fewer(game);
+    press(game.stack, ui::Key::enter);
+    REQUIRE(game.stack.top()->name() == "race-select");
+    press(game.stack, ui::Key::escape);
+    const auto back = options_of(game);
+    CHECK(back.players == first.players - 1);
+    CHECK(back.difficulty == first.difficulty);
+    CHECK(back.galaxy_size == first.galaxy_size);
+    // Accepted again as it stands: the number is still the new one.
+    click(game.stack, kAcceptOptions);
+    press(game.stack, ui::Key::enter);
+    REQUIRE(game.stack.top()->name() == "race-select");
+    CHECK(game.session.options.new_game.players == first.players - 1);
 }
 
 TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#1109, needs MOO2_LBX_DIR)",
