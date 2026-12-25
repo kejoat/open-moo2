@@ -57,6 +57,8 @@ public:
     void tick();
     // Cursor number the top screen wants at `at` (kPointerNone with no screen).
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
+    // Which pointer the player sees: the system's (true) or the original's pictures. May change at any time.
+    void set_system_pointer(bool on);
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).
@@ -151,6 +153,7 @@ private:
     std::size_t hidden_ = 0;  // number + 1 of a box that is not drawn while something is open over it; 0 = none
     HelpOpener help_{};
     render::Size canvas_ = kScreenSize;
+    bool system_pointer_ = false;
     Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;
     Phase phase_ = Phase::none;

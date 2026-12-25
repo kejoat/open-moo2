@@ -5204,6 +5204,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
     std::optional<render::Point> mouse_in_window;  // the same in window pixels; none = it came from a script
     const auto wide_run = [&]() { return uses_wide_stage(options, comfort.widescreen); };
+    // The game draws one of the original's pointers itself; else the player sees the system's.
+    const auto own_pointer = [&] {
+        return pointer_style(options) == PointerStyle::original && surface.pointer_images() != nullptr;
+    };
     const auto compose = [&](bool with_pointer) -> const render::Rgba32Image& {
         std::optional<WideStage::Pointer> pointer;
         if (with_pointer && mouse && surface.pointer_images() != nullptr) {
@@ -5277,7 +5281,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
             std::terminate();
         }
-        // Platform events become screen events.
+        // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
+        stack.set_system_pointer(!own_pointer());
         window.take_text(!stack.empty() && stack.top()->takes_text());
         for (const platform::Event& e : window.poll_events()) {
             switch (e.type) {
@@ -5467,9 +5472,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         draw_screens();
         // The original's pointer is an overlay of the displayed frame: not part of the screen picture (--snap) and
         // drawn only once the mouse was seen. The system pointer is hidden while the game has its own pictures.
-        const bool own_pointer =
-            pointer_style(options) == PointerStyle::original && surface.pointer_images() != nullptr;
-        window.set_system_pointer_visible(!own_pointer);
+        const bool original_pointer = own_pointer();
+        window.set_system_pointer_visible(!original_pointer);
         for (const auto& [tick, path] : options.window_shot) {
             if (tick == frame) {
                 window.grab_next_frame([&path](const render::Rgba32Image& shown) {
@@ -5485,20 +5489,20 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             scene_stage.forget();
         } else if (scene.picture != nullptr) {
             film_stage.forget();
-            const SceneStage::Shown shown = compose_scene(own_pointer);
+            const SceneStage::Shown shown = compose_scene(original_pointer);
             window.present_film(shown.picture, scene_place.place, shown.fresh);
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {
                 backdrop_assets = session.assets.get();
                 backdrop.load(*session.assets);
             }
-            window.present(compose(own_pointer), p);
+            window.present(compose(original_pointer), p);
         } else {
             if (canvas.size() != p.logical) {
                 canvas.resize(p.logical);
             }
             place_screen(surface.pixels(), canvas, bar_index);
-            if (own_pointer && mouse) {
+            if (original_pointer && mouse) {
                 ui::draw_pointer(canvas, *surface.pointer_images(), stack.pointer_cursor(on_picture(*mouse)),
                                  pointer_place(options, *mouse));
             }

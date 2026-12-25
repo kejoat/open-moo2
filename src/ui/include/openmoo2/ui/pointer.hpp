@@ -5,6 +5,7 @@
 // font archive (formats::PaletteEntry::cursors). A screen asks for a cursor *number* 1..20 (image number - 1, the
 // value the original keeps in its mouse-field tables), 0 = no pointer. The pointer is an overlay of the displayed
 // frame: top-left corner at the mouse position (no hot-spot offset), index 0 transparent, clipped at the edge.
+// The point that counts is that corner too, but in a battle, where it is the middle of the picture.
 #include <cstdint>
 
 #include "openmoo2/formats/palette_entry.hpp"
@@ -18,6 +19,10 @@ inline constexpr int kPointerNormal = 1;  // the default of every screen seen so
 inline constexpr int kPointerNo = 2;      // nothing to choose here
 inline constexpr int kPointerFrom = 17;   // a first star is to be clicked
 inline constexpr int kPointerTo = 18;     // a goal is to be clicked
+// From the mouse position to the point that counts, right and down: the battle's pictures, and the system's own
+// pointer, whose tip is the mouse position (#1091). In pixels of the picture, as every position a screen gets.
+inline constexpr std::int32_t kBattlePointerHot = 12;
+inline constexpr std::int32_t kSystemPointerHot = 0;
 inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
 
 // Where the original draws the picture at the pointer (Classic, #1018): it begins at an even column, so at an odd one
