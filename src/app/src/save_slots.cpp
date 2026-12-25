@@ -24,6 +24,7 @@
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -727,6 +728,18 @@ std::string save_to_slot(Session& session, int number, std::string_view name) {
     return err;
 }
 
+std::string original_save_text(const Session& session, const std::string& name) {
+    return session.language == Language::german
+               ? std::format(
+                     "{}: Das ist ein Spielstand des Originals. Er wird nicht überschrieben, denn das Original könnte "
+                     "ihn danach nicht mehr laden. Verschiebe die Datei oder speichere auf einem anderen Platz.",
+                     name)
+               : std::format(
+                     "{}: This is a save of the original game. It is not written over, because the original could not "
+                     "load it any more. Move the file elsewhere or save to another place.",
+                     name);
+}
+
 // The sentences for a game that did not get to the file `stem` of `dir` (#1084).
 static std::string not_saved_text(const Session& session, const fs::path& dir, std::string_view stem) {
     const bool de = session.language == Language::german;
@@ -742,7 +755,17 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
                            de ? "Der Ordner für Spielstände gehört zum Originalspiel, und dort schreibt OpenMOO2 nie."
                               : "the save folder belongs to the original game, and OpenMOO2 never writes there.");
     }
+    if (std::error_code ec; !fs::is_directory(dir, ec)) {  // a stick or a network drive that is gone
+        return std::format(
+            "{}: {}", what,
+            de ? std::format("Der Ordner für Spielstände ist nicht erreichbar ({}).", content::to_utf8(dir))
+               : std::format("the save folder cannot be reached ({}).", content::to_utf8(dir)));
+    }
     const std::string name = content::to_utf8(game_save_path(session, {}, stem));
+    if (session.game_mode != save::SidecarMode::classic &&
+        save::is_original_save(first_file_bytes(game_save_path(session, dir, stem), save::kOriginalHeadSize))) {
+        return std::format("{}. {}", what, original_save_text(session, name));
+    }
     return de ? std::format(
                     "{}. Vielleicht ist der Datenträger voll, oder {} ist schreibgeschützt oder in einem anderen "
                     "Programm geöffnet.",
