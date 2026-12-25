@@ -162,3 +162,30 @@ TEST_CASE("turn record: only a waiting turn of a Remake game with the switch on 
     s.comforts = ComfortFeatures::none();  // the program runs in Classic
     CHECK(app::turn_record_lines(s).empty());
 }
+
+TEST_CASE("turn record: one that was read and not played on yet is saved as it was read (#1182)",
+          "[app][battle-save]") {
+    const std::vector<std::string> lines = app::format_turn_record(sample());
+    app::Session s;
+    s.game_mode = save::SidecarMode::modern;
+    s.comforts = ComfortFeatures{};
+    auto read = app::parse_turn_record(lines);
+    REQUIRE(read.has_value());
+    s.turn = std::make_shared<app::TurnRecord>(std::move(*read));
+    s.turn->replaying = true;  // its turn has a worker, but has not started
+    s.turn->check = [] { return std::string{}; };
+    CHECK(app::turn_record_lines(s) == lines);
+    s.comforts = ComfortFeatures::none();
+    CHECK(app::turn_record_lines(s) == lines);
+    s.game_mode = save::SidecarMode::classic;
+    CHECK(app::turn_record_lines(s).empty());
+    s.game_mode = save::SidecarMode::modern;
+    s.turn->broken = true;  // nothing of it was read
+    CHECK(app::turn_record_lines(s).empty());
+    // At its place the turn's own checksum counts again.
+    s.turn->broken = s.turn->replaying = false;
+    s.turn->waits = true;
+    s.comforts = ComfortFeatures{};
+    s.turn->check = [] { return std::string(64, 'b'); };
+    CHECK(app::turn_record_lines(s).back() == "check " + std::string(64, 'b'));
+}
