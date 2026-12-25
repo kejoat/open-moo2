@@ -70,6 +70,9 @@ struct ForecastCache {
 
 // Draws the forecast under the "attack which target" dialog; empty when there is none.
 ui::TargetFooter forecast_footer(Session& session, ForecastWords words, render::Point origin) {
+    // More rows below the window would lie over its CLOSE.
+    constexpr std::size_t kRowsBelowWindow = 8;
+    words = fit_rows(session, std::move(words), kRowsBelowWindow);
     if (words.lines.empty() || !session.assets) {
         return {};
     }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -21,6 +22,7 @@
 #include "openmoo2/sim/battle_forecast.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "shown_names.hpp"
 
@@ -29,6 +31,7 @@ namespace {
 
 constexpr std::size_t kShipKindByte = 0x11;  // 0 = a warship
 constexpr std::uint8_t kFirstWarTreaty = 4;
+constexpr std::uint8_t kBlackHole = 6;      // star class: no planets, its window shows none
 constexpr std::uint8_t kLastShownMode = 2;  // ships on the map (orbit, in transit, ordered)
 
 // The viewer's sight of a star's fleets, with the ships as slots of the save.
@@ -150,7 +153,7 @@ std::string_view defence_word(std::uint8_t building, bool de) {
     }
 }
 
-// What was counted for one target: the ships seen, the defences seen, the mines.
+// What was counted for one target: the warships seen, the defences seen, the mines.
 std::string counted_words(std::size_t ships, const sim::SystemSlot* colony, bool mined, bool de) {
     std::string out = de ? std::format("{} Schiff{}", ships, ships == 1 ? "" : "e")
                          : std::format("{} ship{}", ships, ships == 1 ? "" : "s");
@@ -177,6 +180,9 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
     const bool de = session.language == Language::german;
     const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
     const bool defences_seen = sim::sees_buildings(seen.system);
+    // The battle rules with the switches of this game, as the turn fights with them.
+    const auto combat = std::make_unique<sim::CombatRules>(session.rules->combat);
+    sim::apply_rule_fixes(*combat, active_rule_options(session));
     ForecastWords out;
     std::vector<std::pair<std::string, std::string>> parts;  // target, what was counted
     bool shields = false;
@@ -208,14 +214,15 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
                                                  .defender = ships,
                                                  .colony = counted != nullptr ? static_cast<int>(counted->colony) : -1,
                                                  .minefield = seen.system.explored},
-                                                static_cast<int>(game.stars.size()), session.rules->combat,
-                                                session.rules->design, session.rules->economy);
+                                                static_cast<int>(game.stars.size()), *combat, session.rules->design,
+                                                session.rules->economy);
             }
             std::string words = chance_words(forecast, de);
             if (colony != nullptr && counted == nullptr) {
                 const std::string_view unknown = de ? "Abwehr unbekannt" : "defences unknown";
                 words = forecast ? std::format("{}, {}", words, unknown) : std::string{unknown};
-            } else if (forecast && !seen.system.explored && !layout.special(owner)) {
+            } else if (forecast && !seen.system.explored && seen.system.star_class != kBlackHole &&
+                       !layout.special(owner)) {
                 words += de ? ", System nicht erkundet" : ", system unexplored";
             }
             std::string target = side_name(session, game, owner);
@@ -224,7 +231,9 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
             }
             out.lines.push_back(target + ": " + render::utf8_to_font_text(words));
             if (forecast) {
-                parts.emplace_back(target, counted_words(ships.size(), counted, forecast->mined, de));
+                const auto warships = std::ranges::count_if(ships, [&game](int slot) { return armed(game, slot); });
+                parts.emplace_back(target,
+                                   counted_words(static_cast<std::size_t>(warships), counted, forecast->mined, de));
                 shields = shields || counted != nullptr;
                 mines = forecast->mined ? mine_words(*forecast, de) : std::string{};
             }
@@ -253,6 +262,16 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
 }
 
 }  // namespace
+
+// First the assumption at the end goes to the box at the pointer, then the heading, then the lines at the end.
+ForecastWords fit_rows(const Session& session, ForecastWords words, std::size_t rows) {
+    for (int step = 0; words.lines.size() > rows; ++step) {
+        const auto moved = step == 1 ? words.lines.begin() : words.lines.end() - 1;
+        words.parts += (words.parts.empty() ? "" : "\n") + data_name(session, *moved);
+        words.lines.erase(moved);
+    }
+    return words;
+}
 
 // Only an empire's ships get its best equipment; monsters and invaders are taken as they stand (#374).
 std::string forecast_assumption(const sim::EmpireLayout& layout, Language language, const std::set<int>& enemies) {
