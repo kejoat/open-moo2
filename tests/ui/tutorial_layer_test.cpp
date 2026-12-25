@@ -254,6 +254,14 @@ TEST_CASE("tutorial box: every word fits inside its button (needs MOO2_LBX_DIR)"
     ui::Surface surface;
     surface.set_palette((*art)->palette);
     const ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+    // A page that no box can hold (#1088).
+    std::string page;
+    while (ui::tutorial_text_fits(**art, page + "word ")) {
+        page += "word ";
+        REQUIRE(page.size() < 5000);
+    }
+    CHECK(page.size() > 300);
+    CHECK_FALSE(ui::tutorial_text_fits(**art, page + "word word word word word word word word word word word word"));
     constexpr std::int32_t kBevel = 8;  // at each side of the button
     for (const bool german : {false, true}) {
         std::vector<std::string> words = ui::tutorial_offer_labels(german);
