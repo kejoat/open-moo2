@@ -159,10 +159,11 @@ bool Espionage::skills_of(int p, I& attack, I& defence) {
         }
         best_att = std::max(best_att, a);
         I df = 0;
+        const I def_level = leader_level(lid) + (r_.fix_mind_reader_level ? 1 : 0);  // the original counts from 0
         if ((l.u8(lid, kLSkillDef) & 0x02) != 0) {
-            df = 3 * leader_level(lid);
+            df = 3 * def_level;
         } else if ((l.u8(lid, kLSkillDef) & 0x01) != 0) {
-            df = 2 * leader_level(lid);
+            df = 2 * def_level;
         }
         best_def = std::max(best_def, df);
     }
