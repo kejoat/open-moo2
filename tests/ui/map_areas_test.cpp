@@ -97,6 +97,67 @@ TEST_CASE("map areas: nothing the player does not know shows, not even as a bend
     CHECK(field(0).colour != before.colour);
 }
 
+TEST_CASE("map areas: two games that differ only in hidden things give the same picture (#698)",
+          "[ui][galaxy][overlay]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-map-areas-hidden"));
+    ui::Assets assets(files);
+    // Empire 0 looks: it knows empire 1, has never met empire 2, and has seen its own star and that of empire 1.
+    sim::GameState seen;
+    seen.empires = {{.colour = 3}, {.colour = 5}, {.colour = 1}};
+    seen.empires[0].known = 0x02;
+    seen.galaxy.width = 759;
+    seen.galaxy.height = 600;
+    for (const std::uint16_t x : std::array<std::uint16_t, 5>{200, 380, 290, 560, 470}) {
+        seen.galaxy.stars.push_back({.name = "AB", .x = x, .y = static_cast<std::uint16_t>(x == 290 ? 380 : 300)});
+    }
+    seen.galaxy.stars[0].colonies[0] = 1;
+    seen.galaxy.stars[0].explored_by = 0x01;
+    seen.galaxy.stars[1].colonies[1] = 1;
+    seen.galaxy.stars[1].explored_by = 0x03;
+    seen.colonies.push_back({.owner = 0, .star = 0});
+    seen.ships = {sim::Ship{.owner = 1, .mode = 0, .star_or_trip = 1, .x = 380, .y = 300}};
+    // The other game: more of everything the player has not seen. Colonies of the unknown empire at stars nobody of the
+    // player's has seen and at one that was explored before, one of its fleets far away, and cloaked ships of the known
+    // empire right beside the player's colony.
+    sim::GameState hidden = seen;
+    hidden.galaxy.stars[2].colonies[2] = 3;
+    hidden.galaxy.stars[3].colonies[2] = 1;
+    hidden.galaxy.stars[4].colonies[2] = 2;
+    hidden.galaxy.stars[1].colonies[2] = 5;
+    hidden.galaxy.stars[2].explored_by = 0x04;
+    hidden.ships.push_back({.owner = 2, .mode = 0, .star_or_trip = 3, .x = 560, .y = 300});
+    for (const unsigned device : {6U, 23U, 31U}) {
+        sim::Ship cloaked{.owner = 1, .mode = 1, .star_or_trip = 500, .x = 215, .y = 300};
+        cloaked.specials[device / 8] = static_cast<std::uint8_t>(1U << (device % 8));
+        hidden.ships.push_back(cloaked);
+    }
+    ui::MapOverlays overlays;
+    overlays.settings.areas = true;
+    const auto picture = [&](const sim::GameState& g, const sim::ViewOptions& options, ui::MapViewport viewport) {
+        const sim::GalaxyView view = sim::galaxy_view(g, 0, options);
+        const auto art = ui::load_galaxy_map_art(assets, view);
+        REQUIRE(art);
+        auto s = std::make_unique<ui::Surface>();
+        ui::draw_galaxy_map(*s, **art, view, viewport, {}, &overlays);
+        return s;
+    };
+    // With the player's switch for cloaked ships, as the app makes the map's view.
+    const sim::ViewOptions options = sim::view_options_from({"opt.view.cloaked_ships_stay_hidden"});
+    ui::MapViewport whole = ui::MapViewport::whole_galaxy(15, 1);
+    ui::MapViewport close = whole;
+    close.scale = 10;
+    close.fine = ui::FineLook{.scale = 8.0, .corner = {100.0, 120.0}};
+    for (const ui::MapViewport& viewport : {whole, close}) {
+        CHECK(changed(*picture(seen, options, viewport), *picture(hidden, options, viewport)) == 0);
+    }
+    // The test sees something: without the switch the cloaked ships are on the map, and after the first contact the
+    // other empire's areas are.
+    CHECK(changed(*picture(hidden, options, whole), *picture(hidden, {}, whole)) > 0);
+    sim::GameState met = hidden;
+    met.empires[0].known |= 0x04;
+    CHECK(changed(*picture(hidden, options, whole), *picture(met, options, whole)) > 300);
+}
+
 TEST_CASE("map areas: off = the map as it was, on = names, stars and fleets lie above (#698)",
           "[ui][galaxy][overlay]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-map-areas"));
