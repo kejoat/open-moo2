@@ -41,14 +41,14 @@ std::uint16_t u16_at(const SaveFile& s, std::size_t file_offset) {
 }
 
 // Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units; the larger Remake galaxies (#163, more star
-// slots than the original's) reach 1.8 times that, the wide ones (#432) 6/5 of that width.
+// slots than the original's) reach 1.8 times that, the widest shape (32:9, #1083) 7/4 of that width.
 constexpr std::uint8_t kTreatyAlliance = 2;      // player +0x627 + other empire
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost
 constexpr std::uint16_t kMaxGalaxyWidth = 1518;
 constexpr std::uint16_t kMaxGalaxyHeight = 1200;
-constexpr std::uint16_t kMaxLargeGalaxyWidth = 1518 * 18 / 10 * 6 / 5;
+constexpr std::uint16_t kMaxLargeGalaxyWidth = 1518 * 18 / 10 * 7 / 4;
 constexpr std::uint16_t kMaxLargeGalaxyHeight = 1200 * 18 / 10;
-constexpr std::uint16_t kMaxLargeGalaxyScale = 65;
+constexpr std::uint16_t kMaxLargeGalaxyScale = 95;
 
 // "value V outside A..B" text for a range error.
 std::string outside(std::int64_t value, std::int64_t lo, std::int64_t hi) {
@@ -117,7 +117,7 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kWholeGalaxyScaleOffset,
                                 std::format("galaxy map scale value {} is not one of 10, 15, 20, 30 (the original's "
                                             "sizes; a 1.31 save?), 12, 14, 18 (more stars){}",
-                                            scale, larger ? " or 10 to 65 (a larger galaxy)" : ""))};
+                                            scale, larger ? " or 10 to 95 (a larger galaxy)" : ""))};
     }
     if (b.zoom_cap < 0 || b.zoom_cap > 3) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kZoomCapOffset,

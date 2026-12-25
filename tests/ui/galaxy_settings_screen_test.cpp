@@ -64,7 +64,7 @@ TEST_CASE("galaxy settings screen: clicks choose one step per setting", "[ui][ru
     CHECK(f.done);
 }
 
-TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape two (#435, #432)", "[ui][rules]") {
+TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape five (#435, #1083)", "[ui][rules]") {
     Fixture f({"opt.galaxy.double_stars"});  // chosen when it was the only step
     CHECK(sim::galaxy_setting_step(sim::galaxy_settings()[8], f.screen.enabled()) == 2);
     f.screen.handle(click(ui::galaxy_step_rect(8, 3)));
@@ -72,8 +72,10 @@ TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape
     f.screen.handle(click(ui::galaxy_step_rect(8, 1)));
     f.screen.handle(click(ui::galaxy_step_rect(9, 1)));
     CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide"});
-    f.screen.handle(click(ui::galaxy_step_rect(9, 2)));  // no third shape
-    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide"});
+    f.screen.handle(click(ui::galaxy_step_rect(9, 3)));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide_32_9"});
+    f.screen.handle(click(ui::galaxy_step_rect(9, 4)));
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.fit_window", "opt.galaxy.half_more_stars"});
     // No step reaches into the next one or out of the frame, and the rows end above the help text.
     for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
         for (std::size_t k = 0; k + 1 < sim::galaxy_settings()[s].count; ++k) {
@@ -238,4 +240,18 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
                             [](const std::vector<std::string>&) { return ui::Transition::stay(); });
     classic.offer_galaxy_settings(none, 3);
     CHECK(none->most == 8);
+}
+
+TEST_CASE("galaxy settings screen: says which shape fits the window, and what 32:9 is like (#1083)", "[ui][rules]") {
+    Fixture f({"opt.galaxy.fit_window"});
+    CHECK(f.screen.shape_note().empty());  // the settings page: no game is being started
+    sim::GalaxyShape now = sim::GalaxyShape::wide_21_9;
+    f.screen.follow_window([&now] { return now; });
+    CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
+    now = sim::GalaxyShape::wide_32_9;  // the player made the window wider
+    CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9. 32:9 is a long, narrow galaxy"));
+    f.screen.set_step(9, 3);
+    CHECK(f.screen.shape_note().starts_with("32:9 is a long, narrow galaxy"));
+    f.screen.set_step(9, 2);
+    CHECK(f.screen.shape_note().empty());
 }

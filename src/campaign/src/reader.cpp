@@ -14,6 +14,7 @@
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -1081,7 +1082,11 @@ private:
                 const bool off = id.starts_with('-');
                 id.erase(0, off ? 1 : 0);
                 const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
-                if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
+                if (id == sim::kFitWindow) {
+                    problem(o.line, std::format("the rule option {} depends on the player's window, and the maps of a "
+                                                "campaign are the same for everybody; name a shape instead",
+                                                shown(id)));
+                } else if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
                     problem(o.line, std::format("the rule option {} {}", shown(id),
                                                 def == nullptr ? "does not exist" : "cannot be switched on yet"));
                 } else {

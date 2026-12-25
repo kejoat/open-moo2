@@ -40,7 +40,10 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
                   : on("opt.galaxy.double_stars")    ? std::uint8_t{2}
                   : on("opt.galaxy.half_more_stars") ? std::uint8_t{1}
                                                      : std::uint8_t{0};
-    o.wide = on("opt.galaxy.wide");
+    o.shape = on("opt.galaxy.wide_32_9")   ? GalaxyShape::wide_32_9
+              : on("opt.galaxy.wide_21_9") ? GalaxyShape::wide_21_9
+              : on("opt.galaxy.wide")      ? GalaxyShape::wide_16_9
+                                           : GalaxyShape::original;
     const auto step = [&](std::string_view less, std::string_view more) {
         return static_cast<std::int8_t>(on(more) ? 1 : (on(less) ? -1 : 0));
     };
@@ -73,6 +76,13 @@ struct StarStep {
 };
 constexpr std::array<StarStep, kStarSteps> kStarStepFactors{
     {{10, 10, 1000}, {15, 12, 1225}, {20, 14, 1414}, {30, 18, 1732}}};
+
+// How much wider a shape is, and as much lower, in the order of GalaxyShape: 1.27, 1.82, 2.48 and 3.87 : 1.
+struct ShapeFactor {
+    int num;
+    int den;
+};
+constexpr std::array<ShapeFactor, 4> kShapeFactors{{{1, 1}, {6, 5}, {7, 5}, {7, 4}}};
 }  // namespace
 
 namespace {
@@ -126,23 +136,24 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     }
     d.even_x = d.extent_x;
     d.even_y = d.extent_y;
-    if (options.wide) {
-        // The same area as 6/5 of the width and 5/6 of the height. The whole map must fit into 506 x 400 pixels; a
-        // wider window shows it larger (ui::whole_scale_for).
-        d.extent_x = d.extent_x * 6 / 5;
-        d.extent_y = d.extent_y * 5 / 6;
+    if (options.wide()) {
+        // The same area: as much wider as lower. The whole map must fit into 506 x 400 pixels; a wider window shows it
+        // larger (ui::whole_scale_for).
+        const ShapeFactor& f = kShapeFactors.at(static_cast<std::size_t>(options.shape));
+        d.extent_x = d.extent_x * f.num / f.den;
+        d.extent_y = d.extent_y * f.den / f.num;
         d.whole_scale = std::max((d.extent_x * 10 + 505) / 506, (d.extent_y * 10 + 399) / 400);
     }
     // The original's map is 506 x 400 pixels whatever the size row says (the rows are made to fill it); the larger
     // map is its extent at the placement scale.
     d.map_width = 506;
     d.map_height = 400;
-    if ((more_stars || cluster || options.wide) && d.scale > 0) {
+    if ((more_stars || cluster || options.wide()) && d.scale > 0) {
         d.map_width = d.extent_x * 10 / d.scale;
         d.map_height = d.extent_y * 10 / d.scale;
     }
     // A wide map always has a slot more than the original's table, so that no save of it can pass for an original one.
-    d.star_slots = std::max(kOriginalStarSlots + (options.wide ? 1 : 0), d.stars + 1);
+    d.star_slots = std::max(kOriginalStarSlots + (options.wide() ? 1 : 0), d.stars + 1);
     d.planet_slots = d.star_slots * kOrbitsPerStar;
     OPENMOO2_LOG_TRACE(
         "sim", "galaxy dimensions: size {}, {} stars, grid {}x{}, extent {}x{}, scale {}, planet limit {}",
@@ -2250,7 +2261,7 @@ private:
     int orion_star() {
         int cx = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 253, 10)) + 21;
         int cy = static_cast<int>(c_div(static_cast<std::int64_t>(dims_.whole_scale) * 200, 10)) + 21;
-        if (cfg_.options.wide) {  // its middle is not that of the 506 x 400 pixels
+        if (cfg_.options.wide()) {  // its middle is not that of the 506 x 400 pixels
             cx = ext_x_ / 2 + 21;
             cy = ext_y_ / 2 + 21;
         }

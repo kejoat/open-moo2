@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 169 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 172 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -68,6 +68,8 @@ the same seed without it: that is intended and not a parity matter.
 |---|---|---|
 | `opt.galaxy.half_more_stars`, `opt.galaxy.double_stars`, `opt.galaxy.triple_stars` | 20, 36, 54 or 71 stars on maps up to 1518 x 1200; 1.5, 2 or 3 times the stars on maps 1.2, 1.4 or 1.8 times as wide and high, the map shown whole at a smaller scale (#163, #435); one of the three at most | `galaxy_dimensions` (`GalaxyOptions::star_step`): the size row's stars, extents, whole-map scale and planet limit times the step, a wider grid, placement at the row's scale; more star and planet slots, so the game is Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
 | `opt.galaxy.wide` | the map is about as wide as high (1.27 : 1); the same stars and distances on a map 6/5 as wide and 5/6 as high (#432) | `galaxy_dimensions`: the extents after all other options; home and monster distances from the size before; one star slot more than the original's table, so Remake-save only ([`large-galaxies.md`](large-galaxies.md)) |
+| `opt.galaxy.wide_21_9`, `opt.galaxy.wide_32_9` | as `opt.galaxy.wide`, the map 7/5 or 7/4 as wide and as much lower (#1083); one of the three at most | as above (`GalaxyOptions::shape`) |
+| `opt.galaxy.fit_window` | the shape next to the map area of the window when the game starts; small and medium galaxies 21:9 at most (#1083) | `settle_shape` puts the shape's own option in its place before the galaxy is made; never in the rules of a game, a save or a campaign |
 | `opt.galaxy.no_black_holes` | black hole stars appear in every galaxy; none | the class weight of the black hole is 0 for every class pick (also the home re-rolls) |
 | `opt.galaxy.no_nebulae` | up to four nebulae; none | the nebula count is 0 (no draw), so the nebula steps and the black-hole-in-nebula step do nothing |
 | `opt.galaxy.no_orion` | star 0 is the Orion system with its guardian; no Orion system, star 0 stays an ordinary star | the Orion step is skipped (no draws, no guardian ship). The council Orion bonus and the Orion score do not apply either (`CouncilRules::no_orion`, `EndgameRules::no_orion`, #197) |
