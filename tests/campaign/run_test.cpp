@@ -124,6 +124,22 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     REQUIRE(map);
     CHECK(*map == state);
 
+    // So is the step of a guide (#1065).
+    std::vector<std::string> guided = mission_lines(state);
+    CHECK(*parse_guide_step(guided, 32) == 0);
+    guided.push_back(guide_line(8));
+    REQUIRE(parse_mission(guided));
+    CHECK(*parse_mission(guided) == state);
+    REQUIRE(parse_guide_step(guided, 32));
+    CHECK(*parse_guide_step(guided, 32) == 8);
+    CHECK(parse_guide_step(guided, 8));        // all of them are done
+    CHECK_FALSE(parse_guide_step(guided, 7));  // more than the map has
+    guided.push_back(guide_line(8));
+    CHECK_FALSE(parse_guide_step(guided, 32));  // twice
+    for (const std::string line : {"guide", "guide x", "guide -1", "guide 8 9", "guide 99999999999999999999"}) {
+        CHECK_FALSE(parse_guide_step(std::vector<std::string>{line}, 32));
+    }
+
     // Ship groups and locked treaties are lines of the same section (#621).
     const MapMarks marks{.ships = {0, 0, sim::ship_mark(1, true), sim::ship_mark(0, false)}, .players = {0, 35040}};
     std::vector<std::string> section = mission_lines(state);
