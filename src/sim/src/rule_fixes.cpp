@@ -66,6 +66,7 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
     rules.words_mind_reader_level = on("fix.leaders.mind_reader_level");
     rules.fix_navigator_text = on("fix.leaders.navigator_text");
     rules.fix_navigator_at_once = on("fix.leaders.navigator_at_once");
+    rules.fix_discovery_first = on("fix.leaders.discovery_first");
 }
 
 void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept {
