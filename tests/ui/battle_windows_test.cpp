@@ -162,6 +162,40 @@ TEST_CASE("battle windows: a ship that hides is not given away by the panel", "[
     }
 }
 
+// #1124: the marines of a ship are read in the target's tiles while it is chosen for a boarding.
+TEST_CASE("battle windows: BOARD and SCAN leave the target in its tiles", "[ui][tactical][wide]") {
+    for (const std::int32_t width : {1280, 640}) {
+        Played p(width);
+        const int foe = p.foe();
+        REQUIRE(foe > 0);
+        auto& S = p.state->combat.ships;
+        const int x = p.screen->setup().view_x + 2, y = p.screen->setup().view_y + 2;
+        S.w8(foe, sf::hull_class, 0);
+        S.w8(foe, sf::grid_x, x);
+        S.w8(foe, sf::grid_y, y);
+        S.w8(foe, sf::cloak_state, 0);
+        for (int* mode : {&p.state->boarding, &p.state->scan}) {
+            S.w8(foe, sf::cloak_state, 0);
+            p.state->grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)] =
+                static_cast<std::int16_t>(foe);
+            *mode = 1;
+            p.send(ui::InputEvent::Type::mouse_move, {38, 38});
+            const bool tiles = width > 640;  // the original's panel shows nothing then
+            CHECK(p.screen->target().ship == (tiles ? foe : -1));
+            CHECK(p.screen->target().look_only == tiles);
+            p.send(ui::InputEvent::Type::mouse_move, {300, 420});  // on the way to a tab of its tiles
+            CHECK(p.screen->target().ship == (tiles ? foe : -1));
+            // A ship that hides is told of neither under the pointer nor from before.
+            S.w8(foe, sf::cloak_state, 4);
+            CHECK(p.screen->target().ship == -1);
+            p.send(ui::InputEvent::Type::mouse_move, {38, 38});
+            CHECK(p.screen->target().ship == -1);
+            CHECK_FALSE(p.screen->target().look_only);
+            *mode = 0;
+        }
+    }
+}
+
 TEST_CASE("battle windows: numbers of the weapon lines", "[ui][tactical][wide]") {
     CHECK(ui::battle_range_text(12, 12) == "12");
     CHECK(ui::battle_range_text(900, 25999) == "900-25999");

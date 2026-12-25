@@ -529,8 +529,8 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         before = in_portrait;
         before->combat.ships.w8(shown, kFacing, *facing);
     }
-    TacticalPanel panel =
-        tactical_panel(known, battle, *art.combat, art.design, art.panel->texts, shown, art.specials, target);
+    TacticalPanel panel = tactical_panel(known, battle, *art.combat, art.design, art.panel->texts, shown, art.specials,
+                                         target.look_only ? TacticalTarget{} : target);
     panel.tab_specials = art.tab.value_or(art.specials);
     if (status != nullptr) {
         panel.left = tactical_panel_ship(status->state, shown, art.design, art.combat);
