@@ -340,5 +340,7 @@ void queue_delete_item(RecordTable& colonies, int c, int item);
 // The summary masks of a star rebuilt from the colonies in its orbits (0xE5296: +0x38 colonised, +0x39, +0x3B..+0x40).
 void recalc_star_marks(RecordTable& stars, const RecordTable& planets, const RecordTable& colonies,
                        const RecordTable& players, int star);
+// Whether a colony leader has arrived at the star of the running blackout event (0xE1F9E): he counts nowhere then.
+[[nodiscard]] bool leader_at_blackout(const RecordTable& leaders, const RecordTable& events, int leader);
 
 }  // namespace openmoo2::sim
