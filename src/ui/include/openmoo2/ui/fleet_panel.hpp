@@ -120,6 +120,7 @@ struct PanelStatusFit {
 struct PanelStar {
     std::string name{};
     bool explored = false;
+    bool black_hole = false;  // no goal of a trip: nothing is planned there
 };
 // `hover` is the star under the pointer with the planner's answer; none = no star hovered.
 [[nodiscard]] PanelStatus fleet_panel_status(const FleetPanelArt& art, const sim::FleetPanelView& view,
