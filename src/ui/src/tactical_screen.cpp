@@ -2107,8 +2107,11 @@ ScreenHelp TacticalScreen::help() const {
     const TacticalRun& r = *run_;
     const int shown = r.state.current;
     const bool listed = listed_specials();
-    const TacticalPanel panel =
+    TacticalPanel panel =
         tactical_panel(r.state, battle_.get(), *r.combat, r.design, r.panel->texts, shown, listed, target());
+    // A hidden ship's lists have no help either: it would name them.
+    const bool secret = r.comforts != nullptr && r.comforts->battle_hide_cloaked &&
+                        hide_battle_turn(panel, r.state, shown, setup_.viewer, r.language);
     std::vector<std::int16_t> lines;
     for (const TacticalPanelLine& line : panel.lines) {
         // Out of the tables: a damaged save can hold any number.
@@ -2124,7 +2127,9 @@ ScreenHelp TacticalScreen::help() const {
     ScreenHelp out = parts.on_canvas(help::battle(lines, r.state.step_word == 1));
     if (!plan.tiles.empty()) {
         std::vector<std::int16_t> systems;
-        for (const TacticalPanelLine& line : tactical_special_lines(r.state, r.panel->texts, shown)) {
+        const auto specials =
+            secret ? std::vector<TacticalPanelLine>{} : tactical_special_lines(r.state, r.panel->texts, shown);
+        for (const TacticalPanelLine& line : specials) {
             const int tech = r.design == nullptr ? 0 : r.design->special.at(static_cast<std::size_t>(line.slot))[0];
             systems.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
         }
@@ -2143,6 +2148,7 @@ void TacticalScreen::draw(Surface& surface) {
     TacticalFrameArt art{art_.get(), r.panel.get(), r.combat, r.design, listed_specials()};
     art.tab = specials_;
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
+    art.hide_cloaked = r.comforts != nullptr && r.comforts->battle_hide_cloaked;
     const BattleTilePlan plan = tiles();
     art.windows = {
         plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, waiting_.at(r.state.current),

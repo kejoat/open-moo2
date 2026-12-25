@@ -160,6 +160,7 @@ struct TacticalPanelStack {
 // Everything the panel shows at one moment.
 struct TacticalPanel {
     TacticalPanelShip left{};
+    std::string instead{};       // without a left ship: a word where its name would stand
     TacticalPanelShip right{};   // ship >= 0: drawn in place of the systems
     TacticalPanelStack stack{};  // stack >= 0: the same
     bool tabs = true;            // not drawn over the panel picture while the computer plays a ship of its own
