@@ -400,6 +400,15 @@ TEST_CASE("campaign: the guide of a map is read, and its mistakes are named (#53
     CHECK(make_mission(*r.campaign, map, Level::easy).at_start[0].kind == sim::CampaignOrderKind::remove_ships);
     CHECK(std::ranges::count(used_texts(*r.campaign), "first.title", &TextUse::key) == 1);
 
+    // The screens of a new game only with a guide that locks them (#1086).
+    const auto screens = [](const std::string& text) {
+        return with(text, "\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\"");
+    };
+    CHECK(read_campaign(screens(json(steps))).campaign);
+    CHECK(contains(told(screens(small_campaign())), "needs a guide on the first map"));
+    CHECK(contains(told(screens(json(with(steps, "\"guide\": {", "\"guide\": { \"only_marked\": false,")))),
+                   "needs a guide on the first map"));
+
     const auto wrong = [&](std::string_view from, std::string_view to, std::string_view sentence) {
         const std::string text = told(json(with(steps, from, to)));
         INFO(text);

@@ -820,7 +820,8 @@ void CampaignGuide::do_step() {
 // END GUIDE: asks, then the main menu; in a campaign that can be saved only the guide ends and the game goes on.
 void CampaignGuide::leave() {
     doing_ = false;
-    if (package_->campaign.saving != campaign::Saving::never) {
+    // On the screens before the map there is no game to go on with, and without the guide they would not be locked.
+    if (package_->campaign.saving != campaign::Saving::never && session_.campaign) {
         OPENMOO2_LOG_INFO("app", "guide: ended by the player at step {}", index_ + 1);
         end_here();
         return;
