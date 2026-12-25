@@ -246,7 +246,7 @@ TEST_CASE("galaxy settings screen: says which shape fits the window, and what 32
     Fixture f({"opt.galaxy.fit_window"});
     CHECK(f.screen.shape_note().empty());  // the settings page: no game is being started
     sim::GalaxyShape now = sim::GalaxyShape::wide_21_9;
-    f.screen.follow_window([&now] { return now; });
+    f.screen.follow_window([&now](std::optional<std::uint8_t>) { return now; });
     CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
     now = sim::GalaxyShape::wide_32_9;  // the player made the window wider
     CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9. 32:9 is a long, narrow galaxy"));
@@ -254,4 +254,28 @@ TEST_CASE("galaxy settings screen: says which shape fits the window, and what 32
     CHECK(f.screen.shape_note().starts_with("32:9 is a long, narrow galaxy"));
     f.screen.set_step(9, 2);
     CHECK(f.screen.shape_note().empty());
+}
+
+TEST_CASE("galaxy settings screen: the shape for the window follows the number of empires (#1083)", "[ui][rules]") {
+    Fixture f({"opt.galaxy.fit_window"});
+    f.screen.follow_window(
+        [](std::optional<std::uint8_t> empires) { return sim::shape_for_window(1572, 400, 3, empires); });
+    sim::EmpireRoom room;
+    room.wanted = 8;
+    f.screen.offer_empires(room, 3, [](const sim::EmpireRoom&) {});
+    CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9."));
+    const auto press_arrow = [&f](std::size_t arrow) {
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow)));
+        f.screen.handle(click(ui::galaxy_arrow_rect(arrow), ui::InputEvent::Type::mouse_up));
+    };
+    press_arrow(0);  // seven
+    REQUIRE(f.screen.empires()->players() == 7);
+    CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
+    press_arrow(1);
+    CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9."));
+    for (int i = 0; i < 7; ++i) {
+        press_arrow(0);
+    }
+    REQUIRE(f.screen.empires()->random);
+    CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
 }
