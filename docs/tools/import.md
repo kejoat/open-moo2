@@ -145,6 +145,10 @@ truncated or faulty, that is far too short, that starts with another signature o
 **damaged**. A file that merely has an unknown hash (a patch, a modification) passes the check and stays "with
 differences": the import still works.
 
+An archive or a disc image that would unpack to more than 1,000 files or 1 GiB (the retail disc: about 330 MB) counts as
+damaged, and one the disk has no room for is refused: both before the first file is written (#1050). A cue sheet may name
+its image in the old encoding of Windows (#1049).
+
 A source with damaged files that the edition needs is **not imported from this source alone**: `run` stops with the
 error `damaged-files` (exit 1; the message names the files and what helps), and `detect` shows `importable: no`,
 `damaged_files` (count) and `damaged` (`NAME (reason code)`, comma separated; the codes are the `formats` LBX error

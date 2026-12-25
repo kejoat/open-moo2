@@ -7,6 +7,7 @@
 #include <atomic>
 #include <format>
 #include <fstream>
+#include <numeric>
 #include <random>
 #include <set>
 #include <span>
@@ -61,6 +62,32 @@ std::string unique_suffix() {
     return std::format("{:08x}{:x}", rd(), counter.fetch_add(1));
 }
 
+// Refuses what no copy of the game unpacks to, or what the disk has no room for, before a file is written (#1050).
+void check_room(const fs::path& given, const fs::path& base, std::size_t files, std::uint64_t bytes,
+                const PrepareOptions& options, const char* code) {
+    constexpr std::uint64_t kMiB = 1024ULL * 1024;
+    const auto in_mib = [](std::uint64_t n) { return std::to_string((n + kMiB - 1) / kMiB); };
+    if (files > kMostUnpackedFiles || bytes > options.most_bytes) {
+        throw ImportError(code,
+                          std::format("'{}' would unpack to {} files with {} MiB, far more than the game has; nothing "
+                                      "is unpacked",
+                                      to_utf8(given), files, in_mib(bytes)),
+                          "unpack-too-large", {to_utf8(given), std::to_string(files), in_mib(bytes)});
+    }
+    fs::path there = base;  // the scratch folder may not be made yet
+    std::error_code ec;
+    while (!there.empty() && !fs::exists(there, ec) && there != there.parent_path()) {
+        there = there.parent_path();
+    }
+    const fs::space_info room = fs::space(there.empty() ? fs::path{"."} : there, ec);
+    if (!ec && room.available < bytes) {
+        throw ImportError("io-error",
+                          std::format("'{}' needs {} MiB in the folder '{}' to be unpacked, {} MiB are free",
+                                      to_utf8(given), in_mib(bytes), to_utf8(base), in_mib(room.available)),
+                          "unpack-no-room", {to_utf8(given), in_mib(bytes), to_utf8(base), in_mib(room.available)});
+    }
+}
+
 // Extracts the *.LBX entries of the archive into a new scratch folder and returns it (removed again on errors).
 fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
     f::DiscStatus open_error;
@@ -109,6 +136,10 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
                           "archive-no-lbx", {to_utf8(given), std::to_string(zip->entries().size())});
     }
     const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
+    check_room(given, base, wanted.size(),
+               std::accumulate(wanted.begin(), wanted.end(), std::uint64_t{0},
+                               [](std::uint64_t n, const f::ZipEntry* e) { return n + e->size; }),
+               options, "archive-invalid");
     const fs::path staging = base / ("openmoo2-patch-" + unique_suffix());
     std::error_code ec;
     fs::create_directories(staging, ec);
@@ -258,6 +289,10 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     }
 
     const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
+    check_room(given, base, wanted.size(),
+               std::accumulate(wanted.begin(), wanted.end(), std::uint64_t{0},
+                               [](std::uint64_t n, const f::IsoFile* e) { return n + e->size; }),
+               options, "disc-image-invalid");
     const fs::path staging = base / ("openmoo2-disc-" + unique_suffix());
     fs::create_directories(staging, ec);
     if (ec) {
