@@ -548,18 +548,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         return Unexpected<std::string>{std::format("new game: {}", error)};
     }
     // The computer players' races come from the start-up stream like the original's (docs/re/new-game-sim.md); a
-    // custom race replaces the pick bytes of the human's race slot.
-    std::vector<sim::PickBlock> picks = data->picks;
+    // custom race has the picture of a race and picks of its own, which only this human gets.
     std::vector<sim::HumanSetup> seats;
     for (const NewGameChoices& human : humans) {
         const std::uint8_t race = human.race < sim::kRaceCount ? human.race : 0;  // slot 0 with its own pick bytes
-        if (human.custom_picks && race < picks.size()) {
-            picks[race] = *human.custom_picks;
-        }
-        seats.push_back(
-            {.race = race, .banner = static_cast<std::uint8_t>(human.banner % sim::banner_count(settings.players))});
+        seats.push_back({.race = race,
+                         .banner = static_cast<std::uint8_t>(human.banner % sim::banner_count(settings.players)),
+                         .picks = human.custom_picks});
     }
-    const sim::NewGameStart start = sim::new_game_start(session.rules->new_game, settings, seats, seed, picks);
+    const sim::NewGameStart start = sim::new_game_start(session.rules->new_game, settings, seats, seed, data->picks);
     OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {:#x}",
                       static_cast<int>(settings.difficulty), static_cast<int>(settings.galaxy_size),
                       static_cast<int>(settings.galaxy_age), settings.players, humans.size(), seed);

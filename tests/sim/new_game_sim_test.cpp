@@ -210,3 +210,25 @@ TEST_CASE("new game: pre-warp starts have no ships, the record layout is fixed",
     CHECK(sim::advanced_treasury(rules, 0) == 200);
     CHECK(sim::advanced_treasury(rules, -2) == 0);
 }
+
+TEST_CASE("new game: two people with the picture of one race keep their own picks (#1046)", "[sim][newgame]") {
+    // As in the running original: the second one took the race used last, whose picture the first one had already.
+    const sim::NewGameRules rules = classic_rules();
+    const auto picks = picks_table();
+    sim::PickBlock own = picks[5];
+    own[12] = static_cast<std::int8_t>(own[12] == 0 ? 1 : 0);
+    const std::array<sim::HumanSetup, 2> humans{{{.race = 5, .banner = 0}, {.race = 5, .banner = 1, .picks = own}}};
+    sim::Rng rng(0x11111111U);
+    const auto players = sim::draw_players(rng, rules, 5, humans, 1, picks);
+    REQUIRE(players.size() == 5);
+    CHECK(players[0].race == 5);
+    CHECK(players[1].race == 5);
+    sim::PickBlock first = picks[5];
+    sim::remap_picks(rules, first);
+    sim::remap_picks(rules, own);
+    CHECK(players[0].picks == first);
+    CHECK(players[1].picks == own);
+    for (std::size_t p = 2; p < players.size(); ++p) {
+        CHECK(players[p].race != 5);
+    }
+}
