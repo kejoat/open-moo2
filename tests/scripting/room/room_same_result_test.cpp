@@ -90,6 +90,18 @@ TEST_CASE("script room: texts of numbers have no signs that systems treat differ
     CHECK(result.fault == Fault::none);
 }
 
+TEST_CASE("script room: the first wrong argument is the one that is named", "[scripting][room][determinism]") {
+    Room room(Limits{});
+    const EngineResult result = room.run("order.lua", R"lua(
+        for _, call in ipairs{table.create, math.fmod, string.rep, string.sub, table.concat, table.move, utf8.offset} do
+            local why = select(2, pcall(call, {}, print, print, print))
+            local first = call == table.concat and 2 or call == table.move and 2 or 1
+            if not why:find('#' .. first, 1, true) then error(why) end
+        end)lua");
+    INFO(result.message);
+    CHECK(result.fault == Fault::none);
+}
+
 TEST_CASE("script room: no room when fractions would be calculated differently", "[scripting][room][determinism]") {
     for (const int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO}) {
         REQUIRE(std::fesetround(mode) == 0);

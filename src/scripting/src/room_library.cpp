@@ -305,9 +305,12 @@ int room_string_format(lua_State* lua) {
 
 // The other functions for tables charge every element by themselves (port patches). Asking for the length here first
 // would be wrong: __len of the script may give another answer the second time (#657).
+// Checks its arguments in a fixed order.
 int room_table_create(lua_State* lua) {
     const auto slots = [](lua_Integer size) { return size > 0 ? static_cast<std::uint64_t>(size) : 0; };
-    charge(lua, slots(luaL_checkinteger(lua, 1)) + slots(luaL_optinteger(lua, 2, 0)));
+    const std::uint64_t in_order = slots(luaL_checkinteger(lua, 1));
+    const std::uint64_t others = slots(luaL_optinteger(lua, 2, 0));
+    charge(lua, in_order + others);
     return call_original(lua);
 }
 
