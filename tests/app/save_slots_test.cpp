@@ -822,6 +822,23 @@ TEST_CASE("saves: a slot that holds a save of the original is named as the reaso
     CHECK(app::slot_not_saved_text(g.session, 4).find("Spielstand des Originals") == std::string::npos);
 }
 
+TEST_CASE("saves: the start names a save folder that is not there (#1084)", "[app][saves]") {
+    const fs::path root = test::unique_root("openmoo2-lost-folder");
+    fs::create_directories(root);
+    // There, not yet made, the usual one: nothing to say.
+    CHECK(app::lost_save_folder_text(root, Language::english).empty());
+    CHECK(app::lost_save_folder_text(root / "saves", Language::english).empty());
+    CHECK(app::lost_save_folder_text({}, Language::english).empty());
+    // A drive that is not connected.
+    const fs::path gone = root / "stick" / "saves";
+    const std::string english = app::lost_save_folder_text(gone, Language::english);
+    CHECK(english.starts_with("The save folder is not there: "));
+    CHECK(english.find(content::to_utf8(gone)) != std::string::npos);
+    CHECK(
+        app::lost_save_folder_text(gone, Language::german).starts_with("Der Ordner f\xC3\xBCr Spielst\xC3\xA4nde ist"));
+    CHECK_FALSE(fs::exists(root / "stick"));
+}
+
 TEST_CASE("closing the window: a second place takes the game when slot 10 cannot be written (#603)", "[app][saves]") {
     for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
         const bool classic = mode == save::SidecarMode::classic;
