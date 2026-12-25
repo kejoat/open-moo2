@@ -32,14 +32,24 @@ void show(const Session& session, std::string& name) {
     name = natural_name(name);
 }
 
-// The race names of the running game that stay as they are.
+// The names in the running game that stay as they are: races, rulers and stars a player may have named like a people.
+// Only those a sentence would change.
 std::vector<std::string> typed_names(const Session& session, bool utf8) {
     std::vector<std::string> out;
+    const auto keep = [&](const std::string& name) {
+        if (natural_text(name) != name) {
+            out.push_back(utf8 ? data_name(session, name) : name);
+        }
+    };
     if (session.save) {
         for (const save::Player& player : session.save->players) {
-            if (!player.race.empty() && shown_race(session, player) == player.race) {
-                out.push_back(utf8 ? data_name(session, player.race) : player.race);
+            if (shown_race(session, player) == player.race) {
+                keep(player.race);
             }
+            keep(player.leader);
+        }
+        for (const save::Star& star : session.save->stars) {
+            keep(star.name);
         }
     }
     return out;
