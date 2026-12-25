@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 133 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 143 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -310,7 +310,8 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.ui.serious_reports` | turn summary with "only serious reports": a ship, building or leader given up for want of money does not open it | it does. It also opens for a base that finds no planet to settle and is paid back: the record is the same. Recommended: display only | verified (V198, #866) |
 | `fix.ui.relocate_unexplored` | fleets screen, F5, and Classic's map, F4: an unexplored star is taken as the goal of all relocations and named, with F5 a black hole, too | refused as in the normal way. In the Remake F5 is the quick save, so there it acts only when the player has moved that key. Recommended: it changes play only at such a star | verified (V199, #867) |
 | `fix.ui.planets_send_choice` | planets list: after every click on a row the kind of ship is chosen anew, colony ships first; after the last one the next click sends an outpost ship without a question | the player's choice stays; without such a ship none is chosen. Recommended: no rule changes | verified (P208, #896) |
-| `fix.fleets.consumed_ship_revive`, `fix.fleets.chain_bounds`, `fix.ui.redraw_bounds_checks`, `fix.ui.no_false_vesa_message`, `fix.ui.modem_info_button_disabled`, `fix.ui.race_selection_custom_button` | defects of the original's code or screens (stale fleet list, unchecked walks and redraws, VESA test, modem button, race selection extras) | the remake has no such code path: move orders read the real ship state (a used ship is refused as `bad_ship`), list walks and drawing are bounds-checked, there is no VESA test, modem play or picture slip. The ids are registered as implemented (structural, no code switch) so the menu and the presets are complete; enabling them changes nothing | static (1.40b23 items 3, 6, 10) |
+| `fix.ui.race_selection_custom_button` | after Escape from a race sheet opened with a picture the custom button of the race selection has the label of the last race | its own label. Classic only, the Remake has no Escape there (#900). Recommended: display only | verified (B9, seen 2026-12-24) |
+| `fix.fleets.consumed_ship_revive`, `fix.fleets.chain_bounds`, `fix.ui.redraw_bounds_checks`, `fix.ui.no_false_vesa_message`, `fix.ui.modem_info_button_disabled` | defects of the original's code or screens (stale fleet list, unchecked walks and redraws, VESA test, modem button, race selection extras) | the remake has no such code path: move orders read the real ship state (a used ship is refused as `bad_ship`), list walks and drawing are bounds-checked, there is no VESA test, or modem play. The ids are registered as implemented (structural, no code switch) so the menu and the presets are complete; enabling them changes nothing | static (1.40b23 items 3, 6, 10) |
 
 ### Where a star lies in a nebula (`fix.galaxy.nebula_mark`, #881)
 
