@@ -56,6 +56,8 @@ random state after it), a turn end (the switches of the original's settings, shi
 the game after it), a turn in which the player decided something (battles, bombing, a choice; the game after it is
 taken as it was, since a tactical battle cannot be computed from the orders), or a change the program made by itself
 (marks of the screens), or the place where another program went on (above). Taking an order back (#302) also removes its entry.
+While a campaign holds ships or treaties (its marks, [`campaign.md`](campaign.md)), an order is kept as such a change too: the marks
+count in it, and the image of the game has none.
 
 **The remembered job values (#1028).** Without `fix.economy.job_memory` an order and a turn also depend on the job values of the
 colony calculated last (#718), and no save holds them. The build screen changes them without a step of the recording, and whoever
