@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q89",
+			"when": "later",
+			"issue": 992,
+			"title": "Classic: may the game say that your chosen bug fixes are missing?",
+			"asked": "2026-12-25",
+			"about": "Classic is the original without any change; the only exception is its menu with bug fixes. The fixes you choose there are kept in a small file beside the saved game, because the original's saves have no room for them. If that file is lost or belongs to another save, the game goes on without your fixes. Today it does so without a word. The original has no message for this, because it has no such fixes. Players who never opened that menu will not meet this message.",
+			"options": [
+				{ "key": "a", "name": "One sentence when the game is loaded", "means": "Classic says once that the chosen bug fixes of this game are missing and that it goes on without them. You can choose them again in the menu." },
+				{ "key": "b", "name": "Say nothing", "means": "Classic never shows a text that the original does not have, outside the menu itself. The missing fixes only stand in the program's log file and are seen as switched off in the menu." }
+			],
+			"recommend": "a",
+			"why": "The sentence belongs to the bug-fix menu, which is the one exception of Classic. Without it, a player loses a choice and never learns about it."
+		},
+		{
 			"id": "Q88",
 			"when": "later",
 			"issue": 1059,
