@@ -35,7 +35,7 @@ BuildPlan plan_build_list(const BuildScreenView& view, const std::vector<std::in
         return at;
     };
     // The repeated item was bought this turn: it stays first and its mark behind it, so nothing has a place (#932).
-    const bool closed = view.bought != 0 && queue.size() > 1 && queue[1] == kQueueRepeat;
+    const bool closed = view.bought != 0 && !view.bought_gone && queue.size() > 1 && queue[1] == kQueueRepeat;
     for (const std::int16_t code : items) {
         const bool never_ends = endless(code);
         if (std::ranges::find(queue, code) != queue.end() || (!never_ends && built(code))) {

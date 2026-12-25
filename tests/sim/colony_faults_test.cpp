@@ -6,14 +6,17 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ai_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/colonist_transport.hpp"
+#include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -562,4 +565,233 @@ TEST_CASE("faults: a debt takes as many ships as it needs (#784)", "[sim][faults
     };
     CHECK(scrapped(rules_with({})->economy) == 2);
     CHECK(scrapped(rules_with({"fix.economy.scrap_count"})->economy) == 1);
+}
+
+namespace {
+
+constexpr int kCarry = 0x12C, kFreighterTech = 0x15C, kFreighters = 0x36;
+constexpr std::array<std::int16_t, kQueueSlots> kOnlyTradeGoods{kQueueTradeGoods, -1, -1, -1, -1, -1, -1};
+constexpr std::array<std::int16_t, kQueueSlots> kOnlyFreighters{kQueueFreighters, -1, -1, -1, -1, -1, -1};
+
+// The switches that lock a bought item.
+std::unique_ptr<TurnRules> locking_rules() {
+    return rules_with({"fix.colony.bought_item_locked", "fix.colony.repeat_cancel_after_purchase"});
+}
+
+// The tables of the game lent to a routine of the turn.
+void on_economy(TurnState& s, const std::function<void(EconomyState&)>& fn) {
+    EconomyState e;
+    const auto lend = [&] {
+        std::swap(e.colonies, s.colonies);
+        std::swap(e.planets, s.planets);
+        std::swap(e.stars, s.stars);
+        std::swap(e.leaders, s.leaders);
+        std::swap(e.players, s.players);
+        std::swap(e.events, s.events);
+        std::swap(e.ships, s.ships);
+        std::swap(e.rng, s.rng);
+    };
+    lend();
+    e.num_colonies = s.num_colonies;
+    e.num_players = s.num_players;
+    e.num_ships = s.num_ships;
+    e.difficulty = s.difficulty;
+    fn(e);
+    lend();
+}
+
+// A building of colony 0 is destroyed as by a saboteur in the turn (0x145EA).
+void destroyed(TurnState& s, const TurnRules& rules, int building) {
+    on_economy(s, [&](EconomyState& e) {
+        const ColonyAttackRules tables{.economy = &rules.economy,
+                                       .combat = &rules.combat,
+                                       .design = &rules.design,
+                                       .ai = &rules.ai,
+                                       .leaders = &rules.leaders};
+        const ColonyAttackEnv env;
+        ColonyLoss(e, tables, env).remove_building(0, building);
+    });
+}
+
+// Colony 0 with a building and an item that needs it, a rich empire that may build freighters.
+TurnState with_item(int building, int item) {
+    TurnState s = one_star({3});
+    put_colony(s, 0, 0, kPlayer, false);
+    s.players.w32(kPlayer, kTreasury, 100000);
+    s.players.w8(kPlayer, kFreighterTech, 3);
+    s.colonies.w8(0, 0x136 + building, 1);
+    s.colonies.w16(0, 0x115, static_cast<std::uint16_t>(item));
+    return s;
+}
+
+// The same with ship 1 under construction.
+TurnState with_ship(int building, int kind, int hull) {
+    TurnState s = with_item(building, -101);
+    put_ship(s, 1, kind);
+    s.ships.w8(1, 0x10, static_cast<std::uint32_t>(hull));
+    s.ships.w8(1, kShipMode, 6);
+    s.ships.w16(1, 0x5E, 375);
+    return s;
+}
+
+void buy_item(TurnState& s, const TurnRules& rules, std::uint16_t colony = 0) {
+    const auto r = apply_command(s, rules, Command{.player = kPlayer, .order = BuyProduction{.colony = colony}});
+    INFO(r.message);
+    REQUIRE(r.ok());
+}
+
+void end_turn(TurnState& s, const TurnRules& rules) {
+    const TurnReport report = run_turn(s, rules);
+    INFO(report.error);
+    REQUIRE(report.ok);
+}
+
+bool same_game(const TurnState& a, const TurnState& b) {
+    return a.colonies.bytes() == b.colonies.bytes() && a.players.bytes() == b.players.bytes() &&
+           a.ships.bytes() == b.ships.bytes() && a.planets.bytes() == b.planets.bytes() &&
+           a.stars.bytes() == b.stars.bytes() && a.leaders.bytes() == b.leaders.bytes() && a.rng.seed() == b.rng.seed();
+}
+
+// The bought item of the colony is gone and its production still there: every order is taken, none locks the next one,
+// and what is built then gets the production, all as without the switches.
+void check_free(TurnState stuck, int colony) {
+    REQUIRE(stuck.colonies.i16(colony, 0x115) == kQueueEmpty);
+    const int paid = stuck.colonies.u16(colony, kCarry);
+    REQUIRE(paid > 0);
+    const auto run = [&](const TurnRules& rules) {
+        TurnState s = stuck;
+        Command automatic = queue_of(colony, {-1, -1, -1, -1, -1, -1, -1});
+        std::get<SetBuildQueue>(automatic.order).autobuild = true;
+        CHECK(apply_command(s, rules, automatic).ok());
+        CHECK(s.colonies.u8(colony, 0x129) == 1);
+        CHECK(apply_command(s, rules, queue_of(colony, kOnlyTradeGoods)).ok());
+        CHECK(s.colonies.u8(colony, 0x129) == 0);
+        CHECK(apply_command(s, rules, queue_of(colony, kOnlyFreighters)).ok());
+        CHECK(apply_command(s, rules, queue_of(colony, kOnlyTradeGoods)).ok());  // no lock on what came after it
+        CHECK(apply_command(s, rules, queue_of(colony, kOnlyFreighters)).ok());
+        CHECK(s.colonies.u16(colony, kCarry) == paid);
+        const int before = s.players.i16(kPlayer, kFreighters);
+        end_turn(s, rules);
+        CHECK(s.colonies.u16(colony, kCarry) == 0);
+        CHECK(s.players.i16(kPlayer, kFreighters) == before + 5);
+        return s;
+    };
+    const auto none = rules_with({});
+    const auto locking = locking_rules();
+    const auto shown = static_cast<std::uint16_t>(colony);
+    CHECK(build_screen_view(stuck, *locking, kPlayer, shown)->bought_gone);
+    CHECK_FALSE(build_screen_view(stuck, *none, kPlayer, shown)->bought_gone);  // 1.31 keeps the first place closed
+    CHECK(same_game(run(*none), run(*locking)));
+}
+
+}  // namespace
+
+TEST_CASE("faults: a bought item that leaves the list with its building does not lock the colony (#1180)",
+          "[sim][faults]") {
+    struct Way {
+        const char* name;
+        TurnState (*start)();
+        int building;
+    };
+    const std::array<Way, 3> ways{{
+        {"a large ship and its yard", [] { return with_ship(8, 0, 2); }, 8},
+        {"a troop ship and the barracks", [] { return with_ship(22, 2, 0); }, 22},
+        {"terraforming under a shield",
+         [] {
+             TurnState s = with_item(28, 0x2C);
+             s.planets.w8(0, 8, 1);  // a hostile world that only the shield makes better
+             s.colonies.w8(0, 0xE2, 2);
+             return s;
+         },
+         28},
+    }};
+    const auto rules = locking_rules();
+    for (const Way& way : ways) {
+        for (const bool sold : {true, false}) {
+            CAPTURE(way.name, sold);
+            TurnState s = way.start();
+            buy_item(s, *rules);
+            // As long as it stands there it is locked.
+            CHECK(apply_command(s, *rules, queue_of(0, kOnlyTradeGoods)).refusal == CommandRefusal::bought_item_locked);
+            if (sold) {
+                const auto r = apply_command(
+                    s, *rules,
+                    Command{.player = kPlayer,
+                            .order = SellBuilding{.colony = 0, .building = static_cast<std::uint8_t>(way.building)}});
+                INFO(r.message);
+                REQUIRE(r.ok());
+            } else {
+                destroyed(s, *rules, way.building);
+            }
+            check_free(s, 0);
+            // A game that has stood like this for some turns: nobody could order anything, it goes on at once.
+            for (int turn = 0; turn < 3; ++turn) {
+                end_turn(s, *rules);
+            }
+            check_free(s, 0);
+        }
+    }
+}
+
+TEST_CASE("faults: two colonies bought the building that only one can have (#1180)", "[sim][faults]") {
+    // Building 9 of the empire, building 48 of the star: finished in one colony it leaves the list of the other.
+    for (const std::int16_t item : {std::int16_t{9}, std::int16_t{48}}) {
+        CAPTURE(item);
+        const auto rules = locking_rules();
+        TurnState s = one_star({3, 3, 1});
+        s.players.w32(kPlayer, kTreasury, 100000);
+        s.players.w8(kPlayer, kFreighterTech, 3);
+        for (int c = 0; c < 2; ++c) {
+            put_colony(s, c, c, kPlayer, false);
+            s.colonies.w16(c, 0x115, static_cast<std::uint16_t>(item));
+        }
+        buy_item(s, *rules, 0);
+        buy_item(s, *rules, 1);
+        end_turn(s, *rules);
+        CHECK(s.colonies.u16(0, kCarry) == 0);
+        check_free(s, 1);
+    }
+}
+
+TEST_CASE("faults: what stands first after the bought item is not locked, the bought one is (#1180)", "[sim][faults]") {
+    const auto rules = locking_rules();
+    SECTION("the next item only gets the production") {
+        TurnState s = with_ship(8, 0, 2);
+        s.colonies.w16(0, 0x117, static_cast<std::uint16_t>(kQueueFreighters));
+        buy_item(s, *rules);
+        destroyed(s, *rules, 8);
+        REQUIRE(s.colonies.i16(0, 0x115) == kQueueFreighters);
+        CHECK(apply_command(s, *rules, queue_of(0, {kQueueTradeGoods, kQueueFreighters, -1, -1, -1, -1, -1})).ok());
+    }
+    SECTION("a building whose discount goes with the building it replaces is still the bought one") {
+        for (const auto& [item, old] : {std::pair{8, 40}, std::pair{0x29, 40}, std::pair{0x29, 8}, std::pair{0x17, 24},
+                                        std::pair{0x17, 28}, std::pair{0x18, 28}}) {
+            CAPTURE(item, old);
+            TurnState s = with_item(old, item);
+            buy_item(s, *rules);
+            destroyed(s, *rules, old);
+            REQUIRE(s.colonies.i16(0, 0x115) == item);
+            CHECK(apply_command(s, *rules, queue_of(0, kOnlyFreighters)).refusal == CommandRefusal::bought_item_locked);
+        }
+    }
+}
+
+TEST_CASE("faults: the automatic builder and a computer empire use the production of an item that is gone (#1180)",
+          "[sim][faults]") {
+    constexpr int kFactory = 7;  // cheaper than what was bought
+    for (const PlayerId owner : {kPlayer, kOther}) {
+        CAPTURE(owner);
+        const auto rules = locking_rules();
+        TurnState s = one_star({3, 3});
+        put_colony(s, 0, 0, kPlayer, false);
+        put_colony(s, 1, 1, owner, false);
+        s.players.w8(owner, 0x117 + rules->ai.building_tech[kFactory], 3);
+        s.colonies.w16(1, kCarry, 375);
+        s.colonies.w8(1, 0x129, owner == kPlayer ? 1 : 0);
+        for (int turn = 0; turn < 10 && s.colonies.u16(1, kCarry) != 0; ++turn) {  // it may draw another item first
+            end_turn(s, *rules);
+        }
+        CHECK(s.colonies.u16(1, kCarry) == 0);
+        CHECK(s.colonies.u8(1, 0x136 + kFactory) == 1);
+    }
 }
