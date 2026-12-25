@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
 
 #include "../../src/app/src/battle_questions.hpp"
 #include "../save/synthetic_save.hpp"
@@ -156,6 +157,43 @@ TEST_CASE("run turns: a run gives the game of the same number of single turns, b
     }
     CHECK(single.session.save->header.stardate_x10 == run.session.save->header.stardate_x10);
     CHECK(game_bytes(run) == game_bytes(single));
+}
+
+TEST_CASE("TURN that comes again before the next picture lets the windows of the turn open", "[app][turn][run]") {
+    for (const bool classic : {false, true}) {
+        INFO((classic ? "classic" : "remake"));
+        Game g;
+        setup(g, classic ? "openmoo2-turn-again-c" : "openmoo2-turn-again", classic);
+        // The automatic save of this turn has no folder to go to: a box says so after the turn.
+        const fs::path file = fs::path(g.options.load).parent_path() / "no-folder";
+        std::ofstream(file) << "a file";
+        g.session.auto_save_dir = file / "saves";
+        const auto press = [&g](bool shift) {
+            ui::InputEvent t = shift_t();
+            t.shift = shift;
+            if (!g.comforts->key(t)) {
+                g.stack->handle(t);
+            }
+        };
+        const auto map = [&g]() -> ui::GalaxyMapScreen& {
+            auto* top = dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top());
+            REQUIRE(top != nullptr);
+            return *top;
+        };
+        // Pressed three times while the program was busy.
+        for (int n = 0; n < 3; ++n) {
+            press(false);
+        }
+        press(true);  // nor does a run of turns begin
+        CHECK(g.session.save->header.stardate_x10 == 35001);
+        CHECK_FALSE(g.session.pending_reports.empty());
+        CHECK_FALSE(g.session.run.active);
+        // Without a window to come TURN works again (the made-up data have no pictures, so none can be clicked away).
+        REQUIRE(map().has_start_prompt());
+        map().set_start_prompt(nullptr);
+        press(false);
+        CHECK(g.session.save->header.stardate_x10 == 35002);
+    }
 }
 
 TEST_CASE("run turns: the limit ends a run and says so", "[app][run]") {

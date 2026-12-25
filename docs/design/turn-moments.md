@@ -1,0 +1,52 @@
+# The moments between a turn, its battles and its windows
+
+Status 2026-12-25, read in the code for #1127. For everybody who adds a window, a question or a key: every state in which the program waits between the
+click on TURN and the free map, and what a save, a key or the closed window does there. What a save of such a moment holds is explained in
+[`battle-save.md`](battle-save.md), the ways to save in [`save-games.md`](save-games.md).
+
+## How the moments follow each other
+
+1. **TURN** (`set_turn_handler` in `app.cpp`): perhaps the question about forgotten orders, then `turn_button` or, with several people, `end_seat`.
+2. **The turn runs** on a thread (`TurnWorker`, `turn_run.cpp`). A turn that asks nothing is over before the click has returned; else the screen
+   `turn-battles` takes the map's place and shows one pause after the other.
+3. **After the turn** (`next_map`): the next person, the end of the game, or a new map whose *start prompt* opens one window per tick (`turn_prompt`)
+   until none is left.
+
+The program takes no input while a turn is worked out. Keys and clicks of that time come **all together** with the next picture, so several can meet one
+new screen before it has had a tick.
+
+## The states
+
+F5 and F9 work on the map, its lists and boxes and in a battle only; everywhere else they do nothing. "Before" = the save holds the game before the turn and
+the section `TURN`.
+
+| State | Screen | The answer counts | F5 / F9 | Window closed: slot 10 holds | Escape |
+|---|---|---|---|---|---|
+| question about forgotten orders | `confirm-box` | at the click | no | the game | no turn |
+| a person is called to the computer | `hand-over`, `next-player` | - | no | before, or the game with who was not told yet | - |
+| whom to attack, with its notices and the question about a treaty | `battle-target`, `notice-box`, `confirm-box` | with the next tick of `turn-battles` | no | before, the same question | no attack |
+| what to do with a beaten colony; a bombing | `colony-popup` | the same; every bomb at once | no | before, bombs that have fallen count | leaves the colony alone |
+| a monster asks for money | `monster-demand` | the same | no | before, the same question | not paid |
+| attack announced, report, bombing, ships lost, film, ground battle, speech of a leader | `battle-attacked`, `combat-report`, `bombing-report`, `notice-box`, `event-clip`, `ground-combat`, `audience` | nothing to answer; the turn goes on when it closes | ground battle only | before, the same window | closes |
+| space battle | `tactical` | every order at once | yes, Remake | before, with every order | game menu |
+| council | `council` | when the screen closes, not at the vote | no | before, the council from its beginning | goes on |
+| windows that tell: invaders, news, reports, arrival, leader's level, spies, statement, summary | `invader-room`, `news`, `notice-box`, `arrival-report`, `leader-notice`, `science`, `audience`, `turn-summary` | read when it **opens** | no | the game before the window (Remake) | closes |
+| windows that ask: landing, research, race picks, leader, settling, request of an empire, idle or conquered colony | `landing`, `research-advisor`, `picks-again`, `leader-offer`, `confirm-box`, `planet-choice`, `audience`, `colony` | with the order it gives | colony only | the game; the question comes again | refuses, or nothing where an answer is needed |
+| between two windows | `galaxy-map` with a start prompt, one tick | - | - | the game before the last window | - |
+| a window waits for a missing file | `galaxy-map`, `windows_held` | TURN shows it again | yes | the game, the window comes again | game menu |
+| turns that follow by themselves | `run-turns`, `turn-note` | any key stops them | no | the game | stops |
+| end of the game | `video`, `score`, `hall-of-fame` | - | no | **nothing is written** (#1130) | goes on |
+
+F10 opens the pages of the settings over every state but films and help boxes; saving, loading, a new game and quitting are dimmed there. Loading another game
+is therefore possible on the map, its lists and in a battle: the turn is dropped where it stands. The switches of a battle cannot be changed in the settings
+while a turn runs.
+
+## Rules that keep it whole
+
+- **An answer is written down by the next tick of `turn-battles`, never by the window.** Until then a save opens with the window again.
+- **TURN is not taken while a start prompt waits.** Several presses during a long turn would else end the next turns before anybody has seen the windows
+  of the first one. Other keys and clicks on the map may come between two windows: the window follows when their screen closes.
+- **What tells is read when it opens, what asks when it is answered.** A new window of the first kind goes through `tell` in `turn_prompt`, or a save loses it.
+- **A loaded turn begins with the switches of its save, the player's settings stay his.** Only a switch he changes in a battle is stored.
+- **From the first screen of the end on the game counts as left** (`Session::in_game`): nothing the program saves by itself touches slot 10.
+- **Every state has its human.** With several people `human_of` (`turn_run.cpp`) says whose eyes a window is for.
