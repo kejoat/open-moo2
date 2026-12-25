@@ -845,7 +845,8 @@ the set-up; a load keeps the player's setting and ignores the byte of the save).
 
 - The turn start runs for the ships of both sides. The turn order holds every ship of the battle (the planet slot too),
   sorted by **falling initiative** (speed + beam attack / 10, [`combat.md`](combat.md) 3) with the Watcom library sort;
-  ships with the same initiative come in the order that sort leaves them.
+  ships with the same initiative come in the order that sort leaves them. The tenth is truncated towards 0: attacks 50 and 59 give the
+  same value, -9 gives 0 (0x42e66, oracle, 2026-12-25); Remake: `fix.combat.initiative_fraction`.
 - Both side modes are set before the first ship acts. The end of a turn of one side (the "end of turn" button) ends only
   that side's ships: the list goes on with the other side.
 - After the last ship all stacks fly (section 14: every stack whose counter is not 0xff, both sides' at once), and the
