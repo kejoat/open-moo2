@@ -61,7 +61,7 @@ Kommt sie in einen **neuen Ordner**, nimm mit, was neben dem alten Programm lieg
 
 | Du benutzt | Nimm mit | Wenn du es vergisst |
 | --- | --- | --- |
-| das Programm wie üblich | die Datei `openmoo2.ini` | Einstellungen, eigene Tasten und eigene Baulisten fangen von vorn an. Nennt die Datei einen eigenen Ordner für Spielstände (`save_dir`) oder für das importierte Spiel (`data_dir`), findet das Programm auch die nicht. Steht dort nur ein Name ohne ganzen Pfad, liegt der Ordner meistens neben dem alten Programm: Nimm ihn auch mit |
+| das Programm wie üblich | die Datei `openmoo2.ini` | Einstellungen, eigene Tasten und eigene Bauvorlagen fangen von vorn an. Nennt die Datei einen eigenen Ordner für Spielstände (`save_dir`) oder für das importierte Spiel (`data_dir`), findet das Programm auch die nicht. Steht dort nur ein Name ohne ganzen Pfad, liegt der Ordner meistens neben dem alten Programm: Nimm ihn auch mit |
 | den portablen Modus (neben dem Programm liegt eine Datei `portable.txt`) | `portable.txt` und den Ordner `userdata` | das Programm sucht in den üblichen Ordnern: Spielstände, Einstellungen und das importierte Spiel scheinen weg zu sein |
 
 **Es ist nichts verloren,** wenn du schon gestartet hast: Deine Dateien liegen noch dort, wo sie waren. Beende das Spiel, kopiere
