@@ -10250,6 +10250,62 @@
 			]
 		},
 		{
+			"id": "fix.leaders.captured_on_the_way",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "No leader for a ship that was taken",
+				"de": "Kein Anführer für ein erobertes Schiff"
+			},
+			"sees": {
+				"en": "One of your leaders serves on a ship of the enemy.",
+				"de": "Einer deiner Anführer dient auf einem Schiff des Feindes."
+			},
+			"when": {
+				"en": "When a ship is captured while its new leader is still travelling to it.",
+				"de": "Wenn ein Schiff erobert wird, während sein neuer Anführer noch zu ihm reist."
+			},
+			"right": {
+				"en": "He comes back to you, as he does when the ship is destroyed.",
+				"de": "Er kommt zu dir zurück, wie er es bei der Zerstörung des Schiffs tut."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Sends a leader who is on the way back to your pool when the ship changes its owner.",
+				"de": "Schickt einen Anführer unterwegs in deine Reserve zurück, wenn das Schiff den Besitzer wechselt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "138"
+			},
+			"issue": 816,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 816,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
