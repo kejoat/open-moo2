@@ -107,6 +107,11 @@ diplomacy relation event, so they only act on AI candidates with contact, and no
   cleared and the empire is eliminated (`empire_eliminate` 0xE45FF). The council check records these bodies' arguments
   (`("absorb", empire, master)`, `("star_handover", star, empire, new owner)`) and compares them with the model's effect list; the bodies themselves
   are ported in `endgame.py` and checked in section 9b. *Live*: the three absorbed empires had the eliminated byte set (+0x24 = 1).
+* **An offer is no hand-over yet (#1184).** A computer empire that gives up a star in a battle (step 25) leaves 8 + the attacker's number there (16 + in a
+  game for 13 empires); step 5 of the next turn decides about it. When a ruling is refused in the same turn, the pass after the council would take the
+  offer for the number of an empire. The remake leaves offers to step 5, in both modes; what the original does with one there is not known (*read only*).
+  A save of such a game stays refused (a colony has an owner that does not exist): the hand-over wrote over the number of the former owner in every place
+  (owner, origin of the people, mark), and step 5 would have to ask of that empire whether the star may be given at all.
 
 ## 6. The end of the game (`turn_advance` 0x13870, oracle with the screens and clips recorded)
 

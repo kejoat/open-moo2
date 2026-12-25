@@ -442,6 +442,17 @@ TEST_CASE("turn links: a refused ruling hands the other empires over and starts 
     }
 }
 
+TEST_CASE("turn links: a refused ruling leaves a star that was given up in a battle of the same turn alone",
+          "[sim][turn][council]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kMark = 0x67, kOffered = 8;
+    TurnState t = council_game(4);
+    t.stars.w8(1, kMark + 1, kOffered + 3);  // step 25 of this turn: empire 1 offers its star to empire 3
+    REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 2, .answer = 1})).ok);
+    CHECK(t.colonies.u8(1, 0) == 1);                  // not to an empire 11 that does not exist
+    CHECK(t.stars.u8(1, kMark + 1) == kOffered + 3);  // step 5 of the next turn decides
+}
+
 TEST_CASE("turn links: the council knows who holds the planet at the first star", "[sim][turn][council]") {
     const TurnRules rules = classic_rules();
     constexpr int kPlanetKind = 4, kPlanet = 3, kGasGiant = 2;
