@@ -454,6 +454,19 @@ TEST_CASE("remake save: the writer refuses what would not parse back", "[save][r
             CHECK(parse_remake_save(*fits, "x").has_value());
         }
     }
+    SECTION("more options or overlays than a game can have (#1064)") {
+        for (const auto names : {&RemakeMeta::options, &RemakeMeta::overlays}) {
+            RemakeSave many = r;
+            (many.meta.*names).assign(kMostRuleNames, "opt.ui.two");
+            const auto fits = serialize_remake_save(many, "x");
+            REQUIRE(fits.has_value());
+            CHECK(parse_remake_save(*fits, "x").has_value());
+            (many.meta.*names).emplace_back("opt.ui.three");
+            const auto refused = serialize_remake_save(many, "x");
+            REQUIRE_FALSE(refused.has_value());
+            CHECK(refused.error().code == RemakeErrorCode::too_large);
+        }
+    }
     SECTION("bad version") {
         r.meta.remake_version = "1.2";
         CHECK_FALSE(serialize_remake_save(r).has_value());
