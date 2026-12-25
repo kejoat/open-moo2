@@ -4,9 +4,14 @@
 // Synthetic folders and disc images, a made-up edition table; nothing needs the player's game data.
 #include "openmoo2/app/import_flow.hpp"
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <string_view>
+#include <thread>
 
 #include "first_start_fixture.hpp"
+#include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -15,6 +20,7 @@ namespace fs = std::filesystem;
 namespace app = openmoo2::app;
 namespace c = openmoo2::content;
 namespace fx = openmoo2::test::first_start;
+namespace ui = openmoo2::ui;
 
 namespace {
 
@@ -192,21 +198,56 @@ TEST_CASE("import flow: an error names the file and the reason, and the list com
     CHECK(fs::exists(root / "game" / "FONTS.LBX"));
 }
 
-TEST_CASE("import flow: stopping an import returns to the list", "[app][first-start]") {
-    const fs::path root = fx::scratch("flow-stop");
-    const c::EditionTable table = fx::fake_table();
-    fx::make_game(root / "game");
-    app::FlowConfig cfg = config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}});
-    app::ImportFlow flow(cfg);
-    flow.search();
-    flow.wait_idle();
-    // Ask to stop before the import starts: the first progress report of the importer ends it.
-    flow.start_import();
-    flow.cancel();
-    flow.wait_idle();
-    const app::FlowSnapshot s = flow.snapshot();
-    // Either the import was faster than the request (done) or it stopped (choose, with the notice).
-    CHECK((s.phase == app::FlowPhase::done ||
-           (s.phase == app::FlowPhase::choose && s.notice == app::FlowNotice::cancelled)));
-    CHECK(fs::exists(root / "game" / "FONTS.LBX"));
+// The import is held at its first file until the stop was asked for: an import that ran to its end is no stopped one
+// (#1189). Stopped by the program, and by Escape on the page of the running import.
+TEST_CASE("import flow: a stopped import returns to the list, leaves no game and can be started again",
+          "[app][first-start]") {
+    for (const bool by_key : {false, true}) {
+        CAPTURE(by_key);
+        const fs::path root = fx::scratch("flow-stop");
+        const c::EditionTable table = fx::fake_table();
+        fx::make_game(root / "game");
+        std::atomic<bool> hold{false};
+        std::atomic<bool> held{false};
+        app::FlowConfig cfg = config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}});
+        cfg.on_file_hook = [&](std::string_view) {
+            while (hold) {
+                held = true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        };
+        app::ImportFlow flow(cfg);
+        app::ImportScreen screen(flow, openmoo2::Language::english, {});
+        flow.search();
+        flow.wait_idle();
+        hold = true;
+        flow.start_import();
+        for (int ms = 0; ms < 30000 && !held; ++ms) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        (void)screen.tick();
+        if (by_key) {
+            ui::InputEvent escape;
+            escape.type = ui::InputEvent::Type::key_down;
+            escape.key = ui::Key::escape;
+            CHECK(screen.handle(escape).kind == ui::Transition::Kind::stay);
+        } else {
+            flow.cancel();
+        }
+        hold = false;
+        flow.wait_idle();
+        REQUIRE(held);  // else the import never came to a file
+        const app::FlowSnapshot s = flow.snapshot();
+        CHECK(s.phase == app::FlowPhase::choose);
+        CHECK(s.notice == app::FlowNotice::cancelled);
+        CHECK_FALSE(s.result.has_value());
+        CHECK(s.entries.size() == 1);  // the copy is still in the list
+        CHECK_FALSE(fs::exists(root / "data" / "import-manifest.json"));
+        CHECK(fs::exists(root / "game" / "FONTS.LBX"));  // the player's copy is only read
+
+        flow.start_import();
+        flow.wait_idle();
+        CHECK(flow.snapshot().phase == app::FlowPhase::done);
+        CHECK(fs::exists(root / "data" / "import-manifest.json"));
+    }
 }
