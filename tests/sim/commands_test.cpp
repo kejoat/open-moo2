@@ -499,6 +499,19 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(none.colonies.u16(kColony, 0x115) == static_cast<std::uint16_t>(kQueueTradeGoods));
         CHECK(none.colonies.u16(kColony, 0x12C) == bought);
         CHECK(apply_command(s, fixed, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
+        // The bought item is gone (a ship leaves the queue with its yard): the paid production stays, and the player
+        // may order the item that gets it (#1156).
+        for (const std::int16_t first : {kQueueEmpty, kQueueTradeGoods, kQueueHousing}) {
+            CAPTURE(first);
+            TurnState gone = s;
+            gone.colonies.w16(kColony, 0x115, static_cast<std::uint16_t>(first));
+            gone.colonies.w16(kColony, 0x117, 0xFFFF);
+            CHECK(apply_command(gone, fixed, queue({kQueueSpy, kQueueTradeGoods, -1, -1, -1, -1, -1})).ok());
+            CHECK(gone.colonies.u16(kColony, 0x12C) == bought);
+            // The new first item gets it, so from now on it is locked like a bought one.
+            CHECK(apply_command(gone, fixed, queue({kQueueTradeGoods, -1, -1, -1, -1, -1, -1})).refusal ==
+                  CommandRefusal::bought_item_locked);
+        }
         CHECK(build_screen_view(s, fixed, kPlayer, kColony)->bought_locked);
         CHECK_FALSE(build_screen_view(s, rules, kPlayer, kColony)->bought_locked);
     }

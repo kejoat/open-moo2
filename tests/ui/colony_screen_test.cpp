@@ -56,6 +56,16 @@ TEST_CASE("colony layout: the building grid equals the reference of the original
                                                                        {0, 0, 9, 0, 0, 14}}});
 }
 
+// A sale leaves a ruin in the placing the open screen keeps; taken back, the building needs its place again (#1257).
+TEST_CASE("colony layout: a building that came back is noticed, a sold one is not", "[ui][colony]") {
+    const sim::ColonyView whole = view_of(2, {1, 5, 40}, 7);
+    const sim::ColonyView sold = view_of(2, {1, 40}, 7);
+    CHECK_FALSE(ui::building_came_back(whole, whole));
+    CHECK_FALSE(ui::building_came_back(whole, sold));
+    CHECK(ui::building_came_back(sold, whole));
+    CHECK(ui::building_came_back(view_of(2, {1, 5}, 7), whole));  // a satellite
+}
+
 TEST_CASE("colony layout: a full grid uses the replacement slots, satellites are listed and hide each other",
           "[ui][colony]") {
     std::initializer_list<std::size_t> all = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16,
