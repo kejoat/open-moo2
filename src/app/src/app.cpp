@@ -871,7 +871,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             }
             if (!begin.empty() && !save::is_remake_save(begin)) {
                 OPENMOO2_LOG_INFO("app", "{} holds no save: it is written over", log::path_str(path));
-                if (!keep_unknown_file(path)) {
+                if (!keep_as_backup(path)) {
                     return std::format("{} cannot be kept and is not written over", content::to_utf8(path));
                 }
             }
@@ -1164,6 +1164,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
         OPENMOO2_LOG_INFO("app", "the game was saved in the middle of a turn: {} answers and battles are played again",
                           session.turn->steps.size());
+        remember_loaded_state(session, load_path);  // left before the turn has run again, nothing is written (#1118)
         return turn_screen(session, options.load);
     }
     if (hotseat_game(session)) {

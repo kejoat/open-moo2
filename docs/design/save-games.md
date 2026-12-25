@@ -42,7 +42,7 @@ save and the turn's auto-saves elsewhere (for scripted runs).
 ### What stands in the way (#556, #1122)
 
 Before the program writes over a file of the table above that holds **another game** than the running one, in the Remake also a **further state of the same
-game**, it keeps that file as `KEPT1`, `KEPT2` and so on; a kept state goes only when a newer one of the same game has got as far, for up to ten games. The whole rule, what happens when it is not
+game**, it keeps that file as `KEPT1`, `KEPT2` and so on: of each game the end of every way that was played, for up to ten games. The whole rule, what happens when it is not
 possible, where the player finds the files and what becomes of the `.backup` files of older versions: [`kept-games.md`](kept-games.md).
 
 In Classic slot 10 is written as soon as a new game is made, as in the original (#990). Such a first save (no name, first date) has not been played, so it
@@ -137,7 +137,7 @@ compare "load A, play, load B" with loading B directly, and playing on after sav
 | `save_to_slot`, `write_auto_save`, `write_quick_save`, `write_turn_save` | writing; they return the error text, empty = written |
 | `write_closing_save`, `continue_slot` | slot 10 or the second place when the window is closed; what *Continue* loads (#603) |
 | `Keeping` (`app/kept_games.hpp`) | keeps what stands in the way before a save is written; the writing functions ask it |
-| `keep_unknown_file` (there, too) | the same for a file that is no save, called by `write_game_save` itself, so also for `--save-to` |
+| `keep_as_backup` (there, too) | a copy beside the file; for a file that is no save it is called by `write_game_save` itself, so also for `--save-to` |
 | `further_state` (there, too), `further_state_question` | the state of the same game that *Continue* offers |
 | `script_close_problem` | why the script command `close` is refused (#576) |
 | `load_into_session`, `load_game` | loading; `load_game` adds the rule question of an imported save and closes every screen |

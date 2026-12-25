@@ -13,15 +13,18 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../held_file.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "running_game.hpp"
 
 using namespace openmoo2;
@@ -33,21 +36,49 @@ namespace {
 constexpr auto kRemake = save::SidecarMode::modern;
 constexpr auto kClassic = save::SidecarMode::classic;
 
-// The running game at another date, as a program that has just loaded that save.
-void load_state(app::Session& session, int date) {
+// The orders of a way up to a date, one every fifth turn. A way is written as its branches: "a", or "a150b" for the way
+// that leaves the first one at 3515.0.
+std::vector<std::string> orders_of(const std::string& way, int date) {
+    std::vector<std::string> out;
+    for (int turn = 0; 35000 + turn < date; turn += 5) {
+        char branch = way.front();
+        for (std::size_t at = 1; at < way.size();) {
+            std::size_t digits = 0;
+            const int from = std::stoi(way.substr(at), &digits);
+            at += digits;
+            branch = turn >= from ? way.at(at) : branch;
+            ++at;
+        }
+        out.push_back(std::to_string(35000 + turn) + " order " + branch);
+    }
+    return out;
+}
+
+// The running game at another date of a way, as a program that has just loaded that save.
+void load_state(app::Session& session, int date, const std::string& way = "a") {
     auto game = std::make_shared<save::SaveFile>(*session.save);
     game->header.stardate_x10 = static_cast<std::uint16_t>(date);
     session.save = game;
+    session.journal = orders_of(way, date);
     session.own_files = std::make_shared<app::OwnFiles>();
 }
 
+// A state of the running game in a file, of which the session knows nothing afterwards.
+void put_state(app::Session& session, const fs::path& file, int date, const std::string& way) {
+    const auto journal = std::exchange(session.journal, orders_of(way, date));
+    save::SaveFile game = *session.save;
+    game.header.stardate_x10 = static_cast<std::uint16_t>(date);
+    REQUIRE(app::write_game_save(session, game, file).empty());
+    session.journal = journal;
+    session.own_files->files.erase(file);
+}
+
 // Another game: its first star stands at `place`.
-void other_game(app::Session& session, std::uint16_t place, std::uint16_t date) {
+void other_game(app::Session& session, std::uint16_t place, int date, const std::string& way = "a") {
     auto game = std::make_shared<save::SaveFile>(*session.save);
     game->stars[0].x = place;
-    game->header.stardate_x10 = date;
     session.save = game;
-    session.own_files = std::make_shared<app::OwnFiles>();
+    load_state(session, date, way);
 }
 
 void played(const fs::path& file, int hours_ago) {
@@ -58,11 +89,13 @@ std::uint16_t date_of(const fs::path& file) {
     return app::read_save_slot(file, 1).stardate_x10;
 }
 
-// The dates of the kept games in a folder, in order.
+// The dates of the kept games in a folder, in order; not the backups.
 std::vector<int> kept_dates(const fs::path& dir) {
     std::vector<int> out;
     for (const fs::path& file : app::kept_files(dir)) {
-        out.push_back(date_of(file));
+        if (app::is_kept_game(file)) {
+            out.push_back(date_of(file));
+        }
     }
     std::ranges::sort(out);
     return out;
@@ -81,50 +114,59 @@ using Dates = std::vector<int>;
 
 }  // namespace
 
-TEST_CASE("kept games: a state goes only when a later one has got as far, however often he looks back (#1122)",
-          "[app][saves][kept]") {
-    Game g = running_game("openmoo2-kept-looks", kRemake);
+TEST_CASE("kept games: the end of every way stays, however often he looks back (#1122)", "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-ways-of", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
-    load_state(g.session, 35200);
-    REQUIRE(app::write_auto_save(g.session).empty());
-    played(ten, 9);
-    const std::string furthest = bytes_of(ten);
-    // One old save after the other, each left again.
-    const auto look_at = [&](int date, const Dates& kept) {
-        INFO("a look at " << date);
-        load_state(g.session, date);
+    const auto leave = [&](int date, const std::string& way, const Dates& kept) {
+        INFO("left at " << date << " on the way " << way);
+        load_state(g.session, date, way);
         REQUIRE(app::write_auto_save(g.session).empty());
         CHECK(date_of(ten) == date);
         CHECK(kept_dates(g.root) == kept);
     };
-    look_at(35100, {35200});
-    look_at(35050, {35100, 35200});
-    look_at(35030, {35050, 35100, 35200});
-    look_at(35020, {35030, 35050, 35100, 35200});
-    look_at(35010, {35020, 35030, 35050, 35100, 35200});
-    look_at(35005, {35010, 35030, 35050, 35100, 35200});  // five at most: the least far goes, not the latest
-    // On from there, the same way: nothing to keep. And back once more: 70 is later than 10, 30 and 50, and further.
-    load_state(g.session, 35070);
-    REQUIRE(app::write_auto_save(g.session).empty());
-    CHECK(kept_dates(g.root) == Dates{35010, 35030, 35050, 35100, 35200});
-    look_at(35060, {35070, 35100, 35200});
-    const auto files = app::kept_files(g.root);  // the one played last first
-    CHECK(bytes_of(files.back()) == furthest);
-    CHECK(fs::last_write_time(files.back()) <
-          fs::file_time_type::clock::now() - std::chrono::hours(8));  // the day it was played
-    // Later and further than all of them. On the same date the one written last.
-    for (int round = 1; round <= 2; ++round) {
-        load_state(g.session, 35210);
-        auto game = std::make_shared<save::SaveFile>(*g.session.save);
-        game->players[0].treasury_bc += round;
-        g.session.save = game;
-        REQUIRE(app::write_auto_save(g.session).empty());
-        const std::string now = bytes_of(ten);
-        load_state(g.session, 35020);
-        REQUIRE(app::write_auto_save(g.session).empty());
-        REQUIRE(kept_dates(g.root) == Dates{35210});
-        CHECK(bytes_of(app::kept_files(g.root).front()) == now);
+    leave(35200, "a", {});
+    played(ten, 9);
+    const std::string furthest = bytes_of(ten);
+    // One old save after the other, some with a few turns: all of them lie on the way to 200.
+    for (const int date : {35100, 35050, 35103, 35020}) {
+        leave(date, "a", {35200});
     }
+    CHECK(bytes_of(app::kept_files(g.root).front()) == furthest);
+    CHECK(fs::last_write_time(app::kept_files(g.root).front()) <
+          fs::file_time_type::clock::now() - std::chrono::hours(8));  // the day it was played
+    // Tries from old saves are ways of their own.
+    leave(35110, "a100b", {35200});
+    leave(35108, "a100c", {35110, 35200});
+    leave(35060, "a50d", {35108, 35110, 35200});
+    leave(35058, "a50e", {35060, 35108, 35110, 35200});
+    leave(35057, "a50f", {35058, 35060, 35108, 35110, 35200});
+    // More than five: the one goes with which the fewest turns are lost, of two like that the older one.
+    leave(35056, "a50g", {35057, 35058, 35060, 35110, 35200});
+    leave(35055, "a50h", {35056, 35058, 35060, 35110, 35200});
+    leave(35052, "a50i", {35055, 35058, 35060, 35110, 35200});
+    // The one written last stays only when it is worth four turns.
+    leave(35010, "a", {35055, 35058, 35060, 35110, 35200});
+    // Played on past an end of a way: that one lies on the way now, and 200 does not.
+    leave(35130, "a100b", {35055, 35058, 35060, 35110, 35200});
+    leave(35010, "a", {35055, 35058, 35060, 35130, 35200});
+}
+
+TEST_CASE("kept games: when two have to go it is counted anew after the first (#1122)", "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-anew", kRemake);
+    fs::create_directories(g.root);
+    // Two ways that parted at 185 are worth five turns each, as long as the other one is there.
+    const std::vector<std::pair<int, std::string>> ways{{35200, "a"},    {35190, "a150b"}, {35190, "a150b185c"},
+                                                        {35060, "a50d"}, {35061, "a50e"},  {35062, "a50f"}};
+    int number = 0;
+    for (const auto& [date, way] : ways) {
+        const fs::path file = g.root / ("KEPT" + std::to_string(++number) + ".omsave");
+        put_state(g.session, file, date, way);
+        played(file, 100 - number);
+    }
+    put_state(g.session, g.root / "SAVE10.omsave", 35063, "a50g");
+    load_state(g.session, 35010);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(kept_dates(g.root) == Dates{35061, 35062, 35063, 35190, 35200});
 }
 
 TEST_CASE("kept games: the way that is played now is kept, even if an older dead end was further (#1122)",
@@ -134,7 +176,6 @@ TEST_CASE("kept games: the way that is played now is kept, even if an older dead
     // A lost war: its last turn but one in AUTOSAVE, and slot 10 when he left at 200.
     other_game(g.session, 1001, 35199);
     REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
-    played(g.root / "AUTOSAVE.omsave", 31);
     load_state(g.session, 35200);
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, 30);
@@ -142,11 +183,19 @@ TEST_CASE("kept games: the way that is played now is kept, even if an older dead
     load_state(g.session, 35150);
     REQUIRE(app::write_auto_save(g.session).empty());
     REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
-    CHECK(kept_dates(g.root) == Dates{35200});  // 199 is behind it
+    CHECK(kept_dates(g.root) == Dates{35200});  // 199 lies on the way to it
     fs::remove(g.root / "AUTOSAVE.omsave");
-    load_state(g.session, 35190);
+    load_state(g.session, 35190, "a150b");
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, 5);
+    // A turn of the running game with one more order.
+    const auto play_on = [&](int date, const std::string& order) {
+        g.session.journal.push_back(std::to_string(g.session.save->header.stardate_x10) + " " + order);
+        auto game = std::make_shared<save::SaveFile>(*g.session.save);
+        game->header.stardate_x10 = static_cast<std::uint16_t>(date);
+        g.session.save = game;
+        REQUIRE(app::write_auto_save(g.session).empty());
+    };
     SECTION("another game takes slot 10") {
         other_game(g.session, 1002, 35300);
         REQUIRE(app::write_auto_save(g.session).empty());
@@ -157,38 +206,103 @@ TEST_CASE("kept games: the way that is played now is kept, even if an older dead
             load_state(g.session, look);
             REQUIRE(app::write_auto_save(g.session).empty());
         }
-        CHECK(kept_dates(g.root) == Dates{35050, 35103, 35190, 35200});
+        CHECK(kept_dates(g.root) == Dates{35190, 35200});
+    }
+    SECTION("the lost war is opened again and played on for a turn") {
+        load_state(g.session, 35100);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        for (const fs::path& file : app::kept_files(g.root)) {
+            if (date_of(file) == 35200) {
+                REQUIRE(app::load_into_session(g.options, g.session, file).has_value());
+                break;
+            }
+        }
+        REQUIRE(g.session.save->header.stardate_x10 == 35200);
+        play_on(35201, "once more");
+        other_game(g.session, 1002, 35300);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root) == Dates{35190, 35201});
     }
     SECTION("an evening with the quick save and the quick load") {
-        save::SaveFile old = *g.session.save;
-        old.header.stardate_x10 = 35150;
         const fs::path three = g.root / "SAVE3.omsave";
-        REQUIRE(app::write_game_save(g.session, old, three).empty());
+        put_state(g.session, three, 35150, "a");
         played(three, 29);
         REQUIRE(app::load_into_session(g.options, g.session, three).has_value());
-        const auto play_on = [&](int date) {
-            auto game = std::make_shared<save::SaveFile>(*g.session.save);
-            game->header.stardate_x10 = static_cast<std::uint16_t>(date);
-            g.session.save = game;
-            REQUIRE(app::write_auto_save(g.session).empty());
-        };
         const fs::path quick = app::quick_save_path(g.options, g.session);
         REQUIRE(app::write_quick_save(g.session, quick).empty());
-        play_on(35152);
+        play_on(35152, "one way");
         CHECK(kept_dates(g.root) == Dates{35190, 35200});
         REQUIRE(app::load_into_session(g.options, g.session, quick).has_value());
-        play_on(35152);
+        play_on(35153, "another way");
         CHECK(kept_dates(g.root) == Dates{35152, 35190, 35200});
-        // The next load finds 153 in slot 10: later than 152, and further.
-        play_on(35153);
+        // Continue offers the one written last, not the lost war.
         load_state(g.session, 35020);
         REQUIRE(app::write_auto_save(g.session).empty());
-        CHECK(kept_dates(g.root) == Dates{35153, 35190, 35200});
-        // Continue offers the one written last, not the lost war.
         const auto further = app::further_state(g.session, ten);
         REQUIRE(further);
         CHECK(further->progress.stardate == 35153);
     }
+}
+
+TEST_CASE("kept games: in a campaign the last state of a map stays, and maps count before turns (#1122)",
+          "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-campaign", kRemake);
+    fs::create_directories(g.root);
+    const fs::path ten = g.root / "SAVE10.omsave";
+    const auto run_of = [](int maps, int attempt) {
+        campaign::Run run{
+            .campaign = "story", .version = "1", .sha256 = std::string(64, 'a'), .seed = 5, .station = "map"};
+        run.attempts = static_cast<decltype(run.attempts)>(attempt);
+        for (int k = 0; k < maps; ++k) {
+            run.results.push_back({.station = "before", .result = "won", .turns = 40});
+        }
+        return run;
+    };
+    const auto put = [&](const fs::path& file, int maps, int attempt, int date, const std::string& way, int hours_ago) {
+        const save::SaveFile game =
+            synthetic_game(static_cast<std::uint32_t>(70 + maps), static_cast<std::uint16_t>(date));
+        save::Sidecar settings;
+        settings.mode = kRemake;
+        settings.journal = orders_of(way, date);
+        settings.campaign_run = campaign::run_lines(run_of(maps, attempt));
+        REQUIRE(save::write_remake_game(file, game, settings, save::kOriginNewGame, {}).empty());
+        played(file, hours_ago);
+    };
+    // The running game stands at the start of a map; only what is in its way is asked for here.
+    const auto make_way = [&](int maps, int attempt, int date) {
+        load_state(g.session, date);
+        auto campaign = std::make_shared<app::CampaignGame>();
+        campaign->run = run_of(maps, attempt);
+        g.session.campaign = campaign;
+        g.session.origin = std::string{save::kOriginNewGame};
+        g.session.origin_sha256.clear();
+        app::Keeping keeping(g.session, app::SaveWriter::automatic, *g.session.save);
+        REQUIRE(keeping.make_way(ten));
+        keeping.written();
+        g.session.campaign.reset();
+    };
+    put(ten, 0, 1, 35060, "a", 50);
+    make_way(1, 1, 35001);  // the first save of the second map
+    CHECK(kept_dates(g.root) == Dates{35060});
+    put(ten, 1, 1, 35040, "a", 40);
+    make_way(1, 2, 35001);  // a new attempt of the same map writes over the lost one, as before
+    CHECK(kept_dates(g.root) == Dates{35060});
+    // The third map at turn 5, and tries on the first one: these go first, although they are longer.
+    put(ten, 2, 1, 35005, "a", 30);
+    int hours = 20;
+    const std::vector<std::pair<int, std::string>> tries{
+        {35031, "a10b"}, {35032, "a10c"}, {35033, "a10d"}, {35034, "a10e"}, {35035, "a10f"}};
+    for (const auto& [date, way] : tries) {
+        make_way(0, 1, 35001);
+        put(ten, 0, 1, date, way, hours--);
+    }
+    make_way(0, 1, 35001);
+    const Dates kept = kept_dates(g.root);
+    CHECK(kept.size() == app::kStatesOfGame);
+    CHECK(std::ranges::count(kept, 35005) == 1);
+    CHECK(std::ranges::count(kept, 35060) == 1);
+    CHECK(std::ranges::count(kept, 35035) == 1);  // written last
+    CHECK(std::ranges::count(kept, 35031) == 0);
 }
 
 TEST_CASE("kept games: who only looks at a save and leaves writes nothing (#1122)", "[app][saves][kept][classic]") {
@@ -282,7 +396,7 @@ TEST_CASE("kept games: two ways of one game, both can always be found (#1122)", 
     played(ten, 9);
     load_state(g.session, 35060);
     REQUIRE(app::write_auto_save(g.session).empty());
-    load_state(g.session, 35080);  // the other way, played on
+    load_state(g.session, 35080, "a60b");  // the other way, played on
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, 2);
     REQUIRE(kept_dates(g.root) == Dates{35120});
@@ -317,11 +431,9 @@ TEST_CASE("kept games: two ways of one game, both can always be found (#1122)", 
         }
     }
     SECTION("an older state of the same way in another file does not take its place") {
-        save::SaveFile earlier = *g.session.save;
-        earlier.header.stardate_x10 = 35070;
         const fs::path quick = app::quick_save_path(g.options, g.session);
-        REQUIRE(app::write_game_save(g.session, earlier, quick).empty());
-        played(quick, 3);
+        put_state(g.session, quick, 35070, "a60b");
+        played(quick, 1);  // whatever the clock says
         load_kept(35120);
         REQUIRE(app::write_quick_save(g.session, quick).empty());
         REQUIRE(app::write_auto_save(g.session).empty());
@@ -330,13 +442,38 @@ TEST_CASE("kept games: two ways of one game, both can always be found (#1122)", 
     SECTION("the automatic save before the state he has loaded is the same way") {
         fs::remove_all(g.root);
         REQUIRE(app::save_to_slot(g.session, 3, "mine").empty());
-        save::SaveFile earlier = *g.session.save;
-        earlier.header.stardate_x10 = 35076;
-        REQUIRE(app::write_game_save(g.session, earlier, ten).empty());
-        played(ten, 1);
+        put_state(g.session, ten, 35076, "a60b");
+        played(g.root / "SAVE3.omsave", 1);  // the older file, as after a copy: the orders tell it
         REQUIRE(app::load_into_session(g.options, g.session, g.root / "SAVE3.omsave").has_value());
         REQUIRE(app::write_auto_save(g.session).empty());
         CHECK(kept_dates(g.root).empty());
+    }
+    SECTION("saves without orders: the date and the time are all there is") {
+        fs::remove_all(g.root);
+        fs::create_directories(g.root);
+        const auto put = [&](const fs::path& file, int date, int hours_ago) {
+            save::SaveFile game = *g.session.save;
+            game.header.stardate_x10 = static_cast<std::uint16_t>(date);
+            save::Sidecar settings;
+            settings.mode = kRemake;
+            settings.journal.assign(300, "35001 " + std::string(4000, 'x'));  // longer than a save holds: cut
+            REQUIRE(save::write_remake_game(file, game, settings, save::kOriginNewGame, {}).empty());
+            played(file, hours_ago);
+        };
+        put(g.root / "SAVE3.omsave", 35100, 5);
+        put(ten, 35090, 6);
+        REQUIRE(app::load_into_session(g.options, g.session, g.root / "SAVE3.omsave").has_value());
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root).empty());  // older than the state that was loaded: the same way
+        put(ten, 35095, 4);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root) == Dates{35095});  // written since: another one
+        put(ten, 35091, 3);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root) == Dates{35091, 35095});  // and nobody can say that 91 lies behind 95
+        put(ten, 35095, 2);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root) == Dates{35091, 35095});
     }
 }
 
@@ -386,6 +523,12 @@ TEST_CASE("kept games: when a game was played last is told by all its saves, not
         CHECK_FALSE(is_there(35110));
         CHECK(is_there(35111));
         CHECK(is_there(35109));  // the one that has just come
+        // It is not thrown away: a backup, which the page shows behind the kept games.
+        const auto files = app::kept_files(g.root);
+        REQUIRE(files.size() == 11);
+        CHECK(date_of(files.back()) == 35110);
+        CHECK(files.back().extension() == app::kBackupSuffix);
+        CHECK(save::load_save_with_sidecar(files.back()).has_value());
     }
     SECTION("a save in another slot counts") {
         other_game(g.session, 1010, 35020);  // the game of 35110, begun again from an old save yesterday
@@ -747,27 +890,23 @@ TEST_CASE("kept games: before a named slot loses its game the Remake asks, Class
             CHECK(german.starts_with("Auf Platz 3 liegt eine andere Partie: Somebody, Sternzeit 3514"));
             CHECK(german.ends_with("Trotzdem hier speichern?"));
         }
-        // A further and later state of that game is kept: this one would go without a trace.
+        // A state on the way to a kept one: nobody is asked, and the file has a backup beside it.
         REQUIRE(app::write_auto_save(g.session).empty());
         REQUIRE(kept_dates(g.root) == Dates{35170});
-        played(three, 50);
-        g.session.language = Language::english;
-        const std::string error = app::save_to_slot(g.session, 3, "mine");
-        CHECK(error.empty() == classic);
-        CHECK((bytes_of(three) == there) == !classic);
-        if (!classic) {
-            CHECK(app::kept_question(g.session, 3).find("A later state of it is kept (stardate 3517.0)") !=
-                  std::string::npos);
-            REQUIRE(app::save_to_slot(g.session, 3, "mine", true).empty());  // YES
-            CHECK(date_of(three) == 35010);
-            CHECK(app::kept_question(g.session, 3).empty());
-        }
+        REQUIRE(app::save_to_slot(g.session, 3, "mine").empty());
+        CHECK(date_of(three) == 35010);
+        CHECK(app::kept_question(g.session, 3).empty());
+        fs::path backup = three;
+        backup += app::kBackupSuffix;
+        CHECK(bytes_of(backup) == there);
+        CHECK(save::load_save_with_sidecar(backup).has_value());
         CHECK(kept_dates(g.root) == Dates{35170});
-        // Played later than the kept one: it is the latest state, and nobody has to be asked.
-        other_game(g.session, 1001, 35140);
-        REQUIRE(app::write_quick_save(g.session, app::quick_save_path(g.options, g.session)).empty());
+        // On another way it is a kept state of its own. The quick save asks nobody either.
+        const fs::path quick = app::quick_save_path(g.options, g.session);
+        other_game(g.session, 1001, 35140, "a120b");
+        REQUIRE(app::write_quick_save(g.session, quick).empty());
         other_game(g.session, 1002, 35010);
-        REQUIRE(app::write_quick_save(g.session, app::quick_save_path(g.options, g.session)).empty());
+        REQUIRE(app::write_quick_save(g.session, quick).empty());
         CHECK(kept_dates(g.root) == Dates{35140, 35170});
     }
 }
@@ -865,11 +1004,12 @@ TEST_CASE("kept games: the backups of older versions are listed, load whole and 
             }
         }
     }
-    REQUIRE(names.size() == app::kKeptGames + 2);
-    CHECK(names[0].starts_with("KEPT"));
-    CHECK(names[9].starts_with("KEPT"));
-    CHECK(std::ranges::is_permutation(std::vector{names[10], names[11]},
-                                      std::vector<std::string>{"SAVE10.omsave.backup", "SAVE3.GAM.backup"}));
+    REQUIRE(names.size() > app::kKeptGames + 2);  // the eleventh game is a backup now, too
+    const auto is_backup = [](const std::string& name) { return name.find(app::kBackupSuffix) != std::string::npos; };
+    CHECK(std::ranges::none_of(names.begin(), names.begin() + app::kKeptGames, is_backup));
+    CHECK(std::ranges::all_of(names.begin() + app::kKeptGames, names.end(), is_backup));
+    CHECK(std::ranges::count(names, "SAVE10.omsave.backup") == 1);
+    CHECK(std::ranges::count(names, "SAVE3.GAM.backup") == 1);
 }
 
 TEST_CASE("kept games: Classic stays equal to the byte and shows no page (#1122)", "[app][saves][kept][classic]") {

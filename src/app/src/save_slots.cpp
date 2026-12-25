@@ -306,8 +306,6 @@ std::string in_the_way_error(const Session& session) {
     switch (w.why) {
         case InTheWay::Why::held:
             return std::format("{} is held by another program", name);
-        case InTheWay::Why::further_kept:
-            return std::format("{} holds {}, of which a further state is kept", name, what);
         case InTheWay::Why::no_copy:
         case InTheWay::Why::nothing:
             break;
@@ -852,8 +850,7 @@ std::string turn_not_saved_text(const Session& session) {
 
 std::string kept_question(const Session& session, int number) {
     const InTheWay& w = session.own_files->in_the_way;
-    if (session.game_mode == save::SidecarMode::classic || w.file.empty() ||
-        (w.why != InTheWay::Why::no_copy && w.why != InTheWay::Why::further_kept)) {
+    if (session.game_mode == save::SidecarMode::classic || w.file.empty() || w.why != InTheWay::Why::no_copy) {
         return {};
     }
     const bool de = session.language == Language::german;
@@ -864,17 +861,13 @@ std::string kept_question(const Session& session, int number) {
                                   ? std::string{de ? "eine Datei, die kein Spielstand ist" : "a file that is no save"}
                                   : (de ? std::format("eine andere Partie: {}, Sternzeit {}", w.ruler, date)
                                         : std::format("another game: {}, stardate {}", w.ruler, date));
-    const std::string why =
-        w.why == InTheWay::Why::further_kept
-            ? (de ? std::format("Aufgehoben ist ein späterer Stand davon (Sternzeit {}), dieser ginge verloren.",
-                                stardate_text(session, w.kept_stardate))
-                  : std::format("A later state of it is kept (stardate {}), this one would be lost.",
-                                stardate_text(session, w.kept_stardate)))
-            : (de ? std::format("Eine Kopie ist gerade nicht möglich. Speicherst du hier, ist {} verloren.",
-                                w.same_game ? "er" : "sie")
-                  : std::string{"A copy cannot be made now. If you save here, it is lost."});
-    return de ? std::format("Auf Platz {} liegt {}. {} Trotzdem hier speichern?", number, there, why)
-              : std::format("Slot {} holds {}. {} Save here anyway?", number, there, why);
+    return de ? std::format(
+                    "Auf Platz {} liegt {}. Eine Kopie ist gerade nicht möglich. Speicherst du hier, ist {} verloren. "
+                    "Trotzdem hier speichern?",
+                    number, there, w.same_game ? "er" : "sie")
+              : std::format(
+                    "Slot {} holds {}. A copy cannot be made now. If you save here, it is lost. Save here anyway?",
+                    number, there);
 }
 
 fs::path auto_save_folder(const Session& session) {
