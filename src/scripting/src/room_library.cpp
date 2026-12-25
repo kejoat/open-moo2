@@ -250,7 +250,8 @@ int room_utf8_codes(lua_State* lua) {
 constexpr std::uint64_t kFormatFloatCost = 100;
 constexpr std::uint64_t kFormatOtherCost = 8;
 
-// string.format: no addresses (%p, and %s of a table), no NaN or infinity, which every C library writes differently.
+// string.format: no addresses (%p, and %s of a table), no NaN or infinity, which every C library writes differently, no
+// '#' for %g (%e and %f have a fixed number of digits).
 int room_string_format(lua_State* lua) {
     std::size_t length = 0;
     const char* raw = luaL_checklstring(lua, 1, &length);
@@ -265,7 +266,9 @@ int room_string_format(lua_State* lua) {
         if (i < format.size() && format[i] == '%') {
             continue;
         }
+        bool hash = false;
         while (i < format.size() && std::string_view("-+ #0123456789.").find(format[i]) != std::string_view::npos) {
+            hash = hash || format[i] == '#';
             ++i;
         }
         if (i >= format.size()) {
@@ -274,6 +277,9 @@ int room_string_format(lua_State* lua) {
         ++argument;
         if (format[i] == 'p') {
             return luaL_error(lua, "string.format: '%%p' is not allowed");
+        }
+        if (hash && (format[i] == 'g' || format[i] == 'G')) {
+            return luaL_error(lua, "string.format: '#' is not allowed for '%%%c'", format[i]);
         }
         // Also a text can be infinite: '1e999'.
         const bool fraction = std::string_view("aAeEfFgG").find(format[i]) != std::string_view::npos;
