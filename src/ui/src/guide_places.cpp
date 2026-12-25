@@ -547,10 +547,10 @@ void ColonyPopup::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
                         : ask.button == GuideButton::bombard ? sim::ColonyPopupButton::bomb
                                                              : sim::ColonyPopupButton::cancel;
     const sim::ColonyPopupButtons list = buttons();
+    // Nobody is left there: only the button that closes the window goes on.
+    out.done = list.count == 1 && list.list.front() != wanted;
     for (int k = 0; k < list.count; ++k) {
-        // Nobody is left there: only the button that closes the window goes on.
-        const auto button = list.list.at(static_cast<std::size_t>(k));
-        if (button == wanted || (list.count == 1 && button == sim::ColonyPopupButton::cancel)) {
+        if (list.list.at(static_cast<std::size_t>(k)) == wanted) {
             give(out, held_buttons(), static_cast<std::size_t>(k));
         }
     }
