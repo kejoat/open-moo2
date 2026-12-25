@@ -452,8 +452,8 @@ autosave_slots = 1
 # Only in the Remake.
 quick_save = true
 
-# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there. Your own keys:
-# key_quick_save.
+# Esc opens the game menu in a battle, F5 saves in every window of a turn; the save goes on exactly there.
+# Your own keys: key_quick_save.
 # Values: true or false. Default: true. Example: save_in_battle = false
 # Only in the Remake.
 save_in_battle = true

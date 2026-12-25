@@ -158,8 +158,10 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "{quick_save} saves the game at once, {quick_load} loads that save.",
      "{quick_save} speichert sofort, {quick_load} lädt diesen Spielstand."},
     {"save_in_battle", &ComfortFeatures::save_in_battle, "Save in a battle", "Im Kampf speichern",
-     "Esc opens the game menu and {quick_save} saves during a battle; the save goes on exactly there.",
-     "Esc öffnet im Kampf das Spielmenü, {quick_save} speichert; der Spielstand geht genau dort weiter."},
+     "Esc opens the game menu in a battle, {quick_save} saves in every window of a turn; the save goes on exactly "
+     "there.",
+     "Esc öffnet im Kampf das Spielmenü, {quick_save} speichert in jedem Fenster eines Spielzugs; der Spielstand geht "
+     "genau dort weiter."},
     {"wheel_lists", &ComfortFeatures::wheel_lists, "Mouse wheel scrolls lists", "Mausrad blättert in Listen",
      "The mouse wheel scrolls the lists of the original's screens. The windows OpenMOO2 adds always scroll.",
      "Das Mausrad blättert in den Listen der Originalschirme. Die Fenster, die OpenMOO2 hinzufügt, blättern immer."},
