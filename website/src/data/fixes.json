@@ -1122,6 +1122,15 @@
 					"event": "built",
 					"issue": 777,
 					"commit": null
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1149,
+					"note": {
+						"en": "An empire whose race gets 1 BC for every point of trade goods gets as much for such a spy, no longer half of it.",
+						"de": "Ein Reich, dessen Volk für jeden Punkt Handelswaren 1 BC bekommt, erhält für einen solchen Spion ebenso viel, nicht mehr nur die Hälfte."
+					}
 				}
 			]
 		},
