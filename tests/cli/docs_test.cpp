@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <set>
@@ -187,9 +188,9 @@ TEST_CASE("video tool: --from behind the clip is a frame that does not exist", "
     CHECK(has(r.out, "frame 9 requested"));
 }
 
-TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its warnings", "[cli][save]") {
-    const fs::path dir = test::unique_root("save-tool-convert");
-    // a save the importer accepts: free colony slots, as remake_save_test builds one
+namespace {
+// A save the importer accepts: free colony slots, as remake_save_test builds one.
+save::Bytes importable_save() {
     auto parsed = save::parse_save(test::synthetic_galaxy_save_bytes(7), "s.gam");
     REQUIRE(parsed);
     parsed->header.header_u32_0 = save::kFormatVersion;
@@ -201,9 +202,15 @@ TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its w
     parsed->tail[0x32698 - save::kTailOffset] = 0;
     parsed->header.raw[save::kDifficultyOffset] = 2;
     parsed->header.description = "Synthetic, test";
-    const auto bytes = save::serialize_save(*parsed, "s.gam");
+    auto bytes = save::serialize_save(*parsed, "s.gam");
     REQUIRE(bytes);
-    write_bytes(dir / "IN.GAM", *bytes);
+    return std::move(*bytes);
+}
+}  // namespace
+
+TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its warnings", "[cli][save]") {
+    const fs::path dir = test::unique_root("save-tool-convert");
+    write_bytes(dir / "IN.GAM", importable_save());
     const std::string in = (dir / "IN.GAM").generic_string();
     const std::string mid = (dir / "MID.omsave").generic_string();
     const Run imported = run({"save", "convert", in, mid});
@@ -228,6 +235,34 @@ TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its w
     CHECK(read_text(dir / "B.GAM.openmoo2") == "x");
     CHECK_FALSE(fs::exists(dir / "B.GAM"));
     CHECK(run({"save", "convert", mid, out, "--overwrite"}).code == 0);
+
+    // What the original's save has no place for is named, and nothing is said when there is none of it.
+    CHECK_FALSE(has(run({"save", "convert", mid, out, "--overwrite"}).out, "no place"));
+    remake->message_log = {"1 event none 0 Something happened"};
+    remake->map_notes = {"@0", "3 attack"};
+    REQUIRE(save::write_remake_save_file(mid, *remake));
+    const Run left = run({"save", "convert", mid, out, "--overwrite"});
+    CHECK(left.code == 0);
+    CHECK(has(left.out, "the message log, the notes on the map."));
+    CHECK_FALSE(has(left.out, "the recording"));
+}
+
+// As the program does it (#993): a file of another size has another layout; one that lacks only the end loads.
+TEST_CASE("tool save: convert refuses an original save of another size", "[cli][save]") {
+    const fs::path dir = test::unique_root("save-tool-size");
+    for (const auto& [size, fits] : {std::pair{save::kStandardSize, true}, std::pair{save::kStandardSize - 500, true},
+                                     std::pair{save::kStandardSize + 1500, false}}) {
+        INFO(size << " bytes");
+        save::Bytes bytes = importable_save();
+        bytes.resize(size);
+        const std::string in = (dir / std::format("{}.GAM", size)).generic_string();
+        const std::string out = (dir / std::format("{}.omsave", size)).generic_string();
+        write_bytes(in, bytes);
+        const Run r = run({"--json", "save", "convert", in, out});
+        CHECK((r.code == 0) == fits);
+        CHECK(fs::exists(out) == fits);
+        CHECK(has(r.out, "\"code\": \"not-original-layout\"") == !fits);
+    }
 }
 
 TEST_CASE("tool save: a file that is no save says so", "[cli][save]") {
