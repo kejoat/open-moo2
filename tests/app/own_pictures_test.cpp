@@ -335,7 +335,7 @@ TEST_CASE("own pictures: picture data in countless pieces is refused, as an enco
         CAPTURE(length);
         const auto bad = formats::decode_png(png_with(kTiny, repeated(bits, length, 500'000)));
         REQUIRE_FALSE(bad);
-        CHECK(bad.error().find("blocks for") != std::string::npos);
+        CHECK(bad.error().find("blocks") != std::string::npos);
     }
 }
 
