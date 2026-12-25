@@ -13,6 +13,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/espionage.hpp"
@@ -98,6 +99,7 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
     state.dip.core.players = turn->players;
     state.dip.core.num_players = turn->num_players;
     state.leaders = turn->leaders;
+    state.blackout = [&turn](int leader) { return sim::leader_at_blackout(turn->leaders, turn->events, leader); };
     sim::Espionage esp(state, espionage, diplomacy, research, economy);
     std::int64_t attack = 0;
     std::int64_t defence = 0;
