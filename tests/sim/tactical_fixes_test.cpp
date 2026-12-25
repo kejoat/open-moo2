@@ -632,6 +632,35 @@ TEST_CASE("battle repairs: the invaders' bombs fall in every direction (#740)", 
     }
 }
 
+TEST_CASE("battle repairs: the box after a capture tells the strength of the fight (#1148)", "[tactical]") {
+    for (const std::string& id : off_and("fix.ui.troop_numbers")) {
+        CAPTURE(id);
+        // What the box shows of both sides at a level of difficulty, played by a person or by the computer.
+        const auto shown = [&](int level, bool person) {
+            Battle t(id);
+            t.file.state.turn_list.fill(-10);
+            CombatState& c = t.file.state.combat;
+            c.ground_level = level;
+            for (int p = 0; p < c.players.count(); ++p) {
+                c.players.w8(p, pf::control, person ? 0x64 : 1);
+            }
+            BoardingReport seen;
+            t.b->combat().hooks.boarding_report = [&](const BoardingReport& r) { seen = r; };
+            Access::capture(*t.b, 1, 2, 5);
+            return std::array{seen.bonus_a, seen.bonus_b};
+        };
+        const auto person = shown(4, true);
+        CHECK(shown(0, true) == person);  // the level helps computer players only
+        for (int level = 0; level <= 4; ++level) {
+            CAPTURE(level);
+            const int help = level - 2;  // the fight counts it (ground::troop_block)
+            const auto computer = shown(level, false);
+            CHECK(computer[0] == person[0] + (id.empty() ? 0 : help));
+            CHECK(computer[1] == person[1] + (id.empty() ? 0 : help));
+        }
+    }
+}
+
 TEST_CASE("battle repairs: the report of a raid tells the attackers' strength, too (#857)", "[tactical]") {
     for (const std::string& id : off_and("fix.ui.troop_numbers")) {
         CAPTURE(id);

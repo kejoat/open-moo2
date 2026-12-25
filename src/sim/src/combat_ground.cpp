@@ -98,10 +98,12 @@ void Combat::resolve_capture(int a, int t, int n, int x, int y, int side) {
     report.left_a = count_a;
     report.left_b = count_b;
     report.wait = flag == 0;
-    // The numbers shown are the class 1 strengths, less the difficulty offset (troop byte 0xf) of a computer side.
+    // The numbers shown are the class 1 strengths, less the difficulty offset (troop byte 0xf) of a computer side; with
+    // fix.ui.troop_numbers the whole strength, as after a raid.
     const auto shown = [this](const ground::Block& b, int owner) {
         const int strength = s16(static_cast<int>(b[4]) | static_cast<int>(b[5]) << 8);
-        return layout_of(s_.players).special(owner) || s_.players.u8(owner, pf::control) != 0x64
+        return !r_.fix_troop_numbers &&
+                       (layout_of(s_.players).special(owner) || s_.players.u8(owner, pf::control) != 0x64)
                    ? s16(strength - s8(b[0x33]))
                    : strength;
     };
