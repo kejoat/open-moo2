@@ -3133,7 +3133,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    auto art = ui::load_leaders_art(*session.assets, *view, session.rules->leaders);
+    auto art = ui::load_leaders_art(*session.assets, *view, leader_rules_of(session));
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
