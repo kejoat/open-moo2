@@ -205,6 +205,16 @@ TEST_CASE("run turns: the limit ends a run and says so", "[app][run]") {
     settle(g);
     CHECK_FALSE(g.session.run.active);
     CHECK(g.session.run.done <= 3);
+    // Something else may have stopped that run. With nothing waiting it is the limit, not a turn earlier (#1167).
+    g.session.run.active = true;
+    g.session.run.limit = 3;
+    g.session.run.pending.clear();
+    g.session.run.done = 2;
+    CHECK(app::run_after_turn(g.session, true) == true);
+    g.session.run.done = 3;
+    CHECK(app::run_after_turn(g.session, true) == false);
+    CHECK_FALSE(g.session.run.active);
+    CHECK(g.session.run.note_english == "Run ended after 3 turns.");
 }
 
 TEST_CASE("run turns: every reason the player wants stops it, a reason switched off does not", "[app][run]") {
@@ -282,29 +292,10 @@ TEST_CASE("run turns: not with more than one human, not in Classic, not when swi
     setup(off, "openmoo2-run-off");
     off.session.comforts.run_turns = false;
     off.settings.comforts = off.session.comforts;
+    (void)off.comforts->key(shift_t());  // without the key the switch was never asked (#1167)
     CHECK_FALSE(off.session.run.active);
-}
-
-TEST_CASE("message log: a turn is recorded only where it is asked for; Classic keeps none", "[app][log]") {
-    Game on;
-    setup(on, "openmoo2-log-on");
-    const std::string error = app::end_turn(on.session);
-    INFO(error);
-    REQUIRE(error.empty());
-    const std::size_t kept = on.session.log.size();
-    CHECK(kept <= kLogLimitMax);
-    Game classic;
-    setup(classic, "openmoo2-log-classic", true);
-    REQUIRE(app::end_turn(classic.session).empty());
-    CHECK(classic.session.log.empty());
-    // The bytes of the game are the same with and without the log.
-    Game off;
-    setup(off, "openmoo2-log-off");
-    off.session.comforts.message_log = false;
-    REQUIRE(app::end_turn(off.session).empty());
-    CHECK(game_bytes(on) == game_bytes(off));
-    CHECK(game_bytes(on) == game_bytes(classic));
-    CHECK(off.session.log.empty());
+    CHECK(off.session.run.done == 0);
+    CHECK(off.session.save->header.stardate_x10 <= 35001);  // T ends one turn, as before
 }
 
 namespace {
@@ -321,6 +312,34 @@ bool has_text(const MessageLog& log, const std::string& text) {
     return std::ranges::find(all, text) != all.end();
 }
 }  // namespace
+
+TEST_CASE("message log: a turn is recorded only where it is asked for; Classic keeps none", "[app][log]") {
+    // The program has something to tell after the turn, so that there is a line for whoever wants one (#1190).
+    const auto play = [](Game& g) {
+        const std::string error = app::end_turn(g.session);
+        INFO(error);
+        REQUIRE(error.empty());
+        g.session.pending_reports.emplace_back("a report of this turn");
+        app::record_turn_events(g.session);
+    };
+    Game on;
+    setup(on, "openmoo2-log-on");
+    play(on);
+    CHECK(has_text(on.session.log, "a report of this turn"));
+    CHECK(on.session.log.size() <= kLogLimitMax);
+    Game classic;
+    setup(classic, "openmoo2-log-classic", true);
+    play(classic);
+    CHECK(classic.session.log.empty());
+    // The bytes of the game are the same with and without the log.
+    Game off;
+    setup(off, "openmoo2-log-off");
+    off.session.comforts.message_log = false;
+    play(off);
+    CHECK(game_bytes(on) == game_bytes(off));
+    CHECK(game_bytes(on) == game_bytes(classic));
+    CHECK(off.session.log.empty());
+}
 
 TEST_CASE("message log: every human of a hot seat has a log of his own, saved per empire", "[app][log][hotseat]") {
     Game g;
