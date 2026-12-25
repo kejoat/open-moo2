@@ -98,6 +98,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "panel-probe"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] Size largest_canvas() const noexcept override { return {1920, 1080}; }
+    [[nodiscard]] bool shows_more(Size /*canvas*/, Size /*than*/) const override { return true; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     void draw(ui::Surface& surface) override { surface.fill(1); }
     [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
