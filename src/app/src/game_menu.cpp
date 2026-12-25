@@ -82,6 +82,7 @@ std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
+    box->set_beside_game();
     box->set_follow_up([yes = std::move(yes)](bool ok) { return ok ? yes() : ui::Transition::pop(); });
     return box;
 }

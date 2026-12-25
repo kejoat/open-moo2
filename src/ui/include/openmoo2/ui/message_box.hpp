@@ -127,6 +127,10 @@ public:
     [[nodiscard]] const std::string& text() const noexcept { return text_; }  // the question asked
     // The help of a question that has one.
     void set_help(ScreenHelp help) { help_ = std::move(help); }
+    // A question of the program (leave, load, another copy of the data, play a map again) and none of the game that is
+    // played: the guide of a campaign leaves its answer to the player (#1069).
+    void set_beside_game() noexcept { beside_game_ = true; }
+    [[nodiscard]] bool beside_game() const noexcept { return beside_game_; }
     [[nodiscard]] ScreenHelp help() const override { return help_; }
     [[nodiscard]] std::string_view name() const noexcept override { return "confirm-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -149,6 +153,7 @@ private:
     std::array<std::shared_ptr<const render::Sprite>, 2> held_{};  // YES and NO pressed, in the screen's colours
     FollowUp follow_up_{};
     ScreenHelp help_{};
+    bool beside_game_ = false;
 };
 
 // A notice with a CLOSE button (any click or key closes it).

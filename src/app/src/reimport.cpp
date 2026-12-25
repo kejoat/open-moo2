@@ -127,6 +127,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     };
     auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, text, nullptr,
                                                            ui::box_text_base(ui::kQuestionKindBase, 0));
+    question->set_beside_game();
     // The answer comes through the follow-up: it replaces the box by the next one (or the screen), without a gap.
     question->set_follow_up([&session, de, art = *art, fonts = *fonts, open](bool yes) mutable -> ui::Transition {
         OPENMOO2_LOG_DEBUG("app", "another copy of the game: yes={}", yes);
@@ -142,6 +143,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                         de ? std::format("Das Spiel konnte nicht gespeichert werden: {} Trotzdem weiter?", err)
                            : std::format("The game could not be saved: {} Go on anyway?", err)),
                     nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
+                again->set_beside_game();
                 again->set_follow_up([open](bool go) mutable {
                     OPENMOO2_LOG_DEBUG("app", "go on without saving: {}", go);
                     return go ? open() : ui::Transition::stay();
