@@ -37,7 +37,7 @@ namespace {
 
 constexpr std::string_view kOriginalSuffix = ".GAM";
 constexpr std::uint16_t kFirstStardate = 35000;
-constexpr int kMostNumbers = 99;  // more than two for each game: a file that is held may stay for a while
+constexpr int kMostNumbers = 99;  // more than five for each of ten games: a file that is held may stay for a while
 constexpr int kMostBackups = 10;  // of one file
 
 // The run of the campaign a save belongs to.
@@ -464,6 +464,11 @@ bool is_kept_game(const fs::path& file) {
     return kept_number(file) != 0;
 }
 
+bool still_holds(const Session& session, const fs::path& file) {
+    const auto known = session.own_files->files.find(file);
+    return known != session.own_files->files.end() && holds(file, known->second.content);
+}
+
 Keeping::Keeping(const Session& session, SaveWriter who, const save::SaveFile& game)
     : session_(session),
       who_(who),
@@ -593,7 +598,8 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
         if (std::error_code ec; stays(there) && coming.played > there->played) {
             fs::last_write_time(there->file, coming.played, ec);  // the list shows when it was played
         }
-        return kept();
+        // One that could not be removed the last time goes now, and with it the only copy of this file.
+        return (stays(there) || running != nullptr || keep_as_backup(file)) && kept();
     }
     if (!stays(&coming)) {
         OPENMOO2_LOG_INFO("app", "{} lies on the way to a kept state of its game", log::path_str(file));

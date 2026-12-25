@@ -982,9 +982,8 @@ void remember_loaded_state(Session& session, const fs::path& file) {
 
 bool nothing_played(const Session& session) {
     const OwnFiles& own = *session.own_files;
-    std::error_code ec;
     return session.game_mode != save::SidecarMode::classic && own.loaded_game && own.loaded_settings &&
-           game_to_save(session) == own.loaded_game && fs::is_regular_file(own.loaded_from, ec) &&
+           game_to_save(session) == own.loaded_game && still_holds(session, own.loaded_from) &&
            make_sidecar(session, own.loaded_game.get()) == *own.loaded_settings;
 }
 
