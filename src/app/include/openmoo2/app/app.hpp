@@ -19,6 +19,7 @@
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/run_state.hpp"
+#include "openmoo2/app/start_box.hpp"
 #include "openmoo2/app/undo.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
@@ -707,10 +708,15 @@ void apply_settings(Session& session, const ComfortSettings& effective);
 
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);
+// Whether a window of the program has shown a picture, and the error run() ended with before that (#1093).
+[[nodiscard]] bool picture_shown() noexcept;
+[[nodiscard]] std::string start_failure();
+void note_picture_shown() noexcept;
+void note_start_failure(const std::string& text);
 
 // Entry point used by main(): parse, handle --help/--version, set up logging and crash handling, run. Exit codes: 0
 // ok, 1 runtime error, 2 invalid command line.
-int main_entry(std::span<const std::string_view> args);
+int main_entry(std::span<const std::string_view> args, const StartBoxHost& host = {});
 // Whether the console shows log lines with errors; if not, run() prints each error the user must see to stderr itself.
 void set_console_shows_errors(bool shown) noexcept;
 
