@@ -741,11 +741,11 @@ Transition FleetPanel::send_to(std::size_t star) {
 }
 
 // The extra strip next to the box, if the app gives one, and its place.
-std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer() const {
+std::optional<std::pair<PanelFooter, render::Rect>> FleetPanel::footer_for(std::optional<std::size_t> star) const {
     if (!hooks_.footer) {
         return std::nullopt;
     }
-    std::optional<PanelFooter> strip = hooks_.footer(*this, hover_star_);
+    std::optional<PanelFooter> strip = hooks_.footer(*this, star);
     if (!strip) {
         return std::nullopt;
     }
@@ -794,7 +794,8 @@ Transition FleetPanel::handle(const InputEvent& event) {
     }
     const bool pointer = event.type == InputEvent::Type::mouse_move || event.type == InputEvent::Type::mouse_down ||
                          event.type == InputEvent::Type::mouse_wheel;
-    const auto strip = pointer ? footer() : std::nullopt;
+    // Without what it says about the star under the pointer: that may lie over the very star, which stays clickable.
+    const auto strip = pointer ? footer_for(std::nullopt) : std::nullopt;
     const auto in_box = [&](render::Point p) {
         return layout_.box.contains(p) || (strip && strip->second.contains(p));
     };

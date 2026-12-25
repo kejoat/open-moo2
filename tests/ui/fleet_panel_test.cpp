@@ -117,6 +117,36 @@ TEST_CASE("fleet panel: the strip of our own sits beside the box and takes its c
     CHECK(low.footer()->second.y + 40 == low.layout().box.y);
 }
 
+// The battle forecast stands beside the box only while the pointer is on a star, and may lie over that star.
+TEST_CASE("fleet panel: a strip about the star under the pointer takes no click of that star", "[ui][fleet-panel]") {
+    std::vector<std::size_t> ordered;
+    ui::FleetPanelHooks hooks;
+    hooks.footer = [](const ui::FleetPanel&, std::optional<std::size_t> star) -> std::optional<ui::PanelFooter> {
+        return star ? std::optional{ui::PanelFooter{.size = {210, 40}}} : std::nullopt;
+    };
+    hooks.star_at = [](render::Point) { return std::optional<std::size_t>{3}; };
+    hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 2}; };
+    hooks.order = [&ordered](const std::vector<std::uint16_t>&, std::size_t star, const std::vector<std::uint16_t>&,
+                             std::optional<std::size_t>) {
+        ordered.push_back(star);
+        return std::optional<sim::FleetPanelView>{};
+    };
+    ui::FleetPanel panel(view_with(3), test_art(), {100, 300}, hooks);
+    const render::Rect box = panel.layout().box;
+    ui::InputEvent e;
+    e.pos = {box.x + box.w / 2, box.y + box.h + 10};
+    e.type = ui::InputEvent::Type::mouse_move;
+    (void)panel.handle(e);
+    REQUIRE(panel.footer());
+    CHECK(panel.footer()->second.contains(e.pos));
+    (void)panel.handle(e);
+    CHECK(panel.footer());  // it does not flicker
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    (void)panel.handle(e);
+    CHECK(ordered == std::vector<std::size_t>{3});
+}
+
 // #285: the original puts the box on the right side at 527 less the width of the panel shown before (200 before the
 // first), then pushes it in when it would pass the border; fix.ui.panel_place keeps the first place.
 TEST_CASE("fleet panel: on the right side the place follows the width of the panel before", "[ui][fleet-panel]") {
