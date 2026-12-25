@@ -3,6 +3,7 @@
 #pragma once
 // Reading a whole file (#1061): what it is and how large it is are looked at first, so a file nobody expects costs
 // neither time nor memory. Nothing here throws. Writing: safe_file.hpp.
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -29,10 +30,16 @@ struct ReadError {
     [[nodiscard]] std::string text() const;  // for a message, behind the name of the file and a colon
 };
 
-// The whole file, at most `most` bytes.
+// How long a file of the player is waited for that another program holds: a virus scanner or a backup lets go of it
+// within moments (#1113, docs/design/held-files.md). Nobody waits for a file that can be read or is missing.
+inline constexpr std::chrono::milliseconds kPatience{1000};
+
+// The whole file, at most `most` bytes. One that is there and cannot be read is tried again until `patience` is over.
 [[nodiscard]] Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file,
-                                                                             std::uint64_t most);
-[[nodiscard]] Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most);
+                                                                             std::uint64_t most,
+                                                                             std::chrono::milliseconds patience = {});
+[[nodiscard]] Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most,
+                                                              std::chrono::milliseconds patience = {});
 
 // The first bytes of a file, at most `count`; fewer when it is shorter or cannot be read.
 [[nodiscard]] std::vector<std::uint8_t> first_file_bytes(const std::filesystem::path& file, std::size_t count);
