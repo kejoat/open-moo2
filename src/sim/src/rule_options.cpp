@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 142> kRegistry{{
+constexpr std::array<RuleOptionDef, 143> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -675,6 +675,14 @@ constexpr std::array<RuleOptionDef, 142> kRegistry{{
      "Karte stehen ihre Buchstaben aufeinander und die Linie beginnt beim falschen Schiff. Fix: Knopf, Buchstaben und "
      "Linie stimmen.",
      true},
+    {"fix.ui.planets_send_choice", F, true, true, "Kind of ship in the planets list",
+     "Art des Schiffs in der Planetenliste",
+     "1.31: after every order from the planets list the kind of ship is chosen anew. When the last colony ship is "
+     "on its way, the next click sends an outpost ship without a question. Fix: your choice stays, and without "
+     "such a ship nothing is chosen.",
+     "1.31: Nach jedem Befehl aus der Planetenliste wird die Art des Schiffs neu gewählt. Ist das letzte "
+     "Kolonieschiff unterwegs, schickt der nächste Klick ohne Frage ein Außenpostenschiff. Fix: Deine Wahl bleibt,"
+     " und ohne so ein Schiff ist nichts gewählt."},
     {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
      "Kommandopunkte nach einer Landung richtig",
      "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "
