@@ -5,6 +5,7 @@
 // docs/re/colony-jobs.md). Not part of the public interface.
 #include <cstdint>
 
+#include "economy_internal.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/record_table.hpp"
@@ -13,6 +14,7 @@ namespace openmoo2::sim::cmd {
 
 inline constexpr std::uint32_t kPopEmployed = 0x200;
 inline constexpr std::uint32_t kPopConquered = 0x400;
+using econ::kPopPlaces;  // nobody gets in beyond them
 
 // Job 0 farmer, 1 worker, 2 scientist.
 inline int pop_job(std::uint32_t pop) {

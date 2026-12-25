@@ -98,6 +98,24 @@ nothing, and a wrong number for the player at the computer becomes the first hum
 **Measured** on 2026-12-24: none of 6,953 different recorded saves of the original has an impossible number, and none of 326 Remake saves of our tests (10 with more than 8 empires, 7 with more than 72 stars). The original itself checks only the format number when it loads (*static*); what it does
 with such a file was not tried.
 
+### Games that a fault of ours has damaged (#1183, #1184)
+
+Three of the impossible numbers above could come from play until 2026-12-25, and every save of such a game was refused from then on. They are put right as the
+first thing after reading, before anything else looks at the game, in all three formats and in both modes:
+
+- **More than 42 colonists** (`save::take_surplus_away`): the first 42 stay, whatever number the file says; what stands behind their places is never read as
+  people. The words of the others lie on the growth numbers behind the list: growth starts again at 0 where they lay, and where it is a number no colony can have
+  (122,198 colonies in use of 8,048 recorded saves have 0 to 999, and 40 colonists at most). The Remake names the colonies in one sentence, to each human
+  only his own; Classic writes them to the log.
+- **A colony that belongs to "8 + n"** (16 + n in a game for 13 empires; `save::take_up_offers`): the number only means that the star was offered to empire n
+  ([`council.md`](../re/council.md)). It gets the colony when it is still in the game, else the computer empire with the most colonies; without one the
+  save stays refused. Only the log tells of it.
+- **A colonist of a kind that does not exist** (`save::mend_kinds`), also in a colony of 42 or fewer: when somebody leaves, the last word of the list takes
+  his place, and that of a 43rd was no colonist any more after a turn of growth. He becomes one of the colony's owner. Only the log tells of it.
+
+What these empires make is then calculated anew, as after an order. The recording inside such a save is given up, and a new one begins with the game as it goes on:
+the old one would come out differently from the turn of the fault on. A save from the middle of a turn goes back to the beginning of that turn when it comes out differently.
+
 ### Closing the window (#603)
 
 The X of the window saves the game to slot 10, as leaving through the menu does. When that fails (write-protected file, a folder of that name, a save of the

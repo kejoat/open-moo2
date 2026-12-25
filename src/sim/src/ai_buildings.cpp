@@ -490,6 +490,9 @@ void Ai::assign_colony_building(int c) {
 // Whether one more pop of `race` fits under the population limits of all races on the colony.
 bool Ai::room_for_another_pop(int c, int race) const {
     const auto& col = s_.colonies;
+    if (col.u8(c, 0x0A) >= econ::kPopPlaces) {  // the levels below end at 41; the list has no place more (#1183)
+        return false;
+    }
     std::array<int, 0x2A> flags{};
     std::array<int, 16> count{};
     std::array<int, 16> lim{};

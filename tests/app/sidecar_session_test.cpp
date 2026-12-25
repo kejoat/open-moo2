@@ -6,12 +6,18 @@
 #include <filesystem>
 #include <fstream>
 
+#include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/wide_save.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -493,18 +499,161 @@ TEST_CASE("app: a damaged game is refused with a sentence and the running game s
         CHECK(session.save == running);
         // A number that counts more than its list holds: the record, the number and the limit.
         damaged = f.save;
-        damaged.header.colony_slot_high_water = 4;
-        damaged.colonies[3].owner = 0;
-        damaged.colonies[3].planet = 0;
-        damaged.colonies[3].population = 99;
+        damaged.players[0].raw[0x40] = 26;
         REQUIRE(app::write_game_save(session, damaged, load.load).empty());
         const auto crowded = app::open_galaxy_map(load, session);
         REQUIRE_FALSE(crowded);
-        CHECK(crowded.error().find("Kolonie 3 hat 99 Kolonisten, möglich sind höchstens 42") != std::string::npos);
+        CHECK(crowded.error().find("Reich 0 hat 26 Kolonisten unterwegs, möglich sind höchstens 25") !=
+              std::string::npos);
         session.language = Language::english;
         const auto too_many = app::open_galaxy_map(load, session);
         REQUIRE_FALSE(too_many);
-        CHECK(too_many.error().find("colony 3 has 99 colonists, the most possible is 42") != std::string::npos);
+        CHECK(too_many.error().find("empire 0 has 26 colonists on their way, the most possible is 25") !=
+              std::string::npos);
         CHECK(session.save == running);
+    }
+}
+
+namespace {
+
+// A new game of three empires; empire 0 is the human.
+save::SaveFile three_empires() {
+    sim::NewGameSettings s;
+    s.players = 3;
+    s.galaxy_size = 0;
+    s.tech_level = 1;
+    s.difficulty = 1;
+    auto built = save::build_new_game_save(test::make_input(s, 7, test::plain_picks()), "new");
+    REQUIRE(built.has_value());
+    return std::move(*built);
+}
+// The first colony of an empire.
+std::size_t home_of(const save::SaveFile& game, int empire) {
+    for (std::size_t c = 0; c < game.header.colony_slot_high_water; ++c) {
+        if (game.colonies[c].owner == empire) {
+            return c;
+        }
+    }
+    FAIL("empire " << empire << " has no colony");
+    return 0;
+}
+// `people` colonists like the first one, those without a place marked as conquered.
+void crowd(save::Colony& colony, std::size_t people) {
+    colony.population = static_cast<std::uint8_t>(people);
+    colony.raw[0x0A] = colony.population;
+    for (std::size_t k = 1; k < people; ++k) {
+        for (std::size_t b = 0; b < 4; ++b) {
+            colony.raw[0x0C + 4 * k + b] = colony.raw[0x0C + b];
+        }
+        if (k < colony.pop_job.size()) {
+            colony.pop_job[k] = colony.pop_job[0];
+        } else if (k >= 42) {
+            colony.raw[0x0D + 4 * k] |= 4;
+        }
+    }
+}
+// A session with the rules of the program.
+app::Session full_session(save::SidecarMode mode) {
+    app::Session session = session_with_rules(mode);
+    const auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(*rules);
+    session.program_mode = mode;
+    if (mode == save::SidecarMode::modern) {
+        session.comforts = ComfortFeatures{};  // among them the recording of the game
+    }
+    return session;
+}
+
+}  // namespace
+
+TEST_CASE("app: a game with a 43rd colonist goes on without him, and the player is told (#1183)", "[app][sidecar]") {
+    const Fixture f = make_fixture("openmoo2-app-crowded");
+    enum class Kind : std::uint8_t { original, imported, remake, wide };
+    for (const Kind kind : {Kind::original, Kind::imported, Kind::remake, Kind::wide}) {
+        const auto mode = kind == Kind::original ? save::SidecarMode::classic : save::SidecarMode::modern;
+        const bool original = kind == Kind::original || kind == Kind::imported;  // the file
+        CAPTURE(static_cast<int>(kind));
+        save::SaveFile game = three_empires();
+        if (kind == Kind::wide) {
+            auto wide = save::widen_save(game, "wide");
+            REQUIRE(wide.has_value());
+            game = std::move(*wide);
+        }
+        const std::size_t own = home_of(game, 0), other = home_of(game, 1);
+        crowd(game.colonies[own], kind == Kind::wide ? 50 : 43);
+        crowd(game.colonies[other], 43);
+        app::Session session = full_session(mode);
+        app::Options load = f.options;
+        load.load = (f.save_path.parent_path() / (original ? "C.GAM" : "C.omsave")).string();
+        if (kind == Kind::imported) {  // the original's save alone, opened in the Remake
+            REQUIRE(save::write_save_file(load.load, game).has_value());
+        } else {
+            REQUIRE(app::write_game_save(session, game, load.load).empty());
+        }
+        const auto map = app::open_galaxy_map(load, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        for (const std::size_t c : {own, other}) {
+            const save::Colony& now = session.save->colonies[c];
+            CHECK(now.population == 42);
+            CHECK(now.growth_acc_race[0] == 0);
+            CHECK(now.food + now.industry + now.research > 0);  // worked out anew
+        }
+        // The Remake tells the player about his own colony, once; Classic has it in the log.
+        if (mode == save::SidecarMode::classic) {
+            CHECK(session.surplus_gone.empty());
+        } else {
+            REQUIRE(session.surplus_gone.size() == 1);
+            CHECK(session.surplus_gone[0].colony == own);
+            CHECK(app::surplus_text(session).find("only 42 have stayed: ") != std::string::npos);
+        }
+        CHECK(app::surplus_text(session).empty());
+        // The recording of the game goes on from the mended game.
+        if (session.replay.recording()) {
+            app::ReplayBytes image(session.replay.record()->image_size, 0);
+            REQUIRE(app::apply_replay_patch(image, session.replay.record()->start));
+            CHECK(image[save::kColonyOffset + own * game.colonies[own].raw.size() + 0x0A] == 42);
+        } else {
+            CHECK(mode == save::SidecarMode::classic);
+        }
+        // What the program writes now is a sound game.
+        load.load = (f.save_path.parent_path() / (mode == save::SidecarMode::classic ? "D.GAM" : "D.omsave")).string();
+        REQUIRE(app::write_game_save(session, *session.save, load.load).empty());
+        REQUIRE(app::open_galaxy_map(load, session));
+        CHECK(session.surplus_gone.empty());
+        CHECK(session.save->colonies[own].population == 42);
+    }
+}
+
+TEST_CASE("app: a game saved in the middle of a turn, and a colony of an offered star, load again (#1183, #1184)",
+          "[app][sidecar]") {
+    const Fixture f = make_fixture("openmoo2-app-mended");
+    save::SaveFile game = three_empires();
+    const std::size_t given = home_of(game, 2);
+    crowd(game.colonies[given], 45);
+    game.colonies[given].owner = 8 + 1;  // "offered to empire 1"
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        app::Session session = full_session(mode);
+        app::Options load = f.options;
+        if (mode == save::SidecarMode::classic) {
+            load.load = (f.save_path.parent_path() / "M.GAM").string();
+            REQUIRE(app::write_game_save(session, game, load.load).empty());
+        } else {  // the turn waited for an answer
+            app::TurnRecord turn;
+            turn.steps.push_back({.kind = app::TurnStep::Kind::answer, .question = 1, .answer = {1, -1}});
+            turn.saved_check = std::string(64, 'a');
+            save::Sidecar settings;
+            settings.mode = save::SidecarMode::modern;
+            settings.turn = app::format_turn_record(turn);
+            load.load = (f.save_path.parent_path() / "M.omsave").string();
+            REQUIRE(save::write_remake_game(load.load, game, settings, save::kOriginNewGame, "").empty());
+        }
+        const auto screen = app::open_galaxy_map(load, session);
+        INFO((screen ? std::string{} : screen.error()));
+        REQUIRE(screen);
+        CHECK(session.save->colonies[given].owner == 1);
+        CHECK(session.save->colonies[given].population == 42);
+        CHECK(session.surplus_gone.empty());  // another empire's colony: only the log knows
     }
 }

@@ -70,6 +70,10 @@ struct SaveSlot {
 [[nodiscard]] std::string broken_link_text(const Session& session, const std::filesystem::path& file,
                                            const save::BrokenLink& link);
 
+// The sentence for the human at the computer about his colonies that lost colonists at loading (Session::surplus_gone),
+// in the codes of the game's fonts; empty = nothing to tell him now. What it tells is taken off the list.
+[[nodiscard]] std::string surplus_text(Session& session);
+
 // Which list of the load dialog.
 enum class SaveListKind : std::uint8_t {
     own,         // the ten slots of the save folder: the only list the program writes to

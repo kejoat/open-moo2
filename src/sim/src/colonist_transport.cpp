@@ -50,6 +50,7 @@ int race_limit(TurnState& ts, const TurnRules& rules, int colony, int race) {
 bool room_for_settler(TurnState& ts, const TurnRules& rules, PlayerId player, int colony, int race) {
     const int limit = race_limit(ts, rules, colony, race);
     int same = 0;
+    int all = ts.colonies.u8(colony, cPops);  // of every race, with those on their way
     for (int k = ts.colonies.u8(colony, cPops) - 1; k >= 0; --k) {
         const int r = static_cast<int>(ts.colonies.u32(colony, cPopList + 4 * k) & 0xFU);
         same += race_limit(ts, rules, colony, r) <= limit ? 1 : 0;
@@ -57,10 +58,11 @@ bool room_for_settler(TurnState& ts, const TurnRules& rules, PlayerId player, in
     for (int k = ts.players.i16(player, kTransportCount) - 1; k >= 0; --k) {
         const std::uint32_t w = ts.players.u32(player, kTransportList + 4 * k);
         if (ts.planets.i16(transport_planet(w, ts.planets.count()), 0) == colony) {
+            ++all;
             same += race_limit(ts, rules, colony, static_cast<int>((w >> 16) & 0xFU)) <= limit ? 1 : 0;
         }
     }
-    return same < limit;
+    return same < limit && all < kPopPlaces;
 }
 
 // The colony's star, the blockade bit and the flight time between two stars.

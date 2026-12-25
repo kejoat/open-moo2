@@ -766,8 +766,9 @@ bool pop_joins_colony(TurnState& ts, int c, std::uint32_t pop, const std::functi
             ++same;
         }
     }
-    if (same >= limit) {
-        OPENMOO2_LOG_TRACE("sim", "colony {}: no room for one more of race {} ({} of {})", c, race, same, limit);
+    if (same >= limit || count >= cmd::kPopPlaces) {
+        OPENMOO2_LOG_TRACE("sim", "colony {}: no room for one more of race {} ({} of {}, {} people)", c, race, same,
+                           limit, count);
         return false;
     }
     std::uint32_t job = (pop >> 24) & 3;

@@ -190,6 +190,33 @@ TEST_CASE("colonists sent to a colony of the same star are there at once", "[com
     CHECK(s.players.i16(kPlayer, 0x40) == 0);
 }
 
+// The list of a colony has 42 words, and no save with more people can be loaded.
+TEST_CASE("settlers of another race find no room beyond the 42 people a colony can hold", "[commands][transport]") {
+    constexpr int kMorePeople = 0x117 + 3, kKnown = 3, kDomes = 0x136 + 15, kHardy = 0x8B6;
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    s.players.w8(kPlayer, kMorePeople, kKnown);
+    s.players.w8(1, kHardy, 1);  // race 1 may have 32 people there, the empire's own race 27
+    s.colonies.w8(kNear, kDomes, 1);
+    s.colonies.w8(kNear, 0x0A, 32);
+    for (int k = 0; k < 32; ++k) {
+        s.colonies.w32(kNear, 0x0C + 4 * k, kWorker | 1U);
+    }
+    s.colonies.w8(kHome, 0x0A, 14);
+    for (int k = 0; k < 14; ++k) {
+        s.colonies.w32(kHome, 0x0C + 4 * k, kWorker);
+    }
+    const SettlePlan p = plan(s, rules, 0, kNear);
+    REQUIRE(p.steps.size() >= 11);
+    CHECK_FALSE(p.steps[9].no_room);  // number 42
+    CHECK(p.steps[10].no_room);
+    const CommandResult r = apply_command(s, rules, send(0, kNear, kKeepJob, 11));
+    INFO(r.message);
+    REQUIRE(r.ok());
+    CHECK(s.colonies.u8(kNear, 0x0A) == 42);
+    CHECK(s.colonies.u8(kHome, 0x0A) == 3);  // the last one is lost, as with every colony without room
+}
+
 TEST_CASE("what stops a colonist, in the original's order", "[commands][transport]") {
     const TurnRules rules = classic_rules();
     TurnState s = state();

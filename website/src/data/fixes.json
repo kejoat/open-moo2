@@ -1740,6 +1740,54 @@
 			]
 		},
 		{
+			"id": "none.colony.more_than_42",
+			"state": "kept",
+			"group": "colonies",
+			"title": {
+				"en": "The 43rd colonist",
+				"de": "Der 43. Kolonist"
+			},
+			"sees": {
+				"en": "Nothing in that turn. A colony has places for 42 colonists, and one more overwrites its growth numbers. In OpenMOO2 no save of that game could be loaded afterwards.",
+				"de": "In diesem Zug nichts. Eine Kolonie hat Plätze für 42 Kolonisten, und einer mehr überschreibt ihre Wachstumszahlen. In OpenMOO2 ließ sich danach kein Spielstand der Partie mehr laden."
+			},
+			"when": {
+				"en": "When a colony that may have exactly 42 colonists builds one more, or when settlers of a race with a lower limit fly to a very full colony of another race.",
+				"de": "Wenn eine Kolonie, die genau 42 Kolonisten haben darf, noch einen baut, oder wenn Siedler einer Rasse mit niedrigerer Grenze in eine sehr volle Kolonie einer anderen Rasse fliegen."
+			},
+			"right": {
+				"en": "A colony never holds more than 42. A built colonist takes the place of another, as in every full colony, and settlers find no room.",
+				"de": "Eine Kolonie fasst nie mehr als 42. Ein gebauter Kolonist nimmt den Platz eines anderen ein, wie in jeder vollen Kolonie, und Siedler finden keinen Platz."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 copies this in no mode, like crashes and endless loops of the original: a game that cannot go on is of no use to anybody. A save that already has a few more than 42 is put right when it is loaded.",
+				"de": "OpenMOO2 macht das in keinem Modus nach, wie Abstürze und Endlosschleifen des Originals: Eine Partie, die nicht weitergeht, nützt niemandem. Ein Spielstand, der schon ein paar mehr als 42 hat, wird beim Laden in Ordnung gebracht."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R135",
+				"note": {
+					"en": "The limits of the original were read; what it does with the 43rd was not tried. The refused saves were seen in OpenMOO2.",
+					"de": "Die Grenzen des Originals wurden gelesen; was es mit dem 43. macht, wurde nicht ausprobiert. Die abgelehnten Spielstände wurden in OpenMOO2 gesehen."
+				}
+			},
+			"issue": 1183,
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1183
+				}
+			]
+		},
+		{
 			"id": "none.colony.settlers_over_limit",
 			"state": "open",
 			"group": "colonies",

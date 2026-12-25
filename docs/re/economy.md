@@ -70,7 +70,7 @@ and its research (+0xAC) to the research store (verified with the pairs above). 
 
 ## Inputs and their encoding
 
-- **Pop entries** (colony +0x0C + 4k, k < population at +0x0A; the field has room for 42): bits 0-3 race (0-7 = empire index, 8 and 9 =
+- **Pop entries** (colony +0x0C + 4k, k < population at +0x0A; the field has room for 42, and in the remake nobody gets in beyond them, in no mode: #1183, [`original-bugs.md`](original-bugs.md) R135): bits 0-3 race (0-7 = empire index, 8 and 9 =
   two special pop kinds), bit 7 + bit 8 = job (0 farmer, 1 worker, 2 scientist), bit 9 = working (only working pops
   produce), bit 10 = **flagged** (own name; a pop of another race that is not yet integrated: -25 % output, its own
   upkeep group, slower growth).
