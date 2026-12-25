@@ -238,3 +238,21 @@ TEST_CASE("leaders view: a hero nobody has found yet is listed only on request (
     CHECK(records(save::WaitingHeroes::listed) == std::vector<int>{2, 3, 4, 5});
     CHECK(records(save::WaitingHeroes::hidden) == std::vector<int>{2, 4, 5, 6});
 }
+
+TEST_CASE("leaders screen view: an officer whose ship is being refitted knows the star of the dock (#973)",
+          "[save][leaders]") {
+    constexpr std::size_t kShip = 4, kStar = 2;
+    save::Bytes b = crafted_save({{.record = 3, .kind = 0, .status = 1, .employer = 0, .assigned = kShip}});
+    const std::size_t ship = save::kShipOffset + kShip * save::kShipSize;
+    put16(b, ship + 0x65, kStar);
+    for (const int mode : {0, 4}) {  // in orbit, in the dock
+        CAPTURE(mode);
+        b[ship + 0x64] = static_cast<std::uint8_t>(mode);
+        const auto file = save::parse_save(b, "crafted");
+        REQUIRE(file);
+        const sim::LeadersView view = view_of(b);
+        REQUIRE(view.rows[0].size() == 1);
+        CHECK(view.rows[0][0].place_index == static_cast<std::int16_t>(kShip));
+        CHECK(view.rows[0][0].refit_at == (mode == 4 ? file->stars[kStar].name : std::string{}));
+    }
+}

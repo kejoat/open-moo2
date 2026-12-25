@@ -43,6 +43,9 @@ constexpr std::uint8_t kBlackHole = 6;
 constexpr std::uint8_t kBrownStar = 5;
 constexpr std::size_t kStarMarkOffset = 0x14;
 constexpr std::size_t kStarVisitedOffset = 0x33;
+constexpr int kShipModeAt = 0x64;  // ship record: 4 = in the queue of a colony for a refit
+constexpr int kShipStarAt = 0x65;
+constexpr int kShipInRefit = 4;
 
 // A text of a leader record (name or title), up to its end mark.
 std::string record_name(const sim::RecordTable& leaders, int lid, std::size_t offset = 0,
@@ -167,6 +170,11 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
             row.place_index = static_cast<std::int16_t>(at);
             if (kind == 0 && at >= 0 && static_cast<std::size_t>(at) < save.ships.size()) {
                 row.place = save.ships[static_cast<std::size_t>(at)].name;
+                const int star = state->ships.i16(at, kShipStarAt);
+                if (state->ships.u8(at, kShipModeAt) == kShipInRefit && star >= 0 &&
+                    static_cast<std::size_t>(star) < save.stars.size()) {
+                    row.refit_at = save.stars[static_cast<std::size_t>(star)].name;
+                }
             } else if (kind == 1 && at >= 0 && static_cast<std::size_t>(at) < save.stars.size()) {
                 row.place = save.stars[static_cast<std::size_t>(at)].name;
             }
