@@ -183,7 +183,7 @@ Read read_windows(std::unique_ptr<Game> g, const std::string& data,
             REQUIRE(next_window(*g));
             CHECK(g->shown() == name);
             CHECK(g->wording() == wording);
-            CHECK_FALSE(fs::exists(folder / "SAVE10.omsave.backup"));
+            CHECK_FALSE(fs::exists(folder / "KEPT1.omsave"));
         }
         out.windows.push_back(name + " " + std::to_string(wording));
         close_window(*g);

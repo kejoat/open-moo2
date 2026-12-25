@@ -669,7 +669,7 @@ Transition GameMenuScreen::tick() {
         state_.edit->cursor_lit = (ticks_ / kSaveNameCursorTicks) % 2 == 0;
     }
     if (!closing_ && !state_.slide) {
-        return Transition::stay();
+        return actions_.saved_later && actions_.saved_later() ? close() : Transition::stay();
     }
     const std::int32_t height = game_menu_panel(*art_, state_.page).h;
     const std::int32_t moved = game_menu_slide(height, ++slide_step_);

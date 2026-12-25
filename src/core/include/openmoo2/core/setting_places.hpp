@@ -197,6 +197,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"log", "", "log_small_files"},
 
     {"remembered", "", "game_last_slot"},
+    {"remembered", "", "game_declined_states"},
     {"remembered", "", "new_game_difficulty"},
     {"remembered", "", "new_game_galaxy_size"},
     {"remembered", "", "new_game_galaxy_age"},

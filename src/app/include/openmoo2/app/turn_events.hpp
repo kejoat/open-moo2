@@ -69,6 +69,8 @@ void note_known_fleets(Session& session);
 // After a turn: puts the events into the log (with the comfort `message_log` on) and the reasons that want the player
 // into `session.run.pending`. Called by end_turn; reads the game only.
 void record_turn_events(Session& session);
+// One line in the message list: the automatic save went to the second place (kClosedSaveName).
+void tell_second_place(Session& session);
 // The same for a human of a hot seat who looks at the reports of the turn for the first time: his log gets what the
 // reports tell him (#293). Called by take_seat once the session shows his game.
 void record_seat_events(Session& session);

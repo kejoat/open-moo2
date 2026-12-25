@@ -297,7 +297,7 @@ std::vector<HeldButton> ConfirmBoxScreen::held_buttons() const {
 // y or Enter and n or Escape answer, as does a click on a button.
 Transition ConfirmBoxScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down) {
-        if (event.key == Key::enter || (event.key == Key::character && event.character == 'y')) {
+        if ((event.key == Key::enter && enter_counts_) || (event.key == Key::character && event.character == 'y')) {
             return answer(true);
         }
         if (event.key == Key::escape || (event.key == Key::character && event.character == 'n')) {

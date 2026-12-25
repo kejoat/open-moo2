@@ -289,6 +289,7 @@ std::vector<ui::SettingRow> all_setting_rows(const Session& session, const Setti
 ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSettings& stored) {
     ComfortSettings out = page;
     out.game.last_slot = stored.game.last_slot;
+    out.game.declined_states = stored.game.declined_states;
     out.game.new_game = stored.game.new_game;
     out.tutorial_offered = stored.tutorial_offered;
     out.last_rules_classic = stored.last_rules_classic;

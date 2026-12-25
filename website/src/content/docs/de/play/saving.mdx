@@ -54,10 +54,16 @@ genau dort weiter: dieselben Schiffe, Plätze und Befehle. In Classic geht das n
 - Wird das Fenster während einer Partie geschlossen, speichert das Spiel auf Platz 10, wie beim Beenden über das Menü.
   Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
   Fenster offen und das Spiel fragt.
-- Bevor das Programm den Spielstand **einer anderen Partie** überschreibt, hebt es die alte Datei daneben mit `.backup`
-  am Ende auf. Zum Zurückholen beendest du das Spiel und entfernst `.backup` aus dem Namen. Je Platz gibt es eine solche Datei:
-  Beginnst du eine dritte Partie und speicherst dort, enthält sie die zweite. Eine Partie in Classic, die gerade erst begonnen
-  hat, zählt nicht: Sie verdrängt nie eine, die du gespielt hast.
+- **Von jeder Partie bleiben der am weitesten gespielte und der letzte Stand, bis zu zehn Partien.** Bevor das Programm den
+  Spielstand einer anderen Partie überschreibt, oder im Remake einen weiter gespielten oder späteren deiner eigenen, hebt es
+  ihn auf. Kommt noch eine Partie dazu, geht die, die am längsten nicht gespielt wurde. Die Ladeliste des Remakes zeigt sie
+  auf der Seite "aufgehoben".
+- Geht das nicht, etwa weil die Platte voll ist, fragt das Remake, bevor du auf einem belegten Platz speicherst.
+- **Du warst schon weiter:** Liegt von deiner Partie ein späterer Stand da, fragt das Fortsetzen im Hauptmenü, mit welchem du
+  weiterspielen willst.
+- In Classic liegen die aufgehobenen Partien als `KEPT1.GAM`, `KEPT2.GAM` und so weiter im Ordner der Spielstände. Beende das
+  Spiel und kopiere zum Beispiel `KEPT2.GAM` und `KEPT2.GAM.openmoo2` auf die Namen eines freien Platzes, `SAVE9.GAM` und
+  `SAVE9.GAM.openmoo2`; dann steht die Partie in der Liste.
 - **Geht das Speichern schief,** etwa weil der Datenträger voll ist, dann ist der Spielstand von vorher noch ganz.
 - **Ein Spielstand des Originals, der nicht die übliche Größe hat,** wird in keinem Modus geladen, und das Fenster sagt, warum:
   Diese Partie ließe sich nie mehr speichern. Neuere Spielstände des Community-Patches 1.50 können so sein.

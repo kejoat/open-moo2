@@ -303,8 +303,14 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
 }
 
 std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
-    std::filesystem::path p = save_path;
+    // A backup of a version before #1122 has the end of its name behind both: SAVE3.GAM.openmoo2.backup.
+    constexpr std::string_view kBackup = ".backup";
+    const bool backup = save_path.extension() == kBackup && save_path.has_stem();
+    std::filesystem::path p = backup ? save_path.parent_path() / save_path.stem() : save_path;
     p += kSidecarSuffix;
+    if (backup) {
+        p += kBackup;
+    }
     return p;
 }
 

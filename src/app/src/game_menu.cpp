@@ -19,6 +19,7 @@
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -73,7 +74,9 @@ ui::Transition notice(Session& session, std::string text) {
 }
 
 // Null when its pictures are missing.
-std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std::function<ui::Transition()> yes) {
+// `no`: what happens then, unset = the box closes. `enter`: whether ENTER is a YES.
+std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std::function<ui::Transition()> yes,
+                                         std::function<ui::Transition()> no = {}, bool enter = true) {
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
@@ -83,7 +86,10 @@ std::unique_ptr<ui::Screen> question_box(Session& session, std::string text, std
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
     box->set_beside_game();
-    box->set_follow_up([yes = std::move(yes)](bool ok) { return ok ? yes() : ui::Transition::pop(); });
+    box->set_enter_counts(enter);
+    box->set_follow_up([yes = std::move(yes), no = std::move(no)](bool ok) {
+        return ok ? yes() : no ? no() : ui::Transition::pop();
+    });
     return box;
 }
 
@@ -120,6 +126,11 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     } else {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+        if (slot.kept) {  // which file it is, and whose game (kept-games.md)
+            row.name = std::format("{}: {}", render::utf8_to_font_text(content::to_utf8(slot.file.filename())),
+                                   shown_text(session, slot.owner, false))
+                           .substr(0, kNameLength);
+        }
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).
         row.stardate =
@@ -142,6 +153,8 @@ std::string list_label(const Session& session, SaveListKind kind) {
             return own_text(session, "older files", "ältere");
         case SaveListKind::others:
             return own_text(session, "quick, auto", "weitere");
+        case SaveListKind::kept:
+            return own_text(session, "kept", "aufgehoben");
         case SaveListKind::original:
             return own_text(session, "original", "Original");
     }
@@ -218,9 +231,25 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     return std::move(*game).transition();
 }
 
-// The notice after a save that failed.
-ui::Transition not_saved(Session& session, int number, const std::string& err) {
+// The notice after a save that failed; in the Remake the question whether to write over a game that cannot be kept.
+// `after`: what follows when he has said yes and it worked.
+ui::Transition not_saved(Session& session, int number, const std::string& name, const std::string& err,
+                         const std::function<ui::Transition()>& after) {
     OPENMOO2_LOG_WARN("app", "save slot {}: {}", number, err);
+    if (const std::string text = kept_question(session, number); !text.empty()) {
+        // ENTER does not count: he has just pressed it behind the name of his save.
+        if (auto box = question_box(
+                session, render::utf8_to_font_text(text),
+                [&session, number, name, after] {
+                    const std::string again = save_to_slot(session, number, name, true);
+                    return again.empty()
+                               ? after()
+                               : notice(session, render::utf8_to_font_text(slot_not_saved_text(session, number)));
+                },
+                {}, false)) {
+            return ui::Transition::push(std::move(box));
+        }
+    }
     return notice(session, render::utf8_to_font_text(slot_not_saved_text(session, number)));
 }
 
@@ -303,6 +332,7 @@ ui::Transition leave_program(const Options& options, Session& session) {
         (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
         return ui::Transition::quit();
     }
+    session.own_files->waited = false;  // here a moment of waiting is worth it again
     const std::string err = write_auto_save(session);
     if (err.empty()) {
         remember_slot(session, kAutoSaveSlot);
@@ -322,6 +352,7 @@ std::unique_ptr<ui::Screen> close_program(const Options& options, Session& sessi
     if (!session.in_game || campaign_forbids_saving(session)) {
         return nullptr;
     }
+    session.own_files->waited = false;  // as in leave_program
     const std::string err = write_closing_save(session);
     if (err.empty()) {
         return nullptr;
@@ -346,12 +377,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         return Unexpected<std::string>{art.error()};
     }
     ui::GameMenuActions actions = load_actions(options, session, *art);
-    actions.save = [&session](std::size_t row, const std::string& name) -> std::optional<ui::Transition> {
+    auto saved_later = std::make_shared<bool>(false);  // over the question of not_saved: the menu closes after it
+    actions.save = [&session, saved_later](std::size_t row, const std::string& name) -> std::optional<ui::Transition> {
         OPENMOO2_LOG_DEBUG("app", "game menu: save to slot {}", row + 1);
         const int number = static_cast<int>(row) + 1;
         const std::string err = save_to_slot(session, number, name);
-        return err.empty() ? std::nullopt : std::optional{not_saved(session, number, err)};
+        return err.empty() ? std::nullopt : std::optional{not_saved(session, number, name, err, [saved_later] {
+            *saved_later = true;
+            return ui::Transition::pop();
+        })};
     };
+    actions.saved_later = [saved_later] { return std::exchange(*saved_later, false); };
     actions.new_game = [&options, &session] {
         const bool for_good = campaign_forbids_saving(session);
         return question(session, for_good ? campaign_leave_text(session, false) : h_text(session, kHNewGame),
@@ -383,9 +419,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.options = [&session](const GameOptions& values) {
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
         const LastNewGame new_game = session.options.new_game;
+        std::string declined = std::move(session.options.declined_states);
         session.options = values;
         session.options.last_slot = last_slot;
         session.options.new_game = new_game;
+        session.options.declined_states = std::move(declined);
         if (session.remember_options) {
             session.remember_options(session.options);
         }
@@ -432,7 +470,8 @@ ui::Transition ask_about_last_slot(const Options& options, Session& session, boo
     if (!load) {
         return question(session, std::move(text), [&session, number, name = std::move(name)] {
             const std::string err = save_to_slot(session, number, name);
-            return err.empty() ? ui::Transition::pop() : not_saved(session, number, err);
+            return err.empty() ? ui::Transition::pop()
+                               : not_saved(session, number, name, err, [] { return ui::Transition::pop(); });
         });
     }
     return question(session, std::move(text), [&options, &session, slot] {
@@ -570,6 +609,27 @@ ui::Transition continue_game(const Options& options, Session& session) {
                           log::path_str(slot.file));
         return question(session, render::utf8_to_font_text(older_game_question(session, found)),
                         [&options, &session, slot] { return into_game(load_slot(options, session, slot, true)); });
+    }
+    if (const auto further = further_state(session, slot.file)) {
+        if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+            OPENMOO2_LOG_INFO("app", "continue: {} is a further state of the same game", log::path_str(further->file));
+            return into_game(load_slot(options, session, slot, true));
+        }
+        OPENMOO2_LOG_INFO("app", "continue: the player is asked about the further state {}",
+                          log::path_str(further->file));
+        auto box = question_box(
+            session, render::utf8_to_font_text(further_state_question(session, slot, *further)),
+            [&options, &session, file = further->file] {
+                return into_game(load_slot(options, session, read_save_slot(file, kAutoSaveSlot), false));
+            },
+            [&options, &session, slot, mark = further->mark] {
+                ui::Transition game = into_game(load_slot(options, session, slot, true));
+                session.own_files->declined = mark;  // counts when he has played on
+                return game;
+            });
+        if (box) {
+            return ui::Transition::push(std::move(box));
+        }
     }
     return into_game(load_slot(options, session, slot, true));
 }

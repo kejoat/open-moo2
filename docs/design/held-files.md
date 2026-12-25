@@ -28,13 +28,14 @@ the disk (`DiskFullAfter`, `core/safe_file.hpp`).
 | `openmoo2.ini` | the defaults count for this run, the player is told; the file stays | nothing is written; the player is told; tried again with the next change and at the end |
 | the settings of an older place (`settings.ini`, `openmoo2.ini` of the user's folder) | not taken over yet, the player is told; no new `openmoo2.ini` is written until it can be read | never written |
 | `openmoo2-old.ini`, `-old-2` | such a copy is left alone, the next name is taken | no copy: the file itself is not changed |
-| `HOF.M2`, the hall of fame | the page is empty and the player is told | the table stays; the score of the game is not entered and the player is told after the pages of the end |
+| `HOF.M2`, the hall of fame (a damaged one is kept as `HOF-old.M2`) | the page is empty and the player is told | the table stays; the score of the game is not entered and the player is told after the pages of the end |
 | `window.ini`, how the window was left | the window starts as the first time; the file is written only when the player changes the window | the place of before stays; tried again after the next change and at the end |
 | `last-race.txt`, the custom race used last | not offered this time, asked again the next time | the race of before stays. Every new custom race replaces the whole file, so nothing of it is needed |
-| `settings-notice.txt`, wrong lines he was told of | he may be told once more | he is told once more |
+| `settings-notice.txt`, wrong lines he was told of; `classic-texts-warning.shown` | he may be told once more | he is told once more |
 | `edition-check.cache` | the check of the game data runs again | the same at the next start |
 | `import-manifest.json` in the data folder | the folder still counts as imported; what needs the list says that it cannot be read | only an import writes it, which puts back what was there when it fails ([`../tools/import.md`](../tools/import.md)) |
-| saves, their companion files, `CLOSED`, `AUTOSAVE`, `QUICKSAVE`, `.backup` | named as held, not as damaged; never loaded without the companion file | the old game stays ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
+| saves, their companion files, `CLOSED`, `AUTOSAVE`, `QUICKSAVE` | named as held, not as damaged; never loaded without the companion file | the old game stays; an automatic save goes to `CLOSED` ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
+| `KEPT1` and so on, `.backup` of older versions | named as held in the load list | never written over; a kept game that has to go goes the next time ([`kept-games.md`](kept-games.md)) |
 | own pictures, campaigns, rule sets, mods | left out with a line that names the file, asked again the next time | never written |
 | logs and reports of a crash | never read by the game | the game goes on without them |
 
@@ -49,11 +50,12 @@ since. So
 
 - a file that could not be read at the start keeps every setting but the ones the player has changed in this run;
 - what an editor or a second running program has written meanwhile stays, unless this run has changed the same setting;
-- a file that was emptied or deleted meanwhile gets everything back the program knows;
+- a file that was emptied or deleted meanwhile gets everything back the program knows, also mode, folders and window;
 - a file in an old encoding or with old line ends, and one that is no text at all, is kept as `openmoo2-old.ini` first, as before (#669, #1045).
 
 While the file is held at the start, the program also does not know which mode, data folder and save folder it names: it starts the
-Remake with the usual folders. Nothing is lost by that, and the next start is right again.
+Remake with the usual folders, and says so. No file is changed by that, and the next start is right again; a game played in this run is in the usual
+folder of the saves.
 
 ## Continue
 
@@ -61,7 +63,7 @@ Remake with the usual folders. Nothing is lost by that, and the next start is ri
 
 | The newer one | What happens |
 |---|---|
-| can be loaded | it is loaded |
+| can be loaded | it is loaded; when a further state of the same game lies beside it, the player is asked first ([`kept-games.md`](kept-games.md)) |
 | is held, or its companion file is | the button works, and the click says that the file cannot be read now; the older game is not opened |
 | is damaged, or this program cannot load it | the player is asked whether the older one is to be loaded; the question names both files and the older one's date |
 

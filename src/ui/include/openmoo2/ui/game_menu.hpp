@@ -157,6 +157,7 @@ struct GameMenuActions {
     // Writes the game under `name` (empty = the player gave none); empty = written (the menu closes), else the box
     // to show.
     std::function<std::optional<Transition>(std::size_t row, const std::string& name)> save{};
+    std::function<bool()> saved_later{};  // whether a box over the menu has written the game after all: the menu closes
     std::function<std::vector<SaveRows>()> lists{};  // read again whenever a list page opens
     std::function<int()> last_slot{};
     std::function<std::pair<int, int>()> levels{};  // the volumes as they are, percent
