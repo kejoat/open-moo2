@@ -310,6 +310,7 @@ voice_volume = 100
 #  * fix.ui.race_traits_all: All traits of a race in the statistics
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
 #  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
+#  * fix.ui.relocate_unexplored: All relocations to an unexplored star
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
 #  * fix.ui.research_turns: Right number of turns until a breakthrough
 #  * fix.ui.right_button_after_load: Right button after loading the automatic save
