@@ -89,6 +89,40 @@ column window and the small maps use; a wider window takes the scale that fits i
 A wide galaxy always gets at least 73 star slots, one more than the original's table, so it is a Remake game in every
 size: `check_original_layout` and the export refuse it, and no original program ever gets a map shape it does not know.
 
+### More shapes and "fits my window" (designed, #1083)
+
+The setting "Shape" gets five steps. All of them have the same area and number of stars; only the width and height change:
+
+| Step | Option | Width x height, against the size before | Shape | Map area it fills |
+|---|---|---|---|---|
+| Original | none | 1 x 1 | 1.27 : 1 | 4:3 |
+| 16:9 | `opt.galaxy.wide` (as today, byte for byte) | 6/5 x 5/6 | 1.82 : 1 | 1.80 at 1920x1080 |
+| 21:9 | `opt.galaxy.wide_21_9` | 7/5 x 5/7 | 2.48 : 1 | 2.53 at 3440x1440 |
+| 32:9 | `opt.galaxy.wide_32_9` | 7/4 x 4/7 | 3.87 : 1 | 3.93 at 5120x1440 |
+| Fits my window | `opt.galaxy.fit_window` | one of the above | | |
+
+**Measured** with the real generator, 1000 seeds a row, 2 to 13 empires, every size:
+- A map is always found, at most 35 tries of 50. `most_empires` therefore holds for every shape.
+- Nearest star, nearest home and the share of stars per home stay. A placement grid adapted to the shape gains nothing, so the grid
+  stays, too.
+- The mean way between two stars grows by 5 to 6 % (16:9), 14 to 15 % (21:9) and 33 to 35 % (32:9), the longest by 8 to 11, 21 to 27
+  and 47 to 59 %.
+- Homes with only one rival beside them, with 5 empires, in the order 1.27, 16:9, 21:9, 32:9: small galaxy 9, 13, 21, 33 %; medium
+  3, 2, 11, 37 %. With 8 empires: small 12, 12, 12, 18; medium 5, 5, 6, 12; large 3, 2, 2, 9; huge 2, 2, 1, 4. With 13 no difference.
+
+So 21:9 plays like the shapes of today. 32:9 is a long strip: in a small or medium galaxy with few empires every third one sits at an
+end with one neighbour. It can be chosen in every size, and the window says in the small and medium one: a long, narrow galaxy, longer
+ways, fewer neighbours.
+
+**"Fits my window"** is decided once, when the game is started, from the map area of the window at that moment (`MapLayout::area`, not
+the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), in a small or medium galaxy
+21:9 at most. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
+shape and never the window: the same seed and settings give the same map on every computer. What is remembered for the next new game
+is "fits my window". The window of the settings says which shape it is now ("fits my window: 21:9"). In no preset; Classic never.
+
+**Limits that grow**: the galaxy block accepts widths up to 4781 (huge, three times the stars, 32:9) instead of 3278, and the whole-map
+scale that goes with it.
+
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape), the planet table five per star slot. Colonies (250), ships
 (500), leaders (67) and players (8) keep the original's tables. With 142 stars or more an empire may therefore meet the end of
 the colony table late in a game (the original's refusal applies: no new colony when no slot is free); step 3 lifts it.
