@@ -339,16 +339,13 @@
 				"how": [
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-15",
 				"doc": "docs/re/galaxy-generator.md",
 				"ref": "U7"
 			},
 			"issue": 239,
 			"commit": "fdd4a855",
 			"built": "2026-12-19",
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-16",
@@ -896,12 +893,12 @@
 				"classic": "on"
 			},
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
-					"reading",
+					"played",
 					"patch"
 				],
-				"date": "2026-12-13",
+				"date": "2026-12-24",
 				"doc": "docs/re/fixes-140b23.md",
 				"ref": "B3"
 			},
@@ -960,6 +957,15 @@
 					"note": {
 						"en": "A click on the repeat says at once that the item is locked, instead of the refusal at OK.",
 						"de": "Ein Klick auf die Wiederholung sagt sofort, dass der Auftrag gesperrt ist, statt erst die Absage bei OK."
+					}
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 921,
+					"note": {
+						"en": "Seen in the running original: what was paid for counts for the next item.",
+						"de": "Im laufenden Original gesehen: Das Bezahlte zählt für das nächste Produkt."
 					}
 				}
 			]
@@ -1132,8 +1138,8 @@
 				"de": "Manche Zahlen sind zu groß für den Platz, den das Original für sie hat, und springen ans andere Ende: Beziehungen zwischen Reichen, die Punktzahl, die Forschung einer Runde."
 			},
 			"when": {
-				"en": "Only with very large values, late in a long game.",
-				"de": "Nur bei sehr großen Werten, spät in einer langen Partie."
+				"en": "The score and the research only with very large values, late in a long game. A relation already when one battle destroys many ships of a friendly empire.",
+				"de": "Punktzahl und Forschung nur bei sehr großen Werten, spät in einer langen Partie. Eine Beziehung schon, wenn ein einziger Kampf viele Schiffe eines befreundeten Reiches zerstört."
 			},
 			"right": {
 				"en": "The number stays at its limit or gets more space.",
@@ -1146,23 +1152,34 @@
 			},
 			"play": "only_then",
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
+					"routine",
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "Q6"
+				"ref": "Q6, 143",
+				"note": {
+					"en": "Only the relations were worked out with the original's own routines; the other numbers were read in the program.",
+					"de": "Nur die Beziehungen wurden mit den Routinen des Originals nachgerechnet; die anderen Zahlen wurden im Programm gelesen."
+				}
 			},
 			"issue": 166,
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-16",
 					"event": "found",
 					"issue": 166
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 652,
+					"note": {
+						"en": "The relations, in whole turns of the original.",
+						"de": "Die Beziehungen, in ganzen Runden des Originals."
+					}
 				}
 			]
 		},
@@ -1768,16 +1785,13 @@
 				"how": [
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-15",
 				"doc": "docs/re/research.md",
 				"ref": "L2"
 			},
 			"issue": 194,
 			"commit": "ed973359",
 			"built": "2026-12-17",
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-16",
@@ -2389,14 +2403,11 @@
 				"how": [
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-19",
 				"doc": "docs/re/fleets-screen.md",
 				"ref": "U15"
 			},
 			"issue": 248,
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-19",
@@ -3953,8 +3964,8 @@
 				"de": "Das Spiel hängt beim Entwerfen eines Schiffs."
 			},
 			"when": {
-				"en": "When a part belongs to a research field that points to itself. No real part does; never seen in a game.",
-				"de": "Wenn ein Bauteil zu einem Forschungsfeld gehört, das auf sich selbst zeigt. Kein echtes Bauteil tut das; im Spiel nie gesehen."
+				"en": "Only when a research field that points to itself is marked as done. No game marks it; never seen in a game.",
+				"de": "Nur wenn ein Forschungsgebiet, das auf sich selbst zeigt, als erledigt markiert ist. Keine Partie markiert es; im Spiel nie gesehen."
 			},
 			"right": {
 				"en": "Each field counts once, then the count ends.",
@@ -3971,20 +3982,17 @@
 				"classic": "on"
 			},
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
-					"reading"
+					"routine"
 				],
-				"date": null,
+				"date": "2026-12-24",
 				"doc": "docs/re/ship-design.md",
 				"ref": "L4"
 			},
 			"issue": 194,
 			"commit": "ed973359",
 			"built": "2026-12-17",
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-16",
@@ -4001,6 +4009,15 @@
 					"event": "built",
 					"issue": 194,
 					"commit": "ed973359"
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 921,
+					"note": {
+						"en": "Worked out with the original's own routine: it hangs only with that mark, which no game sets.",
+						"de": "Mit der Routine des Originals nachgerechnet: Sie hängt nur mit dieser Markierung, die keine Partie setzt."
+					}
 				}
 			]
 		},
@@ -4347,14 +4364,11 @@
 				"how": [
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-17",
 				"doc": "docs/re/tactical-ai.md",
 				"ref": "L9"
 			},
 			"issue": 187,
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-17",
@@ -7916,17 +7930,15 @@
 			},
 			"play": "no",
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
+					"played",
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-20",
 				"doc": "docs/re/hotseat.md"
 			},
 			"issue": 291,
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-20",
@@ -8104,27 +8116,40 @@
 				"de": "Immer."
 			},
 			"right": {
-				"en": "Not known: what the option was meant to show was not looked at yet.",
-				"de": "Nicht bekannt: Was die Option zeigen sollte, wurde noch nicht untersucht."
+				"en": "Its name promises to show the moves of other empires, as far as your scanners see them.",
+				"de": "Der Name verspricht, die Züge anderer Reiche zu zeigen, soweit die eigenen Scanner sie sehen."
 			},
-			"basis": null,
-			"reason": null,
+			"basis": "judgement",
+			"reason": {
+				"en": "Nothing in the original asks for this option, so it does nothing here either; no effect was invented. Showing the moves would be a new feature, for the Remake only.",
+				"de": "Nichts im Original fragt diese Option ab, daher bewirkt sie auch hier nichts; eine Wirkung wurde nicht erfunden. Die Züge zu zeigen wäre etwas Neues, nur für das Remake."
+			},
 			"play": "no",
 			"evidence": {
-				"mark": "unknown",
-				"how": [],
-				"date": null,
-				"doc": "docs/design/menus.md"
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/game-menu.md"
 			},
-			"issue": 538,
-			"gaps": [
-				"reason",
-				"basis",
-				"evidence.date",
-				"evidence",
-				"history"
-			],
-			"history": []
+			"issue": 259,
+			"history": [
+				{
+					"date": "2026-12-19",
+					"event": "found",
+					"issue": 259
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 653,
+					"note": {
+						"en": "Read a second time, with the same result.",
+						"de": "Ein zweites Mal gelesen, mit demselben Ergebnis."
+					}
+				}
+			]
 		},
 		{
 			"id": "none.ui.leader_percent_sign",
@@ -8566,17 +8591,21 @@
 			"reason": null,
 			"play": "no",
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
+					"played",
 					"reading"
 				],
-				"date": null,
-				"doc": "docs/re/diplomacy-actions.md"
+				"date": "2026-12-17",
+				"doc": "docs/re/diplomacy-actions.md",
+				"note": {
+					"en": "The ordinary answer was seen after a broken pact that led to war. That another one is prepared before was read in the program.",
+					"de": "Die gewöhnliche Antwort wurde nach einem gebrochenen Pakt gesehen, der zum Krieg führte. Dass vorher eine andere vorbereitet wird, wurde im Programm gelesen."
+				}
 			},
 			"issue": 190,
 			"gaps": [
-				"reason",
-				"evidence.date"
+				"reason"
 			],
 			"history": [
 				{
@@ -8670,14 +8699,11 @@
 				"how": [
 					"reading"
 				],
-				"date": null,
+				"date": "2026-12-15",
 				"doc": "docs/re/espionage.md",
 				"ref": "U8"
 			},
 			"issue": 166,
-			"gaps": [
-				"evidence.date"
-			],
 			"history": [
 				{
 					"date": "2026-12-16",
@@ -8719,8 +8745,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -8775,8 +8800,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -8831,8 +8855,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -8887,8 +8910,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -8943,8 +8965,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -9014,8 +9035,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -9070,8 +9090,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -9410,8 +9429,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -9466,8 +9484,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -9626,8 +9643,7 @@
 			"evidence": {
 				"mark": "verified",
 				"how": [
-					"routine",
-					"played"
+					"routine"
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
@@ -9668,10 +9684,14 @@
 				"de": "Mit der Option, die die Schiffe nach Initiative ordnet."
 			},
 			"right": {
-				"en": "Not decided: the game's help describes the attack divided by ten.",
-				"de": "Nicht entschieden: Die Hilfe des Spiels beschreibt den Angriff geteilt durch zehn."
+				"en": "The ship with the better attack acts first. The game's help describes the attack divided by ten, so the original may mean it that way.",
+				"de": "Das Schiff mit dem besseren Angriff handelt zuerst. Die Hilfe des Spiels beschreibt den Angriff geteilt durch zehn, das Original kann es also so meinen."
 			},
 			"basis": "judgement",
+			"reason": {
+				"en": "Decided on 2026-12-24: a gameplay option (fix.combat.initiative_fraction), on in the Remake, off in Classic.",
+				"de": "Am 2026-12-24 entschieden: eine Option der Spielregeln (fix.combat.initiative_fraction), im Remake an, in Classic aus."
+			},
 			"play": "yes",
 			"evidence": {
 				"mark": "verified",
@@ -9688,15 +9708,22 @@
 					"date": "2026-12-24",
 					"event": "found",
 					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 730,
+					"decision": "S113",
+					"note": {
+						"en": "Decided: a gameplay option, on in the Remake, off in Classic.",
+						"de": "Entschieden: eine Option der Spielregeln, im Remake an, in Classic aus."
+					}
 				}
-			],
-			"gaps": [
-				"reason"
 			]
 		},
 		{
 			"id": "none.combat.range_strong_attack",
-			"state": "open",
+			"state": "kept",
 			"group": "combat",
 			"title": {
 				"en": "Range hardly matters for strong attackers",
@@ -9711,10 +9738,14 @@
 				"de": "Ab einem Angriff 94 Punkte über der Abwehr; der Schaden sinkt weiter mit der Entfernung."
 			},
 			"right": {
-				"en": "Not decided: it may be meant as the reward for a strong attack.",
-				"de": "Nicht entschieden: Es kann als Lohn für einen starken Angriff gemeint sein."
+				"en": "Not clear: it may be meant as the reward for a strong attack.",
+				"de": "Nicht klar: Es kann als Lohn für einen starken Angriff gemeint sein."
 			},
 			"basis": "judgement",
+			"reason": {
+				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
+				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			},
 			"play": "yes",
 			"evidence": {
 				"mark": "verified",
@@ -9731,10 +9762,17 @@
 					"date": "2026-12-24",
 					"event": "found",
 					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 731,
+					"decision": "S113",
+					"note": {
+						"en": "It stays as in the original for now; a change is kept as an idea for later.",
+						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
+					}
 				}
-			],
-			"gaps": [
-				"reason"
 			]
 		},
 		{
@@ -9754,10 +9792,14 @@
 				"de": "Jedes Mal, wenn Raketen oder Jäger das Schiff erreichen."
 			},
 			"right": {
-				"en": "Not decided: the game's help says that these weapons always fire just before a hit.",
-				"de": "Nicht entschieden: Die Hilfe des Spiels sagt, dass diese Waffen immer kurz vor einem Treffer feuern."
+				"en": "A weapon that is switched off completely stays silent. The game's help says that these weapons always fire just before a hit, so the original may mean it that way.",
+				"de": "Eine ganz abgeschaltete Waffe schweigt. Die Hilfe des Spiels sagt, dass diese Waffen immer kurz vor einem Treffer feuern, das Original kann es also so meinen."
 			},
 			"basis": "judgement",
+			"reason": {
+				"en": "Decided on 2026-12-24: a gameplay option (fix.combat.point_defence_off), on in the Remake, off in Classic.",
+				"de": "Am 2026-12-24 entschieden: eine Option der Spielregeln (fix.combat.point_defence_off), im Remake an, in Classic aus."
+			},
 			"play": "yes",
 			"evidence": {
 				"mark": "verified",
@@ -9774,15 +9816,22 @@
 					"date": "2026-12-24",
 					"event": "found",
 					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 737,
+					"decision": "S113",
+					"note": {
+						"en": "Decided: a gameplay option, on in the Remake, off in Classic.",
+						"de": "Entschieden: eine Option der Spielregeln, im Remake an, in Classic aus."
+					}
 				}
-			],
-			"gaps": [
-				"reason"
 			]
 		},
 		{
 			"id": "none.combat.home_fighters",
-			"state": "open",
+			"state": "kept",
 			"group": "combat",
 			"title": {
 				"en": "Defenders of the invaders' home have no fighters",
@@ -9797,10 +9846,14 @@
 				"de": "Im Kampf an der Heimat der Invasoren."
 			},
 			"right": {
-				"en": "Not decided: their fixed equipment has none, and what was meant is not known.",
-				"de": "Nicht entschieden: Ihre feste Ausrüstung enthält keine, und was gemeint war, ist nicht bekannt."
+				"en": "Not clear: their fixed equipment has none, and what was meant is not known.",
+				"de": "Nicht klar: Ihre feste Ausrüstung enthält keine, und was gemeint war, ist nicht bekannt."
 			},
 			"basis": "judgement",
+			"reason": {
+				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
+				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			},
 			"play": "only_then",
 			"evidence": {
 				"mark": "verified",
@@ -9817,10 +9870,17 @@
 					"date": "2026-12-24",
 					"event": "found",
 					"issue": 649
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 739,
+					"decision": "S113",
+					"note": {
+						"en": "It stays as in the original for now; a change is kept as an idea for later.",
+						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
+					}
 				}
-			],
-			"gaps": [
-				"reason"
 			]
 		},
 		{
