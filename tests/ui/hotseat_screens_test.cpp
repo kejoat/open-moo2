@@ -42,7 +42,7 @@ public:
 
 }  // namespace
 
-TEST_CASE("hotseat: only a click or key of the next human closes the call to the computer", "[ui][hotseat]") {
+TEST_CASE("hotseat: only a click or key of the next human closes the call to the computer (#1168)", "[ui][hotseat]") {
     using Type = ui::InputEvent::Type;
     using Kind = ui::Transition::Kind;
     ui::InputEvent key;
