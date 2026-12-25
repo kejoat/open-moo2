@@ -193,6 +193,7 @@ it leaves alone go to the colony building choice (section 6).
    builds item 0x0B (unless its flag +0x141 is 1, then the plan just ends). With the colony ship technology (personality 2 has a 1-in-5 chance to count as one colony ship short of
    what it owns) and no more colony ships than that, the best colony with worth of at least 20 builds a colony ship when `rnd(100)` exceeds the empire's colony gap + 50: the ship is
    created at once (design slot 5 loaded with the colony ship design) and its queue code goes into the colony's head. A failed creation sets the "no ships" flag.
+   **No ship at all without range and drive:** while the empire's range (+0x324) or drive speed (+0x5A0) is 0 the "no ships" flag is set from the start, so neither colony ship nor transport nor warship is ordered (*verified (oracle)* 2026-12-25, #1105, section 6c.1).
 4. **Main loop**, best colony first. A colony in a money crisis (treasury + income below upkeep, income negative, industry above its upkeep) gets 0xFFDB and a
    recalculation. The three player words are read again for every colony (0xD1A51), so the recalculation of a trade goods head in step 1
    or of an earlier crisis colony counts (*verified*, AI lockstep 2026-12-17: turn 79 of the no-contact run). Otherwise a six-way integer weight array is drawn from: [0] warships = wanted strength x 1000 / (total + wanted) (doubled at war level above 0), [1] freighters
@@ -221,6 +222,29 @@ compared): all colony, ship and player tables, the needs table, the ship count, 
 negative controls (a changed table byte, and the two quirks switched off) fail. **Live:** `planner_live.py` stops the running original inside the call (a spin loop in a stub at the call site), reads all tables before and after and
 runs the model on the "before" state. In a real turn from a saved game an AI empire queued a warship from design slot 2 through the nine-way draw: the ship record, queue word, needs table and generator state equal; the other
 calls (nothing to do; trade goods with a recalculation) were equal too. Tactical combat is switched on for the live run (ship naming is not modelled).
+
+### 6c.1 When a computer empire builds its first warship (verified (oracle) 2026-12-25, #1105)
+
+Three things must come together, and the first two explain why a pre-warp start is quiet for so long:
+
+1. **It can fly:** range (+0x324) and drive speed (+0x5A0) above 0. A pre-warp empire starts with range 0 and no drive; both come with the first fuel and drive technologies. Until then it orders no ship of any kind.
+2. **It knows somebody:** the count at +12 of its row in the data pass (6a: contact, or both within extended range of a star with planets). With range 0 it can know nobody.
+3. **It wants one** (6b): its fleet is weaker than those of the empires it knows, or the small extra wish, one turn in ten (`rnd(10)`, `rnd(9)` for personality 1), which an empire that knows nobody never gets. Where nobody owns a warship the extra wish is the only one.
+
+What does *not* make the difference: the home colony, its people and buildings, the treasury and the income are the same in the pre-warp and the average start (36 starts compared field by field).
+
+Whole turns of the original from its own new games, nobody gives orders, 40 turns; per computer empire the first turn of each step ("-" = not within 40 turns):
+
+| Start | Can fly | Knows somebody | First wish | First ship | First warship |
+|---|---|---|---|---|---|
+| average, level 0, 36 stars, ships taken away | 1 1 1 1 | 1 1 - - | 12 23 - - | 12 23 34 - | 12 23 - - |
+| the same, range held at 0 | (speed only) | - - - - | - - - - | - - - - | - - - - |
+| the same, speed held at 0 | (range only) | 1 1 - - | 13 28 - - | - - - - | - - - - |
+| pre-warp, level 4, 20 stars | 9 11 11 14 30 | 6 6 6 6 6 | 40 6 33 13 30 | 18 18 17 15 32 | - 33 - - - |
+| pre-warp, level 3, 36 stars | 20 9 20 21 38 8 | 21 6 21 22 39 6 | 21 12 21 32 39 7 | 22 12 21 29 39 15 | 22 12 38 - 39 31 |
+| the same with the technologies, range and speed of an average start | 1 1 1 1 1 1 | 1 1 1 1 1 1 | 19 8 18 8 25 1 | 19 1 18 8 28 1 | 19 30 18 8 28 1 |
+
+In all 52 empires of these and four more runs no ship came before 1 and no wish before 2. How long it takes is a matter of the galaxy (how near the homes are) and of the level (how fast the first technologies come): at level 0 in a wide galaxy a pre-warp start stays without a new warship for 80 turns and more.
 
 ## 6d. Design refresh and ship upgrade cheat (verified (oracle))
 
