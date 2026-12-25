@@ -557,7 +557,7 @@ void SettingsScreen::draw(Surface& surface) {
                 break;
             }
             case SettingKind::choice:
-                painter.text(look, {panel.at.x + kValueRight, text_at.y}, setting_choice_label(values_, row).in(lang),
+                painter.text(look, {panel.at.x + kValueRight, text_at.y}, setting_choice_text(values_, row, lang),
                              TextPlace::right);
                 break;
             case SettingKind::action:
