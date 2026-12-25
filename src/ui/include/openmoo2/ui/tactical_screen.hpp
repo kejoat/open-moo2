@@ -432,7 +432,8 @@ private:
     BattleOpenTabs open_tabs_{};     // of the tiles of a wide panel
     // The ship the pointer was on last: the target's tiles show it while the pointer is on the panel, for their tabs.
     std::optional<std::pair<int, int>> pointed_at_{};  // the ship, and whose turn it was
-    int looked_after_ = -1;       // the ship whose turn it is and that bring_into_view() has seen to
+    int clicked_ship_ = -1;  // the own ship a click on the map is just choosing: the player sees it, the view stays
+    int looked_after_ = -1;  // the ship whose turn it is and that bring_into_view() has seen to
     std::vector<int> to_pass_{};  // ships that get WAIT when they come up in this round (let_all_wait)
     int scrolled_ = 0;            // passes the pointer has been at the screen's edge
     bool ended_ = false;

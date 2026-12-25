@@ -181,7 +181,7 @@ oracle, [`../re/tactical-ai.md`](../re/tactical-ai.md) section 3). After DONE th
 - It is the click on the ship's portrait, given by the program: an order of the original that a saved battle and a recording know already. No random
   number, no other state of the battle than the view. With `fix.combat.screen_independent_rules` (recommended) no rule reads the view; without it a view
   moved this way counts like one the player has moved himself ([`../re/original-bugs.md`](../re/original-bugs.md) Q9).
-- Not for ships the computer plays, not for ships that only wait (Shift + W), not when a saved battle is loaded, and not again after the player has scrolled away.
+- Not for ships the computer plays, not for ships that only wait (Shift + W), not for a ship the player clicks on the battle map, not when a saved battle is loaded, and not again after the player has scrolled away.
 - **On at first**; with the setting off, and in Classic, the view stays as in the original.
 - Code: `TacticalScreen::bring_into_view`, `TacticalCamera::clearly_shows_current`; tests `tests/ui/battle_follow_test.cpp`.
 

@@ -1325,6 +1325,11 @@ Transition TacticalScreen::order(const sim::TacticalOrder& order) {
     if (order.kind == sim::TacticalOrder::Kind::look && refusal == sim::TacticalRefusal::none) {
         camera_->look({order.a, order.b}, run_->state);
     }
+    if (order.kind == sim::TacticalOrder::Kind::select && order.a == clicked_ship_ &&
+        refusal == sim::TacticalRefusal::none) {
+        looked_after_ = clicked_ship_;
+        camera_->remember(run_->state);
+    }
     using Kind = sim::TacticalOrder::Kind;
     // The original makes the panel again for an order, but not for SCAN, BOARD and scrolling (#347).
     if (order.kind != Kind::scan_mode && order.kind != Kind::board_mode && order.kind != Kind::scroll) {
@@ -1583,7 +1588,10 @@ Transition TacticalScreen::click_map(render::Point at) {
         return t;
     }
     if (S.u8(p.index, sim::sf::owner) == S.u8(s.current, sim::sf::owner)) {
-        return order({Kind::select, p.index});
+        clicked_ship_ = p.index;
+        Transition t = order({Kind::select, p.index});
+        clicked_ship_ = -1;
+        return t;
     }
     const sim::TacticalOrder fire{Kind::fire_ship, p.index};
     if (battle_->order_check(fire) == sim::TacticalRefusal::target_in_stasis) {
