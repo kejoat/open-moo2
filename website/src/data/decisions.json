@@ -39,21 +39,6 @@
 			"why": "It answers both questions at once: whose area it is, and where it ends."
 		},
 		{
-			"id": "Q90",
-			"when": "later",
-			"issue": 1094,
-			"title": "Which rules may be changed while a game is running?",
-			"asked": "2026-12-25",
-			"about": "You asked whether the Rules window is there after a game has started. Yes, it opens, but today it only shows the rules of the game and changes nothing, because of your earlier decision that rules are chosen only before a game starts (S23). So a fault that we repair later stays in every game that is already running: for example a cancelled refit still costs the ship there. Your idea goes further than our first question, so this is the question again, with your idea as answer A. It is about the Remake only; Classic stays as it is.",
-			"options": [
-				{ "key": "a", "name": "Your idea: harmless changes yes, risky ones locked", "means": "In a running game every bug fix and every gameplay rule that is proven harmless can be switched on and off. All others are grey and say why. Before the first change comes a warning that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before. What we have not tested stays locked." },
-				{ "key": "b", "name": "Only take over new repairs", "means": "One button takes over the new bug fixes after showing the list. Gameplay rules stay as they were chosen at the start." },
-				{ "key": "c", "name": "No, a game stays as it began", "means": "New repairs count only in new games, as today." }
-			],
-			"recommend": "a",
-			"why": "It helps long games most and leaves the choice to the player. In A and B the recording of the game begins anew at that turn, because the turns before were played with the old rules."
-		},
-		{
 			"id": "Q88",
 			"when": "later",
 			"issue": 1059,
@@ -141,6 +126,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S130", "issue": 1094, "date": "2026-12-25", "title": "Changing rules in a running game", "decision": "Harmless changes can be switched in a running game, risky ones are locked (option a, the owner's idea). It counts for bug fixes and gameplay rules. A warning says that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before.", "effect": "Remake only. It replaces S23 (rules only before a game starts). What is not tested in a running game stays locked." },
 		{ "id": "S129", "issue": 992, "date": "2026-12-25", "title": "Classic: missing bug fixes of a game", "decision": "One sentence when the game is loaded (option a): the chosen bug fixes of this game are missing, and it goes on without them.", "effect": "It belongs to the bug-fix menu, the only thing Classic has beside the original. Whoever chose no bug fixes never sees it." },
 		{ "id": "S128", "issue": 996, "date": "2026-12-25", "title": "A refit in work that is taken out", "decision": "As in the original (option a): the game asks, and after YES the ship is gone.", "effect": "Nothing changes. A refit that was only just ordered and is taken back costs nothing in new games of the Remake." },
 		{ "id": "S127", "issue": 1015, "date": "2026-12-25", "title": "The new battle panel", "decision": "The panel is good as it is built (option a).", "effect": "It stays. Only what a tester still finds is repaired." },
