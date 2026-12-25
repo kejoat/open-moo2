@@ -68,6 +68,14 @@
 			]
 		},
 		{
+			"id": "leaders",
+			"en": "Leaders and spies",
+			"de": "Anführer und Spione",
+			"areas": [
+				"leaders"
+			]
+		},
+		{
 			"id": "screens",
 			"en": "Screens",
 			"de": "Bildschirme",
