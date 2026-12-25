@@ -522,10 +522,18 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     const render::ClipRect map = tactical_map_clip(surface);
     surface.set_clip(map);
 
-    // A canvas wider than the field has it in its middle (#1015).
+    // A canvas wider (#1015) or higher (#454) than the field has it in its middle.
     const bool narrow_field = setup.view_x < 0;
-    const std::int32_t field_from = narrow_field ? -setup.view_x * kTacticalCell : map.x1;
-    const std::int32_t field_to = narrow_field ? field_from + sim::kTacticalGridW * kTacticalCell - 1 : map.x2;
+    const bool low_field = setup.view_y < 0;
+    render::ClipRect field = map;
+    if (narrow_field) {
+        field.x1 = -setup.view_x * kTacticalCell;
+        field.x2 = field.x1 + sim::kTacticalGridW * kTacticalCell - 1;
+    }
+    if (low_field) {
+        field.y1 = -setup.view_y * kTacticalCell;
+        field.y2 = field.y1 + sim::kTacticalGridH * kTacticalCell - 1;
+    }
 
     // Three layers, each at its offset and the three wrapped copies (-640, -480): the nebula or space, the stars and
     // the small stars move at different speeds when the view scrolls. A larger canvas needs more copies to the right
@@ -549,8 +557,8 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         }
         const std::int32_t x = setup.layers[2 * k];
         const std::int32_t y = setup.layers[2 * k + 1];
-        if (k == 0) {  // beside a field narrower than the canvas there are only stars
-            surface.set_clip({field_from, map.y1, field_to, map.y2});
+        if (k == 0) {  // beside a field smaller than the canvas there are only stars
+            surface.set_clip(field);
         }
         for (std::int32_t top = y - kPictureH; top <= map.y2; top += kPictureH) {
             for (std::int32_t left = x - kPictureW; left <= map.x2; left += kPictureW) {
@@ -560,15 +568,20 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
         surface.set_clip(map);
     }
     // Where such a field ends.
-    for (const std::int32_t x : {field_from - 1, field_to + 1}) {
-        constexpr std::int32_t kDots = 4;
-        for (std::int32_t y = map.y1; narrow_field && y <= map.y2; y += kDots) {
+    constexpr std::int32_t kDots = 4;
+    for (const std::int32_t x : {field.x1 - 1, field.x2 + 1}) {
+        for (std::int32_t y = field.y1; narrow_field && y <= field.y2; y += kDots) {
+            surface.pixels().put({x, y}, kFieldEdgeColour);
+        }
+    }
+    for (const std::int32_t y : {field.y1 - 1, field.y2 + 1}) {
+        for (std::int32_t x = field.x1; low_field && x <= field.x2; x += kDots) {
             surface.pixels().put({x, y}, kFieldEdgeColour);
         }
     }
 
     if (setup.grid_lines) {
-        draw_tactical_grid(surface, field_from, field_to + 1);
+        draw_tactical_grid(surface, field);
     }
     draw_tactical_effects(surface, art, setup, setup.tick, setup.below);
     draw_tactical_tractors(surface, art, setup);
@@ -886,6 +899,9 @@ void TacticalScreen::note_move(const sim::TacticalMove& move) {
 
 render::Size TacticalScreen::largest_canvas() const noexcept {
     return kTacticalLargestCanvas;
+}
+bool TacticalScreen::shows_more(render::Size /*canvas*/, render::Size than) const {
+    return battle_shows_more(than);
 }
 
 void TacticalScreen::canvas_changed() {
@@ -1531,7 +1547,7 @@ std::vector<render::ClipRect> tactical_legal_boxes(const sim::TacticalState& sta
     for (std::int32_t x = 0; x < columns; ++x) {
         for (std::int32_t y = 0; y < rows; ++y) {
             const std::int32_t gx = x + corner.x, gy = y + corner.y;
-            if (gx >= 0 && gx < sim::kTacticalGridW && gy < sim::kTacticalGridH &&
+            if (gx >= 0 && gy >= 0 && gx < sim::kTacticalGridW && gy < sim::kTacticalGridH &&
                 state.grid[static_cast<std::size_t>(gx) * sim::kTacticalGridH + static_cast<std::size_t>(gy)] ==
                     sim::kGridLegal) {
                 boxes.push_back(
@@ -1770,8 +1786,8 @@ bool TacticalScreen::listed_specials() const {
 Transition TacticalScreen::turn_towards(render::Point at) {
     const sim::TacticalState& s = run_->state;
     render::Point cell = tactical_cell(s, at, camera_->corner(s), hot());
-    if (camera_->larger()) {  // beside or below the field
-        cell = {std::clamp(cell.x, 0, sim::kTacticalGridW - 1), std::min(cell.y, sim::kTacticalGridH - 1)};
+    if (camera_->larger()) {  // beside the field
+        cell = {std::clamp(cell.x, 0, sim::kTacticalGridW - 1), std::clamp(cell.y, 0, sim::kTacticalGridH - 1)};
     }
     OPENMOO2_LOG_DEBUG("ui", "battle screen: turn towards cell {},{}", cell.x, cell.y);
     return order({sim::TacticalOrder::Kind::turn, cell.x, cell.y});
@@ -1814,10 +1830,15 @@ std::vector<HeldButton> TacticalScreen::held_buttons() const {
                 out.push_back(tab);
             }
         } else if (options_.is_open() && !options_zoom_ && art.options) {
-            const render::Point by = options_shift({canvas_width(), canvas_height()});
-            out.push_back(held_button(art.options->info[1], {kOptionsInfoAt.x + by.x, kOptionsInfoAt.y + by.y}));
-            out.push_back(
-                held_button(art.options->destruct[1], {kOptionsDestructAt.x + by.x, kOptionsDestructAt.y + by.y}));
+            const BoxScale boxes = box_scale();
+            const render::Point by = options_shift(boxes.picture);
+            for (HeldButton b :
+                 {held_button(art.options->info[1], {kOptionsInfoAt.x + by.x, kOptionsInfoAt.y + by.y}),
+                  held_button(art.options->destruct[1], {kOptionsDestructAt.x + by.x, kOptionsDestructAt.y + by.y})}) {
+                b.field = boxes.to_whole(b.field);
+                b.on_boxes = true;
+                out.push_back(b);
+            }
         }
     }
     HeldButton map = held_everywhere();  // a field of its own: drag_from
@@ -1946,11 +1967,13 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (battle_ && auto_on() && !waiting()) {
         return press_auto();  // one field over the whole screen: any click stops the player's AUTO
     }
-    options_.shift = options_shift({canvas_width(), canvas_height()});
+    const BoxScale boxes = box_scale();
+    options_.shift = options_shift(boxes.picture);
     if (options_.is_open()) {
         // An enlarged options panel takes its clicks where it is seen.
-        const bool zoomed = options_zoom_ && options_zoom_->dest.contains(event.pos);
-        const render::Point at = options_zoom_ ? zoom_source(*options_zoom_, event.pos) : event.pos;
+        const render::Point on_boxes = boxes.to_box(event.pos);
+        const bool zoomed = options_zoom_ && options_zoom_->dest.contains(on_boxes);
+        const render::Point at = options_zoom_ ? zoom_source(*options_zoom_, on_boxes) : on_boxes;
         if (const TacticalOptionsHit hit = options_.hit(at); hit.what != TacticalOptionsHit::What::nothing) {
             return click_options(hit);
         }
@@ -1974,7 +1997,7 @@ Transition TacticalScreen::handle(const InputEvent& event) {
 int TacticalScreen::pointer_cursor(render::Point at) const noexcept {
     constexpr int kClock = 15, kScanShip = 13, kScan = 14, kBoardShip = 3, kBlank = 2, kFire = 12, kMove = 4;
     if (!playable() || !battle_ || at.y >= tactical_map_height(canvas_height()) ||
-        (options_zoom_ && options_.is_open() && options_zoom_->dest.contains(at))) {
+        (options_zoom_ && options_.is_open() && options_zoom_->dest.contains(box_scale().to_box(at)))) {
         return kPointerNormal;
     }
     if (animating() || !battle_->waiting()) {
@@ -2090,6 +2113,7 @@ void TacticalScreen::draw(Surface& surface) {
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
     const BattleTilePlan plan = tiles();
     art.windows = {plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, first_waiting_};
+    art.boxes = box_scale();
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {
@@ -2101,16 +2125,17 @@ void TacticalScreen::draw(Surface& surface) {
         }
     }
     options_zoom_.reset();
-    if (r.panel->options) {
+    if (r.panel->options && options_.shown()) {
         const auto panel = [&](Surface& on) { draw_tactical_options(on, *r.panel->options, options_); };
-        if (access_look().large_boxes && options_.is_open()) {
-            options_zoom_ = draw_zoomed_box(surface, panel, ZoomCopy::painted);
-            if (!options_zoom_) {
-                panel(surface);
+        draw_over(surface, box_scale(), [&](Surface& on) {
+            if (access_look().large_boxes && options_.is_open()) {
+                options_zoom_ = draw_zoomed_box(on, panel, ZoomCopy::painted);
+                if (options_zoom_) {
+                    return;
+                }
             }
-        } else {
-            panel(surface);
-        }
+            panel(on);
+        });
     }
 }
 

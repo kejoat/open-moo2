@@ -21,11 +21,15 @@
 
 namespace openmoo2::ui {
 
-// The largest canvas the battle fills: with more rows than this the field would end above the panel. With more columns
-// than the field has (1620) it stands in the middle, and the panel goes on to both edges (#1015).
+// The largest canvas the battle fills at the automatic size: with more rows than this the field would end above the
+// panel. With more columns than the field has (1620) it stands in the middle, and the panel goes on to both edges
+// (#1015). At a size of the picture chosen by the player (#454) it fills every canvas, with more rows in the same way.
 inline constexpr std::int32_t kTacticalFieldWide = sim::kTacticalGridW * kTacticalCell;
 inline constexpr render::Size kTacticalLargestCanvas{
     2560, kScreenSize.h + (sim::kTacticalGridH - kTacticalViewRows) * kTacticalCell};
+
+// Whether a larger canvas than this one shows more of a battle: a part of the field is out of sight (#454).
+[[nodiscard]] bool battle_shows_more(render::Size canvas) noexcept;
 
 // The view of the battlefield. Where the canvas has more columns or rows than the original's, it decides which cells
 // stand there; in the other direction it is the battle's own view.

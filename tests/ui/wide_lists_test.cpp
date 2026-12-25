@@ -881,3 +881,57 @@ TEST_CASE("tall lists: on a canvas beyond the limit they stand in the middle", "
     CHECK(list.layout().height == ui::kLargestListCanvas.h);
     CHECK(stack.picture_size() == ui::kLargestListCanvas);  // the star field of the stage lies around it
 }
+
+TEST_CASE("wide lists: a smaller size of the picture only with more entries than lines, and most of them filled (#454)",
+          "[ui][wide][picture-size]") {
+    const render::Size automatic{960, 540};
+    const render::Size finer{1280, 720};
+    const render::Size finest{1920, 1080};
+    // `make(n)`: the list with n entries; `lines(canvas)`: how many it has room for.
+    const auto check = [&](const auto& make, const auto& lines) {
+        const std::size_t few = lines(automatic);
+        REQUIRE(lines(finer) > few);
+        REQUIRE(lines(finest) > lines(finer));
+        CHECK_FALSE(make(few)->shows_more(finer, automatic));  // everything is in sight
+        const std::size_t enough = (lines(finer) * 3 + 3) / 4;
+        CHECK(make(std::max(few + 1, enough))->shows_more(finer, automatic));
+        const std::size_t most = (lines(finest) * 3 + 3) / 4;
+        if (most - 1 > few) {
+            CHECK_FALSE(make(most - 1)->shows_more(finest, automatic));  // it would stand lost
+        }
+        CHECK(make(std::max(few + 1, most))->shows_more(finest, automatic));
+        CHECK_FALSE(make(lines(finer))->shows_more(finest, finer));
+        CHECK(make(lines(finest))->shows_more(finest, finer));
+    };
+    check(
+        [](std::size_t n) {
+            sim::ColoniesListView view = colonies();
+            view.rows.resize(n, view.rows.front());
+            return std::make_unique<ui::ColoniesListScreen>(std::move(view), colonies_art(), nullptr);
+        },
+        [](render::Size canvas) { return ui::ColoniesListLayout::for_canvas(canvas).rows(); });
+    check(
+        [](std::size_t n) {
+            sim::PlanetsListView view = planets();
+            view.planets.resize(n, view.planets.front());
+            return std::make_unique<ui::PlanetsListScreen>(std::move(view), planets_art());
+        },
+        [](render::Size canvas) { return ui::PlanetsListLayout::for_canvas(canvas).rows(); });
+}
+
+TEST_CASE("wide lists: a restriction that shortens the planets list does not change its size (#454)",
+          "[ui][wide][picture-size]") {
+    sim::PlanetsListView view = planets();
+    view.planets.resize(60, view.planets.front());
+    ui::PlanetsListScreen list(std::move(view), planets_art());
+    list.set_canvas({960, 540});
+    const std::size_t before = list.state().list.order.size();
+    REQUIRE(before == 60);
+    REQUIRE(list.shows_more({1920, 1080}, {960, 540}));
+    for (const ui::HelpArea& area : list.help().areas) {  // every button once
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            list.handle(mouse(type, {area.x1 + 2, area.y1 + 2}));
+        }
+        CHECK(list.shows_more({1920, 1080}, {960, 540}));
+    }
+}

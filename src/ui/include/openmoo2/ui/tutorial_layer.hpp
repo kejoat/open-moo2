@@ -17,6 +17,7 @@
 
 #include "openmoo2/core/tutorial.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/box_scale.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -106,10 +107,12 @@ public:
     }
     // One step of the screen clock: the mark goes on and off.
     void tick() noexcept { ++ticks_; }
-    void show(TutorialBox box, render::Size screen);
+    // Places are pixels of the picture `screen`; the box itself has the dots of `boxes` (#454).
+    void show(TutorialBox box, render::Size screen, const BoxScale& boxes = {});
     void hide() noexcept { box_.reset(); }
     [[nodiscard]] const std::optional<TutorialBox>& shown() const noexcept { return box_; }
-    // Empty when nothing is shown or there is no room for the box: then only the mark is drawn.
+    // In the boxes' own picture. Empty when nothing is shown or there is no room for the box: then only the mark is
+    // drawn.
     [[nodiscard]] std::optional<TutorialLayout> layout() const;
 
     // Mouse events. A click on a button answers with it, a click on the box's body moves the box.
@@ -117,11 +120,13 @@ public:
     void draw(Surface& surface) const;
 
 private:
+    void draw_box(Surface& surface, const TutorialLayout& layout) const;
+
     std::shared_ptr<const MetalArt> art_{};
     std::shared_ptr<const TutorialMarkArt> marks_{};
     std::uint32_t ticks_ = 0;  // since the mark came to its place
     std::optional<TutorialBox> box_{};
-    render::Size screen_{640, 480};
+    BoxScale boxes_{};
     std::size_t turn_ = 0;
     std::optional<std::size_t> pressed_{};  // the button held down
     bool holds_ = false;                    // the press was ours: so is the release

@@ -145,8 +145,9 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
             return ui::Bilingual{"The graphics card is slow: no colour stripes and no curve.",
                                  "Die Grafikkarte ist langsam: ohne Farbstreifen und Wölbung."};
         case platform::MonitorState::small:
-            return ui::Bilingual{"The window is too small for scanlines or colour stripes: make it larger.",
-                                 "Das Fenster ist für Bildzeilen oder Farbstreifen zu klein: Bitte vergrößern."};
+            return ui::Bilingual{
+                "Too small for scanlines or colour stripes: make the window or the picture size larger.",
+                "Zu klein für Bildzeilen oder Farbstreifen: Vergrößere das Fenster oder die Bildgröße."};
         case platform::MonitorState::off:
         case platform::MonitorState::on:
             break;
@@ -162,6 +163,11 @@ std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHo
     }
     if (display != nullptr) {
         if (const auto note = display->note(row)) {
+            return note;
+        }
+    }
+    if (host.picture != nullptr) {
+        if (const auto note = host.picture->note(row)) {
             return note;
         }
     }
@@ -245,6 +251,9 @@ std::vector<ui::SettingRow> all_setting_rows(const Session& session, const Setti
     if (display != nullptr) {
         rows.insert(rows.end(), display->rows().begin(), display->rows().end());
     }
+    if (host.picture != nullptr) {
+        rows.push_back(host.picture->row());
+    }
     add_program_rows(rows, host);
     add_rules_rows(rows, session);
     return rows;
@@ -295,11 +304,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
         std::move(*art), std::move(shown), host.changed,
         ui::SettingsList{.title = ui::settings_page_info(page).title,
                          .rows = ui::page_rows(page, all_setting_rows(session, host, display.get()))});
-    screen->set_lock([&session](const ui::SettingRow& row) { return setting_lock(session, row); });
+    screen->set_lock([&session, self = screen.get()](const ui::SettingRow& row) {
+        const auto why = picture_size_lock(self->values(), row);
+        return why ? why : setting_lock(session, row);
+    });
     screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });
     screen->set_remark([&host](const ui::SettingRow& row) { return remark_on(row, host); });
-    if (display) {
-        screen->set_refresh([display](ComfortSettings&, std::vector<ui::SettingRow>& rows) { display->refresh(rows); });
+    if (display || host.picture != nullptr) {
+        screen->set_refresh([display, &host](ComfortSettings& values, std::vector<ui::SettingRow>& rows) {
+            if (display) {
+                display->refresh(rows);
+            }
+            if (host.picture != nullptr) {
+                host.picture->refresh(rows, values);
+            }
+        });
     }
     if (host.remember) {
         screen->set_cancel(host.remember());

@@ -28,6 +28,7 @@ The window decides (how it opens and what is remembered: [`display.md`](display.
    then reduced smoothly. Only the edges between game pixels are softened, by less than one window pixel.
 4. The stage is as many canvas pixels as the window holds at that scale; the canvas width is the stage width, limited to
    640..1280, its height the stage's.
+5. A smaller whole-number scale chosen by the player has no limit of 1280; it counts for the map, battles and long lists ([`tall-screens.md`](tall-screens.md) "Step 10", #454).
 
 | Window | Scale | Stage | Canvas | Remark |
 |---|---|---|---|---|
@@ -364,6 +365,7 @@ panel stand. Cells stay 20 pixels, so columns are added; the field has 81 of the
 | 960 (1080p) | 48 | 0 |
 | 1066 | 53 | 6 |
 | 1280 | 64 | 0 |
+| 1620 (only at a chosen picture size) | 81: the whole field | 0 |
 
 Two fleets in open space start 30 cells apart, so from 854 columns on both are in sight; a planet and its base stand up to 45 cells from the
 attacker and need 1066 or more. A cell that is cut at the right edge is drawn and takes
@@ -463,7 +465,7 @@ As it comes (H ship, A and W weapons with and without numbers, C crew, S special
   the way). Fighters and devices show nothing. 
 - **Cloaked enemy ships** are left out of every window, whatever `battle_hide_cloaked` says; the list of ships has only the viewer's.
 - **Look:** edges and rows are the columns of the original's systems window, its plain column repeated; the colours of the tabs are those of the original's two painted tabs.
-- **Wider than the field:** the field has 81 cells, 1620 columns. On a wider canvas (up to 2560) it stands in the middle between two dotted lines, with stars beside it, and the panel goes on to both edges.
+- **Wider than the field:** the field has 81 cells, 1620 columns. On a wider canvas (up to 2560) it stands in the middle between two dotted lines, with stars beside it, and the panel goes on to both edges. A canvas higher than its 68 rows does the same ([`tall-screens.md`](tall-screens.md) "Step 10").
 
 ## The landing scene and the ground combat
 
