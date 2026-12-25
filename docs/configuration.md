@@ -245,6 +245,7 @@ voice_volume = 100
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
 #    fix.combat.jump_breaks_beam: A jump ends a holding beam
 #    fix.combat.jump_reach: Jump reaches 20 squares
+#    fix.combat.minefield_winner: Who is left after a minefield wins
 #    fix.combat.missile_field_share: The missile field stops half
 #  * fix.combat.out_of_range_reads: Ground battery shots are not lost
 #    fix.combat.planet_range: Same distance to a planet on all sides

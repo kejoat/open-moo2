@@ -22,6 +22,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fixes = damage_fixes_from(enabled);
     rules.fix_ship_numbers = on("fix.ui.ship_numbers");
     rules.fix_captured_on_the_way = on("fix.leaders.captured_on_the_way");
+    rules.fix_minefield_winner = on("fix.combat.minefield_winner");
     rules.fix_monster_news = on("fix.events.monster_news");
     rules.fix_waste_for_all = on("fix.events.waste_for_all");
 }  // combat rules

@@ -270,6 +270,13 @@ int Combat::q_rounds(int strongest_damage) {
     if (s_.colony_flags == 0) {
         s_.defender_count = s16(s_.defender_count - 1);
     }
+    if (r_.fix_minefield_winner) {  // attackers the mines sank are no defenders
+        for (int i = 1; i < s16(s_.count); ++i) {
+            if (Q.u8(i, qf::state) == 2 && Q.u8(i, qf::owner) == (s_.attacker_player & 0xFFFF)) {
+                s_.defender_count = s16(s_.defender_count - 1);
+            }
+        }
+    }
     while (s_.attacker_count > 0 && s_.defender_count > 0 && s_.turn < 50) {
         s_.turn = s16(s_.turn + 1);
         int i = 0;
