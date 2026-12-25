@@ -114,12 +114,15 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
         };
         {
             // The battle the player fights himself follows the fixes of his game, like one the program fights.
-            const std::vector<std::string> fixes{"fix.combat.damage_quirks", "fix.combat.out_of_range_reads"};
+            const std::vector<std::string> fixes{"fix.combat.damage_quirks", "fix.combat.out_of_range_reads",
+                                                 "fix.ui.refused_boarding_list"};
             for (const bool on : {true, false}) {
-                auto g = to_battle(save::SidecarMode::modern, {}, false, on ? fixes : std::vector<std::string>{});
+                auto g = to_battle(save::SidecarMode::modern, {}, false,
+                                   on ? fixes : std::vector<std::string>{"fix.ui.queue_moves"});
                 const auto* run = dynamic_cast<const ui::TacticalScreen&>(*g->stack.top()).run();
                 CHECK(run->combat->fix_damage_quirks == on);
                 CHECK(run->combat->fix_out_of_range_shot == on);
+                CHECK(run->box_lights_weapons == !on);  // the switch of the screen (#1193)
             }
         }
         {
