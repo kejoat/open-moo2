@@ -15,6 +15,9 @@ namespace openmoo2::sim {
 
 inline constexpr std::size_t kSkillEntries = 54;  // leader skill table entries (27 pairs)
 inline constexpr std::size_t kPickCount = 31;     // pick bytes per race
+inline constexpr std::size_t kCustomLevels = 2;   // hard, impossible
+inline constexpr std::size_t kCustomGroup = 17;   // a count and 8 pairs "pick, value"
+inline constexpr std::size_t kExtraGroup = 5;     // a count and 2 pairs
 inline constexpr std::size_t kCustomRow = 170;    // 2 levels x 5 variants x 17 bytes
 inline constexpr std::size_t kExtraRow = 50;      // 2 levels x 5 variants x 5 bytes
 inline constexpr std::size_t kRaceRows = 13;

@@ -14,6 +14,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/research_rules.hpp"
 
 using namespace openmoo2;
@@ -158,6 +159,88 @@ TEST_CASE("galaxy generator: numbers that never come to an end give an error tha
         CHECK(error.find("no end after") != std::string::npos);
         INFO(took.count());
         CHECK(took.count() < 60);  // seconds; a slow PC with a debug build
+    }
+}
+
+// The bodies that go get their places filled by the ones behind them, so the home planets have other numbers then.
+TEST_CASE("galaxy generator: a small planet limit leaves every empire on its home planet (#1261)", "[galaxy][rules]") {
+    RuleFile file = shipped();
+    numbers(file, "galaxy.planet_limit") = {70};
+    const auto rules = sim::GalaxyRules::from_rule_file(file);
+    REQUIRE(rules.has_value());
+    const sim::GalaxyInputs inputs = made_up_inputs();
+    int made = 0, smaller = 0;
+    for (std::uint32_t i = 0; i < 12; ++i) {
+        sim::GalaxySettings s;
+        s.seed = (i + 1) * 2654435761U;
+        s.size = 3;
+        s.races = picky(5);
+        s.players = 5;
+        s.tech = static_cast<std::uint8_t>(i % 3);
+        s.options.fix_generator_quirks = i % 2 == 0;
+        s.options.fix_advanced_start_lists = true;
+        const auto g = sim::generate_galaxy(*rules, inputs, s);
+        INFO("seed " << s.seed << (g ? std::string{} : g.error()));
+        if (!g) {
+            continue;  // the original's way of choosing the bodies does not always come to an end
+        }
+        ++made;
+        smaller += g->planets.size() < 130 ? 1 : 0;  // 71 stars have far more bodies without the limit
+        REQUIRE(g->colonies.size() >= 5);
+        for (std::size_t c = 0; c < g->colonies.size(); ++c) {
+            const auto [owner, planet] = g->colonies[c];
+            INFO("colony " << c << " of empire " << owner << " on planet " << planet);
+            REQUIRE(planet >= 0);
+            REQUIRE(static_cast<std::size_t>(planet) < g->planets.size());
+            CHECK(g->planets[static_cast<std::size_t>(planet)].colony == static_cast<std::int16_t>(c));
+            if (c < 5) {
+                CHECK(g->home_planets.at(static_cast<std::size_t>(owner)) == planet);
+            }
+        }
+    }
+    CHECK(made >= 6);
+    CHECK(smaller > 0);
+}
+
+TEST_CASE("new game rules: changed picks that no race has are refused (#1261)", "[newgame][rules]") {
+    CHECK(sim::NewGameRules::from_rule_file(shipped()).has_value());
+    struct Case {
+        const char* table;
+        std::size_t place;
+        std::int32_t value;
+    };
+    for (const Case& c : std::vector<Case>{{"newgame.race_custom", 0, 9},
+                                           {"newgame.race_custom", 0, -1},
+                                           {"newgame.race_custom", 1, 31},
+                                           {"newgame.race_custom", 1, -1},
+                                           {"newgame.race_extra", 0, 3},
+                                           {"newgame.race_extra", 1, 31}}) {
+        RuleFile file = shipped();
+        numbers(file, c.table).at(c.place) = c.value;
+        const auto rules = sim::NewGameRules::from_rule_file(file);
+        INFO(c.table << " " << c.place << " = " << c.value);
+        REQUIRE_FALSE(rules.has_value());
+        CHECK(rules.error().find(c.table) != std::string::npos);
+    }
+}
+
+// Every level above the first one takes the second row of the table, as the hardest level of the shipped tables does.
+TEST_CASE("new game: a rule table may change the picks from the easiest level on (#1261)", "[newgame][rules]") {
+    RuleFile file = shipped();
+    numbers(file, "newgame.custom_first_difficulty") = {0};
+    const auto rules = sim::NewGameRules::from_rule_file(file);
+    REQUIRE(rules.has_value());
+    sim::NewGameRules usual = *rules;
+    usual.custom_first_difficulty = 3;
+    for (std::uint8_t difficulty = 1; difficulty < 5; ++difficulty) {
+        for (std::uint8_t race = 0; race < sim::kRaceRows; ++race) {
+            sim::Rng a(race + 1U), b(race + 1U);
+            sim::PickBlock mine{}, mine_copy{}, theirs{}, theirs_copy{};
+            sim::customise_race(a, *rules, race, difficulty, mine, mine_copy);
+            sim::customise_race(b, usual, race, 4, theirs, theirs_copy);
+            CHECK(mine == theirs);
+            CHECK(mine_copy == theirs_copy);
+        }
     }
 }
 
