@@ -9292,6 +9292,96 @@
 					"issue": 880
 				}
 			]
+		},
+		{
+			"id": "none.popup.first_box_belt",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "The first window of a star names an asteroid belt",
+				"de": "Das erste Fenster eines Sterns nennt einen Asteroidengürtel"
+			},
+			"sees": {
+				"en": "A small text about an asteroid belt stands in the window although the pointer is not on one. It goes when the mouse moves.",
+				"de": "Im Fenster steht ein kleiner Text über einen Asteroidengürtel, obwohl der Zeiger auf keinem steht. Er verschwindet, sobald sich die Maus bewegt."
+			},
+			"when": {
+				"en": "At some stars, when the window is the first one after the start of the program.",
+				"de": "Bei manchen Sternen, wenn das Fenster das erste nach dem Start des Programms ist."
+			},
+			"right": {
+				"en": "No text: nothing is under the pointer. The program looks round the place of the window before.",
+				"de": "Kein Text: Unter dem Zeiger ist nichts. Das Programm sucht rund um den Platz des vorigen Fensters."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "It harms nothing. Classic shows it as the original does; the Remake never had it.",
+				"de": "Es schadet nicht. Classic zeigt es wie das Original; das Remake hatte es nie."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/star-system-popup.md",
+				"ref": "V200"
+			},
+			"issue": 1034,
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1034
+				}
+			]
+		},
+		{
+			"id": "none.ui.zoom_dark_tones",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "Other dark tones while a zoom is chosen",
+				"de": "Andere dunkle Töne bei der Wahl der Vergrößerung"
+			},
+			"sees": {
+				"en": "The darkened part of the map has slightly other dark tones.",
+				"de": "Der abgedunkelte Teil der Karte hat etwas andere dunkle Töne."
+			},
+			"when": {
+				"en": "After a window of a star or a fleet was open.",
+				"de": "Nachdem ein Fenster eines Sterns oder einer Flotte offen war."
+			},
+			"right": {
+				"en": "The same tones every time.",
+				"de": "Jedes Mal dieselben Töne."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "It harms nothing. Classic shows it as the original does; the Remake never had it.",
+				"de": "Es schadet nicht. Classic zeigt es wie das Original; das Remake hatte es nie."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/galaxy-map.md",
+				"ref": "V201"
+			},
+			"issue": 1035,
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1035
+				}
+			]
 		}
 	]
 }
