@@ -3409,7 +3409,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name)) {
+    if (const auto error = save::add_system_offers(*view, *session.save, *make_turn_rules(rules), session.save_name,
+                                                   session_view_options(session))) {
         return Unexpected<std::string>{error->message};
     }
     limit_talk(session, empire, *view);
@@ -3447,8 +3448,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
         auto fresh = save::to_audience_view(*session.save, session.viewer, empire, session.rules->diplomacy,
                                             session.rules->research);
-        if (!fresh ||
-            save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules), session.save_name)) {
+        if (!fresh || save::add_system_offers(*fresh, *session.save, *make_turn_rules(*session.rules),
+                                              session.save_name, session_view_options(session))) {
             return std::nullopt;
         }
         limit_talk(session, empire, *fresh);
