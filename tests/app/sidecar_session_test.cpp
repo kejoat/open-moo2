@@ -380,6 +380,8 @@ TEST_CASE("app: the rules of an imported save are not remembered for new games (
     REQUIRE(session.sidecar.has_value());
     CHECK(session.sidecar->mode == save::SidecarMode::modern);
     CHECK(session.sidecar->options == std::vector<std::string>{"fix.popup.colony_ship_count"});
+    CHECK(app::store_import_rules(session, {"fix.popup.colony_ship_count", "opt.galaxy.fit_window"}));
+    CHECK(session.sidecar->options == std::vector<std::string>{"fix.popup.colony_ship_count"});  // #1083
     CHECK(app::store_import_rules(session, {}));
     CHECK(session.sidecar->options.empty());
     CHECK_FALSE(app::store_import_rules(session, {"fix.no.such_option"}));

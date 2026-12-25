@@ -280,9 +280,10 @@ TEST_CASE("galaxy settings screen: the shape for the window follows the number o
     CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
     press_arrow(0);
     CHECK(f.screen.shape_note() == "With your window as it is now: 16:9.");
-    for (int i = 0; i < 3; ++i) {
-        press_arrow(0);
-    }
-    REQUIRE(f.screen.empires()->random);  // the most would be 13, and the shape does not tell
-    CHECK(f.screen.shape_note() == "With your window as it is now: 16:9.");
+    press_arrow(0);
+    CHECK(f.screen.shape_note() == "With your window as it is now: Original.");  // three
+    press_arrow(0);
+    press_arrow(0);
+    REQUIRE(f.screen.empires()->random);  // nobody shall read the number from the shape
+    CHECK(f.screen.shape_note() == "With your window as it is now: Original.");
 }
