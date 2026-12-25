@@ -51,3 +51,20 @@ Import überspringt jede Datei, die schon vorhanden und richtig ist, und `openmo
 gegen die Liste, die beim Import geschrieben wurde. Die vollständige Beschreibung des Import-Befehls mit allen Optionen
 und Meldungen steht in [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md)
 im Repository (Englisch).
+
+## Auf eine neuere Version umsteigen
+
+Leg die neuere Version in **denselben Ordner** wie die alte, dann bleibt alles, was dir gehört: OpenMOO2 bringt keine
+Einstellungen und keine Spielstände mit, also kann es deine nicht ersetzen.
+
+Kommt sie in einen **neuen Ordner**, nimm mit, was neben dem alten Programm liegt, am besten vor dem ersten Start:
+
+| Du benutzt | Nimm mit | Wenn du es vergisst |
+| --- | --- | --- |
+| das Programm wie üblich | die Datei `openmoo2.ini` | Einstellungen, eigene Tasten und eigene Baulisten fangen von vorn an. Nennt die Datei einen eigenen Ordner für Spielstände (`save_dir`) oder für das importierte Spiel (`data_dir`), findet das Programm auch die nicht. Steht dort nur ein Name ohne ganzen Pfad, liegt der Ordner meistens neben dem alten Programm: Nimm ihn auch mit |
+| den portablen Modus (neben dem Programm liegt eine Datei `portable.txt`) | `portable.txt` und den Ordner `userdata` | das Programm sucht in den üblichen Ordnern: Spielstände, Einstellungen und das importierte Spiel scheinen weg zu sein |
+
+**Es ist nichts verloren,** wenn du schon gestartet hast: Deine Dateien liegen noch dort, wo sie waren. Beende das Spiel, kopiere
+sie im neuen Ordner über die neuen und starte wieder. Spielstände im [üblichen Ordner](/open-moo2/de/play/saving/#wo-die-dateien-liegen)
+und das importierte Spiel findet jede Version. Dasselbe gilt für die Einstellungen, wenn sie in deinem Benutzerordner liegen, wie
+beim AppImage für Linux oder bei einer Installation für alle Benutzer.
