@@ -401,6 +401,7 @@ private:
     Transition show_current();
     Transition board(int ship);
     Transition notice(int message);
+    Transition own_notice(std::string_view text);                      // one of the remake's own texts
     Transition refused(sim::TacticalRefusal refusal, bool also_hard);  // also_hard: a second box names the hard shield
     Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
     // The one place that knows which point of the shown pointer counts on the map.
