@@ -19,6 +19,7 @@
 #include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/expected.hpp"
@@ -56,6 +57,11 @@ namespace {
 
 constexpr std::string_view kMapScreen = "galaxy-map";
 constexpr int kMostScreens = 8;  // more screens than ever lie over the map: a stop for screens that stay open
+
+// The last screens of a game, which is over by then.
+bool ends_a_game(std::string_view screen) noexcept {
+    return screen == "score" || screen == "hall-of-fame";
+}
 
 }  // namespace
 
@@ -322,6 +328,9 @@ bool Comforts::key(const ui::InputEvent& event) {
     if (*action == ui::ComfortAction::design_fill) {
         return fill_designs();
     }
+    if (*action == ui::ComfortAction::quick_save && !session_.in_game && !ends_a_game(stack_.top()->name())) {
+        return false;  // no game yet: the screens before one keep the key
+    }
     OPENMOO2_LOG_DEBUG("app", "comforts: action {} on screen '{}'", static_cast<int>(*action), stack_.top()->name());
     run(*action);
     return true;
@@ -542,9 +551,17 @@ void Comforts::open(ui::ComfortAction action) {
     stack_.push(std::move(*screen));
 }
 
+// Saves what closing the window here would save (write_auto_save), into a file of its own; or says why not.
 void Comforts::quick_save() {
-    if (ui::is_battle_screen(stack_.top()->name()) && !session_.turn) {
-        return;  // a battle that belongs to no game (--tactical)
+    if (!session_.in_game) {
+        message("no game to save", "There is no game to save", "Es gibt kein Spiel, das man speichern kann");
+        return;
+    }
+    if (session_.turn && !session_.turn->kept && !session_.comforts.save_in_battle) {
+        // The file would hold the game before the turn, which is not what the player sees.
+        message("saving inside a turn is off", "Saving inside a turn is switched off",
+                "Speichern mitten im Spielzug ist ausgeschaltet");
+        return;
     }
     if (campaign_forbids_saving(session_)) {
         const std::string why = campaign_saving_text(session_);  // in the session's language already

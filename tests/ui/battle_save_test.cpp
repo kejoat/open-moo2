@@ -435,8 +435,9 @@ TEST_CASE("battle save: Escape opens the game menu in a battle of the Remake onl
         CHECK_FALSE(ui::comfort_action(screen, f, ComfortFeatures::none()));
         ComfortFeatures off;
         off.save_in_battle = false;
-        CHECK_FALSE(ui::comfort_action(screen, f, off));
+        CHECK(ui::comfort_action(screen, f, off) == ui::ComfortAction::quick_save);  // Comforts says that it is off
         f.number = 9;
+        CHECK_FALSE(ui::comfort_action(screen, f, off));
         CHECK(ui::comfort_action(screen, f, ComfortFeatures{}) == ui::ComfortAction::quick_load);
         CHECK_FALSE(ui::comfort_action(screen, f, ComfortFeatures::none()));
     }

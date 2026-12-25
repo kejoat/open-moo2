@@ -82,13 +82,31 @@ TEST_CASE("comfort keys: letters work on the map only, function keys on every ma
     // Nothing leaves a screen with something unfinished.
     for (const char* screen : {"build", "confirm-box", "notice-box", "council", "landing"}) {
         CHECK_FALSE(ui::comfort_action(screen, function(2), on));
-        CHECK_FALSE(ui::comfort_action(screen, function(5), on));
         CHECK_FALSE(ui::comfort_action(screen, function(9), on));
     }
     CHECK_FALSE(ui::comfort_action("tactical", function(2), on));  // F5 and F9 work there: battle_save_test.cpp
     ui::InputEvent ctrl = letter('c');
     ctrl.ctrl = true;
     CHECK_FALSE(ui::comfort_action("galaxy-map", ctrl, on));
+}
+
+TEST_CASE("comfort keys: F5 saves in every window of a game, in the Remake only (#1133)", "[ui][comforts][classic]") {
+    const ComfortFeatures on;
+    ComfortFeatures off;
+    off.quick_save = false;
+    for (const char* screen :
+         {"build", "confirm-box", "notice-box", "council", "landing", "battle-target", "colony-popup", "monster-demand",
+          "combat-report", "hand-over", "next-player", "news", "audience", "turn-summary", "settings", "score"}) {
+        INFO(screen);
+        CHECK(ui::comfort_action(screen, function(5), on) == ComfortAction::quick_save);
+        CHECK_FALSE(ui::comfort_action(screen, function(5), off));
+        CHECK_FALSE(ui::comfort_action(screen, function(5), ComfortFeatures::none()));  // what Classic has
+    }
+    // Every key skips a film, stops the turns that run by themselves, and may be the one the player binds.
+    for (const char* screen : {"video", "event-clip", "run-turns", "turn-note", "key-page", "main-menu"}) {
+        INFO(screen);
+        CHECK_FALSE(ui::comfort_action(screen, function(5), on));
+    }
 }
 
 TEST_CASE("comfort keys: Tab jumps, F5 and F9 save and load, every switch takes its keys away", "[ui][comforts]") {

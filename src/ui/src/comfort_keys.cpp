@@ -19,6 +19,11 @@ constexpr std::array<std::string_view, 11> kMainScreens{
 constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "help-box",    "key-help",
                                                   "turn-battles", "run-turns", "message-log", "key-page"};
 
+// Screens where F5 stays an ordinary key: a film, which every key skips, turns that follow each other, which every key
+// stops, the page that asks for a key, and the menu without a game.
+constexpr std::array<std::string_view, 6> kNoSave{"video",     "event-clip", "run-turns",
+                                                  "turn-note", "key-page",   "main-menu"};
+
 constexpr std::array<std::string_view, 10> kWheelLists{"colonies-list", "planets-list", "fleets",      "fleet-panel",
                                                        "refit-ships",   "info",         "ship-design", "tactical",
                                                        "leaders",       "report"};
@@ -116,6 +121,10 @@ bool is_battle_screen(std::string_view screen) noexcept {
     return screen == "tactical" || screen == "ground-combat";
 }
 
+bool is_save_screen(std::string_view screen) noexcept {
+    return std::ranges::find(kNoSave, screen) == kNoSave.end();
+}
+
 bool is_book_screen(std::string_view screen) noexcept {
     return (is_main_screen(screen) && screen != "leaders") || screen == "help-box" || screen == "research-help";
 }
@@ -165,7 +174,7 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         }
         const bool main = is_main_screen(screen);
         const bool battle = on.save_in_battle && is_battle_screen(screen);
-        if (on.quick_save && event.number == 5 && (main || battle)) {
+        if (on.quick_save && event.number == 5 && is_save_screen(screen)) {
             return ComfortAction::quick_save;
         }
         if (on.quick_save && event.number == 9 && (main || battle || screen == "main-menu")) {

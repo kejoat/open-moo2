@@ -73,7 +73,7 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
         case KeyScope::main:
             return is_main_screen(screen);
         case KeyScope::save:
-            return is_main_screen(screen) || is_battle_screen(screen);
+            return is_save_screen(screen);
         case KeyScope::load:
             return is_main_screen(screen) || is_battle_screen(screen) || screen == "main-menu";
         case KeyScope::map_fleet:
@@ -135,8 +135,9 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
             if (!in_key_scope(action.scope[slot], screen)) {
                 continue;
             }
-            if (action.scope[slot] == KeyScope::help && typed && !is_main_screen(screen)) {
-                continue;  // a letter may be part of a name being typed there
+            const bool everywhere = action.scope[slot] == KeyScope::help || action.scope[slot] == KeyScope::save;
+            if (everywhere && typed && !is_main_screen(screen)) {
+                continue;  // a letter may be part of a name being typed there, or an answer
             }
             if (typed && is_battle_screen(screen) && action.scope[slot] != KeyScope::battle) {
                 continue;  // the battle's own letters

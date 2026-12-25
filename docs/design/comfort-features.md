@@ -107,7 +107,8 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | V | map: watch the game again (#300, [`replay.md`](replay.md)) |
 | Tab | the build screen of the next colony that builds nothing |
 | Shift + Tab | the next own fleet that stands at a star without an order |
-| F5, F9 | quick save, quick load; in a battle too, where Esc opens the GAME menu (#439) |
+| F5 | quick save, wherever closing the window would save: also in the windows of a turn, at the council, between two people (#1133). Where it cannot, a short sentence says why: the campaign forbids it, there is no folder, saving inside a turn is switched off (`save_in_battle`), the game is over. In a film and while turns run by themselves it does what every key does. A letter chosen for it works on the main screens only |
+| F9 | quick load, on the main screens, in the main menu and in a battle, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | Shift + W | battle: all own ships that have not acted yet wait (#699, below) |
