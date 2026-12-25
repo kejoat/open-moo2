@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <format>
 #include <mutex>
 #include <set>
 #include <utility>
@@ -219,6 +220,37 @@ std::optional<std::string> listed_name(const std::filesystem::path& path) {
         OPENMOO2_LOG_WARN("core", "'{}' is passed over: its name holds a sign that is no text", log::path_str(path));
     }
     return std::nullopt;
+}
+
+std::string shortened(std::string_view text, std::size_t most) {
+    // The end of the letter at `at`; a byte that begins none counts as one.
+    const auto behind = [text](std::size_t at) {
+        return at + std::max<std::size_t>(next_of(text.substr(at)).bytes, 1);
+    };
+    // The start of the letter that ends at `end`.
+    const auto before = [text](std::size_t end) {
+        for (std::size_t n = 1; n <= 4 && n <= end; ++n) {
+            if (next_of(text.substr(end - n)).bytes == n) {
+                return end - n;
+            }
+        }
+        return end - 1;
+    };
+    const std::size_t last_part = most / 3;
+    std::size_t head = 0;
+    std::size_t at = 0;
+    for (std::size_t letters = 0; letters < most && at < text.size(); ++letters) {
+        at = behind(at);
+        head = letters < most - last_part ? at : head;
+    }
+    if (at >= text.size()) {
+        return std::string{text};
+    }
+    std::size_t tail = text.size();
+    for (std::size_t k = 0; k < last_part; ++k) {
+        tail = before(tail);
+    }
+    return std::format("{} ... {}", text.substr(0, head), text.substr(std::max(tail, head)));
 }
 
 }  // namespace openmoo2

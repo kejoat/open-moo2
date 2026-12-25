@@ -8,6 +8,7 @@ openmoo2_add_module(content
     SOURCES
         src/data_files.cpp
         src/edition.cpp
+        src/error.cpp
         src/first_start.cpp
         src/galaxy_inputs.cpp
         src/new_game_data.cpp
