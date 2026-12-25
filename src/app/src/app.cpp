@@ -3380,8 +3380,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
         keep.page(static_cast<ui::InfoPage>(page));
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
-    screen->set_keep(keep);
     screen->set_all_traits(rule_option_on(session, "fix.ui.race_traits_all"));
+    screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
     const bool to_colony = rule_option_on(session, "fix.ui.message_to_colony");
     screen->set_colony_handler([&session, to_colony](int colony) -> ui::Transition {
@@ -3893,6 +3893,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     });
     screen->set_original_orders(classic);
     screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
+    screen->set_keep_send_choice(rule_option_on(session, "fix.ui.planets_send_choice"));
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {
         if (seen == session.revision || !session.save || !session.assets || !session.rules) {
@@ -4012,12 +4013,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     return std::unique_ptr<ui::Screen>{std::move(box)};
 }
 
-// Is this rule option on in the running game?
 sim::LeaderRules shown_leader_rules(const Session& session) {
     const sim::LeaderRules& rules = session.rules->leaders;
     return rule_option_on(session, "fix.ui.spy_points") ? sim::with_spy_points(rules) : rules;
 }
 
+// Is this rule option on in the running game?
 bool rule_option_on(const Session& session, std::string_view id) {
     const auto options = active_rule_options(session);
     return std::ranges::find(options, id) != options.end();
