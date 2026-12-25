@@ -5200,6 +5200,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                              .named = options.pointer.has_value() && !options.pointer_from_config},
         .other = settings_action,
         .canvas = battle_canvas};
+    session.canvas = settings_host.canvas;
     install_settings_pages(session, settings_host, menu_host, classic_mode);
     // F10: the menu with the buttons of the pages, over whatever is open (menus.hpp); on such a menu the key closes it.
     const auto open_settings = [&]() {

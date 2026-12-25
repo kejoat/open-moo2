@@ -176,7 +176,7 @@ TEST_CASE("many empires: how many a galaxy holds, and those it holds are made (#
             for (int kind = 0; kind < 8; ++kind) {
                 sim::GalaxySettings s;
                 s.options.star_step = step;
-                s.options.wide = (kind & 1) != 0;
+                s.options.shape = (kind & 1) != 0 ? sim::GalaxyShape::wide_16_9 : sim::GalaxyShape::original;
                 s.options.star_cluster = (kind & 2) != 0;
                 s.options.home_distance = static_cast<std::int8_t>((kind & 4) != 0 ? -1 : 0);
                 s.size = size;

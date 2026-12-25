@@ -90,6 +90,7 @@ With the setting on, the automatic window size is a multiple of 854x480 instead 
 - **Whole galaxy view**: at the whole-galaxy scale the galaxy fills the original's window, so a wider one shows it centred
   with more space around it. The extra width pays off when zoomed in. A **wide galaxy** (`opt.galaxy.wide`, #432) is shown as large as the
   window allows instead (`ui::whole_scale_for`): a huge one at scale 36 in 640 columns, 26 in 854 and 25 from 960 on.
+  The shapes 21:9 and 32:9, and the one that fits the window (#1083): [`large-galaxies.md`](large-galaxies.md).
 - **Zoom and scroll** (new, Remake at every width; the remake's map had neither): the scales are the original's (10, 15,
   20, 30 below the whole-galaxy scale, and that one). ZOOM + / - zoom about the middle, the mouse wheel about the pointer;
   dragging on empty space (any button) and the arrow keys scroll (and, as a setting, the window's edge, #437). The view never leaves the galaxy; an axis on which

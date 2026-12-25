@@ -89,7 +89,7 @@ column window and the small maps use; a wider window takes the scale that fits i
 A wide galaxy always gets at least 73 star slots, one more than the original's table, so it is a Remake game in every
 size: `check_original_layout` and the export refuse it, and no original program ever gets a map shape it does not know.
 
-### More shapes and "fits my window" (designed, #1083)
+### More shapes and "fits my window" (implemented, #1083)
 
 The setting "Shape" gets five steps. All of them have the same area and number of stars; only the width and height change:
 

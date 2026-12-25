@@ -469,6 +469,7 @@ Transition RulesScreen::open_galaxy_settings() {
         window->offer_empires(*room_, size_, [this](const sim::EmpireRoom& chosen) { *room_ = chosen; });
     }
     window->follow_language(language_now_);
+    window->follow_window(shape_now_);
     return Transition::push(std::move(window));
 }
 

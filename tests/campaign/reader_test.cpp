@@ -51,6 +51,11 @@ TEST_CASE("campaign: a small campaign is read with all its parts", "[campaign]")
     REQUIRE(none.campaign);
     CHECK(none.campaign->rule_options == sim::read_saved_options(sim::rule_option_registry(), {}));
     CHECK(none.campaign->rule_options.size() < c.rule_options.size());
+    // The maps are the same for everybody, so none follows the player's window (#1083).
+    const ReadResult window =
+        read_campaign(with(small_campaign(), "\"start\": \"first\",",
+                           "\"start\": \"first\", \"rules\": { \"options\": [\"opt.galaxy.fit_window\"] },"));
+    CHECK(sentences_of(window.problems).find("the same for everybody") != std::string::npos);
     const Station* first = c.station("first");
     REQUIRE(first != nullptr);
     const Map& map = first->map;

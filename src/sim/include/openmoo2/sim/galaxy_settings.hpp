@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The stepped settings of the map generator (issue #169, docs/design/map-generator-options.md): each has two to
-// four steps, one of them the 1.31 generator. A step other than that one is a rule option (`opt.galaxy.*`), so the
+// The stepped settings of the map generator (issue #169, docs/design/map-generator-options.md): each has three to
+// five steps, one of them the 1.31 generator. A step other than that one is a rule option (`opt.galaxy.*`), so the
 // choice is kept and shown like every rule option; the steps of one setting exclude each other.
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,7 +14,22 @@
 
 namespace openmoo2::sim {
 
-inline constexpr std::size_t kGalaxySettingSteps = 4;  // the most steps a setting has
+inline constexpr std::size_t kGalaxySettingSteps = 5;  // the most steps a setting has
+
+// The shape of a galaxy (#432, #1083, docs/design/large-galaxies.md): the same stars and area, the map wider and lower.
+enum class GalaxyShape : std::uint8_t { original, wide_16_9, wide_21_9, wide_32_9 };
+
+// "Fits my window": stands for the shape of the player's map when a game starts and is never in the rules of a game.
+inline constexpr std::string_view kFitWindow = "opt.galaxy.fit_window";
+
+// The shape next to a map area of width x height pixels, for a galaxy of this size (0..3): the small and the medium one
+// get 21:9 at most, a longer strip would leave every third empire with a single neighbour.
+[[nodiscard]] GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size) noexcept;
+// The option of a shape (empty = the original's), and its name in the windows ("16:9").
+[[nodiscard]] std::string_view shape_option(GalaxyShape shape) noexcept;
+[[nodiscard]] std::string_view shape_name(GalaxyShape shape) noexcept;
+// Puts `shape` in the place of "fits my window", when that is chosen; the list stays sorted. Whether it was chosen.
+bool settle_shape(std::vector<std::string>& enabled, GalaxyShape shape);
 
 // One step of a galaxy option: fix id and label.
 struct GalaxySettingStep {
