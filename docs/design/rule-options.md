@@ -122,7 +122,7 @@ leaves out; after a repaired result a battle goes on differently, of course.
 | Id | With the fix | Computer player |
 |---|---|---|
 | `fix.combat.broken_cloak` | the cloak state goes to 0 when special 6 or 23 breaks and none of the two works any more; the defence value follows at the next round, as after a shot | sees the ship as every other |
-| `fix.combat.captured_carrier_fighters` | targets, weapons, hit points and defence of a stack go by the side of the stack, not by the present owner of its launcher; a stack goes home only to a launcher of its own side and never takes its own launcher as an enemy, because that target means "home" | rates such stacks by the same side |
+| `fix.combat.captured_carrier_fighters` | targets, weapons, hit points and defence of a stack go by the side of the stack, not by the present owner of its launcher; a stack goes home only to a launcher of its own side and never takes its own launcher as an enemy, because that target means "home"; boarding fighters attack for the side of the stack | rates such stacks by the same side |
 | `fix.combat.defence_range_at_moment` | while a ship flies, its record holds the cell where it is during the shots of 0x36ed1, and the old cell afterwards | its own fire uses the same rule; it does not plan its flights by it, as in 1.31 |
 | `fix.combat.fighter_aim_point` | no half hit radius is added to the x of the aim point; the reach of the launch from the right gets one square shorter | the same flight |
 | `fix.combat.fighter_beam_maximum` | min(damage, maximum) after the formula of 0x3ad57, as the beams of ships have it | reckoned with the maximum already in 1.31 |

@@ -40,6 +40,10 @@ public:
     static void bombard(TacticalBattle& tb) { tb.bombard_planet(); }
     // The stack the computer would shoot at with ship i, -1 none.
     static int stack_aimed_at(TacticalBattle& tb, int i) { return tb.stack_fire_target(i).first; }
+    // Stack m has reached ship t.
+    static void strike(TacticalBattle& tb, int m, int t) {
+        tb.fighter_attack(m, t, tb.ships().u8(t, sf::grid_x) * 20, tb.ships().u8(t, sf::grid_y) * 20, 0);
+    }
     static void new_target(TacticalBattle& tb, int m) { tb.retarget_missile(m); }
     static void turn_begins(TacticalBattle& tb, int i) { tb.turn_start(i); }
     // Steps until stack m, dx pixels beside the middle of ship t, has arrived there (at most 100).

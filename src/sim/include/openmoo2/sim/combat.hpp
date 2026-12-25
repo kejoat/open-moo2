@@ -458,7 +458,8 @@ public:
     [[nodiscard]] int crew_boarding_bonus(int i) const;
     [[nodiscard]] bool human_slot(int owner) const;
     [[nodiscard]] std::pair<int, int> select_raid_internal(int i);
-    void resolve_capture(int a, int t, int n, int x, int y);
+    // `side` attacks; -1 = the owner of ship a.
+    void resolve_capture(int a, int t, int n, int x, int y, int side = -1);
     // Does the box after a fight wait for a click? Only a human player's own fights do.
     [[nodiscard]] bool boarding_box_waits(int owner_a, int owner_t) const;
     // Returns the raiders left (the original writes it back through a pointer).
@@ -484,6 +485,7 @@ public:
     [[nodiscard]] int holders_left(int i, int slot) const;  // units of the holding weapon in `slot` that still work
     void thin_out_stack(int m);                             // the target's field takes units of the stack
     void fighters_home(int m);                              // a fighter stack is back at its launcher
+    void stack_boards(int m, int t, int x, int y);          // boarding fighters reach ship t
     [[nodiscard]] int fighters_aboard(int i, int slot) const;
     void bays_full(int i, int slot);
     [[nodiscard]] int stack_side(int m) const;  // the side whose weapons, officers and enemies a stack has
