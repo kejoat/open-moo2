@@ -48,6 +48,9 @@ struct QueueHead {
 // The data of the colony panel.
 struct ColonyPanelView {
     std::uint16_t colony = 0;
+    // fix.ui.star_and_planet_icons: the smallest pictures of the first three climates stand in a wrong order in the
+    // file.
+    bool tiny_planets_sorted = false;
     std::string star_name{};
     std::string planet_numeral{};  // "I" .. "V"
     std::uint8_t focus = 0xFF;     // colony +0x0B: the kind of colony the title names (0, 1, 2; 0xFF none)

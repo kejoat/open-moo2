@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 138> kRegistry{{
+constexpr std::array<RuleOptionDef, 139> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -759,6 +759,12 @@ constexpr std::array<RuleOptionDef, 138> kRegistry{{
      "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
      "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, zeigt ohne taktischen Kampf negative Struktur"
      " und zählt den Schild eines Schiffs zu dem eines Planeten. Fix: die Werte der Schlacht."},
+    {"fix.ui.star_and_planet_icons", F, true, true, "Marks of brown stars and icons of tiny planets",
+     "Zeichen brauner Sterne und winziger Planeten",
+     "1.31: on the small maps a brown star never shows its owner, and in the colony's list of planets the smallest"
+     " pictures of three climates are swapped. Fix: owner's color and right pictures.",
+     "1.31: Auf den kleinen Karten zeigt ein brauner Stern nie seinen Besitzer, und in der Planetenliste der "
+     "Kolonie sind die kleinsten Bilder dreier Klimata vertauscht. Fix: Farbe des Besitzers und richtige Bilder."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
      "it, and the governor who helps the troops is not named; the garrison box leaves his points out; the box after "

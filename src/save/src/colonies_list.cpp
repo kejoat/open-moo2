@@ -173,7 +173,8 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                                  .x = static_cast<std::int16_t>(s.x + shift.x),
                                  .y = static_cast<std::int16_t>(s.y + shift.y),
                                  .picture = s.spectral == sim::StarClass::black_hole ? sim::kMapStarBlackHole
-                                            : s.spectral == sim::StarClass::brown || s.name_tone != sim::NameTone::owner
+                                            : (s.spectral == sim::StarClass::brown && !options.owners_at_brown_stars) ||
+                                                    s.name_tone != sim::NameTone::owner
                                                 ? sim::kMapStarNoOwner
                                                 : sim::colour_picture(s.owner_colour),
                                  .colony = map_star_colony(save, save.stars[i], viewer)});
