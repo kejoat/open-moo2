@@ -231,7 +231,7 @@ void Economy::apply_pop_growth(int c) {
         int acc = s16(col.i16_of(c, cGrowthAcc, r) + grow);
         while (acc >= 1000) {
             const int pops_now = col.u8(c, cPops);
-            if (pops_now < colony_race_max_pop(c, r)) {
+            if (pops_now < std::min(colony_race_max_pop(c, r), kPopPlaces)) {
                 const int job = new_pop_job(c, r);
                 const std::uint32_t word = static_cast<std::uint32_t>(r) | lay.home_bits(own) |
                                            (static_cast<std::uint32_t>(job & 3) << 7) | kPopWorking;

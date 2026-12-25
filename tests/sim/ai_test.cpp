@@ -379,3 +379,32 @@ TEST_CASE("ai: a changed queue weight makes the planner stages fail (negative co
     r.queue_tech[0].weight += 3;
     CHECK(run_planner_stage(0, r, false) > 0);
 }
+
+// The levels of the original's check end at 41 people, so a colony that may have 42 never counted as full (#1183).
+TEST_CASE("ai: the build check knows that a colony of 42 people has no place for another", "[ai]") {
+    constexpr int kPops = 0x0A, kPopList = 0x0C, kBuiltWorker = -5, kFits = 1, kReplaces = 2;
+    const EconomyRules er = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    EconomyState s = make_ai_state(ai_cases::all().front());
+    const int c = live_colonies_of(s).front();
+    const int owner = s.colonies.i8(c, 0), planet = s.colonies.i16(c, 2);
+    s.planets.w8(planet, 5, 4);  // the largest size and the best climate
+    s.planets.w8(planet, 8, 9);
+    s.players.w8(owner, 0x8AC, 1);      // lives below the ground as well
+    s.players.w8(owner, 0x117 + 3, 3);  // the technology and the building for more people
+    s.players.w8(owner, 0x117 + 8, 3);  // knows how to build a worker
+    s.colonies.w8(c, 0x136 + 15, 1);
+    for (const int people : {41, 42}) {
+        s.colonies.w8(c, kPops, people);
+        for (int k = 0; k < people; ++k) {
+            s.colonies.w32(
+                c, kPopList + 4 * k,
+                0x200U | (1U << 7) | (static_cast<std::uint32_t>(owner) << 4) | static_cast<std::uint32_t>(owner));
+        }
+        Ai ai(s, er, rules);
+        ai.economy().all_colony_calculations();
+        INFO(people << " people");
+        REQUIRE(ai.economy().colony_race_max_pop(c, owner) == 42);
+        CHECK(ai.can_build(c, kBuiltWorker) == (people == 42 ? kReplaces : kFits));
+    }
+}

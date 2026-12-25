@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "openmoo2/save/save.hpp"
 
@@ -42,5 +43,32 @@ struct BrokenLink {
 // save the original writes. Records not in use may hold rests of an older game and are not looked at. What is looked at
 // and what is not: docs/design/save-games.md "Impossible numbers".
 [[nodiscard]] std::optional<BrokenLink> broken_link(const SaveFile& save);
+
+// A colony that had more colonists than the 42 it has places for (#1183).
+struct CrowdedColony {
+    std::size_t colony = 0;
+    std::uint8_t owner = 0;
+    std::uint8_t people = 0;  // as the file says
+    friend bool operator==(const CrowdedColony&, const CrowdedColony&) = default;
+};
+// Until #1183 a colony could get a 43rd colonist and more; their words lie on the growth and the figures behind the
+// list. Leaves the first 42, whatever number the file says; the words behind them are never read as people. Growth that
+// they covered, or that no colony can have, starts again at 0; what the colony makes has to be calculated again by the
+// caller.
+[[nodiscard]] std::vector<CrowdedColony> take_surplus_away(SaveFile& save);
+
+// Until #1184 a refused ruling of the council could give a colony to "8 + n" (with 13 empires 16 + n), which only means
+// that its star was offered to empire n. Gives these colonies to n when he is still in the game, else to the computer
+// empire with the most colonies, and returns the new owners, each once. Without any taker, and for every other
+// impossible owner, nothing changes and `broken_link` refuses.
+[[nodiscard]] std::vector<std::uint8_t> take_up_offers(SaveFile& save);
+
+// The word of a 43rd colonist lay on growth numbers, and when somebody left the colony it could come to stand among the
+// first 42 as a colonist of a kind that does not exist (#1183). Makes them people of the colony's owner and returns the
+// owners, each once.
+[[nodiscard]] std::vector<std::uint8_t> mend_kinds(SaveFile& save);
+
+// All three are for the time right after reading, before anything else looks at the game: first the offers (the others
+// name owners), then the surplus, then the kinds.
 
 }  // namespace openmoo2::save

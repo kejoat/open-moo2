@@ -24,6 +24,10 @@ constexpr int kFirstShipCode = -100;  // a build list names ship slot n as -100 
 constexpr std::size_t kOriginalPlanets = 360;
 // Offsets in the records (docs/re/formats/save.md).
 constexpr std::size_t kColonyPeople = 0x0C, kColonyBuildList = 0x115, kBuildListEntries = 7;
+constexpr std::size_t kColonyGrowth = 0xB4, kColonyGrowthRate = 0xC8, kGrowthKinds = 10, kColonyAge = 0xDC;
+constexpr std::size_t kColonyOldKinds = 8;
+constexpr std::size_t kColonyCalculatedEnd = 0xFC;  // the figures between the growth and here are worked out anew
+constexpr int kMostGrowth = 999;                    // thousandths of a colonist; one more is a colonist
 constexpr std::size_t kStarWormhole = 0x29, kStarLeaders = 0x42, kStarRallies = 0x54;
 constexpr std::size_t kLeaderSize = 0x3B, kLeaderIsColonial = 0x23, kLeaderPost = 0x35, kLeaderStatus = 0x39,
                       kLeaderEmpire = 0x3A;
@@ -178,7 +182,165 @@ std::optional<BrokenLink> broken_empire(const SaveFile& save, std::size_t e, std
     return std::nullopt;
 }
 
+// The bytes behind the list up to `end` get values a colony can have; the named fields follow the record.
+void clear_covered(Colony& record, std::size_t end) {
+    for (std::size_t at = kColonyGrowth; at < std::min(end, kColonyCalculatedEnd); ++at) {
+        record.raw[at] = at == kColonyAge ? std::uint8_t{0xFF} : std::uint8_t{0};  // an old colony counts no further
+    }
+    const bool wide = sim::wide::is_record(record.raw.size());
+    const std::size_t kinds = wide ? kColonyOldKinds : kGrowthKinds;  // the rest stands at the end of a wide record
+    for (std::size_t k = 0; k < kinds; ++k) {
+        const std::size_t at = kColonyGrowth + 2 * k;
+        if (const int growth = s16_at(record.raw, at); growth < 0 || growth > kMostGrowth) {
+            record.raw[at] = record.raw[at + 1] = 0;
+        }
+    }
+    const auto word = [&record](std::size_t at) { return static_cast<std::uint16_t>(s16_at(record.raw, at)); };
+    for (std::size_t k = 0; k < record.growth_acc_race.size(); ++k) {
+        record.growth_acc_race[k] = word(kColonyGrowth + 2 * k);
+        record.growth_race[k] = static_cast<std::int16_t>(word(kColonyGrowthRate + 2 * k));
+    }
+    record.age_turns = record.raw[kColonyAge];
+    record.food = word(0xE7);
+    record.industry = word(0xE9);
+    record.research = word(0xEB);
+    record.bc_gross = word(0xED);
+    record.bc_net_negated = static_cast<std::int16_t>(word(0xF9));
+}
+
 }  // namespace
+
+std::vector<CrowdedColony> take_surplus_away(SaveFile& save) {
+    constexpr std::size_t kPeopleByte = 0x0A;
+    const std::size_t colonies = std::min<std::size_t>(save.header.colony_slot_high_water, save.colonies.size());
+    std::vector<CrowdedColony> out;
+    for (std::size_t c = 0; c < colonies; ++c) {
+        Colony& record = save.colonies[c];
+        if (!record.used() || record.population <= kColonists) {
+            continue;
+        }
+        OPENMOO2_LOG_DEBUG("save", "colony {} has {} colonists, {} stay", c, record.population, kColonists);
+        out.push_back({.colony = c, .owner = record.owner, .people = record.population});
+        clear_covered(record, kColonyGrowth + 4 * static_cast<std::size_t>(record.population - kColonists));
+        record.population = kColonists;
+        record.raw[kPeopleByte] = kColonists;
+    }
+    return out;
+}
+
+namespace {
+
+// Word `k` of the people of a colony, in the record and in its named field.
+std::uint32_t person(const Colony& record, std::size_t k) {
+    return u32_at(record.raw, kColonyPeople + 4 * k);
+}
+void set_person(Colony& record, std::size_t k, std::uint32_t word) {
+    for (std::size_t b = 0; b < 4; ++b) {
+        record.raw[kColonyPeople + 4 * k + b] = static_cast<std::uint8_t>(word >> (8 * b));
+    }
+    if (k < record.pop_job.size()) {
+        record.pop_job[k] = word;
+    }
+}
+
+// Whether empire `e` is in the game and not eliminated.
+bool lives(const SaveFile& save, std::size_t e) {
+    constexpr std::size_t kEliminated = 0x24;
+    return e < save.player_count && e < save.players.size() && save.players[e].raw[kEliminated] == 0;
+}
+
+// The living computer empire with the most colonies, the first of several; -1 = none.
+int largest_computer(const SaveFile& save, std::size_t colonies) {
+    constexpr std::size_t kControl = 0x28;
+    constexpr std::uint8_t kHuman = 100;
+    int best = -1;
+    std::ptrdiff_t most = 0;
+    for (std::size_t e = 0; e < save.players.size(); ++e) {
+        if (!lives(save, e) || save.players[e].raw[kControl] == kHuman) {
+            continue;
+        }
+        const auto end = save.colonies.begin() + static_cast<std::ptrdiff_t>(colonies);
+        const auto has = std::count_if(save.colonies.begin(), end, [e](const Colony& c) { return c.owner == e; });
+        if (has > most) {
+            best = static_cast<int>(e);
+            most = has;
+        }
+    }
+    return best;
+}
+
+void add_once(std::vector<std::uint8_t>& list, std::uint8_t owner) {
+    if (std::ranges::find(list, owner) == list.end()) {
+        list.push_back(owner);
+    }
+}
+
+}  // namespace
+
+std::vector<std::uint8_t> take_up_offers(SaveFile& save) {
+    constexpr std::size_t kOwnerByte = 0, kStarPresent = 0x33, kStarColonised = 0x38;
+    const sim::EmpireLayout& layout = sim::layout_for_slots(save.players.size());
+    const std::size_t colonies = std::min<std::size_t>(save.header.colony_slot_high_water, save.colonies.size());
+    std::vector<std::uint8_t> out;
+    for (std::size_t c = 0; c < colonies; ++c) {
+        Colony& record = save.colonies[c];
+        const int offered = record.owner - layout.promise_base;
+        if (!record.used() || offered < 0 || offered >= save.player_count) {
+            continue;
+        }
+        const int taker = lives(save, static_cast<std::size_t>(offered)) ? offered : largest_computer(save, colonies);
+        if (taker < 0) {
+            OPENMOO2_LOG_DEBUG("save", "colony {} was offered to empire {}, and nobody is left to take it", c, offered);
+            continue;
+        }
+        OPENMOO2_LOG_WARN("save", "colony {} was offered to empire {} and has no owner: empire {} gets it", c, offered,
+                          taker);
+        // The hand-over has made the people those of `offered` already.
+        for (std::size_t k = 0; taker != offered && k < std::min<std::size_t>(record.population, kColonists); ++k) {
+            if (const std::uint32_t word = person(record, k); layout.home_of(word) == offered) {
+                set_person(record, k, (word & ~static_cast<std::uint32_t>(layout.home)) | layout.home_bits(taker));
+            }
+        }
+        record.owner = static_cast<std::uint8_t>(taker);
+        record.raw[kOwnerByte] = record.owner;
+        // Nor could it mark the star for a number that is no empire.
+        if (record.planet < save.planets.size() && save.planets[record.planet].star < save.stars.size()) {
+            auto& star = save.stars[save.planets[record.planet].star].raw;
+            for (const std::size_t mask : {kStarPresent, kStarColonised}) {
+                sim::set_empire_mask(star, mask, sim::empire_mask(star, mask) | layout.bit(taker));
+            }
+        }
+        add_once(out, record.owner);
+    }
+    return out;
+}
+
+std::vector<std::uint8_t> mend_kinds(SaveFile& save) {
+    constexpr std::uint32_t kJobs = 3U << 7U, kWorker = 1U << 7U, kEmployed = 0x200;
+    const sim::EmpireLayout& layout = sim::layout_for_slots(save.players.size());
+    const std::size_t colonies = std::min<std::size_t>(save.header.colony_slot_high_water, save.colonies.size());
+    std::vector<std::uint8_t> out;
+    for (std::size_t c = 0; c < colonies; ++c) {
+        Colony& record = save.colonies[c];
+        if (!record.used() || record.owner >= save.player_count) {
+            continue;
+        }
+        for (std::size_t k = 0; k < std::min<std::size_t>(record.population, kColonists); ++k) {
+            const std::uint32_t word = person(record, k);
+            const int kind = sim::EmpireLayout::kind_of(word);
+            if (kind < layout.people_kinds()) {
+                continue;
+            }
+            OPENMOO2_LOG_WARN("save",
+                              "colony {}: colonist {} is of kind {}, which does not exist; he becomes one of empire {}",
+                              c, k, kind, record.owner);
+            const std::uint32_t job = (word & kJobs) == kJobs ? kWorker : word & kJobs;
+            set_person(record, k, record.owner | layout.home_bits(record.owner) | job | kEmployed);
+            add_once(out, record.owner);
+        }
+    }
+    return out;
+}
 
 std::optional<BrokenLink> broken_link(const SaveFile& save) {
     using enum RecordKind;

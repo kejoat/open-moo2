@@ -33,6 +33,7 @@
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council_view.hpp"
@@ -307,6 +308,9 @@ struct Session {
     // text of its own, since a data notice holds the windows after a turn back.
     std::array<std::string, 2> rules_notice{};  // UTF-8, by Language: which one is known only when the data are open
     std::set<std::string> rules_told{};         // SavedRules::once of what was shown since the program started
+    // Colonies of humans that had more colonists in the loaded file than places (#1183): the Remake tells each human
+    // about his own as soon as he sits at the computer.
+    std::vector<save::CrowdedColony> surplus_gone{};
     bool windows_held = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
@@ -354,6 +358,7 @@ struct Session {
         data_notice.clear();
         data_missing.clear();
         rules_notice = {};
+        surplus_gone.clear();
         windows_held = false;
         council_winner = -1;
         pending_effects.clear();

@@ -15,6 +15,5 @@ namespace openmoo2::sim {
 [[nodiscard]] std::string run_leader_routine(TurnState& state, const TurnRules& rules,
                                              const std::function<void(Leaders&)>& fn);
 void recalculate_star(TurnState& state, const TurnRules& rules, int star, int player);
-void recalculate_empire(TurnState& state, const TurnRules& rules, int player);
 
 }  // namespace openmoo2::sim

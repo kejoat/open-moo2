@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "economy_internal.hpp"
 #include "mission_orders.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
@@ -347,7 +348,7 @@ private:
         if (!slot) {
             return std::format("no colony slot is reserved for empire {}", o.who);
         }
-        const int people = static_cast<int>(std::min<std::int64_t>(o.amount, std::max(room, 1)));
+        const int people = static_cast<int>(std::min<std::int64_t>(o.amount, std::clamp(room, 1, econ::kPopPlaces)));
         const bool human = is_human(g_, o.who);
         error = run_ai_routine(g_, r_, [&](Ai& ai) {
             ai.found_colony(planet, o.who);

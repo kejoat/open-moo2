@@ -417,6 +417,99 @@ TEST_CASE("economy: with the building routines a finished building is present an
     CHECK((s.planets.u8(planet, 0x10) & 2) != 0);
 }
 
+// Loading clears these bytes where surplus colonists lay on them (#1183) and relies on this.
+TEST_CASE("economy: everything between the growth and the food groups is worked out anew", "[economy]") {
+    constexpr int kGrowthRate = 0xC8, kAge = 0xDC, kFoodGroup = 0xFC;
+    const EconomyRules rules = classic_economy_rules();
+    for (const auto& one : economy_cases::all()) {
+        EconomyState s = make_state(one);
+        Economy econ(s, rules);
+        econ.all_colony_calculations();
+        const RecordTable before = s.colonies;
+        for (int c = 0; c < s.num_colonies; ++c) {
+            for (int at = kGrowthRate; at < kFoodGroup; ++at) {
+                if (at != kAge && s.colonies.i8(c, 0) != -1) {
+                    s.colonies.w8(c, at, 0);
+                }
+            }
+        }
+        econ.all_colony_calculations();
+        for (int c = 0; c < s.num_colonies; ++c) {
+            for (int at = kGrowthRate; at < kFoodGroup; ++at) {
+                INFO("colony " << c << " byte " << at);
+                CHECK(s.colonies.u8(c, at) == before.u8(c, at));
+            }
+        }
+    }
+}
+
+// The highest limit a race can have is 42, as many as the colony's list has places: the next one must replace somebody.
+TEST_CASE("economy: a built person in a colony of 42 people takes the place of another", "[economy]") {
+    constexpr int kPops = 0x0A, kPopList = 0x0C, kBuiltWorker = -5, kMost = 42, kBuiltKind = 8;
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = make_state(economy_cases::all().front());
+    const int owner = s.colonies.i8(0, 0), planet = s.colonies.i16(0, 2);
+    s.planets.w8(planet, 5, 4);  // the largest size and the best climate
+    s.planets.w8(planet, 8, 9);
+    s.players.w8(owner, 0x8AC, 1);      // lives below the ground as well
+    s.players.w8(owner, 0x8B1, 1);      // and eats nothing
+    s.players.w8(owner, 0x117 + 3, 3);  // the technology and the building for more people
+    s.colonies.w8(0, 0x136 + 15, 1);
+    s.colonies.w8(0, kPops, kMost);
+    for (int k = 0; k < kMost; ++k) {
+        s.colonies.w32(
+            0, kPopList + 4 * k,
+            0x200U | (1U << 7) | (static_cast<std::uint32_t>(owner) << 4) | static_cast<std::uint32_t>(owner));
+    }
+    Economy econ(s, rules);
+    econ.use_building_routines(true);
+    econ.all_colony_calculations();
+    REQUIRE(econ.colony_race_max_pop(0, owner) == kMost);
+    s.colonies.w16(0, 0x115, kBuiltWorker);
+    s.colonies.w16(0, 0x117, 0xFFFF);
+    s.colonies.w16(0, 0x125, 20000);
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u8(0, kPops) == kMost);
+    int built = 0;
+    for (int k = 0; k < kMost; ++k) {
+        built += (s.colonies.u32(0, kPopList + 4 * k) & 0xFU) == kBuiltKind ? 1 : 0;
+    }
+    CHECK(built == 1);
+}
+
+// A player's own rule set may allow more people on a planet than a colony has places for.
+TEST_CASE("economy: with larger limits children and built people end at 42 as well (#1183)", "[economy]") {
+    constexpr int kPops = 0x0A, kPopList = 0x0C, kGrowthAcc = 0xB4, kGrowth = 0xC8, kBuiltWorker = -5, kPlaces = 42;
+    EconomyRules rules = classic_economy_rules();
+    rules.size_pop_base.fill(100);
+    rules.climate_pop_percent.fill(100);
+    EconomyState s = make_state(economy_cases::all().front());
+    const int owner = s.colonies.i8(0, 0);
+    s.players.w8(owner, 0x8B1, 1);  // eats nothing
+    s.colonies.w8(0, kPops, kPlaces - 1);
+    for (int k = 0; k < kPlaces; ++k) {
+        s.colonies.w32(
+            0, kPopList + 4 * k,
+            0x200U | (1U << 7) | (static_cast<std::uint32_t>(owner) << 4) | static_cast<std::uint32_t>(owner));
+    }
+    Economy econ(s, rules);
+    econ.use_building_routines(true);
+    econ.all_colony_calculations();
+    REQUIRE(econ.colony_race_max_pop(0, owner) > kPlaces);
+    s.colonies.w16(0, 0x115, 0xFFFF);
+    s.colonies.w16(0, kGrowthAcc + 2 * owner, 0);
+    s.colonies.w16(0, kGrowth + 2 * owner, 2500);  // two and a half children in one turn, and one place
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u8(0, kPops) == kPlaces);
+    CHECK(s.colonies.u16(0, kGrowthAcc + 2 * owner) == 999);
+    s.colonies.w16(0, 0x115, kBuiltWorker);
+    s.colonies.w16(0, 0x117, 0xFFFF);
+    s.colonies.w16(0, 0x125, 20000);
+    econ.apply_colony_changes(0, true);
+    CHECK(s.colonies.u8(0, kPops) == kPlaces);
+    CHECK(s.colonies.u16(0, kGrowthAcc + 2 * owner) == 999);
+}
+
 TEST_CASE("economy: freighters add capacity and an unfinished item only stores its progress", "[economy]") {
     const EconomyRules rules = classic_economy_rules();
     EconomyState s = make_state(economy_cases::all().front());

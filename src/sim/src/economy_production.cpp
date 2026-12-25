@@ -345,7 +345,10 @@ int Economy::max_pop_for_player(int planet, int player) const {
 // Whether one more pop of `race` fits: for every population level from the race's limit up, the pops whose race
 // limit is at or below that level must stay below the level.
 bool Economy::room_for_another(int c, int race) const {
-    constexpr int kLevels = 0x2A;
+    constexpr int kLevels = 0x2A;  // a limit of 42 has no level: only the places of the list stop it
+    if (s_.colonies.u8(c, cPops) >= kPopPlaces) {
+        return false;
+    }
     std::array<int, 16> limit{};
     std::array<bool, 16> known{};
     std::array<bool, kLevels> present{};

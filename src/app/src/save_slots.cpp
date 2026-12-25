@@ -14,6 +14,7 @@
 #include <system_error>
 #include <utility>
 
+#include "battle_questions.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -156,6 +157,7 @@ struct RunningGame {
           rules_choice(s.rules_choice_pending),
           rules_notice(s.rules_notice),
           rules_told(s.rules_told),
+          surplus_gone(s.surplus_gone),
           journal(s.journal),
           origin(s.origin),
           origin_sha256(s.origin_sha256),
@@ -204,6 +206,7 @@ struct RunningGame {
         s.rules_choice_pending = rules_choice;
         s.rules_notice = std::move(rules_notice);
         s.rules_told = std::move(rules_told);  // the load failed, so its sentence was not shown
+        s.surplus_gone = std::move(surplus_gone);
         s.journal = std::move(journal);
         s.origin = std::move(origin);
         s.origin_sha256 = std::move(origin_sha256);
@@ -253,6 +256,7 @@ struct RunningGame {
     decltype(Session::rules_choice_pending) rules_choice;
     decltype(Session::rules_notice) rules_notice;
     decltype(Session::rules_told) rules_told;
+    decltype(Session::surplus_gone) surplus_gone;
     decltype(Session::journal) journal;
     decltype(Session::origin) origin;
     decltype(Session::origin_sha256) origin_sha256;
@@ -506,6 +510,37 @@ std::string broken_link_text(const Session& session, const fs::path& file, const
                     "{} is damaged and cannot be loaded: {} {} refers to {} {}, which does not exist in this game. "
                     "Use another save.",
                     name, word(link.kind), link.record, word(link.names), link.number);
+}
+
+std::string surplus_text(Session& session) {
+    const auto reader = session.surplus_gone.empty() ? std::nullopt : human_at_computer(session);
+    if (!reader || !session.save || !session.assets) {
+        return {};
+    }
+    std::string names;
+    for (const save::CrowdedColony& c : session.surplus_gone) {
+        if (c.owner != *reader || c.colony >= session.save->colonies.size()) {
+            continue;
+        }
+        const save::Colony& now = session.save->colonies[c.colony];
+        if (now.owner == c.owner && now.planet < session.save->planets.size()) {
+            names += names.empty() ? "" : ", ";
+            names += printed_planet_name(session, session.save->planets[now.planet].star, now.planet);
+        }
+    }
+    std::erase_if(session.surplus_gone, [&](const save::CrowdedColony& c) { return c.owner == *reader; });
+    if (names.empty()) {
+        return {};
+    }
+    return session.language == Language::german
+               ? render::utf8_to_font_text(
+                     "Hier lebten mehr Kolonisten, als eine Kolonie fassen kann, und nur 42 sind "
+                     "geblieben: ") +
+                     names + "."
+               : render::utf8_to_font_text(
+                     "More colonists lived here than a colony can hold, and only 42 have "
+                     "stayed: ") +
+                     names + ".";
 }
 
 SaveSlot read_save_slot(const fs::path& file, int number) {
