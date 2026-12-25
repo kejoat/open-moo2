@@ -49,6 +49,10 @@ struct ColonyLayout {
 inline constexpr int kBattlefieldBuildings = 18;
 [[nodiscard]] ColonyLayout build_battlefield_layout(const sim::ColonyView& view);
 
+// Whether a building stands now that was missing before: its sale was taken back while the screen is open. The placing
+// that is kept has a ruin there or no place at all.
+[[nodiscard]] bool building_came_back(const sim::ColonyView& before, const sim::ColonyView& now) noexcept;
+
 // The cell (a, b) with a building under the pointer: the mouse fields are boxes round the middle of each cell (from 20
 // left and 30 above to 20 right and 10 below), front cells first; a pointer in no box takes the cell whose ground it is
 // over. nullopt over empty ground.

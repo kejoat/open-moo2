@@ -41,6 +41,10 @@ inline constexpr std::int16_t kQueueTradeGoods = -2;
 inline constexpr std::int16_t kQueueHousing = -3;
 inline constexpr std::int16_t kQueueSpy = -7;
 inline constexpr std::int16_t kQueueRepeat = -10;  // "repeat the item before me"
+// Whether BUY can have paid for this item: an empty place, trade goods, housing and a repeat marker cost nothing.
+[[nodiscard]] constexpr bool can_be_bought(std::int16_t item) noexcept {
+    return item != kQueueEmpty && item != kQueueTradeGoods && item != kQueueHousing && item != kQueueRepeat;
+}
 inline constexpr std::int16_t kQueueFreighters = -15;
 inline constexpr std::int16_t kColonyBaseBuilding = 11;  // offered in the ship list, limited by the free planets
 

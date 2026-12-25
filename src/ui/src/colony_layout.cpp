@@ -429,6 +429,16 @@ const std::array<std::array<std::uint8_t, 2>, 36>& cell_draw_order() noexcept {
     return order;
 }
 
+// See the header.
+bool building_came_back(const sim::ColonyView& before, const sim::ColonyView& now) noexcept {
+    for (std::size_t id = 0; id < now.buildings.size(); ++id) {
+        if (now.buildings[id] && !before.buildings[id]) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The occupied cell at a point, the front one first: its box, else its ground quadrilateral.
 std::optional<std::pair<std::uint8_t, std::uint8_t>> building_cell_at(const ColonyLayout& layout, int x,
                                                                       int y) noexcept {

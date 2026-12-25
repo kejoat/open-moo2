@@ -37,7 +37,8 @@ BuildQueueEditor::BuildQueueEditor(const sim::BuildScreenView& view)
       autobuild_(view.autobuild),
       old_autobuild_(view.autobuild),
       colony_(view.colony),
-      bought_(view.bought),
+      // With the rule: a bought ship that has left the queue with its yard locks nothing (set_build_queue).
+      bought_(view.bought_locked && !sim::can_be_bought(view.queue.front()) ? std::uint16_t{0} : view.bought),
       whole_moves_(view.whole_moves),
       lone_repeat_(view.lone_repeat),
       refit_kept_(view.refit_kept),
