@@ -855,12 +855,26 @@ void NewGameOptionsScreen::settle_empires() {
     state_.settings.random_players = room_->random;
 }
 
+bool NewGameOptionsScreen::number_changed() const {
+    return room_ && (room_->players() != state_.settings.players || room_->random != state_.settings.random_players);
+}
+
+// Back on top after the Rules window: its number of empires shows at once.
+Transition NewGameOptionsScreen::tick() {
+    if (number_changed()) {
+        look_again();  // the generator's settings may be others, too
+        settle_empires();
+    }
+    return Transition::stay();
+}
+
 void NewGameOptionsScreen::look_again() {
     if (!now_ || !room_) {
         return;
     }
     const auto [language, galaxy] = now_();
-    if (language != language_ || sim::most_empires(state_.settings.galaxy_size, galaxy) != room_->most) {
+    if (language != language_ || sim::most_empires(state_.settings.galaxy_size, galaxy) != room_->most ||
+        number_changed()) {
         language_ = language;
         galaxy_ = galaxy;
         settle_empires();
