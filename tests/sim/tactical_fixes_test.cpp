@@ -682,3 +682,50 @@ TEST_CASE("battle repairs: the report of a raid tells the attackers' strength, t
         }
     }
 }
+
+TEST_CASE("battle repairs: defensive fire at a ship that turns does not ask where the picture stands (#1175)",
+          "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.screen_independent_rules")) {
+        CAPTURE(id);
+        // Ship 2 turns between two ships with loaded beams; the picture shows it, or another part of the map.
+        const auto turn = [&](int view_x, int view_y) {
+            Battle t(id);
+            t.arm(1, 0, 3, 4);
+            t.arm(3, 0, 3, 4);
+            t.place(1, 36, 30);
+            t.place(2, 30, 30);
+            t.place(3, 30, 38);
+            t.ships().w8(1, sf::defence_range, 24);  // answers at once: the first shot moves the picture
+            t.ships().w8(3, sf::defence_range, 3);   // answers now and then
+            t.file.state.current = 2;
+            t.file.state.view_x = view_x;
+            t.file.state.view_y = view_y;
+            Access::turn_to_face(*t.b, 2, 10, 30);
+            CHECK(t.ships().u8(1, sf::weapon(0, sf::w_shots)) == 0);
+            return t.file.state.combat.rng.seed();
+        };
+        // 1.31: after that shot the others look for the ship far away and throw no dice any more.
+        CHECK((turn(20, 25) == turn(49, 50)) == !id.empty());
+    }
+}
+
+TEST_CASE("battle repairs: a ship without a drive does not blow itself up (#1175)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.fast_ships_without_drive")) {
+        CAPTURE(id);
+        for (const int drive : {0, 2}) {
+            CAPTURE(drive);
+            Battle t(id);
+            constexpr int kCampaignShip = 0x1E;
+            t.ships().w16(1, kCampaignShip, 0);  // built by an empire
+            t.ships().w8(1, sf::original_owner, t.ships().u8(1, sf::owner));
+            t.ships().w8(1, sf::drive, drive);
+            t.speed(1, 0);
+            t.place(2, 33, 30);  // an enemy beside it: 40 percent a turn for a ship with a dead drive
+            int blown = 0;
+            for (int k = 0; k < 60; ++k) {
+                blown += Access::self_destruct(*t.b, 1);
+            }
+            CHECK((blown > 0) == (drive != 0));
+        }
+    }
+}

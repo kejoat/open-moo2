@@ -63,6 +63,8 @@ public:
         return n;
     }
     static void turn_start(TacticalBattle& tb, int i) { tb.turn_start(i); }
+    // 1 = the computer would blow ship i up now.
+    static int self_destruct(TacticalBattle& tb, int i) { return tb.self_destruct(i); }
     static int turn_direction(int from, int to) { return TacticalBattle::turn_direction(from, to); }
     static int fire_ship(TacticalBattle& tb, int i, int t) {
         const auto at = [&tb](int k, int field) { return tb.ships().u8(k, field) * 20; };
