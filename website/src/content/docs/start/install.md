@@ -48,3 +48,20 @@ A different folder can be given with `--data-dir` (for the game itself `--data`)
 a second time skips every file that is already there and correct, and `openmoo2-tool import verify` checks the folder
 against the list written during the import. The full reference of the import command, with all options and messages,
 is [`docs/tools/import.md`](https://github.com/kejoat/open-moo2/blob/main/docs/tools/import.md) in the repository.
+
+## Moving to a newer version
+
+Put the newer version into the **same folder** as the old one, and everything of yours stays: OpenMOO2 brings no
+settings and no saves with it, so it cannot replace yours.
+
+If you put it into a **new folder**, take along what stands next to the old program, best before the first start:
+
+| You use | Take along | If you forget it |
+| --- | --- | --- |
+| the program as usual | the file `openmoo2.ini` | settings, your own keys and your build lists begin anew. If the file names a folder of your own for saves (`save_dir`) or for the imported game (`data_dir`), the program does not find those either. If it is only a name without a full path, the folder usually lies beside the old program: take it along, too |
+| portable mode (a file `portable.txt` stands next to the program) | `portable.txt` and the folder `userdata` | the program looks in the usual folders: saves, settings and the imported game seem to be gone |
+
+**Nothing is lost** if you have started already: your files are still where they were. Close the game, copy them into the new
+folder over the new ones and start again. Saves in the [usual folder](/open-moo2/play/saving/#where-the-files-are) and the
+imported game are found by every version. The same goes for the settings when they lie in your user folder, as with the Linux
+AppImage or an installation for all users.
