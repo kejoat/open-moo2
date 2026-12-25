@@ -50,8 +50,8 @@ public:
                            : pick(std::format("{}: has {} colon{}", who, n, one ? "y" : "ies"),
                                   std::format("{}: besitzt {} Kolonie{}", who, n, one ? "" : "n"));
             case ConditionKind::population:
-                return named(who, std::format("Reach a population of {} units", n),
-                             std::format("{} Einheiten Bevölkerung erreichen", n));
+                return named(who, std::format("Reach a population of {}", n),
+                             std::format("Eine Bevölkerung von {} erreichen", n));
             case ConditionKind::building: {
                 const std::string what = data(names().building, c.number);
                 const std::string times = one ? std::string{} : std::format("{} x ", n);
@@ -69,7 +69,7 @@ public:
             case ConditionKind::technology: {
                 const std::string what = data(names().technology, c.number);
                 return named(who, std::format("Know the technology {}", what),
-                             std::format("Die Technologie {} beherrschen", what));
+                             std::format("Die Technologie {} besitzen", what));
             }
             case ConditionKind::ships_at:
                 return named(who,
@@ -84,7 +84,7 @@ public:
             }
             case ConditionKind::contact:
                 return named(who, std::format("Meet the empire {}", empire(c.whom)),
-                             std::format("Das Reich {} treffen", empire(c.whom)));
+                             std::format("Dem Reich {} begegnen", empire(c.whom)));
             case ConditionKind::treaty:
                 return named(who, std::format("{} with {}", treaty(c.treaty), empire(c.whom)),
                              std::format("{} mit {}", treaty(c.treaty), empire(c.whom)));

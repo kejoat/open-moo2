@@ -55,8 +55,8 @@ ui::Transition open_replay(Session& session) {
     if (!session.save || (!session.in_game && !session.replay.finished())) {
         problem = de ? "Es läuft kein Spiel, das man ansehen könnte." : "There is no game to watch.";
     } else if (!session.comforts.replays || session.game_mode != save::SidecarMode::modern) {
-        problem = de ? "Die Aufzeichnung ist nur im Remake-Modus und mit ihrem Schalter an."
-                     : "Recording works in Remake mode with its switch on only.";
+        problem = de ? "Aufgezeichnet wird nur im Remake und nur, solange der Schalter dafür an ist."
+                     : "Games are recorded only in the Remake, and only while the switch for it is on.";
     } else if (!session.replay.finished() && !human_at_computer(session)) {
         // Between two turns of several humans, after loading, while somebody is called (#567).
         problem = de ? "Die Wiederholung zeigt, was ein Spieler sieht. Sie öffnet sich, wenn er am Zug ist."

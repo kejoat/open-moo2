@@ -476,12 +476,12 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const std::string fingerprint = campaign::map_fingerprint(*state);
     OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}", station.id, fingerprint);
     if (!station.map.fingerprint.empty() && !campaign::has_fingerprint(*state, station.map.fingerprint)) {
-        return Unexpected<std::string>{campaign_words(
-            session,
-            "This version of the game, or of the game data, makes another galaxy than the one the author of the "
-            "campaign saw. The map cannot be played.",
-            "Diese Fassung des Spiels oder der Spieldaten macht eine andere Galaxie als die, die der Autor der "
-            "Kampagne gesehen hat. Die Karte ist nicht spielbar.")};
+        return Unexpected<std::string>{
+            campaign_words(session,
+                           "With your version of the game or of the game data another galaxy comes out than this "
+                           "campaign needs. The map cannot be played.",
+                           "Mit deiner Version des Spiels oder der Spieldaten entsteht eine andere Galaxie, als diese "
+                           "Kampagne sie braucht. Die Karte ist nicht spielbar.")};
     }
     auto out = std::make_shared<CampaignGame>();
     out->mission = rules_of_map(session, *package, station.map, run.level);
@@ -567,7 +567,7 @@ bool campaign_forbids_saving(const Session& session) noexcept {
 
 std::string campaign_saving_text(const Session& session) {
     return campaign_words(session, "This campaign is played in one go, it cannot be saved.",
-                          "Diese Kampagne wird in einem Zug gespielt, sie lässt sich nicht speichern.");
+                          "Diese Kampagne spielst du ohne Unterbrechung, sie lässt sich nicht speichern.");
 }
 
 void write_campaign(const Session& session, const save::SaveFile* game, save::Sidecar& sidecar) {

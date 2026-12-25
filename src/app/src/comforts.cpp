@@ -555,14 +555,14 @@ void Comforts::quick_save() {
     const std::filesystem::path path = quick_save_path(options_, session_);
     if (path.empty()) {
         message("no folder for quick saves", "No folder for quick saves (--save-dir)",
-                "Kein Ordner für Schnellspeicherungen (--save-dir)");
+                "Kein Ordner zum Schnellspeichern (--save-dir)");
         OPENMOO2_LOG_DEBUG("app", "quick save refused: no folder");
         return;
     }
     if (const std::string error = write_quick_save(session_, path); !error.empty()) {
         OPENMOO2_LOG_WARN("app", "quick save: {}", error);
-        message("quick save failed", "The game could not be saved (see the log)",
-                "Das Spiel konnte nicht gespeichert werden (siehe Protokoll)");
+        message("quick save failed", "The game could not be saved (see the log file)",
+                "Das Spiel konnte nicht gespeichert werden (siehe Logdatei)");
         return;
     }
     OPENMOO2_LOG_INFO("app", "quick save written to {}", log::path_str(path));
@@ -595,8 +595,8 @@ void Comforts::ask_quick_load() {
                                : Unexpected<std::string>{std::string{"no data folder is open"}};
     if (!state || !art || !fonts()) {
         OPENMOO2_LOG_WARN("app", "quick load: {}", !state ? state.error().message : !art ? art.error() : "no fonts");
-        message("quick save not readable", "The quick save cannot be read (see the log)",
-                "Der Schnellspeicherstand ist nicht lesbar (siehe Protokoll)");
+        message("quick save not readable", "The quick save cannot be read (see the log file)",
+                "Der Schnellspeicherstand ist nicht lesbar (siehe Logdatei)");
         return;
     }
     const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";
@@ -711,8 +711,8 @@ void Comforts::tick() {
         auto map = load_into_session(options_, session_, path);
         if (!map) {
             OPENMOO2_LOG_WARN("app", "quick load: {}", map.error());
-            message("quick load failed", "The quick save cannot be loaded (see the log)",
-                    "Der Schnellspeicherstand lässt sich nicht laden (siehe Protokoll)");
+            message("quick load failed", "The quick save cannot be loaded (see the log file)",
+                    "Der Schnellspeicherstand lässt sich nicht laden (siehe Logdatei)");
             return;
         }
         last_colony_.reset();

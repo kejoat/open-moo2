@@ -737,7 +737,7 @@ std::string write_closing_save(const Session& session) {
     }
     save::SaveFile copy = *game_to_save(session);
     copy.header.description = render::utf8_to_font_text(
-        session.language == Language::german ? "Beim Schließen gesichert" : "Saved when the window was closed");
+        session.language == Language::german ? "Beim Schließen gespeichert" : "Saved when the window was closed");
     const fs::path file = game_save_path(session, dir, kClosedSaveName);
     keep_other_game(session, file);
     if (const std::string err = write_game_save(session, copy, file); !err.empty()) {
@@ -920,7 +920,7 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
         return problem;
     }
     save::SaveFile copy = *game_to_save(session);  // #554
-    copy.header.description = session.language == Language::german ? "Schnellspeicherung" : "Quick save";
+    copy.header.description = session.language == Language::german ? "Schnellspeicherstand" : "Quick save";
     keep_other_game(session, path);
     std::string err = write_game_save(session, copy, path);
     if (err.empty()) {

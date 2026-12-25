@@ -3021,7 +3021,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
     if (!again && !no_saves && !session.turn_save_dir.empty()) {
         save::SaveFile copy = *session.save;
-        copy.header.description = session.language == Language::german ? "Vor dem Zugende" : "Auto-save";
+        copy.header.description = session.language == Language::german ? "Automatisch gespeichert" : "Auto-save";
         std::error_code ec;
         std::filesystem::create_directories(session.turn_save_dir, ec);
         const std::filesystem::path path = game_save_path(session, session.turn_save_dir, "AUTOSAVE");
