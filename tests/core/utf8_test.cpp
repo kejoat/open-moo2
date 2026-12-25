@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// Text and file names as UTF-8 (#1045): nothing throws, whatever the bytes are.
+// Text and file names as UTF-8 (#1044, #1045): nothing throws, whatever the bytes are.
 #include "openmoo2/core/utf8.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -53,4 +53,23 @@ TEST_CASE("utf-8: a path out of any text (#1045)", "[core][utf8]") {
         CHECK_NOTHROW(path_from_text(odd));
         CHECK_FALSE(path_from_text(odd).empty());
     }
+}
+
+TEST_CASE("utf-8: every name of a file becomes text (#1044)", "[core][utf8]") {
+    const std::string name = "a M\xC3\xBCller \xF0\x9F\x9A\x80.txt";
+    CHECK(path_to_text(path_from_text(name)) == name);
+    CHECK(listed_name(std::filesystem::path{"folder"} / path_from_text(name)) == name);
+#if defined(_WIN32)
+    // Half of a pair: Windows takes it as a name, no text can hold it.
+    for (const std::wstring_view odd : {L"name-\xD800.txt", L"\xDC00", L"\xDE80\xD83D", L"end\xD83D"}) {
+        const std::filesystem::path path{std::wstring{odd}};
+        CHECK(is_utf8(path_to_text(path)));
+        CHECK(path_to_text(path).find("\xEF\xBF\xBD") != std::string::npos);
+        CHECK_FALSE(listed_name(path).has_value());
+    }
+#else
+    // A name is bytes there: the text opens the same file again.
+    CHECK(path_to_text("M\xFCller") == "M\xFCller");
+    CHECK(listed_name("M\xFCller") == "M\xFCller");
+#endif
 }

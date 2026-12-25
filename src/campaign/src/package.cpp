@@ -12,6 +12,7 @@
 #include "checks.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::campaign {
 namespace {
@@ -107,8 +108,7 @@ Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& pat
     for (auto it = std::filesystem::directory_iterator(texts, ec); !ec && it != std::filesystem::directory_iterator();
          it.increment(ec)) {
         std::error_code kind;
-        const std::u8string plain = it->path().filename().generic_u8string();
-        const std::string name = std::string{kTextFolder} + std::string{plain.begin(), plain.end()};
+        const std::string name = std::string{kTextFolder} + listed_name(it->path()).value_or("");
         if (!text_language(name) || it->is_symlink(kind) || !it->is_regular_file(kind)) {
             continue;
         }

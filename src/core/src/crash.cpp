@@ -30,6 +30,7 @@
 
 #include "log_internal.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
 
 #if defined(_WIN32)
@@ -914,10 +915,12 @@ std::filesystem::path write_support_bundle(const std::filesystem::path& out_dir,
     };
     auto copy_into = [&](const fs::path& source, const fs::path& sub, const std::string& prefix) {
         const fs::path target_dir = folder / sub;
-        const fs::path target = target_dir / (prefix + source.filename().string());
+        fs::path name = prefix;
+        name += source.filename();
+        const fs::path target = target_dir / name;
         std::error_code copy_ec;
         fs::create_directories(target_dir, copy_ec);
-        const std::string ext = source.extension().string();
+        const std::string ext = path_to_text(source.extension());
         if (!copy_ec && (ext == ".txt" || ext == ".log")) {
             if (fs::is_regular_file(source, copy_ec)) {
                 copy_text(source, target, copy_ec);
@@ -945,8 +948,8 @@ std::filesystem::path write_support_bundle(const std::filesystem::path& out_dir,
     manifest += "\n[crash reports]\n";
     if (const fs::path reports = report_dir(); !reports.empty()) {
         for (const auto& entry : fs::directory_iterator(reports, ec)) {
-            const std::string name = entry.path().filename().string();
-            const std::string ext = entry.path().extension().string();
+            const std::string name = path_to_text(entry.path().filename());
+            const std::string ext = path_to_text(entry.path().extension());
             if (entry.is_regular_file() && name.starts_with("crash-") && (ext == ".txt" || ext == ".dmp")) {
                 copy_into(entry.path(), "crash", "");
             }
