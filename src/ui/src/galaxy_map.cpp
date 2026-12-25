@@ -1912,6 +1912,15 @@ render::Point GalaxyMapScreen::panel_anchor(std::size_t icon) const {
     return viewport_.to_screen(f.x, f.y);
 }
 
+void GalaxyMapScreen::leave_colours(const std::function<void(formats::Vga6Palette&)>& change) {
+    if (!left_palette_ && art_) {
+        left_palette_ = art_->base_palette;
+    }
+    if (left_palette_) {
+        change(*left_palette_);
+    }
+}
+
 int GalaxyMapScreen::pointer_cursor(render::Point at) const noexcept {
     const render::ClipRect area = map_layout_.area();
     const bool in_map = at.x >= area.x1 && at.x <= area.x2 && at.y >= area.y1 && at.y <= area.y2;
