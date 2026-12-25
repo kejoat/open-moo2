@@ -199,7 +199,8 @@ report opens (as after NO).
 original's rate (`landing_frame_at`: screen ticks x 18.2 / 60), the facts from frame 70 and the sounds (`audio::Effect::
 colony_landing` 58, `colony_touchdown` 57; the fades are not modelled); `ui::landing_texts` formats the texts. The app
 (`landing_scene`) opens it after a colony YES (`Session::pending_landing`), then the star name prompt as an overlay of the still
-scene (`ui::HomeStarPromptScreen` at `kLandingPromptPlace`, remapped colours) when the star has one colonised body; ACCEPT sends
+scene (in the Remake a save made meanwhile brings both back, #1145; the original cannot be left there, and Classic writes nothing of it)
+(`ui::HomeStarPromptScreen` at `kLandingPromptPlace`, remapped colours) when the star has one colonised body; ACCEPT sends
 the command **`NameStar{star, name}`** (text form `name-star P STAR NAME`, refused unless the star's only colonised body is the
 empire's colony, the trimmed name 1..14 printable characters). Then the colony screen replaces the scene and opens the notice of
 the new colony on its first tick (the ColoniseShip command has already cleared the code, as the original's screen does); after
