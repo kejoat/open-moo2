@@ -19,9 +19,10 @@ constexpr std::array<std::string_view, 11> kMainScreens{
 constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "help-box",    "key-help",
                                                   "turn-battles", "run-turns", "message-log", "key-page"};
 
-constexpr std::array<std::string_view, 10> kWheelLists{"colonies-list", "planets-list", "fleets",      "fleet-panel",
-                                                       "refit-ships",   "info",         "ship-design", "tactical",
-                                                       "leaders",       "report"};
+// The original has no wheel: with the switch off, and so in Classic, it does nothing on any of its screens.
+constexpr std::array<std::string_view, 13> kWheelLists{
+    "colonies-list", "planets-list", "fleets", "fleet-panel",     "refit-ships",  "info", "ship-design",
+    "tactical",      "leaders",      "report", "colony-send-box", "turn-summary", "races"};
 
 // A letter and what it does.
 struct LetterKey {
@@ -255,7 +256,9 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
         }
         return std::nullopt;
     }
-    if (event.key == Key::character && on.screen_keys && screen == kMap) {
+    // Shift + T is the run of turns: with that switched off it must not end the turn.
+    const bool run_key = event.shift && event.character == 't';
+    if (event.key == Key::character && on.screen_keys && screen == kMap && !run_key) {
         const auto found = std::ranges::find(kMapLetters, event.character, &LetterKey::letter);
         if (found != kMapLetters.end()) {
             return found->action;
