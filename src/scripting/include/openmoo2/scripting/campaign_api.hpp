@@ -126,9 +126,10 @@ public:
     CampaignAccess& operator=(const CampaignAccess&) = delete;
     virtual ~CampaignAccess() = default;
 
-    // Answers a question; the error is a sentence for the author ("no empire 'x'").
+    // Answers a question; the error is a sentence for the author ("no empire 'x'"). It reaches the log, never the
+    // script.
     [[nodiscard]] virtual Expected<Value, std::string> ask(Function question, std::span<const Value> args) const = 0;
-    // Why the command would be refused now, empty if it would be accepted. Changes nothing.
+    // Why the command would be refused now, empty if it would be accepted. For the log as well. Changes nothing.
     [[nodiscard]] virtual std::string refusal(const Command& command) const = 0;
     // Carries the command out through the game's own checked commands (issuer: campaign). Returns like refusal().
     virtual std::string apply(const Command& command) = 0;
@@ -151,7 +152,8 @@ public:
 
     // One call of the script. A command returns true, or false when the campaign would refuse it now, the turn has had
     // too many or the map ends with an earlier one (`refused` says why). An error is a mistake of the script, as a
-    // sentence.
+    // sentence. All of these words are fixed ones: those of the game may be in the player's language, and a script that
+    // reads them would do something else on another PC.
     [[nodiscard]] Expected<Value, std::string> call(Function function, std::span<const Value> args);
     // Why the last command returned false.
     [[nodiscard]] const std::string& refused() const noexcept { return refused_; }
@@ -167,6 +169,9 @@ private:
     std::size_t messages_ = 0;
     bool map_ends_ = false;  // end_map is the last command of an event
     std::string refused_;
+    // Words of the game for the author, into the log: the first of an event, a script can ask thousands of times.
+    void note(const FunctionInfo& row, std::string_view words);
+    bool noted_ = false;
 };
 
 // The table of functions as Markdown, for docs/design/scripting.md (a test compares them).

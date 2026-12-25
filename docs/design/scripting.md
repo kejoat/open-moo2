@@ -53,6 +53,7 @@ is dropped with a line in the log.
 `API_VERSION` holds the version. Names of empires, places, goals and variables are the ids that the author gave them in
 the campaign; `who` and `whom` are empires. A question about something that does not exist is an error of the script. An
 order gives `true`, or `false` and the reason when the game would refuse it now or the turn has had too many of them.
+The script gets fixed words for that; what the game itself says about it stands in the log, once per event.
 `act.end_map` is the last order of an event: every order after it gives `false`.
 Orders take effect after the function has ended, so a question after an order still gives the old value.
 
