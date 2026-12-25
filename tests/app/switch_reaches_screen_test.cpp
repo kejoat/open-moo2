@@ -5,6 +5,7 @@
 // so when the player ticked it is asked here. Three need no game data, the rest open the real screens (MOO2_LBX_DIR).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -19,6 +20,7 @@
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
@@ -52,6 +54,15 @@ app::Session made_up_game() {
     const std::vector<std::pair<int, sim::Message>> told{
         {0, sim::colony_message(sim::ColonyNote::scrapped, own->planet)}};
     save::write_queued_messages(*built, told);
+    // Two of his ships are a colony ship and an outpost ship.
+    std::vector<std::uint8_t> kinds{1, 4};
+    for (save::Ship& ship : built->ships) {
+        if (!kinds.empty() && ship.owner == 0 && ship.mode == 0) {
+            ship.raw[save::kShipKindOffset] = kinds.back();
+            kinds.pop_back();
+        }
+    }
+    REQUIRE(kinds.empty());
     app::Session s;
     s.rules = std::make_shared<const content::GameRules>(test::rules());
     s.save = std::make_shared<const save::SaveFile>(std::move(*built));
@@ -159,4 +170,25 @@ TEST_CASE("switches of screens: information, races and planets (needs MOO2_LBX_D
                         return !dynamic_cast<const ui::PlanetsListScreen&>(*screen).state().both_kinds_faults;
                     }},
                    {"fix.ui.message_to_colony", leads_to_colony}});
+    // The kind of ship chosen for SEND stays after an order only with its switch. The outpost button takes its key only
+    // with the repair for both kinds of ships.
+    for (const bool on : {false, true}) {
+        INFO("the choice stays: " << on);
+        std::vector<std::string> ids{"fix.ui.planets_both_ships"};
+        if (on) {
+            ids.emplace_back("fix.ui.planets_send_choice");
+        }
+        choose(s, ids);
+        const auto screen = opened(app::open_planets_list(s));
+        const auto& list = dynamic_cast<const ui::PlanetsListScreen&>(*screen);
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::character;
+        e.character = 'o';
+        (void)screen->handle(e);
+        REQUIRE(list.state().ship_button == 1);
+        ++s.revision;  // as after any order
+        (void)screen->tick();
+        CHECK(list.state().ship_button == (on ? 1 : 0));
+    }
 }
