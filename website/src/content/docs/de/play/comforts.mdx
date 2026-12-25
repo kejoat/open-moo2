@@ -112,8 +112,9 @@ geführter Kampf kann anders ausgehen.
 | Siedler in der Übersicht | unter den Meldungen: deine Kolonisten unterwegs zwischen zwei Sternen und der Zug ihrer Ankunft; auch im Informationsschirm (I) | an | `summary_settlers` |
 | Namen auf der Anführerkarte | [breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): deine Kolonien und ihre Anführer mit Namen auf der Sternenkarte; Taste N im Bildschirm der Anführer | an | `leaders_map_names` |
 | Steckbrief der Anführer | [sehr breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): ein Anführer ausführlich, mit der Wirkung jeder Fähigkeit; Taste K im Bildschirm der Anführer | an | `leaders_card` |
-| Mitgebrachte Technologie | [Bildschirm der Anführer](/open-moo2/de/rules/leaders/#angebote) und Anwerben: die Technologien eines Anführers im Angebot und welche du schon kennst | an | `leaders_gifts` |
-| Sieben Felder im Kampf | breites Fenster: Zahlen deiner Waffen, Spezialsysteme, Besatzung, Schiffe noch am Zug sowie Systeme, Waffen und Besatzung des Ziels. Selten haben alle Platz: Was du zuletzt einschaltest, kommt zuerst dran, und seine Zeile sagt, wenn das Fenster zu schmal ist | an | `battle_numbers` und andere |
+| Mitgebrachte Technologie | [Bildschirm der Anführer](/open-moo2/de/rules/leaders/#angebote): "+ Tech" auf dem Bild eines Anführers im Angebot, der eine für dich neue Technologie mitbringt; die Namen stehen in der Kurzhilfe und beim Anwerben | an | `leaders_gifts` |
+| Kampfleiste in Feldern | breites Fenster: links dein Schiff, rechts das Ziel, in Feldern mit Reitern. Mit "Felder der Kampfleiste..." wählst du für jede Seite, was ein Feld, ein Reiter oder verborgen ist, und die Reihenfolge; dort steht auch, was keinen Platz hat | an | `battle_tiles` |
+| Waffen mit Zahlen | in diesen Feldern: Schaden und Trefferchance neben jeder Waffe, wenn Platz ist | an | `battle_numbers` |
 
 ### Karte und Listen
 
@@ -164,6 +165,7 @@ passend zu deiner Art der [Farbenblindheit](/open-moo2/de/remake/colour-blindnes
 | Überblendungen, Animationen | langsamer oder schneller als im Original, Überblendungen auch aus | wie im Original |
 | Filme vergrößern | an (so groß, wie das Fenster es zulässt) oder aus (Größe wie im Original) | an |
 | Intro überspringen | an oder aus | aus |
+| Eigene Bilder | an oder aus; der Rat tagt in einer Halle [aus deinen eigenen PNG-Bildern](https://github.com/kejoat/open-moo2/blob/main/docs/design/own-pictures.md) (Anleitung auf Englisch), wenn du welche in den Ordner `pictures/council` neben den Spielständen legst | an |
 | Aussehen eines alten Monitors | aus, leicht, stark oder eigene Werte | aus |
 | Musik; Effekte und Filme | Lautstärke von 0 bis 100 Prozent | 100 Prozent |
 
@@ -184,7 +186,8 @@ Auflösung wird vergrößert; dein Desktop behält immer seine eigene.
 ## Schalter des Originals
 
 Auch die Schalter der Einstellungsseite des Originals stehen auf diesen Seiten, zum Beispiel "Jeden vierten Spielzug
-speichern", "Übersicht nach dem Spielzug" und "Schiffsinitiative". In Classic findest du sie auf jener Seite. Drei Schalter
-ändern Kämpfe wirklich: die Schiffsinitiative, der Halt vor einem Raketentreffer und die schnellen Animationen.
+speichern", "Übersicht nach dem Spielzug" und "Schiffsinitiative". In Classic findest du sie auf jener Seite. Zwei davon
+ändern Kämpfe wirklich: die Schiffsinitiative und der Halt vor einem Raketentreffer. Die schnellen Animationen ändern Kämpfe
+nur ohne die Korrektur "Kampfregeln unabhängig vom Bildschirm"; im Remake ist sie am Anfang an, in Classic aus.
 
 <PageNotes checked="in OpenMOO2, Stand 2026-12-24 (Seiten, Namen und Anfangswerte aus dem Programm und der Datei, die es schreibt)." words="Einstellungen, Optionen, openmoo2.ini, F10, Bauliste, Vorlage, automatisch erkunden, Kundschafter, farbenblind, Farbschwäche, Barrierefreiheit, Breitbild, Röhrenmonitor, Vollbild, Monitor, Auflösung, Hilfen" />

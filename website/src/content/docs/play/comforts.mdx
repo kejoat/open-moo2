@@ -110,8 +110,9 @@ by hand can end differently.
 | Settlers in the summary | below the messages: your colonists on their way between two stars and the turn they arrive; also on the information screen (I) | on | `summary_settlers` |
 | Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
 | Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
-| Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers) and hire box: the technologies of a leader on offer, and which you know already | on | `leaders_gifts` |
-| Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target. They seldom all have room: the one you switch on last goes first, and its line says when the window is too narrow | on | `battle_numbers` and others |
+| Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers): "+ Tech" on the portrait of a leader on offer who brings a technology new to you; the names are in the tooltip and the hire box | on | `leaders_gifts` |
+| Battle panel in tiles | wide window: your ship at the left, the target at the right, in tiles with tabs. "Tiles of the battle panel..." chooses for each side what is a tile, a tab or hidden, and the order; it also says what has no room | on | `battle_tiles` |
+| Weapons with numbers | in these tiles: damage and chance to hit beside every weapon, where there is room | on | `battle_numbers` |
 
 ### Map and lists
 
@@ -162,6 +163,7 @@ All off at first. The first start offers them too. The first line sets the first
 | Screen fades, animations | slower or faster than the original, fades also off | as the original |
 | Enlarge the films | on (as large as the window allows) or off (size of the original) | on |
 | Skip the intro | on or off | off |
+| Own pictures | on or off; the council meets in a hall [from your own PNG pictures](https://github.com/kejoat/open-moo2/blob/main/docs/design/own-pictures.md), if you put some into the folder `pictures/council` beside the saves | on |
 | Look of an old monitor | off, light, strong or your own values | off |
 | Music; effects and films | volume from 0 to 100 percent | 100 percent |
 
@@ -182,7 +184,8 @@ enlarged; your desktop always keeps its own.
 ## Switches of the original
 
 The switches of the original's own settings page stand on these pages too, for example "Save every fourth turn", "Turn
-summary" and "Ship initiative". Classic has them on that page. Three switches do change battles: ship initiative, the stop
-before a missile hits and the fast animations.
+summary" and "Ship initiative". Classic has them on that page. Two of them do change battles: ship initiative and the stop
+before a missile hits. The fast animations change battles only without the repair "Combat rules independent of the screen"; it
+is on at first in the Remake and off in Classic.
 
 <PageNotes checked="in OpenMOO2, state of 2026-12-24 (pages, names and first values from the program and the file it writes)." words="quality of life, options, settings, openmoo2.ini, F10, overlay, autobuild, build queue template, colour blind, accessibility, scouting, auto explore, widescreen, CRT, full screen, monitor, resolution" />
