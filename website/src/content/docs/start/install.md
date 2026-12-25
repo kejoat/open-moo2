@@ -41,6 +41,9 @@ The project status on the [home page](/open-moo2/) shows how far each part is.
 | Windows | `%APPDATA%\OpenMOO2\data` |
 | Linux | `~/.local/share/OpenMOO2/data` (or below `$XDG_DATA_HOME`) |
 
+Sometimes the import has to unpack something first, for example the archive of a patch. It then checks whether the disk has
+enough room. If not, it says how much is needed and how much is free, and writes nothing.
+
 A different folder can be given with `--data-dir` (for the game itself `--data`) or the environment variable `OPENMOO2_DATA_DIR`. Running the import
 a second time skips every file that is already there and correct, and `openmoo2-tool import verify` checks the folder
 against the list written during the import. The full reference of the import command, with all options and messages,
