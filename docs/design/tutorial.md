@@ -91,6 +91,8 @@ back to where it was. The box and its mark come after that. A click or a key end
 ([`campaign.md`](campaign.md) section 20). In a first version the star stayed at its place while the map grew around it; the closer view was then mostly empty
 space with the nebula and a neighbour's star in it, because the home star stands at the edge of the galaxy.
 
+Step 21 begins with the same look at the target of the fleet (S121).
+
 **The texts:** a box says what to do and why, in one to three short sentences, one word for one thing (scout, warship, transport, guard). Where a window of the game leaves
 only a strip free, the text must fit on one line (steps 13, 23, 31, 32); a test plays the tutorial in both languages and fails when a box would cover what it
 speaks of. Should there be no free place all the same (another campaign, another language), the box stands over the window and leaves only the marked place free.
