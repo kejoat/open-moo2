@@ -255,6 +255,7 @@ LoadedConfig load_config(const fs::path& file) {
     }
     ConfigParse parsed = parse_config(*plain);
     out.config = std::move(parsed.config);
+    out.mistakes = std::move(parsed.mistakes);
     for (const std::string& w : parsed.warnings) {
         out.warnings.push_back(std::format("'{}' {}", content::to_utf8(file), w));
     }
