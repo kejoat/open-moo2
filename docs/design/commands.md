@@ -125,6 +125,11 @@ before the order (`agreed propose 0 1 7 0`). Without it every order of an audien
 mode 1. The answer takes the place of the computer player's decision, the effects are the same; gifts and ends of treaties do not touch the memory
 only computer players have.
 
+`OpenBuildScreen{}` (text form `build-screen P`, #1031) is no order of the player either: the build screen gives it when it opens in a game with simple
+battles. The original makes the design of the largest ship class afresh then (0xB4041 calls 0x56460, which draws) and leaves it in the sixth design
+slot, from which item -16 is built; `<` and `>` open the screen anew. Only Classic gives it: the Remake's human always got the simple design. Refused (`unsupported`) with tactical battles and with
+`fix.design.largest_class_simple`, where the simple design needs no draws.
+
 `TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
 sides (0). It only makes the draws the original's scene makes (three, one) and is refused outside game mode 1 and with a computer player.
 

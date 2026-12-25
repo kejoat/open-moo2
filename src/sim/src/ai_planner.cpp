@@ -577,6 +577,20 @@ void Ai::load_support_design(int p, int kind) {
     OPENMOO2_LOG_TRACE("sim", "ai planner: empire {}: support design of kind {} loaded, cost {}", p, kind, cost);
 }
 
+void Ai::store_top_class_design(int p) {
+    if (env_ == nullptr || env_->design == nullptr) {
+        return;
+    }
+    std::array<std::uint8_t, kDesignRecord> buf{};
+    for (int i = 0; i < kDesignRecord; ++i) {
+        buf[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(s_.players.u8(p, kPDesign5 + i));
+    }
+    top_class_design(p, buf);
+    for (int i = 0; i < kDesignRecord; ++i) {
+        s_.players.w8(p, kPDesign5 + i, buf[static_cast<std::size_t>(i)]);
+    }
+}
+
 void Ai::load_largest_design(int p) {
     if (env_ == nullptr || env_->design == nullptr || env_->tactical_off == 0 ||
         !env_->design->fix_largest_class_simple) {
