@@ -7,6 +7,7 @@
 
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -165,8 +166,14 @@ TEST_CASE("turn state: an agreed war survives until the turn, only loading the o
     REQUIRE(in_game.has_value());
     CHECK(in_game->players.u8(1, kPendingWar) == 0);
 
+    // The map was zoomed in when the file was saved; after loading it shows the whole galaxy (#1150).
+    s.tail[save::kWholeGalaxyScaleOffset - save::kTailOffset] = 20;
+    s.tail[save::kWholeGalaxyScaleOffset - save::kTailOffset + 1] = 0;
+    s.tail[save::kViewScaleOffset - save::kTailOffset] = 10;
+    s.tail[save::kViewScaleOffset - save::kTailOffset + 1] = 0;
     save::apply_load_fixups(s);
     const auto loaded = save::to_turn_state(s);
     REQUIRE(loaded.has_value());
     CHECK(loaded->players.u8(1, kPendingWar) == 0xFF);
+    CHECK(loaded->map_scale == 20);
 }
