@@ -18,6 +18,7 @@ namespace openmoo2::app {
 namespace {
 
 constexpr int kMostKind = 255, kMostLine = 255;
+constexpr int kMostPlanet = 0xFFFE;          // the word behind it means "none"
 constexpr std::size_t kMostEntries = 100;    // far more than a turn has
 constexpr std::size_t kLongestText = 1900;   // as written; two of them fit a line of the save (4,096 bytes)
 constexpr std::string_view kEscaped = "%|";  // besides everything that is not printable ASCII
@@ -110,6 +111,13 @@ bool parse_line(std::string_view line, WaitingWindows& out) {
         out.reports.push_back(std::move(*text));
         return true;
     }
+    if (word == "landing") {
+        const auto planet = number(line, kMostPlanet);
+        if (planet) {
+            out.landing = static_cast<std::uint16_t>(*planet);
+        }
+        return planet.has_value();
+    }
     if (word == "fallen") {
         const auto n = number(line, sim::kMostEmpires - 1);
         if (n && out.fallen.size() < sim::kMostEmpires) {
@@ -127,7 +135,17 @@ WaitingWindows waiting_now(const Session& session) {
             .invaders = session.pending_invaders,
             .news = session.pending_news,
             .reports = session.pending_reports,
-            .summary = session.pending_summary};
+            .summary = session.pending_summary,
+            .landing = session.pending_landing};
+}
+
+// Whether the planet has a colony of the viewer: only then a landing of a loaded save can go on.
+bool own_colony_on(const Session& session, std::uint16_t planet) {
+    if (!session.save || planet >= session.save->planets.size()) {
+        return false;
+    }
+    const std::uint16_t colony = session.save->planets[planet].colony;
+    return colony < session.save->colonies.size() && session.save->colonies[colony].owner == session.viewer;
 }
 
 }  // namespace
@@ -151,6 +169,9 @@ void format_block(const WaitingWindows& w, std::vector<std::string>& lines) {
     }
     if (w.summary) {
         lines.emplace_back("summary");
+    }
+    if (w.landing) {
+        lines.push_back(std::format("landing {}", *w.landing));
     }
     for (const std::uint16_t empire : w.fallen) {
         lines.push_back(std::format("fallen {}", empire));
@@ -256,6 +277,13 @@ void restore_waiting_windows(Session& session) {
     session.pending_news = std::move(w.news);
     session.pending_reports = std::move(w.reports);
     session.pending_summary = session.pending_summary || w.summary;
+    if (w.landing && own_colony_on(session, *w.landing)) {
+        OPENMOO2_LOG_INFO("app", "the landing on planet {} was not over in the save", *w.landing);
+        session.pending_landing = w.landing;
+    } else if (w.landing) {
+        OPENMOO2_LOG_WARN("app", "the save has a landing on planet {}, where player {} has no colony: left out",
+                          *w.landing, session.viewer);
+    }
 }
 
 }  // namespace openmoo2::app

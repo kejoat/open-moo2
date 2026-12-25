@@ -128,6 +128,9 @@ the section `wind` for them ([`remake-save.md`](remake-save.md)).
 - **What asks something** (an offer of an empire or a leader, a field to research, a planet to settle) is not marked before the answer, so it
   always came back; nothing changed there.
 - When an order was given over the window (a colony opened from the summary), the save holds the game with that order and the window counts as read.
+- The landing of a new colony (#1145): the colony stands in the save already, `wind` has the planet (`landing N`) as long as the scene or
+  the prompt for the star's name is open. After loading, the scene begins anew, then prompt, colony screen and notice as before (after a
+  landing by a button on the map: the map). Once the prompt is answered or closed it does not come again.
 - Several humans: what waits belongs to one empire and waits until its human sits down.
 - Classic saves as before: its files have no place for this, and the original cannot be left at a window.
 
