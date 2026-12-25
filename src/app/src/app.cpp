@@ -866,18 +866,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             existing.close();
             if (save::is_original_save(begin)) {
                 OPENMOO2_LOG_DEBUG("app", "save refused, {} holds an original save", log::path_str(path));
-                const std::string file = content::to_utf8(path);
-                return session.language == Language::german
-                           ? std::format(
-                                 "{}: Das ist ein Spielstand des Originals. Er wird nicht überschrieben, denn "
-                                 "das Original könnte ihn danach nicht mehr laden. Verschiebe die Datei oder "
-                                 "speichere auf einem anderen Platz.",
-                                 file)
-                           : std::format(
-                                 "{}: This is a save of the original game. It is not written over, because the "
-                                 "original could not load it any more. Move the file elsewhere or save to "
-                                 "another place.",
-                                 file);
+                return original_save_text(session, content::to_utf8(path));
             }
             if (!begin.empty() && !save::is_remake_save(begin)) {
                 OPENMOO2_LOG_INFO("app", "{} holds no save: it is written over", log::path_str(path));
@@ -3111,11 +3100,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
         OPENMOO2_LOG_WARN("app", "a report box about the failed auto-save is queued: {}", auto_save_error);
-        session.pending_reports.push_back(
-            render::utf8_to_font_text(  // the error names a folder, which may have umlauts
-                session.language == Language::german
-                    ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
-                    : std::format("The auto-save failed: {}", auto_save_error)));
+        session.pending_reports.push_back(render::utf8_to_font_text(auto_not_saved_text(session)));
     }
     if (tell_turn_save) {
         session.pending_reports.push_back(render::utf8_to_font_text(turn_not_saved_text(session)));
