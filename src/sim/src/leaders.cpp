@@ -332,6 +332,19 @@ void Leaders::gift_techs(int player, int lid) {
     }
 }
 
+// Whether `commit` can place the leader: a place of his kind is free, or an older offer can go.
+bool Leaders::finds_place(int lid, int player) const {
+    int n = 0;
+    bool older = false;
+    for (int i = 0; i < kLeaders; ++i) {
+        if (i != lid && employer(i) == player && status(i) != stDead && status(i) != stNone && kind(i) == kind(lid)) {
+            older = older || (status(i) == stOffered && s_.leaders.i8(i, lTimer) > 0);
+            ++n;
+        }
+    }
+    return n != r_.max_per_kind || older;
+}
+
 // The answer to an offer: hired, or kept as an offer. A full kind first drops its oldest offer.
 void Leaders::commit(int lid, int player, bool hire) {
     OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} is {}", player, lid, hire ? "hired" : "kept as an offer");
@@ -478,6 +491,14 @@ bool Leaders::rescue_marooned(int star, int player) {
         s_.leaders.w16(found_lid, lAssigned, kNoLeader16);
         commit(found_lid, player, true);
         unassign(found_lid);
+        // With fix.leaders.discovery_first the offer of the same turn is asked after the discovery. When the hero took
+        // the last place, that leader goes back to the pool: his box would take the money for nothing (#1155).
+        const int waiting = s_.players.i8(player, oPendingOffer);
+        if (r_.fix_discovery_first && waiting > -1 && waiting < kLeaders && employer(waiting) == player &&
+            status(waiting) == stNone && !finds_place(waiting, player)) {
+            release(waiting);
+            s_.players.w8(player, oPendingOffer, 0xFF);
+        }
     }
     return room;
 }

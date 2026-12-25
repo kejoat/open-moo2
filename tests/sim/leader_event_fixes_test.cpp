@@ -79,6 +79,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.leaders.mind_reader_guard", [](const TurnRules& r) { return r.leaders.fix_mind_reader_guard; }},
         {"fix.leaders.navigator_text", [](const TurnRules& r) { return r.leaders.fix_navigator_text; }},
         {"fix.leaders.navigator_at_once", [](const TurnRules& r) { return r.leaders.fix_navigator_at_once; }},
+        {"fix.leaders.discovery_first", [](const TurnRules& r) { return r.leaders.fix_discovery_first; }},
         {"fix.leaders.captured_on_the_way", [](const TurnRules& r) { return r.combat.fix_captured_on_the_way; }},
         {"fix.diplomacy.relation_overflow", [](const TurnRules& r) { return r.diplomacy.fix_relation_overflow; }},
         {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},
@@ -106,9 +107,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
             CHECK(value(*one) == (other == id));
         }
     }
-    // The order of the windows is asked for by the program itself (turn_prompt), the news of the hydra's end (#998) by
-    // the news; the technologies of a surrender are older (#775).
-    const std::vector<std::string_view> elsewhere{"fix.leaders.discovery_first", "fix.events.monster_end_told",
+    // The news of the hydra's end (#998) is asked for by the news; the technologies of a surrender are older (#775).
+    const std::vector<std::string_view> elsewhere{"fix.events.monster_end_told",
                                                   "fix.diplomacy.surrender_technologies"};
     for (const RuleOptionDef& d : rule_option_registry()) {  // none of these areas is forgotten here
         const bool ours =
