@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q97",
-			"when": "later",
-			"issue": 1032,
-			"title": "Computer players put more into ships with fighters than fits: should that be repaired?",
-			"asked": "2026-12-25",
-			"about": "When a computer player designs a ship with one of the two larger kinds of fighters, the original counts them with the space of the smallest kind. The space that is left over in this way is filled with other weapons, so such a ship carries a little more than a player could put into it. We have measured what that means: in 800 battles on each of four levels of technology, ships of the same price that keep to the rules won only about one battle in six against those that do not. It happens rarely: in 20 games of 150 turns not once, and in 20 longer games of 300 turns in 58 of 14,476 designs, the first in turn 202. Every repair makes the computer players weaker, never stronger.",
-			"options": [
-				{ "key": "a", "name": "Leave it as it is", "means": "No new line in the rules. The fault stays described in the list of known faults, with the reason why it is kept. Computer players keep this small advantage late in long games." },
-				{ "key": "b", "name": "A switch, off at first", "means": "Whoever wants strict rules for everybody can switch it on. In most games nothing would change." },
-				{ "key": "c", "name": "A switch, on in the Remake", "means": "Everybody plays by the same rules. The computer players' fighter ships become clearly weaker late in long games." }
-			],
-			"recommend": "a",
-			"why": "The computer players need every bit of strength late in a game, the fault almost never shows, and one more switch would be a line that changes nothing in most games."
-		},
-		{
 			"id": "Q96",
 			"when": "later",
 			"issue": 698,
@@ -253,6 +238,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S123", "issue": 1032, "date": "2026-12-25", "title": "Computer players and ships with too many fighters", "decision": "A switch that repairs it, on in the Remake (option C, against our recommendation). Computer players count the larger fighters with their real space, so everybody designs ships by the same rules.", "effect": "New games of the Remake; Classic stays as the original. The computer players' fighter ships become weaker late in long games. In work: issue 1032." },
 		{ "id": "S122", "issue": 1055, "date": "2026-12-25", "title": "Galaxy map: Fill is preset for new players, and with Crisp the boxes stand at the top", "decision": "New players start with the setting Fill. Crisp stays an option; there the five boxes at the right stand at the top, and the free space is below them. No metal plates.", "effect": "The picture fills the window from the start. Whoever has the game already keeps their own setting." },
 		{ "id": "S121", "issue": 532, "date": "2026-12-25", "title": "Tutorial: the look is right, the home star comes to the middle", "decision": "The tutorial looks right as it is built. The map brings the home star to the middle, where it blinks, and goes back. The same movement shows the target of the fleet later. The offer at the first start of the program leads to this tutorial, and the old first tour goes.", "effect": "After the independent tester and the last repairs it comes into the game." },
 		{ "id": "S120", "issue": 1015, "date": "2026-12-24", "title": "Battle panel: built after your own layout, every tile can be set", "decision": "The panel is built as drawn: tiles with tabs in the original's blue, your ship at the left, the target at the right, and a tab for your own ship's systems. The words over the numbers are light blue-grey. In the options every tile can be its own tile, a tab or hidden, and its order can be changed.", "effect": "As it comes, the panel takes the first of your arrangements that fits. Whoever likes to try things out can put it together differently." },
