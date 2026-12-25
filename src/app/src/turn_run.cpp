@@ -378,7 +378,10 @@ private:
 
     // The checksum of what the turn waits with; empty where a save needs none.
     [[nodiscard]] std::string check() const {
-        if (state_ == State::battle && !answered_) {
+        if (state_ == State::battle && answered_ && given_up_.empty()) {
+            return check_of(setup_->state);  // over, its end is still shown (#1118): what it leaves for the turn
+        }
+        if (state_ == State::battle) {
             const sim::TacticalState* running = record_->steps.back().moves->state;
             return check_of(running != nullptr ? *running : run_ ? run_->state : setup_->state);
         }
@@ -400,6 +403,14 @@ private:
                                                now, record_->saved_check)};
         }
         OPENMOO2_LOG_INFO("app", "the turn is where it was saved, after {} steps", next_);
+    }
+    // A battle of the record is over; `end` is the checksum of its end. The game was saved here, while that end was
+    // still shown (#1118), when nothing follows in the record and the checksum is this one; programs before #1118 wrote
+    // none here. Another checksum belongs to the question that comes next.
+    void battle_over(const std::string& end) {
+        if (next_ == record_->steps.size() && (record_->saved_check.empty() || record_->saved_check == end)) {
+            go_on(end);
+        }
     }
 
     // battle_speech hook. A turn that was saved by a program without this scene goes on without it, as it was played:
@@ -492,6 +503,7 @@ private:
             ++next_;
             const std::optional<int> result = battle_again(ts, setup, *step);
             if (!run_) {
+                battle_over(check_of(setup.state));
                 return result;
             }
             go_on(check_of(run_->state));

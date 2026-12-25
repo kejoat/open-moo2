@@ -57,6 +57,13 @@ When it does not come out again, because another version of the program computes
 answers or moves left over (#547): nothing of that turn counts. Nothing else is lost. With several humans, who were all done, that
 turn runs again after the notice.
 
+**The end of a battle** (#1118). The order that decides a battle (AUTO, DONE, a retreat, a self-destruction, a boarding) ends it at once
+in the rules; its last flights and explosions are still played, and the finished battle stays open for two seconds. A save of this time,
+also by closing the window, holds all moves and the checksum of the battle's end. Loading does not show the end again: the turn goes on
+right after the battle, with its result, and opens what comes next (a question, or the map of the new turn). When a result box still
+waited, it opens first. Older programs wrote no checksum at this place, and could not go on from such a save when nothing was asked after
+the battle. These saves load as well: a record without a checksum whose last battle is over stands right after that battle.
+
 **Time:** a battle is played again in well under a second (at most 0.11 s in 12 turns with their battles, 2026-12-23).
 
 **Leaving a turn** (quitting, loading another game) drops it: the thread ends at the hook where it waits and changes
@@ -92,7 +99,7 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `boxes N` | N result boxes of the last move (boarding, raid, a monster taking a ship) still waited for a click |
 | `camera ...` | what a window larger than 640x480 shows of the battlefield: width, first column, three layers, the battle's column, the current ship and its cell; with more than 480 rows then height, first row, three layers, the battle's row. Another size, or an older save without the rows, begins anew |
 | `told` | the open question has left its line in the message log already |
-| `check <sha256>` | the checksum |
+| `check <sha256>` | the checksum of what waits: the open battle, the end of a battle that is over (#1118), or the question. None at the council |
 
 **A turn saved before a question was added** (#870, the leader's speech, kind 10) goes on without it, as it was played: the next answer of
 the record is another one, or the record says `told`, which the older program wrote at the popup after it.
@@ -151,7 +158,8 @@ Code: `human_of` in `app/src/turn_run.cpp`; test: `tests/app/seat_windows_data_t
 - `--turns` and `--order` start from before the turn.
 - The shade of a ship below a shield depends on the window the battle was chosen in; after loading it is the galaxy
   map's.
-- An animation that was running is not shown again; the battle stands at its end.
+- An animation that was running is not shown again; the battle stands at its end. Was it the end of the battle, the turn goes on (#1118).
+- A question that was answered while its window still stood is asked again. The same with the vote at the council.
 - A result box that waited for a click (after a boarding, a raid, or a monster taking a ship), or was still to come
   behind such an animation, is shown again after loading, also when that move ended the battle. The other boxes of a
   battle (a refusal, a question, the number of marines) answer a click that has changed nothing yet: they are not
@@ -162,12 +170,15 @@ Code: `human_of` in `app/src/turn_run.cpp`; test: `tests/app/seat_windows_data_t
 - `tests/ui/battle_save_test.cpp`: 60 random battles (one or two humans, with and without initiative, on four
   sizes of the window) saved, left and loaded over and over equal the same battles played through, after every order; the moves give
   the battle at any moment, also while the computer plays; damaged moves.
+- `tests/app/battle_end_test.cpp`: made-up battles (one or two humans, beams and missiles, seven ways to end them, among
+  them AUTO, Z and DONE) saved with F5, by the autosave and by closing the window while their end is shown and after it; as they are, and those
+  of F5 as an older program wrote them, all go on to the same game (#1118). A full disk, and files cut in the middle.
 - `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
 - `tests/app/open_windows_test.cpp`, `tests/app/open_windows_data_test.cpp` (the player's data, same group): every window after a turn, left and
   loaded while it is open, comes again and ends in the same game.
 - `tests/app/seat_windows_data_test.cpp` (the player's data): two humans, both orders of ending the turn, every window of the table above but the
   notices about a missing file; the logs, the fallen in a save, sitting down without a file.
 - `tests/app/battle_save_data_test.cpp` (the player's data, group `battle-save` of the comparison suite): whole turns
-  left at every question and every few orders end like the turns played through, byte for byte, with the same message
-  log; loading another game, quitting, a wrong checksum, a battle that never comes (#547), Classic; a missing file in a turn
+  left at every question, every few orders and at the end of a battle end like the turns played through, byte for byte, with the same
+  message log; loading another game, quitting, a wrong checksum, a battle that never comes (#547), Classic; a missing file in a turn
   of this run and in a loaded one, with saving, leaving and going on (#541).
