@@ -245,15 +245,38 @@ TEST_CASE("battle windows: numbers of the weapon lines", "[ui][tactical][wide]")
 }
 
 TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical][wide]") {
-    using ui::battle_waiting_lines;
-    using ui::battle_waiting_scrolled;
-    CHECK(battle_waiting_lines(8, 0) == 8);
-    CHECK(battle_waiting_lines(9, 0) == 7);  // and a line that says how many more
-    CHECK(battle_waiting_lines(9, 1) == 8);
-    CHECK(battle_waiting_scrolled(20, 0, 5) == 5);
-    CHECK(battle_waiting_scrolled(20, 5, 50) == 12);
-    CHECK(battle_waiting_scrolled(20, 5, -9) == 0);
-    CHECK(battle_waiting_scrolled(3, 7, 0) == 0);
+    using ui::battle_list_entry;
+    using ui::battle_list_scrolled;
+    CHECK(battle_list_entry(8, 0, 0) == 0U);
+    CHECK(battle_list_entry(8, 0, 7) == 7U);
+    CHECK(battle_list_entry(3, 0, 3) == std::nullopt);
+    CHECK(battle_list_entry(9, 0, 6) == 6U);
+    CHECK(battle_list_entry(9, 0, 7) == std::nullopt);  // a line that says how many more
+    CHECK(battle_list_entry(9, 1, 0) == std::nullopt);  // and one for those above (#1125)
+    CHECK(battle_list_entry(9, 1, 1) == 2U);
+    CHECK(battle_list_entry(9, 1, 7) == 8U);
+    CHECK(battle_list_scrolled(20, 0, 5) == 5);
+    CHECK(battle_list_scrolled(20, 5, 50) == 12);
+    CHECK(battle_list_scrolled(20, 5, -9) == 0);
+    CHECK(battle_list_scrolled(3, 7, 0) == 0);
+    // Every entry is seen at some place of the wheel, and the list of another ship begins at the top.
+    for (std::size_t entries = 1; entries <= 20; ++entries) {
+        std::vector<bool> seen(entries, false);
+        for (std::size_t first = 0; first <= battle_list_scrolled(entries, entries, 0); ++first) {
+            for (std::size_t row = 0; row < ui::kBattleWindowRows; ++row) {
+                if (const auto entry = battle_list_entry(entries, first, row)) {
+                    seen.at(*entry) = true;
+                }
+            }
+        }
+        CHECK(std::ranges::count(seen, false) == 0);
+    }
+    ui::BattleListScroll scroll;
+    scroll.turn(4, 20, 3);
+    CHECK(scroll.at(4) == 3);
+    CHECK(scroll.at(5) == 0);
+    scroll.turn(5, 20, 1);
+    CHECK(scroll.at(5) == 1);
 
     Played p(1280);
     sim::TacticalState& s = *p.state;

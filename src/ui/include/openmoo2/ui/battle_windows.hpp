@@ -19,8 +19,6 @@
 
 namespace openmoo2::ui {
 
-inline constexpr std::size_t kBattleWindowRows = 8;
-
 // A cloaked ship of another side than the viewer's: nothing new is told about it (#470).
 [[nodiscard]] bool battle_ship_cloaked(const sim::TacticalState& state, int ship, int viewer);
 
@@ -56,9 +54,6 @@ struct BattleRow {
                                                         int ship, Language language);
 [[nodiscard]] std::vector<BattleRow> battle_crew_rows(const sim::TacticalState& state, int ship, Language language);
 
-// The list of ships: the last line tells how many more there are when they do not fit.
-[[nodiscard]] std::size_t battle_waiting_lines(std::size_t ships, std::size_t first) noexcept;
-[[nodiscard]] std::size_t battle_waiting_scrolled(std::size_t ships, std::size_t first, std::int32_t rows) noexcept;
 // The line under a point of the panel, none above or below the lines.
 [[nodiscard]] std::optional<std::size_t> battle_window_row(render::Point point) noexcept;
 

@@ -199,19 +199,6 @@ std::vector<BattleRow> battle_crew_rows(const sim::TacticalState& state, int shi
     return out;
 }
 
-// ---- the list of ships ---------------------------------------------------------------------------------------------
-
-std::size_t battle_waiting_lines(std::size_t ships, std::size_t first) noexcept {
-    const std::size_t left = ships - std::min(first, ships);
-    return left <= kBattleWindowRows ? left : kBattleWindowRows - 1;
-}
-
-std::size_t battle_waiting_scrolled(std::size_t ships, std::size_t first, std::int32_t rows) noexcept {
-    const std::size_t last = ships > kBattleWindowRows ? ships - kBattleWindowRows : 0;
-    const auto to = static_cast<std::int64_t>(std::min(first, last)) + rows;
-    return static_cast<std::size_t>(std::clamp<std::int64_t>(to, 0, static_cast<std::int64_t>(last)));
-}
-
 std::optional<std::size_t> battle_window_row(render::Point point) noexcept {
     constexpr std::int32_t kLastRow = 467;
     if (point.y < kTacticalRowY || point.y > kLastRow) {
