@@ -7,6 +7,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/news_screen.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -17,7 +18,8 @@ constexpr std::int32_t kMapTop = 21, kMapHeight = 400, kLeastTop = 5;
 constexpr render::Point kTitleAt{190, 11};  // centre column and top, from the box's corner
 constexpr std::int32_t kTitleWidth = 380;
 constexpr render::Point kBodyAt{20, 42};
-constexpr std::int32_t kRowLeft = 45;  // left edge of the rows with two columns
+constexpr std::int32_t kRankingLeft = 10;  // the first name of the news' ranking, from the text's left edge
+constexpr std::int32_t kRowLeft = 45;      // left edge of the rows with two columns
 constexpr std::size_t kTitleFont = 5, kSmallestTitleFont = 3;
 constexpr std::int32_t kTitleSpacing = 2;
 
@@ -74,8 +76,9 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     body.font = kNoticeFont;
     body.colours.fill(notice_text_ramp(art, surface, text_base));
     body.outline_style = 0;
-    const render::ParagraphLayout layout = render::fitted_paragraph(fonts, body, text, kNoticeTextWidth);
-    const std::size_t lines = rows.empty() ? layout.lines.size() : rows.size();
+    const RankedText parts = ranked_text(text);  // only the news' ranking has more than a headline
+    const render::ParagraphLayout layout = render::fitted_paragraph(fonts, body, parts.headline, kNoticeTextWidth);
+    const std::size_t lines = rows.empty() ? layout.lines.size() + parts.rows.size() : rows.size();
     const std::int32_t height = static_cast<std::int32_t>(lines) * layout.pitch - 1;
     NoticeLayout geo = titled_box_layout(height, place);
     geo.at.x += right;
@@ -83,7 +86,14 @@ void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::Fo
     draw_notice_frame_at(surface, art, geo);
     draw_box_title(surface, fonts, body.colours[0], geo.at, title);
     if (rows.empty()) {
-        render::draw_paragraph(surface.pixels(), fonts, layout, {geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y}, nullptr);
+        const render::Point at{geo.at.x + kBodyAt.x, geo.at.y + kBodyAt.y};
+        render::draw_paragraph(surface.pixels(), fonts, layout, at, nullptr);
+        render::TextStyle name;
+        name.font = kNoticeFont;
+        name.colours = body.colours[0];
+        draw_ranking(surface.pixels(), fonts, name,
+                     {at.x + kRankingLeft, at.y + static_cast<std::int32_t>(layout.lines.size()) * layout.pitch},
+                     layout.pitch, parts, true);
         return;
     }
     render::TextStyle cell;
