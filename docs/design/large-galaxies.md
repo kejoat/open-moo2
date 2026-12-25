@@ -122,13 +122,14 @@ The setting "Shape" gets five steps. All of them have the same area and number o
 | 8 | 12 / 12 / 12 / 18 | 5 / 5 / 6 / 12 | 3 / 2 / 2 / 9 | 2 / 2 / 1 / 4 |
 | 13 | not possible | 6 / 6 / 6 / 7 | 3 / 3 / 3 / 3 | 2 / 2 / 2 / 1 |
 
-So the number of empires decides, not the size. From 5 empires on 21:9 plays nearly like the shapes of today. 32:9 is a long strip: with
+So the number of empires decides, not the size. 16:9 plays as usual from 4 empires on, 21:9 nearly so from 5 on. 32:9 is a long strip: with
 5 empires every third one or more sits at an end with one neighbour, in every size. It can be chosen in every size and with every
 number, and the window says what it is: a long, narrow galaxy, longer ways, fewer neighbours.
 
 **"Fits my window"** is decided once, when the game is started, from the map area of the window at that moment (`MapLayout::area`, not
-the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), but 32:9 only
-in a large or huge galaxy with 8 empires or more, else 21:9. A random number of empires (#705) counts as fewer, or the shape would tell it. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
+the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), but 21:9
+only from 5 empires on, and 32:9 only from 8 on in a large or huge galaxy; else the next narrower one. A random number of empires
+(#705) gets 16:9 at most, or the shape would tell something about it. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
 shape and never the window: the same seed and settings give the same map on every computer. What is remembered for the next new game
 is "fits my window". The window of the settings says which shape it is now ("fits my window: 21:9"). In no preset; Classic never.
 
