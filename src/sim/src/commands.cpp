@@ -333,16 +333,15 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         }
     }
     // 1.31 locks the bought item only for clicks on it: with its line picked before BUY the next item goes before it
-    // and gets the bought production (docs/re/original-bugs.md R105). When the bought ship has left the queue with its
-    // yard (sold, or lost to a saboteur) nothing is locked: the paid production waits for the next item.
-    if (rules.small.fix_bought_item_locked && st.colonies.u16(c, cCarry) != 0 && can_be_bought(old_queue.front()) &&
-        (items.empty() || items.front() != old_queue.front())) {
+    // and gets the bought production (docs/re/original-bugs.md R105). A bought item that has left the queue by itself
+    // (its yard was sold or lost) locks nothing: the paid production goes to what is built next (#1180).
+    const bool bought = Economy(st, rules.economy).first_item_bought(c);
+    if (rules.small.fix_bought_item_locked && bought && (items.empty() || items.front() != old_queue.front())) {
         return refuse(
             CommandRefusal::bought_item_locked,
             std::format("colony {}: the first item {} was bought this turn and must stay first", c, old_queue.front()));
     }
-    if (rules.small.fix_repeat_cancel_after_purchase && st.colonies.u16(c, cCarry) != 0 &&
-        old_queue[1] == kQueueRepeat &&
+    if (rules.small.fix_repeat_cancel_after_purchase && bought && old_queue[1] == kQueueRepeat &&
         std::search(items.begin(), items.end(), old_queue.begin(), old_queue.begin() + 2) == items.end()) {
         return refuse(CommandRefusal::bought_item_locked,
                       std::format("colony {}: the repeat of the item {} bought this turn cannot be cancelled", c,

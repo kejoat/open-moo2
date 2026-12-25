@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A saved game with a colony that no order reached any more (#1180): its bought item had left the build list with the
+// building it needed, the production that was paid for was still there. Loaded, it takes orders and waiting build lists
+// at once. Hand-made game without data.
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <utility>
+
+#include "../save/synthetic_save.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int kFactory = 7;
+constexpr int kPaid = 375;
+
+// Empire 0 with one colony that builds nothing and has `kPaid` production waiting.
+sim::TurnState stuck_colony(int factory_technology) {
+    sim::TurnState s;
+    for (int c = 0; c < sim::kColonySlotCount; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+    }
+    for (int l = 0; l < sim::kLeaderSlotCount; ++l) {
+        s.leaders.w8(l, 0x3A, 0xFF);
+    }
+    s.num_players = 2;
+    s.num_colonies = 1;
+    s.num_ships = 0;
+    s.num_stars = 1;
+    s.num_planets = 1;
+    s.stardate = 35120;
+    s.players.w8(0, 0x28, 100);
+    s.players.w8(1, 0x28, 1);
+    s.players.w8(0, 0x117 + factory_technology, 3);
+    for (int k = 0; k < 5; ++k) {
+        s.stars.w16(0, 0x4A + 2 * k, k == 0 ? 0 : 0xFFFF);
+    }
+    s.planets.w16(0, 0, 0);
+    s.planets.w8(0, 4, 3);
+    s.planets.w8(0, 5, 2);
+    s.planets.w8(0, 6, 1);
+    s.planets.w8(0, 8, 8);
+    s.colonies.w8(0, 0, 0);
+    s.colonies.w16(0, 2, 0);
+    s.colonies.w8(0, 0x0A, 2);
+    s.colonies.w32(0, 0x0C, 0x200);
+    s.colonies.w32(0, 0x10, 0x200);
+    for (int k = 0; k < sim::kQueueSlots; ++k) {
+        s.colonies.w16(0, 0x115 + 2 * k, 0xFFFF);
+    }
+    s.colonies.w16(0, 0x12C, kPaid);
+    return s;
+}
+
+// The game written to the bytes of a save and read back, in a session of the Remake with the rule that locks.
+app::Session loaded_game() {
+    app::Session s;
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    s.rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    s.game_mode = save::SidecarMode::modern;
+    s.sidecar = save::Sidecar{};
+    s.sidecar->mode = save::SidecarMode::modern;
+    s.sidecar->options = {"fix.colony.bought_item_locked"};
+    s.comforts.build_lists = true;
+    save::Bytes bytes = test::synthetic_galaxy_save_bytes();
+    bytes[save::kDifficultyOffset] = 2;
+    bytes[0x25B] = 1;  // the number of colony slots in use
+    bytes[0x25C] = 0;
+    for (std::size_t c = 0; c < save::kColonySlots; ++c) {  // random owners would be refused
+        bytes[save::kColonyOffset + c * save::kColonySize] = save::kColonyFreeOwner;
+    }
+    auto game = save::parse_save(bytes, "s.gam");
+    REQUIRE(game.has_value());
+    const auto refused = save::apply_turn_state(*game, stuck_colony(s.rules->ai.building_tech[kFactory]), "s.gam");
+    INFO((refused ? refused->message : std::string{}));
+    REQUIRE_FALSE(refused.has_value());
+    const auto written = save::serialize_save(*game);
+    REQUIRE(written.has_value());
+    auto read = save::parse_save(*written, "stuck.gam");
+    REQUIRE(read.has_value());
+    s.save = std::make_shared<const save::SaveFile>(std::move(*read));
+    s.viewer = 0;
+    return s;
+}
+
+std::int16_t first_item(const app::Session& s) {
+    return s.save->colonies[0].queue[0];
+}
+
+int paid(const app::Session& s) {
+    const auto& raw = s.save->colonies[0].raw;
+    return raw[0x12C] | (raw[0x12D] << 8);
+}
+
+}  // namespace
+
+TEST_CASE("bought item gone: a colony that stood still takes the first order after loading", "[app][build-lists]") {
+    app::Session s = loaded_game();
+    REQUIRE(first_item(s) == sim::kQueueEmpty);
+    REQUIRE(paid(s) == kPaid);
+    sim::SetBuildQueue order{.colony = 0, .items = {}, .autobuild = false};
+    order.items.fill(sim::kQueueEmpty);
+    order.items[0] = sim::kQueueTradeGoods;  // what leaving the colony screen puts into an empty list
+    const auto r = app::issue_command(s, {.player = 0, .order = order});
+    INFO(r.message);
+    CHECK(r.ok());
+    CHECK(first_item(s) == sim::kQueueTradeGoods);
+    order.items[0] = kFactory;
+    CHECK(app::issue_command(s, {.player = 0, .order = order}).ok());
+    CHECK(first_item(s) == kFactory);
+    CHECK(paid(s) == kPaid);  // it goes to the factory at the end of the turn
+}
+
+TEST_CASE("bought item gone: what waits for such a colony comes in at the start of the turn", "[app][build-lists]") {
+    app::Session s = loaded_game();
+    s.build_waits = {{.empire = 0, .colony = 0, .items = {kFactory, kListTradeGoods}}};
+    app::bring_in_waiting(s);
+    CHECK(first_item(s) == kFactory);
+    CHECK(s.save->colonies[0].queue[1] == sim::kQueueTradeGoods);
+    CHECK(s.build_waits.empty());
+}

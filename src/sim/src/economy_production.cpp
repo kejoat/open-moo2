@@ -7,6 +7,7 @@
 // 48, repeated buildings.
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -229,6 +230,36 @@ int Economy::cost_to_buy(int c, int q_in, int progress) const {
 // The same for the first item of the queue.
 int Economy::cost_to_buy(int c) const {
     return cost_to_buy(c, s_.colonies.i16(c, cQueue0), s_.colonies.i16(c, cProgress));
+}
+
+// See the header. A building keeps the price it was bought for when what it replaces is sold afterwards: the discounts
+// of product_cost count as well.
+bool Economy::first_item_bought(int c) const {
+    const int carry = s_.colonies.u16(c, cCarry);
+    if (carry == 0) {
+        return false;
+    }
+    const int q = s_.colonies.i16(c, cQueue0);
+    const int paid = s16(s_.colonies.i16(c, cProgress) + carry);
+    if (paid == s16(product_cost(c, q))) {
+        return true;
+    }
+    const auto cheaper_by = [&](std::initializer_list<int> discounts) {
+        const int full = r_.building_cost[static_cast<std::size_t>(q)];
+        return std::ranges::any_of(discounts, [&](int less) { return paid == full - less; });
+    };
+    switch (q) {
+        case 8:
+            return cheaper_by({400});
+        case 0x17:
+            return cheaper_by({200, 80});
+        case 0x18:
+            return cheaper_by({80});
+        case 0x29:
+            return cheaper_by({1000, 400});
+        default:
+            return false;
+    }
 }
 
 // BC a queue item costs the colony (q = the s16 queue code): buildings with their discounts, ship and design costs

@@ -67,6 +67,9 @@ TEST_CASE("build plan: new items go before what never ends", "[sim][build-lists]
     sim::BuildScreenView bought = view_of({-50, sim::kQueueRepeat}, some);
     bought.bought = 20;
     CHECK(sim::plan_build_list(bought, {1}, nothing).queue[0] == -50);
+    // The bought item is gone, the repeated one only gets its production: the list goes before it as ever (#1180).
+    bought.bought_gone = true;
+    CHECK(queue_of(sim::plan_build_list(bought, {1}, nothing)) == Items{1, -50, sim::kQueueRepeat});
     // An item bought this turn without a mark keeps the first place, the new one comes behind it.
     sim::BuildScreenView single = view_of({30, -50, sim::kQueueRepeat}, some);
     single.bought = 20;
