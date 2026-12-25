@@ -257,6 +257,19 @@ TEST_CASE("remembered rules: a running game keeps what the Remake always did (#1
     }
 }
 
+TEST_CASE("remembered rules: a running game of the Remake keeps its way with fighters (#1032)", "[sim][rules]") {
+    // The Remake had the fault itself, so a game begun before the switch goes on without it; a new one says that it has
+    // it.
+    constexpr std::string_view kId = "fix.ai.fighter_space";
+    const auto registry = rule_option_registry();
+    const Ids today = preset_options(registry, RuleMode::remake, RulePreset::recommended);
+    REQUIRE(holds(today, kId));
+    const Ids before = without(today, {std::string{kId}});
+    CHECK_FALSE(holds(read_saved_options(registry, before), kId));
+    CHECK_FALSE(holds(read_saved_options(registry, {}), kId));
+    CHECK(read_saved_options(registry, saved_options(registry, today)) == today);
+}
+
 TEST_CASE("remembered rules: a part of a switch that is off now stays only for who ticked it himself (#1062)",
           "[sim][rules]") {
     constexpr std::string_view kPart = "fix.colony.foreign_outpost_safe";
