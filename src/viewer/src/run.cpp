@@ -426,7 +426,7 @@ int viewer_main(std::span<const std::string_view> args) {
         code = o.compose.empty() ? run_window(o) : run_compose(o);
     } catch (const std::exception& e) {
         OPENMOO2_LOG_FATAL("viewer", "unhandled error: {}", e.what());
-        std::cerr << "openmoo2-viewer: " << e.what() << '\n';
+        std::cerr << "openmoo2-viewer: " << log::printable(e.what()) << '\n';
         code = 1;
     }
     log::shutdown();
