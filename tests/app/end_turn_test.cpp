@@ -236,6 +236,41 @@ TEST_CASE("app: a game-ending turn leaves the outcome and the score numbers for 
     CHECK_FALSE(g.session.game_end.has_value());
 }
 
+// The original gives the points to whoever has captured the planet of that star (its mark in the player's record). The
+// option says they do not apply: also in an original game taken over, whose galaxy has the star.
+TEST_CASE("app: without the Orion system the final score has no points for it (#1176)", "[app][turn][endgame]") {
+    constexpr std::size_t kCaptured = 0x1EF;  // player record
+    const auto score = [](save::SidecarMode mode, const std::vector<std::string>& options, bool captured) {
+        Game g;
+        setup(g, "openmoo2-end-turn-orion");
+        g.session.game_mode = mode;
+        REQUIRE(app::open_galaxy_map(g.options, g.session));
+        if (!g.session.sidecar) {
+            g.session.sidecar.emplace();
+        }
+        g.session.sidecar->mode = mode;
+        g.session.sidecar->options = options;
+        auto game = std::make_shared<save::SaveFile>(*g.session.save);
+        for (save::Player& p : game->players) {
+            p.raw[kCaptured] = captured ? 1 : 0;
+        }
+        g.session.save = game;
+        REQUIRE(app::end_turn(g.session).empty());
+        REQUIRE_FALSE(g.session.end_scores.empty());
+        return g.session.end_scores.front().parts;
+    };
+    const std::vector<std::string> without{"opt.galaxy.no_orion"};
+    const int points = score(save::SidecarMode::classic, {}, true).orion;
+    CHECK(points > 0);
+    CHECK(score(save::SidecarMode::modern, {}, true).orion == points);   // a game taken over, without the option
+    CHECK(score(save::SidecarMode::modern, without, true).orion == 0);   // with it
+    CHECK(score(save::SidecarMode::modern, without, false).orion == 0);  // a new game: nobody can have the mark
+    CHECK(score(save::SidecarMode::modern, {}, false).orion == 0);
+    // Nothing else of the score depends on the option.
+    CHECK(score(save::SidecarMode::modern, {}, true).total - score(save::SidecarMode::modern, without, true).total ==
+          points);
+}
+
 TEST_CASE("app: the end screens refuse a game that is not over", "[app][turn][endgame]") {
     app::Session session;
     auto flow = app::open_end_of_game(session, {});
