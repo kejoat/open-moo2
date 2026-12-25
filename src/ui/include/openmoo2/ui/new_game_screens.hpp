@@ -756,6 +756,8 @@ public:
     // `name`: the race's name at the start, unset = that of the race whose picture it has.
     CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept,
                      const std::optional<std::string>& name = std::nullopt);
+    // Classic: what Escape does (nothing when unset): back to the race selection.
+    void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }
     [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
@@ -778,6 +780,7 @@ private:
     void refuse(std::size_t message, const sim::CustomRace& shown);
     std::shared_ptr<const CustomRaceArt> art_;
     Accept accept_;
+    std::function<Transition()> cancel_{};
     CustomRaceState state_{};
     PassClock passes_{PassClock::kHalfTimerPasses};
     sim::CustomRace kept_{};  // the race to return to when the refusal box closes
