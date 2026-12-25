@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/sprite.hpp"
@@ -25,8 +26,11 @@ class Surface;
 inline constexpr std::array<std::int32_t, 4> kExtraSortWidth{62, 70, 80, 62};
 // Their widths where all buttons share one row, on a canvas with room for wide letters: as far apart as the original's.
 inline constexpr std::array<std::int32_t, 4> kRowSortWidth{58, 78, 88, 58};
-// The same on a narrower canvas, with narrower letters.
-inline constexpr std::array<std::int32_t, 4> kNarrowSortWidth{46, 60, 68, 44};
+// The same on a narrower canvas, with narrower letters: shared out by the widths of the words in both languages
+// (#1131).
+inline constexpr std::array<std::int32_t, 4> kNarrowSortWidth{46, 63, 66, 43};
+// Columns a button is at least wider than its word, half of them on each side: neighbouring words never touch.
+inline constexpr std::int32_t kSortWordRoom = 6;
 // Columns beyond 640 from which one row holds the wide ones (canvas 916 and wider).
 inline constexpr std::int32_t kBoldRowNeed = 276;
 // Columns a wide canvas needs to show all eleven buttons in one row.
@@ -47,6 +51,9 @@ inline constexpr render::Rect kListSortPlate{8, 445, 80, 26};
 [[nodiscard]] const std::shared_ptr<const render::Sprite>& sort_picture(const ColoniesListArt& art, std::size_t button,
                                                                         const ColoniesListLayout& layout,
                                                                         bool lit) noexcept;
+
+// The word on one of the four further buttons (0..3).
+[[nodiscard]] std::string_view further_sort_word(std::size_t further, bool german) noexcept;
 
 // Makes the pictures of the four further buttons (normal and selected) from the "name" button's lit picture and our
 // lettering, and those for the one row. Needs the palette, the fonts and the original's buttons; without them nothing
