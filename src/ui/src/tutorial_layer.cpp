@@ -11,10 +11,10 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_layout.hpp"
-#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 #include "openmoo2/ui/wide_colony.hpp"
 #include "openmoo2/ui/wide_landscape.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 #include "openmoo2/ui/wide_races.hpp"
 
@@ -228,34 +228,17 @@ render::Rect tutorial_inside(std::string_view screen, render::Size picture) {
     return {0, 0, picture.w, picture.h};
 }
 
-TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture) {
+TutorialKeep tutorial_keep_free(std::string_view screen, render::Size picture) {
     const std::int32_t width = picture.w;
     TutorialKeep keep;
     keep.inside = tutorial_inside(screen, picture);
-    const auto rows = static_cast<std::int32_t>(live.rows);
-    if (screen == "main-menu") {
-        const MainMenuRow& last = kMainMenuRows.back();
-        keep.box.push_back({kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMainMenuRows.front().y - 3,
-                            170, last.y + last.height + 1 - kMainMenuRows.front().y});
-    } else if (screen == "galaxy-map" || screen == "fleet-panel") {
+    if (screen == "galaxy-map" || screen == "fleet-panel") {
         const MapLayout map = MapLayout::for_canvas(picture);
         const std::int32_t bar = map.place(kColoniesButton).y - 4;
         keep.box.push_back(map.place(kGameButton));
         keep.box.push_back({0, bar, width, map.height - bar});
         const std::int32_t column = map.place(kValueBoxes.front()).x - 2;  // the values at the right are buttons too
         keep.buttons.push_back({column, 0, width - column, bar});
-        if (live.fleet_box) {
-            keep.box.push_back(*live.fleet_box);
-        }
-    } else if (screen == "colonies-list") {
-        // The heads of the columns, the rows with a colony, the sort bar and RETURN.
-        const std::int32_t shown = std::min(rows, static_cast<std::int32_t>(live.list.rows()));
-        const std::int32_t top = live.list_at.y;
-        keep.box.push_back({0, top, width, kListRowTop - 3 + shown * kListRowPitch});
-        keep.box.push_back({0, top + 441 + live.list.down(), width, kScreenSize.h - 441});
-        if (shown > 4) {  // too little of the table is left: down to the sort bar
-            keep.inside.h = top + 441 + live.list.down() - keep.inside.y;
-        }
     } else if (screen == "colony") {
         const ColonyFrame colony = colony_frame(picture);
         const render::Point at = colony.corner;
@@ -265,9 +248,6 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
                             55});  // LEADERS and RETURN
     } else if (screen == "races") {
         const RacesPlaces places = RacesPlaces::for_canvas(picture);
-        for (std::size_t panel = 0; panel < std::min(live.rows, sim::kRacePanels); ++panel) {
-            keep.box.push_back(races_field_rect(panel, places));
-        }
         // The plates of the two columns, without the pipe between them.
         constexpr std::int32_t kSide = 14, kColumn = 298;  // not an empire: pixels
         const std::int32_t column = kColumn + places.half();
@@ -279,75 +259,14 @@ TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& liv
     return keep;
 }
 
-// The buttons of a step, and of the offer to start the tutorial.
-std::vector<std::string> tutorial_button_labels(bool german, bool last) {
-    if (last) {
-        return {german ? "Schließen" : "Close"};
-    }
+// The buttons of a step, and of the question of the first start.
+std::vector<std::string> tutorial_button_labels(bool german) {
     return german ? std::vector<std::string>{"Auslassen", "Beenden"}
                   : std::vector<std::string>{"Skip step", "End guide"};
 }
 
 std::vector<std::string> tutorial_offer_labels(bool german) {
     return german ? std::vector<std::string>{"Ja", "Nein"} : std::vector<std::string>{"Yes", "No"};
-}
-
-TutorialMarkKind tutorial_mark_kind(TutorialPlace place) noexcept {
-    switch (place) {
-        case TutorialPlace::home_star:
-            return TutorialMarkKind::star;
-        case TutorialPlace::own_fleet:
-        case TutorialPlace::colony_fleet:
-            return TutorialMarkKind::fleet;
-        case TutorialPlace::research:
-            return TutorialMarkKind::figure;
-        case TutorialPlace::colony_names:
-            return TutorialMarkKind::line;
-        case TutorialPlace::colonists:
-            return TutorialMarkKind::colonists;
-        case TutorialPlace::none:
-        case TutorialPlace::new_game:
-        case TutorialPlace::colonies_entry:
-        case TutorialPlace::colony_item:
-        case TutorialPlace::turn_button:
-        case TutorialPlace::races_entry:
-            break;
-    }
-    return TutorialMarkKind::button;
-}
-
-// The screen place a step points at.
-std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas) {
-    const std::int32_t width = canvas.w;
-    const MapLayout map = MapLayout::for_canvas(canvas);
-    const auto [colony, corner] = colony_frame(canvas);
-    switch (place) {
-        case TutorialPlace::new_game:
-            return render::Rect{kMenuButtonX - 4 + MainMenuPlaces::for_width(width).menu_x(), kMenuButtonY[2] - 3, 170,
-                                23};
-        case TutorialPlace::research:
-            return map.place(kResearchReadout);
-        case TutorialPlace::colonies_entry:
-            return map.place(kColoniesButton);
-        case TutorialPlace::turn_button:
-            return map.place(kTurnButton);
-        case TutorialPlace::races_entry:
-            return map.place(kRacesButton);
-        case TutorialPlace::colony_names:
-            return kListNameField;  // the first line
-        case TutorialPlace::colony_item:
-            // CHANGE below the item in production
-            return render::Rect{corner.x + kChangeButtonAt.x + colony.right_x(), corner.y + kChangeButtonAt.y, 63, 22};
-        case TutorialPlace::colonists:
-            return render::Rect{corner.x + kPopRowX + colony.colonists_x(), corner.y + 62,
-                                kPopFieldWidth + colony.colonists, 90};
-        case TutorialPlace::none:
-        case TutorialPlace::home_star:
-        case TutorialPlace::own_fleet:
-        case TutorialPlace::colony_fleet:
-            break;
-    }
-    return std::nullopt;
 }
 
 // Shows a step's box; a new step forgets a held button.

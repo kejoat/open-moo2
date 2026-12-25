@@ -329,19 +329,15 @@ TEST_CASE("settings cancel: what the program itself wrote meanwhile stays, in th
     page->handle(key(ui::Key::down));
     page->handle(key(ui::Key::right));
     run.stored.game.last_slot = 4;  // a save before an import of another copy
-    run.stored.tutorial_step = 3;
     run.stored.tutorial_offered = true;
     run.stored.last_rules_classic = std::vector<std::string>{"fix.a.b"};
     run.stored.save_dir = "elsewhere";
-    run.comfort.tutorial_step = 3;
     CHECK(app::save_settings(run.file, run.stored).empty());
     CHECK(bytes(run.file).find("music_volume = 50\r\n") != std::string::npos);
     page->handle(key(ui::Key::escape));
     CHECK(bytes(run.file).find("music_volume = 45\r\n") != std::string::npos);
     CHECK(bytes(run.file).find("game_last_slot = 4") != std::string::npos);
     CHECK(run.stored.game.last_slot == 4);
-    CHECK(run.stored.tutorial_step == 3);
-    CHECK(run.comfort.tutorial_step == 3);
     CHECK(run.stored.tutorial_offered);
     CHECK(run.stored.last_rules_classic == std::vector<std::string>{"fix.a.b"});
     CHECK(run.stored.save_dir == "elsewhere");

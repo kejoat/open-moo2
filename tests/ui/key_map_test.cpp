@@ -18,7 +18,6 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/key_texts.hpp"
-#include "openmoo2/core/tutorial.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/key_page_screen.hpp"
@@ -152,13 +151,6 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
             // Every name in braces is an action, else the player would read the braces.
             CHECK(with_keys(text, KeyBindings{}, Language::english).find('{') == std::string::npos);
         }
-    }
-    for (const TutorialEntry& step : tutorial_steps()) {
-        INFO(step.english);
-        CHECK(fixed_keys(step.english).empty());
-        CHECK(fixed_keys(step.german).empty());
-        CHECK(with_keys(step.english, KeyBindings{}, Language::english).find('{') == std::string::npos);
-        CHECK(with_keys(step.german, KeyBindings{}, Language::german).find('{') == std::string::npos);
     }
     // Every other text in the source of the screens and the program: words in quotation marks with a blank in them.
     // Left out: the list of keys itself, which bound_help_keys() translates, what stands in the settings file or on

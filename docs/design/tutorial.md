@@ -2,7 +2,7 @@
 
 Status 2026-12-24: the tutorial as a small campaign is complete. The list of its 32 steps is accepted by the owner (S110), the texts are final in English
 and German, and the map shows where the home star is (#1010). Its look is not accepted yet, and nobody has played it by hand: independent players come next.
-Remake only. The program still has the first tour, too (last section).
+Remake only.
 
 ## What it is (decided by the owner, 2026-12-24)
 
@@ -184,15 +184,16 @@ While a box stands over the main menu, the credits rest; afterwards they begin a
 The box is the metal dialog of the game menu ([`native-look.md`](native-look.md)), cut from the same picture; a guide's box is only as high as its text and gets low and
 wide where a window of the game leaves no room else (between the edge of the picture and the box that asks whom to attack, at 640 columns).
 
-## The first tour (built 2026-12-22, goes when the tutorial above is accepted)
+## The question of the first start (#306, #1068)
 
-A guide of ten steps beside any game (`core/tutorial.*`, `app/tutorial_guide.*`): it only reads, its switch `tutorial` is among the comforts (off by default, forced off in
-Classic), and it is offered once over the main menu at the first interactive start (`--tutorial-offer` shows the offer in a headless run). Progress:
-`tutorial_step`, `tutorial_offered` in the settings file. What stays free beside its box: `ui::tutorial_keep_free`. The offer will lead to the new tutorial.
+At the first start by a person a box over the main menu asks once whether he wants the tutorial (`app/tutorial_offer.*`, Remake only). YES opens it as CAMPAIGN would, NO closes the
+box; the answer is `tutorial_offered` in the settings file. The box names CAMPAIGN, where the tutorial stays. No question where the folder of the tutorial is missing, and none in runs by
+a machine; `--tutorial-offer` shows it in a headless run. The first tour of ten steps beside any game (2026-12-22) is gone, with its switch `tutorial` and its place `tutorial_step`: a
+file that has these lines is read without a warning, and they do nothing.
 
 ## Tests
 
 `tests/campaign/reader_test.cpp` (the guide in the format, the tutorial's files without a warning), `tests/app/campaign_guide_data_test.cpp` (with the player's data: played by its
-guide to both endings, twice the same, no file written; what reacts), `tests/save/campaign_ships_test.cpp` (`remove_ships`). The first tour: `tests/core/tutorial_test.cpp`,
-`tests/ui/tutorial_layer_test.cpp`, `tests/ui/tutorial_marks_test.cpp`, `tests/app/tutorial_guide_test.cpp`. To look at it: a headless run with
+guide to both endings, twice the same, no file written; what reacts), `tests/save/campaign_ships_test.cpp` (`remove_ships`), `tests/ui/tutorial_layer_test.cpp` and
+`tests/ui/tutorial_marks_test.cpp` (the box and the marks), `tests/app/tutorial_offer_test.cpp` (the question). To look at it: a headless run with
 `--campaign data/campaigns/tutorial --guide-play 150` (`--guide-choice 1` = bombard) tells in its log at which tick every box stands.

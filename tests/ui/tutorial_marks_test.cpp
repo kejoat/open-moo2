@@ -180,16 +180,7 @@ TEST_CASE("tutorial marks: calm or with signs every place has brackets, so its s
     }
 }
 
-TEST_CASE("tutorial marks: every place of the steps has a kind; outside the picture nothing is drawn",
-          "[ui][tutorial]") {
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::new_game) == Kind::button);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::turn_button) == Kind::button);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::home_star) == Kind::star);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::own_fleet) == Kind::fleet);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::colony_fleet) == Kind::fleet);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::research) == Kind::figure);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::colony_names) == Kind::line);
-    CHECK(ui::tutorial_mark_kind(TutorialPlace::colonists) == Kind::colonists);
+TEST_CASE("tutorial marks: outside the picture nothing is drawn", "[ui][tutorial]") {
     const ui::TutorialMarkArt art = brackets();
     CHECK(changed(drawn({.kind = Kind::star, .place = {700, 500, 35, 35}}, 0, &art)) == 0);
 }

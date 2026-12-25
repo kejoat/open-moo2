@@ -93,7 +93,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "A run of turns stops at", "stop_events"},
     {"gameplay", "A run of turns stops at", "stop_summary"},
 
-    {"gameplay", "Helpers", "tutorial"},
+    {"gameplay", "Helpers", "tutorial", "the first tour of older versions, only read"},
     {"gameplay", "Helpers", "build_lists"},
     {"gameplay", "Helpers", "build_list", "the player's lists, changed in their own window"},
     {"gameplay", "Helpers", "scouts"},
@@ -208,7 +208,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"remembered", "", "new_game_invaders"},
     {"remembered", "", "moved_settings"},
     {"remembered", "", "tutorial_offered"},
-    {"remembered", "", "tutorial_step"},
+    {"remembered", "", "tutorial_step", "the first tour of older versions, only read"},
 });
 
 inline constexpr std::size_t kNoSettingPlace = static_cast<std::size_t>(-1);

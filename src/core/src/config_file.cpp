@@ -18,7 +18,6 @@
 #include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
-#include "openmoo2/core/tutorial.hpp"
 #include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2 {
@@ -837,10 +836,24 @@ void add_other_keys(std::vector<Key>& t) {
                            "last_rules_remake speaks for; the others are offered once with the rules of a new game.",
                            0, kMovedSettings, kMovedSettings,
                            [](auto& c) -> auto& { return c.comfort.moved_settings; }));
-    t.push_back(flag_key("tutorial_offered", "Whether the tutorial was offered at the first start.",
+    t.push_back(flag_key("tutorial_offered", "Whether the question about the tutorial at the first start was answered.",
                          [](auto& c) -> auto& { return c.comfort.tutorial_offered; }));
-    t.push_back(number_key("tutorial_step", "The step the tutorial stands at.", 0, static_cast<int>(kTutorialSteps) - 1,
-                           2, [](auto& c) -> auto& { return c.comfort.tutorial_step; }));
+    // The first tour of older versions (#1068): any value says nothing now, and a file nobody touched loses the lines.
+    struct Gone {
+        std::string_view name, standard;
+    };
+    for (const Gone gone : {Gone{"tutorial", "false"}, Gone{"tutorial_step", "0"}}) {
+        t.push_back({.name = std::string{gone.name},
+                     .meaning =
+                         "Of an older version; the tutorial stands under CAMPAIGN in the main menu now. You can delete "
+                         "this line.",
+                     .values = "anything",
+                     .example = std::string{gone.standard},
+                     .read = [](PlayerConfig&, std::string_view) { return true; },
+                     .write = [standard = std::string{gone.standard}](const PlayerConfig&) { return Lines{standard}; },
+                     .old = true,
+                     .replaced = true});
+    }
 }
 
 // Whether a comfort setting does nothing in Classic: another value of it is lost there.

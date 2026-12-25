@@ -80,7 +80,7 @@ openmoo2_add_module(app
         src/race_picks_window.cpp
         src/monster_demand_window.cpp
         src/turn_windows.cpp
-        src/tutorial_guide.cpp
+        src/tutorial_offer.cpp
         src/undo.cpp
         src/wide_stage.cpp
     DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::save openmoo2::campaign openmoo2::render
