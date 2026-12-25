@@ -19,7 +19,7 @@ std::string_view book_area_word(BookArea area, Language language) noexcept {
                                                             {"Ship parts", "Schiffsteile"},
                                                             {"Planets", "Planeten"},
                                                             {"Races", "Völker"},
-                                                            {"Abilities", "Eigenschaften"},
+                                                            {"Race traits", "Volkseigenschaften"},
                                                             {"How to", "Anleitungen"},
                                                             {"Rules", "Regeln"}}};
     return kWords[static_cast<std::size_t>(area)].in(language);

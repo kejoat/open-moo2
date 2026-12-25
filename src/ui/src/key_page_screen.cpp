@@ -117,8 +117,8 @@ std::string KeyPageScreen::note() const {
             return out;
         }
     }
-    return de ? "Taste anklicken, dann die neue drücken. Rechtsklick: zurück zur eigenen Taste des Programms."
-              : "Click a key, then press the new one. Right click: back to the program's own key.";
+    return de ? "Taste anklicken, dann die neue drücken. Rechtsklick: wieder die Standardtaste."
+              : "Click a key, then press the new one. Right click: back to the default key.";
 }
 
 // Tells the handler the new bindings.
