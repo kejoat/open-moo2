@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 129> kRegistry{{
+constexpr std::array<RuleOptionDef, 130> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -316,6 +316,13 @@ constexpr std::array<RuleOptionDef, 129> kRegistry{{
      "1.31: Nach einem frühen Start kannst du eine Zeit lang Kriegsschiffe bauen, aber keines umrüsten, weil dafür ein "
      "zweites Forschungsgebiet nötig ist, das nichts damit zu tun hat. Fix: Wer das kleinste Kriegsschiff bauen kann, "
      "kann auch umrüsten."},
+    {"fix.design.refit_value", F, false, true, "Value of a finished refit", "Wert eines fertigen Umbaus",
+     "1.31: when a refit is finished the cost of the ship is worked out with the technologies of the person at the "
+     "computer, also for a ship of somebody else. Only with several people at one computer. Fix: with those of its "
+     "owner. The cost decides what scrapping brings and what the next refit costs.",
+     "1.31: Ist ein Umbau fertig, werden die Kosten des Schiffs mit den Technologien dessen berechnet, der am Computer "
+     "sitzt, auch wenn das Schiff jemand anderem gehört. Nur bei mehreren Spielern an einem Computer. Fix: mit denen "
+     "des Besitzers. Von den Kosten hängt ab, was das Verschrotten bringt und was der nächste Umbau kostet."},
     {"fix.design.tech_of_player_zero", F, false, true, "AI ship design uses the right technologies",
      "KI-Schiffsentwurf mit den richtigen Technologien",
      "1.31: some steps of the AI's ship design always look at the first player's technologies. Fix: at the AI's "
