@@ -101,8 +101,9 @@ public:
     // `engine` must live as long as the host. In Classic nothing is looked at, the engine is never called. Refused
     // while notify() runs: a campaign that changes the map because of a command starts the next script after notify().
     [[nodiscard]] std::string start(GameMode mode, std::string text, ScriptEngine& engine, const Limits& limits = {});
-    // Goes on from a save; call it after start(). A stopped script stays stopped. Values that a game cannot have
-    // written are brought into their limits. Does nothing while notify() runs, as start().
+    // Goes on from a save, or from an earlier moment of the same game when a turn is taken back; call it after
+    // start(). A script that is stopped in `state` stays stopped, any other one listens to its events again. Values
+    // that a game cannot have written are brought into their limits. Does nothing while notify() runs, as start().
     void restore(ScriptState state);
 
     [[nodiscard]] bool wants(Event event) const noexcept {
@@ -124,7 +125,8 @@ private:
     void dispatch(const EventInfo& event, CampaignAccess& campaign);
     void stop(Fault fault, const EventInfo& event, std::string_view message, std::string_view traceback);
 
-    std::uint32_t events_ = 0;  // one bit per event the script listens to; 0 = no script, or stopped
+    std::uint32_t events_ = 0;      // one bit per event the script listens to; 0 = no script, or stopped
+    std::uint32_t own_events_ = 0;  // the same, also while the script is stopped
     bool running_ = false;
     ScriptEngine* engine_ = nullptr;
     std::string text_;
