@@ -192,7 +192,10 @@ struct Session {
     // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
     // end, on top of the cadence above. Empty = off.
     std::filesystem::path turn_save_dir{};
-    bool turn_save_told = false;  // the player knows that it does not work; false again after the next that does
+    // When the player was told last that the save of every turn, or that of slot 10, does not work (stardate x 10), 0 =
+    // it works. The Remake says it again every ten turns and tries slot 10 at every turn while it does not work.
+    std::int32_t turn_save_told = 0;
+    std::int32_t auto_save_told = 0;
     // Comfort settings "overlays" (#170): information layers on the map and the colonies list; the screens read it at
     // every drawing. Never changes the game; all off in Classic (effective_comfort_settings).
     OverlaySettings overlays{};

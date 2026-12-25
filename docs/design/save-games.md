@@ -30,7 +30,8 @@ the data was imported from.
 | `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in Classic also at once when a new game is made, without a name, as the original does (#990) |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
-| `CLOSED` | closing the window, only when `SAVE10` cannot be written ("Closing the window" below) |
+| `KEPT1`, `KEPT2` .. | the program itself, before it writes over another game or a further state of the running one ([`kept-games.md`](kept-games.md)) |
+| `CLOSED` | closing the window, and in the Remake every automatic save for slot 10, only when `SAVE10` cannot be written ("Closing the window" below) |
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
 empires ([`more-empires.md`](more-empires.md)): Classic refuses it and says so. A file of a later program is named as such, not as damaged. Every file is written completely under
@@ -38,32 +39,20 @@ a temporary name and then replaces the old one, so a full disk or a crash never 
 two files together or not at all ([`save-sidecar.md`](save-sidecar.md) "Writing"). `--auto-save-dir` moves slot 10, the quick
 save and the turn's auto-saves elsewhere (for scripted runs).
 
-### The backup of another game's save (#556)
+### What stands in the way (#556, #1122)
 
-Before the program writes over a file of the table above that belongs to **another game** than the running one, it keeps the old file beside it, with
-`.backup` behind its whole name: `SAVE10.omsave.backup`; in Classic `SAVE10.GAM.backup` and its sidecar `SAVE10.GAM.openmoo2.backup`. There is one
-backup per file; the next save of another game replaces it, saves of the running game leave it alone. No list of the game shows it. Classic and
-Remake do the same.
+Before the program writes over a file of the table above that holds **another game** than the running one, in the Remake also a **further state of the same
+game**, it keeps that file as `KEPT1`, `KEPT2` and so on: of each game the furthest and the latest state, for up to ten games. The whole rule, what happens when it is not
+possible, where the player finds the files and what becomes of the `.backup` files of older versions: [`kept-games.md`](kept-games.md).
 
 In Classic slot 10 is written as soon as a new game is made, as in the original (#990). Such a first save (no name, first date) has not been played, so it
-never replaces a backup: after several new games in a row the backup is still the game that was played. A save without a name at the first date that
-somebody copies into slot 10 counts as such a first save, too.
+is not kept itself. A save without a name at the first date that somebody copies into slot 10 counts as such a first save, too.
 
-**To get it back:** close the game, open the folder of the saves, move the present `SAVE10...` files elsewhere if you want to keep them, and remove
-`.backup` from the end of the names.
-
-Which game a save belongs to is told by what stays the same from the first turn to the last: the places of the stars, and the rulers' and races'
-names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails
-(no room, the old backup held by another program), nothing is written over the game (#1113), and the player reads that the place holds another game that
-could not be kept, and that he should save to another place. Closing the window takes the second place `CLOSED`.
-
-**In Classic** the original would simply write over the file. Ours does not, because the file is the player's and there would be no way back; no rule of the
-game depends on it. It shows no box of its own: the boxes that tell of a failed save anyway say it, that is the one of the save list, of F10, of the report
-after a turn whose automatic save failed, and the question when leaving. The way out for the player is another slot, or to close the program that holds
-the backup. The log names the file and the reason.
+Classic keeps another game, too, although the original would simply write over the file: it is the player's, there would be no way back, and no rule of the game
+depends on it. It shows no box of its own.
 
 A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
-the whole check. A file replaced in the few milliseconds between that look and the write is written over without a backup.
+the whole check. A file replaced in the few milliseconds between that look and the write is written over without a copy.
 
 ### Damaged files (#574)
 
@@ -106,12 +95,12 @@ with such a file was not tried.
 
 ### Closing the window (#603)
 
-The X of the window saves the game to slot 10, as leaving through the menu does. When that fails (write-protected file, a folder of that name, a save of the
-original in the place):
+The X of the window saves the game to slot 10, as leaving through the menu does. When that fails (write-protected or held file, a folder of that name, a save
+of the original in the place, a game there that cannot be kept):
 
 1. The game goes to the file `CLOSED` in the same folder. The load lists show it among the other files. *Continue* of the Remake takes it while it is newer
    than slot 10, and never opens an older game without a word ([`held-files.md`](held-files.md) "Continue", #1114); Classic continues with slot 10
-   alone, as the original.
+   alone, as the original. In the Remake the automatic save of a turn and leaving through the menu go there, too; the message list has a line about it.
 2. When that fails too (full disk, folder gone), the window stays open and the game asks whether to leave anyway, with the reason, like the menu.
 
 **Nobody is asked** when the system ends the program: when Windows signs out or shuts down (`platform/session_end.hpp`), and after a signal on Linux.
@@ -146,8 +135,9 @@ compare "load A, play, load B" with loading B directly, and playing on after sav
 | `list_saves`, `read_save_slot` | the lists with name, star date, time, format and state (empty, ready, damaged, network) |
 | `save_to_slot`, `write_auto_save`, `write_quick_save`, `write_turn_save` | writing; they return the error text, empty = written |
 | `write_closing_save`, `continue_slot` | slot 10 or the second place when the window is closed; what *Continue* loads (#603) |
-| `keep_other_game` | the backup before writing over another game; the writing functions call it |
-| `keep_unknown_file` | the same for a file that is no save, called by `write_game_save` itself, so also for `--save-to` |
+| `Keeping` (`app/kept_games.hpp`) | keeps what stands in the way before a save is written; the writing functions ask it |
+| `keep_unknown_file` (there, too) | the same for a file that is no save, called by `write_game_save` itself, so also for `--save-to` |
+| `further_state` (there, too), `further_state_question` | the state of the same game that *Continue* offers |
 | `script_close_problem` | why the script command `close` is refused (#576) |
 | `load_into_session`, `load_game` | loading; `load_game` adds the rule question of an imported save and closes every screen |
 

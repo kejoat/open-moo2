@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace openmoo2 {
@@ -71,6 +72,7 @@ struct GameOptions {
     int last_slot = 0;                // the save slot used last (1 .. 10), 0 = none
     BattleSwitches battle{};          // not on the settings page: switched in the battle itself
     LastNewGame new_game{};           // nor these: the page before a new game writes them
+    std::string declined_states{};    // nor this: the further states "Continue" is not to offer again (#1122)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

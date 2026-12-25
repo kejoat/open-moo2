@@ -55,6 +55,7 @@
 #include "openmoo2/app/hall_store.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/reimport.hpp"
@@ -826,7 +827,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
 static std::string written(const Session& session, const save::SaveFile& save, const std::filesystem::path& path,
                            save::SaveContent content, std::string error) {
     if (error.empty()) {
-        remember_own_file(session, path, std::move(content), game_identity(save));
+        remember_own_file(session, path, std::move(content), game_of(session, save), running_progress(session, save));
     }
     return error;
 }
@@ -870,7 +871,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             }
             if (!begin.empty() && !save::is_remake_save(begin)) {
                 OPENMOO2_LOG_INFO("app", "{} holds no save: it is written over", log::path_str(path));
-                if (!keep_unknown_file(session, path)) {
+                if (!keep_unknown_file(path)) {
                     return std::format("{} cannot be kept and is not written over", content::to_utf8(path));
                 }
             }
@@ -955,6 +956,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             "Die Regeln, die du für dieses Spiel gewählt hattest, fehlen: Ihre Datei neben dem Spielstand ist "
             "beschädigt, oder ein anderes Programm hat das Spiel seitdem gespeichert. Bitte wähle sie noch einmal."};
     }
+    // Of the file, before any fix-up and before the session takes the campaign over.
+    const save::Sidecar* const read_sidecar = save_read->sidecar ? &*save_read->sidecar : nullptr;
+    GameIdentity loaded_game = game_identity(save_read->save, read_sidecar);
+    const GameProgress loaded_progress = game_progress(save_read->save, read_sidecar);
     // A game of a campaign: Classic knows none, and damaged parts are told before the running game is given up (#620).
     std::shared_ptr<const CampaignGame> campaign;
     if (save_read->sidecar) {
@@ -978,7 +983,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     for (const std::string& warning : save_read->warnings) {
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
-    GameIdentity loaded_game = game_identity(save_read->save);  // of the file, before any fix-up
     if (!save_read->remake) {
         // Fix-ups the original applies when it loads one of its saves.
         save::apply_load_fixups(save_read->save);
@@ -1059,7 +1063,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.rules_notice = std::move(rules_notice);
     }
     if (loaded_content) {
-        remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game));
+        remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game), loaded_progress);
+    }
+    std::error_code time_ec;
+    if (const auto written = std::filesystem::last_write_time(load_path, time_ec); !time_ec) {
+        session.own_files->loaded_at = written;  // another way of this game may stand in the slots (kept-games.md)
     }
     session.campaign = std::move(campaign);
     session.rules_choice_pending = offer_rules;
@@ -1542,6 +1550,17 @@ static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules&
     r->endgame = g.endgame;
     sim::apply_rule_fixes(*r, options);  // the chosen fixes (#194); none = the original 1.31 rules
     return r;
+}
+
+// Whether the player is told now that a save does not work: at first and then every ten turns. `told`: when he was told
+// last, 0 = never; another game may have begun since.
+static bool tell_again(std::int32_t& told, std::int64_t stardate_x10) {
+    constexpr std::int64_t kTurns = 10;
+    if (told != 0 && stardate_x10 >= told && stardate_x10 - told < kTurns) {
+        return false;
+    }
+    told = static_cast<std::int32_t>(stardate_x10);
+    return true;
 }
 
 // The original's auto-save routine: the game before the turn goes to slot 10. Without a folder only the cadence is
@@ -3019,8 +3038,19 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                        stardate_before % 10, session.viewer, state->game_mode);
     std::string auto_save_error;
     const bool no_saves = campaign_forbids_saving(session);
-    if (!again && !no_saves && state->game_mode <= 1 && stardate_before % 4 == 0) {
+    const bool classic_game = session.game_mode == save::SidecarMode::classic;
+    if (!again && !no_saves && state->game_mode <= 1 &&
+        (stardate_before % 4 == 0 || (session.auto_save_told != 0 && !classic_game))) {
+        const bool known = session.own_files->second_place;
         auto_save_error = auto_save(session, stardate_before);
+        if (session.own_files->second_place && !known) {
+            tell_second_place(session);
+        }
+        if (auto_save_error.empty()) {
+            session.auto_save_told = 0;
+        } else if (!classic_game && !tell_again(session.auto_save_told, stardate_before)) {
+            auto_save_error.clear();  // the log has it, and the player knows
+        }
     }
     // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
     bool tell_turn_save = false;
@@ -3031,10 +3061,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                 write_turn_save(session, session.turn_save_dir, session.comforts.autosave_slots, copy);
             !err.empty()) {
             OPENMOO2_LOG_WARN("app", "auto-save of every turn: {}", err);
-            tell_turn_save = !std::exchange(session.turn_save_told, true);
+            tell_turn_save = tell_again(session.turn_save_told, stardate_before);
         } else {
             OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(session.turn_save_dir));
-            session.turn_save_told = false;
+            session.turn_save_told = 0;
         }
     }
     // The tactical battles of step 25 (#187): the rule options. The
@@ -3138,6 +3168,13 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     session.invader_prices = state->invaders.prices;
     ++session.revision;
+    if (OwnFiles& own = *session.own_files; !own.declined.empty()) {  // he plays on with the earlier state (#1122)
+        session.options.declined_states =
+            with_declined(session.options.declined_states, std::exchange(own.declined, {}));
+        if (session.remember_options) {
+            session.remember_options(session.options);
+        }
+    }
     recorded.over = end.over;
     if (decided) {
         recorded.kind = ReplayEntry::Kind::taken;

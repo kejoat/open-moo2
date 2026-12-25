@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/links.hpp"
@@ -22,6 +23,7 @@
 namespace openmoo2::app {
 
 inline constexpr int kSaveSlots = 10;
+inline constexpr std::size_t kNameLength = 36;  // the description field of a save without its NUL
 inline constexpr int kAutoSaveSlot = 10;
 
 // What a slot holds.
@@ -55,6 +57,7 @@ struct SaveSlot {
     SlotState state = SlotState::empty;
     std::filesystem::path file{};  // empty for an empty slot
     std::string name{};            // the name the player gave it, in the codes of the game's fonts
+    std::string owner{};           // ruler and race of the player, in the same codes
     std::uint16_t stardate_x10 = 0;
     std::optional<SaveTime> time{};
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
@@ -65,6 +68,7 @@ struct SaveSlot {
     // Not loadable here either (`damaged`, with its name and date): it needs a mod or rule set this program does not
     // have (#936). The sentence for the player, by Language; empty = it needs none.
     std::array<std::string, 2> needs{};
+    bool kept = false;  // on the page "kept" (kept_games.hpp)
 };
 
 // The sentence for a file of a newer OpenMOO2, in the player's language (UTF-8).
@@ -92,6 +96,7 @@ enum class SaveListKind : std::uint8_t {
     own,         // the ten slots of the save folder: the only list the program writes to
     own_second,  // a slot that holds a save of both formats: the older one
     others,      // quick saves, auto-saves of every turn and further files, newest first, ten to a list
+    kept,        // the games that stood in the way of a save (kept_games.hpp), Remake only
     original,    // the saves of the original game: loading only
 };
 
@@ -132,14 +137,19 @@ struct SaveList {
 [[nodiscard]] std::string default_save_name(Session& session);
 // Writes the running game to slot 1 .. 10 of the save folder under `name` (empty = default_save_name) in the format of
 // its mode; creates the folder. The file is replaced only after the new one is complete. Returns the error text.
-[[nodiscard]] std::string save_to_slot(Session& session, int number, std::string_view name);
+// `confirmed`: the player has said yes to kept_question.
+[[nodiscard]] std::string save_to_slot(Session& session, int number, std::string_view name, bool confirmed = false);
+// After save_to_slot did not work: the question whether to write all the same, UTF-8, when another game stands there
+// that would be lost (kept-games.md "When it cannot be kept"). Empty = nothing to ask; so always in Classic.
+[[nodiscard]] std::string kept_question(const Session& session, int number);
 
 // The auto-save of the original (slot 10, before a turn end and when the player leaves): the folder it goes to, empty
 // = none. Writing is save_to_slot's.
 [[nodiscard]] std::filesystem::path auto_save_folder(const Session& session);
+// In the Remake it goes to a second place when slot 10 cannot be written over (kClosedSaveName).
 [[nodiscard]] std::string write_auto_save(const Session& session);
 // The first one, as soon as a new game is made (#990, Classic): without a name and with the generator as the set-up
-// left it (`setup_end`), before it goes back to the galaxy seed. The slot's game of before is kept as its backup.
+// left it (`setup_end`), before it goes back to the galaxy seed. The slot's game of before is kept.
 [[nodiscard]] std::string write_new_game_save(const Session& session, std::uint32_t setup_end);
 
 // What the player reads when one of these two did not work, one or two whole sentences in his language (UTF-8); the
@@ -150,7 +160,7 @@ struct SaveList {
 [[nodiscard]] std::string file_not_saved_text(const Session& session, const std::filesystem::path& file);
 // Why the Remake does not write over a save of the original at `name`; as above.
 [[nodiscard]] std::string original_save_text(const Session& session, const std::string& name);
-// The same for the save of every turn, which is told once until it works again (#1110).
+// The same for the save of every turn (#1110).
 [[nodiscard]] std::string turn_not_saved_text(const Session& session);
 
 // The window is closed (#603): the game goes to slot 10, and when that cannot be written to a second place beside it,
@@ -167,25 +177,14 @@ struct ContinueGame {
 [[nodiscard]] ContinueGame continue_slot(const Session& session, SaveSlot slot);
 // That question, UTF-8.
 [[nodiscard]] std::string older_game_question(const Session& session, const ContinueGame& found);
+// The question whether to go on with a further state of the game in `slot` (kept_games.hpp), UTF-8.
+[[nodiscard]] std::string further_state_question(const Session& session, const SaveSlot& slot,
+                                                 const FurtherState& further);
 
-// The end of the name of a kept file, behind the whole name: SAVE10.omsave.backup, SAVE10.GAM.openmoo2.backup. No list
-// shows it.
-inline constexpr std::string_view kBackupSuffix = ".backup";
-// What tells `save`'s game from another one.
-[[nodiscard]] GameIdentity game_identity(const save::SaveFile& save);
-// The session knows that `file` holds `content`, a save of `game` (#580): keep_other_game does not take it apart while
-// file and sidecar hold exactly that.
+// The session knows that `file` holds `content`, a save of `game` (#580): a Keeping does not take it apart while file
+// and sidecar hold exactly that.
 void remember_own_file(const Session& session, const std::filesystem::path& file, save::SaveContent content,
-                       GameIdentity game);
-
-// Before `file` is written over (#556): when it holds another game than the running one, or nothing readable, it is
-// copied with its sidecar to its backup, one per file. A file of the running game leaves the backup alone. A copy that
-// fails is logged and the result is false: then nobody writes over the file (#1113). A file whose
-// content is the one remembered (remember_own_file) is not taken apart (#580). A first save of a new game (#990) never
-// replaces a backup: nobody has played it.
-[[nodiscard]] bool keep_other_game(const Session& session, const std::filesystem::path& file);
-// The same for a file that is no save at all (#574), whoever writes over it: does nothing when it was kept just before.
-[[nodiscard]] bool keep_unknown_file(const Session& session, const std::filesystem::path& file);
+                       GameIdentity game, GameProgress progress);
 
 // The save of every turn (settings `auto_save_every_turn` and `autosave_slots`): `game` goes to AUTOSAVE of `dir`, up
 // to `slots` older ones are kept. It is written to AUTOSAVE0 first, then the older ones make room, then it takes its
@@ -194,8 +193,8 @@ void remember_own_file(const Session& session, const std::filesystem::path& file
 [[nodiscard]] std::string write_turn_save(const Session& session, const std::filesystem::path& dir, int slots,
                                           const save::SaveFile& game);
 // Its middle step: AUTOSAVE becomes AUTOSAVE2, AUTOSAVE2 becomes AUTOSAVE3 and so on, up to the first place without a
-// file; when all are taken the last one is replaced (keep_other_game first). Sidecars move along. False when a file had
-// to stay: nothing after it has moved.
+// file; when all are taken the last one is replaced (after a Keeping). Sidecars move along. False when a file had to
+// stay: nothing after it has moved.
 bool shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
 
 // The file of the quick save: in `--auto-save-dir`, else in the save folder of the session; empty without a folder.

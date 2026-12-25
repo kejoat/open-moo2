@@ -52,10 +52,14 @@ exactly there: the same ships, places and orders. Classic cannot do this, like t
 
 - Closing the window during a game saves to slot 10, like leaving through the menu. If that fails, the game goes to a
   second file, `CLOSED`, which the load list shows. If that fails too, the window stays open and the game asks.
-- Before the program writes over the save of **another game**, it keeps the old file beside it with `.backup` at the end.
-  To get it back, close the game and remove `.backup` from the name. There is one such file for each slot: when you go on to
-  a third game and save there, it holds the second one. A game in Classic that has only just begun does not count: it never
-  takes the place of one you have played.
+- **Of each game the furthest and the latest state stay, for up to ten games.** Before the program writes over the save of
+  another game, or in the Remake over a further or later state of your own, it keeps it. When one more game comes, the one
+  that was not played for the longest time goes. The load list of the Remake shows them on the page "kept".
+- When that is not possible, for example because the disk is full, the Remake asks before you save to a slot in use.
+- **You were further already:** when a later state of your game is there, Continue asks which one you want to go on with.
+- In Classic the kept games are in the folder of the saves as `KEPT1.GAM`, `KEPT2.GAM` and so on. Close the game and copy,
+  for example, `KEPT2.GAM` and `KEPT2.GAM.openmoo2` to the names of a free slot, `SAVE9.GAM` and `SAVE9.GAM.openmoo2`; then
+  the game is in the list.
 - **When saving fails,** for example because the disk is full, the save that was there before is still whole.
 - **A save of the original that does not have the usual size** is not loaded, in neither mode, and the box says why: that game
   could never be saved again. Newer saves of the community patch 1.50 can be of that kind.
