@@ -161,6 +161,7 @@ void remap_picks(const NewGameRules& rules, PickBlock& picks);
 struct HumanSetup {
     std::uint8_t race = 0;
     std::uint8_t banner = 0;
+    std::optional<PickBlock> picks{};  // of his custom race; unset = those of the race. Two people can have one race
 };
 
 // The players in player order: the humans first, as given (several play at one computer, docs/re/hotseat.md), every

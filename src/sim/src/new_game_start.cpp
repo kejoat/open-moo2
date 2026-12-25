@@ -334,7 +334,7 @@ std::vector<PlayerSetup> draw_players(Rng& rng, const NewGameRules& rules, std::
             s.human = true;
             s.race = humans[p].race;
             s.banner = humans[p].banner;
-            s.picks = picks_of(race_picks, s.race);
+            s.picks = humans[p].picks.value_or(picks_of(race_picks, s.race));
             remap_picks(rules, s.picks);  // the human's picks are re-mapped too (seen in the player record)
             s.picks_copy = s.picks;
             out.push_back(s);
