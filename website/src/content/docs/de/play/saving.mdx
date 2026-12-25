@@ -17,7 +17,7 @@ Das Menü öffnest du mit **G** oder Escape auf der Karte oder mit dem Knopf gan
 | Spielstand | Wann | Platz oder Datei |
 | --- | --- | --- |
 | Deine eigenen | wenn du im Menü speicherst | Plätze 1 bis 9 |
-| Automatisch wie im Original | vor dem Ende jedes 4. Zuges (abschaltbar) und beim Beenden über das Menü | Platz 10 |
+| Automatisch wie im Original | vor dem Ende jedes 4. Zuges (abschaltbar), beim Beenden über das Menü und in Classic auch, sobald ein neues Spiel beginnt | Platz 10 |
 | Zuletzt benutzter Platz (Classic) | Alt + F10 auf der Karte, nach einer Rückfrage; Alt + F9 lädt ihn | jener Platz |
 | Sofort speichern (Remake) | F5; F9 lädt ihn nach einer Rückfrage | `QUICKSAVE` |
 | Jeden Spielzug speichern (Remake, am Anfang aus) | vor dem Ende jedes Zuges | `AUTOSAVE`, `AUTOSAVE2`, ... |
@@ -55,7 +55,12 @@ genau dort weiter: dieselben Schiffe, Plätze und Befehle. In Classic geht das n
   Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
   Fenster offen und das Spiel fragt.
 - Bevor das Programm den Spielstand **einer anderen Partie** überschreibt, hebt es die alte Datei daneben mit `.backup`
-  am Ende auf. Zum Zurückholen beendest du das Spiel und entfernst `.backup` aus dem Namen.
+  am Ende auf. Zum Zurückholen beendest du das Spiel und entfernst `.backup` aus dem Namen. Je Platz gibt es eine solche Datei:
+  Beginnst du eine dritte Partie und speicherst dort, enthält sie die zweite. Eine Partie in Classic, die gerade erst begonnen
+  hat, zählt nicht: Sie verdrängt nie eine, die du gespielt hast.
+- **Geht das Speichern schief,** etwa weil der Datenträger voll ist, dann ist der Spielstand von vorher noch ganz.
+- **Ein Spielstand des Originals, der nicht die übliche Größe hat,** wird in keinem Modus geladen, und das Fenster sagt, warum:
+  Diese Partie ließe sich nie mehr speichern. Neuere Spielstände des Community-Patches 1.50 können so sein.
 - Im Original behält ein Spielstand, der über einen beschädigten Platz gespeichert wird, die Kennzeichnung als
   beschädigt im Namen, obwohl er in Ordnung ist. Lösche den alten Text, bevor du den neuen Namen tippst; die erste
   Rücktaste löscht alles.
@@ -76,6 +81,13 @@ Die Seiten zum Laden zeigen auch die Spielstände deines Originalspiels. Beide M
 Notizen, Meldungsprotokoll und Aufzeichnung brauchen das Format des Remakes. Eine Partie mit mehr Sternen, der breiten
 Galaxie oder mehr als acht Reichen lässt sich nur dort speichern. Eine Partie mit mehr als acht Reichen kann Classic nicht
 laden.
+
+- **Die kleine Datei neben einem Spielstand von Classic** (sie endet auf `.openmoo2`) enthält die Korrekturen, die du für diese
+  Partie gewählt hast. Kopiere beide Dateien zusammen. Fehlt sie, lässt dich das Remake die Regeln noch einmal wählen; ist
+  sie beschädigt oder gehört sie zu einem anderen Spielstand, sagt es das auch. In Classic sind die Korrekturen dann ohne ein
+  Wort aus.
+- **Eine Partie des Remakes, die du in Classic fortsetzt,** behält ihre Meldungen und ihre Aufzeichnung, obwohl Classic beides
+  nicht zeigt.
 
 ## Einen Befehl zurücknehmen
 
