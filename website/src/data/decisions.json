@@ -1,57 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q100",
-			"when": "now",
-			"issue": 1053,
-			"title": "Ship design: where the filling gets its button",
-			"asked": "2026-12-25",
-			"about": "The key F in ship design puts good ships into all free designs. You did not like the buttons in the top bar and proposed a place at the bottom left of CLEAR, CANCEL and BUILD, or a line \"Choose for me\" in the windows for weapons and special systems. These are drawings of both, and of a third way that joins them. CLEAR, CANCEL and BUILD act only on the ship you are looking at, while F changes other designs. The bottom row has room for one more button from a picture 800 pixels wide; at 640x480 there is none. All of it is Remake only, Classic stays as it is.",
-			"pictures": [
-				{ "title": "The bottom row, three times as large", "note": "Without FILL: real pictures. FILL is drawn from the metal and the letters of the real buttons.", "images": [
-					{ "file": "q100-1.webp", "label": "1280 wide: today, with FILL; 800 wide: today, with FILL", "alt": "The buttons at the bottom of ship design four times, twice with a new button FILL left of CLEAR", "width": 1292, "height": 464 }
-				] },
-				{ "title": "The new line in the windows, three times as large", "note": "Today is real, the new line is drawn.", "images": [
-					{ "file": "q100-2.webp", "label": "Weapons: today, B, C; special systems: today, B", "alt": "The top of the weapon and special system windows, today and with one more line", "width": 1748, "height": 790 },
-					{ "file": "q100-3.webp", "label": "The same in German", "alt": "The same windows in German", "width": 1748, "height": 790 }
-				] },
-				{ "title": "Ship design, 1280x720", "note": "Today is real. The button, its box and the pointer are drawn. After C: a ship put together by hand in the program; a real filling may choose other weapons.", "images": [
-					{ "file": "q100-4.webp", "label": "D: today", "alt": "Wide ship design with one weapon", "width": 1280, "height": 720 },
-					{ "file": "q100-5.webp", "label": "A: the button and its box", "alt": "Wide ship design with the button FILL and a box that says all free designs", "width": 1280, "height": 720 },
-					{ "file": "q100-6.webp", "label": "A: after the click", "alt": "Four other designs were filled, this ship is unchanged", "width": 1280, "height": 720 },
-					{ "file": "q100-7.webp", "label": "C: the button and its box", "alt": "Wide ship design with the button FILL and a box that says this ship", "width": 1280, "height": 720 },
-					{ "file": "q100-8.webp", "label": "C: after the click", "alt": "The ship is filled with weapons and systems", "width": 1280, "height": 720 }
-				] },
-				{ "title": "Small window, 640x480", "note": "Today is real. The new line and the pointer are drawn, the rows below moved down by one. The chosen weapon is an example.", "images": [
-					{ "file": "q100-9.webp", "label": "D: weapon window today", "alt": "Weapon window", "width": 640, "height": 480 },
-					{ "file": "q100-10.webp", "label": "B: \"Choose for me\"", "alt": "Weapon window with a new first line", "width": 640, "height": 480 },
-					{ "file": "q100-11.webp", "label": "B: after the click", "alt": "Weapon window with a weapon marked", "width": 640, "height": 480 },
-					{ "file": "q100-12.webp", "label": "B: special systems", "alt": "Special system window with a new first line", "width": 640, "height": 480 },
-					{ "file": "q100-13.webp", "label": "C: \"Fill the rest of this ship\"", "alt": "Weapon window with a new first line", "width": 640, "height": 480 },
-					{ "file": "q100-14.webp", "label": "C: the ship before", "alt": "Small ship design with one weapon", "width": 640, "height": 480 },
-					{ "file": "q100-15.webp", "label": "C: the ship after", "alt": "Small ship design, filled", "width": 640, "height": 480 }
-				] },
-				{ "title": "C: the place for all free designs, 640x480", "note": "Today is real, the blue line is drawn.", "images": [
-					{ "file": "q100-16.webp", "label": "Today", "alt": "Build list of a colony with five designs", "width": 640, "height": 480 },
-					{ "file": "q100-17.webp", "label": "C: a quiet line below the designs", "alt": "Build list with a blue line below the five designs", "width": 640, "height": 480 }
-				] },
-				{ "title": "From which width the button has room", "note": "Drawn on real pictures.", "images": [
-					{ "file": "q100-18.webp", "label": "800 wide: the narrowest", "alt": "Ship design 800 pixels wide with FILL", "width": 800, "height": 600 },
-					{ "file": "q100-19.webp", "label": "854 wide", "alt": "Ship design 854 pixels wide with FILL", "width": 854, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Button FILL at the bottom, it does the same as F", "means": "FILL stands left of CLEAR and fills all free designs; the ship you are changing stays as it is. In a picture narrower than 800 pixels there is no button, only the line of B. Small work. It changes designs you do not see at that moment." },
-				{ "key": "b", "name": "\"Choose for me\" in the windows", "means": "The first line of the weapon window and of the special system window. The program takes the best one that still fits into this ship; for a weapon you see the choice and press ACCEPT. Works at every size. Medium work, because \"the best\" needs a rule of its own. It picks one part at a time, so a whole ship takes many clicks." },
-				{ "key": "c", "name": "\"Fill the rest of this ship\", as button and as line", "means": "The button of A (from 800 pixels) and the first line of B (at every size) do the same: weapons and systems fill the free space of this ship only. What you chose yourself stays, and nothing is stored before BUILD. F still fills all free designs and gets a quiet line in the build list, where all five designs are seen. The most work of the three, because filling around your own choice is new." },
-				{ "key": "d", "name": "As today", "means": "Only the key F; the key list (F1) and the settings name it." }
-			],
-			"recommend": "c",
-			"why": "It works in a small window too, and the button beside CLEAR and BUILD acts on this ship only, as one expects there."
-		}
 	],
 	"solved": [
+		{ "id": "S142", "issue": 1053, "date": "2026-12-25", "title": "Filling in ship design", "decision": "In ship design FILL only fills the ship one is looking at, with sensible weapons and systems for its free space and cost. All free designs are filled from the build screen: while Shift is held, DESIGN becomes FILL, and a small light blue line names it when the pointer rests there.", "effect": "Remake only. The button stands left of CLEAR; in small windows the first line of the weapon and system windows does the same." },
 		{ "id": "S141", "issue": 731, "date": "2026-12-25", "title": "Distance has more impact in battles", "decision": "An optional gameplay rule of the Remake, off at first: a strong attack no longer hits surely at every distance.", "effect": "Near fights stay as they are; far away even strong ships miss. The exact numbers are measured, and the owner sees them before the rule goes in." },
 		{ "id": "S140", "issue": 756, "date": "2026-12-25", "title": "Two ships that hold each other with black holes", "decision": "A gameplay rule of the Remake with three ways: as in the original (preset: the attacker's ship is lost and the defender's is freed), both are lost, or the defender's ship is lost.", "effect": "Nothing changes unless a player chooses another way. Classic always plays as the original." },
 		{ "id": "S139", "issue": 1016, "date": "2026-12-25", "title": "Dearer late technologies", "decision": "An optional gameplay rule of the Remake, off at first: every level of a repeatable late technology costs the number the original's window shows, 10,000 points more.", "effect": "Whoever switches it on gets slower progress at the end of long games, for every empire alike." },
