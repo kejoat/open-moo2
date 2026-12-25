@@ -10591,6 +10591,63 @@
 			]
 		},
 		{
+			"id": "fix.events.flux_test",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Comets really come",
+				"de": "Kometen kommen wirklich"
+			},
+			"sees": {
+				"en": "You play for hundreds of turns and never see a comet. During a disturbance of hyperspace, when no ship can fly, monsters set out.",
+				"de": "Du spielst Hunderte von Zügen und siehst nie einen Kometen. Während einer Störung des Hyperraums, wenn kein Schiff fliegen kann, brechen Monster auf."
+			},
+			"when": {
+				"en": "In every game with random events.",
+				"de": "In jedem Spiel mit Zufallsereignissen."
+			},
+			"right": {
+				"en": "Nothing can travel during such a disturbance.",
+				"de": "Während einer solchen Störung kann nichts reisen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Turns the test round.",
+				"de": "Dreht die Prüfung um."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "147"
+			},
+			"issue": 824,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 824,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
