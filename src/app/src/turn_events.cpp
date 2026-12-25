@@ -554,8 +554,8 @@ CollectedTurn collect_turn_events(Session& session) {
         if (std::ranges::find(session.log.seen_fleets, key) == session.log.seen_fleets.end()) {
             sink.add(
                 EventKind::fleet, EventPlace::fleet, fleet.first_ship,
-                fmt(fleet.under_way ? tr(session, "A {} fleet is on its way to {}.", "{}: Eine Flotte fliegt zu {}.")
-                                    : tr(session, "A {} fleet is at {}.", "{}: Eine Flotte steht bei {}."),
+                fmt(fleet.under_way ? tr(session, "{}: a fleet is on its way to {}.", "{}: Eine Flotte fliegt zu {}.")
+                                    : tr(session, "{}: a fleet is at {}.", "{}: Eine Flotte steht bei {}."),
                     race_name(session, fleet.owner), star_name(session, fleet.star)),
                 StopCause::fleet);
         }
