@@ -5,6 +5,11 @@
 
 #include <array>
 #include <cstddef>
+#include <mutex>
+#include <set>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
 
 namespace openmoo2 {
 namespace {
@@ -34,6 +39,37 @@ Next next_of(std::string_view s) noexcept {
     constexpr std::array<std::uint32_t, 4> kLeast{0, 0x80, 0x800, 0x10000};
     const bool half = c >= 0xD800 && c <= 0xDFFF;
     return c < kLeast.at(more) || half || c > 0x10FFFF ? Next{} : Next{c, more + 1};
+}
+
+// A path as text, and whether it is one.
+struct PathText {
+    std::string text{};
+    bool whole = true;
+};
+PathText text_of(const std::filesystem::path& path) {
+    PathText out;
+#if defined(_WIN32)
+    const std::wstring& name = path.native();
+    out.text.reserve(name.size());
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        std::uint32_t c = static_cast<std::uint16_t>(name[i]);
+        if (c >= 0xD800 && c <= 0xDFFF) {  // half of a pair: the other half follows, or this is no text
+            const std::uint32_t low = i + 1 < name.size() ? static_cast<std::uint16_t>(name[i + 1]) : 0U;
+            if (c <= 0xDBFF && low >= 0xDC00 && low <= 0xDFFF) {
+                c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+                ++i;
+            } else {
+                constexpr std::uint32_t kNoCharacter = 0xFFFD;
+                c = kNoCharacter;
+                out.whole = false;
+            }
+        }
+        append_utf8(out.text, c);
+    }
+#else
+    out.text = path.native();  // a name is bytes there, and has to open the same file again
+#endif
+    return out;
 }
 
 }  // namespace
@@ -100,6 +136,25 @@ std::filesystem::path path_from_text(std::string_view text) {
 #else
     return std::filesystem::path{std::string{text}};
 #endif
+}
+
+std::string path_to_text(const std::filesystem::path& path) {
+    return text_of(path).text;
+}
+
+std::optional<std::string> listed_name(const std::filesystem::path& path) {
+    PathText name = text_of(path.filename());
+    if (name.whole) {
+        return std::move(name.text);
+    }
+    static std::mutex mutex;
+    static std::set<std::filesystem::path> told;
+    constexpr std::size_t kMostTold = 100;
+    const std::scoped_lock lock{mutex};
+    if (told.size() < kMostTold && told.insert(path).second) {
+        OPENMOO2_LOG_WARN("core", "'{}' is passed over: its name holds a sign that is no text", log::path_str(path));
+    }
+    return std::nullopt;
 }
 
 }  // namespace openmoo2

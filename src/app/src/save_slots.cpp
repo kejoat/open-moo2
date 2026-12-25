@@ -24,6 +24,7 @@
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -58,7 +59,7 @@ std::vector<fs::path> files_of(const fs::path& dir) {
     std::error_code ec;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code type_ec;
-        if (it->is_regular_file(type_ec)) {
+        if (it->is_regular_file(type_ec) && listed_name(it->path())) {
             out.push_back(it->path());
         }
     }
@@ -113,7 +114,9 @@ bool is_slot_file(const fs::path& file) {
 // The message without the folder in front of the file name: the boxes are narrow.
 std::string short_message(std::string text, const fs::path& file) {
     const std::string name = content::to_utf8(file.filename());
-    for (const std::string& full : {content::to_utf8(file), file.string(), file.generic_string()}) {
+    std::string slashes = content::to_utf8(file);
+    std::ranges::replace(slashes, '\\', '/');
+    for (const std::string& full : {content::to_utf8(file), slashes}) {
         for (std::size_t at = text.find(full); full != name && at != std::string::npos; at = text.find(full, at + 1)) {
             text.replace(at, full.size(), name);
         }

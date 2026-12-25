@@ -21,8 +21,7 @@
 namespace openmoo2::content {
 
 std::string to_utf8(const std::filesystem::path& path) {
-    const std::u8string u = path.u8string();
-    return {reinterpret_cast<const char*>(u.data()), u.size()};
+    return path_to_text(path);
 }
 
 std::filesystem::path from_utf8(std::string_view text) {

@@ -16,6 +16,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/lbx.hpp"
 
 namespace openmoo2::content {
@@ -273,7 +274,7 @@ Detection detect(const std::filesystem::path& data_root, const EditionTable& tab
         if (!entry.is_regular_file(e2)) {
             continue;
         }
-        const std::string name = to_upper_ascii(to_utf8(entry.path().filename()));
+        const std::string name = to_upper_ascii(listed_name(entry.path()).value_or(""));
         if (name == "ORION150.EXE") {
             patch_exe = entry.path();
         }

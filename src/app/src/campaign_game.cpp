@@ -19,6 +19,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -352,6 +353,23 @@ std::filesystem::path campaign_folder(const Options& options) {
     return saves.empty() ? saves : saves.parent_path() / "campaigns";
 }
 
+std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder) {
+    std::vector<std::filesystem::path> found;
+    std::error_code ec;
+    if (!folder.empty()) {
+        for (auto it = std::filesystem::directory_iterator(folder, ec);
+             !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
+            std::error_code one;
+            if (it->is_directory(one) && std::filesystem::exists(it->path() / "campaign.json", one) &&
+                listed_name(it->path())) {
+                found.push_back(it->path());
+            }
+        }
+    }
+    std::ranges::sort(found);
+    return found;
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options, Session& session) {
     if (is_classic(session)) {
         return Unexpected<std::string>{std::string{kRemakeOnly}};
@@ -364,18 +382,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         return Unexpected<std::string>{art.error()};
     }
     const std::filesystem::path folder = campaign_folder(options);
-    std::vector<std::filesystem::path> found;
-    std::error_code ec;
-    if (!folder.empty()) {
-        for (auto it = std::filesystem::directory_iterator(folder, ec);
-             !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
-            std::error_code one;
-            if (it->is_directory(one) && std::filesystem::exists(it->path() / "campaign.json", one)) {
-                found.push_back(it->path());
-            }
-        }
-    }
-    std::ranges::sort(found);
+    const std::vector<std::filesystem::path> found = campaigns_in(folder);
     std::vector<ui::CampaignRow> rows;
     auto packages = std::make_shared<std::vector<std::shared_ptr<const campaign::Package>>>();
     for (const std::filesystem::path& path : found) {

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/platform/window.hpp"
 
 namespace openmoo2::platform {
@@ -27,12 +28,6 @@ struct FileDialog::State {
 
 namespace {
 
-// A path as UTF-8, as SDL takes it.
-std::string utf8(const std::filesystem::path& p) {
-    const auto u8 = p.u8string();
-    return {u8.begin(), u8.end()};
-}
-
 // Runs on the thread SDL chooses; `userdata` is a heap copy of the shared state pointer.
 void SDLCALL on_dialog_done(void* userdata, const char* const* filelist, int /*filter*/) {
     const std::unique_ptr<std::shared_ptr<FileDialog::State>> holder(
@@ -44,7 +39,7 @@ void SDLCALL on_dialog_done(void* userdata, const char* const* filelist, int /*f
         OPENMOO2_LOG_WARN("platform", "file dialog failed: {}", answer.error);
     } else if (filelist[0] != nullptr) {
         const std::string_view chosen{filelist[0]};
-        answer.path = std::filesystem::path(std::u8string(chosen.begin(), chosen.end()));
+        answer.path = path_from_text(chosen);
         OPENMOO2_LOG_INFO("platform", "file dialog: chose {}", chosen);
     } else {
         OPENMOO2_LOG_DEBUG("platform", "file dialog cancelled");
@@ -74,7 +69,7 @@ void FileDialog::open_file(Window& parent, std::string_view filter_name, std::st
         state_->patterns = std::string{patterns};
         state_->filter = {.name = state_->filter_name.c_str(), .pattern = state_->patterns.c_str()};
     }
-    const std::string location = utf8(start);
+    const std::string location = path_to_text(start);
     OPENMOO2_LOG_INFO("platform", "open file dialog ({}: {}) at '{}'", filter_name, patterns, location);
     SDL_ShowOpenFileDialog(&on_dialog_done, new std::shared_ptr<State>(state_),
                            static_cast<SDL_Window*>(parent.native_handle()), &state_->filter, 1,
@@ -91,7 +86,7 @@ void FileDialog::open_folder(Window& parent, const std::filesystem::path& start)
         state_->busy = true;
         state_->answer.reset();
     }
-    const std::string location = utf8(start);
+    const std::string location = path_to_text(start);
     OPENMOO2_LOG_INFO("platform", "open folder dialog at '{}'", location);
     SDL_ShowOpenFolderDialog(&on_dialog_done, new std::shared_ptr<State>(state_),
                              static_cast<SDL_Window*>(parent.native_handle()),

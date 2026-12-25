@@ -114,9 +114,15 @@ std::string manifest_text(const Manifest& m) {
     return t;
 }
 
+// The name a file has until it is complete.
+fs::path with_part(fs::path target) {
+    target += ".part";
+    return target;
+}
+
 // Writes `text` to a *.part file and renames it over `target`.
 void write_atomically(const fs::path& target, const std::string& text) {
-    const fs::path tmp = fs::path(target.string() + ".part");
+    const fs::path tmp = with_part(target);
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         out << text;
@@ -158,7 +164,7 @@ void copy_bytes(const fs::path& from, const fs::path& to) {
         throw ImportError("io-error", std::format("cannot open '{}' for reading", to_utf8(from)), "open-read",
                           {to_utf8(from)});
     }
-    const fs::path part = fs::path(to.string() + ".part");
+    const fs::path part = with_part(to);
     std::ofstream out(part, std::ios::binary | std::ios::trunc);
     if (!out) {
         throw ImportError("io-error", std::format("cannot create '{}'", to_utf8(part)), "cannot-create",

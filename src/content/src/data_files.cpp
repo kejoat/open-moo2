@@ -11,6 +11,7 @@
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::content {
 
@@ -44,7 +45,7 @@ DataFiles::DataFiles(fs::path dir) : dir_(std::move(dir)) {
         if (!it->is_regular_file(ec2)) {
             continue;
         }
-        std::string name = to_upper_ascii(to_utf8(it->path().filename()));
+        std::string name = to_upper_ascii(listed_name(it->path()).value_or(""));
         if (name.size() > 4 && name.ends_with(".LBX")) {
             paths_.emplace(std::move(name), it->path());
         }

@@ -377,8 +377,7 @@ std::string edition_fingerprint(const std::filesystem::path& dir) {
          it.increment(list_error)) {
         const auto& entry = *it;
         std::error_code ec;
-        std::string name = entry.path().filename().string();
-        std::string upper = name;
+        std::string upper = content::to_utf8(entry.path().filename());
         std::ranges::transform(upper, upper.begin(),
                                [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         if (!upper.ends_with(".LBX") || !entry.is_regular_file(ec)) {
