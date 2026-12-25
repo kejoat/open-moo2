@@ -10,6 +10,7 @@ py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
 py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug --only battles   # runs whose id contains the text
 py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug --json            # report as JSON on stdout
 py -3 -I original/tools/reference_suite.py --list                                                  # the table
+py -3 -I original/tools/reference_suite.py --write-counts                                          # after new cases
 ```
 
 **Which build** (#472, measured 2026-12-23, all with the same result: 428 tests, 781,470 assertions):
@@ -31,9 +32,9 @@ there), and removes the scratch folder at the end.
 
 `ran N, passed N, failed N, skipped N`, one line per run, every failure with its first lines, and every skip with its
 reason. A test counts as ran when at least one run executed it; a skip in one run (the test needs other variables) is
-covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, or a test skipped that
-is not on the table's `allowed_skips` (each with a reason); 2 setup error (no test program, a reference missing, bad
-arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
+covered by a pass in another. Exit codes: 0 everything ran and passed; 1 a test failed or crashed, a test skipped that
+is not on the table's `allowed_skips` (each with a reason), or a reference has fewer cases than noted (below); 2 setup
+error (no test program, a reference missing, bad arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_skips`, `assertions`, `seconds`, `runs`,
 `failures` (with `runs`, every run the test failed in), `skips` (with `allowed`), `problems`.
 
 ## The table `original/tools/reference_suite.json`
@@ -48,6 +49,18 @@ arguments). `--json`: keys `ran`, `passed`, `failed`, `skipped`, `unexpected_ski
 
 `original/tools/tests/test_reference_suite.py` fails when a variable read in `tests/` is in neither `env` nor `excluded`
 (and when the table names one that no test reads), so a new data-gated test cannot be forgotten.
+
+## How many cases there must be: `original/tools/reference_cases.json`
+
+A list that lost half of its cases would pass like a whole one. So this file holds a number for every reference of the
+table (#1191): the lines of a list (no blank ones, no comments), the files of a folder (no `.txt` or `.md` notes, no
+`pending-*` lists that wait to be joined), the bytes of a `.bin` file. A run whose reference has fewer ends as `PROBLEM`,
+also when all its tests pass; its other cases are compared all the same. More than noted is only a warning.
+
+The program writes the numbers, nobody by hand: `--write-counts` after new cases or a new run (it needs the references, no
+test program). It refuses smaller numbers; when cases were taken away on purpose, `--write-counts --fewer`. The Python test
+fails when a reference of the table has no number, or a number belongs to no reference. After a merge conflict in the file:
+take either side and write the numbers again.
 
 ## The references (`local/refs`, git-ignored)
 

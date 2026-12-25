@@ -104,6 +104,8 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
     std::filesystem::create_directories(out_dir);
 
     std::ifstream list(list_path);
+    REQUIRE(list);
+    int compared = 0;
     std::string path;
     while (std::getline(list, path)) {
         if (path.empty()) {
@@ -189,5 +191,7 @@ TEST_CASE("new game state: built from the settings of recorded new games (needs 
         std::ofstream o(out, std::ios::binary);
         o.write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
         std::cout << "wrote " << out.string() << " (" << bytes->size() << " bytes)\n";
+        ++compared;
     }
+    CHECK(compared > 0);  // an empty list is no comparison (#1167)
 }

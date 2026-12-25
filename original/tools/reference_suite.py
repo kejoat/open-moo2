@@ -9,13 +9,16 @@ this command runs them on the owner's PC before every merge to `main`. It sets t
 `reference_suite.json` (variable -> folder or file under `local/refs`, or the installed game), runs the test program
 headless and muted in a few processes side by side, and prints how many tests ran, passed, failed and skipped, with the
 reason of every skip. A skip that is not on the table's short list of allowed skips counts as an error: a silent
-skip is how a broken match with the original went unnoticed.
+skip is how a broken match with the original went unnoticed. So does a list of cases that got shorter (#1191):
+`reference_cases.json` holds the number of cases of every reference, written by `--write-counts`, never by hand.
 
 Examples:
     py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug
     py -3 -I original/tools/reference_suite.py --build-dir local/build/linux-gcc-debug --only battles
     py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-debug --json > suite.json
     py -3 -I original/tools/reference_suite.py --list          (the table: runs, variables, exclusions)
+    py -3 -I original/tools/reference_suite.py --write-counts  (after new cases: notes how many there are now)
+    py -3 -I original/tools/reference_suite.py --write-counts --fewer    (cases were taken away on purpose)
     py -3 -I C:/Repository/game-moo2/local/tmp/heavy.py -- py -3 -I original/tools/reference_suite.py --build-dir ...
 
 Exit codes: 0 all ran and passed, nothing unexpected skipped; 1 a test failed or crashed, or a test skipped that is
@@ -56,6 +59,7 @@ def main_checkout() -> Path:
 
 MAIN = main_checkout()
 TABLE = Path(__file__).with_name("reference_suite.json")
+COUNTS = Path(__file__).with_name("reference_cases.json")
 DEFAULT_JOBS = 4
 MAX_JOBS = 32
 EXIT_OK, EXIT_FAIL, EXIT_SETUP = 0, 1, 2
@@ -142,6 +146,71 @@ def resolve_value(spec: str, refs: Path, game: Path, scratch: Path, run_id: str)
         else:
             raise SetupError(f"table value '{part}': unknown kind '{kind}' (use game, install:NAME, edition:NAME, refs:PATH, tmp:NAME or lit:TEXT)")
     return ";".join(values), must_exist
+
+
+def references_of(runs: list[dict]) -> dict[str, list[str]]:
+    """Every reference under local/refs the runs use, with the ids of those runs."""
+    found: dict[str, list[str]] = {}
+    for run in runs:
+        for spec in run.get("env", {}).values():
+            for part in spec.split(";"):
+                kind, _, rest = part.partition(":")
+                if kind == "refs" and run["id"] not in found.setdefault(rest, []):
+                    found[rest].append(run["id"])
+    return found
+
+
+def case_count(path: Path) -> int:
+    """How much there is to compare: the lines of a list (no blank ones, no comments), the files of a folder (no notes, no
+    lists that wait to be joined), the bytes of a .bin file; any other file is one case."""
+    if path.is_dir():
+        return sum(1 for f in path.rglob("*")
+                   if f.is_file() and f.suffix.lower() not in (".txt", ".md") and not f.name.startswith("pending-"))
+    if path.suffix.lower() == ".txt":
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        return sum(1 for ln in lines if ln.strip() and not ln.lstrip().startswith("#"))
+    return path.stat().st_size if path.suffix.lower() == ".bin" else 1
+
+
+def load_counts(path: Path = COUNTS) -> dict[str, int]:
+    """The noted number of cases per reference."""
+    try:
+        counts = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SetupError(f"cannot read the numbers of cases {path}: {exc} (write it with --write-counts)") from exc
+    bad = [k for k, v in counts.items() if not isinstance(v, int) or v < 1]
+    if bad:
+        raise SetupError(f"{path}: not a number of cases: {bad}")
+    return counts
+
+
+def compare_counts(runs: list[dict], refs: Path, counts: dict[str, int]) -> tuple[dict[str, str], list[str]]:
+    """Run id -> what is wrong with its references (fewer cases than noted, or no number); and those that have more."""
+    wrong: dict[str, str] = {}
+    more = []
+    for ref, ids in references_of(runs).items():
+        now, noted = case_count(refs / ref), counts.get(ref)
+        if noted is None:
+            text = f"no number of cases for {ref} (now {now}) in {COUNTS.name}: write it with --write-counts"
+        elif now < noted:
+            text = f"{ref} has {now} cases, {noted} are noted in {COUNTS.name}: {noted - now} are gone"
+        else:
+            more += [f"{ref}: {now} cases, noted {noted}"] if now > noted else []
+            continue
+        for run_id in ids:
+            wrong[run_id] = f"{wrong[run_id]}; {text}" if run_id in wrong else text
+    return wrong, more
+
+
+def write_counts(runs: list[dict], refs: Path, fewer: bool, path: Path = COUNTS) -> list[str]:
+    """Writes the number of cases of every reference of the table; the changes, one line each. Fewer than noted needs `fewer`."""
+    old = load_counts(path) if path.exists() else {}
+    new = {ref: case_count(refs / ref) for ref in sorted(references_of(runs))}
+    lost = [f"{ref}: {old[ref]} -> {n}" for ref, n in new.items() if n < old.get(ref, 0)]
+    if lost and not fewer:
+        raise SetupError("fewer cases than noted, nothing written. Taken away on purpose? Then add --fewer:\n  " + "\n  ".join(lost))
+    path.write_text(json.dumps(new, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return [f"{ref}: {old.get(ref, 0)} -> {new.get(ref, 0)}" for ref in sorted(old.keys() | new.keys()) if old.get(ref) != new.get(ref)]
 
 
 def catch_filter(items: list[str]) -> str:
@@ -332,6 +401,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="print the report as JSON on stdout (the text goes to stderr)")
     ap.add_argument("--list", action="store_true", help="print the table (runs, variables, exclusions) and exit")
     ap.add_argument("--keep", action="store_true", help="keep the temporary folder with the reports")
+    ap.add_argument("--write-counts", action="store_true", help=f"write the number of cases of every reference into {COUNTS.name} and exit")
+    ap.add_argument("--fewer", action="store_true", help="with --write-counts: also numbers smaller than the noted ones")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format="%(levelname)s %(message)s")
@@ -347,6 +418,12 @@ def main(argv: list[str] | None = None) -> int:
             for a in table["allowed_skips"]:
                 print(f"allowed skip '{a['test']}': {a['reason']}")
             return EXIT_OK
+        if args.write_counts:
+            with tempfile.TemporaryDirectory() as empty:
+                check_references(table["runs"], args.refs.resolve(), args.game.resolve(), Path(empty))
+            changes = write_counts(table["runs"], args.refs.resolve(), args.fewer)
+            print("\n".join(changes) or "every number stands already")
+            return EXIT_OK
         if args.build_dir is None:
             raise SetupError("--build-dir is required (e.g. --build-dir local/build/windows-debug)")
         if not 1 <= args.jobs <= MAX_JOBS:
@@ -361,10 +438,15 @@ def main(argv: list[str] | None = None) -> int:
         scratch = Path(tempfile.mkdtemp(prefix="refsuite-", dir=temp))
         try:
             check_references(runs, refs, game, scratch)
+            wrong, more = compare_counts(runs, refs, load_counts())
+            for line in more:
+                log.warning("more cases than noted, note them with --write-counts: %s", line)
             started = time.monotonic()
             with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
                 futures = [pool.submit(run_one, r, exe, refs, game, scratch, args.timeout) for r in runs]
                 results = [f.result() for f in futures]
+            for r in results:  # after the run, so that the other cases are compared all the same
+                r.problem = "; ".join(t for t in (wrong.get(r.run_id, ""), r.problem) if t)
             rep_table = table if not args.only else {**table, "allowed_skips": table["allowed_skips"]}
             combined = combine(results, rep_table)
             if args.only:  # a part of the runs: tests of other runs are not expected to have run
