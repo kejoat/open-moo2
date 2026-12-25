@@ -418,7 +418,7 @@ TEST_CASE("hotseat: the Remake shows the map of the human a window of the turn s
     }
 }
 
-TEST_CASE("hotseat: after a battle of two humans the Remake calls the one who decides (#1128, needs MOO2_LBX_DIR)",
+TEST_CASE("hotseat: the Remake calls the one who decides after a battle of two humans (#1169, needs MOO2_LBX_DIR)",
           "[app][hotseat][data]") {
     const Given given;
     const auto t = given.open(given.made([](save::SaveFile& g) {
@@ -557,7 +557,7 @@ TEST_CASE("hotseat: the Remake writes every line of a turn once, into the log it
     }
 }
 
-TEST_CASE("hotseat: after a load the Remake tells no fleet as new that a human knows (#1170, needs MOO2_LBX_DIR)",
+TEST_CASE("hotseat: the Remake tells no known fleet as new after a load (#1170, needs MOO2_LBX_DIR)",
           "[app][hotseat][data]") {
     const Given given;
     // Fleets of human 0 at two stars of human 1, in peace: one stands there, the other one comes with this turn.
