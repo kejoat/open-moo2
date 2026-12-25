@@ -158,6 +158,10 @@ size: lower left, else upper left, lower right, upper right, then the middle of 
 
 While a box stands over the main menu, the credits rest; afterwards they begin anew.
 
+**At a size of the picture chosen by the player** (#454, [`tall-screens.md`](tall-screens.md) "Step 10") the box keeps the size of the other boxes over the map, and its marks have the dots of what they mark:
+those of the map and the battle the small ones, those in a box the box's own. A screen gives its places in its own coordinates; the guide turns them into places of the picture for the
+clicks and for what stays free, and into the box's dots for a mark in a box (`Screen::in_picture`, `Screen::in_boxes`, `TutorialMark::on_boxes`). The size may change while the guide is open.
+
 ## Is the advice good play?
 
 24 games on 1505 to turn 50, four random states for each way, the colony on turn 3 in all of them, without war. Measured, means of four:

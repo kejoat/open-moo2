@@ -523,11 +523,7 @@ void LandingScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     }
     overlay_->guide_place(ask, out);
     out.typing = overlay_->takes_text();
-    const auto moved = [this](render::Rect& r) {
-        const render::Point at = overlay_->in_picture({r.x, r.y});
-        r.x = at.x;
-        r.y = at.y;
-    };
+    const auto moved = [this](render::Rect& r) { r = overlay_->in_picture(r); };
     moved(out.field);
     out.click = overlay_->in_picture(out.click);
     std::ranges::for_each(out.keep, moved);

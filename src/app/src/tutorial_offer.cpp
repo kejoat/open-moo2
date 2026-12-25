@@ -96,7 +96,7 @@ void TutorialOffer::draw(ui::Surface& surface) {
     box.buttons = ui::tutorial_offer_labels(german);
     box.keep.inside = ui::tutorial_inside(stack_.top()->name(), picture);
     box.modal = true;
-    layer_.show(std::move(box), picture);
+    layer_.show(std::move(box), picture, stack_.box_scale());
     layer_.draw(surface);
 }
 
