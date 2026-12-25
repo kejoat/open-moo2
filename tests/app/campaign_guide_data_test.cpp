@@ -26,73 +26,11 @@
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "tutorial_play.hpp"
 
 using namespace openmoo2;
+using namespace openmoo2::test::tutorial;
 namespace fs = std::filesystem;
-
-namespace {
-
-constexpr int kMostTicks = 60'000;
-
-// The program around the tutorial as run() makes it, without a window.
-struct Play {
-    app::Options options;
-    app::Session session;
-    ui::ScreenStack stack;
-    ui::Surface surface;
-    ComfortSettings settings;
-    std::unique_ptr<app::CampaignGuide> guide;
-    int ticks = 0;
-
-    Play(const std::string& dir, const fs::path& root, int choice, int every) {
-        options.headless = true;
-        options.data_dir = dir;
-        options.campaign = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns" / "tutorial");
-        session.program_mode = session.game_mode = save::SidecarMode::modern;
-        session.save_dir = root / "saves";
-        session.turn_save_dir = session.save_dir;
-        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
-        REQUIRE(rules.has_value());
-        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
-        session.language_chosen = true;
-        session.main_menu = [this]() -> ui::Transition {
-            auto menu = app::open_main_menu(options, session);
-            REQUIRE(menu.has_value());
-            return ui::Transition::restart(std::move(*menu));
-        };
-        app::install_campaigns(options, session);
-        stack.set_fade_speed(0);
-        guide = std::make_unique<app::CampaignGuide>(
-            session, stack, settings, [this](const ui::InputEvent& e) { stack.handle(e); }, every, choice);
-        auto start = app::start_campaign_folder(options, session);
-        INFO((start ? std::string{} : start.error()));
-        REQUIRE(start.has_value());
-        auto menu = app::open_main_menu(options, session);
-        REQUIRE(menu.has_value());
-        stack.push(std::move(*menu));
-        stack.request(std::move(*start));
-    }
-    void step() {
-        stack.tick();
-        guide->tick();
-        if (++ticks % 4 == 0) {
-            stack.draw(surface);
-            guide->draw(surface);
-        }
-    }
-    [[nodiscard]] bool over() {
-        return stack.top()->name() == "main-menu" && !session.campaign && !session.campaign_start;
-    }
-};
-
-ui::InputEvent mouse(ui::InputEvent::Type type, render::Point at) {
-    ui::InputEvent e;
-    e.type = type;
-    e.pos = at;
-    return e;
-}
-
-}  // namespace
 
 TEST_CASE("tutorial: the guide plays it to both endings and leaves no trace (needs MOO2_LBX_DIR)",
           "[app][campaign][tutorial][data]") {
@@ -133,6 +71,7 @@ TEST_CASE("tutorial: the guide plays it to both endings and leaves no trace (nee
             INFO("stopped at '" << play.stack.top()->name() << "', step " << play.guide->step() + 1 << ", turn "
                                 << turns);
             REQUIRE(play.over());
+            INFO("no room for the box at step, screen: " << crowded.substr(0, 400));
             CHECK(crowded.empty());  // the words are short enough: the box covers nothing it speaks of
             CHECK(won);
             CHECK(turns == 8);
