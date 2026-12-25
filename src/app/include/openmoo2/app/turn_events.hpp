@@ -53,6 +53,12 @@ struct CollectedTurn {
 // resolved by the screens that show them, which only show what the viewer sees.
 [[nodiscard]] bool event_place_known(const Session& session, const sim::GalaxyView& view, const TurnEvent& event);
 
+// Notes at a message about a colony or a fleet what stays of its place (#1144): the planet, or the star and the owner.
+void anchor_place(const Session& session, TurnEvent& event);
+// Where a message leads now: its colony as long as the viewer has one on that planet, its fleet as long as the viewer
+// sees it at (or on its way to) that star; else the star. A message without an anchor stays as it is.
+[[nodiscard]] TurnEvent place_now(const Session& session, const sim::GalaxyView& view, TurnEvent event);
+
 // Takes the foreign fleets at the viewer's colonies as known (a game was loaded or a human sat down): the next turn
 // tells only the fleets that are new after that.
 void note_known_fleets(Session& session);

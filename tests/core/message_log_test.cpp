@@ -85,6 +85,50 @@ TEST_CASE("message log: lines that are not messages are skipped", "[core][log]")
     CHECK(MessageLog::from_lines(log.to_lines(), 500) == log);
 }
 
+TEST_CASE("message log: the planet and the star stay in a line of their own (#1144)", "[core][log]") {
+    MessageLog log;
+    log.add(
+        {.kind = EventKind::colony, .turn = 1, .place = EventPlace::colony, .number = 5, .text = "a", .anchor = 57});
+    log.add({.kind = EventKind::fleet,
+             .turn = 2,
+             .place = EventPlace::fleet,
+             .number = 9,
+             .text = "b",
+             .anchor = 7,
+             .owner = 1});
+    log.add(event(EventKind::colony, 3, "of a save of before", EventPlace::colony, 4));
+    const std::vector<std::string> lines = log.to_lines();
+    CHECK(lines == std::vector<std::string>{"1 colony colony 5 a", "at 57", "2 fleet fleet 9 b", "at 7 1",
+                                            "3 colony colony 4 of a save of before"});
+    std::size_t skipped = 0;
+    CHECK(MessageLog::from_lines(lines, 500, &skipped) == log);
+    CHECK(skipped == 0);
+    // A program of before knows no such line and skips it: the messages alone are what it had.
+    CHECK_FALSE(event_from_line("at 57"));
+
+    // A line that belongs to no message, or does not fit to it, changes nothing.
+    const std::vector<std::string> odd{"at 3",
+                                       "1 colony colony 5 a",
+                                       "at x",
+                                       "at 4",
+                                       "2 event star 6 b",
+                                       "at 5",
+                                       "3 fleet fleet 9 c",
+                                       "at 7",
+                                       "4 colony colony 5 d",
+                                       "at 1 2",
+                                       "no line",
+                                       "at 8"};
+    const MessageLog read = MessageLog::from_lines(odd, 500, &skipped);
+    REQUIRE(read.size() == 4);
+    CHECK(skipped == 8);
+    for (const TurnEvent& e : read.events()) {
+        INFO(e.text);
+        CHECK(e.anchor == -1);
+        CHECK(e.owner == -1);
+    }
+}
+
 TEST_CASE("message log: the settings have the switches, Classic has none of them", "[core][log][settings]") {
     const ComfortSettings d = default_comfort_settings();
     CHECK(d.comforts.message_log);

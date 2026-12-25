@@ -142,6 +142,7 @@ void set_place(Session& session, const BattleQuestion& q, int reader, TurnEvent&
     if (q.kind != Kind::attacked && !gone && owner_now(q, at.colony) == reader) {
         event.place = EventPlace::colony;
         event.number = at.colony;
+        event.anchor = q.tables->colonies.i16(at.colony, kColonyPlanet);  // stays when the number does not (#1144)
         return;
     }
     const std::uint16_t viewer = std::exchange(session.viewer, static_cast<std::uint16_t>(reader));

@@ -31,6 +31,7 @@ constexpr std::array<KindInfo, kEventKindCount> kKinds{{
     {"event", 'E', 'E', "Events", "Ereignisse"},
 }};
 
+constexpr std::string_view kAnchorWord = "at ";  // no message begins like that: they begin with a number
 constexpr std::array<std::string_view, 5> kPlaceKeys{"none", "star", "colony", "fleet", "empire"};
 
 // Cuts `text` at `max` bytes without splitting a UTF-8 character.
@@ -62,6 +63,21 @@ std::string_view read_word(std::string_view& rest) {
     const std::string_view word = rest.substr(0, blank);
     rest = blank == std::string_view::npos ? std::string_view{} : rest.substr(blank + 1);
     return word;
+}
+
+// Reads an `at` line into the message before it; false when it does not fit to it.
+bool read_anchor(std::string_view line, TurnEvent& event) {
+    std::int32_t anchor = -1;
+    std::int32_t owner = -1;
+    line.remove_prefix(kAnchorWord.size());
+    const bool fleet = event.place == EventPlace::fleet;
+    if ((!fleet && event.place != EventPlace::colony) || !read_int(line, anchor) || anchor < 0 ||
+        (fleet && (!read_int(line, owner) || owner < 0)) || !line.empty()) {
+        return false;
+    }
+    event.anchor = anchor;
+    event.owner = owner;
+    return true;
 }
 
 }  // namespace
@@ -121,6 +137,16 @@ std::optional<TurnEvent> event_from_line(std::string_view line) {
     return event;
 }
 
+std::string anchor_to_line(const TurnEvent& event) {
+    if (event.anchor >= 0 && event.place == EventPlace::colony) {
+        return std::format("{}{}", kAnchorWord, event.anchor);
+    }
+    if (event.anchor >= 0 && event.owner >= 0 && event.place == EventPlace::fleet) {
+        return std::format("{}{} {}", kAnchorWord, event.anchor, event.owner);
+    }
+    return {};
+}
+
 void MessageLog::add(TurnEvent event) {
     event.text = cut(event.text, kEventTextMax);
     events_.push_back(std::move(event));
@@ -141,6 +167,9 @@ std::vector<std::string> MessageLog::to_lines() const {
     lines.reserve(events_.size());
     for (const TurnEvent& e : events_) {
         lines.push_back(event_to_line(e));
+        if (std::string anchor = anchor_to_line(e); !anchor.empty()) {
+            lines.push_back(std::move(anchor));
+        }
     }
     return lines;
 }
@@ -148,8 +177,16 @@ std::vector<std::string> MessageLog::to_lines() const {
 MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_t limit, std::size_t* skipped) {
     MessageLog log(limit);
     std::size_t bad = 0;
+    bool message_before = false;  // the line before was a message: an `at` line belongs to it
     for (const std::string& line : lines) {
-        if (auto event = event_from_line(line)) {
+        if (line.starts_with(kAnchorWord)) {
+            bad += message_before && read_anchor(line, log.events_.back()) ? 0U : 1U;
+            message_before = false;
+            continue;
+        }
+        auto event = event_from_line(line);
+        message_before = event.has_value();
+        if (event) {
             log.add(std::move(*event));
         } else {
             ++bad;
@@ -158,7 +195,7 @@ MessageLog MessageLog::from_lines(std::span<const std::string> lines, std::size_
     if (skipped != nullptr) {
         *skipped = bad;
     }
-    OPENMOO2_LOG_DEBUG("core", "message log read: {} of {} lines, {} skipped", lines.size() - bad, lines.size(), bad);
+    OPENMOO2_LOG_DEBUG("core", "message log read: {} messages of {} lines, {} skipped", log.size(), lines.size(), bad);
     return log;
 }
 
