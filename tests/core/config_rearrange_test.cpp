@@ -107,8 +107,13 @@ TEST_CASE("setting places: every key has one, every place a key, headings are un
 }
 
 TEST_CASE("older files: one nobody touched becomes the file of today", "[core][config][older]") {
-    // Its presets stand in it, so they count: widescreen = crisp is not the default any more (#1055).
-    const std::string today = format_config(silent_file_config());
+    // Its presets stand in it, so they count: neither widescreen = crisp (#1055) nor run_turns = true (S132) is the
+    // default any more.
+    PlayerConfig then = silent_file_config();
+    then.comfort.comforts.run_turns = true;
+    const std::string today = format_config(then);
+    CHECK(has(today, "\nrun_turns = true\n"));
+    CHECK(has(format_config({}), "\nrun_turns = false\n"));
     CHECK(put_in_order(old_file("2026-12-24.txt")) == today);
     CHECK(has(today, "\nwidescreen = crisp\n"));
     CHECK(has(format_config({}), "\nwidescreen = fill\n"));
@@ -165,7 +170,9 @@ TEST_CASE("older files: the player's comments and unknown lines stay with their 
 
 TEST_CASE("older files: line ends, a byte order mark and files made by hand", "[core][config][older]") {
     const std::string windows = text_of(lines_of(old_file("2026-12-24.txt")), "\r\n");
-    CHECK(put_in_order(windows) == text_of(lines_of(format_config(silent_file_config())), "\r\n"));
+    PlayerConfig then = silent_file_config();
+    then.comfort.comforts.run_turns = true;  // the file says so (S132)
+    CHECK(put_in_order(windows) == text_of(lines_of(format_config(then)), "\r\n"));
     CHECK(put_in_order("\xEF\xBB\xBF" + windows).starts_with("\xEF\xBB\xBF# OpenMOO2"));
     // Mixed ends: the bytes of the player's lines stay.
     const std::string mixed = put_in_order("[window]\nvsync = off\r\n# mine\r\n");

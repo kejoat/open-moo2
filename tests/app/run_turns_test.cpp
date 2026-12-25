@@ -78,6 +78,7 @@ void setup(Game& g, const std::string& name, bool classic = false) {
     g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
     g.session.game_mode = save::SidecarMode::classic;  // an original save plays on in Classic (#203)
     g.session.comforts = classic ? ComfortFeatures::none() : ComfortFeatures{};
+    g.session.comforts.run_turns = !classic;  // off until the player switches it on (S132)
     g.settings.comforts = g.session.comforts;
     auto map = app::open_galaxy_map(g.options, g.session);
     REQUIRE(map);
