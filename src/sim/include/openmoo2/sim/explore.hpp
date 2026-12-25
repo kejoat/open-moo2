@@ -26,6 +26,7 @@ namespace openmoo2::sim {
 struct ExploreChoice {
     std::optional<std::size_t> star{};  // none: no star is left that the ship can reach safely
     int guarded = 0;                    // reachable unexplored stars left out because they are dangerous
+    bool wait = false;                  // no ship may travel now (hyperspace flux): a star can be left all the same
 };
 
 // The star for a ship at star `from`: unexplored, no black hole, not taken by another ship, not dangerous, and the trip
