@@ -13,6 +13,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/trip_planner.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -84,7 +85,10 @@ ui::Transition save_at_once(Session& session) {
     OPENMOO2_LOG_DEBUG("app", "map key F10: save at once");
     if (const std::string error = write_auto_save(session); !error.empty()) {
         OPENMOO2_LOG_WARN("app", "F10: {}", error);
-        return map_notice(session, "The game could not be saved: " + error);
+        const bool german = session.language == Language::german;
+        return map_notice(session, render::utf8_to_font_text((german ? "Das Spiel konnte nicht gespeichert werden: "
+                                                                     : "The game could not be saved: ") +
+                                                             error));
     }
     return map_notice(session, h_text(session, kHGameSaved));
 }
