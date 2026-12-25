@@ -49,6 +49,10 @@ struct BattleTileHit {
 [[nodiscard]] std::string shortened_line(const render::FontSet& fonts, const render::TextStyle& style,
                                          std::string_view text, std::int32_t room);
 
+// The speed left and the highest one for the corner of the own ship's picture. Empty for a planet, and for what cannot
+// move: the picture has the original's red word there.
+[[nodiscard]] std::string battle_speed_text(const TacticalPanel& panel, const TacticalTexts& texts);
+
 // Everything the tiles are drawn from.
 struct BattleTilesScene {
     const BattleTilePlan& plan;
