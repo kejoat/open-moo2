@@ -17,7 +17,7 @@ from the player's own data at run time.
 CHANGE on the colony screen (`COLPUPS.LBX` 1, 62 x 22 at (519, 123)) and a click on the **queue text** of a colony row in
 the colonies list (field x 512..597, the row's height) open it (*verified*: the list opens it, the colony screen's CHANGE
 opens it). OK and CANCEL return to the screen that opened it (the stack's pop). Escape and a right click are CANCEL;
-the hot keys `<` and `>` (other colony, below), `B` (BUY) and `E` (REPEAT BUILD, *verified* 2026-12-23) exist.
+the hot keys `<` and `>` (other colony, below), `B` (BUY), `E` (REPEAT BUILD, *verified* 2026-12-23), and with Tactical Combat on `R` (REFIT: the choice of the ship opens) and `D` (DESIGN: the pointer asks for the design; both *verified* 2026-12-25, #1036) exist.
 
 ## Drawing order (one full pass, *verified* for the start colony and for an edited queue)
 
@@ -123,9 +123,9 @@ COLBLDG.LBX 1..6 are the buttons: CANCEL (1, 62 x 19) at (493, 447), OK (3, 64 x
 22, two frames: off / on) at (490, 342), REPEAT BUILD (6, 113 x 21, two frames) at (503, 411); REFIT (4) at (492, 379) and
 DESIGN (5) at (561, 379) exist only with Tactical Combat **on** (the frame has them dimmed otherwise; see "REFIT and DESIGN"). The mouse fields:
 building list rows x 13..184 from y 20, ship list rows x 485.. from y 20 (pitch as above), queue slot i = x 207..458,
-y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY), `E` (REPEAT BUILD). *Verified*: the pictures and positions (every pixel of the
+y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY), `E` (REPEAT BUILD), `R` (REFIT), `D` (DESIGN). *Verified*: the pictures and positions (every pixel of the
 buttons equal) and the field rectangles (*verified* 2026-12-24, #920, from the table of the click fields in the running game: building rows x 13 to 184, 10 apart from y 20; ship rows
-x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20 apart from y 329). The same table has the keys `R` for REFIT and `D` for DESIGN.
+x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20 apart from y 329).
 
 ## Editing (the original's input handler; *read*, with the live runs of [`build-queue.md`](build-queue.md) and the points marked *verified*)
 

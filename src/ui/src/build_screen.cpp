@@ -1464,7 +1464,7 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
     return out;
 }
 
-// Keys ('<' '>' 'e' 'b', Escape) and clicks.
+// Keys ('<' '>' 'e' 'b' 'r' 'd', Escape) and clicks.
 Transition BuildScreen::handle(const InputEvent& event) {
     uncover();
     if (!art_) {
@@ -1490,6 +1490,13 @@ Transition BuildScreen::handle(const InputEvent& event) {
         }
         if (event.key == Key::character && event.character == 'e') {
             return release_button(BuildButton::repeat);
+        }
+        // Only where the buttons REFIT and DESIGN are: with Tactical Combat on.
+        if (event.key == Key::character && event.character == 'r' && view_.design_buttons) {
+            return release_button(BuildButton::refit);
+        }
+        if (event.key == Key::character && event.character == 'd' && view_.design_buttons) {
+            return release_button(BuildButton::design);
         }
         if (event.key == Key::character && event.character == 'b' && buy_) {
             return buy();

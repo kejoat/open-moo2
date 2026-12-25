@@ -15,8 +15,8 @@
 //
 // The `play` case opens the screen, plays the events into it and compares the whole picture with the pointer on it.
 // Events, separated by ';': x,y = a click, m:x,y = the pointer moves, d:x,y / u:x,y = the left button goes down / up,
-// r:x,y = right click, esc = the key. `frames` = the picture may be one of the next n ticks (a pulsing outline);
-// `from=list` = opened from the colonies list, not from the colony screen.
+// r:x,y = right click, esc = the key, k:c = the key of a letter. `frames` = the picture may be one of the next n ticks
+// (a pulsing outline); `from=list` = opened from the colonies list, not from the colony screen.
 //
 // The `clicks` case plays the clicks into the build screen (the question of OK is answered YES) and compares the
 // command it sends with the one the original's saved result equals (commands_parity_test.cpp, docs/design/commands.md).
@@ -130,6 +130,15 @@ render::Point play(ui::ScreenStack& stack, const std::string& events) {
             ui::InputEvent e;
             e.type = Type::key_down;
             e.key = ui::Key::escape;
+            stack.handle(e);
+            stack.tick();
+            continue;
+        }
+        if (step.starts_with("k:") && step.size() == 3) {
+            ui::InputEvent e;
+            e.type = Type::key_down;
+            e.key = ui::Key::character;
+            e.character = step[2];
             stack.handle(e);
             stack.tick();
             continue;
