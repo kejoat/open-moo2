@@ -890,8 +890,8 @@ TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#10
         std::int32_t height;
         GalaxyShape many;  // from 8 empires on in a large or huge galaxy
         GalaxyShape some;  // from 5 empires on
-        GalaxyShape few;   // fewer, or a number the game keeps secret
-    };
+        GalaxyShape four;  // with 4
+    };  // with 2 or 3, or a number the game keeps secret: always the original's
     constexpr auto kNormal = GalaxyShape::original, k16 = GalaxyShape::wide_16_9, k21 = GalaxyShape::wide_21_9;
     const std::vector<Window> windows{
         {506, 400, kNormal, kNormal, kNormal},          // 640x480
@@ -905,10 +905,13 @@ TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#10
             INFO(w.width << "x" << w.height << ", size " << int{size});
             for (std::uint8_t empires = 2; empires <= sim::kMostPlayers; ++empires) {
                 INFO("empires " << int{empires});
-                const GalaxyShape wanted = empires >= 8 && size >= 2 ? w.many : empires >= 5 ? w.some : w.few;
+                const GalaxyShape wanted = empires >= 8 && size >= 2 ? w.many
+                                           : empires >= 5            ? w.some
+                                           : empires == 4            ? w.four
+                                                                     : kNormal;
                 CHECK(sim::shape_for_window(w.width, w.height, size, empires) == wanted);
             }
-            CHECK(sim::shape_for_window(w.width, w.height, size, std::nullopt) == w.few);
+            CHECK(sim::shape_for_window(w.width, w.height, size, std::nullopt) == kNormal);
         }
     }
     std::vector<std::string> rules{"fix.galaxy.nebula_mark", std::string{sim::kFitWindow},

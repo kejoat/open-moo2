@@ -940,6 +940,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
         OPENMOO2_LOG_WARN("app", "{}", valid.error());
         return false;
     }
+    // Its galaxy is there already, in the original's shape: "fits my window" is never in the rules of a game (#1083).
+    sim::settle_shape(*valid, sim::GalaxyShape::original);
     if (!session.sidecar) {
         session.sidecar = save::Sidecar{};
         session.sidecar->mode = save::SidecarMode::modern;
