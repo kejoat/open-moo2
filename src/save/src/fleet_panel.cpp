@@ -88,7 +88,14 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
         v.race_name = save.players[sight.owner].race;
     }
     v.head_name = sight.head_name;
-    if (!v.ships.empty() && v.ships.front().slot < save.ships.size()) {
+    // The view shows a foreign ship with orders in orbit (ViewOptions::orders_of_others_hidden): so does its box.
+    const bool hidden_orders = !v.own() && sight.star != sim::kNoStar && sight.spot != sim::FleetSpot::star_ordered &&
+                               !v.ships.empty() && v.ships.front().slot < save.ships.size() &&
+                               save.ships[v.ships.front().slot].mode == kOrdered;
+    if (hidden_orders) {
+        v.first_mode = 0;
+        v.star = sight.star;
+    } else if (!v.ships.empty() && v.ships.front().slot < save.ships.size()) {
         const Ship& first = save.ships[v.ships.front().slot];
         v.first_mode = first.mode;
         v.transit_eta = first.trip_turns_left;
