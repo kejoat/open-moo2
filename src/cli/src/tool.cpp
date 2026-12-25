@@ -81,9 +81,9 @@ void print_result(const CommandResult& r, bool json, std::ostream& out, std::ost
             out << "}" << schema << "}\n";
         } else {
             for (const auto& [key, value] : r.data) {
-                out << key << ": " << value << '\n';
+                out << key << ": " << log::printable(value) << '\n';
             }
-            out << r.text;
+            out << log::printable(r.text, false);  // the lines of a table are its own
         }
         return;
     }
@@ -91,7 +91,7 @@ void print_result(const CommandResult& r, bool json, std::ostream& out, std::ost
         out << "{\"ok\": false, \"error\": {\"code\": " << json_quote(r.error_code)
             << ", \"message\": " << json_quote(r.message) << "}" << schema << "}\n";
     } else {
-        err << "openmoo2-tool: " << r.message << '\n';
+        err << "openmoo2-tool: " << log::printable(r.message) << '\n';
     }
 }
 

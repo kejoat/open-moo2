@@ -42,7 +42,9 @@ Short, in English, for a reader who does not know the file. As long as needed to
 - **Not logged:** getters, plain calculations whose caller logs the result, code that only lends tables, everything per
   pixel or per frame. A loop over many things gets one line with the sum.
 - **Never in the log:** texts of the game (names of stars, leaders, technologies: use the id), what the player typed, whole
-  files, passwords. The home folder becomes `~` by itself. Text from mods and foreign files goes through `log::untrusted`.
+  files, passwords. The home folder becomes `~` by itself. Text from mods and foreign files goes through `log::untrusted`,
+  which also cuts it. Control signs become numbers (`\x1b`) in every line by itself; what a program writes to the console
+  goes through `log::printable` for the same reason (#1063).
 - **No effect on the game:** a log line in `sim` reads only. No random draws, no changed state, no `if` around game code.
 - **Free when off:** arguments are evaluated only when somebody takes the line, so expensive texts belong into the
   arguments (`joined(list)`), not into a variable before them.
