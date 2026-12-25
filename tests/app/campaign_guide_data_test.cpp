@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/campaign_guide.hpp"
+#include "openmoo2/app/tutorial_offer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -146,6 +148,57 @@ TEST_CASE("tutorial: the guide plays it to both endings and leaves no trace (nee
         }
         CHECK(ends[0] == ends[1]);
         CHECK(fs::is_empty(root / "saves"));
+    }
+}
+
+TEST_CASE("tutorial: YES at the question of the first start opens it, NO leaves the menu (needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool yes : {true, false}) {
+        for (const bool german : {false, true}) {
+            CAPTURE(yes, german);
+            const fs::path root = test::unique_root("tutorial-offer");
+            Play play(dir, root, 0, 0);
+            play.options.campaign_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns");
+            play.session.language = german ? Language::german : Language::english;
+            play.session.campaign_start.reset();
+            auto menu = app::open_main_menu(play.options, play.session);
+            REQUIRE(menu.has_value());
+            play.stack.request(ui::Transition::restart(std::move(*menu)));
+            std::optional<bool> answer;
+            app::TutorialOffer offer(play.session, play.stack, true, [&](bool said) {
+                answer = said;
+                if (said) {
+                    play.stack.request(app::open_tutorial(play.options, play.session));
+                }
+            });
+            const auto go = [&](int ticks) {
+                for (int i = 0; i < ticks; ++i) {
+                    play.stack.tick();
+                    offer.tick();
+                    play.stack.draw(play.surface);
+                    offer.draw(play.surface);
+                }
+            };
+            go(400);  // the menu has moved in
+            REQUIRE(play.stack.top()->name() == "main-menu");
+            REQUIRE(offer.layer().shown());
+            CHECK_FALSE(offer.layer().crowded());
+            const render::Rect button = offer.layer().layout().value().buttons.at(yes ? 0 : 1);
+            const render::Point at{button.x + button.w / 2, button.y + button.h / 2};
+            CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_down, at)));
+            CHECK(offer.mouse(mouse(ui::InputEvent::Type::mouse_up, at)));
+            CHECK(answer == yes);
+            go(100);
+            CHECK_FALSE(offer.layer().shown());
+            CHECK(play.stack.top()->name() == (yes ? "new-game-options" : "main-menu"));
+            CHECK((play.session.campaign_start != nullptr) == yes);
+            play.guide->tick();
+            CHECK(play.guide->running() == yes);
+        }
     }
 }
 

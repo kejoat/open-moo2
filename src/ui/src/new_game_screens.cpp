@@ -402,11 +402,6 @@ std::optional<MenuWord> MainMenuScreen::word_at(render::Point p) const {
     return std::nullopt;
 }
 
-HeldButton MainMenuScreen::lit_button(MenuButton button) const {
-    const auto b = std::ranges::find(buttons_, button, &MainMenuButtonPlace::button);
-    return b == buttons_.end() ? HeldButton{} : held_button((*b->faces)[1], {b->rect.x + places_.menu_x(), b->rect.y});
-}
-
 // The player's help texts belong to the original's six buttons, wherever they stand; the new ones keep the click.
 ScreenHelp MainMenuScreen::help() const {
     if (state_.opening) {

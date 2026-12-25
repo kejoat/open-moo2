@@ -811,9 +811,9 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
         out.text = words(own ? now.place->text : step.pages[page_]);
     }
     const bool next = !last_page() || only_reads();
-    const std::vector<std::string> labels = ui::tutorial_button_labels(german, false);
+    const std::vector<std::string> labels = ui::tutorial_button_labels(german);
     out.buttons = {next ? (german ? "Weiter" : "Next") : labels[0], labels[1]};
-    out.keep = ui::tutorial_keep_free(stack_.top()->name(), {}, picture);
+    out.keep = ui::tutorial_keep_free(stack_.top()->name(), picture);
     if (stack_.top()->name() != "colony") {
         out.keep.box.clear();  // the screen itself has said what must stay free
     }

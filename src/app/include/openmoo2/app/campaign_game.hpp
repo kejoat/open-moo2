@@ -59,6 +59,10 @@ struct CampaignStart {
                                                                    campaign::Level level);
 // --campaign PATH: reads the folder and starts it; the error names every mistake in the files.
 [[nodiscard]] Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session);
+// The folder of the tutorial that comes with the program (or stands in --campaign-dir), empty = there is none; and its
+// start from the question of the first start. A fault is told in a box over the main menu.
+[[nodiscard]] std::filesystem::path tutorial_folder(const Options& options);
+[[nodiscard]] ui::Transition open_tutorial(const Options& options, Session& session);
 
 // Lets the campaigns of this session go from station to station (Session::enter_station); `options` and `session` must
 // outlive it.
