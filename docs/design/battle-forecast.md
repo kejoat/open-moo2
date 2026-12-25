@@ -70,7 +70,7 @@ sides give the same words. The campaign's battle tells how many ships the minefi
 ## How often it is right
 
 Measured 2026-12-25 in games the computer players play among themselves (48 starts, up to 450 turns; in a second set
-every empire had a minefield at every star, because no computer player built one). Before every automatic battle of an
+of 34 starts every empire had a minefield at every star, because no computer player built one). Before every automatic battle of an
 empire three things were asked: the forecast as it was (ships only), the forecast with the seen defences, and 48 battles
 with everything as it really stood. "Right" = the same word as those 48 battles give; "opposite" = good instead of poor
 or the other way round.
@@ -84,8 +84,9 @@ or the other way round.
 | minefield (second set) | 133 | 85 / 8 % / 41 % | 95 % / 0 % |
 
 Ships only had no word for a colony without a ship. What is still wrong comes from what the player cannot know:
-officers, damage and special devices of the other ships, planet shields, troops. One estimate took at most 9 to 20 ms
-(40 pairs from real saves, two runs on a busy PC; before: 17 ms). A window with several colonies asks once for each.
+officers, damage and special devices of the other ships, planet shields, troops. The longest of 40 estimates
+from real saves took 3 to 20 ms, depending on how busy the PC was (before: 17 ms). A window with several colonies asks
+once for each.
 
 Tests: `tests/sim/battle_forecast_test.cpp` (what is not known changes nothing); `tests/app/forecast_test.cpp` (the same
 for the lines on the screen; with real saves, needs `MOO2_LBX_DIR` and `OPENMOO2_SCOUT_SAVES`, that the tables and the
