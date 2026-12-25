@@ -70,7 +70,7 @@ sides give the same words. The campaign's battle tells how many ships the minefi
 ## How often it is right
 
 Measured 2026-12-25 in games the computer players play among themselves (48 starts, up to 450 turns; in a second set
-of 34 starts every empire had a minefield at every star, because no computer player built one). Before every automatic battle of an
+of 34 starts every empire had a minefield at every star, because the computer players built none). Before every automatic battle of an
 empire three things were asked: the forecast as it was (ships only), the forecast with the seen defences, and 48 battles
 with everything as it really stood. "Right" = the same word as those 48 battles give; "opposite" = good instead of poor
 or the other way round.
