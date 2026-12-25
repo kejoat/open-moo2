@@ -536,9 +536,11 @@ ui::Transition next_turn_report(Session& session) {
         auto box = ui::load_notice_box_art(*session.assets);
         auto fonts = session.assets->fonts();
         if (box && fonts) {
-            return ui::Transition::push(std::make_unique<ui::TitledBoxScreen>(
+            auto shown = std::make_unique<ui::TitledBoxScreen>(
                 *box, *fonts, message_text(session, "JIMTEXT.LBX", kTextNewsTitle), std::move(story),
-                ui::kNoticeTextBaseMap, ui::BoxPlace::map));
+                ui::kNoticeTextBaseMap, ui::BoxPlace::map);
+            shown->set_cut_names(session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic);
+            return ui::Transition::push(std::move(shown));
         }
         OPENMOO2_LOG_WARN("app", "news: {}", !box ? box.error() : fonts.error());
         session.pending_news.clear();
