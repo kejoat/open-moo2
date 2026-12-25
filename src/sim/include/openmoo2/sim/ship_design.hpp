@@ -139,6 +139,8 @@ public:
     void strategic_weapons(RecordTable& d, int p, int hull) const;
     [[nodiscard]] std::int64_t strategic_design_cost(int p, int hull) const;
     void auto_strategic_design(int p, int slot, const std::vector<std::string>& hull_names);
+    // The same into a record; the slot keeps what it has.
+    void strategic_design(RecordTable& d, int p, int hull, const std::vector<std::string>& hull_names) const;
     void update_strategic_designs(int p, const std::vector<std::string>& hull_names);
     void update_strategic_ship(int ship);
 
