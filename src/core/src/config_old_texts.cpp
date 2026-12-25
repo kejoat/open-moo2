@@ -150,6 +150,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
     // Until 2026-12-25 (#989).
     "# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.",
+    // Until 2026-12-25 (#1083): the name of an option in the list of the rules.
+    "#    opt.galaxy.wide: Wide galaxy",
 });
 
 }  // namespace
