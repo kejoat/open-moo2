@@ -449,4 +449,12 @@ Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& 
     return best == row.choices.end() ? Bilingual{} : best->label;
 }
 
+std::string setting_choice_text(const ComfortSettings& values, const SettingRow& row, Language language) {
+    const int now = row.get(values);
+    const bool numbers = !row.choices.empty() && std::ranges::all_of(row.choices, [](const SettingChoice& c) {
+        return c.label.en == std::to_string(c.value);
+    });
+    return numbers ? std::to_string(now) : std::string{setting_choice_label(values, row).in(language)};
+}
+
 }  // namespace openmoo2::ui
