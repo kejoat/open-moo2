@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 160> kRegistry{{
+constexpr std::array<RuleOptionDef, 161> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -344,6 +344,12 @@ constexpr std::array<RuleOptionDef, 160> kRegistry{{
      "1.31: Greifst du ein befreundetes Reich ohne Kriegserklärung an und zerstörst viele Schiffe, bleibt es trotzdem "
      "freundlich, denn die Zahl springt ans andere Ende. Fix: Sie bleibt an ihrer Grenze stehen, und das Opfer wird "
      "wütend."},
+    {"fix.diplomacy.spy_truce_pair", F, true, true, "A promise not to spy goes to who asked",
+     "Spionageverzicht gilt für den, der fragt",
+     "1.31: when a computer player accepts to stop spying, it spares the first player, whoever asked. Fix: it spares "
+     "the one who asked. With one human nothing changes.",
+     "1.31: Wenn ein Computergegner zustimmt, nicht mehr zu spionieren, verschont er den ersten Spieler, egal wer "
+     "gefragt hat. Fix: Er verschont den, der gefragt hat. Mit nur einem menschlichen Spieler ändert sich nichts."},
     {"fix.diplomacy.surrender_technologies", F, false, true, "All technologies of a surrendered empire",
      "Alle Technologien eines kapitulierenden Reichs",
      "1.31: when an empire surrenders to another one, only 82 of its more than 200 technologies are looked at and "
