@@ -5,7 +5,7 @@ original screens, **Remake (Modern) only**, **off in Classic**, never changing a
 **off by default** (owner, 2026-12-23, decision S36), an exception to "Remake Recommended = every enhancement" (the settings file and the settings screen switch them on). Code: `core/comfort_settings.hpp`
 (`OverlaySettings`), `sim/map_overlay.hpp` (data), `ui/galaxy_map.*` (map drawing), `ui/colonies_list_screen.*` (list
 drawing), `ui/settings_screen.*` (switches), `app/app.cpp` (wiring). Second group: `sim/star_colonies.*` (data),
-`ui/more_overlays.*`, `ui/fleet_figures.*` (drawing), `ui/settings_screen.*` (switches), `app/comforts.*` (wiring).
+`ui/more_overlays.*`, `ui/map_areas.*`, `ui/fleet_figures.*` (drawing), `ui/settings_screen.*` (switches), `app/comforts.*` (wiring).
 
 ## Decision: comfort settings, not rule options
 
@@ -44,6 +44,8 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 | M7 | Unexplored star marker | A "?" at every star the viewer has not explored | Plan scouting | `NameTone::hidden` | **now** (`overlay_unexplored`) |
 | M8 | Production summary | Under the name of every own star: a pickaxe with the turns until the first item is done, and a red "!" when a colony builds nothing | Spot idle colonies | `ColoniesListRow` queue data (`sim::star_colonies`) | **now** (`overlay_production`) |
 | M9 | Range of the ships | One dotted outline around everything the own ships can reach from the colonies and outposts of the empire and its allies; while the panel of an own fleet is open, the range of that fleet | Plan outposts and attacks without trying each star | `MapOverlayView::supply`, `ship_range`, `FleetSight::range` | **now** (`overlay_ship_range`) |
+
+| M10 | Areas of the empires (#698) | The area every empire controls, with a border in its colour | See at a glance who lives where and where two empires meet | `NameTone::owner`, `owner_colour` (`sim::held_stars`) | **now** (`overlay_areas`) |
 
 ### Lists and other screens
 
@@ -91,6 +93,20 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
   Circles that overlap become one outline. No line without a limit. Two rules are not in the picture: a black hole can
   block a lane inside the outline, and an explored wormhole can lead out of it; the fleet panel's readout stays the
   judge for a single star.
+- **M10** (#698, decision S87: a setting of its own; off at first because it changes the look of the whole map). The rule: *a place belongs
+  to the empire that owns the nearest star, up to 4 parsecs away.*
+  - **Whose star it is** says the map itself: a star counts for the empire in whose colour its name is written. `sim::held_stars` gets the
+    finished `GalaxyView` and not the game's state, so the layer cannot know more than the map shows. A colony of an empire the player has not
+    met leaves no trace, no area and no bend in the border of another one. Several people at one computer each see their own.
+  - **Why no real range:** the range of ships or scanners, the size of colonies or their number would tell what the player does not know. So
+    the reach is the same for every empire and every star. It says who lives nearest, not who can fight there.
+  - **Order:** above the nebulae, below lines, names, stars, fleets and every other overlay. With the layer on the lines always come after the
+    nebulae.
+  - **Colours:** the border has the colour of the names. Inside each empire has a dark shade of its own from the map's palette, chosen by its hue: a tint
+    mixed from the bright colour finds no dark green and no dark brown there, so it showed the area of one empire in the colour of another. For
+    the five new colours the palette has only a brighter exact shade; it fills one pixel in four, which is as dark as the others. Only
+    the first 192 palette entries are used, because boxes over the map change some of the others. The border is as wide as the other lines
+    of the map and grows with the seamless zoom (#905); its place is exact to a part of a pixel.
 - **L4** shows the speed the trip planner uses (the empire's drive, plus the best navigator among the ships), the
   shortest range and the sum of the command points (hull class + 1 for each ship; a ship built in this turn counts from
   the next one, as in the command summary). There is no money figure per fleet: a ship costs money only when the empire
@@ -108,7 +124,8 @@ once because the screens read the settings at every drawing.
 `tests/core/comfort_settings_test.cpp` (keys, file round trip, Classic forced off), `tests/sim/map_overlay_test.cpp`
 (counts, ranges, arrivals), `tests/ui/galaxy_map_test.cpp` (octagon, off = identical pixels, only outline pixels
 change), `tests/sim/star_colonies_test.cpp` and `tests/ui/more_overlays_test.cpp` (second group, range outline, fleet
-figures), `tests/sim/commands_test.cpp` (a ship's figures leave the game state as it was),
+figures), `tests/sim/map_areas_test.cpp` and `tests/ui/map_areas_test.cpp` (areas: the rule, nothing unknown, off = the same picture,
+Classic), `tests/sim/commands_test.cpp` (a ship's figures leave the game state as it was),
 `tests/ui/colonies_list_screen_test.cpp` (growth text), `tests/ui/settings_screen_test.cpp` (the rows).
 Screenshots: `openmoo2 --headless --data DIR --load SAVE --settings FILE --snap N out.png` with a settings file that
 switches overlays on.

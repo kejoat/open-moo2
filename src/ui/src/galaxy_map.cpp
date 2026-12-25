@@ -20,6 +20,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/map_areas.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
@@ -1116,7 +1117,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             draw_relocation_lines(surface, painter, view, viewport);
         }
     };
-    if (viewport.lines_below_nebulae) {
+    // With the areas on, the lines always come after the nebulae: they lie above the areas.
+    const bool areas = overlays != nullptr && overlays->settings.areas;
+    if (viewport.lines_below_nebulae && !areas) {
         draw_lines();
     }
     for (const sim::Nebula& n : view.nebulae) {
@@ -1126,7 +1129,10 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
             draw_nebula(surface, art.nebulae[n.kind], step, viewport, viewport.to_screen(n.x, n.y));
         }
     }
-    if (!viewport.lines_below_nebulae) {
+    if (areas) {
+        draw_map_areas(surface, view, viewport);
+    }
+    if (!viewport.lines_below_nebulae || areas) {
         draw_lines();
     }
 

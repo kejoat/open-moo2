@@ -51,6 +51,16 @@ inline constexpr std::uint16_t kUnlimitedRange = 255;  // parsecs: farther than 
 // Arrivals of the viewer's fleets that are in transit (`FleetSight::eta` >= 0), grouped by destination star.
 [[nodiscard]] std::vector<Arrival> own_arrivals(const GalaxyView& view);
 
+// A star that belongs to an empire on the viewer's map.
+struct HeldStar {
+    std::uint16_t star = kNoStar;
+    std::uint8_t colour = 0;  // empire colour number
+};
+
+// The stars the areas of the map are made of (#698): those whose name the map writes in an empire's colour. It gets the
+// finished view and not the state, so it cannot know more than the player sees.
+[[nodiscard]] std::vector<HeldStar> held_stars(const GalaxyView& view);
+
 // Builds it from a state; changes nothing.
 [[nodiscard]] MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view);
 
