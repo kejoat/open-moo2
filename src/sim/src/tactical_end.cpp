@@ -116,6 +116,13 @@ void End::unload(TacticalBattle& tb, int i) {
     RecordTable& sh = t_.ships;
     if (sh.u8(ship, kShOwner) != S.u8(i, sf::owner)) {
         sh.set_mark(ship, 0);  // captured: it leaves the group of its campaign
+        // fix.leaders.captured_on_the_way: who was still travelling to it is not in the battle and goes home.
+        const int leader = sh.i16(ship, kShLeader);
+        if (c_.combat->fix_captured_on_the_way && leader > -1 && t_.leaders.i8(leader, kLeUnavailable) > 0) {
+            OPENMOO2_LOG_DEBUG("sim", "battle end: ship {} is taken, leader {} on the way to it goes home", ship,
+                               leader);
+            env_.officer_pool(leader);
+        }
     }
     sh.w8(ship, kShOwner, S.u8(i, sf::owner));
     for (int k = 0; k < 8; ++k) {
