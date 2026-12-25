@@ -641,6 +641,8 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
             CHECK(apply_command(s, rules, c).refusal == CommandRefusal::bad_refit);
             CHECK(same_tables(s, was));
         }
+        TurnState cheap = s;
+        cheap.ships.w16(4, 0x5E, 20);
         REQUIRE(apply_command(s, rules, refit_queue(4, 0)).ok());
         CHECK(queue_of(s)[0] == -104);
         CHECK(s.ships.u8(4, 0x64) == 4);  // being refitted
@@ -648,7 +650,12 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(s.ships.u8(4, 0x5C) == 7);             // the design's bytes
         CHECK(s.players.u8(kPlayer, 0x515) == 'R');  // design slot 5 holds the chosen design
         CHECK(s.ships.u8(4, 0x63) == kPlayer);
-        CHECK(s.ships.u16(4, 0x5E) == 0);  // the price of the refit (PRICE)
+        // The price (docs/re/ship-design.md section 11, #1194): a new ship costs 47, the empty hull of 70 less the
+        // discount of government 0. This one had cost 50, so the least counts, a quarter of the hull; one that had cost
+        // 20 pays twice the difference.
+        CHECK(s.ships.u16(4, 0x5E) == 17);
+        REQUIRE(apply_command(cheap, rules, refit_queue(4, 0)).ok());
+        CHECK(cheap.ships.u16(4, 0x5E) == 54);
         // The text form carries the refit and parses back to the same command.
         const Command again = refit_queue(7, 3, true);
         CHECK(to_text(again) == "build-queue 0 0 0 -107 -1 -1 -1 -1 -1 -1 refit 7 3 1");
