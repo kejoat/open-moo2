@@ -1785,6 +1785,19 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     if (!session.save || !session.assets) {
         return ui::Transition::stay();
     }
+    // A click between two windows of a turn, while the map still shows new ships in orbit that have left (#1082): from
+    // here on it shows the game the panel gives orders in, and the clicked fleet has another number there.
+    if (!session.new_ships_unread.leaving.empty()) {
+        const auto ship =
+            icon < map.view().fleets.size() ? ship_of_shown_fleet(session, map.view().fleets[icon]) : std::nullopt;
+        show_ships_leaving(session);
+        refresh_map(session, map);
+        const auto now = ship ? save::fleet_of_slot(*session.save, map.view(), *ship) : std::nullopt;
+        if (!now) {
+            return ui::Transition::stay();
+        }
+        icon = *now;
+    }
     OPENMOO2_LOG_DEBUG("app", "open_fleet_panel: icon {} of player {}", icon, session.viewer);
     auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name, session_view_options(session));
     if (!view) {
