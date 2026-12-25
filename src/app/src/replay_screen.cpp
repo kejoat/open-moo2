@@ -135,6 +135,10 @@ void ReplayScreen::refresh() {
             galaxy->set_view(sim::galaxy_view(*state, current, {}));
         }
     }
+    renew_buttons();
+}
+
+void ReplayScreen::renew_buttons() {
     for (std::size_t i = 0; i < kReplayButtons; ++i) {
         row_.enable(i, enabled(static_cast<ReplayButton>(i)));
     }
@@ -316,6 +320,8 @@ void ReplayScreen::travel(std::size_t turn) {
     on_the_way_ = player_->play_on();
     if (!on_the_way_) {
         arrived();
+    } else {
+        renew_buttons();  // the next click counts from the goal
     }
 }
 

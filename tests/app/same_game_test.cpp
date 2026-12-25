@@ -28,6 +28,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/replay_screen.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -915,6 +916,51 @@ TEST_CASE("replay: another program goes on with a recorded game (#1102)", "[app]
         CHECK(player->turn() == 2);
         CHECK(player->problem().find("checksum") != std::string::npos);
     }
+}
+
+// Clicks while a long way is played count from its goal, with the mouse as with the keys. Needs the player's pictures
+// for the bar.
+TEST_CASE("replay: buttons pressed on the way count from the goal (needs MOO2_LBX_DIR)", "[app][replay][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto p = recorded(content::from_utf8(data));
+    play(*p, 24);
+    auto opened = app::ReplayScreen::open(p->s);
+    INFO((opened ? std::string{} : opened.error()));
+    REQUIRE(opened.has_value());
+    app::ReplayScreen& screen = **opened;
+    const auto click = [&screen](app::ReplayButton b) {
+        const render::Rect at = screen.button(b);
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = {at.x + at.w / 2, at.y + at.h / 2};
+            (void)screen.handle(e);
+        }
+    };
+    const auto arrive = [&screen] {
+        for (int tick = 0; tick < 1000 && screen.player().turn() != screen.player().target(); ++tick) {
+            (void)screen.tick();
+        }
+        (void)screen.tick();
+    };
+    click(app::ReplayButton::forward_ten);
+    CHECK(screen.player().turn() < 10);  // still on the way
+    click(app::ReplayButton::forward_ten);
+    CHECK(screen.player().target() == 20);
+    arrive();
+    CHECK(screen.player().turn() == 20);
+    click(app::ReplayButton::forward_ten);
+    arrive();
+    REQUIRE(screen.player().turn() == 24);  // the last turn: nothing ahead
+    click(app::ReplayButton::back_ten);
+    click(app::ReplayButton::forward);  // at once: the button must be lit already
+    CHECK(screen.player().target() == 15);
+    arrive();
+    CHECK(screen.player().turn() == 15);
+    CHECK(screen.player().problem().empty());
 }
 
 TEST_CASE("replay: a recording is held to the game it belongs to (#1116)", "[app][replay][limits]") {

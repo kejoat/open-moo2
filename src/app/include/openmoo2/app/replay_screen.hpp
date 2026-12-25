@@ -50,6 +50,7 @@ public:
 private:
     ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art, std::uint16_t viewer);
     void refresh();
+    void renew_buttons();  // which of them can be pressed now
     [[nodiscard]] std::string label(ReplayButton b) const;
     [[nodiscard]] bool enabled(ReplayButton b) const;
     // A sentence of the player that nobody has read yet, as a box; stay() without one.
