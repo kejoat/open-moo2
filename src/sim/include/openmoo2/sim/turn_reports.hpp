@@ -18,6 +18,9 @@
 
 namespace openmoo2::sim {
 
+struct EconomyRules;
+struct TurnState;
+
 // ---- the news of the random events (docs/re/turn-reports.md section 2) ----
 
 // The values a story's placeholder codes read (docs/re/turn-reports.md section 2). A kind sets only the ones its
@@ -131,6 +134,13 @@ template <typename Draw>
 // `every_end`: as in news_variant.
 [[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng,
                                                  bool broadcast = true, bool every_end = false);
+
+// The ranking that follows the headline of kind 31 (0x21B6D): the numbers of the living empires, the best first, at
+// most six; of equals the lower number first. Everybody is listed, also empires the viewer has not met. `by` = the
+// slot's value: 0 production (the cost of the buildings), 1 population, 2 known technology, 3 ships by size.
+inline constexpr int kRankingNews = 31;
+inline constexpr std::size_t kRankedEmpires = 6;
+[[nodiscard]] std::vector<int> news_ranking(const TurnState& state, const EconomyRules& economy, int by);
 
 // ---- the announcement of an invader wave (docs/re/turn-reports.md section 3) ----
 
