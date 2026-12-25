@@ -640,10 +640,17 @@ void Events::determine_event() {
         if (turn < r_.late_turn && (kind == 2 || kind == 0x18)) {
             kind = -1;
         }
-        if (kind == 2 && !slot9_running()) {
+        // The original asks the wrong way round: comets, and monsters before their turn, come during a flux only.
+        if (kind == 2 && slot9_running() == r_.fix_flux_test) {
             kind = -1;
         }
         for (int i = 0; i < 5; ++i) {
+            if (r_.fix_flux_test) {
+                if (kind == 0x13 + i && (turn < r_.star_kind_turn[static_cast<std::size_t>(i)] || slot9_running())) {
+                    kind = -1;
+                }
+                continue;
+            }
             if (turn < r_.star_kind_turn[static_cast<std::size_t>(i)] && kind == 0x13 + i && !slot9_running()) {
                 kind = -1;
             }
