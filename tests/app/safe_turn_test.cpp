@@ -283,6 +283,27 @@ TEST_CASE("app: a turn that never comes to the saved question does not count (#5
     CHECK(g.session.save != before);
 }
 
+TEST_CASE("app: a turn that goes on after loading leaves the player's battle switches alone",
+          "[app][turn][battle-save]") {
+    Game g;
+    setup(g, "openmoo2-loaded-switches");
+    load(g);
+    const BattleSwitches mine{.fast = true, .moves = false, .missile_warning = false, .shields = true, .grid = false};
+    g.session.options.battle = mine;
+    int stored = 0;
+    g.session.remember_options = [&stored](const GameOptions&) { ++stored; };
+    // The turn was begun with other switches, and nobody changed one in it.
+    app::TurnRecord record;
+    record.options.battle = {.fast = false, .moves = true, .missile_warning = true, .shields = false, .grid = true};
+    record.again = true;
+    g.session.turn = std::make_shared<app::TurnRecord>(std::move(record));
+    const std::string err = app::end_turn(g.session);
+    INFO(err);
+    REQUIRE(err.empty());
+    CHECK(g.session.options.battle == mine);
+    CHECK(stored == 0);
+}
+
 namespace {
 
 // What a new game and its first turns come to with the data as they are: the error, or the game's bytes.
