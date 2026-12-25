@@ -112,13 +112,17 @@ std::vector<std::string> fixed_keys(std::string_view text) {
         word.clear();
     };
     bool action_name = false;  // inside of braces
+    char before = 0;
     for (const char c : text) {
         action_name = c == '{' || (action_name && c != '}');
         if (action_name || c == '}') {
-            begins = false;
+            // Empty braces stand for a word or for a whole sentence: what follows begins as if they were not there.
+            begins = begins && (c == '{' || before == '{');
+            before = c;
             word.clear();
             continue;
         }
+        before = c;
         if (std::isalnum(static_cast<unsigned char>(c)) != 0 || (static_cast<unsigned char>(c) & 0x80U) != 0) {
             word += c;
             continue;
@@ -135,6 +139,8 @@ std::vector<std::string> fixed_keys(std::string_view text) {
 TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][keys]") {
     CHECK(fixed_keys("Press F5 or V.") == std::vector<std::string>{"F5", "V"});
     CHECK(fixed_keys("A click. A key; so A all, {quick_save}, F10") == std::vector<std::string>{"A"});
+    CHECK(fixed_keys("The first. {} A second.").empty());
+    CHECK(fixed_keys("Press {} A now, {quick_save} V.") == std::vector<std::string>{"A", "V"});
     // The explanations of all settings. The leaders screen has two keys of its own, which nobody can change.
     for (const ui::SettingRow& row : ui::settings_rows()) {
         const std::string own = row.key == "leaders_map_names" ? "N" : row.key == "leaders_card" ? "K" : "";
