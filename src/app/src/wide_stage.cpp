@@ -114,6 +114,14 @@ int picture_step(render::Size area, const Options& options, Widescreen setting, 
     return out;
 }
 
+render::Size map_canvas(render::Size area, const Options& options, Widescreen setting, int picture_size) {
+    const int step =
+        picture_step(area, options, setting, picture_size,
+                     [](render::Size /*canvas*/, render::Size /*than*/, bool /*automatic*/) { return true; });
+    return wide_canvas(options, setting,
+                       render::compute_presentation(area, run_scaling(options, setting, false, step)));
+}
+
 std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting, int picture_size) noexcept {
     const auto scale = [&](int size) {
         return render::compute_presentation(area, run_scaling(options, setting, false, size)).scale;

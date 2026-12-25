@@ -20,6 +20,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/picture_row.hpp"
 #include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/map_layout.hpp"
@@ -856,4 +857,30 @@ TEST_CASE("picture size: another window puts the page into its middle again (#45
     CHECK(f.page->frame_y() == ui::frame_top(f.stack.box_scale().picture.h, 0));
     CHECK(f.inside());
     CHECK(f.told.picture_size == 2);  // it stays chosen
+}
+
+// The galaxy that fits the window (#1083) is asked for while a menu is open, but it is the map it has to fill.
+TEST_CASE("picture size: the canvas of the map, whatever screen is open", "[app][widescreen][newgame]") {
+    const app::Options player;
+    const auto canvas = [&player](Size window, int chosen) {
+        return app::map_canvas(window, player, Widescreen::crisp, chosen);
+    };
+    CHECK(canvas({1920, 1080}, 0) == Size{960, 540});
+    CHECK(canvas({1920, 1080}, 1) == Size{1920, 1080});
+    CHECK(canvas({5120, 1440}, 0).w <= 1280);  // the automatic size ends there
+    CHECK(canvas({5120, 1440}, 2) == Size{2560, 720});
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    CHECK(app::map_canvas({5120, 1440}, classic, Widescreen::crisp, 2) == Size{640, 480});
+    CHECK(app::map_canvas({5120, 1440}, player, Widescreen::off, 2) == Size{640, 480});
+    // What the start of a game makes of it, with eight empires in a large galaxy.
+    const auto shape = [&canvas](Size window, int chosen) {
+        const render::ClipRect area = ui::MapLayout::for_canvas(canvas(window, chosen)).area();
+        return sim::shape_for_window(area.x2 - area.x1 + 1, area.y2 - area.y1 + 1, 2, std::uint8_t{8});
+    };
+    CHECK(shape({5120, 1440}, 0) == sim::GalaxyShape::wide_21_9);
+    CHECK(shape({5120, 1440}, 2) == sim::GalaxyShape::wide_32_9);
+    CHECK(shape({3440, 1440}, 0) == sim::GalaxyShape::wide_21_9);
+    CHECK(shape({3440, 1440}, 2) == sim::GalaxyShape::wide_21_9);
+    CHECK(shape({1920, 1080}, 1) == sim::GalaxyShape::wide_16_9);
 }
