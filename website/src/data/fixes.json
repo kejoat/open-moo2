@@ -11330,6 +11330,60 @@
 			]
 		},
 		{
+			"id": "none.diplomacy.old_gift_thanks",
+			"state": "refuted",
+			"group": "events",
+			"title": {
+				"en": "Thanks again and again for an old gift",
+				"de": "Immer wieder Dank für ein altes Geschenk"
+			},
+			"sees": {
+				"en": "Reported: a computer player thanks for one old gift again and again.",
+				"de": "Gemeldet: Ein Computergegner dankt immer wieder für ein altes Geschenk."
+			},
+			"when": {
+				"en": "Not seen: in 400 accepted proposals after a gift not one brought thanks.",
+				"de": "Nicht gesehen: Bei 400 angenommenen Vorschlägen nach einem Geschenk kam nicht ein Dank."
+			},
+			"right": {
+				"en": "Thanks once.",
+				"de": "Einmal Dank."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "It does not happen. The thanks right after the gift comes; the later one is never said, because the program looks for the gift with the wrong one of the two.",
+				"de": "Es kommt nicht vor. Der Dank gleich nach dem Geschenk kommt; der spätere wird nie gesagt, weil das Programm das Geschenk beim falschen der beiden sucht."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "161"
+			},
+			"issue": 831,
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "checked",
+					"issue": 831,
+					"note": {
+						"en": "First taken for confirmed: the check had exchanged giver and taker.",
+						"de": "Zuerst für bestätigt gehalten: Die Prüfung hatte Geber und Empfänger vertauscht."
+					}
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",

@@ -215,7 +215,7 @@ Rec. = in Classic "Recommended". Without the switches Classic does as the origin
 | 157 | 0x589D6 | Characters of computer players ignore some race picks; their fighters are not smaller than allowed | `fix.ai.character_picks` | n |
 | 158 | 0x616A5, 0x4528F | **Refuted:** Computer ships with the engine upgrade get the bonus once, like human ones | - | - |
 | 160 | monster place 0xA1762 | Where wandering monsters and invaders appear, when they arrive and all later luck depend on the zoom of the map | `fix.events.arrival_without_zoom` | n |
-| 161 | gift 0x53723, answer 0x5272D | Once you have given something, one accepted proposal in four is answered with thanks for that gift, for the rest of the game | `fix.diplomacy.thanks_once` | y |
+| 161 | gift 0x53723 (its four calls), answer 0x5272D | **Refuted** (first taken for confirmed: the check had exchanged giver and taker): a gift marks the pair in the record of the empire that gets it, the answer looks into the giver's own record. So the thanks for a gift never comes with an accepted proposal, 0 of 400 | - | - |
 | 162 | demand answer 0x539D9 | "Stop spying" protects only the first player, whoever asked | `fix.diplomacy.spy_truce_pair` | y |
 | 163 | score 0x58F4A | **Refuted:** The race bonus of the score is the same before and after the advanced government | - | - |
 | 165 | 0x40148, 0x3868F | Attackers who lose a ship to the minefield and then destroy every defender still lose the battle | `fix.combat.minefield_winner` | n |
