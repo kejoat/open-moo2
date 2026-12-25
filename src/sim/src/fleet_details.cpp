@@ -100,6 +100,15 @@ void fill_hits(FleetsShip& ship, const TurnState& ts, const TurnRules& rules, co
 
 }  // namespace
 
+ShipHits ship_hits(const TurnState& ts, const TurnRules& rules, int ship) {
+    FleetsShip s;
+    s.slot = static_cast<std::uint16_t>(ship);
+    s.kind = 0;
+    DesignState ds = design_state(ts);
+    fill_hits(s, ts, rules, ShipDesign(rules.design, ds));
+    return {.max = s.max_hits, .left = s.hits};
+}
+
 // Everything the detail box of one ship shows.
 ShipDetails ship_details(TurnState& ts, const TurnRules& rules, int ship) {
     const RecordTable& sh = ts.ships;

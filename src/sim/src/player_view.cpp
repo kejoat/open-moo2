@@ -370,13 +370,13 @@ private:
 };
 
 // The tooltip's counts: every ship of the head's owner at the head's position (the original walks the whole ship table,
-// without the visibility test). `seen_only`: the repair, the ships of the fleet as the viewer sees it.
-FleetCounts fleet_counts(const GameState& state, const std::vector<const Ship*>& seen, bool seen_only) {
-    const Ship& head = *seen.front();
+// without the visibility test). `counted`: the repair leaves out what the viewer does not see. Ships with orders are a
+// fleet of their own but stand here, too, so the ships of the head's fleet alone would be too few.
+template <class Counted>
+FleetCounts fleet_counts(const GameState& state, const Ship& head, Counted counted) {
     FleetCounts c;
     for (const Ship& s : state.ships) {
-        if (s.owner != head.owner || s.x != head.x || s.y != head.y ||
-            (seen_only && std::ranges::find(seen, &s) == seen.end())) {
+        if (s.owner != head.owner || s.x != head.x || s.y != head.y || !counted(s)) {
             continue;
         }
         switch (s.kind) {
@@ -425,6 +425,9 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
     std::vector<FleetSight> out;
     for (const Group& g : groups) {
         const Ship& head = *g.ships.front();
+        const bool all = !options.count_seen_ships || me.all_seeing || head.owner == viewer;
+        const int best = all ? 0 : best_scan_value(state, me, viewer, head);
+        const auto counted = [&](const Ship& s) { return all || ship_seen(state, viewer, s, best, options); };
         FleetSight f{
             .owner = head.owner,
             .picture = !state.layout.special(head.owner)
@@ -434,7 +437,7 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
             .x = head.x,
             .y = head.y,
             .ships = static_cast<std::uint16_t>(g.ships.size()),
-            .counts = fleet_counts(state, g.ships, options.count_seen_ships),
+            .counts = fleet_counts(state, head, counted),
             .head_name = head.name};
         for (const Ship* member : g.ships) {
             f.members.push_back(static_cast<std::uint16_t>(member - state.ships.data()));

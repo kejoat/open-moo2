@@ -170,11 +170,20 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     const bool built_by_nobody = r.u8(0, sf::drive) == 0 && layout_of(ts.players).special(r.u8(0, sf::original_owner));
     fill(v, ts.players, ts.leaders, rules.design, rules.combat, built_by_nobody ? std::optional{6} : std::nullopt);
     if (rules.combat.fix_ship_numbers && ts.options.tactical_combat_off != 0) {
-        // A battle without Tactical Combat keeps all damage in one word; the original takes it off the structure alone.
-        const int damage = r.i16(0, sf::structure_damage);
-        const int armour = std::min(damage, r.i16(0, sf::armour));
-        r.w16(0, sf::armour, r.i16(0, sf::armour) - armour);
-        r.w16(0, sf::structure_damage, damage - armour);
+        // A battle without Tactical Combat keeps all damage in one word, and counts it against points of its own, more
+        // than a large hull has here; the original takes it off the structure alone. The window shows the share that is
+        // left of the ship's own points, the armour first, and at least one point while the ship is there.
+        const ShipHits hits = ship_hits(ts, rules, ship);
+        const int armour = r.i16(0, sf::armour);
+        const int own = armour + r.i16(0, sf::structure_max);
+        if (hits.max > 0 && hits.left < hits.max) {
+            const std::int64_t share = std::int64_t{own} * std::max(hits.left, 0);
+            const int left = std::max(static_cast<int>((share + hits.max - 1) / hits.max), 1);
+            r.w16(0, sf::armour, std::max(armour - (own - left), 0));
+            r.w16(0, sf::structure_damage, std::max(own - left - armour, 0));
+        } else {
+            r.w16(0, sf::structure_damage, 0);
+        }
     }
     ts.ships = kept;
     return v;

@@ -14,6 +14,13 @@ namespace openmoo2::sim {
 // What the ship adds to its fleet's speed, range and command points.
 [[nodiscard]] ShipTravel ship_travel(TurnState& state, const TurnRules& rules, int ship);
 
+// The hit points of a warship as the battle of this game counts them (0x702EA), all and what the damage has left.
+struct ShipHits {
+    std::int32_t max = 0;
+    std::int32_t left = 0;
+};
+[[nodiscard]] ShipHits ship_hits(const TurnState& state, const TurnRules& rules, int ship);
+
 // Fills the hit points of every listed warship and the details of the viewer's ships. `state` is borrowed: its tables
 // are the same afterwards.
 void fill_fleet_details(FleetsView& view, TurnState& state, const TurnRules& rules);

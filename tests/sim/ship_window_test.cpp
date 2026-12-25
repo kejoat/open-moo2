@@ -4,10 +4,13 @@
 // is the data-gated ui/ship_window_data_test.cpp.
 #include "openmoo2/sim/ship_window.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <filesystem>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -129,21 +132,45 @@ TEST_CASE("ship window: without Tactical Combat damage goes off the armour first
     s.options.tactical_combat_off = 1;
     TurnRules rules = classic_rules();
     const ShipWindowView whole = campaign_ship_window(s, rules, 0);
-    const int armour = whole.record.i16(0, sf::armour);
-    const int structure = whole.record.i16(0, sf::structure_max);
-    REQUIRE(armour > 0);
-    REQUIRE(structure > 0);
-    s.ships.w16(0, 0x7D, armour + 1);
-    const ShipWindowView original = campaign_ship_window(s, rules, 0);
-    CHECK(original.record.i16(0, sf::armour) == armour);
-    CHECK(original.record.i16(0, sf::structure_damage) == armour + 1);  // more than the structure: "-8 of 4"
-    rules.combat.fix_ship_numbers = true;
-    const ShipWindowView fixed = campaign_ship_window(s, rules, 0);
-    CHECK(fixed.record.i16(0, sf::armour) == 0);
-    CHECK(fixed.record.i16(0, sf::structure_damage) == 1);
-    CHECK(fixed.full_armour == whole.full_armour);
+    REQUIRE(whole.record.i16(0, sf::armour) > 0);
+    REQUIRE(whole.record.i16(0, sf::structure_max) > 0);
+    // Every hull: the battle gives the large ones more points than the window has, and damage up to its last point.
+    for (int hull = 0; hull <= 5; ++hull) {
+        CAPTURE(hull);
+        s.ships.w8(0, kHull, hull);
+        s.ships.w16(0, 0x7D, 0);
+        rules.combat.fix_ship_numbers = false;
+        const ShipWindowView full = campaign_ship_window(s, rules, 0);
+        const int plates = full.record.i16(0, sf::armour);
+        const int own = plates + full.record.i16(0, sf::structure_max);
+        const int points = ship_hits(s, rules, 0).max;
+        REQUIRE(points > 0);
+        int before = own;
+        for (const int damage : {0, 1, points / 4, points / 2, points - 1, points, points + 5}) {
+            CAPTURE(damage);
+            s.ships.w16(0, 0x7D, damage);
+            rules.combat.fix_ship_numbers = false;
+            const ShipWindowView original = campaign_ship_window(s, rules, 0);
+            CHECK(original.record.i16(0, sf::armour) == plates);
+            CHECK(original.record.i16(0, sf::structure_damage) == damage);
+            rules.combat.fix_ship_numbers = true;
+            const ShipWindowView fixed = campaign_ship_window(s, rules, 0);
+            const int armour_left = fixed.record.i16(0, sf::armour);
+            const int structure_left =
+                fixed.record.i16(0, sf::structure_max) - fixed.record.i16(0, sf::structure_damage);
+            CHECK(structure_left >= 1);
+            CHECK(armour_left >= 0);
+            CHECK((armour_left == 0 || structure_left == fixed.record.i16(0, sf::structure_max)));  // the armour first
+            const int left = armour_left + structure_left;
+            CHECK(left <= before);
+            CHECK(std::abs(left * points - own * std::max(points - damage, 0)) <= points);  // the share of the battle
+            CHECK(fixed.full_armour == full.full_armour);
+            before = left;
+        }
+    }
+    s.ships.w16(0, 0x7D, 3);
     s.options.tactical_combat_off = 0;  // with Tactical Combat the two have words of their own
-    CHECK(campaign_ship_window(s, rules, 0).record.i16(0, sf::structure_damage) == armour + 1);
+    CHECK(campaign_ship_window(s, rules, 0).record.i16(0, sf::structure_damage) == 3);
 }
 
 TEST_CASE("ship window: the owner's ship shield protects a planet's defences only (#853)", "[sim][ship-window]") {
