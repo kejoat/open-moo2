@@ -147,6 +147,122 @@ private:
 
 }  // namespace
 
+TEST_CASE("battle order: clicks on a weapon switch it off completely (#737)", "[tactical]") {
+    Field classic("");
+    classic.weapon(kMe, 0, kBeam, 10, kDefenceMount);
+    classic.wait();
+    Field remake(kOff);
+    remake.weapon(kMe, 0, kBeam, 10, kDefenceMount);
+    remake.wait();
+    const std::vector<int> original{0, -1, 1, 0, -1, 1};
+    const std::vector<int> repaired{0, kWeaponShut, 1, 0, kWeaponShut, 1};
+    for (std::size_t k = 0; k < original.size(); ++k) {
+        CAPTURE(k);
+        REQUIRE(give_order(classic.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+        REQUIRE(give_order(remake.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+        CHECK(classic.state_of(0) == original[k]);
+        CHECK(remake.state_of(0) == repaired[k]);
+    }
+}
+
+TEST_CASE("battle order: point defence respects a weapon that is completely off (#737)", "[tactical]") {
+    // Verified in the original's own code (routine oracle, 2026-12-25): a defence mount fires whatever the switch says,
+    // the area weapon only when it is not off.
+    struct Case {
+        int weapon, mods, clicks;
+        bool original, repaired;  // fires at the missiles
+    };
+    for (const Case& c : {Case{kBeam, kDefenceMount, 0, true, true}, Case{kBeam, kDefenceMount, 1, true, true},
+                          Case{kBeam, kDefenceMount, 2, true, false}, Case{kWeaponMissileKiller, 0, 0, true, true},
+                          Case{kWeaponMissileKiller, 0, 1, true, true}, Case{kWeaponMissileKiller, 0, 2, true, false},
+                          Case{kArea, 0, 1, true, true}, Case{kArea, 0, 2, false, false}}) {
+        for (const bool fixed : {false, true}) {
+            CAPTURE(c.weapon, c.clicks, fixed);
+            Field f(fixed ? kOff : "");
+            f.weapon(kMe, 0, c.weapon, 10, c.mods);
+            f.weapon(kMe, 1, kBeam, 10, kDefenceMount);  // stays on: each slot has its own switch
+            f.wait();
+            for (int k = 0; k < c.clicks; ++k) {
+                REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+            }
+            const int before = f.state_of(0);
+            f.missiles_arrive();
+            CHECK((f.shots(0) == 0) == (fixed ? c.repaired : c.original));
+            CHECK(f.state_of(0) == before);
+            if (c.weapon != kArea) {  // the area weapon leaves nothing for the next one
+                CHECK(f.shots(1) == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("battle order: completely off stays so, held comes back (#737)", "[tactical]") {
+    Field f(kOff);
+    f.weapon(kMe, 0, kBeam, 10, kDefenceMount);
+    f.weapon(kMe, 1, kBeam, 10);
+    f.wait();
+    REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+    REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+    REQUIRE(give_order(f.battle(), {Order::weapon_state, 1}) == TacticalRefusal::none);
+    CHECK(f.state_of(0) == kWeaponShut);
+    CHECK(f.state_of(1) == 0);
+    Access::turn_begins(f.battle(), kMe);
+    CHECK(f.state_of(0) == kWeaponShut);
+    CHECK(f.state_of(1) == 1);
+    // It does not fire at ships either, in its turn or as defensive fire.
+    f.put(kFoe, 33, 30);
+    CHECK_FALSE(f.battle().slot_bears(0, kFoe, false));
+    f.weapon(kMe, 1, 0, 0);
+    Access::fire_ship(f.battle(), kMe, kFoe);
+    CHECK(f.shots(0) == 10);
+}
+
+TEST_CASE("battle order: AUTO switches every weapon on again, as before (#737)", "[tactical]") {
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        Field f(fixed ? kOff : "");
+        f.weapon(kMe, 0, kBeam, 10, kDefenceMount);
+        f.wait();
+        REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+        REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+        REQUIRE(give_order(f.battle(), {Order::auto_play}) == TacticalRefusal::none);
+        for (int k = 0; k < 40 && f.state_of(0) != 1; ++k) {
+            (void)f.battle().step();
+        }
+        CHECK(f.state_of(0) == 1);
+    }
+}
+
+// "Completely off" is the word of the person who steers the ship. For everybody else the original's rule stands: every
+// weapon with point defence fires, the area weapon stays silent when it is off.
+TEST_CASE("battle order: AUTO and a new owner defend a ship as in the original (#737)", "[tactical]") {
+    enum class Who { person, on_auto, taken };
+    for (const Who who : {Who::person, Who::on_auto, Who::taken}) {
+        for (const auto& [weapon, mods, original] :
+             {std::tuple{kBeam, kDefenceMount, true}, std::tuple{kWeaponMissileKiller, 0, true},
+              std::tuple{kArea, 0, false}}) {
+            CAPTURE(static_cast<int>(who), weapon);
+            Field f(kOff);
+            f.weapon(kMe, 0, weapon, 10, mods);
+            f.wait();
+            REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+            REQUIRE(give_order(f.battle(), {Order::weapon_state, 0}) == TacticalRefusal::none);
+            REQUIRE(f.state_of(0) == kWeaponShut);
+            if (who == Who::on_auto) {  // before the ship has had its turn under AUTO
+                f.state().auto_attacker = f.state().auto_defender = 1;
+            } else if (who == Who::taken) {  // by a computer player; its side is not "on AUTO"
+                const int foe = f.ships().u8(kFoe, sf::owner);
+                f.state().combat.players.w8(foe, pf::control, 1);
+                f.ships().w8(kMe, sf::owner, foe);
+                f.ships().w8(kFoe, sf::owner,
+                             f.ships().u8(kOther, sf::owner));  // the missiles come from the other side
+            }
+            f.missiles_arrive();
+            CHECK((f.shots(0) == 0) == (who != Who::person && original));
+        }
+    }
+}
+
 TEST_CASE("battle order: ship initiative counts the whole beam attack (#730)", "[tactical]") {
     // Values of the original read in its own code (0x42e66, routine oracle, 2026-12-25).
     struct Case {

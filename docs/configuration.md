@@ -251,6 +251,7 @@ voice_volume = 100
 #    fix.combat.missile_field_share: The missile field stops half
 #  * fix.combat.out_of_range_reads: Ground battery shots are not lost
 #    fix.combat.planet_range: Same distance to a planet on all sides
+#    fix.combat.point_defence_off: Point defence can be switched off
 #    fix.combat.raid_last_system: Raids reach the last system
 #    fix.combat.repaired_parts_work: Repaired parts work again
 #    fix.combat.screen_independent_rules: Combat rules independent of the screen

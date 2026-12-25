@@ -467,8 +467,12 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
             break;
         case Kind::weapon_state: {
             const int at = sf::weapon(order.a, sf::w_state);
-            const int state = S.i8(cur, at) - 1;
-            S.w8(cur, at, (state < kStateOff ? kStateOn : state) & 0xFF);
+            const int now = S.i8(cur, at);
+            int next = now - 1 < kStateOff ? kStateOn : now - 1;
+            if (options_.defence_off) {  // the last step is off in every way
+                next = now == kStateOn ? 0 : now == 0 ? kWeaponShut : kStateOn;
+            }
+            S.w8(cur, at, next & 0xFF);
             if (S.i8(cur, at) != kStateOn && S.i16(cur, sf::weapon(order.a, sf::w_id)) == kTractorWeapon) {
                 S.w8(cur, sf::tractor_target, 0xFF);
             }
@@ -564,6 +568,12 @@ void TacticalBattle::scroll_view(int dx, int dy) {
     }
     s_.view_x = x;
     s_.view_y = y;
+}
+
+bool TacticalBattle::by_hand(int i) const {
+    const int owner = ships().u8(i, sf::owner);
+    const bool attacker = owner == (s_.combat.attacker_player & 0xFFFF);
+    return c_.human_slot(owner) && (attacker ? s_.auto_attacker : s_.auto_defender) != 1;
 }
 
 // Whether slot k of the current ship would fire at the target (for the weapon list of the screen).

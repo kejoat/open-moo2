@@ -1349,7 +1349,7 @@ void TacticalBattle::turn_start(int i) {
             } else {
                 S.w8(i, slot_off(k, sf::w_shots), cnt);
             }
-            if (S.u8(i, slot_off(k, sf::w_state)) != 0xFF) {
+            if (S.i8(i, slot_off(k, sf::w_state)) >= 0) {  // held: on again; off stays off
                 S.w8(i, slot_off(k, sf::w_state), 1);
             }
             const int kind = w_kind(w);
@@ -1422,11 +1422,11 @@ void TacticalBattle::overwatch(int mover, int x1, int y1, int x2, int y2) {
                     OPENMOO2_LOG_DEBUG("sim", "overwatch: ship {} fires at moving ship {}, distance {}", si, mover, d1);
                     std::array<int, 8> saved{};  // not an empire's: per weapon slot
                     for (int k2 = 0; k2 < 8; ++k2) {
-                        const int st = S.u8(si, slot_off(k2, sf::w_state));
-                        saved[static_cast<std::size_t>(k2)] = st;
+                        const int st = S.i8(si, slot_off(k2, sf::w_state));
+                        saved[static_cast<std::size_t>(k2)] = st & 0xFF;
                         const int w = S.i16(si, slot_off(k2, sf::w_id));
                         const int mods = S.u16(si, slot_off(k2, sf::w_mods));
-                        if (w_kind(w) == 0 && st != 0xFF && (mods & 2) == 0 && (mods & 4) == 0) {
+                        if (w_kind(w) == 0 && st >= 0 && (mods & 2) == 0 && (mods & 4) == 0) {
                             S.w8(si, slot_off(k2, sf::w_state),
                                  s16(expected_slot_damage(si, k2, mover, 0, d1)) > 0 ? 1 : 0xFF);
                         } else {
@@ -2529,8 +2529,11 @@ void TacticalBattle::point_defence(int i, int x, int y, int m) {
         S.w8(i, slot_off(k, sf::w_state), 0xFF);
     }
     for (int k = 0; k < 8 && K.i16(m, mf::weapon) > 0 && !stopped(); ++k) {
+        if (saved[static_cast<std::size_t>(k)] == kWeaponShut && by_hand(i)) {
+            continue;  // switched off in every way; 1.31 fires whatever the switch says
+        }
         const int w = S.i16(i, slot_off(k, sf::w_id));
-        const bool sphere = w == 0xD && saved[static_cast<std::size_t>(k)] != -1 && sphere_safe(i);
+        const bool sphere = w == 0xD && saved[static_cast<std::size_t>(k)] >= 0 && sphere_safe(i);
         S.w8(i, slot_off(k, sf::w_state), 1);
         if ((w_kind(w) == 0 && (S.u16(i, slot_off(k, sf::w_mods)) & 4) != 0) || sphere || w == 0x21) {
             const int px = s16(x - ox);

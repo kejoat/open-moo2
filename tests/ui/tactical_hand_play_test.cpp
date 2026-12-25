@@ -23,9 +23,11 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "openmoo2/ui/wide_tactical.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -1013,4 +1015,62 @@ TEST_CASE("tactical screen: the key Z starts the super-fast rules in Classic onl
             CHECK(screen->run()->state.fast_forward == 0);
         }
     }
+}
+
+// Off has two meanings: the original's point defence fires all the same, the Remake's is silent, and the line says so.
+TEST_CASE("tactical screen: clicks on a weapon line switch it off completely and show it (#737)", "[ui][tactical]") {
+    const bool remake = GENERATE(false, true);
+    const int layout = GENERATE(0, 1, 2);  // the original's panel, the same on a wide canvas, the wide one's tiles
+    const bool defends = GENERATE(false, true);  // the mount for point defence
+    CAPTURE(remake, layout, defends);
+    const std::int32_t width = layout == 0 ? 640 : 1280;
+    static const ComfortFeatures comforts{};
+    const ui::BattleTilePlan plan = layout == 2 ? ui::battle_tiles_for(width, comforts) : ui::BattleTilePlan{};
+    auto run = human_run();
+    run->options.defence_off = remake;
+    run->comforts = layout == 2 ? &comforts : nullptr;
+    sim::RecordTable& S = run->state.combat.ships;
+    for (int k = 1; k < run->state.combat.count; ++k) {
+        S.w16(k, sf::weapon(0, sf::w_id), 3);
+        S.w16(k, sf::weapon(0, sf::w_mods), defends ? 4 : 0);
+        S.w8(k, sf::weapon(0, sf::w_count), 5);
+        S.w8(k, sf::weapon(0, sf::w_state), 1);
+    }
+    const auto screen = open_screen(std::move(run));
+    screen->set_canvas_width(width);
+    ticks_to_wait(*screen);
+    REQUIRE(screen->waiting());
+    const sim::TacticalState& s = screen->run()->state;
+    const int ship = s.current;
+    render::Point line = ui::TacticalPanelPlaces::for_tiles({width, 480}, plan)
+                             .on_canvas(render::Point{ui::kTacticalRowX1 + 10, ui::kTacticalRowY + 3});
+    if (layout == 2) {
+        const ui::BattleTilePlace* weapons = plan.find(true, BattleContent::weapons);
+        REQUIRE(weapons != nullptr);
+        line = {weapons->from + 30, ui::kTacticalRowY + 3};
+    }
+    const auto look = [&] {
+        const auto lines = ui::tactical_weapon_lines(s, nullptr, classic().combat, ui::TacticalTexts{}, ship, {});
+        REQUIRE_FALSE(lines.empty());
+        return lines.front();
+    };
+    using Look = ui::TacticalPanelLine::Look;
+    CHECK_FALSE(look().shut);
+    CHECK(screen->tooltip(line).starts_with("On.") == remake);
+    click(*screen, line);
+    CHECK(s.combat.ships.i8(ship, sf::weapon(0, sf::w_state)) == 0);
+    CHECK_FALSE(look().shut);
+    CHECK(look().look == Look::used);
+    CHECK(screen->tooltip(line).starts_with("Held") == remake);
+    CHECK((screen->tooltip(line).find("missiles") != std::string::npos) == (remake && defends));
+    click(*screen, line);
+    CHECK(s.combat.ships.i8(ship, sf::weapon(0, sf::w_state)) == (remake ? sim::kWeaponShut : -1));
+    CHECK(look().shut == remake);
+    CHECK((look().look == Look::off || !remake));
+    CHECK(screen->tooltip(line).starts_with("Off") == remake);
+    CHECK((screen->tooltip(line).find("also against missiles") != std::string::npos) == (remake && defends));
+    CHECK(screen->tooltip({line.x, 100}).empty());  // the map has none
+    click(*screen, line);
+    CHECK(s.combat.ships.i8(ship, sf::weapon(0, sf::w_state)) == 1);
+    CHECK_FALSE(look().shut);
 }

@@ -120,7 +120,7 @@ struct TacticalOrder {
         fire_ship,       // fire the slots that are on at record a
         fire_stack,      // fire the slots that are on at missile / fighter stack a
         select,          // own ship a acts now (also one that was done)
-        weapon_state,    // weapon slot a: on -> held once -> off -> on
+        weapon_state,    // weapon slot a: on -> held once -> off -> on (which "off": TacticalOptions::defence_off)
         retreat,         // the ship leaves at the start of its next turn
         auto_play,       // AUTO of the ship's side on / off
         end_turn,        // the side's turn is over for all its ships
@@ -376,6 +376,7 @@ private:
     // rule switches: the effects as the rules see them (Q9) and as the screen sees them
     [[nodiscard]] bool effects_on() const;
     [[nodiscard]] bool rules_effects() const;
+    [[nodiscard]] bool by_hand(int i) const;  // a person steers ship i: its owner is human and not on AUTO
     [[nodiscard]] bool fast_steps() const;
     [[nodiscard]] bool step_shown(int n, int every) const;
     // Repairs of damage and special weapons (tactical_damage_fixes.cpp).

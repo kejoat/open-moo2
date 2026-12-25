@@ -65,6 +65,20 @@ inline void print_centred(Surface& surface, const render::FontSet& fonts, const 
                           std::int32_t x, std::int32_t y, std::string_view text) {
     print(surface, fonts, style, x - render::text_width(fonts, style, text) / 2, y, text);
 }
+// A line through words of the list from column x1 to x2: a weapon that is switched off in every way.
+inline void strike(Surface& surface, const render::TextStyle& style, std::int32_t x1, std::int32_t x2, std::int32_t y) {
+    constexpr std::int32_t kMiddle = 4;  // of the list's letters
+    const auto& clip = surface.clip();
+    const std::int32_t from = std::max(x1, clip ? clip->x1 : 0);
+    const std::int32_t to = std::min(x2, clip ? clip->x2 : surface.width() - 1);
+    if (y + kMiddle < (clip ? clip->y1 : 0) || y + kMiddle > (clip ? clip->y2 : surface.height() - 1)) {
+        return;
+    }
+    const auto row = surface.pixels().row(y + kMiddle);
+    for (std::int32_t x = from; x <= to; ++x) {
+        row[static_cast<std::size_t>(x)] = style.colours[1];
+    }
+}
 // The style of a line of the lists; with `line_colours` blue for what works and orange for what is out of order.
 inline render::TextStyle shown_style(const Surface& surface, TacticalPanelLine::Look look) {
     using Look = TacticalPanelLine::Look;
