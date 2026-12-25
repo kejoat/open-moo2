@@ -98,7 +98,7 @@ The setting "Shape" gets five steps. All of them have the same area and number o
 | Original | none | 1 x 1 | 1.27 : 1 | 4:3 |
 | 16:9 | `opt.galaxy.wide` (as today, byte for byte) | 6/5 x 5/6 | 1.82 : 1 | 1.80 at 1920x1080 |
 | 21:9 | `opt.galaxy.wide_21_9` | 7/5 x 5/7 | 2.48 : 1 | 2.53 at 3440x1440 |
-| 32:9 | `opt.galaxy.wide_32_9` | 7/4 x 4/7 | 3.87 : 1 | none today, see below |
+| 32:9 | `opt.galaxy.wide_32_9` | 7/4 x 4/7 | 3.87 : 1 | 3.79 at 5120x1440 with picture size 2 |
 | Fits my window | `opt.galaxy.fit_window` | one of the above | | |
 
 **Measured** with the real generator, 1000 seeds a row, every size, with 3 to 8 and with 13 empires (small: up to 8):
@@ -134,10 +134,10 @@ same whatever is drawn tells nothing. The option itself is then replaced by the 
 shape and never the window: the same seed and settings give the same map on every computer. What is remembered for the next new game
 is "fits my window". The window of the settings says which shape it is now ("With your window as it is now: 21:9."). In no preset; Classic never.
 
-**A 32:9 window gets 21:9 today.** The canvas ends at 1280 columns ([`widescreen.md`](widescreen.md) "Size and scale"), so the map's area
-is 2.85 : 1 at 5120x1440 and 2.49 : 1 at 3840x1080, with the backdrop at the sides. 21:9 is the nearest shape there; a 32:9 galaxy
-leaves room above and below. The step to 32:9 is ready for a map that uses the whole width (a picture size chosen by the player,
-#454: 3.79 : 1 at 5120x1440 with 2). Then `Session::canvas` has to give the canvas of the map, not that of the menu that is open.
+**32:9 needs a map over the whole width.** The automatic picture size ends at 1280 columns ([`widescreen.md`](widescreen.md) "Size and
+scale"): the map's area is 2.85 : 1 at 5120x1440 and 2.49 : 1 at 3840x1080, with the backdrop at the sides, and 21:9 is the nearest
+shape. A picture size chosen by the player (#454) gives all columns: 3.79 : 1 at 5120x1440 with 2, and "Window" gives 32:9. The
+menus may stand at another scale than the map, so the start asks `app::map_canvas` and not the screen that is open.
 
 **Limits that grow**: the galaxy block accepts widths up to 4781 (huge, three times the stars, 32:9) instead of 3278, and the whole-map
 scale that goes with it.

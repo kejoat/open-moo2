@@ -157,7 +157,7 @@ std::string refuse_tables(Session& session, const std::string& error) {
 // empires = a random one, which the shape must not tell.
 sim::GalaxyShape shape_of_window(const Session& session, std::uint8_t galaxy_size,
                                  std::optional<std::uint8_t> empires) {
-    const render::Size canvas = session.canvas ? session.canvas() : render::Size{640, 480};
+    const render::Size canvas = session.map_canvas ? session.map_canvas() : render::Size{640, 480};
     const render::ClipRect area = ui::MapLayout::for_canvas(canvas).area();
     return sim::shape_for_window(area.x2 - area.x1 + 1, area.y2 - area.y1 + 1, galaxy_size, empires);
 }
