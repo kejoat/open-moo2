@@ -155,8 +155,12 @@ struct Shown {
             [&](Size canvas, Size than, bool automatic) { return stack.shows_more(canvas, than, automatic); });
         p = layout(player, Widescreen::crisp, window, own, stack.fills_height());
         const int factor = p.chosen ? app::box_factor(window, player, Widescreen::crisp, own) : 1;
-        stack.set_canvas(app::wide_canvas(player, Widescreen::crisp, p),
-                         {.now = p.chosen, .box_factor = factor, .other_canvases = step > 0});
+        stack.set_canvas(
+            app::wide_canvas(player, Widescreen::crisp, p),
+            {.now = p.chosen,
+             .box_factor = factor,
+             .other_canvases = step > 0,
+             .automatic = app::wide_canvas(player, Widescreen::crisp, layout(player, Widescreen::crisp, window, 0))});
         ui::Surface surface;
         surface.set_palette(colours);
         stack.draw(surface);
@@ -498,7 +502,23 @@ TEST_CASE("picture size: the row offers the steps of the window, the next click 
     page.values = {};
     CHECK(page.shown() == "Automatic (1x)");
     page.click();
-    CHECK(page.values == ComfortSettings{});  // there is nothing else
+    CHECK(page.values == ComfortSettings{});  // there is nothing else, and the page says why
+    REQUIRE(page.row.note(page.row.row()));
+    CHECK(page.row.note(page.row.row())->en == "This window is too small for another size.");
+    for (const Size window : {Size{3840, 1080}, Size{3840, 1200}, Size{1440, 2560}}) {
+        CAPTURE(window.w, window.h);
+        page.window = window;
+        CHECK(page.shown() == "Automatic (2x)");
+        REQUIRE(page.row.note(page.row.row()));
+        CHECK(page.row.note(page.row.row())->en == "No smaller size in this window: 1x would be too small to read.");
+        // Chosen in another window: that is the reason, not that it would not fit.
+        page.values.picture_size = 1;
+        CHECK(page.shown() == "1x");
+        REQUIRE(page.row.note(page.row.row()));
+        CHECK(page.row.note(page.row.row())->en ==
+              "1x would be too small to read in this window: it shows the automatic size.");
+        page.values.picture_size = 0;
+    }
 }
 
 TEST_CASE("picture size: a step from another window stays chosen, and the page says what is shown (#454)",
@@ -528,6 +548,7 @@ TEST_CASE("picture size: a step from another window stays chosen, and the page s
 TEST_CASE("picture size: only with Crisp, and Defaults sets back both (#454)", "[app][settings][picture-size]") {
     app::PictureRow row([] { return Size{3840, 2160}; });
     ComfortSettings values;
+    values.widescreen = Widescreen::crisp;
     CHECK_FALSE(app::picture_size_lock(values, row.row()));
     values.widescreen = Widescreen::fill;
     CHECK(app::picture_size_lock(values, row.row()));
@@ -537,7 +558,7 @@ TEST_CASE("picture size: only with Crisp, and Defaults sets back both (#454)", "
     other.key = "vsync";
     CHECK_FALSE(app::picture_size_lock(values, other));
 
-    values.widescreen = Widescreen::fill;
+    values.widescreen = Widescreen::off;  // no default, whatever new players get
     values.picture_size = 2;
     std::vector<ui::SettingRow> all = ui::settings_rows();
     all.push_back(row.row());
@@ -548,12 +569,291 @@ TEST_CASE("picture size: only with Crisp, and Defaults sets back both (#454)", "
     screen.set_refresh([&row](ComfortSettings& v, std::vector<ui::SettingRow>& rows) { row.refresh(rows, v); });
     // The button Defaults.
     const render::Rect button = screen.layout().button(ui::PageButton::standard);
+    const Point on_it{button.x + button.w / 2, button.y + button.h / 2};
+    CHECK(screen.click_sound(on_it) == ui::ClickSound::button);
     for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
         ui::InputEvent e;
         e.type = type;
-        e.pos = {button.x + button.w / 2, button.y + button.h / 2};
+        e.pos = on_it;
         screen.handle(e);
     }
-    CHECK(told.widescreen == Widescreen::crisp);
+    CHECK(told.widescreen == default_comfort_settings().widescreen);
     CHECK(told.picture_size == 0);
+    // What a new player has is the default: nothing is left to set back.
+    ui::SettingsScreen fresh(nullptr, default_comfort_settings(), {},
+                             {.title = {"T", "T"}, .rows = ui::page_rows(ui::SettingsPage::graphics, all)});
+    CHECK(fresh.click_sound(on_it) == ui::ClickSound::none);
+}
+
+namespace {
+
+// A key opens the screen behind it with the original's fade.
+class Opener final : public ui::Screen {
+public:
+    explicit Opener(std::unique_ptr<ui::Screen> behind) : behind_(std::move(behind)) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "opener"; }
+    ui::Transition handle(const ui::InputEvent& event) override {
+        return event.type == ui::InputEvent::Type::key_down
+                   ? ui::Transition::push(std::move(behind_)).fading(true, true)
+                   : ui::Transition::stay();
+    }
+    void draw(ui::Surface& surface) override { surface.fill(0); }
+
+private:
+    std::unique_ptr<ui::Screen> behind_;
+};
+
+}  // namespace
+
+TEST_CASE("picture size: after a fade the new screen hears once where the pointer rests (#454)",
+          "[app][wide][picture-size]") {
+    std::optional<Point> pointed;
+    ui::ScreenStack stack;
+    stack.set_fade_speed(100);
+    stack.push(std::make_unique<Opener>(std::make_unique<Probe>(kKinds[3], pointed)));
+    app::PointerNews news;
+    CHECK_FALSE(news.tell(stack, {500, 300}));  // nothing has changed
+    ui::InputEvent open;
+    open.key = ui::Key::enter;
+    stack.handle(open);
+    REQUIRE(stack.fading());
+    news.size_changed();
+    int waited = 0;
+    while (stack.fading() && waited < 1000) {
+        CHECK_FALSE(news.tell(stack, {500, 300}));
+        CHECK_FALSE(pointed);
+        stack.tick();
+        ++waited;
+    }
+    CHECK(waited > 1);
+    REQUIRE(stack.top()->name() == "colony");
+    CHECK(news.tell(stack, {500, 300}));
+    CHECK(pointed == Point{500, 300});
+    pointed.reset();
+    CHECK_FALSE(news.tell(stack, {500, 300}));  // once is enough: the keys' choice stays
+    CHECK_FALSE(pointed);
+}
+
+// ---- the page over the map: its own line changes its size under the pointer ----------------------------------------
+
+namespace {
+
+// The program's way with the page open over the map (app.cpp, lay_out_again), with a hand that stays at a pixel of the
+// window.
+struct PageOverMap {
+    Size window;
+    formats::Vga6Palette colours = all_different();
+    std::optional<Point> on_map;
+    int monitor = 0;  // rows that would change something else, right above the line
+    int resolution = 0;
+    int clicked_beside = 0;
+    std::vector<ui::SettingChoice> choices{{0, {"a", "a"}}, {1, {"b", "b"}}, {2, {"c", "c"}}};
+    app::PictureRow row{[this] { return window; }};
+    ComfortSettings told;
+    ui::ScreenStack stack;
+    ui::SettingsScreen* page = nullptr;
+    std::optional<Shown> now;
+    Point hand{};
+
+    explicit PageOverMap(Size size, int step = 0) : window(size) {
+        told.picture_size = step;
+        std::vector<ui::SettingRow> all = ui::settings_rows();
+        const auto other = [&](std::string_view key, int& value) {
+            ui::SettingRow r;
+            r.key = key;
+            r.kind = ui::SettingKind::choice;
+            r.label = r.help = {"x", "x"};
+            r.get = [&value](const ComfortSettings&) { return value; };
+            r.set = [&value](ComfortSettings&, int n) { value = n; };
+            r.choices = choices;
+            all.push_back(r);
+        };
+        other("start_as", clicked_beside);
+        other("monitor", monitor);
+        other("resolution", resolution);
+        other("vsync", clicked_beside);
+        row.refresh(told);
+        all.push_back(row.row());
+        auto made = std::make_unique<ui::SettingsScreen>(
+            nullptr, told, [this](const ComfortSettings& v, bool) { told = v; },
+            ui::SettingsList{.title = {"T", "T"}, .rows = ui::page_rows(ui::SettingsPage::graphics, all)});
+        made->set_refresh([this](ComfortSettings& v, std::vector<ui::SettingRow>& rows) { row.refresh(rows, v); });
+        page = made.get();
+        stack.push(std::make_unique<Probe>(kKinds[0], on_map));
+        stack.push(std::move(made));
+        now.emplace(stack, window, told.picture_size, colours);
+    }
+    // The place of a line of the page, `column` dots from its left edge, at most its right end.
+    [[nodiscard]] Point line(std::string_view key, std::int32_t column) const {
+        for (std::size_t v = 0; v < page->layout().visible(); ++v) {
+            const ui::SettingsLine* l = page->line_at(v);
+            if (l != nullptr && !l->heading && page->rows()[l->row].key == key) {
+                const render::Rect r = page->layout().line(v);
+                return {r.x + std::min(column, r.w - 1), r.y + r.h / 2};
+            }
+        }
+        FAIL("no such line");
+        return {};
+    }
+    // The hand goes to a place of the page.
+    void go(Point own) {
+        const Point at = page->in_picture(own);
+        hand = render::logical_to_window(now->p, {at.x + now->origin.x, at.y + now->origin.y});
+        send(ui::InputEvent::Type::mouse_move);
+    }
+    void send(ui::InputEvent::Type type) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = now->pointed(hand);
+        stack.handle(e);
+    }
+    void press(ui::Key key) {
+        ui::InputEvent e;
+        e.key = key;
+        stack.handle(e);
+        follow();
+    }
+    void click() {
+        send(ui::InputEvent::Type::mouse_down);
+        send(ui::InputEvent::Type::mouse_up);
+        follow();
+    }
+    void follow(std::optional<Size> other_window = std::nullopt) {
+        const render::Presentation before = now->p;
+        const Point own = page->in_frame(now->pointed(hand));
+        window = other_window.value_or(window);
+        now.emplace(stack, window, told.picture_size, colours);
+        if (now->p == before) {
+            return;
+        }
+        page->resized(other_window ? std::nullopt : std::optional{own}, now->pointed(hand));
+        send(ui::InputEvent::Type::mouse_move);
+    }
+    [[nodiscard]] std::string_view focus() const {
+        return page->focus() ? page->rows()[*page->focus()].key : std::string_view{};
+    }
+    // The whole page lies in the window.
+    [[nodiscard]] bool inside() const {
+        const render::Rect r = page->in_picture(page->layout().panel().rect());
+        const Point first = render::logical_to_window(now->p, {r.x + now->origin.x, r.y + now->origin.y});
+        const Point last =
+            render::logical_to_window(now->p, {r.x + r.w - 1 + now->origin.x, r.y + r.h - 1 + now->origin.y});
+        return first.x >= 0 && first.y >= 0 && last.x < window.w && last.y < window.h;
+    }
+};
+
+constexpr std::array<Size, 9> kPageWindows{{{2560, 1440},
+                                            {3840, 2160},
+                                            {3440, 1440},
+                                            {5120, 1440},
+                                            {5120, 2160},
+                                            {2560, 1600},
+                                            {1280, 720},
+                                            {1366, 768},
+                                            {1920, 1080}}};
+
+}  // namespace
+
+TEST_CASE("picture size: clicks at the same pixel of the window stay on the line (#454)",
+          "[app][settings][picture-size]") {
+    for (const Size window : kPageWindows) {
+        for (const std::int32_t column : {2, 40, 170, 300, 400}) {
+            CAPTURE(window.w, window.h, column);
+            PageOverMap f(window);
+            f.go(f.line("picture_size", column));
+            REQUIRE(f.focus() == "picture_size");
+            const Point place = f.page->in_picture(Point{0, 0});
+            const std::size_t sizes = f.row.row().choices.size();
+            REQUIRE(sizes >= 2);
+            std::set<int> seen;
+            for (std::size_t n = 0; n < sizes; ++n) {
+                CAPTURE(n);
+                f.click();
+                seen.insert(f.told.picture_size);
+                CHECK(f.focus() == "picture_size");
+                CHECK(f.inside());
+            }
+            CHECK(seen.size() == sizes);  // every click another size, the last one automatic again
+            CHECK(f.told.picture_size == 0);
+            CHECK(f.page->in_picture(Point{0, 0}) == place);  // and the page where it was
+            CHECK(f.monitor == 0);
+            CHECK(f.resolution == 0);
+            CHECK(f.clicked_beside == 0);
+            CHECK(f.told == ComfortSettings{});
+        }
+    }
+}
+
+TEST_CASE("picture size: where the line cannot stay under the pointer a click there does nothing (#454)",
+          "[app][settings][picture-size]") {
+    // Opened at the smaller size, in the middle; the larger page has no room to move up or down.
+    PageOverMap f({2560, 1440}, 2);
+    f.go(f.line("picture_size", 170));
+    f.click();
+    REQUIRE(f.told.picture_size == 0);
+    CHECK(f.inside());
+    const Point own = f.page->in_frame(f.now->pointed(f.hand));
+    REQUIRE(own.y != f.line("picture_size", 170).y);
+    CHECK(f.focus() == "picture_size");  // the changed line keeps the light and its explanation
+    CHECK(f.page->click_sound(own) == ui::ClickSound::none);
+    const ComfortSettings before = f.told;
+    for (int n = 0; n < 3; ++n) {
+        f.click();
+    }
+    CHECK(f.told == before);
+    CHECK(f.monitor + f.resolution + f.clicked_beside == 0);
+    // Once the pointer moves, everything counts again where it is.
+    f.go(f.line("monitor", 170));
+    CHECK(f.focus() == "monitor");
+    f.click();
+    CHECK(f.monitor == 1);
+    f.go(f.line("picture_size", 170));
+    f.click();
+    CHECK(f.told.picture_size == 2);
+    CHECK(f.monitor == 1);
+}
+
+TEST_CASE("picture size: the line chosen with the keys stays while the pointer rests elsewhere (#454)",
+          "[app][settings][picture-size]") {
+    for (const Size window : kPageWindows) {
+        CAPTURE(window.w, window.h);
+        PageOverMap f(window);
+        f.go(f.line("monitor", 170));
+        while (f.focus() != "picture_size") {
+            f.press(ui::Key::down);
+        }
+        std::set<int> seen;
+        for (std::size_t n = 0; n < f.row.row().choices.size(); ++n) {
+            f.press(ui::Key::space);
+            seen.insert(f.told.picture_size);
+            CHECK(f.focus() == "picture_size");
+            CHECK(f.inside());
+        }
+        CHECK(seen.size() == f.row.row().choices.size());
+        CHECK(f.monitor + f.resolution + f.clicked_beside == 0);
+        // The pointer beside the page: it stays in the middle.
+        PageOverMap away(window);
+        away.hand = {3, 3};
+        away.send(ui::InputEvent::Type::mouse_move);
+        while (away.focus() != "picture_size") {
+            away.press(ui::Key::down);
+        }
+        away.press(ui::Key::space);
+        CHECK(away.page->frame_x() == ui::frame_left(away.stack.box_scale().picture.w, 0));
+        CHECK(away.page->frame_y() == ui::frame_top(away.stack.box_scale().picture.h, 0));
+        CHECK(away.focus() == "picture_size");
+    }
+}
+
+TEST_CASE("picture size: another window puts the page into its middle again (#454)", "[app][settings][picture-size]") {
+    PageOverMap f({2560, 1440});
+    f.go(f.line("picture_size", 400));
+    f.click();
+    REQUIRE(f.told.picture_size == 2);
+    REQUIRE(f.page->frame_x() != ui::frame_left(f.stack.box_scale().picture.w, 0));
+    f.follow(Size{1920, 1080});
+    CHECK(f.page->frame_x() == ui::frame_left(f.stack.box_scale().picture.w, 0));
+    CHECK(f.page->frame_y() == ui::frame_top(f.stack.box_scale().picture.h, 0));
+    CHECK(f.inside());
+    CHECK(f.told.picture_size == 2);  // it stays chosen
 }

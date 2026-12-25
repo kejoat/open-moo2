@@ -18,6 +18,8 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/map_layout.hpp"
+#include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tooltips.hpp"
@@ -934,4 +936,106 @@ TEST_CASE("wide lists: a restriction that shortens the planets list does not cha
         }
         CHECK(list.shows_more({1920, 1080}, {960, 540}));
     }
+}
+
+namespace {
+
+// Stands for the map: it shows more on every larger canvas.
+class MapProbe final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "map-probe"; }
+    [[nodiscard]] bool wide() const noexcept override { return true; }
+    [[nodiscard]] render::Size largest_canvas() const noexcept override { return ui::kMapLargestCanvas; }
+    [[nodiscard]] bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const override { return true; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& surface) override { surface.fill(1); }
+};
+
+}  // namespace
+
+TEST_CASE("wide lists: opened from a map at a smaller size a list keeps its place (#454)", "[ui][wide][picture-size]") {
+    const render::Size automatic{960, 540};
+    const render::Size finest{1920, 1080};
+    const std::size_t lines = ui::ColoniesListLayout::for_canvas(automatic).rows();
+    REQUIRE(lines < 20);
+    REQUIRE(ui::ColoniesListLayout::for_canvas(finest).rows() > 20);
+    const auto scroll = std::make_shared<ui::ColonyScroll>();
+    ui::ScreenStack stack;
+    ui::Surface surface;
+    const auto map_size = [&] {
+        stack.set_canvas(finest, {.now = true, .box_factor = 2, .other_canvases = true, .automatic = automatic});
+    };
+    const auto list_size = [&] { stack.set_canvas(automatic, {.other_canvases = true, .automatic = automatic}); };
+    stack.push(std::make_unique<MapProbe>());
+    map_size();
+    const auto open = [&] {
+        sim::ColoniesListView view = colonies();
+        view.rows.resize(20, view.rows.front());
+        auto made = std::make_unique<ui::ColoniesListScreen>(std::move(view), colonies_art(), nullptr);
+        made->share_scroll(scroll);
+        ui::ColoniesListScreen* list = made.get();
+        stack.push(std::move(made));
+        CHECK(list->canvas_width() == automatic.w);  // from the first moment on
+        CHECK(list->canvas_height() == automatic.h);
+        CHECK(stack.box_scale().factor == 1);
+        CHECK(stack.picture_size() == automatic);
+        list_size();
+        stack.draw(surface);
+        return list;
+    };
+    ui::ColoniesListScreen* list = open();
+    ui::InputEvent wheel = mouse(ui::InputEvent::Type::mouse_wheel, {100, 100});
+    wheel.wheel = 20;  // to the top
+    stack.handle(wheel);
+    stack.draw(surface);
+    REQUIRE(list->state().first == 0);
+    for (int n = 0; n < 2; ++n) {
+        ui::InputEvent close;
+        close.key = ui::Key::escape;
+        stack.handle(close);
+        REQUIRE(stack.top()->name() == "map-probe");
+        map_size();
+        stack.draw(surface);
+        CHECK(stack.picture_size() == finest);
+        CHECK(open()->state().first == 0);
+    }
+}
+
+TEST_CASE("wide lists: the note about a planet is as large as every other box (#454)", "[ui][wide][picture-size]") {
+    auto art = std::make_shared<ui::ColoniesListArt>(*colonies_art());
+    art->fonts = std::make_shared<render::FontSet>();
+    auto strings = std::make_shared<formats::StringTable>();
+    strings->strings.assign(800, "");
+    art->texts.e = strings;
+    const sim::ColoniesListView view = colonies();
+    ui::ColoniesListState state;
+    state.order.resize(view.rows.size());
+    std::iota(state.order.begin(), state.order.end(), std::size_t{0});
+    state.selected = view.rows.front().colony;
+    const auto shown = [&](render::Size size, std::int32_t factor, bool note) {
+        const ui::ColoniesListLayout layout = ui::ColoniesListLayout::for_canvas(size);
+        const render::Framebuffer8 background = ui::make_colonies_picture(*art->background, layout);
+        state.boxes = ui::BoxScale::over(size, factor);
+        state.summary = note;
+        ui::Surface surface;
+        surface.set_size(size);
+        ui::draw_colonies_list(surface, *art, view, state, nullptr, layout, &background);
+        return surface;
+    };
+    const ui::Surface small = shown({960, 540}, 1, true);
+    const ui::Surface small_bare = shown({960, 540}, 1, false);
+    const ui::Surface large = shown({1920, 1080}, 2, true);
+    int note = 0;
+    int wrong = 0;
+    for (std::int32_t y = 0; y < 1080; ++y) {
+        for (std::int32_t x = 0; x < 1920; ++x) {
+            const render::Point at{x / 2, y / 2};
+            if (small.pixels().at(at) != small_bare.pixels().at(at)) {
+                ++note;
+                wrong += large.pixels().at({x, y}) == small.pixels().at(at) ? 0 : 1;
+            }
+        }
+    }
+    CHECK(note > 10000);
+    CHECK(wrong == 0);
 }

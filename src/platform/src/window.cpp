@@ -589,6 +589,31 @@ void Window::press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lo
     SDL_PushEvent(&e);
 }
 
+// The next poll_events() reports it, as after a click with the mouse.
+void Window::click_unseen(render::Point at) {
+    const SDL_WindowID id = SDL_GetWindowID(impl_->window.get());
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_MOTION;
+    e.motion.windowID = id;
+    e.motion.x = static_cast<float>(at.x);
+    e.motion.y = static_cast<float>(at.y);
+    bool sent = SDL_PushEvent(&e);
+    for (const bool down : {true, false}) {
+        e = SDL_Event{};
+        e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        e.button.windowID = id;
+        e.button.button = SDL_BUTTON_LEFT;
+        e.button.down = down;
+        e.button.clicks = 1;
+        e.button.x = static_cast<float>(at.x);
+        e.button.y = static_cast<float>(at.y);
+        sent = SDL_PushEvent(&e) && sent;
+    }
+    if (!sent) {
+        detail::warn_sdl_error("SDL_PushEvent", std::format("click at {},{}", at.x, at.y));
+    }
+}
+
 // The drawing area in pixels.
 render::Size Window::output_size() const {
     int w = 0;

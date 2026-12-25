@@ -52,8 +52,23 @@ render::Size ScreenStack::picture_of(const Screen& base) const noexcept {
     if (!fills_canvas(base)) {
         return kScreenSize;
     }
-    const render::Size most = chosen_.now ? canvas_ : base.largest_canvas();
-    return {std::min(canvas_.w, most.w), std::min(canvas_.h, most.h)};
+    if (at_chosen(base)) {
+        return canvas_;
+    }
+    const render::Size canvas = chosen_.now && chosen_.automatic.w > 0 ? chosen_.automatic : canvas_;
+    const render::Size most = base.largest_canvas();
+    return {std::min(canvas.w, most.w), std::min(canvas.h, most.h)};
+}
+
+bool ScreenStack::at_chosen(const Screen& base) const noexcept {
+    const render::Size most = base.largest_canvas();
+    const render::Size automatic = chosen_.automatic.w > 0 ? chosen_.automatic : canvas_;
+    return chosen_.now && base.shows_more(canvas_, {std::min(automatic.w, most.w), std::min(automatic.h, most.h)});
+}
+
+BoxScale ScreenStack::box_scale() const noexcept {
+    const bool larger = !screens_.empty() && at_chosen(*screens_[visible_base()]);
+    return BoxScale::over(picture_size(), larger ? chosen_.box_factor : 1);
 }
 
 bool ScreenStack::shows_more(render::Size canvas, render::Size than, bool than_automatic) const {
@@ -111,16 +126,18 @@ void ScreenStack::lay_out() {
     const std::size_t base = visible_base();
     render::Size picture = kScreenSize;
     BoxScale boxes;
+    bool chosen = false;
     bool other = false;
     for (std::size_t i = 0; i < screens_.size(); ++i) {
         Screen& s = *screens_[i];
         if (i == 0 || s.opaque()) {
             picture = picture_of(s);
-            boxes = BoxScale::over(picture, chosen_.box_factor);
+            chosen = at_chosen(s);
+            boxes = BoxScale::over(picture, chosen ? chosen_.box_factor : 1);
             other = chosen_.other_canvases && i < base;
         }
         if (!other) {
-            s.set_canvas(picture, boxes, chosen_.now);
+            s.set_canvas(picture, boxes, chosen);
         }
         s.set_system_pointer(system_pointer_);
     }
