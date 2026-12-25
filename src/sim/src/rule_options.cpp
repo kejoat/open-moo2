@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 149> kRegistry{{
+constexpr std::array<RuleOptionDef, 150> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -466,6 +466,12 @@ constexpr std::array<RuleOptionDef, 149> kRegistry{{
      "enemy, while you pay. Fix: such a leader comes back, as when the ship is destroyed.",
      "1.31: Ein Anführer, der noch auf dem Weg zu einem Schiff ist, das der Feind erobert, reist weiter, kommt dort "
      "an und dient dem Feind, während du zahlst. Fix: Er kommt zurück, wie bei der Zerstörung des Schiffs."},
+    {"fix.leaders.discovery_first", F, true, true, "A hero found joins before an offer",
+     "Ein gefundener Held kommt vor einem Angebot",
+     "1.31: the offer of a leader is shown before the discovery at a star. Hired or only put off, he can take the "
+     "last place, and the hero found there is lost. Fix: the discovery comes first.",
+     "1.31: Das Angebot eines Anführers kommt vor der Entdeckung an einem Stern. Eingestellt oder nur vertagt kann er "
+     "den letzten Platz nehmen, und der dort gefundene Held ist verloren. Fix: Die Entdeckung kommt zuerst."},
     {"fix.leaders.mind_reader_guard", F, false, true, "Mind readers protect a colony",
      "Gedankenleser schützen eine Kolonie",
      "1.31: a leader who hunts spies keeps a colony from being taken over by mind control, a mind reader does not, "
