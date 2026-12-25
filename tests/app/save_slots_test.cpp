@@ -554,6 +554,15 @@ TEST_CASE("saves: no save goes over another game that has no backup (#1113)", "[
         fs::create_directories(g.root / (name + ".backup.tmp") / "x");
         CHECK_FALSE(save_there().empty());
         CHECK(bytes_of(g.root / name) == before);
+        g.session.language = Language::english;
+        if (name.starts_with("SAVE10")) {
+            CHECK(app::auto_not_saved_text(g.session).find("holds another game, and no copy of it could be made") !=
+                  std::string::npos);
+        } else if (name.starts_with("SAVE4")) {
+            CHECK(app::slot_not_saved_text(g.session, 4).find("SAVE4" + suffix + " holds another game") !=
+                  std::string::npos);
+            CHECK(app::slot_not_saved_text(g.session, 5).find("another game") == std::string::npos);
+        }
         if (name.starts_with("SAVE10")) {  // the window is closed: the second place, and no question
             CHECK(app::close_program(g.options, g.session, true) == nullptr);
             CHECK(app::read_save_slot(g.root / ("CLOSED" + suffix), 1).state == app::SlotState::ready);

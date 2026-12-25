@@ -54,8 +54,13 @@ somebody copies into slot 10 counts as such a first save, too.
 
 Which game a save belongs to is told by what stays the same from the first turn to the last: the places of the stars, and the rulers' and races'
 names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails
-(no room, the old backup held by another program), nothing is written over the game (#1113): the player is told that his game could not be saved, and
-closing the window takes the second place `CLOSED`.
+(no room, the old backup held by another program), nothing is written over the game (#1113), and the player reads that the place holds another game that
+could not be kept, and that he should save to another place. Closing the window takes the second place `CLOSED`.
+
+**In Classic** the original would simply write over the file. Ours does not, because the file is the player's and there would be no way back; no rule of the
+game depends on it. It shows no box of its own: the boxes that tell of a failed save anyway say it, that is the one of the save list, of F10, of the report
+after a turn whose automatic save failed, and the question when leaving. The way out for the player is another slot, or to close the program that holds
+the backup. The log names the file and the reason.
 
 A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
 the whole check. A file replaced in the few milliseconds between that look and the write is written over without a backup.
