@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 using namespace openmoo2::sim;
@@ -297,4 +298,69 @@ TEST_CASE("messages: the wave notice comes the turn after the launch, the room o
     }
     CHECK(rooms > 110);  // four of ten
     CHECK(rooms < 210);
+}
+
+TEST_CASE("news: the ranking lists the living empires, the best first, at most six", "[news]") {
+    constexpr int kEliminated = 0x24, kPopulation = 0xA6, kKnownCost = 0x224, kContact = 0x584;
+    constexpr int kProduction = 0, kPeople = 1, kTechnology = 2, kFleet = 3;
+    EconomyRules economy;
+    economy.building_cost[1] = 60;
+    economy.building_cost[2] = 200;
+    TurnState ts;
+    ts.num_players = 8;
+    const std::vector<int> people{12, 20, 40, 23, 15, 21, 20, 18};
+    for (int p = 0; p < ts.num_players; ++p) {
+        ts.players.w16(p, kPopulation, people[static_cast<std::size_t>(p)]);
+    }
+    // Of the empires 1 and 6 with 20 each the lower number comes first; the seventh and eighth are not told.
+    CHECK(news_ranking(ts, economy, kPeople) == std::vector<int>{2, 3, 5, 1, 6, 7});
+    // Nobody is left out because the viewer has not met him.
+    REQUIRE(ts.players.u8_of(0, kContact, 2) == 0);
+    // An empire that is gone does not count; with fewer than six all are told.
+    for (const int gone : {2, 5, 7}) {
+        ts.players.w8(gone, kEliminated, 1);
+    }
+    CHECK(news_ranking(ts, economy, kPeople) == std::vector<int>{3, 1, 6, 4, 0});
+    CHECK(news_ranking(ts, economy, 4).empty());  // no such list
+    CHECK(news_ranking(ts, economy, -1).empty());
+
+    ts.players.w32(4, kKnownCost, 70'000);
+    ts.players.w32(6, kKnownCost, 900);
+    CHECK(news_ranking(ts, economy, kTechnology) == std::vector<int>{4, 6, 0, 1, 3});
+
+    // The cost of the buildings; an outpost (state byte) counts nothing.
+    ts.num_colonies = 3;
+    for (int c = 0; c < ts.num_colonies; ++c) {
+        ts.colonies.w8(c, 0, c);
+    }
+    ts.colonies.w8(0, 0x136 + 1, 1);
+    ts.colonies.w8(1, 0x136 + 2, 1);
+    ts.colonies.w8(2, 0, 3);
+    ts.colonies.w8(2, 6, 1);
+    ts.colonies.w8(2, 0x136 + 2, 1);
+    CHECK(news_ranking(ts, economy, kProduction) == std::vector<int>{1, 0, 3, 4, 6});
+
+    // Ships by size class + 1: two of class 0 count as much as one of class 1. A ship ordered to leave does not count.
+    ts.num_ships = 5;
+    const auto ship = [&ts](int s, int owner, int size, int mode) {
+        ts.ships.w8(s, 0x63, owner);
+        ts.ships.w8(s, 0x10, size);
+        ts.ships.w8(s, 0x64, mode);
+    };
+    ship(0, 6, 0, 0);
+    ship(1, 6, 0, 1);
+    ship(2, 0, 1, 0);
+    ship(3, 4, 5, 2);
+    ship(4, 3, 2, 0);
+    CHECK(news_ranking(ts, economy, kFleet) == std::vector<int>{3, 0, 6, 1, 4});
+}
+
+TEST_CASE("news: the ranking knows all of 13 empires", "[news]") {
+    TurnState ts;
+    ts.players = RecordTable(wide::kPlayer, wide::kSlots);
+    ts.num_players = wide::kSlots;
+    for (int p = 0; p < ts.num_players; ++p) {
+        ts.players.w16(p, 0xA6, 10 + p);
+    }
+    CHECK(news_ranking(ts, EconomyRules{}, 1) == std::vector<int>{12, 11, 10, 9, 8, 7});
 }
