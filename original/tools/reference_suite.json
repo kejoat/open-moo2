@@ -256,6 +256,18 @@
    }
   },
   {
+   "id": "own-scenes",
+   "why": "every way of the program into an audience, the news and the invaders' room shows the player's own picture when there is one (#1021)",
+   "tests": [
+    "own scenes: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SPEECH_SAVE": "refs:battle-save/planned-attack.GAM",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "wide-game",
    "why": "games for 13 empires: the same game in both records, 40 turns with saving and loading, a battle with empire 12, Classic refuses (#573)",
    "tests": [
