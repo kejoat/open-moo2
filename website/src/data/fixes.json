@@ -10819,6 +10819,63 @@
 			]
 		},
 		{
+			"id": "fix.events.arrival_without_zoom",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "The map view decides no arrivals",
+				"de": "Der Kartenausschnitt entscheidet keine Ankunft"
+			},
+			"sees": {
+				"en": "The same game goes on differently when you zoom the map before you end the turn.",
+				"de": "Dasselbe Spiel geht anders weiter, wenn du vor dem Ende des Zuges in die Karte hineinzoomst."
+			},
+			"when": {
+				"en": "When a monster or a wave of invaders sets out while the map is zoomed in.",
+				"de": "Wenn ein Monster oder eine Welle von Eindringlingen aufbricht, während die Karte vergrößert ist."
+			},
+			"right": {
+				"en": "What you look at must not change what happens. For replays and for playing together it must not.",
+				"de": "Was du ansiehst, darf nicht ändern, was geschieht, schon gar nicht für Wiederholungen und beim Spiel miteinander."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Works the place out with the scale of the whole map.",
+				"de": "Berechnet den Ort im Maßstab der ganzen Karte."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "160"
+			},
+			"issue": 830,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 830,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
