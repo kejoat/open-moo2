@@ -510,7 +510,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // the clips of the ending, its score screen and the hall of fame), entering each score into the hall file. `finish` is
 // what follows the last screen (the main menu in the program). Clears `session.game_end`, and `session.in_game`: the
 // end of a game changes no save, also when the window is closed there (#1130). Errors name the missing data; the game
-// then stays open, since the player goes on with it.
+// then stays open and `session.game_end` stays, the player is told (`data_notice`), and TURN tries again (#1146).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 
