@@ -83,6 +83,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
@@ -4349,11 +4350,10 @@ void save_hall(const Session& session, const sim::HallOfFame& hall) {
     std::filesystem::create_directories(session.hall_file.parent_path(), ec);
     OPENMOO2_LOG_DEBUG("app", "writing the hall of fame to {}", log::path_str(session.hall_file));
     const std::vector<std::uint8_t> bytes = hall.serialize();
-    std::ofstream out(session.hall_file, std::ios::binary | std::ios::trunc);
-    out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-              static_cast<std::streamsize>(bytes.size()));
-    if (!out) {
-        OPENMOO2_LOG_WARN("app", "hall of fame: cannot write '{}'", log::path_str(session.hall_file));
+    // Through a second file: the table of before stays whole when this one cannot be written.
+    if (const auto problem = openmoo2::replace_file(session.hall_file, bytes)) {
+        OPENMOO2_LOG_WARN("app", "hall of fame: '{}': {}", log::path_str(session.hall_file),
+                          file_problem_text(*problem, bytes.size()));
     }
 }
 

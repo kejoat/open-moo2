@@ -30,6 +30,7 @@
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
@@ -216,11 +217,10 @@ void keep_custom_race(Session& session, const sim::LastRace& race) {
     }
     std::error_code ec;
     std::filesystem::create_directories(session.last_race_file.parent_path(), ec);
-    std::ofstream out(session.last_race_file, std::ios::binary | std::ios::trunc);
-    out << sim::to_text(race);
-    out.close();
-    if (!out) {
-        OPENMOO2_LOG_WARN("app", "last custom race: cannot write '{}'", log::path_str(session.last_race_file));
+    const std::string text = sim::to_text(race);
+    if (const auto problem = openmoo2::replace_file(session.last_race_file, openmoo2::bytes_of(text))) {
+        OPENMOO2_LOG_WARN("app", "last custom race: '{}': {}", log::path_str(session.last_race_file),
+                          file_problem_text(*problem, text.size()));
     }
 }
 
