@@ -237,6 +237,19 @@ TEST_CASE("messages: which kinds open the summary") {
     CHECK_FALSE(message_opens_summary(colony_message(ColonyNote::produced, 1), 0, true));
 }
 
+TEST_CASE("messages: what had to go for want of money is serious only with the repair (#866)") {
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        for (const Message& m : {make_message(MessageKind::ship_scrapped), make_message(MessageKind::leader_dismissed),
+                                 colony_message(ColonyNote::scrapped, 1)}) {
+            CHECK(message_opens_summary(m, 0, true, repaired) == repaired);
+            CHECK(message_opens_summary(m, 0, false, repaired));
+        }
+        CHECK_FALSE(message_opens_summary(colony_message(ColonyNote::produced, 1), 0, true, repaired));
+        CHECK(message_opens_summary(make_message(MessageKind::treasury), 0, true, repaired));
+    }
+}
+
 TEST_CASE("messages: when the summary opens by itself, and the byte round trip") {
     CHECK(message_opens_summary(rising_message(1, 1, 1, 1), 0, true));
     CHECK_FALSE(message_opens_summary(settlers_message(1, 1, 0, false), 0, true));

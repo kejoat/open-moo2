@@ -378,7 +378,8 @@ bool summary_opens(const Session& session, const save::SaveFile& game) {
     const auto mine = save::queued_messages(game, session.viewer);
     return session.options.turn_summary && std::ranges::any_of(mine, [&](const sim::MessageRecord& record) {
                return sim::message_opens_summary(sim::message_from_bytes(record), session.viewer,
-                                                 session.options.serious_reports);
+                                                 session.options.serious_reports,
+                                                 rule_option_on(session, "fix.ui.serious_reports"));
            });
 }
 
