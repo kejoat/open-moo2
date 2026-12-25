@@ -120,6 +120,12 @@ void ScreenStack::set_system_pointer(bool on) {
     }
 }
 
+void ScreenStack::pointer_left() {
+    for (const auto& screen : screens_) {  // also what lies under a box: the box may close by a key
+        screen->pointer_left();
+    }
+}
+
 // Every screen gets the size of the picture it belongs to, and which pointer is shown. Where each may have a size of
 // its own, a hidden one keeps its canvas until it is seen again: a list keeps its line, the map its place.
 void ScreenStack::lay_out() {

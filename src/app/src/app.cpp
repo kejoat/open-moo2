@@ -5686,6 +5686,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 }
                 case platform::EventType::mouse_leave:
                     edge_scroll.left();
+                    stack.pointer_left();
                     break;
                 case platform::EventType::resized:
                     break;

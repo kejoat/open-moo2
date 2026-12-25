@@ -300,6 +300,9 @@ TEST_CASE("battle windows: the ships that still have their turn", "[ui][tactical
     s.turn_list[3] = static_cast<std::int16_t>(mate);
     s.turn_ptr = 0;
     s.initiative = 0;
+    S.w8(mate, sf::stasis_by, foe);  // frozen before its turn has come: the turn order passes it over (#1154)
+    CHECK(ui::battle_ships_to_move(s, viewer).empty());
+    S.w8(mate, sf::stasis_by, 0xFF);
     CHECK(ui::battle_ships_to_move(s, viewer) == std::vector<int>{mate});  // never one of the other side
     // A click on its line gives it the turn.
     const auto plan = ui::battle_tiles_for(1280, p.on);
@@ -354,6 +357,43 @@ TEST_CASE("battle windows: a long list of special systems is scrolled", "[ui][ta
     CHECK(areas(p.screen->help()) + 1 == areas(before));  // one line more tells how many are not seen
     p.send(ui::InputEvent::Type::mouse_wheel, {tile->from + 20, 400}, 50);
     CHECK(areas(p.screen->help()) == areas(before));
+}
+
+// Every hit on a planet loses the same points, from wherever it comes: one number, no points that are left (#1154).
+TEST_CASE("battle windows: a planet's shield is the number the rules take off a hit", "[ui][tactical][wide]") {
+    Played p(1280);
+    sim::TacticalState& s = *p.state;
+    sim::CombatState& c = s.combat;
+    auto& S = c.ships;
+    constexpr int kShieldBuilding = 0x17, kGroundBeams = 0x136 + 0x1B;
+    c.colony_tab = sim::RecordTable(0x169, 1);
+    c.colony_slot = 0;
+    const auto shields = [&] {
+        const auto rows = ui::battle_system_rows(s, nullptr, classic().combat, nullptr, 0, Language::english);
+        REQUIRE_FALSE(rows.empty());
+        CHECK(rows.front().label == "Shields");
+        return rows.front().value;
+    };
+    S.w8(0, sf::shield_type, kShieldBuilding);
+    S.w16(0, sf::shield_max, 20);
+    S.w16(0, sf::shield_facing, 25);  // over the defences: the owner's ship shield as well
+    for (int k = 1; k < 4; ++k) {
+        S.w16(0, sf::shield_facing + 2 * k, 20);
+    }
+    c.colony_tab.w8(0, kGroundBeams, 1);
+    CHECK(shields() == "25");
+    c.colony_tab.w8(0, kGroundBeams, 0);
+    CHECK(shields() == "20");
+    // The shield building falls: the original takes it off the first two words only.
+    S.w8(0, sf::shield_type, 0);
+    S.w16(0, sf::shield_facing, 5);
+    S.w16(0, sf::shield_facing + 2, 0);
+    CHECK(shields() == "None");
+    c.colony_tab.w8(0, kGroundBeams, 1);
+    CHECK(shields() == "5");
+    // No shield building at all, but defences under the owner's ship shield.
+    S.w16(0, sf::shield_max, 0);
+    CHECK(shields() == "5");
 }
 
 TEST_CASE("battle windows: clicks on the tabs, the weapons and the picture of the own ship", "[ui][tactical][wide]") {
