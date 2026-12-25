@@ -426,7 +426,7 @@ in the order of the table at the top; the "unknown" region after the stars is re
 | 0x31BEF | 4 x 5 | nebulae: u16 x, u16 y (top-left corner in galaxy units), u8 picture kind 0..11 | verified (one nebula) |
 | 0x31C03 | u8 | `nebula_count` 0..4 | verified |
 | 0x31C04 .. 0x32891 | | further tables (event state, the race 13 state at 0x32850 = 0x42 bytes, ...); not named here | static |
-| 0x32892 | u16 + s16 + s16 | the map view at saving: scale, view x, view y. **Not used on load** (the original then shows the whole galaxy; verified) | verified |
+| 0x32892 | u16 + s16 + s16 | the map view at saving: scale, view x, view y. **Not used on load** (the original then shows the whole galaxy; verified); the remake sets it to that when it loads a game, because a monster's place is worked out with this scale (events.md, #1150) | verified |
 | 0x32898 | 1000 | reserved: read and discarded by the loader, up to the file end 0x32C80 = 208,000 | static (matches every save's size) |
 
 The C++ reader is `save::read_galaxy_block` (`src/save/src/game_state.cpp`); `save::to_game_state` builds the

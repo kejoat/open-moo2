@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 170> kRegistry{{
+constexpr std::array<RuleOptionDef, 169> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -440,12 +440,6 @@ constexpr std::array<RuleOptionDef, 170> kRegistry{{
      "players.",
      "1.31: Geht das Geld aus, werden Schiffe verschrottet, bis es reicht, aber der Unterhalt des letzten zählt noch "
      "mit; ab und zu geht daher ein Schiff mehr als nötig. Fix: nur so viele wie nötig. Auch bei den Computergegnern."},
-    {"fix.events.arrival_without_zoom", F, false, true, "The map view decides no arrivals",
-     "Der Kartenausschnitt entscheidet keine Ankunft",
-     "1.31: where wandering monsters and invaders appear, when they arrive and all luck after that depend on how far "
-     "you have zoomed the map. Fix: always as on the map of the whole galaxy.",
-     "1.31: Wo wandernde Monster und Eindringlinge auftauchen, wann sie ankommen und alles Glück danach hängen davon "
-     "ab, wie weit du in die Karte hineingezoomt hast. Fix: immer wie auf der Karte der ganzen Galaxie."},
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
@@ -1211,6 +1205,11 @@ const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry, s
     return nullptr;
 }
 
+// Offered once, and without an effect in any game: the map of this program shows no zoom to the rules (#1150).
+bool retired_rule_option(std::string_view id) noexcept {
+    return id == "fix.events.arrival_without_zoom";
+}
+
 // Which options a mode offers, and which of those can be switched on.
 bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept {
     return def.kind == RuleOptionKind::fix || mode == RuleMode::remake;
@@ -1272,6 +1271,7 @@ RulePreset detect_preset(std::span<const RuleOptionDef> registry, RuleMode mode,
 Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<const RuleOptionDef> registry,
                                                                       RuleMode mode, std::vector<std::string> enabled) {
     // Every id once, known, offered in the mode and implemented; galaxy switches of one setting exclude each other.
+    std::erase_if(enabled, retired_rule_option);
     std::sort(enabled.begin(), enabled.end());
     const char* const mode_name = mode == RuleMode::classic ? "Classic" : "Remake";
     for (std::size_t i = 0; i < enabled.size(); ++i) {
@@ -1306,7 +1306,8 @@ Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<
 
 std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> registry, RuleMode mode,
                                                std::vector<std::string> remembered, std::size_t* dropped) {
-    // What cannot be switched on any more is dropped and counted.
+    // What cannot be switched on any more is dropped and counted; what never did anything goes without a word.
+    std::erase_if(remembered, retired_rule_option);
     std::sort(remembered.begin(), remembered.end());
     remembered.erase(std::unique(remembered.begin(), remembered.end()), remembered.end());
     std::vector<std::string> kept;

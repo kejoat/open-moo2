@@ -84,6 +84,16 @@ MapShift small_map_shift(const GalaxyBlock& block) noexcept {
             .y = static_cast<std::int16_t>(std::max(400 * scale / 10 - block.galaxy_height, 0) / 2)};
 }
 
+void show_whole_galaxy(SaveFile& save) noexcept {
+    if (save.original_end() < kGalaxyBlockEnd) {
+        return;
+    }
+    constexpr std::size_t kViewBytes = 6;  // scale, x, y
+    for (std::size_t k = 0; k < kViewBytes; ++k) {
+        save.tail[kViewScaleOffset + k - kTailOffset] = k < 2 ? u8_at(save, kWholeGalaxyScaleOffset + k) : 0;
+    }
+}
+
 Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::string_view name) {
     if (save.original_end() < kGalaxyBlockEnd) {
         return Unexpected{error(SaveErrorCode::too_short, name, save.original_end(),

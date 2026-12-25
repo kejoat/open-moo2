@@ -145,6 +145,8 @@ TEST_CASE("saved rules: an update of the program is no question, own tables and 
         CHECK(german.text.find("nicht kennt: fix.made.up_elsewhere") != std::string::npos);
         CHECK(app::check_saved_rules(strange, rules_here().get(), Language::english, true).answer == RulesAnswer::log);
     }
+    // One that was taken out because it did nothing is no news (#1150).
+    CHECK(answer([](save::Sidecar& sc) { sc.options = {"fix.events.arrival_without_zoom"}; }) == RulesAnswer::silent);
     // With other tables too, both are said.
     const auto both = app::check_saved_rules(loaded_with([&](save::Sidecar& sc) {
                                                  other_own(sc);

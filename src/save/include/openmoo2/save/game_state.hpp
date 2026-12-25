@@ -83,6 +83,11 @@ struct MapShift {
 [[nodiscard]] Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save,
                                                                  std::string_view name = "<save>");
 
+// Sets the saved map view to the whole galaxy, as the original has it after it loaded a file, whatever part the map
+// showed when it was saved (verified 2026-12-13). A monster's place is worked out with this scale. A file that ends
+// before the view stays as it is.
+void show_whole_galaxy(SaveFile& save) noexcept;
+
 // The simulation records the read-only game needs (stars, nebulae, galaxy size, stardate, current player). Values the
 // original could not draw are errors that name the record, offset and value: a star outside the galaxy, star size
 // above 2, spectral class above 6, nebula kind above 11, a current player past the player table. Links the map does

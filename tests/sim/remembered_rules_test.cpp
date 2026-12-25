@@ -270,6 +270,30 @@ TEST_CASE("remembered rules: a running game of the Remake keeps its way with fig
     CHECK(read_saved_options(registry, saved_options(registry, today)) == today);
 }
 
+TEST_CASE("remembered rules: a switch that was taken out is read without a word (#1150)", "[sim][rules]") {
+    const std::string gone = "fix.events.arrival_without_zoom";
+    const auto registry = rule_option_registry();
+    CHECK(retired_rule_option(gone));
+    CHECK(find_rule_option(registry, gone) == nullptr);
+    for (const RuleOptionDef& d : registry) {
+        CHECK_FALSE(retired_rule_option(d.id));
+    }
+    // Settings: an own choice loses it, and it is not counted as something that is missing.
+    for (const RuleMode mode : {RuleMode::classic, RuleMode::remake}) {
+        const RememberedRules own = read_remembered(registry, mode, {"fix.events.flux_test", gone});
+        CHECK_FALSE(holds(own.enabled, gone));
+        CHECK(holds(own.enabled, "fix.events.flux_test"));
+        CHECK(own.dropped == 0);
+        const auto taken = validate_rule_options(registry, mode, {gone, "fix.events.flux_test"});
+        REQUIRE(taken.has_value());
+        CHECK(*taken == Ids{"fix.events.flux_test"});
+    }
+    CHECK(read_remembered(registry, RuleMode::remake, {"fix.events.flux_test", "fix.made.up"}).dropped == 1);
+    // Saves and recordings: the same game as without it.
+    CHECK(read_saved_options(registry, {"fix.events.flux_test", gone}) ==
+          read_saved_options(registry, {"fix.events.flux_test"}));
+}
+
 TEST_CASE("remembered rules: a part of a switch that is off now stays only for who ticked it himself (#1062)",
           "[sim][rules]") {
     constexpr std::string_view kPart = "fix.colony.foreign_outpost_safe";

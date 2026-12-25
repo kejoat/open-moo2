@@ -1080,6 +1080,9 @@ private:
                 }
                 const bool off = id.starts_with('-');
                 id.erase(0, off ? 1 : 0);
+                if (sim::retired_rule_option(id)) {
+                    continue;
+                }
                 const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
                 if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
                     problem(o.line, std::format("the rule option {} {}", shown(id),

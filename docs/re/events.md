@@ -240,7 +240,8 @@ table, draw and the generator state equal the original's in all 529 cases, the f
    even when the trip plan fails.
 
 **Quirk:** the zoom the player left the galaxy map at changes where the monster appears (rounding, and how much of the
-map the fixed limits 526 x 420 cover). The turn loop takes the zoom stored in the save.
+map the fixed limits 526 x 420 cover). The remake always takes the whole galaxy, which is what the original has after
+loading a game (#1150); the zoom of its own map never reaches the rules.
 
 ### Ship lost in flight (0x100618)
 
