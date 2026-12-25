@@ -331,6 +331,9 @@ TEST_CASE("races screen: the picker's star crosses by star kind and holder", "[s
     CHECK(save::picker_dot_colour(5, true, 4) == -1);   // kind 5 stays white
     CHECK(save::picker_dot_colour(6, false, 0) == 9);   // kind 6 has its own cross, held or not
     CHECK(save::picker_dot_colour(6, true, 4) == 9);
+    CHECK(save::picker_dot_colour(5, true, 4, true) == 4);  // with fix.ui.star_and_planet_icons (#860)
+    CHECK(save::picker_dot_colour(5, false, 4, true) == -1);
+    CHECK(save::picker_dot_colour(6, true, 4, true) == 9);
 }
 
 TEST_CASE("audience view: after a ruling of the council nobody talks to the viewer (#969)", "[save][audience]") {

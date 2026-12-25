@@ -253,21 +253,22 @@ Expected<sim::ReportView, SaveError> to_report_view(const SaveFile& save, std::s
     return view;
 }
 
-std::int8_t picker_dot_colour(std::uint8_t star_kind, bool holder_shown, std::uint8_t holder_colour) noexcept {
+std::int8_t picker_dot_colour(std::uint8_t star_kind, bool holder_shown, std::uint8_t holder_colour,
+                              bool brown_too) noexcept {
     // The cross takes the holder's colour of the star mark the game recomputes from the colonies: the same owner the
     // galaxy map names in colour (an empire the viewer has not met leaves the star white); a star of kind 5 is always
     // white and one of kind 6 has a picture of its own (docs/re/diplomacy-actions.md "The map picker").
     if (star_kind == kStarKindBlackHole) {
         return kDotBlackHole;
     }
-    if (star_kind != kStarKindBrown && holder_shown) {
+    if ((star_kind != kStarKindBrown || brown_too) && holder_shown) {
         return static_cast<std::int8_t>(sim::colour_picture(sim::empire_colour(holder_colour)));
     }
     return -1;
 }
 
 std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFile& save, const sim::TurnRules& rules,
-                                           std::string_view name) {
+                                           std::string_view name, const sim::ViewOptions& options) {
     auto turn = to_turn_state(save, name);
     if (!turn) {
         return turn.error();
@@ -278,7 +279,7 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     }
     view.star_dots.clear();
     if (const auto state = to_game_state(save, name); state && state->galaxy.width > 0 && state->galaxy.height > 0) {
-        const sim::GalaxyView marks = sim::galaxy_view(*state, static_cast<sim::PlayerId>(view.viewer));
+        const sim::GalaxyView marks = sim::galaxy_view(*state, static_cast<sim::PlayerId>(view.viewer), options);
         // The picker's box: 180 x 110 pixels from (9, 170) for the whole galaxy (verified on one galaxy, 36 stars).
         const auto block = read_galaxy_block(save, name);
         const std::int32_t scale = block ? std::max<std::int32_t>(block->whole_galaxy_scale, 1) : 1;
@@ -290,8 +291,9 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
             dot.field_x = static_cast<std::int16_t>(9 + (star.x * 1000 / scale) * 10 / (506000 / 180 + 1) - 2);
             dot.field_y = static_cast<std::int16_t>(170 + (star.y * 1000 / scale) * 10 / (400000 / 110 + 1) - 2);
             const bool shown = k < marks.stars.size() && marks.stars[k].name_tone == sim::NameTone::owner;
-            dot.colour = picker_dot_colour(star.raw[kStarKindOffset], shown,
-                                           shown ? marks.stars[k].owner_colour : std::uint8_t{0});
+            dot.colour =
+                picker_dot_colour(star.raw[kStarKindOffset], shown,
+                                  shown ? marks.stars[k].owner_colour : std::uint8_t{0}, options.owners_at_brown_stars);
             view.star_dots.push_back(dot);
         }
     }

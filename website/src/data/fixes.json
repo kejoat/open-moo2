@@ -7228,6 +7228,76 @@
 			]
 		},
 		{
+			"id": "fix.ui.star_and_planet_icons",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Marks of brown stars and icons of tiny planets",
+				"de": "Zeichen brauner Sterne und winziger Planeten"
+			},
+			"sees": {
+				"en": "A brown star with a colony looks empty, and a tiny planet looks like one of another climate.",
+				"de": "Ein brauner Stern mit einer Kolonie sieht leer aus, und ein winziger Planet sieht aus wie einer mit anderem Klima."
+			},
+			"when": {
+				"en": "With a colony at a brown star, and with a tiny planet of the three most hostile climates in the system.",
+				"de": "Bei einer Kolonie an einem braunen Stern und bei einem winzigen Planeten der drei feindlichsten Klimata im System."
+			},
+			"right": {
+				"en": "As at the other stars and with the other four sizes.",
+				"de": "Wie bei den anderen Sternen und den vier anderen Größen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Looks for the owner at brown stars too, and takes the three small pictures in the right order.",
+				"de": "Sucht den Besitzer auch bei braunen Sternen und nimmt die drei kleinen Bilder in der richtigen Reihenfolge."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V186",
+				"note": {
+					"en": "The pictures of the tiny planets are line V189 of the same list.",
+					"de": "Die Bilder der winzigen Planeten sind Zeile V189 derselben Liste."
+				}
+			},
+			"issue": 862,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 860
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 862
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 860
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 862
+				}
+			]
+		},
+		{
 			"id": "fix.ui.troop_numbers",
 			"state": "switch",
 			"group": "screens",

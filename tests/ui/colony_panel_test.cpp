@@ -854,3 +854,29 @@ TEST_CASE("tall colony: the garrison box stands above the garrison, the box with
     ui::ColonySendBox send(*art, rows, nullptr);
     CHECK(send.largest_canvas() == t.screen->largest_canvas());  // both have the same frame in every picture
 }
+
+TEST_CASE("colony panel: the smallest planets of three climates have each other's pictures in the file (#862)",
+          "[ui][colony]") {
+    content::DataFiles files(test::make_colony_panel_data("openmoo2-colony-panel-tiny"));
+    ui::Assets assets(files);
+    const sim::ColonyView view = colony();
+    // The picture of climate and size in the system list: the made-up pictures are one colour each, 40 + their number.
+    const auto picture = [&](std::uint8_t climate, std::uint8_t size, bool sorted) {
+        sim::ColonyPanelView numbers = panel();
+        numbers.tiny_planets_sorted = sorted;
+        numbers.planets[0] = {.present = true, .planet = 1, .planet_type = climate, .size = size};
+        auto art = ui::load_colony_screen_art(assets, view, &numbers);
+        REQUIRE(art);
+        ui::Surface s;
+        ui::draw_colony_screen(s, **art);
+        return s.pixels().at({22, 24 + 14}) - 40;
+    };
+    CHECK(picture(0, 0, false) == 11);
+    CHECK(picture(1, 0, false) == 16);
+    CHECK(picture(2, 0, false) == 21);
+    CHECK(picture(0, 0, true) == 21);
+    CHECK(picture(1, 0, true) == 11);
+    CHECK(picture(2, 0, true) == 16);
+    CHECK(picture(3, 0, true) == 26);
+    CHECK(picture(0, 1, true) == 12);
+}
