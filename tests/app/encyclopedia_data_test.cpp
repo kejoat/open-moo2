@@ -123,6 +123,17 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                                         "te Bev");
             }));
         }
+        // A technology no branch leads to cannot be researched, so its page names no field and no cost (#1159).
+        std::size_t out_of_reach = 0;
+        for (const ui::BookPage& p : b.pages) {
+            const bool unused = p.area == ui::BookArea::technologies && p.record < sim::kResearchApps &&
+                                session.rules->research.app_field[p.record] == 0x4A;
+            if (unused) {
+                ++out_of_reach;
+                CHECK(p.facts.size() == 1);
+            }
+        }
+        CHECK(out_of_reach == 8);
         std::size_t costs = 0;  // the tree writes the same unit (#876)
         for (const ui::TreeBranch& branch : app::tree_branches(session, b)) {
             for (const ui::TreeLine& line : branch.lines) {
@@ -160,6 +171,10 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                     const std::string tenths = session.assets->language() == 1 ? "0.5" : "0,5";  // the other's (#873)
                     CHECK((page.area != ui::BookArea::abilities || fact.label.find(tenths) == std::string::npos));
                     CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("0")));  // free
+                    // A building and a part cost industry; money is only their upkeep and the price of buying (#1159).
+                    const bool price = fact.label.starts_with("Cost") || fact.label.starts_with("Kosten");
+                    const std::string money = session.assets->language() == 1 ? " MC" : " BC";
+                    CHECK_FALSE((price && page.area != ui::BookArea::abilities && fact.value.ends_with(money)));
                 }
                 for (const ui::BookLink& link : page.links) {
                     CHECK(link.page < b.pages.size());

@@ -3,6 +3,7 @@
 // The graph, technology and race pages of the information screen (docs/re/info-screen.md).
 #include <algorithm>
 #include <format>
+#include <iterator>
 
 #include "info_draw.hpp"
 #include "openmoo2/render/pattern_line.hpp"
@@ -359,14 +360,20 @@ int name_at(const sim::InfoView& view, const InfoPlaces& places, render::Point a
     return -1;
 }
 
-// Help places of the race cards.
-std::vector<help::StatisticsHelp> statistics_help(const sim::InfoView& view, const InfoState& state) {
+// Help places of the race cards: the lines stand as the card draws them.
+std::vector<help::StatisticsHelp> statistics_help(const render::FontSet& fonts, const sim::InfoView& view,
+                                                  const InfoState& state) {
     std::vector<help::StatisticsHelp> out;
     const std::size_t first = state.race_page * state.places.cards();
     for (std::size_t slot = 0; state.page == InfoPage::races && slot < state.places.cards(); ++slot) {
         if (first + slot < view.stat_empires.size()) {
-            const render::Point at = race_card(state.places, slot).at;
-            out.push_back({{at.x, at.y + 22}, view.stat_empires[first + slot].picks});
+            const RaceCard card = race_card(state.places, slot);
+            const auto& picks = view.stat_empires[first + slot].picks;
+            // The government always has a line, a pick when it is not 0.
+            const auto lines = 1 + (std::ssize(picks) - 1 - std::count(picks.begin() + 1, picks.end(), 0));
+            const RaceTraitPlaces places =
+                race_trait_places(fonts, static_cast<std::size_t>(lines), card.higher, state.all_traits);
+            out.push_back({{card.at.x, card.at.y + kTraitTop}, picks, places.pitch});
         }
     }
     return out;
