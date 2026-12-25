@@ -18,6 +18,7 @@
 
 #include "battle_questions.hpp"
 #include "game_inputs.hpp"
+#include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -435,6 +436,7 @@ Window message_window(Session& session) {
         return skip(kWhat, view ? art.error() : view.error().message);
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
     if (question) {
         ui::AudienceHandlers handlers;
         handlers.send = [&session](const sim::Command& command, bool) { return issue_command(session, command); };

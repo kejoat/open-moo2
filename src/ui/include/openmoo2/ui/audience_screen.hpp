@@ -28,6 +28,7 @@
 #include "openmoo2/sim/audience_view.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/own_scene.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -244,8 +245,14 @@ struct AudienceRowText {
 
 // The room with the hologram at state.frame, without any text.
 void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const AudienceState& state);
-// The whole scene with its texts.
-void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state);
+// The whole scene with its texts; with `hole` that colour stands in place of the room (Screen::set_scene_hole).
+void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state,
+                   std::optional<std::uint8_t> hole = std::nullopt);
+// The empty room and the ambassador for a picture of the player's own (ui/own_scene.hpp).
+[[nodiscard]] ScenePainting audience_painting(const AudienceArt& art);
+// The room of the moment in such a picture; none = there is no picture.
+[[nodiscard]] TrueScene audience_scene(OwnScene& own, const SceneFrame& frame, const AudienceArt& art,
+                                       const AudienceState& state);
 
 class AudienceScreen final : public Screen {
 public:
@@ -267,6 +274,12 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
+    // Pictures of the room of the player's own (Remake, #1021); null = none.
+    void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) { own_.set_pictures(std::move(pictures)); }
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override {
+        return audience_scene(own_, frame, *art_, state_);
+    }
+    void set_scene_hole(std::uint8_t colour) override { own_.set_hole(colour); }
     void draw(Surface& surface) override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
@@ -352,6 +365,7 @@ private:
     std::string tracked_message_{};  // the message `state_.message_frames` counts for
     std::int32_t ticks_ = 0;         // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
     AudienceHandlers handlers_{};
+    OwnScene own_{"audience"};
     std::unique_ptr<Screen> other_side_{};  // opens over the scene after this event: the other human answers
     bool escape_leaves_ = true;
     bool original_map_ = false;

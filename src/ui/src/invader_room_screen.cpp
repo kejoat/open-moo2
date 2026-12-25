@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/invader_room_screen.hpp"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -104,9 +105,35 @@ Transition InvaderRoomScreen::tick() {
     return Transition::stay();
 }
 
+void InvaderRoomScreen::set_own_pictures(std::shared_ptr<const OwnHalls> cave,
+                                         std::shared_ptr<const OwnHalls> speaker) {
+    cave_.set_pictures(std::move(cave));
+    speaker_.set_pictures(std::move(speaker));
+}
+
+// The painting of the moment in a picture of the player's own. In the cave only the light of the fire moves; the
+// speaker covers what lies behind him. Both are made ready at once, so the scene does not stop when he appears.
+TrueScene InvaderRoomScreen::true_scene(const SceneFrame& frame) {
+    if (!art_) {
+        return {};
+    }
+    const std::size_t loop = std::min(art_->loop, art_->frames.size());
+    cave_.fit(frame, [&] {
+        ScenePainting out = painting_of(art_->palette, art_->frames, 0, loop, loop);
+        out.shine = 1;
+        return out;
+    });
+    speaker_.fit(frame, [&] { return painting_of(art_->palette, art_->frames, loop, art_->frames.size(), loop); });
+    return present().paint(picture_);
+}
+
 void InvaderRoomScreen::draw(Surface& surface) {
     surface.clear_clip();
-    surface.pixels() = picture_;
+    if (present().shown()) {
+        surface.fill(present().hole());
+    } else {
+        surface.pixels() = picture_;
+    }
     if (!art_) {
         return;
     }

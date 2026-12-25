@@ -22,37 +22,6 @@ double curve(double x) {
     return x < 2 ? ((-7 * x * x * x / 3) + (12 * x * x) - (20 * x) + (32.0 / 3)) / 6 : 0;
 }
 
-// The source pixels that make one target pixel: `count` weights from `first` on.
-struct Reaches {
-    std::size_t taps = 0;
-    std::vector<std::int32_t> first;
-    std::vector<float> weights;  // taps for each target pixel
-};
-
-// `count` target pixels along one side of the picture.
-Reaches reaches_of(std::int32_t count, double start, double step) {
-    const double wide = std::max(step, 1.0);  // a smaller picture takes the mean of more pixels
-    Reaches out;
-    out.taps = static_cast<std::size_t>(std::ceil(4 * wide)) + 1;
-    out.first.reserve(static_cast<std::size_t>(count));
-    out.weights.reserve(static_cast<std::size_t>(count) * out.taps);
-    std::vector<double> w(out.taps);
-    for (std::int32_t i = 0; i < count; ++i) {
-        const double middle = start + ((i + 0.5) * step) - 0.5;
-        const auto first = static_cast<std::int32_t>(std::floor(middle - (2 * wide))) + 1;
-        double sum = 0;
-        for (std::size_t k = 0; k < out.taps; ++k) {
-            w[k] = curve((first + static_cast<double>(k) - middle) / wide);
-            sum += w[k];
-        }
-        out.first.push_back(first);
-        for (const double v : w) {
-            out.weights.push_back(static_cast<float>(v / sum));
-        }
-    }
-    return out;
-}
-
 // The rows of the source with the target's columns; the last few are kept.
 class Rows {
 public:
@@ -98,6 +67,29 @@ private:
 };
 
 }  // namespace
+
+Reaches reaches_of(std::int32_t count, double start, double step) {
+    const double wide = std::max(step, 1.0);  // a smaller picture takes the mean of more pixels
+    Reaches out;
+    out.taps = step <= 1 ? 4 : static_cast<std::size_t>(std::ceil(4 * wide)) + 1;
+    out.first.reserve(static_cast<std::size_t>(count));
+    out.weights.reserve(static_cast<std::size_t>(count) * out.taps);
+    std::vector<double> w(out.taps);
+    for (std::int32_t i = 0; i < count; ++i) {
+        const double middle = start + ((i + 0.5) * step) - 0.5;
+        const auto first = static_cast<std::int32_t>(std::floor(middle - (2 * wide))) + 1;
+        double sum = 0;
+        for (std::size_t k = 0; k < out.taps; ++k) {
+            w[k] = curve((first + static_cast<double>(k) - middle) / wide);
+            sum += w[k];
+        }
+        out.first.push_back(first);
+        for (const double v : w) {
+            out.weights.push_back(static_cast<float>(v / sum));
+        }
+    }
+    return out;
+}
 
 void resample(const PixelView& src, const SourcePlace& place, Size size, Rgba32Image& dst) {
     dst.size = {std::max(size.w, 0), std::max(size.h, 0)};
