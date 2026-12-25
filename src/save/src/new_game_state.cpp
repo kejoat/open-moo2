@@ -369,6 +369,14 @@ private:
                             std::format("player {} has no home planet (planet {})", p, in_.galaxy.home_planets[p]));
             }
         }
+        for (const auto& [owner, planet] : in_.galaxy.colonies) {
+            if (owner < 0 || static_cast<std::size_t>(owner) >= players || planet < 0 ||
+                static_cast<std::size_t>(planet) >= in_.galaxy.planets.size()) {
+                return fail(SaveErrorCode::count_out_of_range, name_, kColonyOffset,
+                            std::format("a colony of empire {} on planet {}: there are {} empires and {} planets",
+                                        owner, planet, players, in_.galaxy.planets.size()));
+            }
+        }
         if (in_.leader_pool.size() != kPoolLeaders) {
             return fail(
                 SaveErrorCode::count_out_of_range, name_, 0x19A9B,
