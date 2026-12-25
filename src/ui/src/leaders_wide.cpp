@@ -301,7 +301,7 @@ std::vector<std::pair<std::string, Colours>> card_facts(const LeadersArt& art, c
     if (row.status == kOffered) {
         const int left = 30 - row.timer;
         lines.emplace_back(own({"For hire", "Anzuheuern"}, language), kRed);
-        lines.emplace_back(text(de ? std::format("noch {} {}", left, left == 1 ? "Runde" : "Runden")
+        lines.emplace_back(text(de ? std::format("noch {} {}", left, left == 1 ? "Spielzug" : "Spielzüge")
                                    : std::format("{} turn{} left", left, left == 1 ? "" : "s")),
                            kRed);
         lines.emplace_back(
@@ -314,7 +314,7 @@ std::vector<std::pair<std::string, Colours>> card_facts(const LeadersArt& art, c
         lines.emplace_back(own({"without a post", "ohne Posten"}, language), kNormal);
     }
     lines.emplace_back(row.upkeep == 0 ? own({"costs nothing", "kostet nichts"}, language)
-                                       : text(de ? std::format("kostet {} {} je Runde", row.upkeep, unit)
+                                       : text(de ? std::format("kostet {} {} je Spielzug", row.upkeep, unit)
                                                  : std::format("costs {} {} a turn", row.upkeep, unit)),
                        kNormal);
     return lines;

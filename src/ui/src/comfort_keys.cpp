@@ -86,7 +86,7 @@ constexpr std::array<KeyHelp, 43> kHelp{{
      &ComfortFeatures::screen_keys},
     {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",
      &ComfortFeatures::screen_keys, "leaders_page"},  // keys of that screen alone, not the fleet's N and K
-    {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Baulisten", &ComfortFeatures::build_lists},
+    {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Bauvorlagen", &ComfortFeatures::build_lists},
     {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",
      &ComfortFeatures::battle_tiles},
     {"Tab", "Tab", "Battle, wide: tabs of your ship", "Kampf, breit: Reiter eigenes Schiff",

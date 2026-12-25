@@ -112,7 +112,7 @@ inline constexpr std::array<KeyAction, 35> kKeyActions{{
      "Flotte: selbst erkunden",
      {key_of('e'), {}},
      {KeyScope::fleets, KeyScope::fleets}},
-    {"build_lists", "Build lists", "Baulisten", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
+    {"build_lists", "Build lists", "Bauvorlagen", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
     {"design_fill",
      "Fill free designs",
      "Freie Entwürfe füllen",

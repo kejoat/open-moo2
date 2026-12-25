@@ -299,7 +299,7 @@ bool ReplayPlayer::game_over() const noexcept {
 // The turn that is played, for a sentence.
 std::string ReplayPlayer::where(std::uint32_t stardate) const {
     const std::string date = stardate_text(shadow_, stardate);
-    return shadow_.language == Language::german ? std::format("Zug {}, Sternzeit {}", turn_ + 1, date)
+    return shadow_.language == Language::german ? std::format("Spielzug {}, Sternzeit {}", turn_ + 1, date)
                                                 : std::format("turn {}, stardate {}", turn_ + 1, date);
 }
 

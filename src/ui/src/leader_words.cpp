@@ -59,11 +59,11 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
                                   : (de ? "Im Spiel ist keine Wirkung bekannt" : "No effect in the game is known");
                 }
                 if (guards) {
-                    return de ? std::format("Hält Telepathen fern; {}% je Runde für einen Spion", value)
+                    return de ? std::format("Hält Telepathen fern; {}% je Spielzug für einen Spion", value)
                               : std::format("Keeps telepaths off; {}% a turn to catch a spy", value);
                 }
             }
-            return de ? std::format("Jede Runde {}% Aussicht, einen Spion zu fassen", value)
+            return de ? std::format("In jedem Spielzug {}% Aussicht, einen Spion zu fassen", value)
                       : std::format("{}% chance each turn to catch a spy", value);
         case commando:
             if (holder.kind == 0) {
@@ -99,7 +99,7 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Die Flotte wird seltener getroffen (+{}, Raketen +{})", value, value / 2)
                       : std::format("The fleet evades beams (+{}) and missiles (+{}) better", value, value / 2);
         case instructor:
-            return de ? std::format("Jedes Schiff gewinnt je Runde {} Erfahrung mehr", value)
+            return de ? std::format("Jedes Schiff gewinnt je Spielzug {} Erfahrung mehr", value)
                       : std::format("Every ship gains {} more experience each turn", value);
         case industry:
             return de ? std::format("Die Industrie steigt um {}%", value)
@@ -108,12 +108,12 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Die Bevölkerung wächst {}% schneller", value)
                       : std::format("The population grows {}% faster", value);
         case wealth:
-            return de ? std::format("Bringt je Runde {} {} und kostet keinen Unterhalt", improved ? 15 : 10,
+            return de ? std::format("Bringt je Spielzug {} {} und kostet keinen Unterhalt", improved ? 15 : 10,
                                     holder.unit)
                       : std::format("Brings {} {} every turn and costs no upkeep", improved ? 15 : 10, holder.unit);
         case navigation: {
             const std::int32_t speed = improved ? level / 3 + 1 : level / 4 + 1;
-            return de ? std::format("Die Flotte fliegt je Runde {} Parsec weiter", speed)
+            return de ? std::format("Die Flotte fliegt je Spielzug {} Parsec weiter", speed)
                       : std::format("The fleet flies {} parsec{} a turn farther", speed, speed == 1 ? "" : "s");
         }
         case command:
@@ -123,7 +123,7 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Raketen, Torpedos und Bomben der Flotte wirken {}% stärker", value)
                       : std::format("Missiles, torpedoes and bombs of the fleet do {}% more damage", value);
         case research_points:
-            return de ? std::format("Bringt je Runde {} Forschungspunkte", value)
+            return de ? std::format("Bringt je Spielzug {} Forschungspunkte", value)
                       : std::format("Adds {} research points every turn", value);
         case science:
             return de ? std::format("Die Forschung steigt um {}%", value)

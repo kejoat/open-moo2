@@ -215,7 +215,8 @@ bool run_after_turn(Session& session, bool turn_ok) {
     if (const PendingStop* stop = main_stop(run.pending, session.comforts)) {
         const bool summary = stop->text.empty() && stop->cause == StopCause::summary;
         const std::string why = !stop->text.empty() ? ": " + shown_text(session, stop->text) : std::string{};
-        const std::string en = summary ? ": the turn summary" : why, ge = summary ? ": die Zugübersicht" : why;
+        const std::string en = summary ? ": the turn summary" : why,
+                          ge = summary ? ": die Übersicht des Spielzugs" : why;
         const std::string what = std::format("{} (a text of {} bytes)", stop_words(stop->cause), stop->text.size());
         stop_run(
             session, what,

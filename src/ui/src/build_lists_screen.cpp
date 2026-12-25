@@ -229,7 +229,7 @@ Transition BuildListsScreen::edit(std::optional<std::size_t> list) {
         start = lists_[*list];
     } else {
         for (std::size_t n = lists_.size() + 1; start.name.empty(); ++n) {  // the first free number
-            const std::string name = std::format("{} {}", art_.language == Language::german ? "Liste" : "List", n);
+            const std::string name = std::format("{} {}", art_.language == Language::german ? "Vorlage" : "List", n);
             if (std::ranges::find(lists_, name, &BuildList::name) == lists_.end()) {
                 start.name = name;
             }
@@ -395,18 +395,18 @@ std::string BuildListsScreen::help_text() const {
     const bool german = art_.language == Language::german;
     const auto row = hover_ && *hover_ < rows() ? hover_ : selected_;
     if (sure_) {
-        return german ? "Noch einmal LÖSCHEN entfernt die Liste. Was in den Kolonien gebaut wird, bleibt."
+        return german ? "Noch einmal LÖSCHEN entfernt die Vorlage. Was in den Kolonien gebaut wird, bleibt."
                       : "DELETE once more removes the list. What the colonies build stays.";
     }
     if (!row) {
-        return german ? "Eine Bauliste sagt, was eine Kolonie der Reihe nach bauen soll. NEU legt eine an."
+        return german ? "Eine Bauvorlage sagt, was eine Kolonie der Reihe nach bauen soll. NEU legt eine an."
                       : "A build list says what a colony shall build, in order. NEW makes one.";
     }
     if (forget_row(*row)) {
         return std::format("{}: {}", german ? "Hier wartet" : "Waiting here", item_names(art_, place_.waiting));
     }
     const std::vector<std::int16_t>& items = lists_[*row].items;
-    return items.empty() ? std::string{german ? "Diese Liste ist leer." : "This list is empty."}
+    return items.empty() ? std::string{german ? "Diese Vorlage ist leer." : "This list is empty."}
                          : item_names(art_, items);
 }
 
@@ -419,7 +419,7 @@ void BuildListsScreen::draw(Surface& surface) {
     const MetalArt& art = *art_.metal;
     const bool german = art_.language == Language::german;
     NativePainter painter(surface, art.palette, art.fonts.get());
-    draw_frame(painter, art, german ? "Baulisten" : "Build lists", 0);
+    draw_frame(painter, art, german ? "Bauvorlagen" : "Build lists", 0);
     const std::int32_t left = kPanel.at.x + kTextLeft;
     const std::int32_t start = kPanel.at.x + kStartLeft;
     painter.text(kHeading, {left, line_top(0) + kTextDown},
@@ -626,7 +626,7 @@ void BuildListEditScreen::draw(Surface& surface) {
     const MetalArt& art = *art_.metal;
     const bool german = art_.language == Language::german;
     NativePainter painter(surface, art.palette, art.fonts.get());
-    draw_frame(painter, art, german ? "Bauliste" : "Build list", 0);
+    draw_frame(painter, art, german ? "Bauvorlage" : "Build list", 0);
     const std::int32_t left = kPanel.at.x + kTextLeft;
     const std::int32_t right = kPanel.at.x + kItemLeft;
     painter.text(kLit, {left, line_top(0) + kTextDown},
@@ -634,7 +634,7 @@ void BuildListEditScreen::draw(Surface& surface) {
                                          kPanel.rect().w - 2 * kTextLeft - painter.width(kLit, "Name: ")));
     painter.text(kHeading, {left, line_top(1) + kTextDown}, german ? "Alles, was es gibt" : "All there is");
     painter.text(kHeading, {right, line_top(1) + kTextDown},
-                 german ? "Diese Liste, der Reihe nach" : "This list, in order");
+                 german ? "Diese Vorlage, der Reihe nach" : "This list, in order");
     for (std::size_t v = 0; v < kBuildEditRows; ++v) {
         if (const std::size_t i = all_scroller_.first() + v; i < all_.size()) {
             const render::Rect r = build_edit_all_rect(v);
@@ -804,8 +804,8 @@ void BuildTargetsScreen::draw(Surface& surface) {
                      shortened(painter, kLabel, colonies_[row].note, kScrollLeft - kStartLeft - 6));
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
-    draw_help(painter, german ? "Die Bauliste kommt hinter das, was dort schon gebaut wird. Was dort schon steht oder "
-                                "bestellt ist, wird ausgelassen."
+    draw_help(painter, german ? "Die Bauvorlage kommt hinter das, was dort schon gebaut wird. Was dort schon steht "
+                                "oder bestellt ist, wird ausgelassen."
                               : "The list goes behind what is already ordered there. What is built or ordered there "
                                 "already is left out.");
     constexpr std::array<Bilingual, 4> kWords{

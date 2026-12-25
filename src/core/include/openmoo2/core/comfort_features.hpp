@@ -170,9 +170,9 @@ inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
      "class, {fleet_again} to the last destination.",
      "Flottenfenster und Flottenbildschirm: {fleet_all} alle, {fleet_none} keine, {fleet_armed} kampffähige, "
      "{fleet_class} eine Klasse, {fleet_again} zum letzten Ziel."},
-    {"build_lists", &ComfortFeatures::build_lists, "Build lists", "Baulisten",
+    {"build_lists", &ComfortFeatures::build_lists, "Build lists", "Bauvorlagen",
      "{build_lists} on a colony, its build screen or the colonies list: your own build lists, also for new colonies.",
-     "{build_lists} bei einer Kolonie, ihrer Bauliste oder der Kolonieliste: eigene Baulisten, auch für neue "
+     "{build_lists} bei einer Kolonie, ihrer Bauliste oder der Kolonieliste: eigene Bauvorlagen, auch für neue "
      "Kolonien."},
     {"find_by_name", &ComfortFeatures::find_by_name, "Find by name", "Nach Namen suchen",
      "{find} on the galaxy map: type a name of a star, colony, fleet or leader and go there.",

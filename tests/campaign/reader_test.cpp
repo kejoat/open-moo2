@@ -273,7 +273,7 @@ TEST_CASE("campaign: goals without a text get a sentence in both languages", "[c
     context.money_unit = "MC";
     CHECK(goal_sentence(texts, map.goals[1], context) == "500 MC ansparen");  // the unit of the map (#873)
     CHECK(goal_sentence(texts, map.goals[0], context) ==
-          "3 Sternsysteme halten, 2 Züge hintereinander, bis Sternzeit 3502,0");
+          "3 Sternsysteme halten, 2 Spielzüge hintereinander, bis Sternzeit 3502,0");
 }
 
 TEST_CASE("campaign: the files survive a save, damaged bytes are refused", "[campaign]") {

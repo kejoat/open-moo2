@@ -513,8 +513,8 @@ private:
                         "field, as the rules of this game say."
                       : "When it succeeds, the points are used up, also those above the cost."),
              std::format("Erreichen die gesammelten Punkte die Kosten eines Gebiets, ist es noch nicht fertig. Von da "
-                         "an gibt es in jedem Zug eine Chance, und sie wächst mit den Punkten über den Kosten: ein "
-                         "Zehntel mehr als die Kosten gibt 10 %, das Doppelte der Kosten 100 %. {} Bei einem neuen "
+                         "an gibt es in jedem Spielzug eine Chance, und sie wächst mit den Punkten über den Kosten: "
+                         "ein Zehntel mehr als die Kosten gibt 10 %, das Doppelte der Kosten 100 %. {} Bei einem neuen "
                          "Ziel bleiben die bisher gesammelten Punkte erhalten.",
                          kept ? "Gelingt es, sind nur die Kosten verbraucht: Die Punkte darüber zählen für das nächste "
                                 "Gebiet, so wollen es die Regeln dieses Spiels."
@@ -537,7 +537,7 @@ private:
         }
         rule("Upkeep in harsh climates", "Unterhalt in rauen Klimazonen",
              "Buildings cost more upkeep every turn in these climates.",
-             "Gebäude kosten in diesen Klimazonen in jedem Zug mehr Unterhalt.", std::move(upkeep));
+             "Gebäude kosten in diesen Klimazonen in jedem Spielzug mehr Unterhalt.", std::move(upkeep));
         rule("Largest population", "Größte Bevölkerung",
              "The largest population of a planet is the base of its size times the percentage of its climate. Some "
              "abilities, buildings and technologies add to it.",
@@ -551,8 +551,8 @@ private:
         rule("Pay of leaders", "Sold der Anführer",
              "A hired leader costs a hundredth of the hiring price every turn, rounded up and at least 1 BC. Some "
              "leaders take no pay.",
-             "Ein angeheuerter Anführer kostet in jedem Zug ein Hundertstel des Preises der Anheuerung, aufgerundet "
-             "und mindestens 1 BC. Manche Anführer verlangen keinen Sold.");
+             "Ein angeheuerter Anführer kostet in jedem Spielzug ein Hundertstel des Preises der Anheuerung, "
+             "aufgerundet und mindestens 1 BC. Manche Anführer verlangen keinen Sold.");
     }
 
     // The pages of the planets name each other.
