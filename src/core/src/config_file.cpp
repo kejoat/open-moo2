@@ -19,6 +19,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/core/tutorial.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2 {
 namespace config_detail {
@@ -1125,20 +1126,6 @@ bool parse_window_size(std::string_view text, int& width, int& height) {
 
 namespace {
 
-// One code point as UTF-8.
-void put_utf8(std::string& out, std::uint32_t c) {
-    if (c < 0x80) {
-        out += static_cast<char>(c);
-        return;
-    }
-    const int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
-    constexpr std::array<std::uint32_t, 4> kLead{0, 0xC0, 0xE0, 0xF0};
-    out += static_cast<char>(kLead.at(static_cast<std::size_t>(more)) | (c >> (6 * more)));
-    for (int k = more - 1; k >= 0; --k) {
-        out += static_cast<char>(0x80U | ((c >> (6 * k)) & 0x3FU));
-    }
-}
-
 // UTF-16 without its byte order mark as UTF-8; nullopt for half a character.
 std::optional<std::string> from_utf16(std::string_view bytes, bool big_endian) {
     if (bytes.size() % 2 != 0) {
@@ -1160,7 +1147,21 @@ std::optional<std::string> from_utf16(std::string_view bytes, bool big_endian) {
             c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
             i += 2;
         }
-        put_utf8(out, c);
+        append_utf8(out, c);
+    }
+    return out;
+}
+
+// Every line that is no UTF-8 as if it were in the old encoding of Windows (#1045). By lines: a file written by the
+// program and then changed with an old editor holds both.
+std::string lines_as_utf8(std::string_view text) {
+    std::string out;
+    out.reserve(text.size() + text.size() / 8);
+    while (!text.empty()) {
+        const std::size_t end = text.find('\n');
+        const std::size_t size = end == std::string_view::npos ? text.size() : end + 1;
+        out += to_valid_utf8(text.substr(0, size));
+        text.remove_prefix(size);
     }
     return out;
 }
@@ -1179,7 +1180,22 @@ std::optional<std::string> config_text(std::string_view bytes) {
     if (text->find('\n') == std::string::npos) {
         std::ranges::replace(*text, '\r', '\n');
     }
-    return text;
+    return is_utf8(*text) ? text : std::optional{lines_as_utf8(*text)};
+}
+
+std::size_t first_line_not_utf8(std::string_view bytes) {
+    if (bytes.starts_with("\xFF\xFE") || bytes.starts_with("\xFE\xFF")) {
+        return 0;  // UTF-16, which config_text turns as a whole
+    }
+    const bool old_ends = bytes.find('\n') == std::string_view::npos;
+    for (std::size_t line = 1; !bytes.empty(); ++line) {
+        const std::size_t end = std::min(bytes.find(old_ends ? '\r' : '\n'), bytes.size());
+        if (!is_utf8(bytes.substr(0, end))) {
+            return line;
+        }
+        bytes.remove_prefix(std::min(end + 1, bytes.size()));
+    }
+    return 0;
 }
 
 ConfigParse parse_config(std::string_view text) {

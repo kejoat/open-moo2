@@ -238,6 +238,12 @@ LoadedConfig load_config(const fs::path& file) {
                         content::to_utf8(file)));
         return out;
     }
+    if (const std::size_t line = first_line_not_utf8(*text); line != 0) {
+        out.warnings.push_back(
+            std::format("'{}' is not written as UTF-8 (line {}); such lines are read in the old encoding of Windows. "
+                        "Save the file as UTF-8 to be sure of its umlauts and accents",
+                        content::to_utf8(file), line));
+    }
     ConfigParse parsed = parse_config(*plain);
     out.config = std::move(parsed.config);
     for (const std::string& w : parsed.warnings) {
