@@ -8,7 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
@@ -21,6 +23,29 @@ namespace {
 
 constexpr std::size_t kCheckDigits = 64;  // SHA-256 in hex
 constexpr int kMostBoxes = 64;            // result boxes one move of a battle can leave open
+
+// Numbers of ships with a blank between them, each once; none for anything else.
+std::optional<std::vector<int>> ship_numbers(std::string_view text) {
+    std::vector<int> out;
+    const char* at = text.data();
+    const char* const end = at + text.size();
+    while (true) {
+        int ship = 0;
+        const auto [next, ec] = std::from_chars(at, end, ship);
+        if (ec != std::errc{} || ship < 0 || ship >= sim::kTacticalTurnList ||
+            std::ranges::find(out, ship) != out.end()) {
+            return std::nullopt;
+        }
+        out.push_back(ship);
+        if (next == end) {
+            return out;
+        }
+        if (*next != ' ') {
+            return std::nullopt;
+        }
+        at = next + 1;
+    }
+}
 
 // The numbers after a line's first word, all of them and nothing else.
 template <std::size_t N>
@@ -92,6 +117,13 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
                 }
                 if (s.moves->open_boxes > 0 && &s == &r.steps.back()) {
                     out.push_back(std::format("boxes {}", s.moves->open_boxes));
+                }
+                if (!s.moves->to_wait.empty() && &s == &r.steps.back()) {
+                    std::string waiting = "to-wait";
+                    for (const int ship : s.moves->to_wait) {
+                        waiting += std::format(" {}", ship);
+                    }
+                    out.push_back(std::move(waiting));
                 }
                 if (const sim::TacticalCameraMemory& view = s.moves->camera; view[0] != 0 && &s == &r.steps.back()) {
                     // The rows' numbers only from a taller screen: the line of a screen with 480 rows stays as it was.
@@ -180,6 +212,12 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
                 return bad("no number of boxes");
             }
             battle->moves->open_boxes = (*v)[0];
+        } else if (word == "to-wait" && battle != nullptr) {
+            const auto ships = ship_numbers(rest);
+            if (!ships) {
+                return bad("no numbers of ships");
+            }
+            battle->moves->to_wait = *ships;
         } else if (word == "camera" && battle != nullptr) {
             sim::TacticalCameraMemory& view = battle->moves->camera;
             if (const auto columns = numbers<sim::kTacticalCameraColumns>(rest)) {
