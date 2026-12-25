@@ -142,6 +142,11 @@ portrait, damage bars, weapon list, systems list, buttons, tabs, radar and point
   right) whose lost part is covered, over it one star per crew level. The shield as coloured
   outlines round the ship by strength and facing, the colony's troop and building lines over the small planet picture and the red line of a
   ship without speed ("0x2d1ed", *verified*) are described in [`ship-window.md`](ship-window.md) "In a battle".
+- **The armour bar of a ship or base** (0x2cbcc): each end is covered by lost x 88 / full / 2 pixels. Full = points of a row of the hull table plus the armour's
+  percentage, three times that with special 14. The row is the hull class; for a record without a drive it is the base of the colony (0x4a884: building 40, 8, 41 -> 6,
+  7, 8, the first present), 8 when the defender is the invaders. *Verified (oracle)* 2026-12-25: 72 bases (3 kinds, 6 armours, with and without special 27, which
+  triples the structure, and special 14), whole and half. So a whole ship without a drive shows a bar with gaps; where the colony has no base only the frame's edge is drawn, and with more armour than the
+  base the division without a sign covers all of it (*oracle*, never seen in the running game).
 - **Bars of a monster** (0x2cbcc): the upper one (entry 0x59) shows the systems, the lower one (0x58) the structure, each covered from both
   ends by lost x 88 / full / 2 pixels. *Static.* **Bars of the planet:** the upper one is always empty; the lower one (0x58) shows its
   structure against 100 + the percentage of its owner's best armour, with the ends always covered by one pixel, and is empty without
