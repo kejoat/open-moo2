@@ -43,15 +43,16 @@
 			"id": "Q90",
 			"when": "later",
 			"issue": 1094,
-			"title": "May a running game take over new repairs?",
+			"title": "Which rules may be changed while a game is running?",
 			"asked": "2026-12-25",
-			"about": "A Remake game keeps the rules it was started with; you decided that rules are chosen only before a game starts (S23). So a fault of the original that we repair later stays in every game that is already running. Example: a ship is lost when a refit is cancelled. The new version repairs that, but only for new games; in your running game the ship would still be lost. This question is only about repairs, not about other rules.",
+			"about": "You asked whether the Rules window is there after a game has started. Yes, it opens, but today it only shows the rules of the game and changes nothing, because of your earlier decision that rules are chosen only before a game starts (S23). So a fault that we repair later stays in every game that is already running: for example a cancelled refit still costs the ship there. Your idea goes further than our first question, so this is the question again, with your idea as answer A. It is about the Remake only; Classic stays as it is.",
 			"options": [
-				{ "key": "a", "name": "Yes, when the player asks for it", "means": "The Rules window of a running game gets one button: take over the new repairs. It first lists what changes. Nothing ever changes by itself. The recording of the game begins anew at that turn, because the turns before were played with the old rules." },
-				{ "key": "b", "name": "No, a game stays as it began", "means": "New repairs count only in new games, as today. Every recording stays whole." }
+				{ "key": "a", "name": "Your idea: harmless changes yes, risky ones locked", "means": "In a running game every bug fix and every gameplay rule that is proven harmless can be switched on and off. All others are grey and say why. Before the first change comes a warning that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before. What we have not tested stays locked." },
+				{ "key": "b", "name": "Only take over new repairs", "means": "One button takes over the new bug fixes after showing the list. Gameplay rules stay as they were chosen at the start." },
+				{ "key": "c", "name": "No, a game stays as it began", "means": "New repairs count only in new games, as today." }
 			],
 			"recommend": "a",
-			"why": "Long games last for weeks, and it is a pity to go on with a fault that is already repaired. Because the player has to ask for it and sees the list, no game changes by surprise."
+			"why": "It helps long games most and leaves the choice to the player. In A and B the recording of the game begins anew at that turn, because the turns before were played with the old rules."
 		},
 		{
 			"id": "Q89",
