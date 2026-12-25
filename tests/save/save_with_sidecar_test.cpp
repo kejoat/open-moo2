@@ -6,11 +6,14 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "../held_file.hpp"
@@ -410,6 +413,41 @@ TEST_CASE("save+sidecar: a save or a waiting sidecar that another program holds 
         REQUIRE(write_save_with_sidecar(file, third, games.settings).empty());
         CHECK(names_in(dir) == std::vector<std::string>{"A.GAM", "A.GAM.openmoo2"});
     }
+}
+
+TEST_CASE("save+sidecar: a sidecar that another program holds is not called damaged (#1111)", "[save][sidecar]") {
+    const Games games("openmoo2-sidecar-load-held");
+    // The sidecar of a whole save, and the right one beside a saving that did not end.
+    for (const auto& [state, held] :
+         {std::pair{&kStates[0], "A.GAM.openmoo2"}, std::pair{&kStates[2], "A.GAM.openmoo2.old"},
+          std::pair{&kStates[5], "A.GAM.openmoo2.old"}, std::pair{&kStates[0], "A.GAM"}}) {
+        INFO(state->name << ", held: " << held);
+        const fs::path file = games.lay_out(*state, "load-held");
+        const auto names = names_in(file.parent_path());
+        test::HeldFile lock(file.parent_path() / held);
+        if (!lock.holds()) {
+            SKIP("this user may read everything");
+        }
+        const auto refused = load_save_with_sidecar(file);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().code == SaveErrorCode::held);
+        CHECK(names_in(file.parent_path()) == names);
+        // The other program lets go while the player's load waits.
+        std::thread other([&lock] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            lock.release();
+        });
+        const auto patient = load_save_patiently(file);
+        other.join();
+        CHECK(patient.has_value());
+        games.check_whole(file, false);
+    }
+    // One that is there and is no sidecar is damaged, as before.
+    const fs::path file = games.lay_out(kStates[0], "load-damaged");
+    write_text(sidecar_path(file), "rubbish");
+    const auto loaded = load_save_with_sidecar(file);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->settings_lost);
 }
 
 TEST_CASE("save+sidecar: a file that is no save does not keep its place for ever (#1061)", "[save][sidecar]") {

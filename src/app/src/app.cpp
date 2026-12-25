@@ -960,11 +960,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     const std::filesystem::path load_path = content::from_utf8(options.load);
     // What was read is remembered (#580): the file may change later.
     std::optional<save::SaveContent> loaded_content;
-    auto save_read = save::load_save_with_sidecar(load_path, &loaded_content);
+    auto save_read = save::load_save_patiently(load_path, &loaded_content);
     if (!save_read) {
         if (save_read.error().code == save::SaveErrorCode::newer_program) {
             OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
             return Unexpected<std::string>{newer_save_text(session, content::from_utf8(options.load))};
+        }
+        if (save_read.error().code == save::SaveErrorCode::held) {
+            OPENMOO2_LOG_WARN("app", "{}", save_read.error().message);
+            return Unexpected<std::string>{held_save_text(session, load_path)};
         }
         return Unexpected<std::string>{save_read.error().message};
     }

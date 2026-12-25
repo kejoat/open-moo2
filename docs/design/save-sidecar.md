@@ -32,6 +32,9 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 - **Rule-set hash:** SHA-256 over the merged rule file in a fixed form: for every table in name order the text
   `name rows cols v0 v1 ...\n`. It does not depend on file order, comments or spacing, so the same values always give
   the same hash. The vanilla guarantee test (ADR 0006) compares it with the Classic hash.
+- **A sidecar that cannot be read now** (another program holds it: a virus scanner, a backup, a synchronised folder) is neither missing nor damaged: the
+  save is not loaded, because the next save would make the loss of its rules last. The load the player asked for tries again for one second first
+  (`load_save_patiently`), then he reads that another program may have the file open (#1111). The same goes for the save itself and for a waiting `.old`.
 - **Matching the save:** `save-sha256` is the hash of the save as written. If the save was changed afterwards (the
   original saved over it, or the player copied an older sidecar) the hashes differ: that is reported as *stale* and the
   sidecar is not trusted; the game loads the save as Classic with a warning in the log. When it held chosen rules, or cannot be read at all, the Remake says that they are missing, over the window that asks for the rules again (#992); Classic has only the line in the log, and its menu shows the fixes as off. Never a crash.

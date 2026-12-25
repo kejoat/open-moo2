@@ -46,6 +46,7 @@ enum class SidecarErrorCode : std::uint8_t {
     duplicate_key,  // a single-valued key twice
     missing_key,    // a required key is absent
     inconsistent,   // Classic with overlays/options or another rule set than the base
+    held,           // the file is there and cannot be read now: another program has it for itself
 };
 // Why a sidecar file is refused.
 [[nodiscard]] std::string_view to_string(SidecarErrorCode code) noexcept;

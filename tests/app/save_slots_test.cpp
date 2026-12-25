@@ -298,6 +298,47 @@ TEST_CASE("saves: the player reads in his language what is wrong with a file, th
     }
 }
 
+TEST_CASE("saves: a game whose companion file is held keeps its bug fixes (#1111)", "[app][saves]") {
+    Game g = running_game("openmoo2-slots-held", save::SidecarMode::classic, 35000);
+    fs::create_directories(g.root);
+    save::Sidecar settings;
+    settings.mode = save::SidecarMode::classic;
+    settings.remake_version = "0.1.0";
+    settings.rules_hash = std::string(64, 'a');
+    settings.options = {"fix.popup.colony_ship_count"};
+    const fs::path file = g.root / "SAVE3.GAM";
+    REQUIRE(save::write_save_with_sidecar(file, *g.session.save, settings).empty());
+    std::ofstream(g.root / "SAVE3.GAM.backup", std::ios::binary) << "of another game";
+    const std::string sidecar = bytes_of(save::sidecar_path(file));
+    const save::Bytes before = state_of(g.session);
+    {
+        const test::HeldFile lock(save::sidecar_path(file));
+        if (!lock.holds()) {
+            SKIP("this user may read everything");
+        }
+        const app::SaveSlot slot = app::read_save_slot(file, 3);
+        CHECK(slot.state == app::SlotState::damaged);
+        CHECK(slot.trouble == app::SaveTrouble::held);
+        for (const Language language : {Language::english, Language::german}) {
+            g.session.language = language;
+            const auto loaded = app::load_game(g.options, g.session, file);
+            REQUIRE_FALSE(loaded.has_value());
+            CHECK(loaded.error() == app::held_save_text(g.session, file));
+            CHECK(loaded.error() == app::unreadable_save_text(g.session, slot));
+        }
+        CHECK(state_of(g.session) == before);
+        // Nobody can say whose game it is: neither it nor the backup is written over.
+        CHECK_FALSE(app::keep_other_game(g.session, file));
+        CHECK_FALSE(app::save_to_slot(g.session, 3, "x").empty());
+    }
+    CHECK(bytes_of(g.root / "SAVE3.GAM.backup") == "of another game");
+    CHECK(bytes_of(save::sidecar_path(file)) == sidecar);
+    CHECK(app::read_save_slot(file, 3).state == app::SlotState::ready);
+    const auto whole = save::load_save_with_sidecar(file);
+    REQUIRE((whole && whole->sidecar));
+    CHECK(whole->sidecar->options.size() == 1);
+}
+
 TEST_CASE("saves: a save that is refused late leaves everything of the running game (#578)", "[app][saves]") {
     Game g = running_game("openmoo2-slots-late", save::SidecarMode::modern);
     app::Session& s = g.session;
