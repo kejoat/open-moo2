@@ -50,6 +50,8 @@ struct TabWordWidth {
 
 // `width`: columns of the picture. `numbers`: the weapons may have their numbers.
 [[nodiscard]] BattleTilePlan plan_battle_tiles(std::int32_t width, const BattlePanelTiles& wanted, bool numbers);
+// Whether the player wants this content as a tile and the plan has room for a tab only.
+[[nodiscard]] bool tab_for_want_of_room(const BattleTilePlan& plan, bool own, const BattleTile& wanted) noexcept;
 
 // The tabs the player has opened, the last one first, for each side. A tile shows the first of them that it has; so
 // the choice stays when the window changes and tiles join or part.

@@ -318,7 +318,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 33 | the view follows the turn | `battle_follow` | new (#1096) |
 |  | 34 | battle panel in tiles | `battle_tiles` | new (#1015) |
 |  | 35 | weapons with numbers | `battle_numbers` | F |
-|  | 36 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, and arrows for the order | (opens a window) | new (#1015) |
+|  | 36 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
 36 rows, 7 headings.
 
