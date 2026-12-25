@@ -7,6 +7,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -22,9 +24,13 @@ enum class GalaxyShape : std::uint8_t { original, wide_16_9, wide_21_9, wide_32_
 // "Fits my window": stands for the shape of the player's map when a game starts and is never in the rules of a game.
 inline constexpr std::string_view kFitWindow = "opt.galaxy.fit_window";
 
-// The shape next to a map area of width x height pixels, for a galaxy of this size (0..3): the small and the medium one
-// get 21:9 at most, a longer strip would leave every third empire with a single neighbour.
-[[nodiscard]] GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size) noexcept;
+// The shape next to a map area of width x height pixels, for a galaxy of this size (0..3) with so many empires. 32:9
+// only in a large or huge galaxy from 8 empires on: with fewer of them every third or fifth one has a single neighbour
+// on such a strip. No number = the game draws it and tells nobody (#705): then 21:9 at most, or the shape would tell.
+[[nodiscard]] GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size,
+                                           std::optional<std::uint8_t> empires) noexcept;
+// The same with the window as it is now, for the windows of a new game.
+using ShapeNow = std::function<GalaxyShape(std::optional<std::uint8_t> empires)>;
 // The option of a shape (empty = the original's), and its name in the windows ("16:9").
 [[nodiscard]] std::string_view shape_option(GalaxyShape shape) noexcept;
 [[nodiscard]] std::string_view shape_name(GalaxyShape shape) noexcept;

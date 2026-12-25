@@ -80,9 +80,10 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
     {"Shape",
      "Form",
      "The same stars and area on a wider and lower map, so that all of it fills a wide window. Window: the shape that "
-     "suits your window when the game starts.",
+     "suits your window when the game starts (32:9 only in a large or huge galaxy with 8 empires or more).",
      "Gleiche Sterne und Fläche auf einer breiteren und niedrigeren Karte. So füllt sie ein breites Fenster. Fenster: "
-     "die Form, die beim Start des Spiels zu deinem Fenster passt.",
+     "die Form, die beim Start des Spiels zu deinem Fenster passt (32:9 nur in einer großen oder riesigen Galaxie ab 8 "
+     "Reichen).",
      {{{"", "Original", "Original"},
        {"opt.galaxy.wide", "16:9", "16:9"},
        {"opt.galaxy.wide_21_9", "21:9", "21:9"},
@@ -120,10 +121,11 @@ const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
 }
 
 // The nearest shape by its ratio: the limits lie at the geometric means of 1.27, 1.82, 2.48 and 3.87.
-GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size) noexcept {
+GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size,
+                             std::optional<std::uint8_t> empires) noexcept {
     const auto wider_than = [&](std::int64_t hundredths) { return std::int64_t{width} * 100 > height * hundredths; };
-    constexpr std::uint8_t kLargeGalaxy = 2;
-    if (wider_than(310) && size >= kLargeGalaxy) {
+    constexpr std::uint8_t kLargeGalaxy = 2, kEnoughEmpires = 8;
+    if (wider_than(310) && size >= kLargeGalaxy && empires.value_or(0) >= kEnoughEmpires) {
         return GalaxyShape::wide_32_9;
     }
     return wider_than(212) ? GalaxyShape::wide_21_9 : wider_than(152) ? GalaxyShape::wide_16_9 : GalaxyShape::original;

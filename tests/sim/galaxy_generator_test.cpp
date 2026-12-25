@@ -887,8 +887,8 @@ TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#10
     struct Window {
         std::int32_t width;  // the map area, in pixels of the canvas
         std::int32_t height;
-        GalaxyShape large;  // for a large or huge galaxy
-        GalaxyShape small;  // for a small or medium one
+        GalaxyShape many;  // for a large or huge galaxy with 8 empires or more
+        GalaxyShape few;   // for all others
     };
     const std::vector<Window> windows{
         {506, 400, GalaxyShape::original, GalaxyShape::original},     // 640x480
@@ -900,7 +900,13 @@ TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#10
     for (const Window& w : windows) {
         for (std::uint8_t size = 0; size < 4; ++size) {
             INFO(w.width << "x" << w.height << ", size " << int{size});
-            CHECK(sim::shape_for_window(w.width, w.height, size) == (size < 2 ? w.small : w.large));
+            for (std::uint8_t empires = 2; empires <= sim::kMostPlayers; ++empires) {
+                INFO("empires " << int{empires});
+                CHECK(sim::shape_for_window(w.width, w.height, size, empires) ==
+                      (size >= 2 && empires >= 8 ? w.many : w.few));
+            }
+            CHECK(sim::shape_for_window(w.width, w.height, size, std::nullopt) ==
+                  w.few);  // a random number stays secret
         }
     }
     std::vector<std::string> rules{"fix.galaxy.nebula_mark", std::string{sim::kFitWindow},
