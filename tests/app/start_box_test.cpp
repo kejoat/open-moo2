@@ -126,6 +126,7 @@ TEST_CASE("start box: main_entry hands it over once, and never without a window 
     {
         const NoVideoDriver none;
         CHECK(drivers() == ",");
+        app::note_picture_shown();  // of an earlier start in this process: it does not count
         CHECK(app::main_entry(Args{"--no-such-option"}, host(true)) == 2);
     }
     CHECK(drivers() == before);
