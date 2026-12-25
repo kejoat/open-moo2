@@ -136,14 +136,16 @@ void GalaxySettingsScreen::step_empires(int by) {
     buttons_.enable(4, room_->random || room_->players() < room_->most);
 }
 
-// The window decides at the start, so the sentence follows it; a long strip is another game and says so.
+// The window and the number of empires decide at the start, so the sentence follows them; a long strip is another game
+// and says so.
 std::string GalaxySettingsScreen::shape_note() const {
     const auto on = [this](std::string_view id) { return std::ranges::binary_search(enabled_, id); };
     const bool fits = on(sim::kFitWindow);
     if (fits && !shape_now_) {
         return {};
     }
-    const sim::GalaxyShape shape = fits                                                 ? shape_now_()
+    const auto empires = room_ && !room_->random ? std::optional{room_->players()} : std::nullopt;
+    const sim::GalaxyShape shape = fits                                                 ? shape_now_(empires)
                                    : on(sim::shape_option(sim::GalaxyShape::wide_32_9)) ? sim::GalaxyShape::wide_32_9
                                                                                         : sim::GalaxyShape::original;
     std::string out;

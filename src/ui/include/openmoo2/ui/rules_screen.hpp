@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
@@ -96,7 +97,7 @@ public:
     // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     // As GalaxySettingsScreen::follow_window, for the window opened from here.
-    void follow_window(std::function<sim::GalaxyShape()> now) { shape_now_ = std::move(now); }
+    void follow_window(sim::ShapeNow now) { shape_now_ = std::move(now); }
 
 protected:
     void canvas_changed() override;
@@ -133,7 +134,7 @@ private:
     Accept accept_;
     Language language_ = Language::english;
     std::function<Language()> language_now_{};
-    std::function<sim::GalaxyShape()> shape_now_{};
+    sim::ShapeNow shape_now_{};
     RulesState state_{};
     std::vector<std::string> newer_{};
     std::vector<const sim::RuleOptionDef*> rows_{};

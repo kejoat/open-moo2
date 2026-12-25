@@ -789,17 +789,20 @@ TEST_CASE("new game: a galaxy that fits the window is the galaxy of that shape",
     const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
     const fs::path folder = test::unique_root("openmoo2-fit-window");
     fs::create_directories(folder);
+    constexpr std::uint8_t kRandom = 0;
     struct Started {
         std::vector<std::uint8_t> bytes;
         std::vector<std::string> options;
     };
-    const auto start = [&](render::Size canvas, std::uint8_t size, const std::vector<std::string>& options) {
+    const auto start = [&](render::Size canvas, std::uint8_t size, std::uint8_t empires,
+                           const std::vector<std::string>& options) {
         auto g = at_menu(data, rules, folder, kModern);
         g->options.seed = 1083U;
         g->session.canvas = [canvas] { return canvas; };
         g->session.new_game_rule_options = options;
         sim::NewGameSettings s;
-        s.players = 5;
+        s.random_players = empires == kRandom;  // up to 13
+        s.players = s.random_players ? std::uint8_t{13} : empires;
         s.galaxy_size = size;
         const auto map = app::start_new_game(g->options, g->session, s, app::NewGameChoices{0, "RULER", 0, {}});
         INFO((map ? std::string{} : map.error()));
@@ -814,19 +817,24 @@ TEST_CASE("new game: a galaxy that fits the window is the galaxy of that shape",
     constexpr render::Size kUltra{1146, 480};
     constexpr render::Size kSuper{1706, 480};
     constexpr render::Size kFull{960, 540};
-    for (const auto& [canvas, size, shape] :
-         {std::tuple{kUltra, std::uint8_t{1}, sim::GalaxyShape::wide_21_9},
-          std::tuple{kSuper, std::uint8_t{1}, sim::GalaxyShape::wide_21_9},
-          std::tuple{kSuper, std::uint8_t{2}, sim::GalaxyShape::wide_32_9},
-          std::tuple{kFull, std::uint8_t{1}, sim::GalaxyShape::wide_16_9},
-          std::tuple{render::Size{640, 480}, std::uint8_t{1}, sim::GalaxyShape::original}}) {
-        INFO("canvas " << canvas.w << "x" << canvas.h << ", size " << int{size});
+    struct Case {
+        render::Size canvas;
+        std::uint8_t size;
+        std::uint8_t empires;
+        sim::GalaxyShape shape;
+    };
+    for (const auto& [canvas, size, empires, shape] :
+         {Case{kUltra, 1, 5, sim::GalaxyShape::wide_21_9}, Case{kSuper, 1, 8, sim::GalaxyShape::wide_21_9},
+          Case{kSuper, 2, 7, sim::GalaxyShape::wide_21_9}, Case{kSuper, 2, 8, sim::GalaxyShape::wide_32_9},
+          Case{kSuper, 3, kRandom, sim::GalaxyShape::wide_21_9}, Case{kFull, 1, 5, sim::GalaxyShape::wide_16_9},
+          Case{{640, 480}, 1, 5, sim::GalaxyShape::original}}) {
+        INFO("canvas " << canvas.w << "x" << canvas.h << ", size " << int{size} << ", empires " << int{empires});
         std::vector<std::string> named;
         if (const auto id = sim::shape_option(shape); !id.empty()) {
             named.emplace_back(id);
         }
-        const Started fitted = start(canvas, size, fit);
+        const Started fitted = start(canvas, size, empires, fit);
         CHECK(fitted.options == named);
-        CHECK(fitted.bytes == start({640, 480}, size, named).bytes);  // another window, the same game
+        CHECK(fitted.bytes == start({640, 480}, size, empires, named).bytes);  // another window, the same game
     }
 }
