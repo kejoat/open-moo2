@@ -40,8 +40,17 @@ public:
             }
         }
         station_.clear();
-        if (c_.station(c_.start) == nullptr) {
+        const Station* first = c_.station(c_.start);
+        if (first == nullptr) {
             problem(0, std::format("\"start\" names the station {}, which does not exist", c_.start));
+        } else if (c_.new_game_screens && first->kind == StationKind::map &&
+                   (first->map.guide.empty() || !first->map.guide.only_marked)) {
+            station_ = first->id;
+            problem(
+                first->line,
+                "\"screens\": \"new_game\" needs a guide on the first map that lets only the marked place react: the "
+                "campaign sets everything on these screens, so a choice of the player would count for nothing");
+            station_.clear();
         }
         if (problems_.empty() || std::ranges::all_of(problems_, &Problem::warning)) {
             chart();
