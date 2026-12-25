@@ -63,6 +63,7 @@
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_keeper.hpp"
+#include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/texts_notice.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -4601,8 +4602,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     // none = the defaults, so tests never depend on or change the user's settings.
     const std::filesystem::path settings_file = content::from_utf8(cli_options.settings_file);
     ComfortSettings stored = default_comfort_settings();
+    std::vector<ConfigMistake> settings_mistakes;
     if (!settings_file.empty()) {
-        const LoadedConfig loaded = load_config(settings_file);
+        LoadedConfig loaded = load_config(settings_file);
+        settings_mistakes = std::move(loaded.mistakes);
         for (const std::string& w : loaded.warnings) {
             OPENMOO2_LOG_WARN("config", "{}", w);
         }
@@ -5396,6 +5399,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const bool saves_on_close =
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     bool close_asked = false;  // the X was clicked; waits for the end of a fade
+    // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
+    SettingsNotice settings_lines = settings_notice_at_start(options, classic_mode, std::move(settings_mistakes),
+                                                             settings_file, session.hall_file.parent_path());
     // Classic in English on older English texts says so once, wherever the data was imported (#633). A run by a
     // machine neither shows it nor marks it as shown.
     std::filesystem::path texts_notice_dir;
@@ -5570,6 +5576,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 stack.push(std::move(box.next));
             }
         }
+        show_settings_notice(session, stack, settings_lines);
         // The notice about older English texts waits for the start videos.
         if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
             const std::filesystem::path dir = std::exchange(texts_notice_dir, {});
