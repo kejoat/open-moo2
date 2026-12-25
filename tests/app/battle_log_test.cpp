@@ -162,7 +162,8 @@ TEST_CASE("battle log: the report counts the losses of both sides", "[app][log]"
     q.summary.attacker_killed = {1, 2, 0, 0, 0, 0};
     q.summary.defender_killed = {0, 0, 1, 0, 0, 0};
     b.log(q);
-    CHECK(Battle::only(b.session.log).text == "Battle at Place: Blues against Reds, the defender won. Losses 3 and 1.");
+    CHECK(Battle::only(b.session.log).text ==
+          "Battle at Place: Blues against Reds; the defender won. Losses: 3 and 1 ships.");
 }
 
 TEST_CASE("battle log: questions leave no line, nor does a switched off log", "[app][log]") {

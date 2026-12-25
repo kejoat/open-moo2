@@ -177,6 +177,43 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Whether the tutorial was offered at the first start.",
     "# The step the tutorial stands at.",
     "# Values: a whole number 0 to 9. Default: 0. Example: tutorial_step = 2",
+    // Until 2026-12-25 (#1059): plainer words, also for the names of rules.
+    "# The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the\n"
+    "# Remake every fix. without a - and each opt. with a * is recommended, in Classic each fix. with a *.",
+    "# A rough estimate of a battle from what you know: where the attack is chosen, and at the fleet panel while\n"
+    "# the pointer is on a star with enemies.",
+    "# The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship\n"
+    "# with the ordinary cloak is found.",
+    "# Shift + T ends turns one after the other until something wants you; any key or click stops it. Your own\n"
+    "# keys: key_run_turns.",
+    "# Next idle colony",
+    "# Next idle fleet",
+    "# Galaxy map: own stars where a colony shrinks, is full or grows.",
+    "# Galaxy map: the turns until the first colony of a star finishes what it builds; a red ! = one builds\n"
+    "# nothing.",
+    "# Colonies list: what every colony has left of its food, industry and research after its own upkeep.",
+    "#    fix.ai.colony_worth_flags: AI rates colonies with its own traits",
+    "#  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds",
+    "#  * fix.colony.settler_job_check: Farmers sent by the fields of their new home",
+    "#    fix.combat.captured_carrier_fighters: Fighters of a taken ship stay loyal",
+    "#    fix.combat.explosion_draws: Explosions without random draws",
+    "#  * fix.design.miniaturization_loop: Miniaturization chain loop",
+    "#    fix.design.tech_of_player_zero: AI ship design uses the right technologies",
+    "#    fix.economy.job_memory: Colony output without remembered job values",
+    "#  * fix.fleets.chain_bounds: Fleet icon chain bounds",
+    "#    fix.galaxy.generator_quirks: Galaxy generator slips",
+    "#    fix.invaders.tables_in_save: Invaders' tables in the save",
+    "#  * fix.research.ai_pick_nothing_finishable: AI research pick with nothing finishable",
+    "#    fix.research.ai_quirks: AI research choice",
+    "#  * fix.research.chain_self_loop: Research chain self loop",
+    "#  * fix.specials.claimed_system_keeps_planets: Claiming a special keeps planet specials",
+    "#    fix.turn.economy_step_first: Empire economy before colonies",
+    "#  * fix.ui.load_list_month: Month in the list of saves for several",
+    "#  * fix.ui.load_slot_number: Slot number in the refusal for several",
+    "#  * fix.ui.no_last_race_button_multiplayer: No last-race button in multiplayer",
+    "#  * fix.ui.race_selection_custom_button: Custom race button and picture",
+    "#  * fix.ui.redraw_bounds_checks: Redraw bounds checks",
+    "#    opt.newgame.post_warp_start: Post-warp start",
 });
 
 }  // namespace
