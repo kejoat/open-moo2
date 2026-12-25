@@ -11,6 +11,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/display_store.hpp"
+#include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/input_script.hpp"
@@ -214,6 +215,9 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
             }
             return std::nullopt;
         };
+    }
+    if (options.settings_unread) {
+        host.warning = settings_unread_import_text(content::from_utf8(options.settings_file), language);
     }
     if (access != nullptr) {
         host.access = *access;

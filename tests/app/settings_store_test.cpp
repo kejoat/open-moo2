@@ -626,15 +626,18 @@ TEST_CASE("settings file: what somebody else writes while the program runs stays
     CHECK(both.effects_volume == 22);
     CHECK(both.game.last_slot == 3);
     CHECK(both.skip_intro);
-    // Emptied, or gone: the program has everything it read at the start.
+    // Emptied, or gone: the program has everything it read at the start or has written since, also what is no comfort.
+    CHECK(first.change_program([](ProgramSettings& p) { p.data_dir = "D:/Data"; }).empty());
     write(file, "");
     a.fade_speed = 200;
     CHECK(first.save(a).empty());
     CHECK(app::load_config(file).config.comfort == a);
+    CHECK(app::load_config(file).config.program.data_dir == "D:/Data");
     fs::remove(file);
     a.fade_speed = 50;
     CHECK(first.save(a).empty());
     CHECK(app::load_config(file).config.comfort == a);
+    CHECK(app::load_config(file).config.program.data_dir == "D:/Data");
     // An older encoding, put there meanwhile: kept as it was, as at the start (#669, #1045).
     const std::string old_ends = "# mine\r[sound]\rmusic_volume = 7\r";
     write(file, old_ends);

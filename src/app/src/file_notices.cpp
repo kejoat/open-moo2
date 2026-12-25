@@ -16,7 +16,8 @@
 namespace openmoo2::app {
 
 void FileNotices::add(FileNotice::Kind kind, const std::filesystem::path& file) {
-    if (told_.insert(kind).second) {
+    const bool again = kind == FileNotice::Kind::hall_unread;  // the page is empty each time he opens it
+    if (told_.insert(kind).second || again) {
         waiting_.push_back({.kind = kind, .file = file});
     }
 }
@@ -46,11 +47,12 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
         case FileNotice::Kind::settings_unread:
             return de ? std::format(
                             "{} lässt sich gerade nicht lesen. Vielleicht hat ein anderes Programm die Datei geöffnet. "
-                            "Bis zum nächsten Start gelten die Standardwerte, und deine Datei bleibt, wie sie ist.",
+                            "Bis zum nächsten Start gelten die Standardwerte und der übliche Ordner für "
+                            "Spielstände. Deine Datei bleibt, wie sie ist.",
                             name)
                       : std::format(
                             "{} cannot be read now. Perhaps another program has the file open. The default settings "
-                            "count until the next start, and your file stays as it is.",
+                            "and the usual folder of the saves count until the next start. Your file stays as it is.",
                             name);
         case FileNotice::Kind::settings_not_saved:
             return not_written(de ? "Deine Einstellungen konnten nicht gespeichert werden."
@@ -71,6 +73,21 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
     }
     return not_written(de ? "Das Ergebnis konnte nicht in die Ruhmeshalle eingetragen werden."
                           : "The score could not be entered in the hall of fame.");
+}
+
+std::string settings_unread_import_text(const std::filesystem::path& file, Language language) {
+    const std::string name = path_to_text(file.filename());
+    return language == Language::german
+               ? std::format(
+                     "{} lässt sich gerade nicht lesen, vielleicht hat ein anderes Programm die Datei offen. Steht "
+                     "darin "
+                     "der Ordner deiner Spieldaten, dann beende und starte neu: Du brauchst keinen Import.",
+                     name)
+               : std::format(
+                     "{} cannot be read now, perhaps another program has it open. If the folder of your game data "
+                     "stands "
+                     "in it, quit and start again: you need no import.",
+                     name);
 }
 
 void show_file_notice(Session& session, ui::ScreenStack& stack, bool tells) {

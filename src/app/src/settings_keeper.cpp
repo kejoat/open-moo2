@@ -105,7 +105,7 @@ void SettingsKeeper::write(std::chrono::milliseconds patience) {
     }
     std::string error = p_.file.save(p_.stored, patience);
     if (error.empty() && !late_.empty()) {
-        error = change_program_settings(p_.file.path(), [this](ProgramSettings& program) {
+        error = p_.file.change_program([this](ProgramSettings& program) {
             for (const ProgramChange& line : late_) {
                 line(program);
             }

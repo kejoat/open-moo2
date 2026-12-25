@@ -220,10 +220,12 @@ LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patienc
 // Writes a missing file, taking over the settings of an older one.
 ConfigCreation create_config(const ConfigLocation& at) {
     ConfigCreation out;
-    std::error_code ec;
-    if (at.file.empty() || fs::exists(at.file, ec)) {
+    // Only a file that is certainly not there is written: a folder that does not answer is no missing file (#1113).
+    const auto there = read_file_text(at.file, 0);
+    if (at.file.empty() || there || there.error().why != ReadError::Why::missing) {
         return out;
     }
+    std::error_code ec;
     std::string fresh = format_config({}, rule_names());
     std::string from = "with the defaults";
     for (const fs::path& older : at.older) {
@@ -364,7 +366,7 @@ std::string change_program_settings(const fs::path& file, const std::function<vo
 
 LoadedConfig SettingsFile::load() {
     LoadedConfig loaded = load_config(file_);
-    known_ = loaded.config.comfort;
+    known_ = loaded.config;
     if (!older_.empty() && !loaded.found) {
         loaded.unread = older_;
     }
@@ -399,18 +401,26 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
     if (!text && text.error().why != ReadError::Why::missing) {
         return refused(file_, text.error());
     }
+    PlayerConfig now = known_;
+    now.comfort = settings;
     const std::optional<std::string> plain = text ? config_text(*text) : std::nullopt;
     if (!text) {
-        error = write_text(file_, format_config({.comfort = settings}, rule_names()));
+        error = write_text(file_, format_config(now, rule_names()));
     } else if (!plain) {  // nothing of it counts: a whole new file
-        error = write_over(file_, *text, false, format_config({.comfort = settings}, rule_names()));
-    } else if (const std::string updated =
-                   update_config(*plain, {.comfort = known_}, {.comfort = settings}, rule_names());
-               updated != *plain) {
+        error = write_over(file_, *text, false, format_config(now, rule_names()));
+    } else if (const std::string updated = update_config(*plain, known_, now, rule_names()); updated != *plain) {
         error = write_over(file_, *text, *plain == *text, updated);
     }
     if (error.empty()) {
-        known_ = settings;
+        known_ = std::move(now);
+    }
+    return error;
+}
+
+std::string SettingsFile::change_program(const std::function<void(ProgramSettings&)>& change) {
+    std::string error = change_program_settings(file_, change);
+    if (error.empty()) {
+        change(known_.program);
     }
     return error;
 }

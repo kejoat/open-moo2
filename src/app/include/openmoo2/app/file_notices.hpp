@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // What the player hears about a file of his that could not be read or written (#1113, docs/design/held-files.md): one
-// plain sentence, once for each kind and run of the program. Remake only; in Classic the log alone says it.
+// plain sentence, once a run of the program (the hall of fame each time it is opened). Remake only; in Classic the log
+// alone says it.
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -45,6 +46,8 @@ private:
 
 // The words of the box, UTF-8, two or three whole sentences.
 [[nodiscard]] std::string file_notice_text(const FileNotice& notice, Language language);
+// The same on the window of the first import: the folder of the game data may stand in the file that cannot be read.
+[[nodiscard]] std::string settings_unread_import_text(const std::filesystem::path& file, Language language);
 
 // Puts the next one over the open screen; called with every picture. A video and a fade come first. `tells`: a person
 // plays the Remake; else what waits is dropped.
