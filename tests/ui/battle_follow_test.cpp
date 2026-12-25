@@ -193,3 +193,37 @@ TEST_CASE("battle: Classic keeps the view, and in the Remake nothing but the vie
     remake.state->layer = original.state->layer;
     CHECK(sim::format_tactical_state(*remake.state) == sim::format_tactical_state(*original.state));  // the draws too
 }
+
+TEST_CASE(
+    "battle: a click on an own ship at the edge of the map does not move the view, a choice elsewhere does (#1096)",
+    "[ui][tactical]") {
+    for (const std::int32_t width : {640, 1280}) {
+        INFO("width " << width);
+        const auto at_edge = [&](bool by_click) {
+            const Played p{ComfortFeatures{}, {width, 480}};
+            const render::Point before = p.view();
+            // In the lowest rows, where a larger ship lies partly behind the panel.
+            const int x = before.x + 10, y = before.y + 16;
+            p.state->combat.ships.w8(p.other, sf::grid_x, x);
+            p.state->combat.ships.w8(p.other, sf::grid_y, y);
+            p.screen->order({Kind::scan_mode});  // makes the grid of the map anew
+            p.screen->order({Kind::scan_mode});
+            REQUIRE(p.view() == before);
+            if (by_click) {
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::mouse_down;
+                e.pos = {(x - before.x) * 20 + 8, (y - before.y) * 20 + 8};
+                p.screen->handle(e);
+            } else {
+                p.screen->order({Kind::select, p.other});  // as from the list of a wide panel
+            }
+            REQUIRE(p.state->current == p.other);
+            for (int k = 0; k < 50; ++k) {
+                p.screen->tick();
+            }
+            return p.view() != before;
+        };
+        CHECK_FALSE(at_edge(true));
+        CHECK(at_edge(false));
+    }
+}
