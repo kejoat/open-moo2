@@ -282,9 +282,14 @@ bool write_snapshot(const ui::Surface& surface, const std::string& path, const s
 // True while the console log shows errors: then a failure is printed by the log line alone (once).
 bool g_console_shows_errors = false;
 
+// Whether a window has shown a picture, and the last error before that.
+bool g_picture_shown = false;
+std::string g_start_failure;
+
 // An error the user must see exactly once: the log line (console and file) when the console shows errors, else
 // stderr.
 void report_error(const std::string& text) {
+    note_start_failure(text);
     OPENMOO2_LOG_ERROR("app", "{}", text);
     if (!g_console_shows_errors) {
         std::cerr << "openmoo2: " << log::printable(text) << '\n';
@@ -4671,6 +4676,22 @@ Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(cons
     return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
+// What the box of a failed start asks (start_box.hpp).
+bool picture_shown() noexcept {
+    return g_picture_shown;
+}
+std::string start_failure() {
+    return g_start_failure;
+}
+void note_picture_shown() noexcept {
+    g_picture_shown = true;
+}
+void note_start_failure(const std::string& text) {
+    if (!g_picture_shown) {
+        g_start_failure = text;
+    }
+}
+
 // Set by the start code when the console log prints errors itself.
 void set_console_shows_errors(bool shown) noexcept {
     g_console_shows_errors = shown;
@@ -5806,6 +5827,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 backdrop.load(*session.assets);
             }
             window.present(compose(original_pointer), p);
+            note_picture_shown();
         } else {
             if (canvas.size() != p.logical) {
                 canvas.resize(p.logical);
@@ -5816,6 +5838,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                  pointer_place(options, *mouse));
             }
             window.present(canvas, surface.rgb_palette(stack.fade_level()), p);
+            note_picture_shown();
         }
         for (const auto& [tick, path] : options.snap_at) {
             if (tick == frame && !snapshot(path)) {

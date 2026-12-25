@@ -46,6 +46,13 @@ class CheckLayersTest(unittest.TestCase):
         self.assertEqual(len(self.run_check({"src/render/src/a.cpp": "#include <SDL3/SDL.h>\n"})), 1)
         self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "target_link_libraries(x SDL3::SDL3)\n"})), 1)
 
+    def test_box_of_the_system_only_in_main(self):
+        self.assertEqual(self.run_check({"src/app/main.cpp": "openmoo2::platform::show_error_box(a, b);\n",
+                                         "src/platform/src/dialogs.cpp": "SDL_ShowSimpleMessageBox(a, b, c, d);\n"}), [])
+        self.assertEqual(len(self.run_check({"src/app/src/a.cpp": "platform::show_error_box(a, b);\n"})), 1)
+        self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "", "tests/app/a_test.cpp": "show_error_box(a, b);\n"})), 1)
+        self.assertEqual(len(self.run_check({"src/app/CMakeLists.txt": "", "tests/platform/a_test.cpp": "SDL_ShowMessageBox(a, b);\n"})), 1)
+
     def test_unknown_module(self):
         self.assertEqual(len(self.run_check({"src/mystery/CMakeLists.txt": ""})), 1)
 
