@@ -36,7 +36,7 @@ enum class KeyScope : std::uint8_t {
     map,          // the galaxy map
     map_star,     // the map and the box of a star
     main,         // the map and the screens that close with Escape (lists, boxes over the map)
-    save,         // the main screens and a battle (quick save)
+    save,         // every screen of a running game but films (quick save); a letter on the main screens only
     load,         // the main screens, a battle and the start menu (quick load)
     map_fleet,    // the map and the fleet panel
     fleet_panel,  // the fleet panel
