@@ -6,6 +6,7 @@
 #include <chrono>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -179,6 +180,72 @@ TEST_CASE("script room: an event asks, orders and forgets", "[scripting][room]")
     INFO(refused.message);
     CHECK(refused.fault == Fault::none);
     CHECK(commands.empty());
+}
+
+TEST_CASE("script room: an exception of the game leaves the script and is not caught by it", "[scripting][room]") {
+    // How the program leaves a turn that the player drops: by an exception of its own that is no std::exception.
+    struct TurnLeft {
+        std::string lost;
+    };
+    class Throwing final : public CampaignAccess {
+    public:
+        bool leaves = true;
+        bool on_order = false;
+        int applied = 0;
+        void fail() const {
+            if (leaves) {
+                throw TurnLeft{"the player left"};
+            }
+            throw std::runtime_error("the game failed");
+        }
+        Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            if (!on_order) {
+                fail();
+            }
+            return Value{std::int64_t{1}};
+        }
+        std::string refusal(const Command& command) const override {
+            if (on_order && command.function == Function::set_flag) {
+                fail();
+            }
+            return {};
+        }
+        std::string apply(const Command&) override {
+            ++applied;
+            return {};
+        }
+    };
+    const auto engine = make_lua_engine();
+    const EventInfo event{.event = Event::turn_end, .turn = 3};
+    for (const bool on_order : {false, true}) {
+        const std::string name = on_order ? "act.set_flag, 'a', true" : "game.turn";
+        const std::string direct = on_order ? "act.set_flag('a', true)" : "game.turn()";
+        for (const std::string& call :
+             {direct, "pcall(" + name + ")", "while true do pcall(" + name + ") end",
+              "xpcall(function() " + direct + " end, function() act.add('n', 1) return 1 end)",
+              "local c <close> = setmetatable({}, {__close = function() act.add('n', 1) end}) " + direct,
+              "string.gsub('aa', 'a', function() pcall(function() " + direct + " end) end)",
+              "table.sort({1, 2, 3}, function(a, b) pcall(" + name + ") return a < b end)"}) {
+            INFO(call);
+            Throwing campaign;
+            campaign.on_order = on_order;
+            ScriptHost host;
+            REQUIRE(host.start(GameMode::remake,
+                               "on('turn_end', function() act.add('n', 1) " + call + " act.add('n', 1) end)", *engine)
+                        .empty());
+            CHECK_THROWS_AS(host.notify(event, campaign), TurnLeft);
+            CHECK(campaign.applied == 0);
+            CHECK_FALSE(host.state().stop);  // not a fault of the script
+            CHECK(host.wants(Event::turn_end));
+
+            campaign.leaves = false;  // a fault of the game stops the script, and nothing it ordered is carried out
+            host.notify(event, campaign);
+            CHECK(campaign.applied == 0);
+            REQUIRE(host.state().stop);
+            CHECK(host.state().stop->fault == Fault::error);
+            CHECK_THAT(host.detail(), ContainsSubstring("the game failed"));  // for the author
+        }
+    }
 }
 
 TEST_CASE("script room: on() takes known events, once each", "[scripting][room]") {
