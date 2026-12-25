@@ -383,7 +383,7 @@ private:
     void note_move(const sim::TacticalMove& move);
     void close_box_sound();  // the boarding box fades its sound out when it closes
     void pass_on();          // WAIT for the ships of `to_pass_`
-    void note_boxes();       // writes down how many boxes still wait, for a save
+    void note_boxes();       // writes down how many boxes and which ships still wait, for a save
     void update();
     bool bring_into_view();  // the Remake: the ship whose turn has come is looked at (#1096)
     void finish_if_over();

@@ -104,6 +104,7 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `stop-auto S`, `missile-warning`, `speed`, `shields`, `legal-boxes`, `grid` `0/1` | AUTO off for side S; the switches |
 | `given-up` | the screen could not end the battle, the auto-resolve fought it |
 | `boxes N` | N result boxes of the last move (boarding, raid, a monster taking a ship) still waited for a click |
+| `to-wait S ...` | ships that still get WAIT as they come up, after Shift + W (#1154), only while there are some; an older program does not know the line and begins the turn anew |
 | `camera ...` | what a window larger than 640x480 shows of the battlefield: width, first column, three layers, the battle's column, the current ship and its cell; with more than 480 rows then height, first row, three layers, the battle's row. Another size, or an older save without the rows, begins anew |
 | `told` | the open question has left its line in the message log already |
 | `check <sha256>` | the checksum of what waits: the open battle, the end of a battle that is over (#1118), or the question. None at the council |
