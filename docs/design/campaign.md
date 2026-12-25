@@ -686,6 +686,8 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
 | `radar` | `group` | in a battle: its dot on the radar, until the ship itself is in sight |
 | `anywhere` | - | the screen goes on with a click |
 
+On `landing` the button `accept` is that of the question for the star's name, which stands on the scene after the click (#1097).
+
 | `until` | With | Done when |
 |---|---|---|
 | `read` | - | NEXT was pressed (also without `until`) |
