@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 171> kRegistry{{
+constexpr std::array<RuleOptionDef, 174> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -1031,6 +1031,12 @@ constexpr std::array<RuleOptionDef, 171> kRegistry{{
     {"opt.galaxy.fewer_specials", O, false, true, "Fewer special finds", "Weniger besondere Funde",
      "1.31: about one system in three holds something special. Option: about one in six.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
+    {"opt.galaxy.fit_window", O, false, true, "Galaxy fits my window", "Galaxie passend zum Fenster",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it gets the shape next to that of your window when the "
+     "game starts: 4:3, 16:9, 21:9 or 32:9 (a small or medium galaxy 21:9 at most). The game keeps that shape.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie bekommt die Form, die beim Start des Spiels "
+     "deinem Fenster am nächsten ist: 4:3, 16:9, 21:9 oder 32:9 (eine kleine oder mittlere höchstens 21:9). Das Spiel "
+     "behält diese Form."},
     {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
      "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
      "1.31: Ein Heimatsystem kann bei nur 2 Planeten enden. Option: Jedes Heimatsystem hat 5."},
@@ -1123,6 +1129,21 @@ constexpr std::array<RuleOptionDef, 171> kRegistry{{
      "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist ein Fünftel breiter und ein Sechstel "
      "niedriger, die ganze Karte füllt so ein breites Fenster. Zahl und Abstände der Sterne bleiben. Nur "
      "Remake-Spielstände."},
+    {"opt.galaxy.wide_21_9", O, false, true, "Galaxy for 21:9", "Galaxie für 21:9",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is 1.4 times as wide and as much lower, so the "
+     "whole "
+     "map fills a 21:9 window. The stars stand as close as before, the longest ways are a quarter longer. Remake saves "
+     "only.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist 1,4-mal so breit und ebenso viel "
+     "niedriger, die ganze Karte füllt so ein 21:9-Fenster. Die Sterne stehen so dicht wie sonst, die längsten Wege "
+     "sind ein Viertel länger. Nur Remake-Spielstände."},
+    {"opt.galaxy.wide_32_9", O, false, true, "Galaxy for 32:9", "Galaxie für 32:9",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is 1.75 times as wide and as much lower, for a 32:9 "
+     "window. A long, narrow galaxy: the longest ways are half as long again, and with few empires many have only one "
+     "neighbour. Remake saves only.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist 1,75-mal so breit und ebenso viel "
+     "niedriger, für ein 32:9-Fenster. Eine lange, schmale Galaxie: Die längsten Wege sind um die Hälfte länger, und "
+     "bei wenigen Reichen haben viele nur einen Nachbarn. Nur Remake-Spielstände."},
     {"opt.newgame.post_warp_start", O, false, true, "Post-warp start", "Start nach dem Warp-Zeitalter",
      "1.31: an average start knows six research fields. Option: at an average start every empire also knows the "
      "technologies that cost up to 250 research points. No effect on the other start levels.",

@@ -79,11 +79,16 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
      4},
     {"Shape",
      "Form",
-     "Wide: the same stars and distances on a map a fifth wider and a sixth lower. All of it fills a wide window.",
-     "Breit: gleiche Sterne und Abstände, die Karte ist ein Fünftel breiter und ein Sechstel niedriger. So füllt sie "
-     "ein breites Fenster.",
-     {{{"", "Original", "Original"}, {"opt.galaxy.wide", "Wide", "Breit"}}},
-     2},
+     "The same stars and area on a wider and lower map, so that all of it fills a wide window. Window: the shape that "
+     "suits your window when the game starts.",
+     "Gleiche Sterne und Fläche auf einer breiteren und niedrigeren Karte. So füllt sie ein breites Fenster. Fenster: "
+     "die Form, die beim Start des Spiels zu deinem Fenster passt.",
+     {{{"", "Original", "Original"},
+       {"opt.galaxy.wide", "16:9", "16:9"},
+       {"opt.galaxy.wide_21_9", "21:9", "21:9"},
+       {"opt.galaxy.wide_32_9", "32:9", "32:9"},
+       {kFitWindow, "Window", "Fenster"}}},
+     5},
 }};
 
 }  // namespace
@@ -112,6 +117,47 @@ const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
         }
     }
     return nullptr;
+}
+
+// The nearest shape by its ratio: the limits lie at the geometric means of 1.27, 1.82, 2.48 and 3.87.
+GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size) noexcept {
+    const auto wider_than = [&](std::int64_t hundredths) { return std::int64_t{width} * 100 > height * hundredths; };
+    constexpr std::uint8_t kLargeGalaxy = 2;
+    if (wider_than(310) && size >= kLargeGalaxy) {
+        return GalaxyShape::wide_32_9;
+    }
+    return wider_than(212) ? GalaxyShape::wide_21_9 : wider_than(152) ? GalaxyShape::wide_16_9 : GalaxyShape::original;
+}
+
+std::string_view shape_option(GalaxyShape shape) noexcept {
+    switch (shape) {
+        case GalaxyShape::original:
+            break;
+        case GalaxyShape::wide_16_9:
+            return "opt.galaxy.wide";
+        case GalaxyShape::wide_21_9:
+            return "opt.galaxy.wide_21_9";
+        case GalaxyShape::wide_32_9:
+            return "opt.galaxy.wide_32_9";
+    }
+    return {};
+}
+
+std::string_view shape_name(GalaxyShape shape) noexcept {
+    constexpr std::array<std::string_view, 4> kNames{"Original", "16:9", "21:9", "32:9"};
+    return kNames.at(static_cast<std::size_t>(shape));
+}
+
+bool settle_shape(std::vector<std::string>& enabled, GalaxyShape shape) {
+    if (std::erase(enabled, kFitWindow) == 0) {
+        return false;
+    }
+    if (const std::string_view id = shape_option(shape); !id.empty()) {
+        enabled.emplace_back(id);
+        std::sort(enabled.begin(), enabled.end());
+        enabled.erase(std::unique(enabled.begin(), enabled.end()), enabled.end());
+    }
+    return true;
 }
 
 // The step the enabled ids select.

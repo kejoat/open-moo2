@@ -688,19 +688,22 @@ TEST_CASE("wide galaxy: a Remake rule change in no preset, off = the same galaxy
     CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
     CHECK(def->implemented);
     CHECK_FALSE(def->recommended);
-    CHECK(sim::galaxy_options_from({"opt.galaxy.wide"}).wide);
-    CHECK_FALSE(sim::galaxy_options_from({}).wide);
+    CHECK(sim::galaxy_options_from({"opt.galaxy.wide"}).shape == sim::GalaxyShape::wide_16_9);
+    CHECK_FALSE(sim::galaxy_options_from({}).wide());
 }
 
 TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, every size", "[galaxy][large][wide]") {
     const auto inputs = synthetic_inputs();
+    using Shape = sim::GalaxyShape;
+    const Shape shape = GENERATE(Shape::wide_16_9, Shape::wide_21_9, Shape::wide_32_9);
+    INFO("shape " << sim::shape_name(shape));
     for (std::uint8_t size = 0; size < 4; ++size) {
         for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
             INFO("size " << int{size} << " star step " << int{step});
             sim::GalaxyOptions plain;
             plain.star_step = step;
             sim::GalaxyOptions on = plain;
-            on.wide = true;
+            on.shape = shape;
             const auto p = sim::galaxy_dimensions(rules().galaxy, size, plain);
             const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
             CHECK(d.stars == p.stars);
@@ -1169,4 +1172,37 @@ TEST_CASE("more stars: time of a turn in the largest galaxy", "[.turn-perf]") {
         report("turn     ", turns);
         report("data pass", passes);
     }
+}
+
+// The widest map there is: every table and limit has to take it (#1083).
+TEST_CASE("galaxy shapes: the widest galaxy, 32:9 with three times the stars, is played, saved and loaded",
+          "[galaxy][large][wide][save]") {
+    const auto in = make_input(8, 3, 0x13572468, {"opt.galaxy.triple_stars", "opt.galaxy.wide_32_9"});
+    auto built = save::build_new_game_save(in, "widest");
+    REQUIRE(built.has_value());
+    const auto block = save::read_galaxy_block(*built, "widest");
+    INFO((block ? std::string{} : block.error().message));
+    REQUIRE(block.has_value());
+    CHECK(block->galaxy_width == 4781);
+    CHECK(block->galaxy_height == 1234);
+    CHECK(block->whole_galaxy_scale == 95);
+    auto state = save::to_turn_state(*built, "widest");
+    REQUIRE(state.has_value());
+    const sim::TurnRules tr = turn_rules();
+    for (int turn = 0; turn < 20; ++turn) {
+        const sim::TurnReport report = sim::run_turn(*state, tr);
+        INFO("turn " << turn << ": " << report.error);
+        REQUIRE(report.ok);
+    }
+    CHECK(state->stars.faults() == 0);
+    REQUIRE_FALSE(save::apply_turn_state(*built, *state, "widest").has_value());
+    const auto remake = save::from_original_save(*built, std::nullopt, save::kOriginNewGame, "", "widest");
+    REQUIRE(remake.has_value());
+    const auto bytes = save::serialize_remake_save(*remake, "widest");
+    REQUIRE(bytes.has_value());
+    const auto parsed = save::parse_remake_save(*bytes, "widest");
+    REQUIRE(parsed.has_value());
+    const auto again = save::to_game_save(*parsed, "widest");
+    REQUIRE(again.has_value());
+    CHECK(save::read_galaxy_block(*again, "widest").has_value());
 }

@@ -124,7 +124,8 @@ TEST_CASE("empires held: 1000 galaxies per size, stars, shape and number of empi
                     row.options = fixes;
                     row.kind = kKinds[kind];
                     row.options.star_step = step;
-                    row.options.wide = kind == 1 || kind == 4;
+                    row.options.shape =
+                        kind == 1 || kind == 4 ? sim::GalaxyShape::wide_16_9 : sim::GalaxyShape::original;
                     row.options.star_cluster = kind == 2 || kind == 4 || kind == 5;
                     row.options.home_distance = static_cast<std::int8_t>(kind == 3 || kind == 5 ? -1 : 0);
                     if (kind == 6) {  // every other setting at its first step, then at its last
