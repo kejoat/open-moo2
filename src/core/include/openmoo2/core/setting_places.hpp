@@ -70,6 +70,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "Battles", "battle_missile_warning"},
     {"gameplay", "Battles", "battle_forecast"},
     {"gameplay", "Battles", "battle_hide_cloaked"},
+    {"gameplay", "Battles", "battle_wait_all"},
 
     {"gameplay", "Saving", "game_auto_save"},
     {"gameplay", "Saving", "auto_save_every_turn"},
@@ -106,7 +107,6 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"controls", "Keys", "keys_screens"},
     {"controls", "Keys", "keys_idle"},
     {"controls", "Keys", "keys_fleets"},
-    {"controls", "Keys", "battle_wait_all"},
     {"controls", "Keys", "design_fill"},
 
     {"controls", "Mouse", "pointer"},

@@ -52,7 +52,7 @@ struct ComfortFeatures {
     bool battle_numbers = true;       // damage, volley and chance to hit beside the weapons
     BattlePanelTiles battle_panel{};  // which tiles, in which order
     bool battle_hide_cloaked = true;  // the pointer does not find a cloaked enemy ship (#470)
-    bool battle_wait_all = true;      // Shift + W: all own ships let the enemy's act first (#699)
+    bool battle_wait_all = false;     // Shift + W: all own ships let the enemy's act first (#699); off at first (S132)
     bool battle_follow = true;  // the view goes to the ship whose turn has come if it is not well in sight (#1096)
     // The leaders screen on a wide window (#469).
     bool leader_names = true;  // names of the own colonies and their leaders on its star map
@@ -65,9 +65,9 @@ struct ComfortFeatures {
     bool own_pictures = true;     // scenes from pictures of the player's own, if there are any (#904)
     bool natural_names = true;    // with German data three peoples have more natural German names (#1051)
     int autosave_slots = 1;       // how many files "auto-save every turn" keeps (1 = the last turn only)
-    // The message log (#293) and "run turns" (#294). A key and a window that wait for the player: on by default.
+    // The message log (#293), on by default, and "run turns" (#294), off at first (S132).
     bool message_log = true;  // M opens the log of the last turns; the turns are recorded
-    bool run_turns = true;    // Shift + T ends turns one after the other until something wants the player
+    bool run_turns = false;   // Shift + T ends turns one after the other until something wants the player
     int log_keep = kLogKeepDefault;
     int run_limit = kRunLimitDefault;
     // What stops a run, besides every question (a research choice, an empty build list, a colonise question, an offer

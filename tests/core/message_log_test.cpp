@@ -88,7 +88,7 @@ TEST_CASE("message log: lines that are not messages are skipped", "[core][log]")
 TEST_CASE("message log: the settings have the switches, Classic has none of them", "[core][log][settings]") {
     const ComfortSettings d = default_comfort_settings();
     CHECK(d.comforts.message_log);
-    CHECK(d.comforts.run_turns);
+    CHECK_FALSE(d.comforts.run_turns);  // off at first (S132)
     CHECK(d.comforts.log_keep == kLogKeepDefault);
     CHECK(d.comforts.run_limit == kRunLimitDefault);
     CHECK(d.comforts.stop_arrivals);
