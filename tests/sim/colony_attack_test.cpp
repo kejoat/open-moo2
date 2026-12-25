@@ -298,6 +298,58 @@ TEST_CASE("colony attack: the monster film is asked for only when it bombs a hum
     CHECK(std::ranges::count(no, "monster_clip") == 0);
 }
 
+TEST_CASE("colony attack: a human is told what he captured, after an invasion and after mind control (#1196)",
+          "[sim][colony]") {
+    // 3 = invade, 4 = mind control, 0 = the attacker is a computer player, who is told nothing.
+    for (const int choice : {3, 4, 0}) {
+        int told = 0;
+        for (std::uint32_t seed = 1; seed < 40; ++seed) {
+            INFO("choice " << choice << ", seed " << seed);
+            EconomyState s = world(2);
+            s.rng.set_seed(seed * 2654435761U);
+            s.players.w8(0, 0x28, choice == 0 ? 0 : 0x64);
+            s.players.w8(0, 0x8B8, choice == 4 ? 1 : 0);
+            for (int b = 10; b < 40; ++b) {
+                s.colonies.w8(kColony, 0x136 + b, 1);  // much to learn from
+            }
+            for (int i = 0; i < 8; ++i) {
+                ship(s, i, 0, 2, 0);
+            }
+            ship(s, 8, 0, 0, 2);
+            ColonyAttackEnv env;
+            env.may_get_tech = [](int, int) { return true; };
+            std::vector<int> gained;
+            env.gain_tech = [&gained](int player, int app) {
+                CHECK(player == 0);
+                gained.push_back(app);
+            };
+            env.human_choice = [choice](const ColonyChoice&) { return choice; };
+            std::vector<int> shown;
+            int scenes = 0;
+            env.techs_replay = [&](int colony, int attacker, const InvasionResult& r) {
+                CHECK(colony == kColony);
+                CHECK(attacker == 0);
+                shown.assign(r.techs.begin(), r.techs.begin() + r.tech_count);
+            };
+            env.screen = [&scenes](const char* what, int, int) {
+                scenes += std::string{what} == "captured_tech" ? 1 : 0;
+            };
+            const CampaignCombatEnv combat;
+            ColonyAttack attack(s, attack_rules(), env, combat, 6, 0);
+            BattlePresence presence;
+            presence.player.resize(6);
+            presence.nonplayer.resize(6);
+            presence.needs.resize(6);
+            attack.run({0, 1, 2, 3, 4, 5, 6, 7, 8}, 9, kColony, presence, kStar);
+            const bool human = choice != 0;
+            CHECK(scenes == (human && !gained.empty() ? 1 : 0));  // one scene for all of them
+            CHECK(shown == (human ? gained : std::vector<int>{}));
+            told += gained.empty() ? 0 : 1;
+        }
+        CHECK(told > 0);
+    }
+}
+
 TEST_CASE("colony popup: its contents and buttons", "[sim][colony]") {
     EconomyState s = world(3);
     s.colonies.w8(kColony, 0x136 + 5, 1);

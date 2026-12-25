@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <format>
 #include <numeric>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/ground.hpp"
+#include "openmoo2/ui/assets.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -60,9 +62,27 @@ std::array<int, 2> told_sides(const Session& session, const BattleQuestion& q) {
             return {q.attacker, owner_now(q, q.colony)};
         case Kind::invasion:
             return {q.attacker, invaded_empire(session, q)};
+        case Kind::captured:
+            return {q.attacker, -1};
         default:
             return {-1, -1};
     }
+}
+
+// The names of the technologies taken with a colony; how many they are when the data has no names.
+std::string captured_names(const Session& session, const std::vector<int>& techs) {
+    constexpr std::size_t kFirstApplication = 83;  // the name list starts with the research fields
+    const auto names = session.assets ? session.assets->tech_names()
+                                      : decltype(session.assets->tech_names()){Unexpected<std::string>{"no data"}};
+    std::string out;
+    for (const int tech : techs) {
+        const std::size_t at = kFirstApplication + static_cast<std::size_t>(tech);
+        if (!names || at >= (*names)->size()) {
+            return std::to_string(techs.size());
+        }
+        out += (out.empty() ? "" : ", ") + data_name(session, (**names)[at]);
+    }
+    return out;
 }
 
 // The line as `reader` gets it.
@@ -95,6 +115,11 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
                                               : tr("the colony holds", "die Kolonie hält stand"));
         return german ? std::format("Invasion von {} durch {}: {}.", place, attacker, how)
                       : std::format("Invasion of {} by {}: {}.", place, attacker, how);
+    }
+    if (q.kind == Kind::captured) {
+        const std::string techs = captured_names(session, q.techs);
+        return german ? std::format("Mit {} erbeutete Technologien: {}.", place, techs)
+                      : std::format("Technologies captured with {}: {}.", place, techs);
     }
     const auto sum = [](const auto& a) { return std::accumulate(a.begin(), a.end(), 0); };
     const std::string result = q.summary.result > 0   ? tr("the attacker won", "der Angreifer siegte")
@@ -140,7 +165,8 @@ MessageLog& log_of(Session& session, int empire) {
 
 // Which battle questions leave a line in the message log.
 bool leaves_log_line(const BattleQuestion& q) noexcept {
-    return q.kind == Kind::attacked || q.kind == Kind::report || q.kind == Kind::bombed || q.kind == Kind::invasion;
+    return q.kind == Kind::attacked || q.kind == Kind::report || q.kind == Kind::bombed || q.kind == Kind::invasion ||
+           q.kind == Kind::captured;
 }
 
 // The colony and star a question is about.

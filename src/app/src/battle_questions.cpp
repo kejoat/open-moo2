@@ -30,6 +30,7 @@
 #include "openmoo2/ui/bombing_report_screen.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/science_screen.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
@@ -607,6 +608,30 @@ Expected<std::unique_ptr<ui::Screen>, std::string> bombed_screen(Session& sessio
         *notice, *fonts, table_text(**e, kEBombTitle), std::move(lines), after_film)};
 }
 
+constexpr std::size_t kScienceCaptionCaptured = 3;  // BILLTEXT.LBX: new technology was taken from <planet>
+
+// The laboratory with everything the conqueror got with the colony (0x10D0DA, #1196): one scene, a click goes on to the
+// next technology.
+Expected<std::unique_ptr<ui::Screen>, std::string> captured_screen(Session& session, const BattleQuestion& q,
+                                                                   std::function<void(BattleAnswer)> reply) {
+    const sim::EconomyState& st = *q.tables;
+    if (q.attacker < 0 || q.attacker >= st.players.count()) {
+        return Unexpected<std::string>{std::format("technologies captured by empire {}", q.attacker)};
+    }
+    std::vector<std::uint16_t> techs;
+    for (const int tech : q.techs) {
+        techs.push_back(static_cast<std::uint16_t>(tech));
+    }
+    auto art = ui::load_science_art(
+        *session.assets, st.players.u8(q.attacker, static_cast<int>(kPlayerRacePicture)), 0, techs,
+        {.message = kScienceCaptionCaptured, .planet = planet_name_of(session, st, q.colony), .soldier = true});
+    if (!art) {
+        return Unexpected<std::string>{art.error()};
+    }
+    reply(kNoBattleAnswer);  // the turn goes on when the scene is closed
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScienceScreen>(*art, session.options.animations)};
+}
+
 }  // namespace
 
 // The lines of the bombing box from the bombing record.
@@ -758,6 +783,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return bombed_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::speech:
             return attack_speech_screen(session, q, *snapshot, std::move(reply));
+        case BattleQuestion::Kind::captured:
+            return captured_screen(session, q, std::move(reply));
         case BattleQuestion::Kind::film:
             reply(kNoBattleAnswer);  // the turn goes on when the film is over
             return battle_film_screen(session, film);
