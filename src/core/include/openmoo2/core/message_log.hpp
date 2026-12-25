@@ -86,7 +86,7 @@ public:
     [[nodiscard]] std::vector<TurnEvent> newest_first(std::uint8_t mask = kAllEventKinds) const;
 
     // The (owner, star) of the foreign fleets seen at the viewer's colonies after the last turn, kept to tell a fleet
-    // that is new from one that stays (not saved: the first turn after a load counts them as new).
+    // that is new from one that stays (not saved: a load notes those that are there, docs/design/message-log.md).
     std::vector<std::pair<std::uint8_t, std::uint16_t>> seen_fleets{};
 
     friend bool operator==(const MessageLog& a, const MessageLog& b) { return a.events_ == b.events_; }
