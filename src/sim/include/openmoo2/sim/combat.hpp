@@ -475,7 +475,7 @@ public:
 
     // ---- repairs of faults (combat_damage_fixes.cpp, docs/re/original-bugs.md 2.6): without its switch each does what
     // the original does ----
-    using WeaponPoints = std::array<int, 8>;
+    using WeaponPoints = std::array<int, 8>;  // not an empire
     [[nodiscard]] WeaponPoints weapon_points(int i) const;
     void parts_repaired(int i, const WeaponPoints& before);  // after a repair; the weapon points from before it
     void device_broken(int i, int special);

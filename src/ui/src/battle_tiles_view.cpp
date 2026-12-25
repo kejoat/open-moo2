@@ -26,7 +26,7 @@ constexpr std::int32_t kStripTop = 361, kStripBottom = 374, kTabTop = 362, kTabR
 constexpr std::int32_t kTitleY = 0x16A, kHeadingY = 0x16D, kLineY = 0x17C, kEmptyY = 0x1A2, kSpeedY = 446;
 constexpr std::int32_t kWindowFrom = 398, kWindowTo = 493;  // the original's window whose frame the tiles have
 constexpr std::int32_t kStripSide = kTileTabsBeside / 2;
-constexpr std::int32_t kSide = 7;                         // of the texts from the frame's edge
+constexpr std::int32_t kTextEdge = 7;                     // of the texts from the frame's edge
 constexpr std::int32_t kCountRight = 16, kNameLeft = 20;  // of a weapon's line
 constexpr std::int32_t kSpecialLeft = 10, kMarkLeft = 4, kWaitingLeft = 8;
 constexpr std::int32_t kHitsRight = 9, kVolleyStep = 40, kEachStep = 58;  // the columns of the numbers, from the right
@@ -335,8 +335,8 @@ private:
             const bool stack = scene_.panel.stack.stack >= 0;
             if (stack && open == BattleContent::systems) {
                 clip(p);
-                print(surface_, fonts_, blue(kListFont), p.from + kSide, kLineY, scene_.panel.stack.title);
-                print(surface_, fonts_, blue(kListFont), p.from + kSide, kLineY + kTacticalRowH,
+                print(surface_, fonts_, blue(kListFont), p.from + kTextEdge, kLineY, scene_.panel.stack.title);
+                print(surface_, fonts_, blue(kListFont), p.from + kTextEdge, kLineY + kTacticalRowH,
                       scene_.panel.stack.count);
                 return;
             }
@@ -372,7 +372,7 @@ private:
         constexpr std::int32_t kApart = 4;
         clip(p);
         const render::TextStyle s = blue(kListFont);
-        const std::int32_t room = p.width() - 2 * kSide - kApart;
+        const std::int32_t room = p.width() - 2 * kTextEdge - kApart;
         std::int32_t y = kLineY;
         for (const BattleRow& r : list) {
             std::string label = font_text(r.label), value = font_text(r.value);
@@ -383,8 +383,8 @@ private:
             if (!fits()) {
                 value = font_text(r.brief_value);
             }
-            print(surface_, fonts_, s, p.from + kSide, y, label);
-            print_right(surface_, fonts_, s, p.to - 1 - kSide, y, value);
+            print(surface_, fonts_, s, p.from + kTextEdge, y, label);
+            print_right(surface_, fonts_, s, p.to - 1 - kTextEdge, y, value);
             y += kTacticalRowH;
         }
     }
@@ -395,9 +395,9 @@ private:
         const render::TextStyle s = blue(kListFont);
         std::int32_t y = kLineY;
         for (const TacticalPanel::System& system : scene_.panel.systems) {
-            const std::int32_t room = p.width() - 2 * kSide - 4 - columns(s, system.value);
-            print(surface_, fonts_, s, p.from + kSide, y, shortened_line(fonts_, s, system.label, room));
-            print_right(surface_, fonts_, s, p.to - 1 - kSide, y, system.value);
+            const std::int32_t room = p.width() - 2 * kTextEdge - 4 - columns(s, system.value);
+            print(surface_, fonts_, s, p.from + kTextEdge, y, shortened_line(fonts_, s, system.label, room));
+            print_right(surface_, fonts_, s, p.to - 1 - kTextEdge, y, system.value);
             y += kTacticalRowH;
         }
     }
