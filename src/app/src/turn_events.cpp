@@ -219,12 +219,20 @@ void add_foreign_fleets(Session& session, Sink& sink) {
 
 }  // namespace
 
+// As `empire` sees them, whoever's map the session shows.
+std::vector<std::pair<std::uint8_t, std::uint16_t>> known_fleets(Session& session, std::uint16_t empire) {
+    const std::uint16_t viewer = std::exchange(session.viewer, empire);
+    std::vector<std::pair<std::uint8_t, std::uint16_t>> out;
+    for (const FleetAt& f : fleets_at_colonies(session)) {
+        out.push_back(f.key());
+    }
+    session.viewer = viewer;
+    return out;
+}
+
 // The fleets known now are not news later.
 void note_known_fleets(Session& session) {
-    session.log.seen_fleets.clear();
-    for (const FleetAt& f : fleets_at_colonies(session)) {
-        session.log.seen_fleets.push_back(f.key());
-    }
+    session.log.seen_fleets = known_fleets(session, session.viewer);
 }
 
 // A news story as a log entry with the place a click on it shows.

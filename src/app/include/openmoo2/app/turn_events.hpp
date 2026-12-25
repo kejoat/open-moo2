@@ -6,8 +6,10 @@
 // already use (the turn's news, the records of the turn summary, the reports the sim tells with `next_*`) and only
 // reads: no rule, no random draw, no command, no change of the save, and what the viewer may not know never enters.
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
@@ -54,6 +56,8 @@ struct CollectedTurn {
 // Takes the foreign fleets at the viewer's colonies as known (a game was loaded or a human sat down): the next turn
 // tells only the fleets that are new after that.
 void note_known_fleets(Session& session);
+// The same list for another human at this computer (MessageLog::seen_fleets of his log).
+[[nodiscard]] std::vector<std::pair<std::uint8_t, std::uint16_t>> known_fleets(Session& session, std::uint16_t empire);
 
 // Reads the state of `session.save` (after a turn, before its windows) and the session's pending reports. Changes
 // nothing.
