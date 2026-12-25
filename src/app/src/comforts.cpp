@@ -561,8 +561,8 @@ void Comforts::quick_save() {
     }
     if (const std::string error = write_quick_save(session_, path); !error.empty()) {
         OPENMOO2_LOG_WARN("app", "quick save: {}", error);
-        message("quick save failed", "The game could not be saved (see the log)",
-                "Das Spiel konnte nicht gespeichert werden (siehe Protokoll)");
+        const std::string words = file_not_saved_text(session_, path);
+        message("quick save failed", words, words);
         return;
     }
     OPENMOO2_LOG_INFO("app", "quick save written to {}", log::path_str(path));
@@ -595,8 +595,12 @@ void Comforts::ask_quick_load() {
                                : Unexpected<std::string>{std::string{"no data folder is open"}};
     if (!state || !art || !fonts()) {
         OPENMOO2_LOG_WARN("app", "quick load: {}", !state ? state.error().message : !art ? art.error() : "no fonts");
-        message("quick save not readable", "The quick save cannot be read (see the log)",
-                "Der Schnellspeicherstand ist nicht lesbar (siehe Protokoll)");
+        const bool held = !loaded && loaded.error().code == save::SaveErrorCode::held;
+        const std::string words = held     ? held_save_text(session_, path)
+                                  : !state ? damaged_save_text(session_, path)
+                                           : std::string{};
+        message("quick save not readable", !words.empty() ? words : "The quick save cannot be loaded (see the log)",
+                !words.empty() ? words : "Der Schnellspeicherstand lässt sich nicht laden (siehe Protokoll)");
         return;
     }
     const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";
@@ -711,8 +715,7 @@ void Comforts::tick() {
         auto map = load_into_session(options_, session_, path);
         if (!map) {
             OPENMOO2_LOG_WARN("app", "quick load: {}", map.error());
-            message("quick load failed", "The quick save cannot be loaded (see the log)",
-                    "Der Schnellspeicherstand lässt sich nicht laden (siehe Protokoll)");
+            message("quick load failed", map.error(), map.error());  // the player's language already
             return;
         }
         last_colony_.reset();

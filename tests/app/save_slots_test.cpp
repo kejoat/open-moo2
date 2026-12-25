@@ -798,6 +798,15 @@ TEST_CASE("saves: the box after a turn whose automatic save failed has plain wor
     }
 }
 
+TEST_CASE("saves: a quick save that fails is told by its own name (#1084)", "[app][saves]") {
+    Game g = running_game("openmoo2-not-saved-quick", save::SidecarMode::modern);
+    const fs::path quick = app::quick_save_path(g.options, g.session);
+    fs::create_directories(quick / "in-the-way");
+    REQUIRE_FALSE(app::write_quick_save(g.session, quick).empty());
+    g.session.language = Language::english;
+    CHECK(app::file_not_saved_text(g.session, quick).find(" QUICKSAVE.omsave is write-protected") != std::string::npos);
+}
+
 TEST_CASE("saves: a slot that holds a save of the original is named as the reason (#1084)", "[app][saves]") {
     Game g = running_game("openmoo2-not-saved-original", save::SidecarMode::modern);
     fs::create_directories(g.root);

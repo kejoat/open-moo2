@@ -815,6 +815,10 @@ std::string auto_not_saved_text(const Session& session) {
                           std::format("SAVE{}", kAutoSaveSlot));
 }
 
+std::string file_not_saved_text(const Session& session, const fs::path& file) {
+    return not_saved_text(session, file.parent_path(), content::to_utf8(file.stem()));
+}
+
 std::string turn_not_saved_text(const Session& session) {
     return std::format(
         "{} {}", not_saved_text(session, session.turn_save_dir, "AUTOSAVE"),
