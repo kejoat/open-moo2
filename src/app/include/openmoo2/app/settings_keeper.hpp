@@ -4,7 +4,7 @@
 // What a page of the settings changes, until the player accepts or cancels (#902, docs/design/settings.md): every
 // change acts at once, the configuration file waits for Accept, and Cancel brings back what was there when the page
 // opened. A program that ends with a page open keeps the changes (#787).
-#include <filesystem>
+#include <chrono>
 #include <functional>
 #include <string>
 #include <vector>
@@ -12,6 +12,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/config_file.hpp"
 
@@ -23,9 +24,9 @@ public:
     using Undo = std::function<void()>;
     // What it works on; all of it outlives the keeper. Unset functions = tests.
     struct Program {
-        std::filesystem::path file{};  // empty = this run has none
-        ComfortSettings& stored;       // as the file has them, or will have
-        ComfortSettings& comfort;      // as they count now (command line, mode)
+        SettingsFile& file;
+        ComfortSettings& stored;   // as the file has them, or will have
+        ComfortSettings& comfort;  // as they count now (command line, mode)
         Session& session;
         Options& options;
         std::function<ComfortSettings()> in_force{};  // `comfort` from `stored`
@@ -44,17 +45,17 @@ public:
     void take_window(ProgramChange change);
     // Remembers everything as it is now, when a page opens. The result is what Cancel does.
     [[nodiscard]] Undo remember();
-    // The program ends: what an open page has changed is kept.
+    // The program ends: what an open page has changed is kept, and what could not be written before is tried again.
     void finish();
 
 private:
-    void write();
-    [[nodiscard]] std::string file_text() const;
+    void write(std::chrono::milliseconds patience = {});
 
     Program p_;
     bool waiting_ = false;  // something is changed that the file does not have yet
     bool window_changed_ = false;
     std::vector<ProgramChange> lines_{};
+    std::vector<ProgramChange> late_{};  // accepted, but the file could not be written yet
 };
 
 }  // namespace openmoo2::app

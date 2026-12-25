@@ -255,6 +255,7 @@ int start(std::span<const std::string_view> args, Start& known) {
     }
     apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());
     o.settings_file = content::to_utf8(at.file);
+    o.settings_older = content::to_utf8(creation.unread);
     o.keep_dir = content::to_utf8(at.keep_dir);
 
     const fs::path logs = log_folder(o, at);

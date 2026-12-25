@@ -4604,12 +4604,16 @@ void set_console_shows_errors(bool shown) noexcept {
 static int run_once(const Options& cli_options, bool& restart_after_import) {
     // The comfort settings (#161) of the configuration file, then the command line on top. main_entry() names the file;
     // none = the defaults, so tests never depend on or change the user's settings.
-    const std::filesystem::path settings_file = content::from_utf8(cli_options.settings_file);
+    SettingsFile settings(content::from_utf8(cli_options.settings_file),
+                          content::from_utf8(cli_options.settings_older));
+    const std::filesystem::path& settings_file = settings.path();
     ComfortSettings stored = default_comfort_settings();
     std::vector<ConfigMistake> settings_mistakes;
+    std::filesystem::path settings_unread;  // there, but another program holds it
     if (!settings_file.empty()) {
-        LoadedConfig loaded = load_config(settings_file);
+        LoadedConfig loaded = settings.load();
         settings_mistakes = std::move(loaded.mistakes);
+        settings_unread = std::move(loaded.unread);
         for (const std::string& w : loaded.warnings) {
             OPENMOO2_LOG_WARN("config", "{}", w);
         }
@@ -4635,8 +4639,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         const FirstStart started = run_first_start(options, language, classic_mode ? nullptr : &stored.access);
         if (!(stored.access == before)) {  // chosen on the first start (#297)
             comfort = effective_comfort_settings(stored, classic_mode);
-            if (const std::string err = settings_file.empty() ? std::string{} : save_settings(settings_file, stored);
-                !err.empty()) {
+            if (const std::string err = settings.save(stored); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "{}", err);
             }
         }
@@ -4751,23 +4754,28 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.last_rules_classic = comfort.last_rules_classic;
     session.last_rules_remake = comfort.last_rules_remake;
     session.build_lists = comfort.build_lists;
+    if (!settings_unread.empty()) {
+        session.file_notices.add(FileNotice::Kind::settings_unread, settings_unread);
+    }
     // Callbacks that write a value back into the configuration file.
+    const auto settings_not_saved = [&](const std::string& error) {
+        report_error(error);
+        session.file_notices.add(FileNotice::Kind::settings_not_saved, settings_file);
+    };
     session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
         (classic ? stored.last_rules_classic : stored.last_rules_remake) = ids;
         (classic ? session.last_rules_classic : session.last_rules_remake) = ids;
         if (!settings_file.empty()) {
-            if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
-                report_error(err);
+            if (const std::string err = settings.save(stored); !err.empty()) {
+                settings_not_saved(err);
             } else {
                 OPENMOO2_LOG_INFO("app", "rule choice remembered in '{}'", log::path_str(settings_file));
             }
         }
     };
     const auto store_settings = [&] {
-        if (!settings_file.empty()) {
-            if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
-                report_error(err);
-            }
+        if (const std::string err = settings.save(stored); !err.empty()) {
+            settings_not_saved(err);
         }
     };
     session.remember_build_lists = [&](const std::vector<BuildList>& lists) {
@@ -5144,7 +5152,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         ui::set_access_look(comfort.access, session.language);
     };
     // The file waits until the player accepts, Cancel takes everything back (#902).
-    SettingsKeeper kept_settings({.file = settings_file,
+    SettingsKeeper kept_settings({.file = settings,
                                   .stored = stored,
                                   .comfort = comfort,
                                   .session = session,
@@ -5158,7 +5166,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                           window.display().restore(before);
                                       };
                                   },
-                                  .report = [](const std::string& error) { report_error(error); }});
+                                  .report = settings_not_saved});
     // The settings row "Other copy of the game" (#292): the question, the save, the import screen over the game.
     const ui::SettingsScreen::ActionHandler settings_action = [&](std::string_view action) -> ui::Transition {
         if (action == "replay") {
@@ -5592,6 +5600,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 stack.push(std::move(told.next));
             }
         }
+        show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
         // The notice about older English texts waits for the start videos.
         if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
             const std::filesystem::path dir = std::exchange(texts_notice_dir, {});

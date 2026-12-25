@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 
+#include "../held_file.hpp"
 #include "../platform/made_up_monitors.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/settings_host.hpp"
@@ -32,6 +33,7 @@ std::string bytes(const fs::path& file) {
 struct Running {
     fs::path root;
     fs::path file;
+    app::SettingsFile settings;
     ComfortSettings stored;
     ComfortSettings comfort;
     app::Session session;
@@ -53,8 +55,9 @@ struct Running {
     explicit Running(std::string_view name, const std::string& text)
         : root(test::unique_root(std::format("openmoo2-keeper-{}", name))),
           file(root / "openmoo2.ini"),
+          settings(file),
           control(device, start(device), {}, {640, 480}),
-          keeper({.file = file,
+          keeper({.file = settings,
                   .stored = stored,
                   .comfort = comfort,
                   .session = session,
@@ -69,7 +72,7 @@ struct Running {
         fs::remove_all(root);
         fs::create_directories(root);
         std::ofstream(file, std::ios::binary) << text;
-        const app::LoadedConfig loaded = app::load_config(file);
+        const app::LoadedConfig loaded = settings.load();
         stored = comfort = loaded.config.comfort;
         session.language = stored.language;
         session.last_rules_remake = stored.last_rules_remake;
@@ -256,7 +259,7 @@ TEST_CASE("settings cancel: what the program itself wrote meanwhile stays, in th
     run.stored.last_rules_classic = std::vector<std::string>{"fix.a.b"};
     run.stored.save_dir = "elsewhere";
     run.comfort.tutorial_step = 3;
-    CHECK(app::save_settings(run.file, run.stored).empty());
+    CHECK(run.settings.save(run.stored).empty());
     CHECK(bytes(run.file).find("music_volume = 50\r\n") != std::string::npos);
     page->handle(key(ui::Key::escape));
     CHECK(bytes(run.file).find("music_volume = 45\r\n") != std::string::npos);
@@ -268,6 +271,39 @@ TEST_CASE("settings cancel: what the program itself wrote meanwhile stays, in th
     CHECK(run.stored.last_rules_classic == std::vector<std::string>{"fix.a.b"});
     CHECK(run.stored.save_dir == "elsewhere");
     CHECK(run.stored.music_volume == 45);
+}
+
+TEST_CASE("settings held: what was accepted is written at the end, also the lines of the program (#1113)",
+          "[app][settings]") {
+    Running run("held", kPlayersFile);
+    {
+        const test::HeldFile held(run.file);
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        const auto page = run.open(ui::SettingsPage::sound);
+        page->handle(key(ui::Key::down));
+        page->handle(key(ui::Key::right));
+        page->handle(key(ui::Key::enter));
+        CHECK(run.stored.music_volume == 50);
+        run.host.vsync.set(true);
+        ComfortSettings accepted = run.stored;
+        run.keeper.take(accepted, true);
+        // Another page, cancelled: what was accepted before still waits.
+        const auto next = run.open(ui::SettingsPage::graphics);
+        next->handle(key(ui::Key::down));
+        next->handle(key(ui::Key::space));
+        next->handle(key(ui::Key::escape));
+    }
+    CHECK(bytes(run.file) == kPlayersFile);
+    run.keeper.finish();
+    const std::string text = bytes(run.file);
+    CHECK(text.find("music_volume = 50\r\n") != std::string::npos);
+    CHECK(text.find("vsync = true\r\n") != std::string::npos);
+    CHECK(text.find("start_as = window\r\n") != std::string::npos);
+    CHECK(text.find("# my own words\r\n") != std::string::npos);
+    run.keeper.finish();
+    CHECK(bytes(run.file) == text);
 }
 
 TEST_CASE("settings cancel: the window comes back from another monitor and full screen (#902)", "[platform][display]") {

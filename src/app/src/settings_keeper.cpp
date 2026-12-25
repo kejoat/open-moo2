@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/settings_keeper.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "openmoo2/app/settings_host.hpp"
@@ -53,14 +55,6 @@ void SettingsKeeper::take_window(ProgramChange change) {
     waiting_ = true;
 }
 
-std::string SettingsKeeper::file_text() const {
-    if (p_.file.empty()) {
-        return {};
-    }
-    auto text = read_file_text(p_.file, kMostSettingsBytes);
-    return text ? std::move(*text) : std::string{};
-}
-
 SettingsKeeper::Undo SettingsKeeper::remember() {
     window_changed_ = false;
     lines_.clear();
@@ -68,7 +62,7 @@ SettingsKeeper::Undo SettingsKeeper::remember() {
     return [this, stored = p_.stored, comfort = p_.comfort, language = p_.session.language,
             chosen = p_.session.language_chosen, rules = p_.session.last_rules_remake, vsync = p_.options.vsync,
             pointer = p_.options.pointer, pointer_from_config = p_.options.pointer_from_config,
-            window = p_.window ? p_.window() : Undo{}, text = file_text()] {
+            window = p_.window ? p_.window() : Undo{}] {
         OPENMOO2_LOG_INFO("app", "settings cancelled: everything as it was when the page opened");
         // What the program itself has written down meanwhile is no change of the player's: it stays.
         p_.stored = settings_of_page(stored, p_.stored);
@@ -87,30 +81,32 @@ SettingsKeeper::Undo SettingsKeeper::remember() {
         lines_.clear();
         waiting_ = false;
         window_changed_ = false;
-        // Something else wrote the file meanwhile (a save made before an import, #292), with the changes in it.
-        if (!p_.file.empty() && file_text() != text) {
+        // The program wrote the file meanwhile (a save made before an import, #292), with the changes in it.
+        if (p_.file.misses(p_.stored)) {
             write();
         }
     };
 }
 
 void SettingsKeeper::finish() {
-    if (waiting_) {
-        write();  // the window was closed with a page of the settings open
+    // The window was closed with a page of the settings open, or another program held the file.
+    if (waiting_ || !late_.empty() || p_.file.misses(p_.stored)) {
+        write(kPatience);
     }
 }
 
 // The configuration file gets everything that waits.
-void SettingsKeeper::write() {
+void SettingsKeeper::write(std::chrono::milliseconds patience) {
     waiting_ = false;
-    const std::vector<ProgramChange> lines = std::exchange(lines_, {});
-    if (p_.file.empty()) {
+    std::ranges::move(std::exchange(lines_, {}), std::back_inserter(late_));
+    if (p_.file.path().empty()) {
+        late_.clear();
         return;
     }
-    std::string error = save_settings(p_.file, p_.stored);
-    if (error.empty() && !lines.empty()) {
-        error = change_program_settings(p_.file, [&lines](ProgramSettings& program) {
-            for (const ProgramChange& line : lines) {
+    std::string error = p_.file.save(p_.stored, patience);
+    if (error.empty() && !late_.empty()) {
+        error = change_program_settings(p_.file.path(), [this](ProgramSettings& program) {
+            for (const ProgramChange& line : late_) {
                 line(program);
             }
         });
@@ -121,7 +117,8 @@ void SettingsKeeper::write() {
         }
         return;
     }
-    OPENMOO2_LOG_INFO("app", "settings written to '{}'", log::path_str(p_.file));
+    late_.clear();
+    OPENMOO2_LOG_INFO("app", "settings written to '{}'", log::path_str(p_.file.path()));
 }
 
 }  // namespace openmoo2::app

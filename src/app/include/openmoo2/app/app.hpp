@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
@@ -308,6 +309,7 @@ struct Session {
     // text of its own, since a data notice holds the windows after a turn back.
     std::array<std::string, 2> rules_notice{};  // UTF-8, by Language: which one is known only when the data are open
     std::set<std::string> rules_told{};         // SavedRules::once of what was shown since the program started
+    FileNotices file_notices{};                 // files of the player another program holds, shown by the main loop
     bool windows_held = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
