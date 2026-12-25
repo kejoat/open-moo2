@@ -24,7 +24,8 @@ constexpr std::int32_t kHelpWidth = 318 + (kWide - 106);
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::size_t kHelpLines = 3;
 constexpr std::int32_t kSignX = 34, kTurnRight = 92, kTextX = 100;  // from the panel's left
-constexpr std::int32_t kMarkRight = kScrollLeft - 6;                // the arrow of a message with a place
+constexpr std::int32_t kSignDown = -1;  // the letter is a row taller than the text: both stand on the same row
+constexpr std::int32_t kMarkRight = kScrollLeft - 6;  // the arrow of a message with a place
 constexpr std::int32_t kTextRight = kMarkRight - 12;
 constexpr std::int32_t kChipLeft = 30, kChipPitch = 124;  // four switches in the first row, three in the second
 constexpr std::size_t kChipsFirstRow = 4;
@@ -373,7 +374,7 @@ void MessageLogScreen::draw(Surface& surface) {
         const std::int32_t y = r.y + kTextDown;
         const bool lit = focus_ && *focus_ == i;
         const TextLook& look = lit ? kHelp : kLabel;
-        painter.text(kSigns[static_cast<std::size_t>(e.kind)], {panel.at.x + kSignX, y - 3},
+        painter.text(kSigns[static_cast<std::size_t>(e.kind)], {panel.at.x + kSignX, y + kSignDown},
                      std::string(1, event_kind_sign(e.kind, german)));
         painter.text(look, {panel.at.x + kTurnRight, y}, std::format("{}{}", german ? "Z" : "T", e.turn),
                      TextPlace::right);
