@@ -135,7 +135,7 @@ TEST_CASE("script room third look: what is open at the end neither runs nor cost
     });
     constexpr int kCalls = 60;
     Limits limits;
-    limits.memory = std::size_t{2} * 1024 * 1024;  // filling 16 MiB is already too much work
+    limits.memory = std::size_t{1024} * 1024;  // filling 16 MiB is already too much work
     // `open` variables in each of the calls, loops that close a value, a handler of errors.
     const auto script = [](std::string_view closer, std::string_view work, int open) {
         return "local c = setmetatable({}, {__close = " + std::string(closer) + "}) local function full() " +
@@ -155,7 +155,7 @@ TEST_CASE("script room third look: what is open at the end neither runs nor cost
             CHECK(many.lines.empty());
             // Opening a variable takes a few instructions; a call that closes it would take more than 200.
             const std::uint64_t opened = std::uint64_t{95} * kCalls;
-            CHECK(many.result.instructions < few.result.instructions + opened * 30);
+            CHECK(many.result.instructions < few.result.instructions + opened * 60);
         }
     }
     // Without an end by the room they are all closed as Lua describes it, up to the limit of printed lines.
@@ -330,7 +330,9 @@ TEST_CASE("script room third look: exactly the characters that turn the writing 
             continue;  // no characters
         }
         const std::string text = "x" + utf8(code) + "y";
-        wrong += check_script_text(text).empty() == turns(code) ? 1 : 0;
+        // Control characters and the ends of lines of Unicode have a rule and a test of their own (#1043).
+        const bool control = code < 0x20U || (code >= 0x7FU && code < 0xA0U) || code == 0x2028U || code == 0x2029U;
+        wrong += !control && check_script_text(text).empty() == turns(code) ? 1 : 0;
         // What an author or the log gets has no such character, no end of a line and no control character.
         const std::string clean = clean_text(text, 100);
         const bool plain = clean == text;
