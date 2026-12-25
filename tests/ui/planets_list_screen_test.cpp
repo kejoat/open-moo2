@@ -557,6 +557,24 @@ TEST_CASE("planets list: with both kinds of ships free the original's outpost bu
     CHECK(original->state().outpost_button == 2);
 }
 
+TEST_CASE("planets list: the line under the map is empty once the choice is taken back (#1001)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    view.colony_ship = true;
+    view.ships = {waiting(8, 1, 1)};
+    ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+    ui::InputEvent move = row_click(screen, 3, 200, 60);
+    move.type = ui::InputEvent::Type::mouse_move;
+    screen.handle(move);
+    CHECK(screen.state().scan_by_ship);
+    screen.handle(key(ui::Key::character, 'c'));
+    CHECK(screen.state().ship_button == -1);
+    CHECK(screen.state().scan_by_ship);  // until the pointer comes to another row: its star is named again
+    move = row_click(screen, 5, 200, 60);
+    move.type = ui::InputEvent::Type::mouse_move;
+    screen.handle(move);
+    CHECK_FALSE(screen.state().scan_by_ship);
+}
+
 TEST_CASE("planets list: during the hyperspace flux no ship is offered (#1003)", "[ui][planets]") {
     sim::PlanetsListView view = crowd(6);
     view.colony_ship = true;
@@ -579,6 +597,52 @@ TEST_CASE("planets list: during the hyperspace flux no ship is offered (#1003)",
     CHECK(sent == 0);
 }
 
+TEST_CASE("planets list: the route line of the original with both kinds of ships free (#1001)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 3; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(200 + i * 400);
+        star.y = static_cast<std::uint16_t>(200 + (i % 2) * 200);
+        view.stars.push_back(star);
+    }
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    view.ships = {waiting(8, 1, 0), waiting(9, 4, 1)};
+    for (sim::PlanetsListShip& ship : view.ships) {
+        ship.x = view.stars[static_cast<std::size_t>(ship.star)].x;
+        ship.y = view.stars[static_cast<std::size_t>(ship.star)].y;
+    }
+    const render::Point colony = ui::map_star_at(view, 0);
+    const render::Point outpost = ui::map_star_at(view, 1);
+    const auto art = std::make_shared<ui::PlanetsListArt>();
+    // Whether the route line starts `right` pixels beside the place `from`.
+    const auto starts_at = [&](const ui::PlanetsListState& state, render::Point from, std::int32_t right) {
+        ui::Surface surface;
+        ui::draw_planets_list(surface, *art, view, state);
+        const auto lit = [&](std::int32_t x) {
+            const std::uint8_t c = surface.pixels().at({x, from.y - 1});
+            return c >= 0xE2 && c <= 0xE5;
+        };
+        return lit(from.x + right);
+    };
+    ui::PlanetsListState state = ui::planets_list_initial_state(view);
+    state.scanned_star = 2;
+    REQUIRE(state.ship_button == 0);
+    CHECK(starts_at(state, colony, 6));
+    CHECK_FALSE(starts_at(state, outpost, 7));
+    // The original's line is the outpost ship's then, and it starts at the ship it looked at last.
+    state.both_kinds_faults = true;
+    CHECK_FALSE(starts_at(state, colony, 6));
+    CHECK(starts_at(state, outpost, 7));
+    state.looked_at = 0;  // after a question about a colony ship
+    CHECK(starts_at(state, colony, 7));
+    // Without a choice there is a line, too (both ways): the colony ship's.
+    state.both_kinds_faults = false;
+    state.ship_button = -1;
+    state.colony_button = 1;
+    state.outpost_button = 1;
+    CHECK(starts_at(state, colony, 6));
 }
 
 TEST_CASE("planets list: a map star without listed planets opens a modal warning box", "[ui][planets]") {

@@ -300,7 +300,8 @@ eight rows of a save with a colony ship, with a star click and for the neutral s
 | unexplored star, send choice, unreachable | H 0x147 | red |
 | unexplored star, send choice, reachable | H 0x14b (one turn) or 0x14c with the eta | green |
 
-(The row form needs the nearest ship, so a row of a planet no ship reaches gives the star form: "cannot reach".) A row
+(The row form needs the nearest ship, so a row of a planet no ship reaches gives the star form: "cannot reach". When the choice is taken back while a row's form stands there, the line is **empty** until the pointer comes
+to another row; *verified* 2026-12-24, #1001.) A row
 whose planet no ship can reach is drawn in **colour state 2** while the pointer is on it and a SEND button is chosen.
 
 **The order (click on a row with a SEND button chosen; *observed*, flow *static*).** The row's mouse field click
@@ -354,13 +355,16 @@ Classic has the original's fields, the Remake takes a click on every icon that i
 - **Map markers** (*verified* pixel for pixel 2026-12-19, #235, for one colony ship; outpost ships 2026-12-24, #920). Drawn in this order: route
   line, frame of the scanned star, letters, and the stars over them all. Every free ship shows the small letter c (colony ship) or o (outpost
   ship), font 0, at `(cx + 5, cy - 4)`. The code also has "oc" at `(cx + 2, cy - 4)`, but the list of ships has an entry for each ship, never one for both kinds, so with both at one
-  star the letters stand on each other and with a box only the later one shows (*verified* 2026-12-24: an o alone). `cx, cy` = centre of the ship's star; colour slots 00 3A 3A 43 42 41 3F 3F.
+  star the letters stand on each other and with a box only the later one shows (*verified* 2026-12-24: an o alone; repair: `fix.ui.planets_both_ships` writes the "oc"). `cx, cy` = centre of the ship's star; colour slots 00 3A 3A 43 42 41 3F 3F.
   While the pointer scans a row a ship of the chosen kind can reach, a box of colour 1 (text width + 1, font height + 1; one letter: 5 x 7) stands behind
   it and the letter of the chosen kind glows: slot i shows colour slot `i + p`, kept in 1 .. 7, p = -1, 1, 3, 1, -1 ... one step a pass (p read from memory).
-- **Route line, both kinds of ship free, colony ships chosen:** the line is drawn as an outpost ship's, one pixel further right than a colony ship's (0x9BC46 asks for button state 1, "lit",
-  where 2 is "chosen"; *verified* 2026-12-24, #920, three captures). It starts at the ship whose trip time was entered last, of either kind, because the row has one field for
-  both (+0x15; *read*, in the captures it was the colony ship).
-- **Route line.** With a SEND button chosen, from `(cx + 6, cy - 1)` (outpost ships `cx + 7`), so it begins under the letter's box, to the centre of the
+- **The list of the ships** (`planets_list_ship_summary_build`; 0x5D41E, 0x5DDE0, *verified* 2026-12-24 with three saves): place after place in the order of the first ship of each place in the ship table, whatever kind it
+  is; at one place the warships, then colony ships, transports, outpost ships. So of a colony and an outpost ship at one star the o lies on top. Remake: `ships_by_stack`, both modes.
+- **Route line, both kinds of ship free:** the original takes the line of the **other** kind (0x9BC46 asks for button state 1, "lit", where 2 is "chosen"): with colony ships chosen an outpost ship's, one pixel further right,
+  and the other way round (*verified* 2026-12-24, #920 and #1001). It starts at the ship whose trip to the star was entered last as the best of its kind, because the row has one field for both kinds (+0x15): when the list
+  opens the last one in the list of the ships, after a question of the list only the chosen kind is entered again (*verified* 2026-12-24, #1001: colony ship at home, outpost ship at another star; the line starts at the
+  outpost ship, after an order at home). Repair: `fix.ui.planets_both_ships`, then the line is that of the chosen kind and its nearest ship.
+- **Route line.** With a SEND button chosen or not (*verified* 2026-12-24, #1001: the choice taken back, the line stays; then a colony ship's, or an outpost ship's when no colony ship is free), from `(cx + 6, cy - 1)` (outpost ships `cx + 7`), so it begins under the letter's box, to the centre of the
   scanned star: the original's patterned line (galaxy-map.md "Movement lines") with the colours E2 E3 E4 E5 E4 E3 E3 E2, one step a pass; only when the
   rough distance (longer way + half of the shorter) is above 10. A pass of the list has no fixed length
   (it does not wait for the timer, measured 2026-12-19); the 110 ms noted before are the passes of the warning box ([`animation-speeds.md`](animation-speeds.md)).

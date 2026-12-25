@@ -133,6 +133,7 @@ struct PlanetsListState {
     // The original's faults with ships of both kinds (docs/re/planets-list.md "Buttons", "Ship icons and map markers"),
     // off with fix.ui.planets_both_ships: a lit button without a field, letters on each other, the route line's start.
     bool both_kinds_faults = false;
+    std::int8_t looked_at = -1;     // whose trips the list looked at last: 0 colony ships, 1 outpost ships, -1 both
     std::int32_t route_phase = 0;   // the marching colours of the route line: 0..7
     std::int32_t letter_phase = 1;  // the glow of the ships' letters: 1, 3, 1, -1, 1 ...
     std::int32_t letter_step = 1;
