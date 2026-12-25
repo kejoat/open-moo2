@@ -280,6 +280,9 @@ public:
     virtual Transition uncovered() { return Transition::stay(); }
     // By the screen stack: a full screen that lay over this one has closed.
     virtual void shown_again() {}
+    // By the screen stack: another screen opens above. A mouse button held now is let go up there, so a drag of this
+    // screen's own ends here.
+    virtual void other_opens() {}
     // By the screen stack after Transition::renew: the fade-out is over, the next scene of the same screen begins.
     virtual void renewed() {}
     // The parts of the screen with a help text (ui/help_areas.hpp): a right click on one opens it and the screen does
