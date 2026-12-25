@@ -40,6 +40,7 @@ struct Play {
     app::Session session;
     ui::ScreenStack stack;
     ui::Surface surface;
+    ComfortSettings settings;
     std::unique_ptr<app::CampaignGuide> guide;
     int ticks = 0;
 
@@ -62,7 +63,7 @@ struct Play {
         app::install_campaigns(options, session);
         stack.set_fade_speed(0);
         guide = std::make_unique<app::CampaignGuide>(
-            session, stack, [this](const ui::InputEvent& e) { stack.handle(e); }, every, choice);
+            session, stack, settings, [this](const ui::InputEvent& e) { stack.handle(e); }, every, choice);
         auto start = app::start_campaign_folder(options, session);
         INFO((start ? std::string{} : start.error()));
         REQUIRE(start.has_value());

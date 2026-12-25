@@ -19,7 +19,9 @@
 #include "openmoo2/sim/diplomacy.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
@@ -95,8 +97,14 @@ ui::GuideButton button_of(campaign::GuideButton button) {
 
 }  // namespace
 
-CampaignGuide::CampaignGuide(Session& session, ui::ScreenStack& stack, Act act, int play_every, int play_choice)
-    : session_(session), stack_(stack), act_(std::move(act)), play_every_(play_every), play_choice_(play_choice) {}
+CampaignGuide::CampaignGuide(Session& session, ui::ScreenStack& stack, const ComfortSettings& settings, Act act,
+                             int play_every, int play_choice)
+    : session_(session),
+      stack_(stack),
+      settings_(settings),
+      act_(std::move(act)),
+      play_every_(play_every),
+      play_choice_(play_choice) {}
 
 // ---- where the player is ----
 
@@ -131,7 +139,7 @@ void CampaignGuide::follow_campaign() {
     ended_ = false;
     index_ = 0;
     page_ = 0;
-    read_ = seen_ = chosen_ = doing_ = pressed_ = blocked_ = false;
+    read_ = seen_ = chosen_ = doing_ = pressed_ = blocked_ = gave_up_ = false;
     map_look_ = Look::waits;
     on_map_ = 0;
     started_.reset();
@@ -320,11 +328,22 @@ bool CampaignGuide::done(const campaign::GuideStep& step) {
     }
 }
 
+// The step wants to send ships that were there and are not any more: scrapped, or lost in a battle.
+bool CampaignGuide::ships_gone(const campaign::GuideStep& step) {
+    if (step.end != GuideEnd::sent || !session_.campaign || game() == nullptr) {
+        return false;
+    }
+    const auto groups = campaign::ship_groups(*map_);
+    const auto index = static_cast<std::size_t>(std::ranges::find(groups, step.group) - groups.begin());
+    const auto& made = session_.campaign->state.groups;
+    return index < made.size() && made[index] > 0 && ships_of(step.group).empty();
+}
+
 void CampaignGuide::next_step() {
     const campaign::GuideStep* was = current();
     ++index_;
     page_ = 0;
-    read_ = seen_ = chosen_ = doing_ = false;
+    read_ = seen_ = chosen_ = doing_ = gave_up_ = false;
     map_look_ = Look::waits;
     on_map_ = 0;
     started_.reset();
@@ -359,6 +378,10 @@ void CampaignGuide::tick() {
         next_step();
     }
     if (!running()) {
+        return;
+    }
+    if (!gave_up_ && stack_.top()->name() == "galaxy-map" && ships_gone(*current())) {
+        cannot_go_on();
         return;
     }
     tick_look();
@@ -571,6 +594,20 @@ bool CampaignGuide::may_react(const Now& now, render::Point at) {
     });
 }
 
+// F10 is the settings on every screen; help is what the player has put on a key, not the key itself (#1080).
+bool CampaignGuide::always_open(const ui::InputEvent& key) const {
+    constexpr int kSettings = 10;
+    if (key.key == ui::Key::function && key.number == kSettings) {
+        return true;
+    }
+    const ui::Screen& top = *stack_.top();
+    if (top.takes_text() && (key.key == ui::Key::character || key.key == ui::Key::space)) {
+        return false;  // a letter of a name
+    }
+    const auto meant = ui::apply_key_bindings(top.name(), key, settings_.keys);
+    return meant && ui::comfort_action(top.name(), *meant, settings_.comforts) == ui::ComfortAction::help;
+}
+
 bool CampaignGuide::key(const ui::InputEvent& event) {
     if (!running() || event.type != ui::InputEvent::Type::key_down || stack_.finished() || stack_.empty()) {
         return false;
@@ -579,12 +616,18 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
         end_look();
         return true;
     }
+    if (always_open(event)) {
+        return false;
+    }
     if (doing_) {
-        return event.key != ui::Key::function;  // the guide is at work
+        return true;  // the guide is at work
     }
     const Now now = look();
-    if (!shut(now) || event.key == ui::Key::function) {
-        return event.key == ui::Key::function && event.number != 1 && event.number != 10 && shut(now);
+    if (!shut(now)) {
+        return false;
+    }
+    if (event.key == ui::Key::function) {
+        return true;
     }
     const ui::Screen& top = *stack_.top();
     if (top.takes_text()) {
@@ -740,27 +783,58 @@ void CampaignGuide::do_step() {
     }
 }
 
-// Asks, then the main menu; in a campaign that can be saved only the guide ends and the game goes on.
+// END GUIDE: asks, then the main menu; in a campaign that can be saved only the guide ends and the game goes on.
 void CampaignGuide::leave() {
     doing_ = false;
     if (package_->campaign.saving != campaign::Saving::never) {
         OPENMOO2_LOG_INFO("app", "guide: ended by the player at step {}", index_ + 1);
-        ended_ = true;
-        if (session_.campaign) {
-            auto after = std::make_shared<CampaignGame>(*session_.campaign);
-            after->guide_step = static_cast<int>(guide_->steps.size());
-            session_.campaign = std::move(after);
-        }
-        layer_.hide();
+        end_here();
         return;
     }
+    ask_to_leave(campaign_leave_text(session_));
+}
+
+// The guide is over, the game is not.
+void CampaignGuide::end_here() {
+    ended_ = true;
+    if (session_.campaign) {
+        auto after = std::make_shared<CampaignGame>(*session_.campaign);
+        after->guide_step = static_cast<int>(guide_->steps.size());
+        session_.campaign = std::move(after);
+    }
+    layer_.hide();
+}
+
+// A step nobody can do any more must not stand there for ever (#1079): the player hears why, and goes on without the
+// guide or, where nothing is saved, back to the main menu.
+void CampaignGuide::cannot_go_on() {
+    OPENMOO2_LOG_INFO("app", "guide: the ships of step {} ({}) are gone", index_ + 1, current()->id);
+    doing_ = false;
+    gave_up_ = true;
+    layer_.hide();
+    if (package_->campaign.saving == campaign::Saving::never) {
+        ask_to_leave(render::utf8_to_font_text(campaign_words(
+            session_, "The ships for this step are gone, so it goes no further here. Back to the main menu?",
+            "Die Schiffe für diesen Schritt gibt es nicht mehr, hier geht es nicht weiter. Zurück zum "
+            "Hauptmenü?")));
+        return;
+    }
+    const std::string title = campaign_words(session_, "The guide ends here", "Hier endet die Führung");
+    const std::string text = campaign_words(session_, "The ships for its next step are gone. Your game goes on.",
+                                            "Die Schiffe für den nächsten Schritt gibt es nicht mehr. Dein Spiel geht "
+                                            "weiter.");
+    end_here();
+    stack_.request(show_campaign_boxes(session_, {{title, text}}, {}));
+}
+
+void CampaignGuide::ask_to_leave(const std::string& text) {
     auto art = ui::load_confirm_box_art(*session_.assets);
     auto fonts = session_.assets->fonts();
     if (!art || !fonts) {
         OPENMOO2_LOG_WARN("app", "guide: no question before leaving: {}", !art ? art.error() : fonts.error());
         return;
     }
-    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, campaign_leave_text(session_), nullptr,
+    auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, text, nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
     box->set_beside_game();
     box->set_follow_up([this](bool yes) -> ui::Transition {

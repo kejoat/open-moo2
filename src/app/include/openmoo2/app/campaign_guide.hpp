@@ -29,8 +29,10 @@ public:
     using Act = std::function<void(const ui::InputEvent&)>;
 
     // All outlive the object. `play_every` (test runs, --guide-play): so many ticks after a box appeared its first
-    // button is pressed by itself, 0 = never; `play_choice`: which of several ways it takes.
-    CampaignGuide(Session& session, ui::ScreenStack& stack, Act act, int play_every = 0, int play_choice = 0);
+    // button is pressed by itself, 0 = never; `play_choice`: which of several ways it takes. `settings`: the player's
+    // keys and comforts as they count now.
+    CampaignGuide(Session& session, ui::ScreenStack& stack, const ComfortSettings& settings, Act act,
+                  int play_every = 0, int play_choice = 0);
 
     // One step of the screen clock: ends steps that are done, goes on with a step it does for the player.
     void tick();
@@ -71,7 +73,10 @@ private:
     [[nodiscard]] Now look();
     [[nodiscard]] ui::GuideAnswer ask(const campaign::GuidePlace& place, campaign::GuideButton button);
     [[nodiscard]] bool may_react(const Now& now, render::Point at);
-    [[nodiscard]] bool shut(const Now& now) const;  // only the marked place reacts now
+    [[nodiscard]] bool shut(const Now& now) const;                    // only the marked place reacts now
+    [[nodiscard]] bool always_open(const ui::InputEvent& key) const;  // help and settings, whatever key they have
+    [[nodiscard]] bool ships_gone(const campaign::GuideStep& step);
+    void cannot_go_on();
     // The game as it is now, between two turns; null when it cannot be read.
     [[nodiscard]] const sim::TurnState* game();
     [[nodiscard]] std::vector<std::uint16_t> ships_of(const std::string& group);
@@ -91,9 +96,12 @@ private:
     void point_on_map(const Now& now);
     void load_art();
     void leave();
+    void end_here();
+    void ask_to_leave(const std::string& text);
 
     Session& session_;
     ui::ScreenStack& stack_;
+    const ComfortSettings& settings_;
     Act act_;
     int play_every_;
     int play_choice_;
@@ -124,6 +132,7 @@ private:
     int shown_for_ = 0;       // ticks since the box changed (play_every_)
     bool pressed_ = false;    // the left button went down where it may
     bool blocked_ = false;    // it went down where nothing reacts: so does its release
+    bool gave_up_ = false;    // the player has heard that this step cannot be done any more
     std::int64_t ticks_ = 0;  // since the program started
     std::string told_{};      // the text the log told last
     // The game is read once per state.
