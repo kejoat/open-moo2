@@ -3,6 +3,7 @@
 #include "openmoo2/ui/news_screen.hpp"
 
 #include <array>
+#include <format>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -20,6 +21,10 @@ constexpr std::size_t kFont = 4;
 constexpr unsigned kOutline = 4;  // all eight directions, black
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0xF8, 0xFE, 0xFD, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
 constexpr std::int32_t kTextCentre = 331, kTextWidth = 550, kTextMiddle = 445;
+// The ranking of kind 31: three names a line, the first this far from the left edge of the text's area.
+constexpr std::size_t kRankingColumns = 3;
+constexpr std::int32_t kRankingStep = 125, kRankingGap = 4;
+constexpr std::int32_t kRankingLeft = kTextCentre - kTextWidth / 2 + 120;
 
 // The text's top row: centred on a fixed row; two and three rows count a little less, longer texts more. The original's
 // height is one less than rows x line pitch (verified with texts of one to four rows).
@@ -34,6 +39,54 @@ constexpr std::int32_t kTextCentre = 331, kTextWidth = 550, kTextMiddle = 445;
 }
 
 }  // namespace
+
+// See the header.
+std::string with_ranking(std::string_view headline, std::span<const std::string> names) {
+    std::string text{headline};
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        text += std::format("{}\t{}. {}", i % kRankingColumns == 0 ? "\n" : "", i + 1, names[i]);
+    }
+    return text;
+}
+
+RankedText ranked_text(std::string_view text) {
+    RankedText out;
+    std::size_t at = text.find("\n\t");
+    out.headline = std::string{text.substr(0, at)};
+    while (at != std::string_view::npos) {
+        const std::size_t end = text.find("\n\t", at + 1);
+        std::string_view line = text.substr(at + 2, end == std::string_view::npos ? end : end - at - 2);
+        std::vector<std::string>& row = out.rows.emplace_back();
+        for (std::size_t tab = line.find('\t'); tab != std::string_view::npos; tab = line.find('\t')) {
+            row.emplace_back(line.substr(0, tab));
+            line.remove_prefix(tab + 1);
+        }
+        row.emplace_back(line);
+        at = end;
+    }
+    return out;
+}
+
+void draw_ranking(render::Framebuffer8& pixels, const render::FontSet& fonts, const render::TextStyle& style,
+                  render::Point at, std::int32_t pitch, const RankedText& text, bool cut) {
+    for (const std::vector<std::string>& row : text.rows) {
+        std::int32_t x = at.x;
+        for (std::string cell : row) {
+            const auto too_wide = [&](std::string_view shown) {
+                return render::text_width(fonts, style, shown) > kRankingStep - kRankingGap;
+            };
+            if (cut && too_wide(cell)) {
+                while (!cell.empty() && too_wide(cell + ".")) {
+                    cell.pop_back();
+                }
+                cell += '.';
+            }
+            render::draw_text(pixels, fonts, style, {x, at.y}, cell, nullptr);
+            x += kRankingStep;
+        }
+        at.y += pitch;
+    }
+}
 
 // Studio, the stories' pictures and the font.
 Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& assets, std::vector<NewsStory> stories) {
@@ -73,7 +126,7 @@ Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& asse
 }
 
 // One page: a story's intro, or its picture and text.
-void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
+void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool cut_names) {
     const std::size_t n = page / 2;
     if (n >= art.stories.size()) {
         return;
@@ -92,14 +145,14 @@ void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
     style.font = kFont;
     style.colours.fill(kColours);
     style.outline_style = 0;
-    const render::ParagraphLayout layout =
-        render::layout_paragraph(*art.fonts, style, story ? art.stories[n].text : art.stories[n].intro, kTextWidth);
+    const RankedText text = ranked_text(story ? art.stories[n].text : art.stories[n].intro);
+    const render::ParagraphLayout layout = render::layout_paragraph(*art.fonts, style, text.headline, kTextWidth);
     render::TextStyle ts;
     ts.font = kFont;
     ts.colours = kColours;
     ts.outline_style = kOutline;
     ts.outline_colour = 0;
-    std::int32_t y = text_top(layout.pitch * static_cast<std::int32_t>(layout.lines.size()));
+    std::int32_t y = text_top(layout.pitch * static_cast<std::int32_t>(layout.lines.size() + text.rows.size()));
     for (const render::ParagraphLine& line : layout.lines) {
         for (const render::ParagraphRun& run : line.runs) {
             render::draw_text(surface.pixels(), *art.fonts, ts,
@@ -107,6 +160,7 @@ void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page) {
         }
         y += layout.pitch;
     }
+    draw_ranking(surface.pixels(), *art.fonts, ts, {kRankingLeft, y}, layout.pitch, text, cut_names);
 }
 
 // The news broadcast, one intro and one text page per story.
@@ -210,7 +264,7 @@ void NewsScreen::draw(Surface& surface) {
         surface.apply(*art_->palette);
     }
     if (!state_.bare) {
-        draw_news_page(surface, *art_, state_.page);
+        draw_news_page(surface, *art_, state_.page, !original_clicks_);
     }
 }
 

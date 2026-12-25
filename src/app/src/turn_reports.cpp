@@ -13,6 +13,7 @@
 #include "event_films.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/own_pictures.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
@@ -344,14 +345,25 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
                               it.kind, it.story_entry, done.missing_code);
             continue;
         }
-        session.news_events.push_back(news_event(session, state, it.args, done.text));  // the message log (#293)
+        // The ranking behind its headline; the message log has one line, so the names follow each other there.
+        std::string shown = done.text;
+        std::string logged = done.text;
+        if (const auto rules = play_rules(session); it.kind == sim::kRankingNews && rules) {
+            std::vector<std::string> ranked;
+            for (const int empire : sim::news_ranking(state, rules->economy, it.a)) {
+                ranked.push_back(names.race(empire).value_or(std::string{}));
+                logged += std::format("{}{}. {}", ranked.size() == 1 ? " " : ", ", ranked.size(), ranked.back());
+            }
+            shown = ui::with_ranking(done.text, ranked);
+        }
+        session.news_events.push_back(news_event(session, state, it.args, logged));  // the message log (#293)
         OPENMOO2_LOG_INFO("app", "news: event kind {} (empires {} and {}, colony {}, star {}, field {}, technology {})",
                           it.kind, it.args.subject, it.args.second, it.args.colony.value_or(-1),
                           it.args.star.value_or(-1), it.args.field.value_or(-1), it.args.tech1.value_or(-1));
         session.pending_news.push_back(
             {it.kind,
              broadcast ? message_entry(files, archive, static_cast<std::size_t>(it.intro_entry)) : std::string{},
-             done.text});
+             std::move(shown)});
     }
     OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: {} news stories", session.pending_news.size());
 }
