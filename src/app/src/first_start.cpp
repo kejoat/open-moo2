@@ -320,7 +320,6 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         }
         canvas.blit(surface.pixels(), {0, 0});
         window.present(canvas, surface.rgb_palette(), p);
-        note_picture_shown();
         for (const auto& [tick, path] : options.snap_at) {
             if (tick == frame) {
                 (void)write_picture(surface, path);
