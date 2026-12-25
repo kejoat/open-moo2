@@ -10,6 +10,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "synthetic_save.hpp"
 
@@ -369,5 +370,41 @@ TEST_CASE("small maps: a brown star shows its owner only with the repair (#860)"
         REQUIRE(fleets);
         CHECK(fleets->stars[0].marker == (repaired ? 0 : 8));
         CHECK(fleets->stars[5].marker == 8);
+    }
+}
+
+TEST_CASE("fleet panel: the icon's number is the map's, also when the game hides ships (#845)", "[save][fleets]") {
+    save::Bytes bytes = crafted_save();
+    // A foreign ship with a stealth device on its way beside the viewer's star, and behind it in the table his own.
+    for (std::size_t slot = 0; slot < 2; ++slot) {
+        const std::size_t at = save::kShipOffset + slot * save::kShipSize;
+        std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(at), save::kShipSize, std::uint8_t{0});
+        bytes[at] = 'S';
+        bytes[at + 0x63] = static_cast<std::uint8_t>(slot == 0 ? 1 : 0);  // owner
+        bytes[at + 0x64] = 1;                                             // on its way
+        put16(bytes, at + 0x65, 501);
+        put16(bytes, at + 0x67, static_cast<std::uint16_t>(45 + 5 * slot));
+        put16(bytes, at + 0x69, 30);
+        put16(bytes, at + 0x74, 0xFFFF);  // no officer
+    }
+    bytes[save::kShipOffset + 0x17] = 1U << 6;
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    for (const bool hides : {false, true}) {
+        CAPTURE(hides);
+        const auto options = sim::view_options_from(
+            hides ? std::vector<std::string>{"opt.view.cloaked_ships_stay_hidden"} : std::vector<std::string>{});
+        const auto fleets = save::to_fleets_view(*file, 0, "crafted", options);
+        REQUIRE(fleets);
+        REQUIRE(fleets->icons.size() == (hides ? 1U : 2U));
+        for (std::size_t icon = 0; icon < fleets->icons.size(); ++icon) {
+            const auto panel = save::to_fleet_panel_view(*file, 0, icon, "crafted", options);
+            REQUIRE(panel);
+            CHECK(panel->owner == fleets->icons[icon].owner);
+        }
+        const auto own = save::fleet_panel_of_ship(*file, 0, 1, "crafted", options);
+        REQUIRE(own);
+        REQUIRE(own->has_value());
+        CHECK((*own)->owner == 0);
     }
 }
