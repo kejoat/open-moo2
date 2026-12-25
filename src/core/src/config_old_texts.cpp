@@ -160,6 +160,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Ships stop before a missile hits them. This also counts in battles fought with AUTO.",
     // Until 2026-12-25 (#1150): the line of a switch that was taken out.
     "#    fix.events.arrival_without_zoom: The map view decides no arrivals",
+    // Until 2026-12-25 (#1083): the name of an option in the list of the rules.
+    "#    opt.galaxy.wide: Wide galaxy",
 });
 
 }  // namespace
