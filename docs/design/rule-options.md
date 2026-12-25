@@ -445,8 +445,8 @@ results of every game, so in Classic they are only in "All"; in Remake "Recommen
 eight fixes of #239 (`tests/sim/rule_fixes_2_test.cpp`, `tests/sim/galaxy_generator_test.cpp`) except
 `fix.combat.out_of_range_reads`, and for the three galaxy fixes of #880 to #882, which change new galaxies.
 `opt.galaxy.no_orion` also acts through the council and score rules (#197): `CouncilRules::no_orion` makes the Orion
-bonus of the vote leaning not apply, and `EndgameRules::no_orion` (via the overload `apply_rule_fixes(EndgameRules&,
-ids)`, to be called where the score is computed once the score screen exists) removes the Orion score entry.
+bonus of the vote leaning not apply, and `EndgameRules::no_orion` removes the Orion score entry. A galaxy made with the option has no such star, so only the second case shows it: an original
+game taken over, whose player switches the option on, has the star, but it gives neither the bonus nor the points (#1176).
 
 ## Repairs of movement, boarding and display (#720 to #740)
 
