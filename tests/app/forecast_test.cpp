@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <memory>
 #include <set>
 #include <string>
 
@@ -211,7 +212,8 @@ save::SaveFile made_up_game(bool present, bool explored) {
     colony.owner = colony.raw[0] = static_cast<std::uint8_t>(kFoe);
     colony.planet = 0;
     colony.population = colony.raw[0x0A] = 8;
-    game->colony_count = std::max<std::uint16_t>(game->colony_count, kColony + 1);
+    game->header.colony_slot_high_water = kColony + 1;
+    game->header.raw[save::kDifficultyOffset] = 0;
     game->planets[0].colony = kColony;
     game->planets[0].star = kHere;
     game->planets[0].raw[0] = static_cast<std::uint8_t>(kColony);
@@ -247,7 +249,7 @@ Asked ask_forecast(const save::SaveFile& game, Language language) {
     session.game_mode = save::SidecarMode::modern;
     session.comforts.battle_forecast = true;
     session.language = language;
-    session.save = game;
+    session.save = std::make_shared<const save::SaveFile>(game);
     session.viewer = kMe;
     const auto tables = save::to_economy_state(game);
     REQUIRE(tables.has_value());
