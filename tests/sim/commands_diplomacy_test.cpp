@@ -3,7 +3,9 @@
 // Diplomacy commands (docs/re/diplomacy-actions.md, issue #190) on a small hand-made state: treaty proposals, ending
 // treaties, declaring war, surrender, the ignore and spy-mode buttons, their refusals and the text form. The parity
 // with the original is the data-gated commands_diplomacy_parity_test.cpp.
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -345,6 +347,49 @@ TEST_CASE("diplomacy commands: ending treaties", "[commands][diplomacy]") {
         CHECK(s.players.i16(kHuman, dip::kTribute + 2 * kAi) == 0);
         CHECK((r.reply == 0xAB || r.reply == 0xAC));
     }
+}
+
+TEST_CASE("diplomacy commands: a weaker empire answers the end of a treaty as its character says (#1067)",
+          "[commands][diplomacy]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kPower = 0x5EC;  // the strength of an empire's fleet against another one
+    constexpr int kTries = 400;
+    // How often in 100 tries the end of `which` starts a war or ends the pact the two have.
+    const auto answers = [&](int personality, int which, std::uint32_t fleet) {
+        int war = 0;
+        int pact_ended = 0;
+        for (int k = 0; k < kTries; ++k) {
+            TurnState s = diplomacy_state();
+            s.rng = Rng(0x38C07AB4U + 7919U * static_cast<std::uint32_t>(k));
+            s.players.w8(kAi, dip::kPers, personality);
+            s.players.w32(kAi, kPower + 4 * kHuman, fleet);
+            s.players.w32(kHuman, kPower + 4 * kAi, 1000);
+            for (const auto& [p, q] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+                s.players.w8(p, dip::kTreaty + q, 1);
+                s.players.w8(p, dip::kTrade + q, 1);
+            }
+            REQUIRE(apply_command(s, rules, cmd(BreakTreaty{.other = kAi, .which = static_cast<std::uint8_t>(which)}))
+                        .ok());
+            const int treaty = s.players.u8(kHuman, dip::kTreaty + kAi);
+            war += treaty >= 4 ? 1 : 0;
+            pact_ended += treaty == 0 ? 1 : 0;
+        }
+        return std::pair{war * 100 / kTries, pact_ended * 100 / kTries};
+    };
+    // Half as strong as the player: the second condition holds in half of the tries.
+    const std::array<int, 6> percent{100, 50, 50, 100, 50, 20};
+    for (int personality = 0; personality < 6; ++personality) {
+        const int want = percent[static_cast<std::size_t>(personality)] / 2;
+        const int war = answers(personality, 1, 500).first;
+        const int ended = answers(personality, 7, 500).second;
+        INFO("personality " << personality << ": war " << war << ", pact ended " << ended << " in 100, expected "
+                            << want);
+        CHECK(std::abs(war - want) <= 8);
+        CHECK(std::abs(ended - want) <= 8);
+    }
+    // As strong as the player or stronger: it takes the end of a pact calmly.
+    CHECK(answers(0, 1, 1000).first == 0);
+    CHECK(answers(0, 7, 3000).second == 0);
 }
 
 TEST_CASE("diplomacy commands: determinism", "[commands][diplomacy]") {

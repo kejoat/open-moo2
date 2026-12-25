@@ -24,10 +24,10 @@ RULES_DIR = Path(__file__).resolve().parents[2] / "data" / "rules" / "classic-1.
 DIP_FILE = RULES_DIR / "diplomacy.rules"
 ESP_FILE = RULES_DIR / "espionage.rules"
 # columns of diplomacy.personality, rows = personality value 0..7 (6 = the provoked value, 7 unused)
-PERS_COLUMNS = ("relation bias", "threat bias", "tracked threats", "offer chance percent", "break chance percent",
-                "ask bias", "bond turns unit")
+PERS_COLUMNS = ("relation bias", "threat bias", "tracked threats", "offer chance percent",
+                "ask despite bond percent", "ask bias", "bond turns unit", "react to treaty end percent")
 ADDR = dict(relation=0x178CCC, threat=0x178CDC, cap=0x178CF0, offer=0x178D54, brk=0x179070, ask=0x179080,
-            bond=0x17905C, attitude=0x178ED4)
+            bond=0x17905C, end=0x178DB8, attitude=0x178ED4)
 WISH_START = (-3, -2, 0, 0, 2, 5)          # code immediates of the new-game set-up (personality 0..5)
 # espionage code immediates: (tech id, value) added to both skill values; defence added by the government 0..7
 TECH_BONUS = ((43, 10), (114, 10), (147, 10), (173, 10), (182, 5))
@@ -84,7 +84,7 @@ def write(exe: str) -> None:
     def rd(addr, n=8):
         return struct.unpack(f"<{n}h", o.read(addr, 2 * n))
     cols = [rd(ADDR["relation"]), rd(ADDR["threat"]), rd(ADDR["cap"]), rd(ADDR["offer"]), rd(ADDR["brk"]),
-            rd(ADDR["ask"]), rd(ADDR["bond"])]
+            rd(ADDR["ask"]), rd(ADDR["bond"]), rd(ADDR["end"])]
     pers = [[c[i] for c in cols] for i in range(8)]
     att = struct.unpack("<196h", o.read(ADDR["attitude"], 392))
     DIP_FILE.write_text(render_dip(pers, att), encoding="utf-8", newline="\n")
@@ -119,7 +119,7 @@ def load(path: Path = DIP_FILE) -> D.Tables:
     col = lambda i: tuple(r[i] for r in p)   # noqa: E731
     return D.Tables(race_attitude=tuple(x for r in t["diplomacy.race_attitude"] for x in r), temper_relation=col(0),
                     bond_turns=col(6), reward_pct=(0,) * 10, threat_bias=col(1), offer_chance=col(3), threat_cap=col(2),
-                    break_peace_pct=col(4), ask_bias=col(5))
+                    break_peace_pct=col(4), ask_bias=col(5), treaty_end_pct=col(7))
 
 
 def main(argv=None) -> int:
