@@ -311,6 +311,7 @@ int start(std::span<const std::string_view> args, Start& known) {
 // Reads options and configuration, sets up log and crash handler, runs the program; returns the exit code. A start that
 // fails says so on the console, in the log and, where nobody would see either, in a box (#1045, #1093).
 int main_entry(std::span<const std::string_view> args, const StartBoxHost& host) {
+    begin_start();
     Start known;
     int code = 1;
     try {

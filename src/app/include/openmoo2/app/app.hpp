@@ -686,6 +686,9 @@ int run(const Options& options);
 // Whether a window of the program has shown a picture, and the error run() ended with before that (#1093).
 [[nodiscard]] bool picture_shown() noexcept;
 [[nodiscard]] std::string start_failure();
+// Both begin anew with every start (#1093): the window of the import is no picture of the game, and neither is the game
+// that ran before another copy of the data was chosen.
+void begin_start() noexcept;
 void note_picture_shown() noexcept;
 void note_start_failure(const std::string& text);
 

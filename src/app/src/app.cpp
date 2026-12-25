@@ -4581,6 +4581,10 @@ bool picture_shown() noexcept {
 std::string start_failure() {
     return g_start_failure;
 }
+void begin_start() noexcept {
+    g_picture_shown = false;
+    g_start_failure.clear();
+}
 void note_picture_shown() noexcept {
     g_picture_shown = true;
 }
@@ -5681,13 +5685,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
 int run(const Options& cli_options) {
     Options options = cli_options;
     bool restart = false;
-    // Each start stands for itself (#1093): the window of the import is no picture of the game, and neither is the game
-    // that ran before another copy of the data was chosen.
-    const auto new_start = [] {
-        g_picture_shown = false;
-        g_start_failure.clear();
-    };
-    new_start();
+    begin_start();
     int code = run_once(options, restart);
     while (restart && code == 0) {
         // The player imported another copy from the settings: the same program again, now with the new data. What
@@ -5700,7 +5698,7 @@ int run(const Options& cli_options) {
         options.input_script.clear();
         options.snap_at.clear();
         OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
-        new_start();
+        begin_start();
         code = run_once(options, restart);
     }
     return code;
