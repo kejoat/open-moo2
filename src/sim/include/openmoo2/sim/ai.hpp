@@ -5,7 +5,7 @@
 // planners read, the empire needs, the colony building choice (can-build test, weights, weighted draw) and the
 // per-empire planner (new-tech queue clearing, freighter top-up, buying outright, jobs). Pure integer code in the
 // original's arithmetic and order on the economy state's tables (record_table.hpp); the models are
-// original/tools/ai_*.py. The empire building planner (ship designs, #131) is not modelled and stays a hook.
+// original/tools/ai_*.py. The empire building planner asks the ship design routines (ship_design.hpp) for its designs.
 #include <array>
 #include <cstdint>
 #include <functional>
