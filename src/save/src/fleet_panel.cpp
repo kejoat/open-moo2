@@ -126,8 +126,9 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
 }  // namespace
 
 Expected<sim::FleetPanelView, SaveError> to_fleet_panel_view(const SaveFile& save, sim::PlayerId viewer,
-                                                             std::size_t icon, std::string_view name) {
-    auto fleets = to_fleets_view(save, viewer, name);
+                                                             std::size_t icon, std::string_view name,
+                                                             const sim::ViewOptions& options) {
+    auto fleets = to_fleets_view(save, viewer, name, options);
     if (!fleets) {
         return Unexpected{fleets.error()};
     }
@@ -142,8 +143,9 @@ Expected<sim::FleetPanelView, SaveError> to_fleet_panel_view(const SaveFile& sav
 }
 
 Expected<std::optional<sim::FleetPanelView>, SaveError> fleet_panel_of_ship(const SaveFile& save, sim::PlayerId viewer,
-                                                                            std::uint16_t slot, std::string_view name) {
-    auto fleets = to_fleets_view(save, viewer, name);
+                                                                            std::uint16_t slot, std::string_view name,
+                                                                            const sim::ViewOptions& options) {
+    auto fleets = to_fleets_view(save, viewer, name, options);
     if (!fleets) {
         return Unexpected{fleets.error()};
     }

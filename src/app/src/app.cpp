@@ -1745,7 +1745,7 @@ namespace {
 
 // The panel's view of the fleet that ship `slot` belongs to now.
 std::optional<sim::FleetPanelView> panel_view_of_ship(Session& session, const std::string& name, std::uint16_t slot) {
-    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name);
+    auto view = save::fleet_panel_of_ship(*session.save, session.viewer, slot, name, session_view_options(session));
     if (!view || !*view) {
         return std::nullopt;
     }
@@ -1774,7 +1774,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return ui::Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("app", "open_fleet_panel: icon {} of player {}", icon, session.viewer);
-    auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name);
+    auto view = save::to_fleet_panel_view(*session.save, session.viewer, icon, name, session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "fleet panel: {}", view.error().message);
         return ui::Transition::stay();
