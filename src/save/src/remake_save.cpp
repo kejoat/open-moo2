@@ -624,7 +624,12 @@ private:
                 if (!is_name(value)) {
                     e = bad_key(s, key, value, "invalid name");
                 }
-                (key == "overlay" ? m.overlays : m.options).push_back(value);
+                auto& names = key == "overlay" ? m.overlays : m.options;
+                if (!e && names.size() == kMostRuleNames) {
+                    e = err(RemakeErrorCode::too_large, s.at,
+                            std::format("more than {} lines with the key {} in META", kMostRuleNames, key));
+                }
+                names.push_back(value);
             } else if (key == "mod") {
                 const std::size_t a = value.find(' ');
                 const std::size_t b = a == std::string::npos ? a : value.find(' ', a + 1);
