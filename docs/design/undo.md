@@ -27,7 +27,8 @@ handed in: the same rule.
 Every order makes a new save in memory and never changes the old one. A step therefore keeps the save as it was, the
 length of the command journal, the items that wait outside the build queues (#295) and the last destination of the
 fleet keys (#296) and the ships that explore by themselves (#301). Taking a step back puts exactly these back: the state is equal byte for byte, the random generator
-included, and the journal no longer holds the order. Purchases, sold buildings and scrapped ships need nothing of their
+included, and the journal no longer holds the order. The remembered job values (#718, only without `fix.economy.job_memory`) are
+in no save: a step keeps them beside it, so the next turn comes out as if the order had never been given. Purchases, sold buildings and scrapped ships need nothing of their
 own: the treasury, the marks "bought" and "sold", the ship records and the officers are all part of the save.
 
 Exploring: **E**, STOP and the order by hand that ends it are one step each, with the move orders E gave. The move
