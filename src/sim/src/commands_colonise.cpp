@@ -411,7 +411,8 @@ CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, Play
 }
 
 // What a colony on the planet would give the empire: the numbers of the planet choice.
-ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, int planet, int player) {
+ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, int planet, int player,
+                             bool real_upkeep) {
     constexpr int kFoodTrait = 0x8A1, kIndustryTrait = 0x8A2, kResearchTrait = 0x8A3, kLowGravity = 0x8A9,
                   kHighGravity = 0x8AA, kAquatic = 0x8AB, kTolerant = 0x8B6;
     constexpr int kFarmTech = 0x134, kIndustryTech = 0x183, kResearchTech = 0x16B, kKnown = 3;
@@ -420,7 +421,8 @@ ColonyOutlook colony_outlook(const EconomyState& st, const EconomyRules& rules, 
     const auto climate = static_cast<std::size_t>(std::min<int>(st.planets.u8(planet, 8), 9));
     const int base_food = st.planets.u8(planet, 0xB);
     ColonyOutlook out;
-    out.maintenance_percent = pp.u8(player, kTolerant) == 0 ? rules.maintenance_percent[climate] : 0;
+    // The original calls a tolerant race free of the extra upkeep, but the economy takes it (#849).
+    out.maintenance_percent = real_upkeep || pp.u8(player, kTolerant) == 0 ? rules.maintenance_percent[climate] : 0;
     if ((gravity == 0 && pp.u8(player, kLowGravity) == 0) || (gravity == 1 && pp.u8(player, kLowGravity) != 0)) {
         out.worker_percent = -25;
     } else if (gravity == 2 && pp.u8(player, kHighGravity) == 0) {

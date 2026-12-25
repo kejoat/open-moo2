@@ -6404,6 +6404,86 @@
 			]
 		},
 		{
+			"id": "fix.ui.planet_numbers",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Numbers of a planet",
+				"de": "Zahlen eines Planeten"
+			},
+			"sees": {
+				"en": "Food, upkeep or the penalty for gravity of a planet are not what the colony gets later.",
+				"de": "Nahrung, Unterhalt oder Abzug wegen der Schwerkraft eines Planeten sind nicht das, was die Kolonie später bekommt."
+			},
+			"when": {
+				"en": "With a race that grows half a unit more or less food, tolerates every climate, or comes from a heavy world.",
+				"de": "Bei einem Volk, das eine halbe Einheit mehr oder weniger Nahrung erntet, jedes Klima verträgt oder von einer schweren Welt kommt."
+			},
+			"right": {
+				"en": "The numbers of the economy step of the turn.",
+				"de": "Die Zahlen aus der Wirtschaftsrechnung der Runde."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Shows halves, the upkeep that is really paid, and 25 percent for the gravity.",
+				"de": "Zeigt Hälften, den wirklich bezahlten Unterhalt und 25 Prozent für die Schwerkraft."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V172",
+				"note": {
+					"en": "The upkeep is line V174 and the gravity line V175 of the same list.",
+					"de": "Der Unterhalt ist Zeile V174, die Schwerkraft Zeile V175 derselben Liste."
+				}
+			},
+			"issue": 850,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 847
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 849
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 850
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 847
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 849
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 850
+				}
+			]
+		},
+		{
 			"id": "fix.ui.planets_both_ships",
 			"state": "switch",
 			"group": "screens",
