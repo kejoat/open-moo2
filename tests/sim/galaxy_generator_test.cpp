@@ -17,6 +17,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/new_game.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
