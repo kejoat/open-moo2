@@ -315,6 +315,7 @@ voice_volume = 100
 #  * fix.ui.right_button_after_load: Right button after loading the automatic save
 #  * fix.ui.score_icons: Icon rows of the score screen
 #  * fix.ui.scrap_message: Message after scrapping a captured ship
+#  * fix.ui.serious_reports: Forced sales are serious reports
 #  * fix.ui.ship_numbers: Numbers of a ship
 #  * fix.ui.spy_points: Spy bonuses in points
 #  * fix.ui.star_and_planet_icons: Marks of brown stars and icons of tiny planets

@@ -185,11 +185,12 @@ Message beast_message(int ship, int star, int leader, int fate, bool victim) {
 }
 
 // Whether a message alone brings up the summary; the quiet switch of the options hides the minor ones.
-bool message_opens_summary(const Message& m, int viewer, bool quiet_switch) {
+bool message_opens_summary(const Message& m, int viewer, bool quiet_switch, bool sales_serious) {
     switch (static_cast<MessageKind>(m.kind)) {
         case MessageKind::colony: {
             const auto note = static_cast<ColonyNote>(m.u8(3));
-            if (note == ColonyNote::starvation || note == ColonyNote::rising) {
+            if (note == ColonyNote::starvation || note == ColonyNote::rising ||
+                (sales_serious && note == ColonyNote::scrapped)) {
                 return true;
             }
             return !(note == ColonyNote::plague || note == ColonyNote::boom || note == ColonyNote::comet) &&
@@ -198,6 +199,9 @@ bool message_opens_summary(const Message& m, int viewer, bool quiet_switch) {
         case MessageKind::treasury:
         case MessageKind::colony_lost:
             return true;
+        case MessageKind::ship_scrapped:
+        case MessageKind::leader_dismissed:
+            return sales_serious || !quiet_switch;
         case MessageKind::flux:
         case MessageKind::anomaly:
             return false;
