@@ -103,4 +103,10 @@ std::optional<DialogAnswer> FileDialog::take() {
     return std::exchange(state_->answer, std::nullopt);
 }
 
+void show_error_box(const std::string& title, const std::string& text) {
+    if (!SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), text.c_str(), nullptr)) {
+        OPENMOO2_LOG_WARN("platform", "the box about the failed start cannot be shown: {}", SDL_GetError());
+    }
+}
+
 }  // namespace openmoo2::platform

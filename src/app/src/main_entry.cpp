@@ -8,6 +8,7 @@
 #include <format>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,7 +17,9 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/start_box.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
@@ -198,11 +201,27 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
     OPENMOO2_LOG_INFO("config", "settings that differ from the default: {}", changed.empty() ? "none" : changed);
 }
 
+// SDL's video driver the environment asks for, empty = SDL chooses.
+std::string asked_video_driver() {
+    std::string driver = content::environment_variable("SDL_VIDEO_DRIVER");
+    // The older name, SDL still takes it.
+    return driver.empty() ? content::environment_variable("SDL_VIDEODRIVER") : driver;
+}
+
+// What is known of a start when it fails.
+struct Start {
+    std::optional<Options> options;
+    fs::path logs;  // the folder of the log file, once there is one
+    std::optional<Language> language;
+    std::string failure;  // why it ended before the first picture
+};
+
 // The whole start; main_entry catches what goes wrong before run() is asked.
-int start(std::span<const std::string_view> args) {
+int start(std::span<const std::string_view> args, Start& known) {
     const auto started = std::chrono::steady_clock::now();
     ParseResult parsed = parse_options(args);
     if (!parsed.error.empty()) {
+        known.failure = parsed.error;
         std::cerr << "openmoo2: " << parsed.error << '\n';
         return 2;
     }
@@ -220,10 +239,9 @@ int start(std::span<const std::string_view> args) {
         return 0;
     }
 
-    o.video_driver = content::environment_variable("SDL_VIDEO_DRIVER");
-    if (o.video_driver.empty()) {
-        o.video_driver = content::environment_variable("SDL_VIDEODRIVER");  // the older name, SDL still takes it
-    }
+    o.video_driver = asked_video_driver();
+    known.options = o;
+    known.language = o.language;
 
     // The configuration file comes before the log, which it sets up; what it has to say is logged below.
     const ConfigLocation at = locate_config(o, config_places());
@@ -232,6 +250,9 @@ int start(std::span<const std::string_view> args) {
     std::ranges::move(ordered.done, std::back_inserter(creation.done));
     std::ranges::move(ordered.problems, std::back_inserter(creation.problems));
     PlayerConfig config = load_config(at.file).config;  // its warnings come from run(), which reads it again
+    if (!known.language && config.comfort.language_chosen) {
+        known.language = config.comfort.language;
+    }
     apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());
     o.settings_file = content::to_utf8(at.file);
     o.keep_dir = content::to_utf8(at.keep_dir);
@@ -242,6 +263,8 @@ int start(std::span<const std::string_view> args) {
     std::string error;
     if (!log::init(logging, &error)) {
         std::cerr << "openmoo2: logging: " << error << '\n';
+    } else if (!logging.small_file.empty()) {
+        known.logs = logs;
     }
     const bool on_console = logging.console_level <= log::Level::error && log::level("app") <= log::Level::error;
     set_console_shows_errors(on_console);
@@ -274,6 +297,9 @@ int start(std::span<const std::string_view> args) {
     if (!failure.empty() && !on_console) {
         std::cerr << "openmoo2: " << log::printable(failure) << '\n';
     }
+    if (code != 0 && !picture_shown()) {
+        known.failure = failure.empty() ? start_failure() : failure;
+    }
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started);
     OPENMOO2_LOG_INFO("start", "ends with code {} after {} s", code, seconds.count());
     log::shutdown();
@@ -283,16 +309,25 @@ int start(std::span<const std::string_view> args) {
 }  // namespace
 
 // Reads options and configuration, sets up log and crash handler, runs the program; returns the exit code. A start that
-// fails before there is a log says so all the same (#1045).
-int main_entry(std::span<const std::string_view> args) {
+// fails says so on the console, in the log and, where nobody would see either, in a box (#1045, #1093).
+int main_entry(std::span<const std::string_view> args, const StartBoxHost& host) {
+    Start known;
+    int code = 1;
     try {
-        return start(args);
+        code = start(args, known);
     } catch (const std::exception& e) {
+        known.failure = e.what();
         OPENMOO2_LOG_FATAL("start", "the program cannot start: {}", e.what());
         std::cerr << "openmoo2: the program cannot start: " << log::printable(e.what()) << '\n';
         log::shutdown();
-        return 1;
     }
+    if (code != 0 && !picture_shown() && host.show &&
+        start_box_wanted(args, known.options ? &*known.options : nullptr, asked_video_driver(), host.output_unseen)) {
+        const Language system =
+            content::ui_language_from_environment() == content::UiLanguage::de ? Language::german : Language::english;
+        host.show(start_box(known.failure, known.logs, known.language.value_or(system)));
+    }
+    return code;
 }
 
 }  // namespace openmoo2::app
