@@ -489,6 +489,9 @@ struct ColonyOutlook {
 // Does the audience of `player` with `other` build the lists of the exchange of technologies when it opens (one draw)?
 // Only a computer player who talks and offers the full menu does (#458).
 [[nodiscard]] bool audience_builds_lists(const TurnState& state, PlayerId player, int other);
+// Whether an empire talks to the player at all (0x16C4E): not with a relation at the bottom, and nobody does after a
+// ruling of the council, neither one for the player nor one that he has refused.
+[[nodiscard]] bool empire_talks(const TurnState& state, PlayerId player, int other);
 
 // True for the orders of the diplomacy screen and the audience (they draw from the generator and may change designs).
 [[nodiscard]] bool is_diplomacy_order(const Command& command);

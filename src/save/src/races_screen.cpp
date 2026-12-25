@@ -155,7 +155,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     const int b = static_cast<int>(other);
     const std::uint8_t treaty = sim::empire_u8(me.raw, kPlayerTreatyOffset, other);
     view.refusal_message = static_cast<std::uint8_t>(0x7E + (treaty < 4 ? 1 : 0));
-    view.talks = dip.worst_relation(a, b) >= -99;
+    view.talks = sim::empire_talks(*turn, viewer, b);
     view.dislikes = static_cast<std::int8_t>(sim::empire_u8(me.raw, kPlayerAttitudeOffset, other)) < -12;
 
     // The usable entries (the original's flag routine): treaty proposals when any of the five kinds may change the

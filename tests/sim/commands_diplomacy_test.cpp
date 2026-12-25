@@ -11,6 +11,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
 
 using namespace openmoo2;
@@ -585,4 +586,17 @@ TEST_CASE("diplomacy commands: a refused demand is war, or a plan when the empir
             CHECK(s.players.u8(kAi, 0x7C9) == 34);
         }
     }
+}
+
+TEST_CASE("diplomacy commands: after a ruling of the council an audience opens without the exchange's lists (#969)",
+          "[commands][diplomacy]") {
+    TurnState s = diplomacy_state();
+    CHECK(empire_talks(s, kHuman, kAi));
+    for (const int mode : {council_human_elected, council_other_elected}) {
+        s.diplomacy.mode = mode;
+        CHECK_FALSE(empire_talks(s, kHuman, kAi));
+        CHECK_FALSE(audience_builds_lists(s, kHuman, kAi));
+    }
+    s.diplomacy.mode = council_in_session;
+    CHECK(empire_talks(s, kHuman, kAi));
 }
