@@ -410,6 +410,23 @@ TEST_CASE("build queue editor: after BUY the picked first line takes an item bef
     CHECK(e.repeat_mode());
 }
 
+// The bought ship has left the queue with its yard: nothing is locked, a wrong click can be taken back (#1156).
+TEST_CASE("build queue editor: nothing is locked when the bought item is gone", "[ui][build]") {
+    for (const std::int16_t first : {kE, kTG, kHouse}) {
+        CAPTURE(first);
+        sim::BuildScreenView v = view_with({first, kE, kE, kE, kE, kE, kE}, 375);
+        v.bought_locked = true;
+        ui::BuildQueueEditor e(v);
+        CHECK(e.click_building(5) == ui::BuildNotice::none);
+        CHECK(e.in_queue(5));
+        CHECK(e.click_building(5) == ui::BuildNotice::none);
+        CHECK_FALSE(e.in_queue(5));
+    }
+    // Without the rule the first place stays closed, as in 1.31.
+    ui::BuildQueueEditor none(view_with({kTG, kE, kE, kE, kE, kE, kE}, 375));
+    CHECK(none.click_slot(0) == ui::BuildNotice::bought_locked);
+}
+
 // The repeat marker belongs to its item: through it the bought item could be taken out or moved (#694).
 TEST_CASE("build queue editor: the repeat marker of the bought first item is locked like the item", "[ui][build]") {
     const Queue queue{kSpy, kRep, 7, 9, kE, kE, kE};

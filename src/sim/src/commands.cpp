@@ -333,8 +333,9 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
         }
     }
     // 1.31 locks the bought item only for clicks on it: with its line picked before BUY the next item goes before it
-    // and gets the bought production (docs/re/original-bugs.md R105).
-    if (rules.small.fix_bought_item_locked && st.colonies.u16(c, cCarry) != 0 &&
+    // and gets the bought production (docs/re/original-bugs.md R105). When the bought ship has left the queue with its
+    // yard (sold, or lost to a saboteur) nothing is locked: the paid production waits for the next item.
+    if (rules.small.fix_bought_item_locked && st.colonies.u16(c, cCarry) != 0 && can_be_bought(old_queue.front()) &&
         (items.empty() || items.front() != old_queue.front())) {
         return refuse(
             CommandRefusal::bought_item_locked,

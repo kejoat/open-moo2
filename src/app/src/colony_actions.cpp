@@ -141,6 +141,9 @@ bool load_visit(Visit& v, std::string& error) {
     panel->tiny_planets_sorted = rule_option_on(s, "fix.ui.star_and_planet_icons");
     v.hold = false;
     v.show = false;
+    if (v.layout && ui::building_came_back(v.view, *view)) {
+        v.layout.reset();  // placed again as on entry: the ruin of a sale that was taken back goes
+    }
     auto art = ui::load_colony_screen_art(*s.assets, *view, &*panel, v.layout ? &*v.layout : nullptr);
     if (!art) {
         error = art.error();
