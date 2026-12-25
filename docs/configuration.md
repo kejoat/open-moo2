@@ -259,6 +259,7 @@ voice_volume = 100
 #    fix.design.refit_value: Value of a finished refit
 #    fix.design.tech_of_player_zero: AI ship design uses the right technologies
 #    fix.diplomacy.relation_overflow: Relations stop at their limits
+#  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
 #    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
 #    fix.economy.food_from_production: No production below zero for food
 #    fix.economy.job_memory: Colony output without remembered job values

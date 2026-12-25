@@ -94,6 +94,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     apply_rule_fixes(rules.espionage, enabled);
     apply_rule_fixes(rules.leaders, enabled);
     rules.diplomacy.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
+    rules.diplomacy.fix_spy_truce_pair = on("fix.diplomacy.spy_truce_pair");
     rules.events.fix_diplomatic_events = on("fix.events.diplomatic_events");
     rules.events.fix_pirate_loot = on("fix.events.pirate_loot");
     rules.events.fix_supernova_no_research = on("fix.events.supernova_no_research");
