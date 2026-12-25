@@ -109,3 +109,23 @@ TEST_CASE("hotseat: only a click or key of the next human closes the call to the
     f5.number = 5;
     CHECK(call(ui::kCallDeafTicks)->handle(f5).kind == Kind::stay);
 }
+
+TEST_CASE("hotseat: the call takes no input for the same time at every animation speed (#1168)", "[ui][hotseat]") {
+    using Type = ui::InputEvent::Type;
+    for (const int percent : {25, 100, 400}) {
+        INFO("animation speed " << percent);
+        ui::ScreenStack stack;
+        stack.set_animation_speed(percent);
+        stack.push(call());
+        const auto click_after = [&stack](int ticks) {
+            for (int n = 0; n < ticks; ++n) {
+                stack.tick();
+            }
+            stack.handle(mouse(Type::mouse_down));
+            stack.handle(mouse(Type::mouse_up));
+            return stack.finished();
+        };
+        CHECK_FALSE(click_after(ui::kCallDeafTicks - 1));
+        CHECK(click_after(ui::kCallDeafTicks));
+    }
+}

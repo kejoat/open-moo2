@@ -210,6 +210,8 @@ public:
           banner_(banner),
           sides_(pipe_frame_sides(art_.console)) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "hand-over"; }
+    // Its moment without input is for the people, not a picture that moves.
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
