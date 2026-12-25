@@ -760,6 +760,10 @@ void Events::determine_event() {
     }
 }
 
+// fix.events.supernova_no_research: what each turn of the danger costs at a star that does no research. Two scientists
+// make about that much, so the colony can still be saved.
+constexpr int kLeastResearch = 5;
+
 // Fills the slot of a new event; a kind that cannot happen after all is freed again.
 void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                        const std::array<int, 3>& fleet) {
@@ -880,6 +884,9 @@ void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int 
                 if (pn != -1 && w_.planets.i16(pn, plColony) != -1) {
                     tot = s16(tot + colony_research(w_.planets.i16(pn, plColony)));
                 }
+            }
+            if (r_.fix_supernova_no_research) {
+                tot = std::max(tot, kLeastResearch);
             }
             ev.w16(kind, 5, u16(static_cast<std::int64_t>(s8(t)) * tot));
             ev.w16(kind, 7, u16(static_cast<std::int64_t>(s8(t)) * tot));
