@@ -24,7 +24,8 @@ void collect_turn_reports(Session& session, sim::TurnState& state);
 
 // Puts the records of the turn summary into the message queue of `next`, the save the turn ends in, and notes in the
 // session whether the summary opens by itself.
-void store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state);
+// True when one of them hangs on the computer's date (Session::first_of_april): a recording takes that turn as it was.
+[[nodiscard]] bool store_turn_messages(Session& session, save::SaveFile& next, const sim::TurnState& state);
 // Whether the turn summary of `session.viewer` opens by itself (the records of `game` and the player's switches).
 [[nodiscard]] bool summary_opens(const Session& session, const save::SaveFile& game);
 
