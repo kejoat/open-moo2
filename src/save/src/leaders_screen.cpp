@@ -127,7 +127,8 @@ std::size_t set_leader_titles(SaveFile& save, std::span<const std::array<std::ui
 Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim::PlayerId viewer,
                                                       const sim::EconomyRules& economy_rules,
                                                       const sim::LeaderRules& leader_rules, std::string_view name,
-                                                      std::int16_t shown_star, WaitingHeroes waiting) {
+                                                      std::int16_t shown_star, WaitingHeroes waiting,
+                                                      const sim::ViewOptions& options) {
     auto state = to_economy_state(save, name);
     if (!state) {
         return Unexpected<SaveError>{state.error()};
@@ -221,7 +222,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
         }
         view.stars.push_back(std::move(out));
     }
-    if (auto fleets = to_fleets_view(save, viewer, name)) {
+    if (auto fleets = to_fleets_view(save, viewer, name, options)) {
         view.fleets = std::move(*fleets);
     }
     // The system displays: every star with a colony of the viewer (the map click picks only those), the capital's and
@@ -238,7 +239,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
     }
     std::optional<sim::GalaxyView> galaxy;
     if (auto game = to_game_state(save, name)) {
-        galaxy = sim::galaxy_view(*game, viewer);
+        galaxy = sim::galaxy_view(*game, viewer, options);
     }
     for (std::size_t s = 0; s < view.stars.size(); ++s) {
         if (!view.has_colony[s] && static_cast<std::int16_t>(s) != view.capital_star &&
@@ -264,7 +265,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
                                                             const sim::TurnRules& rules,
                                                             const std::vector<sim::LeaderStep>& steps,
                                                             std::string_view name, std::int16_t shown_star,
-                                                            WaitingHeroes waiting) {
+                                                            WaitingHeroes waiting, const sim::ViewOptions& options) {
     auto state = to_turn_state(opened, name);
     if (!state) {
         return Unexpected<SaveError>{state.error()};
@@ -282,7 +283,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
             return Unexpected<SaveError>{std::move(*err)};
         }
     }
-    auto view = to_leaders_view(now, viewer, rules.economy, rules.leaders, name, shown_star, waiting);
+    auto view = to_leaders_view(now, viewer, rules.economy, rules.leaders, name, shown_star, waiting, options);
     if (!view) {
         return view;
     }

@@ -427,3 +427,62 @@ TEST_CASE("player view: names of outposts, of shared, promised and foreign stars
     CHECK(v.stars[3].foreign_unexplored);
     CHECK(v.stars[3].name_tone == sim::NameTone::plain);
 }
+
+TEST_CASE("fleets: only the original counts ships the viewer does not see (#845)", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.colonies.push_back({.owner = 0, .star = 0});
+    sim::Ship seen{.owner = 1, .mode = 1, .star_or_trip = 501, .x = 30, .y = 50};
+    sim::Ship hidden = seen;
+    hidden.hull = 2;
+    hidden.damaged[0] = 1U << 6;
+    g.ships = {seen, hidden, hidden};
+    const sim::GalaxyView original = sim::galaxy_view(g, 0);
+    REQUIRE(original.fleets.size() == 1);
+    CHECK(original.fleets[0].ships == 1);
+    CHECK(original.fleets[0].counts.by_hull[0] == 1);
+    CHECK(original.fleets[0].counts.by_hull[2] == 2);
+    const sim::GalaxyView fixed = sim::galaxy_view(g, 0, sim::view_options_from({"fix.ui.hidden_ship_counts"}));
+    REQUIRE(fixed.fleets.size() == 1);
+    CHECK(fixed.fleets[0].counts.by_hull[0] == 1);
+    CHECK(fixed.fleets[0].counts.by_hull[2] == 0);
+}
+
+TEST_CASE("fleets: ships with orders count at their star, own ones and foreign ones that are seen (#845)",
+          "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    const auto ship = [](std::uint8_t owner, std::uint16_t star, bool ordered, bool hidden = false) {
+        // A ship with orders stands at its star until the turn ends; its number is the goal's.
+        sim::Ship s = ship_at_star(owner, ordered ? static_cast<std::uint16_t>(1000 + star + 1) : star,
+                                   static_cast<std::uint16_t>(100 * star), 50);
+        s.hull = 1;
+        if (hidden) {
+            s.damaged[0] = 1U << 6;
+        }
+        return s;
+    };
+    // Five own destroyers at star 0, two with orders; one step beside the range, at star 1, three foreign ones, one
+    // with orders and one of the other two not seen.
+    g.colonies.push_back({.owner = 0, .star = 0});
+    g.colonies.back().range_bonus = 6;
+    g.ships = {ship(0, 0, false), ship(0, 0, false), ship(0, 0, false),       ship(0, 0, true),
+               ship(0, 0, true),  ship(1, 1, false), ship(1, 1, false, true), ship(1, 1, true)};
+    for (const bool fixed : {false, true}) {
+        CAPTURE(fixed);
+        const auto options = sim::view_options_from(fixed ? std::vector<std::string>{"fix.ui.hidden_ship_counts"}
+                                                          : std::vector<std::string>{});
+        const sim::GalaxyView v = sim::galaxy_view(g, 0, options);
+        int own = 0;
+        int foreign = 0;
+        for (const sim::FleetSight& f : v.fleets) {
+            CHECK(f.counts.by_hull[1] == (f.owner == 0 ? 5 : fixed ? 2 : 3));
+            ++(f.owner == 0 ? own : foreign);
+        }
+        CHECK(own == 2);  // two icons, each tells of all five
+        CHECK(foreign == 2);
+        g.empires[0].all_seeing = true;  // who sees all counts all
+        for (const sim::FleetSight& f : sim::galaxy_view(g, 0, options).fleets) {
+            CHECK(f.counts.by_hull[1] == (f.owner == 0 ? 5 : 3));
+        }
+        g.empires[0].all_seeing = false;
+    }
+}

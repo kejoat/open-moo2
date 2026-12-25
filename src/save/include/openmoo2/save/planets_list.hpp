@@ -12,6 +12,7 @@
 #include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/planet_prospects.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 
@@ -32,7 +33,8 @@ struct PlanetFactsBox {
 // The info box of one planet.
 [[nodiscard]] Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer,
                                                                   std::uint16_t planet, const sim::EconomyRules& rules,
-                                                                  std::string_view name = "<save>");
+                                                                  std::string_view name = "<save>",
+                                                                  const sim::ViewOptions& options = {});
 
 // Production lost by a race on a planet of this gravity.
 [[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept;
@@ -40,6 +42,7 @@ struct PlanetFactsBox {
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.
 [[nodiscard]] Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
                                                                              const sim::EconomyRules& rules,
-                                                                             std::string_view name = "<save>");
+                                                                             std::string_view name = "<save>",
+                                                                             const sim::ViewOptions& options = {});
 
 }  // namespace openmoo2::save

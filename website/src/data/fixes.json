@@ -5540,6 +5540,61 @@
 			]
 		},
 		{
+			"id": "fix.ui.hidden_ship_counts",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Hidden ships in the counts of a fleet",
+				"de": "Verborgene Schiffe in der Zählung einer Flotte"
+			},
+			"sees": {
+				"en": "The count of a foreign fleet is higher than the number of ships shown.",
+				"de": "Die Zahl der Schiffe einer fremden Flotte ist höher als die der gezeigten Schiffe."
+			},
+			"when": {
+				"en": "When a foreign fleet has small ships far away, or a ship with a damaged device that hides it.",
+				"de": "Wenn eine fremde Flotte weit entfernte kleine Schiffe hat oder ein Schiff mit einem beschädigten Gerät, das es verbirgt."
+			},
+			"right": {
+				"en": "Only what the scanners show, as on the map and in the fleet window.",
+				"de": "Nur was die Scanner zeigen, wie auf der Karte und im Flottenfenster."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts the ships of the fleet the player sees.",
+				"de": "Zählt die Schiffe der Flotte, die der Spieler sieht."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V169"
+			},
+			"issue": 845,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 845
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 845
+				}
+			]
+		},
+		{
 			"id": "fix.ui.last_race_text",
 			"state": "switch",
 			"group": "screens",

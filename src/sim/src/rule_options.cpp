@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 133> kRegistry{{
+constexpr std::array<RuleOptionDef, 134> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -571,6 +571,12 @@ constexpr std::array<RuleOptionDef, 133> kRegistry{{
      "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
      "Leiste stimmt und ist gut zu sehen.",
      true},
+    {"fix.ui.hidden_ship_counts", F, true, true, "Hidden ships in the counts of a fleet",
+     "Verborgene Schiffe in der Zählung einer Flotte",
+     "1.31: the box of a star and the fleet screen count all ships of a foreign fleet, also those your scanners do"
+     " not see. Fix: they count the ships you see.",
+     "1.31: Das Fenster eines Sterns und die Flottentafel zählen alle Schiffe einer fremden Flotte, auch die, die "
+     "deine Scanner nicht sehen. Fix: Sie zählen die Schiffe, die du siehst."},
     {"fix.ui.last_race_text", F, true, true, "Values in the text of the last custom race",
      "Werte im Text des letzten eigenen Volkes",
      "1.31: the text beside the button for the last custom race shows half a unit less food as 0 and half a unit "
