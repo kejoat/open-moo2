@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../../src/app/src/fleet_handlers.hpp"
+#include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -62,7 +63,7 @@ TEST_CASE("last custom race: the picture choice offers it with its picks and nam
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
-    const auto folder = std::filesystem::temp_directory_path() / "openmoo2-last-race-test";
+    const auto folder = test::unique_root("openmoo2-last-race-test");  // two runs at the same time (#1167)
     const auto file = folder / "last-race.txt";
     const std::string typed = "Qxzvk";
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
