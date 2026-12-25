@@ -9,6 +9,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../platform/made_up_monitors.hpp"
@@ -30,10 +31,11 @@ struct Pages {
     test::MadeUpDevice device;
     platform::DisplayControl control;
     app::DisplayRows display;
+    app::PictureRow picture{[] { return render::Size{3840, 2160}; }};
     app::Session session;
     app::SettingsHost host;
 
-    Pages() : control(device, start(device), {}, {640, 480}), display(control) {}
+    Pages() : control(device, start(device), {}, {640, 480}), display(control) { host.picture = &picture; }
     static platform::StartPlan start(test::MadeUpDevice& device) {
         const platform::StartPlan plan = platform::plan_start(device.all, {.fullscreen = false});
         device.place(plan.window, false);
@@ -223,6 +225,24 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                                   painter.width(body, choice.label.in(language)) <=
                               room);
                     }
+                }
+                // What stands in place of the explanation of the picture size (#454): dimmed, too small, too large.
+                const auto picture = std::ranges::find(page->rows(), "picture_size", &ui::SettingRow::key);
+                CHECK((picture != page->rows().end()) == (info.page == ui::SettingsPage::graphics));
+                for (const auto& [use, size] : {std::pair{Widescreen::fill, 0}, std::pair{Widescreen::crisp, 1},
+                                                std::pair{Widescreen::crisp, kPictureSizeMax}}) {
+                    if (picture == page->rows().end()) {
+                        break;
+                    }
+                    page->change([use = use, size = size](ComfortSettings& v) {
+                        v.widescreen = use;
+                        v.picture_size = size;
+                    });
+                    page->draw(surface);
+                    const auto said = page->explanation(static_cast<std::size_t>(picture - page->rows().begin()));
+                    INFO(said.in(language));
+                    CHECK(said.en != picture->help.en);
+                    CHECK(painter.wrap(body, said.in(language), 318).size() <= 3);
                 }
                 ui::InputEvent escape;
                 escape.key = ui::Key::escape;

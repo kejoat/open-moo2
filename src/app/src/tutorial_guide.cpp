@@ -278,8 +278,7 @@ std::optional<ui::TutorialMark> TutorialGuide::mark(TutorialPlace place, render:
         return out;
     }
     if (!top->wide()) {
-        rect->x += top->frame_x();
-        rect->y += top->frame_y();
+        rect = top->in_picture(*rect);
     }
     return ui::TutorialMark{.kind = kind, .place = *rect};
 }
@@ -308,8 +307,7 @@ ui::TutorialKeep TutorialGuide::keep_free(render::Size picture) const {
     const ui::Screen* top = stack_.top();
     ui::TutorialLive live;
     if (const auto* fleet = dynamic_cast<const ui::FleetPanel*>(top)) {
-        const render::Rect box = fleet->layout().box;  // wherever it opened
-        live.fleet_box = render::Rect{box.x + fleet->frame_x(), box.y + fleet->frame_y(), box.w, box.h};
+        live.fleet_box = fleet->in_picture(fleet->layout().box);  // wherever it opened
     } else if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         live.rows = list->view().rows.size();
         live.list = list->layout();
@@ -418,7 +416,7 @@ void TutorialGuide::draw(ui::Surface& surface) {
     if (next->modal && !layer_.shown()) {
         OPENMOO2_LOG_INFO("app", "tutorial: offered over the main menu");
     }
-    layer_.show(std::move(*next), surface.pixels().size());
+    layer_.show(std::move(*next), surface.pixels().size(), stack_.box_scale());
     rest_credits();
     layer_.draw(surface);
 }

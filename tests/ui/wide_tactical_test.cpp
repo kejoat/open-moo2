@@ -30,7 +30,8 @@ using Kind = sim::TacticalEvent::Kind;
 namespace {
 
 // Canvas widths above the original's 640.
-constexpr std::array<std::int32_t, 6> kWidths{704, 854, 960, 1066, 1120, 1280};
+// The last one is the whole field.
+constexpr std::array<std::int32_t, 7> kWidths{704, 854, 960, 1066, 1120, 1280, 1620};
 
 struct Rules {
     sim::CombatRules combat;
@@ -189,6 +190,9 @@ TEST_CASE("wide battle: the screen moves only for what is not in sight", "[ui][t
         const ui::TacticalSetup setup = ui::tactical_setup_at(s, 0, {}, &c);
         CHECK(setup.view_x == left);
         CHECK(setup.shift == render::Point{(s.view_x - left) * 20, 0});
+        if (c.max_left() == 0) {
+            continue;  // the whole field is in sight
+        }
         // At one behind the last whole column.
         s.combat.ships.w8(2, sf::grid_x, left + c.cells());
         c.follow({.kind = Kind::volley, .ship = 1, .target = 2}, s);
@@ -355,6 +359,102 @@ TEST_CASE("wide battle: clicks, scrolling and the radar on the screen", "[ui][ta
     }
 }
 
+TEST_CASE("wide battle: on a canvas wider than the field it stands in the middle and nothing scrolls (#454)",
+          "[ui][tactical][wide][picture-size]") {
+    using Type = ui::InputEvent::Type;
+    sim::TacticalState s = two_ships(25, 55);
+    ui::TacticalCamera c = camera(1920);
+    CHECK(c.cells() == 96);
+    CHECK(c.max_left() == -15);
+    c.settle(s);
+    CHECK(c.left(s) == -7);
+    CHECK(whole(c, s, 1));
+    CHECK(whole(c, s, 2));
+    CHECK(c.scroll({5, 0}, s) == render::Point{});  // the battle's own view stays inside
+    CHECK(c.left(s) == -7);
+    c.look({80, 30}, s);
+    CHECK(c.left(s) == -7);
+    // Kept in a save and brought back.
+    ui::TacticalCamera again = camera(1920);
+    again.restore(c.memory());
+    CHECK(again.left(s) == -7);
+
+    // The screen: beside the field nothing can be hit, on it everything is where it is drawn.
+    const auto screen = human_screen(1920);
+    const sim::TacticalState& state = screen->run()->state;
+    CHECK(screen->setup().view_x == -7);
+    const auto ship = screen->setup().ships.at(static_cast<std::size_t>(state.current));
+    const render::Point at{(ship.x + 7) * 20 + 4, (ship.y - screen->setup().view_y) * 20 + 4};
+    const ui::TacticalPick hit =
+        ui::tactical_pick(state, at, render::Point{screen->setup().view_x, screen->setup().view_y});
+    CHECK(hit.what == ui::TacticalPick::What::ship);
+    CHECK(hit.index == state.current);
+    for (const std::int32_t x : {0, 100, 1800, 1919}) {
+        CAPTURE(x);
+        const ui::TacticalPick none =
+            ui::tactical_pick(state, {x, 200}, render::Point{screen->setup().view_x, screen->setup().view_y});
+        CHECK(none.what == ui::TacticalPick::What::nothing);
+        mouse(*screen, Type::mouse_move, {x, 200});
+        mouse(*screen, Type::mouse_down, {x, 200});
+        for (int k = 0; k < 30; ++k) {
+            screen->tick();
+        }
+        CHECK(screen->setup().view_x == -7);
+        CHECK(screen->setup().hover_x < 0);
+    }
+    // The grid ends with the field.
+    ui::Surface surface;
+    surface.set_width(1920);
+    const render::ClipRect field{140, 0, 140 + 81 * 20 - 1, 350};
+    ui::draw_tactical_grid(surface, field);
+    CHECK(surface.pixels().at({139, 100}) == 0);
+    CHECK(surface.pixels().at({140, 100}) != 0);
+    CHECK(surface.pixels().at({field.x2, 100}) != 0);
+    CHECK(surface.pixels().at({field.x2 + 1, 100}) == 0);
+}
+
+TEST_CASE("wide battle: a canvas higher than the field has it in its middle, too (#454)",
+          "[ui][tactical][wide][tall][picture-size]") {
+    // A monitor that stands upright, at the smallest size of the picture.
+    const render::Size canvas{1080, 1920};
+    sim::TacticalState s = two_ships(25, 30);
+    ui::TacticalCamera c;
+    c.set_size(canvas);
+    CHECK(c.rows() == 90);
+    CHECK(c.max_top() == -22);
+    c.settle(s);
+    CHECK(c.top(s) == -11);
+    c.scroll({0, 5}, s);
+    c.look({30, 60}, s);
+    CHECK(c.top(s) == -11);
+
+    const auto screen = human_screen(640);
+    screen->set_canvas(canvas, ui::BoxScale::over(canvas, 1), true);
+    CHECK(screen->canvas_height() == 1920);
+    CHECK(screen->setup().view_y == -11);
+    const sim::TacticalState& state = screen->run()->state;
+    const render::Point corner{screen->setup().view_x, screen->setup().view_y};
+    const auto ship = screen->setup().ships.at(static_cast<std::size_t>(state.current));
+    const ui::TacticalPick hit =
+        ui::tactical_pick(state, {(ship.x - corner.x) * 20 + 4, (ship.y + 11) * 20 + 4}, corner);
+    CHECK(hit.what == ui::TacticalPick::What::ship);
+    CHECK(hit.index == state.current);
+    for (const std::int32_t y : {0, 150, 1600, 1780}) {  // above and below the field
+        CAPTURE(y);
+        CHECK(ui::tactical_pick(state, {500, y}, corner).what == ui::TacticalPick::What::nothing);
+    }
+    // The grid stands on the field only.
+    ui::TacticalSetup setup = screen->setup();
+    setup.grid_lines = true;
+    ui::Surface surface;
+    surface.set_size(canvas);
+    ui::draw_tactical(surface, ui::TacticalArt{}, setup);
+    CHECK(surface.pixels().at({5, 11 * 20}) == ui::kGridColour);
+    CHECK(surface.pixels().at({5, 10 * 20}) != ui::kGridColour);
+    CHECK(surface.pixels().at({5, (11 + 67) * 20}) == ui::kGridColour);
+    CHECK(surface.pixels().at({5, (11 + 68) * 20}) != ui::kGridColour);
+}
+
 TEST_CASE("wide battle: the panel's parts reach from edge to edge", "[ui][tactical][wide]") {
     ui::Surface panel;
     for (std::int32_t y = 351; y < 480; ++y) {
@@ -451,6 +551,7 @@ TEST_CASE("wide battle: the radar frames the cells in sight", "[ui][tactical][wi
     CHECK(corners(0, 64) == std::pair{499, 499 + 98});
     CHECK(corners(17, 64) == std::pair{524, 622});  // the last column of the map ends inside the radar
     CHECK(corners(46, 35) == std::pair{568, 622});
+    CHECK(corners(0, 81) == std::pair{499, 622});
 }
 
 // A panel made before the ship has moved: its blob stays at the old place, the pulsing one is at the new one (0x2f4ee).
@@ -654,7 +755,7 @@ TEST_CASE("wide battle: the options' overlays stay at the ship, also at both end
             legal(x + d, 31);
         }
         const std::int32_t side = s.combat.attacker_player;
-        for (const std::int32_t width : {640, 704, 854, 1066, 1280}) {
+        for (const std::int32_t width : {640, 704, 854, 1066, 1280, 1620}) {
             CAPTURE(x, width);
             ui::TacticalCamera c = camera(width);
             c.settle(s);
@@ -702,7 +803,7 @@ TEST_CASE("wide battle: the options' overlays stay at the ship, also at both end
 }
 
 TEST_CASE("wide battle: the switched on move boxes follow the screen's view", "[ui][tactical][wide]") {
-    for (const std::int32_t width : {640, 704, 854, 1066, 1280}) {
+    for (const std::int32_t width : {640, 704, 854, 1066, 1280, 1620}) {
         sim::TacticalState* battle = nullptr;
         const auto screen = human_screen(width, &battle);
         REQUIRE(screen->waiting());
@@ -918,4 +1019,38 @@ TEST_CASE("tactical panel: a fighter that starts in the last column is not drawn
         }
     }
     CHECK(reached);
+}
+
+TEST_CASE("tactical screen: a smaller size of the picture as long as the field is not in sight (#454)",
+          "[ui][tactical][wide][picture-size]") {
+    const auto screen = human_screen(640);
+    CHECK(screen->shows_more({1920, 1080}, {960, 540}));
+    CHECK(screen->shows_more({2560, 1440}, {1920, 1080}));        // 81 columns, but not all rows
+    CHECK_FALSE(screen->shows_more({3840, 2160}, {1920, 1600}));  // the whole field
+}
+
+TEST_CASE("tactical screen: the options panel over smaller dots takes its clicks where it is seen (#454)",
+          "[ui][tactical][wide][picture-size]") {
+    using Type = ui::InputEvent::Type;
+    const render::Size canvas{1920, 1080};
+    const ui::BoxScale boxes = ui::BoxScale::over(canvas, 2);
+    const auto screen = human_screen(640);
+    screen->set_canvas(canvas, boxes, true);
+    const render::ClipRect& button = ui::kTacticalButtons[static_cast<std::size_t>(ui::TacticalButton::options)].hit;
+    mouse(*screen, Type::mouse_down,
+          ui::TacticalPanelPlaces::for_canvas(canvas).on_canvas({button.x1 + 5, button.y1 + 5}));
+    for (int k = 0; k < 60; ++k) {
+        screen->tick();
+    }
+    REQUIRE(screen->options().is_open());
+    // As at the automatic size: the lower edge of the panel is the lower edge of the window.
+    const render::Point by = ui::options_shift({960, 540});
+    CHECK(by == render::Point{160, 60});
+    const auto& lamp = ui::kLampZoneY.at(static_cast<std::size_t>(ui::TacticalSwitch::grid));
+    const bool on = screen->options().switches[ui::TacticalSwitch::grid];
+    mouse(*screen, Type::mouse_down, boxes.to_whole(render::Point{ui::kLampZoneX1 + 10 + by.x, lamp[0] + 3 + by.y}));
+    CHECK(screen->options().switches[ui::TacticalSwitch::grid] != on);
+    mouse(*screen, Type::mouse_down,
+          boxes.to_whole(render::Point{ui::kOptionsInfoAt.x + 5 + by.x, ui::kOptionsInfoAt.y + 5 + by.y}));
+    CHECK_FALSE(screen->options().is_open());
 }

@@ -1144,9 +1144,11 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
     draw_sprite(surface, art.colony_button[colony], placed(kPlanetColonyButtonAt, layout));
     draw_sprite(surface, art.outpost_button[outpost], placed(kPlanetOutpostButtonAt, layout));
     if (state.warning_open && art.warning_box && art.fonts) {
-        in_middle(surface, [&](Surface& to) {
-            draw_warning_box(to, *art.warning_box, *art.fonts, state.warning,
-                             static_cast<std::size_t>(state.warning_frame));
+        draw_over(surface, state.boxes, [&](Surface& on) {
+            in_middle(on, [&](Surface& to) {
+                draw_warning_box(to, *art.warning_box, *art.fonts, state.warning,
+                                 static_cast<std::size_t>(state.warning_frame));
+            });
         });
     }
 }
@@ -1581,6 +1583,7 @@ void PlanetsListScreen::canvas_changed() {
 
 // Draws, on a larger canvas with the background made for it and distance labels.
 void PlanetsListScreen::draw(Surface& surface) {
+    state_.boxes = box_scale();
     const render::Size size{layout_.width, layout_.height};
     const bool wide = !layout_.original_size() && surface.pixels().size() == size;
     if (wide && wide_background_.size() != size && art_->background) {

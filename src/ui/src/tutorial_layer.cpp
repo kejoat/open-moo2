@@ -331,7 +331,7 @@ std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Siz
 }
 
 // Shows a step's box; a new step forgets a held button.
-void TutorialLayer::show(TutorialBox box, render::Size screen) {
+void TutorialLayer::show(TutorialBox box, render::Size screen, const BoxScale& boxes) {
     if (!box_ || box_->title != box.title) {
         pressed_.reset();  // another step: a button held down stands for nothing
     }
@@ -339,15 +339,23 @@ void TutorialLayer::show(TutorialBox box, render::Size screen) {
         ticks_ = 0;  // a new place begins lit
     }
     box_ = std::move(box);
-    screen_ = screen;
+    boxes_ = boxes.factor > 1 ? boxes : BoxScale::over(screen, 1);
 }
 
 std::optional<TutorialLayout> TutorialLayer::layout() const {
     if (!box_) {
         return std::nullopt;
     }
-    return tutorial_layout(box_->mark ? std::optional{box_->mark->place} : std::nullopt, box_->keep, screen_,
-                           box_->buttons.size(), turn_);
+    // What must stay free, in the dots of the box.
+    TutorialKeep keep = box_->keep;
+    for (auto* places : {&keep.box, &keep.buttons, &keep.columns}) {
+        for (render::Rect& r : *places) {
+            r = boxes_.to_box(r);
+        }
+    }
+    keep.inside = keep.inside.empty() ? keep.inside : boxes_.to_box(keep.inside);
+    return tutorial_layout(box_->mark ? std::optional{boxes_.to_box(box_->mark->place)} : std::nullopt, keep,
+                           boxes_.picture, box_->buttons.size(), turn_);
 }
 
 // Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.
@@ -358,7 +366,7 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         holds_ = false;
         answer.taken = true;
         if (const auto at = layout(); at && pressed_) {
-            if (*pressed_ < at->buttons.size() && at->buttons[*pressed_].contains(event.pos)) {
+            if (*pressed_ < at->buttons.size() && at->buttons[*pressed_].contains(boxes_.to_box(event.pos))) {
                 OPENMOO2_LOG_DEBUG("ui", "tutorial: button {} clicked", *pressed_);
                 answer.button = pressed_;
             }
@@ -371,7 +379,8 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         return answer;
     }
     const auto at = layout();
-    const bool inside = at && at->box.contains(event.pos);
+    const render::Point pointer = boxes_.to_box(event.pos);
+    const bool inside = at && at->box.contains(pointer);
     answer.taken = inside || box_->modal;
     if (event.type != InputEvent::Type::mouse_down || !answer.taken) {
         return answer;
@@ -382,7 +391,7 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         return answer;
     }
     for (std::size_t i = 0; at && i < at->buttons.size(); ++i) {
-        if (at->buttons[i].contains(event.pos)) {
+        if (at->buttons[i].contains(pointer)) {
             pressed_ = i;
             return answer;
         }
@@ -399,15 +408,20 @@ void TutorialLayer::draw(Surface& surface) const {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;
     }
-    const auto at = layout();
     surface.clear_clip();
-    NativePainter painter(surface, art_->palette, art_->fonts.get());
     if (box_->mark) {
+        NativePainter painter(surface, art_->palette, art_->fonts.get());
         draw_tutorial_mark(painter, marks_.get(), *box_->mark, ticks_);
     }
-    if (!at) {
-        return;
+    if (const auto at = layout()) {
+        draw_over(surface, boxes_, [&](Surface& on) { draw_box(on, *at); });
     }
+}
+
+// The box with heading, text and buttons.
+void TutorialLayer::draw_box(Surface& surface, const TutorialLayout& layout) const {
+    const TutorialLayout* const at = &layout;
+    NativePainter painter(surface, art_->palette, art_->fonts.get());
     painter.image(cut_frame(art_->frame, {at->box.w, at->box.h}), at->panel.at);
     constexpr std::int32_t kTitleDown = 17, kTitleRoom = 20;  // as in the metal dialogs
     draw_metal_title(painter, box_->title, {at->box.x + at->box.w / 2, at->box.y + kTitleDown},

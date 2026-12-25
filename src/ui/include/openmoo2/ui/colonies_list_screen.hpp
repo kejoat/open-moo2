@@ -241,6 +241,10 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
+        return entries_.fills(ColoniesListLayout::for_canvas(canvas).rows(),
+                              ColoniesListLayout::for_canvas(than).rows(), [this] { return view_.rows.size(); });
+    }
     [[nodiscard]] const ColoniesListLayout& layout() const noexcept { return layout_; }
 
     [[nodiscard]] const ColoniesListState& state() const noexcept { return state_; }
@@ -252,6 +256,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    OpeningCount entries_{};
     // Sorting, scrolling and taking new numbers from the game.
     void sort_by(ColoniesSort sort);
     void enter_again();

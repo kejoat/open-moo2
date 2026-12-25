@@ -267,8 +267,7 @@ std::shared_ptr<const render::FontSet> Comforts::fonts() {
 std::vector<render::Rect> Comforts::message_places(std::optional<std::size_t> star) const {
     std::vector<render::Rect> out;
     if (const auto* panel = dynamic_cast<const ui::FleetPanel*>(stack_.find("fleet-panel"))) {
-        const render::Rect box = panel->layout().box;
-        out.push_back({box.x + panel->frame_x(), box.y + panel->frame_y(), box.w, box.h});
+        out.push_back(panel->in_picture(panel->layout().box));
     }
     const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(stack_.find(kMapScreen));
     if (star && map != nullptr && map->art() != nullptr && *star < map->view().stars.size()) {
@@ -743,7 +742,7 @@ void Comforts::show_run_note() {
 
 void Comforts::draw(ui::Surface& surface) {
     picture_ = surface.pixels().size();
-    layer_.draw(surface);
+    layer_.draw(surface, stack_.box_scale());
 }
 
 }  // namespace openmoo2::app

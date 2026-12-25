@@ -246,6 +246,8 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kMapLargestCanvas; }
+    // There is always more room between the stars, or more of them in sight.
+    [[nodiscard]] bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const override { return true; }
 
     // Remake: zoom and scroll (docs/design/widescreen.md). The app owns the camera, so it outlives this screen (a turn
     // end makes a new one); it must live as long as the screen. Null = the whole galaxy, always.

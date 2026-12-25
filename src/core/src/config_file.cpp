@@ -343,6 +343,32 @@ Key window_size_key() {
             [](const PlayerConfig& c) { return Lines{size_text(c.program.window_width, c.program.window_height)}; }};
 }
 
+// How large the picture is shown (#454): a whole number, auto = 0.
+Key picture_size_key() {
+    return {.name = "picture_size",
+            .meaning =
+                "Size of the galaxy map, the battles and the long lists: window pixels for each dot of the game. "
+                "Smaller = you see more of them, with smaller letters; auto = as large as possible, like all other "
+                "screens. A number that does not fit the window counts as the nearest one that does. Only with "
+                "widescreen = crisp.",
+            .values = std::format("auto, or a whole number 1 to {}", kPictureSizeMax),
+            .example = "2",
+            .read =
+                [](PlayerConfig& c, std::string_view text) {
+                    const auto n = lower(text) == "auto" ? std::optional{0} : whole_number(text);
+                    if (!n || *n < 0 || *n > kPictureSizeMax || (*n == 0 && lower(text) != "auto")) {
+                        return false;
+                    }
+                    c.comfort.picture_size = *n;
+                    return true;
+                },
+            .write =
+                [](const PlayerConfig& c) {
+                    const int size = c.comfort.picture_size;
+                    return Lines{size == 0 ? std::string{"auto"} : std::to_string(size)};
+                }};
+}
+
 Key fade_key() {
     return {.name = "fade_speed",
             .meaning = "Speed of the fades between screens in percent of the original's; 0 = no fades.",
@@ -551,6 +577,7 @@ void add_window_keys(std::vector<Key>& t) {
                    "off = 640x480 with bars. A file without this line means crisp.",
                    std::array<std::string_view, 3>{"off", "crisp", "fill"}, "crisp",
                    [](auto& c) -> auto& { return c.comfort.widescreen; }));
+    t.push_back(picture_size_key());
     t.push_back(
         flag_key("video_letterbox",
                  "Videos as large as the window allows, with their own proportions; false = the size of the original. "

@@ -1,6 +1,6 @@
 # Filling the height (issue #438)
 
-Status 2026-12-24: **steps 1 to 9 are built** ("What step 1 built" and so on): every screen fills the height of the player's window. The main menu and the painted scenes do it in their own way ("The main menu and the scenes beside the other screens"). Open: step 10, a scale chosen by the player. It applies to the setting `crisp`; new players start with `fill` (#1055). The Remake fills the whole height of the window at a whole-number scale, without
+Status 2026-12-24: **steps 1 to 9 are built** ("What step 1 built" and so on): every screen fills the height of the player's window. The main menu and the painted scenes do it in their own way ("The main menu and the scenes beside the other screens"). Step 10 is built too: a size chosen by the player for the map, battles and long lists ("Step 10"). It applies to the setting `crisp`; new players start with `fill` (#1055). The Remake fills the whole height of the window at a whole-number scale, without
 strips and without softened pixels. It continues [`widescreen.md`](widescreen.md), whose words are used here. **Remake only: Classic keeps
 640x480 and its pixels.** Everything shown comes from the player's own data at run time.
 
@@ -101,7 +101,7 @@ No taller pictures were made of the encyclopedia, tree, replay and popups before
 |---|---|---|---|
 | Galaxy map, replay | any (tried 600) | any (tried 1920) | - . The whole galaxy looks small on a very large canvas: the whole view then starts one zoom step nearer |
 | Pipe frame with grid | any (tried 600) | any (tried 1920) | - . The frame stays at the edges, contents in the middle |
-| Battle | 1000 (the field has 68 rows of cells) | 1280; 1620 with step 10 (81 columns of cells) | the same; the panel fills the width |
+| Battle | 1000 (the field has 68 rows of cells) | 2560; the field has 81 cells, 1620 columns | the field stands in the middle with stars beside it, the panel goes on to both edges |
 | Colonies, planets, fleets | 240, by whole rows also more | 1280 | in the middle on the darkened star field |
 | Information, report, ship design, encyclopedia, tree | 240 (much empty field) | 1280 | the same |
 | Colony, landing, ground combat, build | 240 | 1280; the continued picture has 1520 | the same |
@@ -112,8 +112,8 @@ No taller pictures were made of the encyclopedia, tree, replay and popups before
 
 A layout says its limit itself: `Screen::largest_canvas()` returns columns and rows (without an own answer 1280x480); the stack gives the screen the smaller of canvas and limit.
 The surface is then smaller than the stage, and `ui::Backdrop` draws the star field around it. This is today's code for 4:3 screens on a wide window,
-so nothing new is needed for "beyond the limit". A step at which every screen is at its limit is still allowed; the setting's text
-says that menus do not grow any further.
+so nothing new is needed for "beyond the limit". The limits are those of the
+automatic size; at a size chosen by the player a screen that shows more fills the window, and the others do not take it ("Step 10").
 
 Rows can be **used** later, as options: more space for the detail boxes of the colonies list, larger portraits with skills of the leaders, more races
 than seven plates without scrolling (#163), a longer build queue, texts of the fleet's ships in the empty data panel, the message log beside the map.
@@ -174,7 +174,7 @@ A screen without cuts of its own stands in the middle with `--canvas-height 540`
 ## What step 2 built
 
 All screens on the frame of pipes: options, race, race picture, custom race, ruler's name, banner, Rules, galaxy settings, race picks chosen
-again, multi-player set-up, human players, next player, hand-over. They take any number of rows and up to 1280 columns (wider: step 10).
+again, multi-player set-up, human players, next player, hand-over. They take any number of rows and columns.
 
 - **Frame:** `make_tall_pipe_frame` makes it from the wide one. The three frames of the game have the same measures. The pipes' cuts lie between
   their rings; 23 and 38 rows fit the ribs better than the 24 of the plan (mean difference at the seam 2.8 and 3.3 of 255, less than between two
@@ -245,7 +245,7 @@ have `for_canvas(size)` beside `for_width`; drawing, clicks, held buttons, help 
 
 ## What step 7 built
 
-The battle takes up to 1280x1480 (`kTacticalLargestCanvas`: with more rows the field of 68 cells would end above the panel). Cells stay 20 pixels.
+The battle takes up to 2560x1480 (`kTacticalLargestCanvas`: with more rows the field of 68 cells would end above the panel). Cells stay 20 pixels.
 
 | Rows of the canvas | 480 | 525 | 540 | 600 | 720 | 1480 |
 |---|---|---|---|---|---|---|
@@ -324,6 +324,117 @@ per picture, and every screen keeps its place in `canvas_changed()` (the map its
 finished picture (1 ms or more of it is a pause of test runs): the map of the largest galaxy takes 2.7 ms at 3840x2160 and 3.1 ms at 5120x2160, a battle 4.2 and 5.1 ms.
 A picture may take 16.7 ms at 60 a second. At 1920x1200, where the canvas grew most (768x480 to 960x600), the map went from 2.3 to 2.8 ms and the battle from 3.2 to 4.7 ms.
 
+## Step 10: the size chosen by the player (#454)
+
+One line on the page Graphics, *Picture size*: "Automatic" and the whole-number steps that make sense in this window. A step is how many window pixels a dot of
+the game has, in both directions. Remake only.
+
+**Decided by the owner (Q80, 2026-12-24): all steps are offered, also the smallest, but a chosen size counts only where one sees more by it.** The galaxy map, a battle and
+long lists show more. A screen with a fixed picture, such as the colony, has nothing to gain: it keeps the automatic size and fills the window as always. Nothing stands
+small in the middle with empty space around it.
+
+### Which steps
+
+- **Largest: the largest whole number at which 640x480 dots fit.** Every screen of the game has buttons at its lower and right edge and needs all
+  480 rows and 640 columns; one step more would leave 360 rows at 1920x1080 and hide them. So no larger step is offered. Who wants it a little
+  larger at 1920x1080 has it already: *Widescreen: Fill* (480 rows, 2.25 instead of 2, softened).
+- **Smallest: the picture has at most 2560 x 1200 = 3,072,000 dots.** Beyond that the letters are too small to
+  read, the whole galaxy is an island in the middle, and drawing takes longer than a picture may. One rule for every monitor, no table.
+- **Automatic** is what it was: the largest step, or 480 rows softened where whole pixels would add more than 120 rows. It is no other picture than before, to the pixel.
+
+| Window | Automatic | The player can choose instead, for map, battles and lists |
+|---|---|---|
+| 1280x720 | 1.5, softened: 854x480 | 1: 1280x720 |
+| 1366x768 | 1.6, softened: 854x480 | 1: 1366x768 |
+| 1920x1080 | 2: 960x540 | 1: 1920x1080 |
+| 1920x1200 | 2: 960x600 | 1: 1920x1200 |
+| 2560x1080 | 2: 1280x540 | 1: 2560x1080 |
+| 2560x1440 | 3: 854x480 | 2: 1280x720 |
+| 3440x1440 | 3: 1148x480 | 2: 1720x720 |
+| 3840x2160 | 4: 960x540 | 3: 1280x720; 2: 1920x1080 |
+| 5120x2160 | 4: 1280x540 | 3: 1708x720; 2: 2560x1080 |
+| 5120x2880 | 6: 854x480 | 5: 1024x576; 4: 1280x720; 3: 1708x960 |
+
+### Every screen, and which size it takes
+
+A screen says so itself: `Screen::shows_more(canvas, than)`: does it show more on this larger canvas than on that smaller one, and fill it? The game goes from the
+automatic size down to the chosen step, one step after the other, as long as the answer is yes (`app::picture_step`). A screen that says nothing is a fixed picture.
+
+| Screen | More to see at a smaller step? | Size | Why |
+|---|---|---|---|
+| Galaxy map | yes | chosen | more sky between the stars, or more stars in sight, in every galaxy |
+| The map behind the messages of a turn | yes | chosen | it is the map; another size would jump |
+| Battle | yes | chosen, until the whole field is in sight | more cells of the field, and the panel shows both ships side by side |
+| Colonies list, planets list | with many entries | chosen, but see below | more lines at once; with a few entries it would be an empty grid |
+| Fleets | with a large fleet | the same | more ships of a fleet at once |
+| Colony, build, landing, ground combat | no | automatic | one landscape and its buttons; smaller only means a smaller picture |
+| Leaders, races, report on a race | no | automatic | a fixed number of portraits and bars |
+| Information (history, tech review, statistics, turn summary, reference) | no | automatic | pages with a fixed text; a smaller letter shows nothing new |
+| Encyclopedia, technology tree | no | automatic | one article or one field of the tree fills the window already |
+| Ship design | no | automatic | eight weapon lines and the specials all have room |
+| Score, hall of fame, replay | no | automatic | ten lines; the replay always shows the whole galaxy |
+| Main menu, new game (options, race, own race, ruler, banner, rules, galaxy, race picks chosen again), multi-player set-up, next player, hand-over | no | automatic | fixed pages in a frame |
+| Council, audience, answer to another player, news, new technology, the invaders' room, films, import | no | automatic, or the full height as before | painted scenes in their frame, also with a picture of the player's own ([`own-pictures.md`](own-pictures.md)) |
+| Every box over another screen (star, fleet, tax, freighters, research, game menu, settings, messages, help, questions, find, notes, windows of a battle, note between two turns) | no | that of today, see "Boxes" | the message log has 16 lines at every size. Only the line and the number of a measured distance (F9) belong to the map, as the names of the stars do |
+
+**Lists.** A list goes one step smaller only if it has more entries than lines, and enough to fill at least three quarters of the new lines. So with a few colonies the list stays as
+it is, with many it shows more of them at once. The number of entries counts that the list had when it was opened: a restriction, another fleet or a scrapped ship never changes the size
+while the player works with the list. For the fleets the largest fleet counts, because one goes from one to the other.
+
+### Boxes over the map, a battle or a list
+
+A box is a fixed picture too: at a smaller size one sees no more of it, only smaller letters. So a box **keeps the automatic size**, as far as that is a whole multiple of the chosen
+one, and is never larger: at 1920x1080 (1 instead of 2) and 3840x2160 (2 instead of 4) it is the box of today in every pixel, at 3840x2160 with 3 it has the dots of the map, a
+quarter smaller. A box that follows the map would be a stamp of a sixth of the window's height in the middle of it. The same holds for the original's pointer, tooltips, short messages and the box of the tutorial.
+
+- `ui::BoxScale`: the boxes have a picture of their own with larger dots over the finer one, in the middle of it. On it they are laid out as at the automatic size,
+  also beside their star, and `draw_over` puts what they paint over the map. The setting "Larger boxes" (accessibility) works on that picture as ever.
+- `Screen::in_frame` and `Screen::in_picture` lead from the pointer to the box and from the box to the map below it (stars and buttons beside an open box, the way of a fleet).
+
+### From one size to the other
+
+Map and colony have different sizes, as the main menu and the map have had since step 9. The change comes with the change of the whole picture, so nothing is seen to jump; where the
+original fades, it is black in between. The pointer stays where the hand has it, and the new screen hears at once where that is in its own dots. A screen that is hidden meanwhile keeps its canvas:
+a list keeps its line, the map its place.
+
+### How it goes with the rest
+
+- **Widescreen:** the steps belong to *Crisp*. With *Fill* (always 480 rows) and *Off* (640x480 with bars) the line is dimmed and says why.
+- **The window changes** (dragged, F11, another monitor or resolution): the step stays chosen. Where it does not fit, the nearest one that does is
+  used, and comes back with the larger window. The line on the page then says what is shown.
+- **Two monitors:** one choice for both, because a step is a size in pixels. A 3 chosen on a 3840x2160 monitor has no room on a
+  1920x1080 one: there the game shows the automatic size, 2, and 3 again when it is back. A choice per monitor would have to be explained and is not planned.
+- **The system's own scaling** (150 %) does not count: the program draws in real pixels. Who set 150 % because the monitor is fine gets the largest whole step anyway.
+- **A chosen resolution** ([`display.md`](display.md)): the steps are those of a screen of that size, as everything else there.
+- **Seamless zoom** changes the distances on the map, the step the size of everything. They do not touch each other.
+- **Editors** (#288 and later ones): they draw in the full resolution with letters of any size, so they get a setting of their own in finer steps, which starts with the size
+  chosen in the system. Nothing of it is built here.
+
+### The setting
+
+`picture_size = auto` or a number from 1 to 16 in `openmoo2.ini`, section `[graphics]`, after `widescreen`. It is a comfort setting: it counts at once, *Defaults* sets it back to automatic, and the page's
+Cancel (#902) takes it back with all the others, because it is part of the same values. Classic ignores it.
+
+### What step 10 built
+
+| Part | Now |
+|---|---|
+| `render::picture_steps(window)` | the smallest and the largest step of a window; none for a window of a very odd shape |
+| `render::compute_presentation`, mode `wide` | `ScalingSettings::zoom` = the chosen step: raised to the smallest one, and without room for it the automatic size; `Presentation::chosen`: it became another size than the automatic one |
+| `app::picture_step`, `app::run_scaling`, `app::box_factor` | the step of one screen, by its answer `shows_more`; only with `crisp`. A chosen step gives all columns of the window; the automatic size still ends at 1280, so on a 32:9 monitor it has stars beside the screens as before |
+| `ScreenStack` | the lowest visible screen decides on the size, as on `fills_height` |
+| battle | any canvas: one wider than the field was built with the tiles of the panel ([`widescreen.md`](widescreen.md) "Wider than the field"), one higher than its 68 rows (an upright monitor) does the same above and below. Nothing can be hit there, the grid ends with the field, the radar frames all of it |
+| lists | any number of lines and columns; `OpeningCount` keeps the number of entries they were opened with |
+| `app::PictureRow` | the row: its choices are made anew at every drawing, since the window may change while the page is open. The first click takes the next smaller step. A step of another window is shown as it is, with a sentence on what this window shows instead |
+| `picture_size_lock` | why the row is dimmed with *Fill* and *Off*; *Defaults* on the row "Widescreen" sets back both |
+
+**Speed.** Processor time for a picture at 3840x2160 (all threads together, measured 2026-12-25 on the PC of the project): the map 1.8 ms at the automatic size, 3.2 at 3 and 7.8 at 2; a
+large battle 6.4, 4.1 and 12.9 ms. A picture may take 16 ms, so the smallest step is also the limit of what makes sense.
+
+**Tests.** Every kind of screen (map, battle, list, colony, leaders, 640x480, frame of pipes, box, enlarged box) in twelve windows at every step: it fills the window, and
+from window pixels to the screen's own as the program does it, the window shows there what the screen drew. A box over the map equals the box of the automatic size in every pixel of the window. From a list to the colony and back. When each
+list and the battle ask for a smaller step. The line on the page with Accept, Default and Cancel, with a real configuration file.
+
 ## Steps
 
 Each step could be merged alone: until step 9 the height was used only with `--canvas-height`. A screen without its own cuts reports 480 rows as its
@@ -340,7 +451,7 @@ limit and stands in the middle.
 | 7 (built) | Battle: rows in the camera, panel at the bottom: "What step 7 built" | M |
 | 8 (built) | Score, hall of fame: "What step 8 built"; painted scenes: [`widescreen.md`](widescreen.md) "The painted scenes" | M |
 | 9 (built) | Automatic rule on, 1920x1200 at a whole number: "What step 9 built"; test by a separate agent at every window of the table | S |
-| 10 | Chosen step (#454): columns beyond 1280 for map, grid, battle, main menu; setting with the steps that fit | M |
+| 10 (built) | Chosen step (#454): columns beyond 1280 for map, grid and battle (the main menu has 480 rows and never needs them); setting with the steps that fit: "What step 10 built" | M |
 
 Order: 1, then 2 to 8 in any order or side by side, 9, 10. Step 10 needs the map, grid and limits, not all the others.
 
@@ -353,4 +464,3 @@ Order: 1, then 2 to 8 in any order or side by side, 9, 10. Step 10 needs the map
 | #347 #348 #374 battle | `tactical_screen`, `tactical_panel` | before step 7 |
 | #409 planets list, #412 save names | one place each | any time |
 | #413 corners of larger boxes | `box_zoom` | before step 1, which changes the same frame code |
-| #454 size of the display | `scaling`, settings | the setting may come first with today's 480 rows; its smaller steps need steps 1 to 8 |

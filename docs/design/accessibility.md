@@ -174,7 +174,8 @@ A box over a screen is drawn as ever, its painted pixels are found and shown at 
 middle (not the see-through corners outside its outline, there the screen below stays at its own size), when that fits into the picture (640x480, wider on a wide canvas). Clicks and the pointer are mapped back. Only
 boxes that have their own clicks: help, question, notice and warning boxes, the key list, tax and freighter box, planet
 choice, leader notice, research help, combat report, battle question. A help text of the usual width has room for this
-only on a wide canvas. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
+only on a wide canvas. A smaller picture size (#454, [`tall-screens.md`](tall-screens.md) "Step 10") gives more room: a large map, and boxes that
+stay as large as before. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
 
 **Messages and tooltips** (#893) are as many times larger as the question boxes: twice at 640 columns, three times from about 940 columns
 and 680 rows on. A tooltip stands below, above or beside the thing it explains, never on it (the thing = the points with the same
