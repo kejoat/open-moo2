@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q93",
+			"when": "later",
+			"issue": 1060,
+			"title": "When a new version has a better default, should players who already have a settings file get it?",
+			"asked": "2026-12-25",
+			"about": "The settings file holds every setting, also those you never touched. So when a later version comes with a better default, for example another volume at the start, only new players get it; for everybody else the old value stands in the file as if they had chosen it. The program cannot tell the two apart today.",
+			"options": [
+				{ "key": "a", "name": "Untouched settings stand behind a # sign", "means": "In the file you see at once what you have changed yourself. But about 120 lines look like comments, and whoever edits the file by hand and forgets to take the # away changes nothing." },
+				{ "key": "b", "name": "The new value once, with a notice", "means": "The file looks as it does today. When a version changes a default, a setting that still has the old value gets the new one, once, and a short notice names it. Whoever had chosen exactly the old value on purpose sets it back once; after that it stays." },
+				{ "key": "c", "name": "Leave it as it is", "means": "Better defaults reach only new players." }
+			],
+			"recommend": "b",
+			"why": "There is nothing to learn, the file stays easy to read, and the notice says honestly what has changed."
+		},
+		{
 			"id": "Q92",
 			"when": "later",
 			"issue": 1015,
