@@ -55,20 +55,6 @@
 			"why": "It helps long games most and leaves the choice to the player. In A and B the recording of the game begins anew at that turn, because the turns before were played with the old rules."
 		},
 		{
-			"id": "Q89",
-			"when": "later",
-			"issue": 992,
-			"title": "Classic: may the game say that your chosen bug fixes are missing?",
-			"asked": "2026-12-25",
-			"about": "Classic is the original without any change; the only exception is its menu with bug fixes. The fixes you choose there are kept in a small file beside the saved game, because the original's saves have no room for them. If that file is lost or belongs to another save, the game goes on without your fixes. Today it does so without a word. The original has no message for this, because it has no such fixes. Players who never opened that menu will not meet this message.",
-			"options": [
-				{ "key": "a", "name": "One sentence when the game is loaded", "means": "Classic says once that the chosen bug fixes of this game are missing and that it goes on without them. You can choose them again in the menu." },
-				{ "key": "b", "name": "Say nothing", "means": "Classic never shows a text that the original does not have, outside the menu itself. The missing fixes only stand in the program's log file and are seen as switched off in the menu." }
-			],
-			"recommend": "a",
-			"why": "The sentence belongs to the bug-fix menu, which is the one exception of Classic. Without it, a player loses a choice and never learns about it."
-		},
-		{
 			"id": "Q88",
 			"when": "later",
 			"issue": 1059,
@@ -156,6 +142,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S129", "issue": 992, "date": "2026-12-25", "title": "Classic: missing bug fixes of a game", "decision": "One sentence when the game is loaded (option a): the chosen bug fixes of this game are missing, and it goes on without them.", "effect": "It belongs to the bug-fix menu, the only thing Classic has beside the original. Whoever chose no bug fixes never sees it." },
 		{ "id": "S128", "issue": 996, "date": "2026-12-25", "title": "A refit in work that is taken out", "decision": "As in the original (option a): the game asks, and after YES the ship is gone.", "effect": "Nothing changes. A refit that was only just ordered and is taken back costs nothing in new games of the Remake." },
 		{ "id": "S127", "issue": 1015, "date": "2026-12-25", "title": "The new battle panel", "decision": "The panel is good as it is built (option a).", "effect": "It stays. Only what a tester still finds is repaired." },
 		{ "id": "S126", "issue": 1060, "date": "2026-12-25", "title": "The settings file shows what you changed yourself", "decision": "Settings you never changed stand behind a # sign with the default of the present version (option a). The comment at each setting names its default, and whenever the game writes the file, it writes new defaults, new settings and their comments anew. What you changed stays.", "effect": "Better defaults reach everybody who never changed that setting. Whoever has the game already keeps their picture width, as decided before (S122)." },
