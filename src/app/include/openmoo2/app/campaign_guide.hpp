@@ -83,6 +83,7 @@ private:
     [[nodiscard]] int star_of(const std::string& place) const;
     [[nodiscard]] int planet_of(const std::string& place, int orbit);
     [[nodiscard]] bool done(const campaign::GuideStep& step);
+    [[nodiscard]] bool passed_by(const campaign::GuideStep& step) const;
     [[nodiscard]] bool beaten(const std::string& group);
     [[nodiscard]] bool moved();
     void next_step();
@@ -126,6 +127,7 @@ private:
     enum class Look : std::uint8_t { waits, runs, over };
     Look map_look_ = Look::waits;
     int on_map_ = 0;          // ticks the map has been the top screen: what opens with it comes first
+    int map_alone_ = 0;       // the same, through all steps
     bool doing_ = false;      // the guide does the step
     int wait_ = 0;            // ticks until its next click
     int clicks_ = 0;          // it has made for this step
