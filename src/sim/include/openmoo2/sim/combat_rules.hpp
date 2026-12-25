@@ -54,6 +54,7 @@ struct CombatRules {
     bool fix_capture_crew = false;                   // fix.combat.capture_crew
     bool fix_broken_weapon_fires = false;            // fix.combat.broken_weapon_fires
     bool fix_fled_ship_saved = false;                // fix.combat.fled_ship_saved
+    bool fix_initiative_fraction = false;            // fix.combat.initiative_fraction
     bool fix_troop_numbers = false;                  // fix.ui.troop_numbers: the governor in the troops' boxes
     bool fix_ship_numbers = false;                   // fix.ui.ship_numbers: screens show what the battle counts with
     bool fix_bombing_loads = false;                  // fix.combat.bombing_loads (#835)

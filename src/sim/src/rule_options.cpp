@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 167> kRegistry{{
+constexpr std::array<RuleOptionDef, 168> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -240,6 +240,14 @@ constexpr std::array<RuleOptionDef, 167> kRegistry{{
      "1.31: Am Ende eines Kampfes wird der Antrieb jedes Schiffs repariert, bis es sich bewegen kann; bei einem Schiff "
      "ohne Kampfgeschwindigkeit oder einem, das noch von feindlichen Strahlen gehalten wird, hängt das Spiel. Fix: Die "
      "Strahlen lassen los, und ein solches Schiff behält seinen Antrieb, wie er ist."},
+    {"fix.combat.initiative_fraction", F, false, true, "Ship initiative counts all of the attack",
+     "Schiffsinitiative zählt den ganzen Angriff",
+     "1.31: with ship initiative the ships act by speed plus a tenth of their beam attack, and the tenth is "
+     "rounded down, so an attack of 59 counts like one of 50. Fix: nothing is rounded. Changes the order in "
+     "battles with ship initiative.",
+     "1.31: Mit Schiffsinitiative handeln die Schiffe nach Geschwindigkeit plus einem Zehntel des "
+     "Strahlenangriffs, und das Zehntel wird abgerundet: 59 zählt wie 50. Fix: Es wird nichts gerundet. Ändert "
+     "die Reihenfolge in Kämpfen mit Schiffsinitiative."},
     {"fix.combat.jump_breaks_beam", F, false, true, "A jump ends a holding beam", "Ein Sprung beendet den Haltestrahl",
      "1.31: a holding beam lets go when one of the two ships flies out of its reach, but not when it jumps away; the "
      "held ship then stays slow or cannot move at any distance. Fix: the beam lets go after a jump, too. Changes "

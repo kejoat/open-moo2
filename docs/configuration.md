@@ -244,6 +244,7 @@ voice_volume = 100
 #    fix.combat.frozen_ship_out: Frozen ships are out of the battle
 #    fix.combat.hidden_ship_untouchable: Fully hidden ships are out of reach
 #  * fix.combat.immobile_ship_end: Battle end with a ship that cannot move
+#    fix.combat.initiative_fraction: Ship initiative counts all of the attack
 #    fix.combat.jump_breaks_beam: A jump ends a holding beam
 #    fix.combat.jump_reach: Jump reaches 20 squares
 #    fix.combat.minefield_winner: Who is left after a minefield wins
