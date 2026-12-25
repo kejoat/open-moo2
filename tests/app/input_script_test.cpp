@@ -24,6 +24,11 @@ std::string error_of(std::string_view text) {
     REQUIRE_FALSE(r);
     return r.error();
 }
+// The rule tables of these sources: a program in a build folder elsewhere would find those of another checkout.
+std::string own_rules() {
+    return (std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules").string();
+}
+
 }  // namespace
 
 TEST_CASE("input script: press and release are the two halves of a click", "[app][input-script]") {
@@ -178,6 +183,7 @@ TEST_CASE("headless run of the test picture: scripted Escape ends it, screenshot
     std::filesystem::create_directories(dir);
     write_text(dir / "script.txt", "at 3 key escape\n");
     app::Options o;
+    o.rules_dir = own_rules();
     o.headless = true;
     o.mute = true;
     o.skip_intro = true;
@@ -196,6 +202,7 @@ TEST_CASE("headless run without --frames ends after the last scripted tick", "[a
     std::filesystem::create_directories(dir);
     write_text(dir / "script.txt", "at 2 move 5 5\n");
     app::Options o;
+    o.rules_dir = own_rules();
     o.headless = true;
     o.mute = true;
     o.skip_intro = true;
@@ -239,6 +246,7 @@ TEST_CASE("headless run with --snap-pointer still writes the test picture (no po
     std::filesystem::create_directories(dir);
     write_text(dir / "script.txt", "at 1 move 100 100\n");
     app::Options o;
+    o.rules_dir = own_rules();
     o.headless = true;
     o.mute = true;
     o.skip_intro = true;

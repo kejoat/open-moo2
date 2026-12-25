@@ -34,6 +34,8 @@ app::Options galaxy_options(const std::string& name) {
     app::Options o;
     o.load = save.string();
     o.data_dir = data.string();
+    // The tables of these sources: a program in a build folder elsewhere would find those of another checkout.
+    o.rules_dir = (std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules").string();
     return o;
 }
 

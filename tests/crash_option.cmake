@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
 # The hidden --test-crash option (#451): the program fails, writes a crash report and the small log, and neither holds a
-# folder of the test. Run with -DGAME=<openmoo2> -DWORK=<folder>.
+# folder of the test. Run with -DGAME=<openmoo2> -DRULES=<data/rules> -DWORK=<folder>.
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/config" "${WORK}/private-data-folder")
 set(ENV{OPENMOO2_CONFIG_DIR} "${WORK}/config")
-execute_process(COMMAND "${GAME}" --headless --mute --skip-intro --frames 5 --window 640x480 --test-crash
+execute_process(COMMAND "${GAME}" --rules "${RULES}" --headless --mute --skip-intro --frames 5 --window 640x480 --test-crash
                         --data "${WORK}/private-data-folder" --save-dir "${WORK}/private-saves"
                 RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
 if(code STREQUAL "0")
