@@ -3,6 +3,7 @@
 // Galaxy block after the ship table and the conversion to the simulation records (#61). Synthetic saves only.
 #include "openmoo2/save/game_state.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 #include "openmoo2/core/log.hpp"
@@ -243,6 +244,18 @@ TEST_CASE("save: apply_game_state writes the simulation records into the file la
     CHECK(back->galaxy.nebulae[1].kind == 11);
     CHECK(back->galaxy.nebulae[1].x == 300);
     CHECK(back->empires[1].known == 0x06);
+}
+
+TEST_CASE("save: a star name that fills its field goes back as it was (found by fuzz_links, #1045)", "[save][galaxy]") {
+    save::Bytes in = test::synthetic_galaxy_save_bytes();
+    const std::size_t star = save::kStarOffset + 3 * save::kStarSize;
+    std::fill_n(in.begin() + static_cast<std::ptrdiff_t>(star), 15, std::uint8_t{'x'});
+    save::SaveFile s = parsed(in);
+    CHECK(s.stars[3].name.size() == 15);
+    const auto g = save::to_game_state(s, "test.GAM");
+    REQUIRE(g);
+    CHECK_FALSE(save::apply_game_state(s, *g, "test.GAM").has_value());
+    CHECK(*save::serialize_save(s) == in);
 }
 
 TEST_CASE("save: apply_game_state names the record and value that does not fit, and changes nothing",
