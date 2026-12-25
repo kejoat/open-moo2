@@ -263,8 +263,13 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
         }
         return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own, several);
     };
-    actions.not_loadable = [&session, shown, art](std::size_t list, std::size_t row) {
-        return not_loadable(session, art, (*shown)[list].slots[row]);
+    actions.not_loadable = [&session, shown, art, several, load = actions.load](std::size_t list, std::size_t row) {
+        SaveSlot& slot = (*shown)[list].slots[row];
+        slot = look_again(std::move(slot));
+        if (slot.state == SlotState::ready || (several && slot.state == SlotState::network)) {
+            return load(list, row);
+        }
+        return not_loadable(session, art, slot);
     };
     return actions;
 }
@@ -423,9 +428,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options&
         return Unexpected<std::string>{art.error()};
     }
     ui::GameMenuActions actions = load_actions(options, session, *art, several);
-    actions.load = [load = std::move(actions.load)](std::size_t list, std::size_t row) {
-        return into_game(load(list, row));
-    };
+    for (auto* action : {&actions.load, &actions.not_loadable}) {  // the second one loads, too: look_again
+        *action = [act = std::move(*action)](std::size_t list, std::size_t row) { return into_game(act(list, row)); };
+    }
     return std::unique_ptr<ui::Screen>{
         std::make_unique<ui::GameMenuScreen>(std::move(*art), ui::GameMenuState{}, std::move(actions))};
 }

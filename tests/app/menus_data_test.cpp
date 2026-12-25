@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "../held_file.hpp"
+#include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -189,6 +191,55 @@ TEST_CASE("menus: the notice about the settings file over the main menu (#1092, 
             }
         }
     }
+}
+
+// The load list of the main menu while another program holds a save: the first click tells it, a click after the other
+// program has let go loads the game.
+TEST_CASE("menus: a held save can be loaded from the same list later (#1111, needs MOO2_LBX_DIR)",
+          "[app][menus][data][saves]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-held-save");
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    auto game = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(game.has_value());
+    game->header.header_u32_0 = save::kFormatVersion;
+    game->header.colony_slot_high_water = 10;
+    game->header.raw[0x102] = 2;  // difficulty
+    REQUIRE(save::write_original_save_file(dir / "SAVE1.GAM", *game).has_value());
+    Program p(data, false);
+    p.session.save_dir = dir;
+    test::HeldFile lock(dir / "SAVE1.GAM");
+    if (!lock.holds()) {
+        SKIP("this user may read everything");
+    }
+    auto list = app::open_load_list(p.options, p.session, false);
+    REQUIRE(list.has_value());
+    p.stack.push(std::move(*list));
+    const std::string page = p.top();
+    ui::InputEvent click;
+    click.pos = {320, 61};
+    const auto first_row = [&] {
+        click.type = ui::InputEvent::Type::mouse_down;
+        p.stack.handle(click);
+        click.type = ui::InputEvent::Type::mouse_up;
+        p.stack.handle(click);
+        p.stack.handle(press(ui::Key::enter));
+    };
+    first_row();
+    REQUIRE(p.stack.size() == 3);  // the main menu, the list, the box
+    ui::Surface box;
+    p.stack.draw(box);
+    dump(box, "held-save");
+    p.escape();
+    REQUIRE(p.top() == page);
+    lock.release();
+    first_row();
+    CHECK(p.session.in_game);
+    CHECK_FALSE(p.stack.has(page));
 }
 
 TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
