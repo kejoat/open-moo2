@@ -273,8 +273,11 @@ void restore_waiting_windows(Session& session) {
     session.loaded_windows.erase(own);
     OPENMOO2_LOG_INFO("app", "windows that waited in the save: invaders {}, {} news, {} reports, summary {}",
                       w.invaders.has_value(), w.news.size(), w.reports.size(), w.summary);
-    session.pending_invaders = w.invaders;
-    session.pending_news = std::move(w.news);
+    // A box that only waited for him to sit down (tell_mind_control) leaves the news he has just been given.
+    if (w.invaders || !w.news.empty()) {
+        session.pending_invaders = w.invaders;
+        session.pending_news = std::move(w.news);
+    }
     session.pending_reports = std::move(w.reports);
     session.pending_summary = session.pending_summary || w.summary;
     if (w.landing && own_colony_on(session, *w.landing)) {
