@@ -50,8 +50,11 @@ std::vector<std::string> turn_record_lines(const Session& session) {
     if (!session.turn || session.game_mode != save::SidecarMode::modern) {
         return {};
     }
-    // What came out of a save goes into the next one, whatever the switch says now.
-    if (!session.turn->kept && (!session.turn->waits || !session.comforts.save_in_battle)) {
+    // What came out of a save goes into the next one, whatever the switch says now: a turn that waits for a file, and
+    // one that is not yet where it was saved. That one runs from the first tick of its screen on, which a box over it
+    // or a window closed at once puts off (#1182).
+    const bool as_read = session.turn->kept || (session.turn->replaying && !session.turn->broken);
+    if (!as_read && (!session.turn->waits || !session.comforts.save_in_battle)) {
         return {};
     }
     return format_turn_record(*session.turn);
@@ -106,7 +109,8 @@ std::vector<std::string> format_turn_record(const TurnRecord& r) {
     if (r.told) {
         out.emplace_back("told");
     }
-    if (const std::string check = r.check && !r.kept ? r.check() : r.saved_check; !check.empty()) {
+    const bool as_read = r.kept || r.replaying;  // the turn stands nowhere yet: the checksum is the one it came with
+    if (const std::string check = r.check && !as_read ? r.check() : r.saved_check; !check.empty()) {
         out.push_back("check " + check);
     }
     OPENMOO2_LOG_DEBUG("app", "waiting turn: {} steps, {} lines", r.steps.size(), out.size());

@@ -62,7 +62,14 @@ in the rules; its last flights and explosions are still played, and the finished
 also by closing the window, holds all moves and the checksum of the battle's end. Loading does not show the end again: the turn goes on
 right after the battle, with its result, and opens what comes next (a question, or the map of the new turn). When a result box still
 waited, it opens first. Older programs wrote no checksum at this place, and could not go on from such a save when nothing was asked after
-the battle. These saves load as well: a record without a checksum whose last battle is over stands right after that battle.
+the battle. These saves load as well: a record without a checksum whose last battle is over stands right after that battle. Nothing in such
+a save tells how the battle ended then. When a rule of battles has changed since, it may end otherwise without a word, or it is still open and
+is played on; only moves that do not fit the battle are noticed.
+
+**Saved again before the turn has gone on** (#1182). A loaded turn starts with the first tick of its screen. A box over it (the rules of this
+game are not those it was played with) or a window closed while the program still loads puts that off. Every save of this time, also slot 10
+written over the file that was just read, holds the section `TURN` as it was read, whatever the switch says. Only a record that cannot be read
+is not written again: the save then holds the game before the turn, which is what the notice says.
 
 **Time:** a battle is played again in well under a second (at most 0.11 s in 12 turns with their battles, 2026-12-23).
 
@@ -172,7 +179,8 @@ Code: `human_of` in `app/src/turn_run.cpp`; test: `tests/app/seat_windows_data_t
   the battle at any moment, also while the computer plays; damaged moves.
 - `tests/app/battle_end_test.cpp`: made-up battles (one or two humans, beams and missiles, seven ways to end them, among
   them AUTO, Z and DONE) saved with F5, by the autosave and by closing the window while their end is shown and after it; as they are, and those
-  of F5 as an older program wrote them, all go on to the same game (#1118). A full disk, and files cut in the middle.
+  of F5 as an older program wrote them, all go on to the same game (#1118). A full disk, and files cut in the middle. Saves of a waiting turn
+  written again before it has gone on: at once, under a box, ten times in a row, a record that cannot be read, Classic (#1182).
 - `tests/app/turn_record_test.cpp`, `tests/save/remake_save_log_test.cpp`: the record and the section.
 - `tests/app/open_windows_test.cpp`, `tests/app/open_windows_data_test.cpp` (the player's data, same group): every window after a turn, left and
   loaded while it is open, comes again and ends in the same game.
