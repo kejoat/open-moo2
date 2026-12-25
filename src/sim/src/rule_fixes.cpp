@@ -33,6 +33,7 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     rules.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
     rules.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
+    rules.fix_fighter_space = on("fix.ai.fighter_space");
     rules.fix_largest_class_simple = on("fix.design.largest_class_simple");
 }
 

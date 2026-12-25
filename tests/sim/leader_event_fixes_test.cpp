@@ -86,6 +86,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.combat.bombing_loads", [](const TurnRules& r) { return r.combat.fix_bombing_loads; }},
         {"fix.ui.guardian_technologies", [](const TurnRules& r) { return r.small.fix_guardian_technologies; }},
         {"fix.combat.minefield_winner", [](const TurnRules& r) { return r.combat.fix_minefield_winner; }},
+        {"fix.ai.fighter_space", [](const TurnRules& r) { return r.design.fix_fighter_space; }},
         {"fix.design.largest_class_simple", [](const TurnRules& r) { return r.design.fix_largest_class_simple; }},
         {"fix.events.diplomatic_events", [](const TurnRules& r) { return r.events.fix_diplomatic_events; }},
         {"fix.events.pirate_loot", [](const TurnRules& r) { return r.events.fix_pirate_loot; }},
@@ -840,6 +841,119 @@ TEST_CASE("build screen: with simple battles the design of the largest class is 
         CHECK(t->players.bytes() == before);
         CHECK(t->rng.seed() == game(tactical_off)->rng.seed());
     }
+}
+
+TEST_CASE("design fixes: fighters take the space they need (#1032)", "[sim][fixes]") {
+    constexpr int kTechs = 0x117, kNotKnown = 0;
+    const auto off = with({});
+    const auto on = with({"fix.ai.fighter_space"});
+    // The space a stack of fighters is charged with, and what it really needs, for a budget of 200.
+    const auto charged = [](const TurnRules& r, int best) {
+        DesignState s;
+        s.num_players = 1;
+        s.players = RecordTable(kPlayerRecord, 1);
+        for (int k = 1; k < 204; ++k) {
+            s.players.w8(0, kTechs + k, 3);
+        }
+        if (best != 0x1D) {  // without the technology of the best kind
+            s.players.w8(0, kTechs + static_cast<int>(r.design.weapon[0x1D][0]), kNotKnown);
+        }
+        const ShipDesign d(r.design, s);
+        RecordTable design(kDesignRecord, 1);
+        int slot = 0;
+        const std::int64_t space = d.add_fighters(0, design, slot, 200);
+        const int weapon = design.u16(0, 0x1C);
+        const int count = design.u8(0, 0x1E);
+        CHECK(weapon == best);
+        CHECK(count > 0);
+        return std::pair{space, count * d.weapon_space(0, weapon, 1, 0x10, 1, 0)};
+    };
+    for (const int best : {0x1D, 0x1E}) {
+        INFO("weapon " << best);
+        const auto before = charged(*off, best);
+        const auto now = charged(*on, best);
+        CHECK(before.first < before.second);
+        CHECK(now.first == now.second);
+        CHECK(now.second == before.second);  // as many fighters as before; less room for the rest
+    }
+}
+
+// Whole designs of the computer players' routine: Classic makes those of the original, also in its "Recommended", and
+// the Remake's never carry more than fits.
+TEST_CASE("design fixes: only the Remake's new games design with the real space of fighters (#1032)", "[sim][fixes]") {
+    constexpr int kTechs = 0x117, kTheme = 0x206, kHullSpace = 0xE9;
+    constexpr std::string_view kId = "fix.ai.fighter_space";
+    const auto registry = rule_option_registry();
+    const auto preset = [&](RuleMode mode, RulePreset p) { return preset_options(registry, mode, p); };
+    const auto holds = [&](const std::vector<std::string>& ids) { return std::ranges::find(ids, kId) != ids.end(); };
+    CHECK(holds(preset(RuleMode::remake, RulePreset::recommended)));
+    CHECK_FALSE(holds(preset(RuleMode::classic, RulePreset::recommended)));
+    CHECK_FALSE(holds(preset(RuleMode::classic, RulePreset::none)));
+    CHECK(holds(preset(RuleMode::classic, RulePreset::all)));
+
+    // `running`: the Remake of a game begun before the switch.
+    const auto original = with({});
+    const auto classic = with(preset(RuleMode::classic, RulePreset::recommended));
+    const auto remake = with(preset(RuleMode::remake, RulePreset::recommended));
+    auto remake_before = preset(RuleMode::remake, RulePreset::recommended);
+    std::erase(remake_before, kId);
+    const auto running = with(remake_before);
+    struct Made {
+        RecordTable design{kDesignRecord, 1};
+        std::uint32_t seed = 0;
+        bool too_full = false;
+        bool larger_fighters = false;
+    };
+    // An empire that knows everything up to a tier of research: the larger fighters are new and not small yet.
+    const auto make = [&](const TurnRules& r, int tier, int kind, int hull, std::uint32_t seed) {
+        DesignState s;
+        s.num_players = 1;
+        s.players = RecordTable(kPlayerRecord, 1);
+        for (int k = 1; k < 204; ++k) {
+            const int field = r.design.app_field[static_cast<std::size_t>(k)];
+            if (field >= 0 && r.design.field_tier[static_cast<std::size_t>(field)] <= tier) {
+                s.players.w8(0, kTechs + k, 3);
+            }
+        }
+        s.players.w8(0, kTheme, static_cast<int>(seed % 7));
+        s.tactical_off = 0;
+        s.asked_kind = kind;
+        s.rng = Rng{seed};
+        ShipDesign d(r.design, s);
+        Made m;
+        d.ai_design_ship(0, m.design, hull, 0, 2, {});
+        const RecordTable t = d.design_template(0, m.design);
+        m.seed = s.rng.seed();
+        m.too_full = ShipDesign::total_space_used(t) > static_cast<std::int64_t>(t.u32(0, kHullSpace));
+        for (int k = 0; k < 8; ++k) {
+            const int weapon = m.design.u16(0, 0x1C + 8 * k);
+            m.larger_fighters = m.larger_fighters || weapon == 0x1D || weapon == 0x1E;
+        }
+        return m;
+    };
+    int full = 0, changed = 0;
+    // Tier 10 has the smaller of the two kinds, tier 14 the largest.
+    for (const auto& [tier, kind] : {std::pair{10, 0}, {10, 1}, {10, 3}, {10, 4}, {14, 1}, {14, 2}, {14, 4}}) {
+        for (int hull = 1; hull < 4; ++hull) {
+            for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+                CAPTURE(tier, kind, hull, seed);
+                const Made was = make(*original, tier, kind, hull, seed);
+                const Made old = make(*classic, tier, kind, hull, seed);
+                CHECK(old.design.bytes() == was.design.bytes());
+                CHECK(old.seed == was.seed);
+                const Made before = make(*running, tier, kind, hull, seed);
+                const Made now = make(*remake, tier, kind, hull, seed);
+                CHECK(now.seed == before.seed);
+                CHECK_FALSE(now.too_full);
+                full += before.too_full ? 1 : 0;
+                const bool same = now.design.bytes() == before.design.bytes();
+                changed += same ? 0 : 1;
+                CHECK((same || now.larger_fighters));  // no other design changes
+            }
+        }
+    }
+    CHECK(full > 0);
+    CHECK(changed > 0);
 }
 
 TEST_CASE("design fixes: the largest class follows the simple rule in simple battles (#834)", "[sim][fixes]") {

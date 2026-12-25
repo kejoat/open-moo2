@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 169> kRegistry{{
+constexpr std::array<RuleOptionDef, 170> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -36,6 +36,13 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Die KI bewertet eine Kolonie mit den Nahrungs-, Wasser- und Schwerkraft-Merkmalen der Kolonisten "
      "statt den eigenen und wählt Abwehranlagen mit Kosten und Gefahrenmarke einer anderen Kolonie. Fix: eigene "
      "Merkmale, richtige Kolonie. Ändert das KI-Spiel."},
+    {"fix.ai.fighter_space", F, false, true, "Fighters take the space they need", "Jäger brauchen ihren Platz",
+     "1.31: when a computer player designs a ship, the two larger kinds of fighters count with the space of the "
+     "smallest kind, so the ship carries more weapons than fit. Fix: they count with their real space, as for you. "
+     "Such ships of the computer players get weaker.",
+     "1.31: Entwirft ein Computergegner ein Schiff, zählen die zwei größeren Arten von Jägern nur mit dem Platz der "
+     "kleinsten, und das Schiff trägt mehr Waffen, als hineinpassen. Fix: Sie zählen mit ihrem wahren Platz, wie bei "
+     "dir. Solche Schiffe der Computergegner werden schwächer."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
      "Siedlungsbasis nur mit freiem Planeten",
      "1.31: the base that settles a planet of the same star is offered although only another empire's outpost is left "
