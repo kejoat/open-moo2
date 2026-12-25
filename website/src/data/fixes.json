@@ -7138,6 +7138,61 @@
 			]
 		},
 		{
+			"id": "fix.ui.serious_reports",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Forced sales are serious reports",
+				"de": "Notverkäufe sind wichtige Meldungen"
+			},
+			"sees": {
+				"en": "A ship or a building is gone, and no message told of it.",
+				"de": "Ein Schiff oder Gebäude ist weg, und keine Meldung hat es gesagt."
+			},
+			"when": {
+				"en": "With the option for serious reports only, when the empire cannot pay for its ships or buildings.",
+				"de": "Mit der Einstellung für wichtige Meldungen, wenn das Reich seine Schiffe oder Gebäude nicht bezahlen kann."
+			},
+			"right": {
+				"en": "The loss of a ship or a building is serious.",
+				"de": "Der Verlust eines Schiffs oder Gebäudes ist wichtig."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts these messages as serious.",
+				"de": "Zählt diese Meldungen zu den wichtigen."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V198"
+			},
+			"issue": 866,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 866
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 866
+				}
+			]
+		},
+		{
 			"id": "fix.ui.ship_numbers",
 			"state": "switch",
 			"group": "screens",
