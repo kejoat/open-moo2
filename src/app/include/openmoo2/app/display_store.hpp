@@ -33,6 +33,7 @@ struct DisplayStart {
     std::optional<bool> fullscreen = false;           // empty = as remembered
     std::optional<platform::DisplayMemory> memory{};  // read from `file`
     std::filesystem::path file{};                     // empty = nothing is remembered
+    bool unread = false;                              // `file` is there, but another program holds it (#1113)
     bool size_given = false;                          // the command line or the configuration file sets the window size
     std::string monitor{};                            // the configuration file's monitor; empty = as remembered
     render::Size resolution{};                        // and its resolution; empty = as remembered

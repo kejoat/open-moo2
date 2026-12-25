@@ -239,7 +239,11 @@ bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
 Manifest read_manifest(const fs::path& data_dir) {
     const fs::path path = data_dir / std::string(kManifestName);
     constexpr std::uint64_t kMostBytes = 16ULL * 1024 * 1024;
-    auto text = read_file_text(path, kMostBytes);
+    auto text = read_file_text(path, kMostBytes, kPatience);
+    if (!text && text.error().why == ReadError::Why::unreadable) {  // there, but another program holds it (#1113)
+        throw ImportError("io-error", std::format("'{}': {}", to_utf8(path), text.error().text()), "manifest-held",
+                          {to_utf8(path)});
+    }
     if (!text) {
         throw ImportError("no-manifest",
                           std::format("'{}' not found: the data folder '{}' has no import yet "

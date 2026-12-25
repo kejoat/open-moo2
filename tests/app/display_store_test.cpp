@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../held_file.hpp"
 #include "../platform/made_up_monitors.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
@@ -295,4 +296,40 @@ TEST_CASE("what the player chooses in the settings counts at the next start, wha
     CHECK(app::change_program_settings(root / "none.ini", app::display_change(control, app::DisplayChoice::monitor))
               .empty());
     CHECK_FALSE(fs::exists(root / "none.ini"));
+}
+
+TEST_CASE(
+    "remembered window: a file another program holds at the start stays, unless the player moves the window (#1113)",
+    "[app][display]") {
+    const fs::path root = test::unique_root("display-held");
+    fs::create_directories(root);
+    const fs::path file = root / app::kDisplayFileName;
+    const std::string mine = app::format_display_memory(kLeft);
+    std::ofstream(file, std::ios::binary) << mine;
+    app::Options o = started({});
+    o.keep_dir = content::to_utf8(root);
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    REQUIRE(platform.info().video_driver == "dummy");
+    app::DisplayStart start;
+    {
+        const test::HeldFile held(file);
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        start = app::start_display(o);
+        CHECK(start.unread);
+        CHECK_FALSE(start.memory);
+    }
+    const auto run = [&](bool resize) {
+        platform::Window window({.title = "test", .size = {640, 480}});
+        app::DisplayKeeper keeper(window, start);
+        if (resize) {
+            window.display().choose_window_size({800, 600});
+        }
+    };
+    run(false);
+    CHECK(read(file) == mine);
+    run(true);
+    CHECK_FALSE(read(file) == mine);
+    CHECK_FALSE(app::start_display(o).unread);
 }
