@@ -88,6 +88,8 @@ public:
     };
     [[nodiscard]] Wish read(const InputEvent& event, const MapLayout& layout, bool free_ground);
     void note_drag(bool moved) noexcept { dragged_ = dragged_ || moved; }
+    // Another screen gets the release of the button: the map must not follow the pointer when it comes back.
+    void end_drag() noexcept { drag_.reset(); }
     // The last drag moved the map.
     [[nodiscard]] bool dragged() const noexcept { return dragged_; }
 
