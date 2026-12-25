@@ -518,6 +518,25 @@ CommandResult run_sidecar(const CommandContext& ctx) {
     return r;
 }
 
+// What a Remake save holds and the original's file and its sidecar have no place for, as one sentence; empty = nothing.
+std::string left_behind(const save::RemakeSave& s) {
+    std::string what;
+    const auto name = [&what](bool there, std::string_view part) {
+        if (there) {
+            what += (what.empty() ? "" : ", ") + std::string{part};
+        }
+    };
+    name(!s.message_log.empty(), "the message log");
+    name(!s.map_notes.empty(), "the notes on the map");
+    name(!s.build_waits.empty(), "the build items that wait for a place");
+    name(!s.scouts.empty(), "the orders to explore");
+    name(!s.windows.empty(), "the news nobody has read yet");
+    name(!s.replay.empty(), "the recording");
+    name(!s.unknown_sections.empty() || !s.meta.unknown.empty() || !s.game_unknown.empty() || !s.rand_unknown.empty(),
+         "the parts of a newer OpenMOO2");
+    return what.empty() ? what : std::format("Not in OUT, because the original's save has no place for it: {}.", what);
+}
+
 // `save convert IN OUT`: an original save (and its trusted sidecar) into a Remake save, or a Remake save back into the
 // original's file plus a sidecar with its settings (docs/design/remake-save.md "Import" and "Export").
 CommandResult run_convert(const CommandContext& ctx) {
@@ -560,6 +579,14 @@ CommandResult run_convert(const CommandContext& ctx) {
         auto loaded = save::load_save_with_sidecar(in_path);
         if (!loaded) {
             return failure(std::string{save::to_string(loaded.error().code)}, loaded.error().message);
+        }
+        // Another size means another layout: the program refuses such a save as well (#993).
+        if (const std::uint64_t size = loaded->save.file_size(); !save::give_standard_size(loaded->save)) {
+            return failure(std::string{save::to_string(save::SaveErrorCode::not_original_layout)},
+                           std::format("{}: the file has {} bytes, every save of the original 1.31 and 1.40 has {}; "
+                                       "perhaps it comes from the community 1.50 patch, whose newer saves OpenMOO2 "
+                                       "cannot read yet",
+                                       files[0], size, save::kStandardSize));
         }
         auto remake = save::from_original_save(loaded->save, loaded->sidecar, save::kOriginOriginal131,
                                                loaded->file_sha256, files[0]);
@@ -613,6 +640,9 @@ CommandResult run_convert(const CommandContext& ctx) {
         warnings =
             "No rules hash recorded (an import that the program has not saved yet): no sidecar written, the remake "
             "loads the export as a Classic game.";
+    }
+    if (const std::string left = left_behind(*remake); !left.empty()) {
+        warnings += (warnings.empty() ? "" : " | ") + left;
     }
     r.data = {{"in", file_name(files[0])},
               {"out", file_name(files[1])},
