@@ -114,6 +114,8 @@ struct ColonyAttackEnv {
     // Just before the "ground" screen: what it replays (both side blocks as they were before the fight and the
     // generator state then). The screen itself never changes the game (#229).
     std::function<void(const InvasionResult&)> ground_replay{};
+    // A colony was taken by mind control. The original tells its former owner nothing; the Remake does (#1269).
+    std::function<void(int colony, int before, int after)> mind_taken = [](int, int, int) {};
     // Just before the "bombing" screen: the record the results box lists (#278).
     std::function<void(const BombRecord&)> bomb_replay{};
     // Just before the "captured_tech" screen: the technologies the human `attacker` got with `colony` (#1196).

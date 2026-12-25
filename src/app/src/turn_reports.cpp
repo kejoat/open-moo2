@@ -12,6 +12,8 @@
 #include "battle_questions.hpp"
 #include "event_films.hpp"
 #include "job_memory.hpp"
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -366,6 +368,44 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
              std::move(shown)});
     }
     OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: {} news stories", session.pending_news.size());
+}
+
+void tell_mind_control(Session& session, const sim::TurnState& state) {
+    if (session.game_mode != save::SidecarMode::modern || !session.save) {
+        return;
+    }
+    constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
+    for (const sim::TurnEffect& e : state.effects) {
+        if (e.source != sim::kMindTaken || e.v.size() != 3) {
+            continue;
+        }
+        const int planet = static_cast<int>(e.v[0]), before = static_cast<int>(e.v[1]),
+                  after = static_cast<int>(e.v[2]);
+        if (before < 0 || before >= state.num_players || after < 0 || after >= state.num_players ||
+            state.players.u8(before, kControl) != kHuman || state.players.u8(before, kEliminated) != 0) {
+            continue;
+        }
+        const bool german = session.language == Language::german;
+        // The names are in the letters of the game's fonts already.
+        const std::string text =
+            planet_name(session, state, planet) +
+            render::utf8_to_font_text(german ? " ist verloren: Die Kolonie wurde durch Gedankenkontrolle übernommen ("
+                                             : " is lost: the colony was taken over by mind control (") +
+            shown_text(session, session.save->players[static_cast<std::size_t>(after)].race, false) + ").";
+        OPENMOO2_LOG_DEBUG("app", "empire {} is told that empire {} took its colony on planet {} by mind control",
+                           before, after, planet);
+        if (!hotseat_game(session)) {
+            session.pending_reports.push_back(text);
+            continue;
+        }
+        const auto whose = static_cast<std::uint16_t>(before);
+        auto own = std::ranges::find(session.loaded_windows, whose, &WaitingWindows::empire);
+        if (own == session.loaded_windows.end()) {
+            session.loaded_windows.push_back({.empire = whose});
+            own = session.loaded_windows.end() - 1;
+        }
+        own->reports.push_back(text);
+    }
 }
 
 // Puts the turn's messages into the save's queue and decides whether the summary opens.

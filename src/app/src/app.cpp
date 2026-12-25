@@ -3258,6 +3258,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         begin_seats(*next);
         keep_notice(session);
     }
+    if (!end.over) {
+        tell_mind_control(session, *state);
+    }
     session.council_winner = state->council.winner;
     for (const std::string& note : state->notes) {
         OPENMOO2_LOG_INFO("app", "turn note: {}", note);

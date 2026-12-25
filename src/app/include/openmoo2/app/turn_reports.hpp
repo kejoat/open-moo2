@@ -48,6 +48,10 @@ ui::Transition next_turn_summary(Session& session);
 // again so the next one follows when the box closes).
 ui::Transition next_turn_report(Session& session);
 
+// Remake: a box for every human whose colony was taken by mind control in the turn just ended (#1269); the original
+// tells him nothing. With several people it waits until he sits down.
+void tell_mind_control(Session& session, const sim::TurnState& state);
+
 // Text of a story with its placeholder codes filled (exposed for tests).
 // What the placeholder codes of a story are replaced by; a value that is empty is one the story's kind did not set,
 // and a story that needs it is not shown (docs/re/turn-reports.md section 2).

@@ -189,6 +189,32 @@ TEST_CASE("colony attack: mind control needs the race pick and a ship of hull cl
     CHECK_FALSE(attack.mind_control_possible(0, kColony));
 }
 
+// #1269: the original says nothing to the one who loses it; the program is told by a callback, whoever attacks.
+TEST_CASE("colony attack: a colony taken by mind control is reported with both empires", "[sim][colony]") {
+    for (const int control : {0, 0x64}) {  // a computer empire, a human who chooses it
+        INFO("control byte of the attacker " << control);
+        EconomyState s = world(2);
+        s.players.w8(0, 0x28, static_cast<std::uint8_t>(control));
+        s.players.w8(0, 0x8B8, 1);
+        ship(s, 0, 0, 0, 2);
+        ColonyAttackEnv env;
+        env.human_choice = [](const ColonyChoice&) { return 4; };
+        std::vector<int> taken;
+        env.mind_taken = [&](int colony, int before, int after) {
+            taken.insert(taken.end(), {colony, before, after});
+            CHECK(s.colonies.i8(kColony, 0) == 0);  // it has changed hands already
+        };
+        const CampaignCombatEnv combat;
+        ColonyAttack attack(s, attack_rules(), env, combat, 6, 1);
+        BattlePresence presence;
+        presence.player.resize(6);
+        presence.nonplayer.resize(6);
+        presence.needs.resize(6);
+        attack.run({0}, 1, kColony, presence, kStar);
+        CHECK(taken == std::vector<int>{kColony, 1, 0});
+    }
+}
+
 TEST_CASE("colony popup: the hits fall one by one, with the draws of the explosions", "[sim][colony]") {
     EconomyState s = world(3);
     ColonyAttackEnv env;
