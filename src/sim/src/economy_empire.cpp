@@ -21,10 +21,14 @@ constexpr int kFreeLeader = 0x41;  // leader id that never costs upkeep
 }  // namespace
 
 // A leader on a mission (+0x39 == 1, +0x37 == 0, +0x23 == 1) at the star of the active blackout event.
+bool leader_at_blackout(const RecordTable& leaders, const RecordTable& events, int leader) {
+    const int state = events.u8(eventBlackout, 1);  // 2, 4 and 6 are running events
+    return leaders.u8(leader, 0x39) == 1 && leaders.u8(leader, 0x37) == 0 && leaders.u8(leader, 0x23) == 1 &&
+           (state == 2 || state == 4 || state == 6) && leaders.i16(leader, 0x35) == events.u16(eventBlackout, 3);
+}
+
 bool Economy::leader_at_blackout(int leader) const {
-    const auto& ld = s_.leaders;
-    return ld.u8(leader, 0x39) == 1 && ld.u8(leader, 0x37) == 0 && ld.u8(leader, 0x23) == 1 &&
-           event_active(eventBlackout) && ld.i16(leader, 0x35) == event_target(eventBlackout);
+    return sim::leader_at_blackout(s_.leaders, s_.events, leader);
 }
 
 // BC that player `from` pays to player `to`: (gross BC - tribute income) x setting / 20, at least 0.
