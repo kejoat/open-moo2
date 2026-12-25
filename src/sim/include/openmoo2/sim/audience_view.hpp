@@ -63,6 +63,8 @@ struct AudienceStarDot {
     std::int16_t x = 0;
     std::int16_t y = 0;
     std::int8_t colour = -1;
+    std::int16_t field_x = 0;  // the upper left corner of its mouse field, whose scale differs a little
+    std::int16_t field_y = 0;
     friend bool operator==(const AudienceStarDot&, const AudienceStarDot&) = default;
 };
 
