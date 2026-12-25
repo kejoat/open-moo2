@@ -933,6 +933,11 @@ std::int64_t ShipDesign::strategic_design_cost(int p, int hull) const {
 // The design of hull class `slot` with Tactical Combat off: named after the class, always the best components.
 void ShipDesign::auto_strategic_design(int p, int slot, const std::vector<std::string>& hull_names) {
     RecordTable d = slot_copy(p, slot);
+    strategic_design(d, p, slot, hull_names);
+    slot_store(p, slot, d);
+}
+
+void ShipDesign::strategic_design(RecordTable& d, int p, int slot, const std::vector<std::string>& hull_names) const {
     const std::string nm =
         static_cast<std::size_t>(slot) < hull_names.size() ? hull_names[static_cast<std::size_t>(slot)] : "";
     for (std::size_t i = 0; i < nm.size(); ++i) {
@@ -953,7 +958,6 @@ void ShipDesign::auto_strategic_design(int p, int slot, const std::vector<std::s
     OPENMOO2_LOG_DEBUG("sim", "empire {}: strategic design {} (drive {}, shield {}, computer {}, armour {}, cost {})",
                        p, slot, d.u8(0, kDDrive), d.u8(0, kDShield), d.u8(0, kDComputer), d.u8(0, kDArmour),
                        d.u16(0, kDCost));
-    slot_store(p, slot, d);
 }
 
 // All six rebuilt; the picture moves to the next of the class's eight.
