@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 
+#include "../held_file.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
@@ -25,6 +26,8 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -1085,6 +1088,158 @@ TEST_CASE("saves: quick saves and the auto-saves of every turn keep another game
     std::ofstream(g.root / "AUTOSAVE.omsave", std::ios::binary) << first;
     app::shift_auto_saves(g.session, g.root, 1);
     CHECK(backups_in(g.root).contains("AUTOSAVE.omsave.backup"));
+}
+
+namespace {
+
+// The game of the session `turn` tenths of a stardate later.
+save::SaveFile game_of_turn(const Game& g, int turn) {
+    save::SaveFile out = *g.session.save;
+    out.header.stardate_x10 = static_cast<std::uint16_t>(35100 + turn);
+    return out;
+}
+
+// Which turns the saves of every turn hold: "3 2 1" = AUTOSAVE has turn 3; "-" = no file, "?" = no whole game. A last
+// one behind "+" is AUTOSAVE0.
+std::string turns_kept(const Game& g, int slots) {
+    const std::string suffix = g.session.game_mode == save::SidecarMode::classic ? ".GAM" : ".omsave";
+    const auto turn_in = [&](const std::string& name) -> std::string {
+        if (!fs::exists(g.root / (name + suffix))) {
+            return "-";
+        }
+        const auto read = save::load_save_with_sidecar(g.root / (name + suffix));
+        // In Classic a whole game has its own sidecar.
+        const bool whole = read && (suffix != ".GAM" || read->match == save::SidecarMatch::ok);
+        return whole ? std::to_string(read->save.header.stardate_x10 - 35100) : "?";
+    };
+    std::string out;
+    for (int slot = 1; slot <= slots; ++slot) {
+        out += (slot == 1 ? "" : " ") + turn_in(slot == 1 ? "AUTOSAVE" : "AUTOSAVE" + std::to_string(slot));
+    }
+    const std::string fresh = turn_in("AUTOSAVE0");
+    return fresh == "-" ? out : out + " + " + fresh;
+}
+
+}  // namespace
+
+TEST_CASE("saves: a save of every turn that cannot be written costs no older one (#1110)", "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    const bool classic = mode == save::SidecarMode::classic;
+    Game g = running_game(classic ? "openmoo2-turns-c" : "openmoo2-turns", mode);
+    const std::string suffix = classic ? ".GAM" : ".omsave";
+    for (int turn = 1; turn <= 6; ++turn) {
+        REQUIRE(app::write_turn_save(g.session, g.root, 5, game_of_turn(g, turn)).empty());
+    }
+    CHECK(turns_kept(g, 6) == "6 5 4 3 2 -");
+    // A disk without room, for several turns; then with it again.
+    for (const std::uint64_t room : {0U, 1000U, 100'000U}) {
+        const DiskFullAfter full(room);
+        CHECK_FALSE(app::write_turn_save(g.session, g.root, 5, game_of_turn(g, 7)).empty());
+        CHECK(turns_kept(g, 6) == "6 5 4 3 2 -");
+    }
+    REQUIRE(app::write_turn_save(g.session, g.root, 5, game_of_turn(g, 8)).empty());
+    CHECK(turns_kept(g, 6) == "8 6 5 4 3 -");
+
+    // A place that cannot be taken: the newest game waits, no other one goes.
+    fs::remove_all(g.root / ("AUTOSAVE5" + suffix));
+    fs::remove_all(g.root / ("AUTOSAVE5" + suffix + ".openmoo2"));
+    fs::create_directories(g.root / ("AUTOSAVE5" + suffix) / "x");
+    for (const int turn : {9, 10}) {
+        REQUIRE(app::write_turn_save(g.session, g.root, 5, game_of_turn(g, turn)).empty());
+        CHECK(turns_kept(g, 4) == "8 6 5 4 + " + std::to_string(turn));
+    }
+    fs::remove_all(g.root / ("AUTOSAVE5" + suffix));
+    REQUIRE(app::write_turn_save(g.session, g.root, 5, game_of_turn(g, 11)).empty());
+    CHECK(turns_kept(g, 6) == "11 10 8 6 5 -");
+
+    // Another program holds one of them.
+    for (const char* name : {"AUTOSAVE", "AUTOSAVE3", "AUTOSAVE5"}) {
+        INFO("held: " << name);
+        {
+            const test::HeldFile lock(g.root / (name + suffix));
+            if (!lock.holds()) {
+                break;
+            }
+            (void)app::write_turn_save(g.session, g.root, 5, game_of_turn(g, 12));
+        }
+        // Every game but the oldest is still there, each one whole.
+        const std::string after = " " + turns_kept(g, 5) + " ";
+        INFO("kept: " << after);
+        CHECK(after.find('?') == std::string::npos);
+        for (const char* turn : {" 11 ", " 10 ", " 8 ", " 6 "}) {
+            CHECK(after.find(turn) != std::string::npos);
+        }
+        // Back to the state of before.
+        for (int slot = 0; slot <= 5; ++slot) {
+            const std::string file = (slot == 1 ? "AUTOSAVE" : "AUTOSAVE" + std::to_string(slot)) + suffix;
+            fs::remove(g.root / file);
+            fs::remove(g.root / (file + ".openmoo2"));
+        }
+        for (const int turn : {5, 6, 8, 10, 11}) {
+            REQUIRE(app::write_turn_save(g.session, g.root, 5, game_of_turn(g, turn)).empty());
+        }
+        REQUIRE(turns_kept(g, 5) == "11 10 8 6 5");
+    }
+}
+
+TEST_CASE("saves: when the program ends while the saves of every turn move on, no turn is lost (#1110)",
+          "[app][saves]") {
+    const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
+    const bool classic = mode == save::SidecarMode::classic;
+    Game g = running_game(classic ? "openmoo2-turns-end-c" : "openmoo2-turns-end", mode);
+    // What lies there: the turns in AUTOSAVE0, AUTOSAVE, AUTOSAVE2, AUTOSAVE3 (0 = no file), and what the next turn
+    // makes of it with three files.
+    struct State {
+        std::array<int, 4> before;
+        const char* after;
+    };
+    constexpr std::array<State, 5> kStates{{
+        {{4, 3, 2, 1}, "5 4 3"},  // written, nothing moved
+        {{4, 3, 0, 2}, "5 4 3"},  // one has moved
+        {{4, 0, 3, 2}, "5 4 3"},  // all but the new one
+        {{0, 4, 3, 2}, "5 4 3"},  // everything
+        {{0, 0, 3, 2}, "5 3 2"},  // an older program: moved, not written
+    }};
+    for (const State& state : kStates) {
+        fs::remove_all(g.root);
+        fs::create_directories(g.root);
+        for (std::size_t slot = 0; slot < state.before.size(); ++slot) {
+            if (state.before[slot] != 0) {
+                const std::string name = slot == 1 ? "AUTOSAVE" : "AUTOSAVE" + std::to_string(slot);
+                REQUIRE(app::write_game_save(g.session, game_of_turn(g, state.before[slot]),
+                                             g.root / (name + (classic ? ".GAM" : ".omsave")))
+                            .empty());
+            }
+        }
+        INFO("before: " << turns_kept(g, 3));
+        REQUIRE(app::write_turn_save(g.session, g.root, 3, game_of_turn(g, 5)).empty());
+        CHECK(turns_kept(g, 3) == state.after);
+    }
+}
+
+TEST_CASE("saves: the player hears once that the save of every turn fails, until it works again (#1110)",
+          "[app][saves][turn]") {
+    Game g = running_game("openmoo2-turns-told", save::SidecarMode::modern, 35001);
+    g.session.turn_save_dir = g.root;
+    g.session.language = Language::english;
+    const auto told = [&] {
+        const std::string words = render::utf8_to_font_text(app::turn_not_saved_text(g.session));
+        return std::ranges::count(g.session.pending_reports, words);
+    };
+    const fs::path blocked = g.root / "AUTOSAVE0.omsave.tmp";
+    fs::create_directories(blocked / "x");
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK(told() == 1);
+    CHECK(app::turn_not_saved_text(g.session).find("AUTOSAVE.omsave") != std::string::npos);
+    CHECK(app::turn_not_saved_text(g.session).find("cannot write") == std::string::npos);
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK(told() == 1);
+    fs::remove_all(blocked);
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK(fs::exists(g.root / "AUTOSAVE.omsave"));
+    fs::create_directories(blocked / "x");
+    REQUIRE(app::end_turn(g.session).empty());
+    CHECK(told() == 2);
 }
 
 namespace {

@@ -3115,17 +3115,18 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         auto_save_error = auto_save(session, stardate_before);
     }
     // Comfort setting (#161): an own slot before every turn end. A failure is logged, the turn goes on.
+    bool tell_turn_save = false;
     if (!again && !no_saves && !session.turn_save_dir.empty()) {
         save::SaveFile copy = *session.save;
         copy.header.description = session.language == Language::german ? "Vor dem Zugende" : "Auto-save";
-        std::error_code ec;
-        std::filesystem::create_directories(session.turn_save_dir, ec);
-        const std::filesystem::path path = game_save_path(session, session.turn_save_dir, "AUTOSAVE");
-        shift_auto_saves(session, session.turn_save_dir, session.comforts.autosave_slots);
-        if (std::string err = write_game_save(session, copy, path); !err.empty()) {
+        if (const std::string err =
+                write_turn_save(session, session.turn_save_dir, session.comforts.autosave_slots, copy);
+            !err.empty()) {
             OPENMOO2_LOG_WARN("app", "auto-save of every turn: {}", err);
+            tell_turn_save = !std::exchange(session.turn_save_told, true);
         } else {
-            OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(path));
+            OPENMOO2_LOG_INFO("app", "auto-save of every turn written to {}", log::path_str(session.turn_save_dir));
+            session.turn_save_told = false;
         }
     }
     // The tactical battles of step 25 (#187): the rule options, and the switches the last battle left, which are the
@@ -3208,6 +3209,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                 session.language == Language::german
                     ? std::format("Automatisches Speichern ist fehlgeschlagen: {}", auto_save_error)
                     : std::format("The auto-save failed: {}", auto_save_error)));
+    }
+    if (tell_turn_save) {
+        session.pending_reports.push_back(render::utf8_to_font_text(turn_not_saved_text(session)));
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {

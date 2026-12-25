@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -14,10 +13,7 @@
 #include <string>
 #include <vector>
 
-#if defined(_WIN32)
-#include <share.h>
-#endif
-
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/cli/tool.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -318,39 +314,6 @@ struct Games {
     }
 };
 
-// Holds a file as another program does that shares it with nobody (a backup, a virus scanner).
-class Locked {
-public:
-    explicit Locked(fs::path file) : file_(std::move(file)) {
-#if defined(_WIN32)
-        held_ = _wfsopen(file_.c_str(), L"rb", _SH_DENYRW);
-        REQUIRE(held_ != nullptr);
-#else
-        fs::permissions(file_, fs::perms::none);
-#endif
-    }
-    ~Locked() {
-#if defined(_WIN32)
-        std::fclose(held_);
-#else
-        std::error_code ec;
-        fs::permissions(file_, fs::perms::owner_all, ec);
-#endif
-    }
-    Locked(const Locked&) = delete;
-    Locked& operator=(const Locked&) = delete;
-    Locked(Locked&&) = delete;
-    Locked& operator=(Locked&&) = delete;
-    // False for an administrator on Linux, who may read everything.
-    [[nodiscard]] bool holds() const { return !std::ifstream(file_, std::ios::binary).is_open(); }
-
-private:
-    fs::path file_;
-#if defined(_WIN32)
-    std::FILE* held_ = nullptr;
-#endif
-};
-
 }  // namespace
 
 TEST_CASE("save+sidecar: whenever the program ends, one whole game is there, and whatever comes next keeps it (#992)",
@@ -432,7 +395,7 @@ TEST_CASE("save+sidecar: a save or a waiting sidecar that another program holds 
         const fs::path dir = file.parent_path();
         const std::string waiting = content_of(dir / "A.GAM.openmoo2.old");
         {
-            const Locked lock(dir / held);
+            const test::HeldFile lock(dir / held);
             if (!lock.holds()) {
                 SKIP("this user may read everything");
             }
@@ -466,7 +429,7 @@ TEST_CASE("save+sidecar: a large Remake save that another program holds is not c
     const fs::path file = dir / "A.omsave";
     write_text(file, std::string{kRemakeMagic});
     fs::resize_file(file, 2 * kMaxOriginalFile);
-    const Locked lock(file);
+    const test::HeldFile lock(file);
     if (!lock.holds()) {
         SKIP("this user may read everything");
     }

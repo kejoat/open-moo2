@@ -198,6 +198,7 @@ struct Session {
     // Comfort setting "auto-save every turn" (#161): the folder that gets AUTOSAVE.GAM (+ sidecar) before every turn
     // end, on top of the cadence above. Empty = off.
     std::filesystem::path turn_save_dir{};
+    bool turn_save_told = false;  // the player knows that it does not work; false again after the next that does
     // Comfort settings "overlays" (#170): information layers on the map and the colonies list; the screens read it at
     // every drawing. Never changes the game; all off in Classic (effective_comfort_settings).
     OverlaySettings overlays{};

@@ -29,7 +29,7 @@ the data was imported from.
 | `SAVE1` .. `SAVE9` | the player, in the GAME menu |
 | `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in Classic also at once when a new game is made, without a name, as the original does (#990) |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
-| `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn` |
+| `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
 | `CLOSED` | closing the window, only when `SAVE10` cannot be written ("Closing the window" below) |
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
@@ -160,7 +160,7 @@ compare "load A, play, load B" with loading B directly, and playing on after sav
 |---|---|
 | `save_folder`, `save_folder_problem`, `original_save_folders` | the folders above |
 | `list_saves`, `read_save_slot` | the lists with name, star date, time, format and state (empty, ready, damaged, network) |
-| `save_to_slot`, `write_auto_save`, `write_quick_save`, `shift_auto_saves` | writing; they return the error text, empty = written |
+| `save_to_slot`, `write_auto_save`, `write_quick_save`, `write_turn_save` | writing; they return the error text, empty = written |
 | `write_closing_save`, `continue_slot` | slot 10 or the second place when the window is closed; what *Continue* loads (#603) |
 | `keep_other_game` | the backup before writing over another game; the writing functions call it |
 | `keep_unknown_file` | the same for a file that is no save, called by `write_game_save` itself, so also for `--save-to` |
