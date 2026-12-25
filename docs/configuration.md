@@ -314,6 +314,7 @@ voice_volume = 100
 #  * fix.ui.score_icons: Icon rows of the score screen
 #  * fix.ui.scrap_message: Message after scrapping a captured ship
 #  * fix.ui.troop_numbers: Numbers of the ground troops
+#  * fix.ui.unseen_guard: Guards in the planets list
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 #    opt.combat.one_shot_each: One shot for each special weapon
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
