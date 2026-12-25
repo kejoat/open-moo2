@@ -28,7 +28,8 @@ namespace seat_test {
 using namespace openmoo2;
 namespace fs = std::filesystem;
 
-inline constexpr int kScreenTicks = 60;  // longer than every fade
+// Longer than every fade and the moment after it in which a call takes no click (ui::kCallDeafTicks).
+inline constexpr int kScreenTicks = 90;
 inline constexpr render::Point kTurn{576, 455};
 using Edit = std::function<void(save::SaveFile&)>;
 
