@@ -12,6 +12,8 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "monitor_gpu.hpp"
@@ -219,14 +221,18 @@ struct Window::Impl {
     MonitorState monitor_state = MonitorState::off;
     render::MonitorWatchdog watchdog{};
     bool cheap = false;
+    bool driver_reset = false;  // the next frame makes the textures anew
+    int failing_uploads = 0;    // test runs: so many pictures still fail
     std::chrono::steady_clock::time_point last_present{};
     std::function<void(const render::Rgba32Image&)> grab;
     std::unique_ptr<SessionEndWatch> session_end;  // after the window: goes first
 
-    [[nodiscard]] bool monitor_drawn() const noexcept {
-        return monitor.enabled() && passes.ready() && monitor_state != MonitorState::failed &&
-               monitor_state != MonitorState::too_slow;
+    // The look of an old monitor is wanted and was not given up.
+    [[nodiscard]] bool monitor_wanted() const noexcept {
+        return monitor.enabled() && monitor_state != MonitorState::unavailable &&
+               monitor_state != MonitorState::failed && monitor_state != MonitorState::too_slow;
     }
+    [[nodiscard]] bool monitor_drawn() const noexcept { return monitor_wanted() && passes.ready(); }
     // The time between two presents is the frame time the player sees.
     void watch_frame_time() {
         const auto now = std::chrono::steady_clock::now();
@@ -321,14 +327,7 @@ Window::Window(const WindowOptions& options) : impl_(std::make_unique<Impl>()) {
 // Makes the renderer (anew): the graphics card's for the monitor look, else SDL's default, else software.
 void Window::create_renderer(bool graphics_card) {
     impl_->passes.destroy();
-    impl_->enlarged.reset();
-    impl_->enlarged_size = {};
-    impl_->film.reset();
-    impl_->film_size = {};
-    impl_->film_window.reset();
-    impl_->film_window_size = {};
-    impl_->texture.reset();
-    impl_->texture_size = {};
+    forget_textures();
     impl_->renderer.reset();
     // SDL_HINT_RENDER_DRIVER (set by a headless Platform) picks the driver; otherwise SDL's default order.
     const char* hint = SDL_GetHint(SDL_HINT_RENDER_DRIVER);
@@ -354,6 +353,59 @@ void Window::create_renderer(bool graphics_card) {
         detail::warn_sdl_error("SDL_SetRenderVSync", "1");
         OPENMOO2_LOG_DEBUG("platform", "renderer '{}' made, vsync={}", impl_->renderer_name, impl_->vsync);
     }
+}
+
+void Window::forget_textures() noexcept {
+    impl_->enlarged.reset();
+    impl_->enlarged_size = {};
+    impl_->film.reset();
+    impl_->film_size = {};
+    impl_->film_window.reset();
+    impl_->film_window_size = {};
+    impl_->texture.reset();
+    impl_->texture_size = {};
+}
+
+// The renderer comes back with the look of an old monitor, unless that was given up before.
+void Window::renew(Renewal what) {
+    const bool look = impl_->monitor_wanted();
+    if (what == Renewal::pictures && !look) {
+        OPENMOO2_LOG_INFO("platform", "the textures are made anew");
+        forget_textures();
+        return;
+    }
+    OPENMOO2_LOG_INFO("platform", "the renderer '{}' is made anew", impl_->renderer_name);
+    create_renderer(look);
+    if (look) {
+        (void)load_monitor_look();
+    }
+}
+
+void Window::show(const std::function<void()>& draw) {
+    draw_with_tries(
+        [&] {
+            if (std::exchange(impl_->driver_reset, false)) {
+                renew(Renewal::pictures);
+            }
+            draw();
+        },
+        [this](Renewal what) { renew(what); },
+        [](std::chrono::milliseconds wait) { std::this_thread::sleep_for(wait); });
+}
+
+void Window::upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what) {
+    const bool refused = impl_->failing_uploads > 0;
+    if (refused) {
+        --impl_->failing_uploads;
+        SDL_SetError("refused by a test run");
+    }
+    if (refused || !SDL_UpdateTexture(texture, nullptr, picture.bytes.data(), static_cast<int>(picture.pitch()))) {
+        detail::throw_sdl_error("SDL_UpdateTexture", std::format("{} {}x{}", what, picture.size.w, picture.size.h));
+    }
+}
+
+void Window::fail_uploads_unseen(int count) {
+    impl_->failing_uploads = count;
 }
 
 void Window::set_vsync(bool on) {
@@ -385,12 +437,7 @@ void Window::set_monitor_look(const MonitorValues& values) {
         if (impl_->renderer_name != "gpu") {
             create_renderer(true);
         }
-        const std::string error = impl_->renderer_name == "gpu"
-                                      ? impl_->passes.create(impl_->renderer.get())
-                                      : std::format("the renderer '{}' has no shaders", impl_->renderer_name);
-        if (!error.empty()) {
-            impl_->monitor_state = MonitorState::unavailable;
-            OPENMOO2_LOG_WARN("platform", "old monitor look not possible here, plain picture: {}", error);
+        if (!load_monitor_look()) {
             return;
         }
     }
@@ -398,6 +445,17 @@ void Window::set_monitor_look(const MonitorValues& values) {
     OPENMOO2_LOG_INFO(
         "platform", "old monitor look: scanlines {}, stripes {}, glow {}, corners {}, curve {} (renderer '{}')",
         values.scanlines, values.stripes, values.glow, values.corners, values.curve, impl_->renderer_name);
+}
+
+bool Window::load_monitor_look() {
+    const std::string error = impl_->renderer_name == "gpu"
+                                  ? impl_->passes.create(impl_->renderer.get())
+                                  : std::format("the renderer '{}' has no shaders", impl_->renderer_name);
+    if (!error.empty()) {
+        impl_->monitor_state = MonitorState::unavailable;
+        OPENMOO2_LOG_WARN("platform", "old monitor look not possible here, plain picture: {}", error);
+    }
+    return error.empty();
 }
 
 MonitorState Window::monitor_state() const noexcept {
@@ -510,6 +568,13 @@ std::vector<Event> Window::poll_events() {
             case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 events.push_back({.type = EventType::mouse_leave});
+                break;
+            case SDL_EVENT_RENDER_DEVICE_RESET:
+                // The driver came back, but every texture is an empty shell now.
+                impl_->driver_reset = true;
+                break;
+            case SDL_EVENT_RENDER_DEVICE_LOST:
+                OPENMOO2_LOG_WARN("platform", "the graphics driver is gone: the next picture takes another renderer");
                 break;
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 OPENMOO2_LOG_DEBUG("platform", "window resized, output {}x{} pixels", output_size().w, output_size().h);
@@ -651,6 +716,11 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
                            size.h, presentation.logical.w, presentation.logical.h);
         throw PlatformError("Window::present", "", "picture size does not match the presentation");
     }
+    show([&] { draw_frame(picture, presentation); });
+}
+
+void Window::draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation) {
+    const render::Size size = picture.size;
     SDL_Renderer* renderer = impl_->renderer.get();
     if (!impl_->texture || impl_->texture_size != size) {
         impl_->texture.reset(
@@ -661,9 +731,7 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
         OPENMOO2_LOG_DEBUG("platform", "picture size {}x{}", size.w, size.h);
         impl_->texture_size = size;
     }
-    if (!SDL_UpdateTexture(impl_->texture.get(), nullptr, picture.bytes.data(), static_cast<int>(picture.pitch()))) {
-        detail::throw_sdl_error("SDL_UpdateTexture", std::format("size={}x{}", size.w, size.h));
-    }
+    upload(impl_->texture.get(), picture, "picture");
     if (!SDL_SetTextureScaleMode(impl_->texture.get(),
                                  presentation.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)) {
         detail::warn_sdl_error("SDL_SetTextureScaleMode", presentation.smooth ? "linear" : "nearest");
@@ -739,16 +807,22 @@ void Window::finish_frame() {
 
 // Shows a film with the window's own pixels.
 void Window::present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh) {
-    SDL_Renderer* renderer = impl_->renderer.get();
     impl_->watch_frame_time();
     const render::Size out = output_size();
     if (picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0) {
+        SDL_Renderer* renderer = impl_->renderer.get();
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         finish_frame();
         return;
     }
-    const render::Size size = picture->size;
+    show([&] { draw_film(*picture, place, out, fresh); });
+}
+
+// A new texture takes the picture in any case, so a film goes on where it is.
+void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh) {
+    SDL_Renderer* renderer = impl_->renderer.get();
+    const render::Size size = picture.size;
     if (!impl_->film || impl_->film_size != size) {
         impl_->film.reset(
             SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, size.w, size.h));
@@ -762,9 +836,8 @@ void Window::present_film(const render::Rgba32Image* picture, render::Rect place
             detail::warn_sdl_error("SDL_SetTextureScaleMode", "film, linear");
         }
     }
-    if (fresh &&
-        !SDL_UpdateTexture(impl_->film.get(), nullptr, picture->bytes.data(), static_cast<int>(picture->pitch()))) {
-        detail::throw_sdl_error("SDL_UpdateTexture", std::format("film {}x{}", size.w, size.h));
+    if (fresh) {
+        upload(impl_->film.get(), picture, "film");
     }
     // Without the old monitor the film goes straight to its place.
     SDL_Texture* whole = impl_->monitor_drawn() ? film_in_window(place, out) : nullptr;

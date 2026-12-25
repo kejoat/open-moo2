@@ -14,6 +14,7 @@
 #include "openmoo2/core/monitor_settings.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/platform/display_control.hpp"
+#include "openmoo2/platform/frame_tries.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -157,6 +158,8 @@ public:
     void click_unseen(render::Point at);
     // A character for test runs, as the system hands it to an open text field; without one nothing happens.
     void type_unseen(std::uint32_t character);
+    // For test runs: the next `count` pictures do not reach the graphics card, as after a reset of its driver.
+    void fail_uploads_unseen(int count);
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;
@@ -166,7 +169,8 @@ public:
                                               render::Size resolution = {}) const;
 
     // Uploads the canvas through the palette and draws it at presentation.dest. The canvas must have the size
-    // presentation.logical. Throws PlatformError.
+    // presentation.logical. When the graphics driver was reset, the textures or the renderer are made anew first
+    // (frame_tries.hpp). Throws PlatformError when that does not help either.
     void present(const render::Framebuffer8& canvas, const formats::Palette& palette,
                  const render::Presentation& presentation);
     // The same for a finished RGBA picture of the size presentation.logical.
@@ -207,6 +211,18 @@ private:
     // The film drawn into a picture of the window's size, for the look of an old monitor; null when that fails.
     SDL_Texture* film_in_window(render::Rect place, render::Size out);
     void create_renderer(bool graphics_card);
+    // Loads the look of an old monitor for the renderer; false = not possible here, monitor_state() says so.
+    bool load_monitor_look();
+    // Every texture is made anew at its next use.
+    void forget_textures() noexcept;
+    // The textures, or everything that draws, made anew after a frame that failed.
+    void renew(Renewal what);
+    // Draws a frame, with what is made anew in between when it fails.
+    void show(const std::function<void()>& draw);
+    void draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation);
+    // Hands a picture to its texture. Throws PlatformError.
+    void upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what);
+    void draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh);
 
     struct Impl;
     std::unique_ptr<Impl> impl_;
