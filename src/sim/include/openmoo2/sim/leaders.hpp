@@ -119,6 +119,7 @@ private:
     [[nodiscard]] std::uint32_t skills(int lid) const { return s_.leaders.u32(lid, 0x26); }
     // Limits and picks.
     [[nodiscard]] bool counts_towards_limit(int lid) const;
+    [[nodiscard]] bool finds_place(int lid, int player) const;
     [[nodiscard]] std::int64_t turns_played() const { return s_.stardate - r_.start_stardate; }
     [[nodiscard]] bool famous_of(int player) const;
     // Records a side effect for the caller.
