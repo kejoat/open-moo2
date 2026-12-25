@@ -1471,11 +1471,12 @@ void AudienceScreen::begin_better(const sim::Command& proposal) {
     }
     state_.message = text;
     shown_message_ = 0;
-    // Only what he can give has a line (0x1BD5B); with nothing to give the proposal is refused at once.
+    // Only what he can give has a line (0x1BD5B), money as in the gift menu with more than 100 BC; with nothing to
+    // give the proposal is refused at once.
     const AudienceMenuText& all = art_->better_menu;
     const std::array<std::pair<std::uint8_t, bool>, 3> kinds{{{std::uint8_t{3}, !view_.offers.gift_systems.empty()},
                                                               {std::uint8_t{2}, !view_.offers.gift_techs.empty()},
-                                                              {std::uint8_t{4}, !view_.offers.gift_money.empty()}}};
+                                                              {std::uint8_t{4}, view_.offers.gift[4]}}};
     state_.pick = {all.heading, {}};
     better_kinds_.clear();
     for (std::size_t i = 0; i < kinds.size() && i < all.entries.size(); ++i) {
@@ -1822,6 +1823,10 @@ Transition AudienceScreen::react(const InputEvent& event) {
             return Transition::stay();
         }
         if (event.key == Key::escape && escape_leaves_) {
+            if (state_.level == AudienceLevel::counter && pending_ && handlers_.send) {
+                choose(1);  // "forget it": the empire was asked, so the proposal counts
+                return Transition::stay();
+            }
             if (state_.level != AudienceLevel::main && state_.level != AudienceLevel::counter) {
                 if (better_) {
                     decline_better();
