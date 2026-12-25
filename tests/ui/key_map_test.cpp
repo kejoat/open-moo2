@@ -301,6 +301,34 @@ TEST_CASE("keys: finding and the notes have their own keys (#298, #304)", "[ui][
     CHECK(ui::apply_key_bindings("find", letter('x'), keys)->character == 'x');  // typed, not an action
 }
 
+// The place of Shift + T with keys of the player's own, while "run turns" is off as at first (S132) and with it.
+TEST_CASE("keys: own keys around Shift + T end one turn only where the player put that (#1053)", "[ui][keys]") {
+    ComfortFeatures off;
+    ComfortFeatures on;
+    on.run_turns = true;
+    const auto act = [](const KeyBindings& keys, char c, bool shift, const ComfortFeatures& f) {
+        ui::InputEvent e = letter(c);
+        e.shift = shift;
+        const auto moved = ui::apply_key_bindings("galaxy-map", e, keys);
+        return moved ? ui::comfort_action("galaxy-map", *moved, f) : std::nullopt;
+    };
+    KeyBindings run_on_x;  // the run of turns on another key
+    run_on_x.keys[action("run_turns")] = {key_of('x'), KeyChord{}};
+    CHECK_FALSE(act(run_on_x, 'x', false, off).has_value());
+    CHECK(act(run_on_x, 'x', false, on) == ui::ComfortAction::run_turns);
+    for (const ComfortFeatures* f : {&off, &on}) {
+        CHECK_FALSE(act(run_on_x, 't', true, *f).has_value());
+        CHECK(act(run_on_x, 't', false, *f) == ui::ComfortAction::end_turn);
+    }
+    KeyBindings end_on_shift;  // one turn on Shift + T, chosen by the player: his choice counts
+    end_on_shift.keys[action("end_turn")] = {key_of('t', true), KeyChord{}};
+    end_on_shift.keys[action("run_turns")] = {key_of('x'), KeyChord{}};
+    for (const ComfortFeatures* f : {&off, &on}) {
+        CHECK(act(end_on_shift, 't', true, *f) == ui::ComfortAction::end_turn);
+        CHECK_FALSE(act(end_on_shift, 't', false, *f).has_value());
+    }
+}
+
 TEST_CASE("keys: a letter of the player's own lets all ships of a battle wait (#699)", "[ui][keys]") {
     KeyBindings keys;
     keys.keys[action("battle_wait_all")] = {key_of('x'), KeyChord{}};

@@ -96,9 +96,11 @@ TEST_CASE("comfort keys: Shift + T never ends a single turn", "[ui][comforts]") 
     ComfortFeatures on;
     ui::InputEvent run = letter('t');
     run.shift = true;
+    CHECK_FALSE(ui::comfort_action("galaxy-map", run, on));  // off at first (S132): nothing, not one turn unasked
+    CHECK(ui::comfort_action("galaxy-map", letter('t'), on) == ComfortAction::end_turn);
+    on.run_turns = true;
     CHECK(ui::comfort_action("galaxy-map", run, on) == ComfortAction::run_turns);
-    on.run_turns = false;
-    CHECK_FALSE(ui::comfort_action("galaxy-map", run, on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", run, ComfortFeatures::none()));  // Classic: the map's own key
     CHECK(ui::comfort_action("galaxy-map", letter('t'), on) == ComfortAction::end_turn);
 }
 

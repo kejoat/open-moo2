@@ -34,7 +34,7 @@ TEST_CASE("comfort keys: each has its own switch, Classic has none of them", "[u
     ComfortFeatures c;
     c.message_log = false;
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('m'), c));
-    CHECK(ui::comfort_action("galaxy-map", letter('t', true), c) == ComfortAction::end_turn);  // off at first (S132)
+    CHECK_FALSE(ui::comfort_action("galaxy-map", letter('t', true), c));  // off at first (S132)
     c.run_turns = true;
     CHECK(ui::comfort_action("galaxy-map", letter('t', true), c) == ComfortAction::run_turns);
 

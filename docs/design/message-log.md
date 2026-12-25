@@ -115,7 +115,7 @@ It is built from the original's own parts like the settings dialog ([`native-loo
 
 ## Run turns (#294)
 
-Key **Shift + T** on the galaxy map (switch `run_turns`, off at first since S132, page Gameplay; with it off Shift + T ends one turn as before) ends
+Key **Shift + T** on the galaxy map (switch `run_turns`, off at first since S132, page Gameplay; with it off Shift + T does nothing in the Remake, and in Classic it ends the turn like T, as in the original) ends
 turns one after the other. A box in the original's help-box look (turn, how far, "press any key or click to stop") stands
 over the map between the turns; **any key or click** ends the run.
 
