@@ -169,8 +169,6 @@ public:
             shown_again();
         }
     }
-    // A button's field and its lit picture, the one under the pointer; empty for one the menu does not have.
-    [[nodiscard]] HeldButton lit_button(MenuButton button) const;
     // Remake: the help box of a button that the player's help texts do not know (right click).
     using Explain = std::function<Transition(MenuWord word)>;
     void set_explain(Explain explain) { explain_ = std::move(explain); }

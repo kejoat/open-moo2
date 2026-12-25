@@ -43,7 +43,6 @@ struct ComfortFeatures {
     // They show something the player did not ask for, but help everybody: on by default (#433).
     bool turn_warning = true;    // a question before ending a turn with idle colonies or without a research project
     bool tooltips = true;        // a short explanation when the pointer rests on a picture without a text
-    bool tutorial = false;       // the guided first game (#306); off until asked for
     bool edge_scroll = false;    // the galaxy map scrolls while the pointer touches the window's edge (#437)
     bool seamless_zoom = false;  // the galaxy map zooms without steps and closer than the original (#600)
     bool map_depth = true;       // with it far stars stay behind and nebulae have veils (#1005, S119)
@@ -100,7 +99,6 @@ struct ComfortFeatures {
                 .encyclopedia = false,
                 .turn_warning = false,
                 .tooltips = false,
-                .tutorial = false,
                 .edge_scroll = false,
                 .seamless_zoom = false,
                 .map_depth = false,
@@ -146,7 +144,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
+inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Schirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptschirm; {help} zeigt die Liste der Tasten."},
@@ -213,9 +211,6 @@ inline constexpr std::array<ComfortFlag, 44> kComfortFlags{{
      "message log and the menus.",
      "Eine kurze Erklärung, wo der Zeiger ruht: Flotten und Werte der Karte, eine Kolonie, die Kolonieliste, das "
      "Meldungsprotokoll und die Menüs."},
-    {"tutorial", &ComfortFeatures::tutorial, "Tutorial", "Einführung",
-     "A short guided game, one step at a time; switching it on starts at the first step.",
-     "Ein kurzes geführtes Spiel, Schritt für Schritt; beim Einschalten beginnt es von vorn."},
     {"edge_scroll", &ComfortFeatures::edge_scroll, "Scroll the map at the edge", "Karte am Rand verschieben",
      "The zoomed galaxy map scrolls while the pointer touches the edge of the window.",
      "Die vergrößerte Sternenkarte verschiebt sich, solange der Zeiger den Fensterrand berührt."},

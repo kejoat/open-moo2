@@ -145,7 +145,7 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 open; one that fills the screen (the options screen) is still drawn and leaves out its console while `place_taken()`. A second page must not open while
 one waits further down (under its Rules window or its keys), because that one still holds the older values, nor a second menu over a question of the
 first: ask `app::settings_may_open(stack)`, as F10 does. A page writes back its whole copy of the settings; values without a row that the program may
-change meanwhile (the save slot used last, step and offer of the tutorial) are kept by `app::settings_of_page()`.
+change meanwhile (the save slot used last, the answer about the tutorial) are kept by `app::settings_of_page()`.
 
 ### Where a new setting goes
 
@@ -248,15 +248,14 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 23 | spies | `stop_spies` | F |
 |  | 24 | events | `stop_events` | F |
 |  | 25 | the turn summary | `stop_summary` | F |
-| Helpers | 26 | the guided first game | `tutorial` | F |
-|  | 27 | build lists | `build_lists` | F |
-|  | 28 | ships explore by themselves | `scouts` | F |
-|  | 29 | take back orders | `undo_orders` | F |
-|  | 30 | endless items leave the build list | `game_drop_endless_items` | O |
-| Recording | 31 | record the game | `replays` | F |
-|  | 32 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
+| Helpers | 26 | build lists | `build_lists` | F |
+|  | 27 | ships explore by themselves | `scouts` | F |
+|  | 28 | take back orders | `undo_orders` | F |
+|  | 29 | endless items leave the build list | `game_drop_endless_items` | O |
+| Recording | 30 | record the game | `replays` | F |
+|  | 31 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
 
-32 rows, 7 headings.
+31 rows, 7 headings.
 
 ### Controls
 
@@ -345,7 +344,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
 | `build_list` | the player's lists, changed with their own window |
-| `game_last_slot`, `new_game_*`, `last_rules_classic`, `tutorial_offered`, `tutorial_step` | the program's memory |
+| `game_last_slot`, `new_game_*`, `last_rules_classic`, `tutorial_offered` | the program's memory |
 
 The rule options themselves (133 fixes, 35 changes, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.

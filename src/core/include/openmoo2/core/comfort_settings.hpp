@@ -116,10 +116,7 @@ struct ComfortSettings {
     bool video_letterbox = true;        // Remake: films as large as the window allows (#520)
     OverlaySettings overlays{};         // Modern: information layers on the original screens (off = original look)
     ComfortFeatures comforts{};         // Modern: keys, quick save, warnings, wheel, tooltips (#234)
-    // The tutorial (#306): whether it was offered at a first start, and the step it stands at. The switch is
-    // ComfortFeatures::tutorial.
-    bool tutorial_offered = false;
-    int tutorial_step = 0;
+    bool tutorial_offered = false;      // the question of the first start was answered (#306)
     AccessSettings access{};
     KeyBindings keys{};  // the player's own keys (#299)            // Modern: accessibility (#297), all off by default
     Widescreen widescreen = Widescreen::fill;

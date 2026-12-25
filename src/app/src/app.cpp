@@ -72,7 +72,7 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/app/turn_reports.hpp"
-#include "openmoo2/app/tutorial_guide.hpp"
+#include "openmoo2/app/tutorial_offer.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/audio/volume_sink.hpp"
@@ -5324,16 +5324,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     };
     Comforts comforts(options, session, stack, comfort);
     EdgeScroll edge_scroll;  // the map at the window's edge (#437, Remake)
-    // The tutorial (#306): it only reads the game; its switch and step go to the settings file.
-    TutorialGuide tutorial(session, stack, comfort, stored,
-                           tutorial_may_offer(options, classic_mode) && !settings_file.empty(),
-                           [&](bool on, int step, bool offered) {
-                               stored.comforts.tutorial = on;
-                               stored.tutorial_step = step;
-                               stored.tutorial_offered = offered;
-                               comfort.comforts.tutorial = on && !classic_mode;
-                               session.comforts.tutorial = comfort.comforts.tutorial;
+    // The question of the first start (#306, #1068); its answer goes to the settings file.
+    TutorialOffer tutorial(session, stack,
+                           tutorial_may_offer(options, classic_mode) && !settings_file.empty() &&
+                               !stored.tutorial_offered && !tutorial_folder(options).empty(),
+                           [&](bool yes) {
+                               stored.tutorial_offered = true;
                                store_settings();
+                               if (yes) {
+                                   stack.request(open_tutorial(options, session));
+                               }
                            });
     // The guide of a campaign (#532): what it clicks goes the way of the player's clicks, past its own lock.
     CampaignGuide guide(

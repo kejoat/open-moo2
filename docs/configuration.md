@@ -539,11 +539,6 @@ stop_summary = true
 
 # --- Helpers ---
 
-# A short guided game, one step at a time; switching it on starts at the first step.
-# Values: true or false. Default: false. Example: tutorial = true
-# Only in the Remake.
-tutorial = false
-
 # Q on a colony, its build screen or the colonies list: your own build lists, also for new colonies. Your own
 # keys: key_build_lists.
 # Values: true or false. Default: true. Example: build_lists = false
@@ -1121,13 +1116,8 @@ new_game_invaders = true
 # Only in the Remake.
 moved_settings = 0
 
-# Whether the tutorial was offered at the first start.
+# Whether the question about the tutorial at the first start was answered.
 # Values: true or false. Default: false. Example: tutorial_offered = true
 # Only in the Remake.
 tutorial_offered = false
-
-# The step the tutorial stands at.
-# Values: a whole number 0 to 9. Default: 0. Example: tutorial_step = 2
-# Only in the Remake.
-tutorial_step = 0
 ```

@@ -526,21 +526,42 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
         }));
 }
 
-Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session) {
-    auto files = campaign::read_folder(content::from_utf8(options.campaign));
+// Reads the folder and starts what is in it; `name` is what an error calls it.
+Expected<ui::Transition, std::string> start_folder(const Options& options, Session& session,
+                                                   const std::filesystem::path& folder, const std::string& name) {
+    auto files = campaign::read_folder(folder);
     if (!files) {
-        return Unexpected<std::string>{std::format("--campaign {}: {}", options.campaign, files.error())};
+        return Unexpected<std::string>{std::format("{}: {}", name, files.error())};
     }
     auto package = campaign::open_package(std::move(*files));
     if (!package) {
-        return Unexpected<std::string>{std::format("--campaign {}: it cannot be played:\n{}", options.campaign,
-                                                   campaign::sentences_of(package.error()))};
+        return Unexpected<std::string>{
+            std::format("{}: it cannot be played:\n{}", name, campaign::sentences_of(package.error()))};
     }
     for (const campaign::Problem& warning : (*package)->warnings) {
         OPENMOO2_LOG_WARN("app", "campaign: {}", warning.sentence());
     }
     return start_campaign(options, session, std::move(*package),
                           campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal));
+}
+
+Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session) {
+    return start_folder(options, session, content::from_utf8(options.campaign), "--campaign " + options.campaign);
+}
+
+std::filesystem::path tutorial_folder(const Options& options) {
+    for (const std::filesystem::path& all : {shipped_campaigns(options), campaign_folder(options)}) {
+        std::error_code ec;
+        if (!all.empty() && std::filesystem::exists(all / "tutorial" / "campaign.json", ec)) {
+            return all / "tutorial";
+        }
+    }
+    return {};
+}
+
+ui::Transition open_tutorial(const Options& options, Session& session) {
+    auto started = start_folder(options, session, tutorial_folder(options), "tutorial");
+    return started ? std::move(*started) : stop_with(session, started.error());
 }
 
 void install_campaigns(const Options& options, Session& session) {
