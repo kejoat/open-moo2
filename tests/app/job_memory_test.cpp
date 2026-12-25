@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The job values the original remembers of the colony it calculated last, between the orders of a game (#718): a
 // building sold keeps its effect until another colony is calculated. Hand-made game without data.
+#include "../../src/app/src/job_memory.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
@@ -9,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "../../src/app/src/job_memory.hpp"
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_record.hpp"
