@@ -741,6 +741,7 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             }
             break;
         case 5:
+            third = rules.diplomacy.fix_spy_truce_pair ? h : 0;  // the original always names empire 0
             break;
         case 6:
             break;  // checked below with the tech list

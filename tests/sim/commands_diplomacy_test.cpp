@@ -464,6 +464,44 @@ TEST_CASE("diplomacy commands: the scene of two humans draws three numbers at it
     CHECK_FALSE(parse_command("talk 0 2 2").has_value());
 }
 
+TEST_CASE("diplomacy commands: a promise not to spy holds for the empire that asked, with the repair (#832)",
+          "[commands][diplomacy][fixes]") {
+    constexpr int kTruce = 0x806, kSecondHuman = 2;
+    // Empires 0 and 2 are humans and ask the computer empire in turn; whom its truce counter names afterwards.
+    const auto truce_with = [](const TurnRules& rules, int asker) {
+        std::array<int, 3> counted{};
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            TurnState s = diplomacy_state();
+            s.rng = Rng(seed * 7919U);
+            s.players.w8(asker, dip::kCtl, 100);
+            for (const auto& [a, b] : {std::pair{kAi, asker}, std::pair{asker, kAi}}) {
+                s.players.w8(a, dip::kContact + b, 1);
+                for (const int field : {dip::kRep, dip::kAtt, dip::kAttTarget}) {
+                    s.players.w8(a, field + b, 100);
+                }
+            }
+            const CommandResult r = apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 5}, asker));
+            REQUIRE(r.ok());
+            for (int o = 0; o < 3; ++o) {
+                counted.at(static_cast<std::size_t>(o)) += r.answer == 1 && s.players.u8(kAi, kTruce + o) != 0 ? 1 : 0;
+            }
+        }
+        return counted;
+    };
+    const TurnRules off = classic_rules();
+    TurnRules on = off;
+    on.diplomacy.fix_spy_truce_pair = true;
+    const auto one = truce_with(off, kHuman);
+    CHECK(one.at(kHuman) > 0);
+    CHECK(truce_with(on, kHuman) == one);
+    const auto wrong = truce_with(off, kSecondHuman);
+    CHECK(wrong.at(0) > 0);
+    CHECK(wrong.at(kSecondHuman) == 0);
+    const auto right = truce_with(on, kSecondHuman);
+    CHECK(right.at(kSecondHuman) == wrong.at(0));
+    CHECK(right.at(0) == 0);
+}
+
 TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
     const TurnRules rules = classic_rules();
     TurnState s = diplomacy_state();
