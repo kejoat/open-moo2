@@ -666,7 +666,8 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
 - **A map without the screens before it** (a second attempt after a defeat, a loaded game): the steps that speak only of the screens of a new game, or of the question for the
   star's name, count as done (#1085).
 - **END GUIDE:** in a campaign with `"saving": "never"` one question, then the main menu (S78); else only the guide ends and the game goes on.
-- A guided map shows no box with goals at its start and no box with its result: the guide has said both.
+- While the guide speaks the map shows no box with goals at its start, and none with its result when the last step ends together with the map: the guide has said both. When it
+  ends before the map does (it spoke of the first turns only, or END GUIDE), the goals come over the map at that moment, and at the end the result as on every map. A defeat always has its box (#1087).
 
 | `mark` | With | What it is |
 |---|---|---|

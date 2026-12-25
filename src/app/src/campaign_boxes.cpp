@@ -257,11 +257,16 @@ bool goals_key_free(const KeyBindings& keys) {
     return meant && meant->key == press.key && meant->character == press.character;
 }
 
+bool guide_speaks(const CampaignGame& game) {
+    const campaign::Guide& guide = game.station().map.guide;
+    return !guide.empty() && (game.guide_to_end || static_cast<std::size_t>(game.guide_step) < guide.steps.size());
+}
+
 std::vector<CampaignBox> briefing_boxes(const Session& session, const CampaignGame& game,
                                         const std::vector<sim::MissionNews>& news) {
     const Words words{session, *game.package, game.run, game.state.variables};
     std::vector<CampaignBox> out = briefing_pages(game, words);
-    if (game.station().map.guide.empty()) {  // a guide says itself what is to be done
+    if (!guide_speaks(game)) {  // a guide says itself what is to be done
         std::string goals = goals_text(session, game, words);
         if (goals_key_free(session.keys)) {
             goals += "\n\n" + std::string{campaign_words(session, "The key O on the map shows this again.",
