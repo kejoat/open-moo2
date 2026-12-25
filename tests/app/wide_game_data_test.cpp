@@ -824,10 +824,10 @@ TEST_CASE("new game: a galaxy that fits the window is the galaxy of that shape",
         sim::GalaxyShape shape;
     };
     for (const auto& [canvas, size, empires, shape] :
-         {Case{kUltra, 1, 5, sim::GalaxyShape::wide_21_9}, Case{kSuper, 1, 8, sim::GalaxyShape::wide_21_9},
-          Case{kSuper, 2, 7, sim::GalaxyShape::wide_21_9}, Case{kSuper, 2, 8, sim::GalaxyShape::wide_32_9},
-          Case{kSuper, 3, kRandom, sim::GalaxyShape::wide_21_9}, Case{kFull, 1, 5, sim::GalaxyShape::wide_16_9},
-          Case{{640, 480}, 1, 5, sim::GalaxyShape::original}}) {
+         {Case{kUltra, 1, 5, sim::GalaxyShape::wide_21_9}, Case{kUltra, 1, 4, sim::GalaxyShape::wide_16_9},
+          Case{kSuper, 1, 8, sim::GalaxyShape::wide_21_9}, Case{kSuper, 2, 7, sim::GalaxyShape::wide_21_9},
+          Case{kSuper, 2, 8, sim::GalaxyShape::wide_32_9}, Case{kSuper, 3, kRandom, sim::GalaxyShape::wide_16_9},
+          Case{kFull, 1, 5, sim::GalaxyShape::wide_16_9}, Case{{640, 480}, 1, 5, sim::GalaxyShape::original}}) {
         INFO("canvas " << canvas.w << "x" << canvas.h << ", size " << int{size} << ", empires " << int{empires});
         std::vector<std::string> named;
         if (const auto id = sim::shape_option(shape); !id.empty()) {
