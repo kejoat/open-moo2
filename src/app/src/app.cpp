@@ -946,10 +946,28 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         rules_notice = {rules_of_save(Language::english).text, rules_of_save(Language::german).text};
     }
     // The rules chosen for a game stand beside a save of the original; without them it is another game (#992). The
-    // Remake says so over the window that asks for them once more. Classic has the warning of the reader in its log.
+    // Remake says so over the window that asks for them once more, Classic over the map (#1181): its game goes on
+    // without the bug fixes.
     const bool remake_run = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
     const bool choice_lost = save_read->settings_lost && remake_run;
-    if (choice_lost) {
+    if (save_read->settings_lost && !remake_run) {
+        if (save_read->match == save::SidecarMatch::stale) {
+            rules_notice = {
+                "The bug fixes chosen for this game are off: their file beside the save does not belong to it any "
+                "more, "
+                "because the save was changed or replaced since. The game goes on by the rules of the original.",
+                "Die Korrekturen, die für dieses Spiel gewählt waren, sind aus: Ihre Datei neben dem Spielstand gehört "
+                "nicht mehr zu ihm, denn er wurde seitdem geändert oder ersetzt. Es geht nach den Regeln des Originals "
+                "weiter."};
+        } else {
+            rules_notice = {
+                "The file beside this save with the bug fixes chosen for the game is damaged. So they are off, and the "
+                "game goes on by the rules of the original.",
+                "Die Datei neben diesem Spielstand mit den Korrekturen, die für das Spiel gewählt waren, ist "
+                "beschädigt. "
+                "Deshalb sind sie aus, und es geht nach den Regeln des Originals weiter."};
+        }
+    } else if (choice_lost) {
         rules_notice = {
             "The rules you had chosen for this game are missing: their file beside the save is damaged, or another "
             "program has saved the game since. Please choose them once more.",

@@ -97,6 +97,13 @@ KeptSidecar kept_sidecar(const std::filesystem::path& path, std::span<const std:
     return {.belongs = true, .sidecar = std::move(*read)};
 }
 
+// Whether a damaged sidecar may have named rules the player chose: a line of one is left in it, or the line that
+// follows them in every sidecar (serialize_sidecar) is not, so nobody can know.
+bool may_name_rules(std::string_view text) {
+    const auto has_line = [text](std::string_view key) { return text.find(std::format("\n{} ", key)) != text.npos; };
+    return has_line("option") || has_line("overlay") || !has_line("rules-hash");
+}
+
 // Leaves at `.old` of `path` what belongs to the save at `from`: a copy of its sidecar, whatever it holds, or the line
 // that there is none (nothing for a file that is no save). True when it is on the disk.
 bool keep_sidecar_of(const std::filesystem::path& from, const std::filesystem::path& sidecar,
@@ -313,7 +320,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
         }
     }
     if (!sidecar) {
-        out.settings_lost = true;
+        out.settings_lost = !companion || !*companion || may_name_rules(**companion);
         out.warnings.push_back(std::format("ignoring the sidecar, loading as Classic: {}", sidecar.error().message));
         OPENMOO2_LOG_DEBUG("save", "'{}' loaded as Classic: the sidecar is unreadable ({})", log::path_str(path),
                            to_string(sidecar.error().code));

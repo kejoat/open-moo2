@@ -32,8 +32,9 @@ struct LoadedSave {
     // a Remake save: its settings in sidecar form (mode modern, rule set, options, journal; save_sha256 empty).
     std::optional<Sidecar> sidecar{};
     SidecarMatch match = SidecarMatch::none;
-    // A sidecar with settings stood beside the save and could not be used: it is damaged, or another program has
-    // written the save since. The player is told, for the game goes on by the original's rules.
+    // A sidecar with chosen rules stood beside the save and could not be used: it belongs to other bytes (`match` is
+    // stale), or it is damaged and nothing in it proves that no rule was chosen. The player is told, for the game goes
+    // on by the original's rules.
     bool settings_lost = false;
     // One sentence each for a sidecar that was ignored (stale, unreadable) or comes from a newer program version.
     std::vector<std::string> warnings{};

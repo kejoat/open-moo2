@@ -265,8 +265,8 @@ TEST_CASE("app: a save without a sidecar loads as Classic, a stale sidecar is ig
     CHECK(stale.rules_notice[0].empty());  // it held no bug fixes, so nothing is missing
 }
 
-TEST_CASE("app: when the chosen rules of a game are missing the Remake says so once, Classic writes it down (#992)",
-          "[app][sidecar]") {
+TEST_CASE("app: when the chosen rules of a game are missing the program says so, once (#992, #1181)",
+          "[app][sidecar][classic]") {
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         for (const bool damaged : {false, true}) {
             INFO((mode == save::SidecarMode::classic ? "Classic" : "Remake") << ", damaged " << damaged);
@@ -297,12 +297,19 @@ TEST_CASE("app: when the chosen rules of a game are missing the Remake says so o
             CHECK_FALSE(app::rule_option_on(s, "fix.popup.colony_ship_count"));  // and the menu shows it off
             if (mode == save::SidecarMode::classic) {
                 CHECK_FALSE(s.sidecar.has_value());
-                CHECK(s.rules_notice[0].empty());
-                // Saved again, everything fits.
+                CHECK_FALSE(s.rules_choice_pending);
+                CHECK(s.rules_notice[0].starts_with(damaged ? "The file beside this save" : "The bug fixes chosen"));
+                CHECK(s.rules_notice[0].find(damaged ? "is damaged" : "changed or replaced") != std::string::npos);
+                CHECK(s.rules_notice[1].find("Korrekturen") != std::string::npos);
+                CHECK(s.rules_notice[1].ends_with("nach den Regeln des Originals weiter."));
+                // Saved again, everything fits: no sentence any more.
                 REQUIRE(app::write_game_save(s, *s.save, f.save_path).empty());
                 const auto again = save::load_save_with_sidecar(f.save_path);
                 REQUIRE(again.has_value());
                 CHECK_FALSE(again->settings_lost);
+                app::Session next = session_with_rules(mode);
+                load(next);
+                CHECK(next.rules_notice[0].empty());
             } else {
                 CHECK(s.rules_choice_pending);
                 CHECK(s.rules_notice[0].find("rules you had chosen") != std::string::npos);
@@ -310,6 +317,40 @@ TEST_CASE("app: when the chosen rules of a game are missing the Remake says so o
             }
         }
     }
+}
+
+TEST_CASE("app: Classic says nothing about bug fixes nobody has chosen (#1181)", "[app][sidecar][classic]") {
+    Fixture f = make_fixture("openmoo2-app-no-fixes");
+    const auto notice = [&f] {
+        app::Session s = session_with_rules(save::SidecarMode::classic);
+        s.game_mode = s.program_mode.emplace(save::SidecarMode::classic);
+        REQUIRE(app::open_galaxy_map(f.options, s));
+        return s.rules_notice[0] + s.rules_notice[1];
+    };
+    // A save of the original, which has no companion file.
+    REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+    std::filesystem::remove(save::sidecar_path(f.save_path));
+    CHECK(notice().empty());
+    // A Classic game without bug fixes: whole, changed by another program since, and with a damaged companion file
+    // whose rest still tells that none was chosen.
+    app::Session writer = session_with_rules(save::SidecarMode::classic);
+    writer.sidecar = save::Sidecar{};
+    writer.sidecar->mode = save::SidecarMode::classic;
+    REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+    CHECK(notice().empty());
+    std::ofstream(save::sidecar_path(f.save_path), std::ios::binary | std::ios::app) << "a line that is none\n";
+    CHECK(save::load_save_with_sidecar(f.save_path)->sidecar.has_value() == false);
+    CHECK(notice().empty());
+    REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+    f.save.header.description = "changed";
+    REQUIRE(save::write_original_save_file(f.save_path, f.save).has_value());
+    CHECK(save::load_save_with_sidecar(f.save_path)->match == save::SidecarMatch::stale);
+    CHECK(notice().empty());
+    // The same damage beside a game with a bug fix.
+    writer.sidecar->options = {"fix.popup.colony_ship_count"};
+    REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+    std::ofstream(save::sidecar_path(f.save_path), std::ios::binary | std::ios::app) << "a line that is none\n";
+    CHECK(notice().starts_with("The file beside this save"));
 }
 
 TEST_CASE("app: writing without rule tables fails with a clear message", "[app][sidecar]") {
