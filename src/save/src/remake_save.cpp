@@ -15,6 +15,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
@@ -1738,7 +1739,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
 }
 
 Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::path& path) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     auto file = read_file_bytes(path, kRemakeMaxFileSize);
     if (!file) {
         const bool large = file.error().why == ReadError::Why::too_large;
@@ -1752,7 +1753,7 @@ Expected<RemakeSave, RemakeError> read_remake_save_file(const std::filesystem::p
 
 Expected<std::uint64_t, RemakeError> write_remake_save_file(const std::filesystem::path& path, const RemakeSave& save,
                                                             Bytes* written) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     const auto bytes = serialize_remake_save(save, name);
     if (!bytes) {
         return Unexpected{bytes.error()};

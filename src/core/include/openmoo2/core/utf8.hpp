@@ -20,15 +20,31 @@ void append_utf8(std::string& out, std::uint32_t c);
 // Bytes in the old Western encoding of Windows (code page 1252, "ANSI" in old editors) as UTF-8.
 [[nodiscard]] std::string from_windows_1252(std::string_view bytes);
 
-// The same text where it is UTF-8, else read as from_windows_1252.
+// Bytes in another old encoding of Windows, by its number; nullopt when they are none in it, and on every other system.
+[[nodiscard]] std::optional<std::string> from_code_page(std::string_view bytes, unsigned page);
+
+// Bytes in the old encoding of this Windows, which is another one in Warsaw than in Vienna; from_windows_1252 where the
+// system does not say.
+[[nodiscard]] std::string from_old_encoding(std::string_view bytes);
+
+// The same text where it is UTF-8, else read as from_old_encoding.
 [[nodiscard]] std::string to_valid_utf8(std::string_view bytes);
 
-// A path out of a text. On Windows bytes that are no UTF-8 are read as from_windows_1252; elsewhere a name is bytes.
+// Whether the name of a file is text on this system. Elsewhere it is bytes, and any of them count.
+#if defined(_WIN32)
+inline constexpr bool kNamesAreText = true;
+#else
+inline constexpr bool kNamesAreText = false;
+#endif
+
+// A path out of a text. On Windows bytes that are no UTF-8 are read as from_old_encoding; elsewhere a name is bytes.
 [[nodiscard]] std::filesystem::path path_from_text(std::string_view text);
 
 // A path as text, with the separators it has. What Windows allows in a name and no text can hold (half of a pair)
 // becomes the replacement sign.
 [[nodiscard]] std::string path_to_text(const std::filesystem::path& path);
+// The same with / on every system, for the names in the messages of the readers.
+[[nodiscard]] std::string path_to_generic_text(const std::filesystem::path& path);
 
 // The last part of a path that a folder's list gave, as text; nullopt for one that is no text (path_to_text): no list
 // of ours can offer it, so it is passed over. The log names each such file once.

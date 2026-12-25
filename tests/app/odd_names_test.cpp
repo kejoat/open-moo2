@@ -23,6 +23,7 @@
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/save/save.hpp"
 
 using namespace openmoo2;
@@ -145,7 +146,7 @@ TEST_CASE("old encoding: the program starts, and the folder with the umlaut coun
     options.language = language;
     CHECK(run_program(dir, options, "at 5 move 1 1\n") == 0);
     const app::LoadedConfig loaded = app::load_config(dir / "openmoo2.ini");
-    CHECK(app::save_folder(options, loaded.config.comfort) == dir / fs::path{std::u8string{u8"M\u00FCller"}});
+    CHECK(app::save_folder(options, loaded.config.comfort) == path_from_text(folder + "/M\xFCller"));
 }
 
 TEST_CASE("odd names: a save folder with one is listed and written to (#1044)", "[app][saves]") {

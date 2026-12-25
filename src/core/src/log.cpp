@@ -612,8 +612,9 @@ std::vector<std::filesystem::path> log_files() {
         result.push_back(path);
         // spdlog names rotated files "<stem>.<n><ext>".
         for (std::size_t i = 1; i <= file.max_files; ++i) {
-            auto rotated =
-                path.parent_path() / (path.stem().string() + "." + std::to_string(i) + path.extension().string());
+            std::filesystem::path rotated = path.parent_path() / path.stem();
+            rotated += "." + std::to_string(i);
+            rotated += path.extension();
             std::error_code ec;
             if (std::filesystem::exists(rotated, ec)) {
                 result.push_back(std::move(rotated));

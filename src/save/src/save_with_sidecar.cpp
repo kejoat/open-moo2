@@ -27,12 +27,12 @@ SaveError remake_error(const RemakeError& e) {
 
 // A Remake save: its game and settings, with a warning when a newer program wrote it.
 Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::filesystem::path& path) {
-    auto remake = parse_remake_save(bytes, path.string());
+    auto remake = parse_remake_save(bytes, path_to_text(path));
     if (!remake) {
         return Unexpected{remake_error(remake.error())};
     }
     // The tables of the original's size, larger star and planet tables (#163) or the records for 13 empires (#434).
-    auto state = to_game_save(*remake, path.string());
+    auto state = to_game_save(*remake, path_to_text(path));
     if (!state) {
         return Unexpected{remake_error(state.error())};
     }
@@ -45,7 +45,7 @@ Expected<LoadedSave, SaveError> load_remake(const Bytes& bytes, const std::files
     if (remake->from_newer) {
         out.warnings.push_back(std::format(
             "{}: written by a newer program (format {}.{}); unknown parts are kept, newer settings may be ignored",
-            path.string(), remake->format_major, remake->format_minor));
+            path_to_text(path), remake->format_major, remake->format_minor));
     }
     out.remake = std::move(remake->meta);
     OPENMOO2_LOG_DEBUG("save", "'{}' loaded as a Remake save: {} bytes, {} warnings", log::path_str(path), bytes.size(),
@@ -116,7 +116,7 @@ std::string replace_both(const std::filesystem::path& path, std::span<const std:
     const std::filesystem::path companion = sidecar_path(path);
     const std::filesystem::path before = sidecar_of_before(path);
     const auto error = [](const std::filesystem::path& file, FileProblem problem, std::size_t size) {
-        return std::format("{}: {}", file.generic_string(), file_problem_text(problem, size));
+        return std::format("{}: {}", path_to_generic_text(file), file_problem_text(problem, size));
     };
     // A saving that did not end comes first: its `.old` may be the only right sidecar and is needed below.
     if (!settle_sidecar(path).in_place) {
@@ -275,7 +275,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
     if (is_remake_save(bytes)) {
         return load_remake(bytes, path);
     }
-    auto parsed = parse_save(bytes, path.string());
+    auto parsed = parse_save(bytes, path_to_text(path));
     if (!parsed) {
         return Unexpected{parsed.error()};
     }
@@ -304,13 +304,13 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
         out.warnings.push_back(std::format(
             "{}: the sidecar does not belong to this save (the save changed after it was written); ignoring it, "
             "loading as Classic",
-            sc_path.string()));
+            path_to_text(sc_path)));
     } else if (out.match == SidecarMatch::ok) {
         if ((*sidecar)->from_newer) {
             out.warnings.push_back(std::format(
                 "{}: written by a newer program (format version {}); unknown keys are kept, newer settings may be "
                 "ignored",
-                sc_path.string(), (*sidecar)->format_version));
+                path_to_text(sc_path), (*sidecar)->format_version));
         }
         out.sidecar = std::move(**sidecar);
         if (out.sidecar->mode == SidecarMode::modern) {
@@ -329,7 +329,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
 std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save, Sidecar settings,
                                     SaveContent* written) {
     log::hide_folder(path.parent_path());
-    const auto bytes = serialize_original_save(save, path.string());
+    const auto bytes = serialize_original_save(save, path_to_text(path));
     if (!bytes) {
         return bytes.error().message;
     }
@@ -341,7 +341,7 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
         settings.unknown.empty() ? kSidecarFormatVersion : std::max(kSidecarFormatVersion, settings.format_version);
     settings.from_newer = false;
     settings.save_sha256 = save_digest(*bytes);
-    auto sidecar_text = serialize_sidecar(settings, sidecar_path(path).string());
+    auto sidecar_text = serialize_sidecar(settings, path_to_text(sidecar_path(path)));
     if (!sidecar_text) {
         return sidecar_text.error().message;
     }
@@ -360,7 +360,7 @@ std::string write_remake_game(const std::filesystem::path& path, const SaveFile&
                               std::string_view origin, std::string_view origin_sha256, SaveContent* written) {
     log::hide_folder(path.parent_path());
     std::optional<Sidecar> carried = settings;
-    auto remake = from_original_save(save, carried, origin, origin_sha256, path.string());
+    auto remake = from_original_save(save, carried, origin, origin_sha256, path_to_text(path));
     if (!remake) {
         return remake.error().message;
     }

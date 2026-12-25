@@ -12,6 +12,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -293,7 +294,7 @@ Expected<std::optional<std::string>, SidecarError> read_sidecar_text(const std::
             OPENMOO2_LOG_TRACE("save", "no sidecar '{}'", log::path_str(path));
             return std::optional<std::string>{};
         }
-        return Unexpected{fail(SidecarErrorCode::io, path.string(), 0, text.error().text())};
+        return Unexpected{fail(SidecarErrorCode::io, path_to_text(path), 0, text.error().text())};
     }
     OPENMOO2_LOG_DEBUG("save", "sidecar '{}': {} bytes read", log::path_str(path), text->size());
     return std::optional<std::string>{std::move(*text)};
@@ -307,7 +308,7 @@ Expected<std::optional<Sidecar>, SidecarError> parse_sidecar_text(
     if (!*text) {
         return std::optional<Sidecar>{};
     }
-    auto sc = parse_sidecar(**text, path.string());
+    auto sc = parse_sidecar(**text, path_to_text(path));
     if (!sc) {
         return Unexpected{sc.error()};
     }
@@ -320,7 +321,7 @@ Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::file
 
 std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar,
                                                std::string* written) {
-    const std::string name = path.string();
+    const std::string name = path_to_text(path);
     const auto text = serialize_sidecar(sidecar, name);
     if (!text) {
         return text.error();
