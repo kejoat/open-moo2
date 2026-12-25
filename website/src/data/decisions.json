@@ -2,20 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q98",
-			"when": "now",
-			"issue": 1177,
-			"title": "Wuffs reads the JPEG pictures: its preview now, or wait?",
-			"asked": "2026-12-25",
-			"about": "You chose Wuffs, a library from Google that is safer by design, and asked whether it can read other formats too. Yes: its stable version reads PNG, GIF, BMP and TGA. JPEG and WebP are only in its preview, and nobody says when that becomes the stable version. WebP is worth having, because many picture services give it. Every further format is one more way in for a damaged file, so we would switch on only JPEG and WebP; PNG is read by our own program already.",
-			"options": [
-				{ "key": "a", "name": "The preview now, for JPEG and WebP", "means": "We take one fixed state of the preview and do not follow every change. The program checks the size of file and picture first and refuses damaged files. When the stable version comes, we change to it." },
-				{ "key": "b", "name": "Wait for the stable version", "means": "Until then only PNG works. There is no date." }
-			],
-			"recommend": "a",
-			"why": "Its safety comes from the way it is built, and that is the same in the preview. Another well-known project has used its JPEG reader since 2023."
-		},
-		{
 			"id": "Q96",
 			"when": "later",
 			"issue": 698,
@@ -40,6 +26,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S133", "issue": 1177, "date": "2026-12-25", "title": "Wuffs reads the player's own pictures", "decision": "Wuffs comes in now, for all picture formats it can read: JPEG, WebP, PNG, GIF, BMP and TGA. And before every release we look for new versions of all libraries, take them in and test them.", "effect": "We take one fixed state of its preview. The rule for releases has its own issue, 1241." },
 		{ "id": "S132", "issue": 1053, "date": "2026-12-25", "title": "Hints for keys that only the Remake has", "decision": "Battle: a quiet blue line above the buttons, and a tip that comes once while the tutorial tips are on; the tips can be reset. Galaxy map: TURN becomes RUN while Shift is held, no line and no boxes with keys. Run turns and All ships wait are off at first and stand in the gameplay settings. Ship design: no button in the bar at the top.", "effect": "Remake only. Where the button of ship design goes instead is asked again with new drawings." },
 		{ "id": "S131", "issue": 1059, "date": "2026-12-25", "title": "German texts of the program: four words", "decision": "All four as proposed (option a): Spielzug for a turn (Runde only in a battle), Fenster for a small window, Behoben for what a repair does, Bauvorlage for the player's own lists of buildings.", "effect": "Our own German texts use them everywhere from batch 142 on. The texts of the game itself do not change." },
 		{ "id": "S130", "issue": 1094, "date": "2026-12-25", "title": "Changing rules in a running game", "decision": "Harmless changes can be switched in a running game, risky ones are locked (option a, the owner's idea). It counts for bug fixes and gameplay rules. A warning says that changes in the middle of a game can lead to unforeseen problems, and the game keeps a copy of the save from before.", "effect": "Remake only. It replaces S23 (rules only before a game starts). What is not tested in a running game stays locked." },
