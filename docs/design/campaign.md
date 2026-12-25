@@ -654,6 +654,7 @@ A map may have a `guide`: steps that say what to do next. The tutorial ([`tutori
 
 - **A step** has `pages` (the box shows them one after the other, NEXT turns them), a `way` and an end, `until`. Without `until` the step only wants
   to be read.
+  A text must fit into the largest box (six lines); a campaign with a longer one cannot be started, and the list of the campaigns names the text (#1088).
 - **The way** says for every screen (`on`: its name in the program) what is marked there, and with `text` what the box says there instead of the last
   page. Of several entries for one screen the first that is not done yet counts, so a step may ask for three clicks on one screen.
 - **`look_at`** (a place of the map, may be missing): before the box of the step appears, the star map shows where that place is (#1010, S110). The map comes

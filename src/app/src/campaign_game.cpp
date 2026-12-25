@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -27,8 +28,10 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -138,6 +141,56 @@ std::string wide_names(const Session& session, const campaign::Package& package)
         }
     }
     return campaign::sentences_of(out);
+}
+
+// The pages of guides that no box can hold (#1088), measured as the author wrote them: a name in braces counts as its
+// braces do. One sentence per mistake, empty = all fit.
+std::string long_pages(const Session& session, const campaign::Package& package) {
+    auto art = session.assets ? ui::load_metal_art(*session.assets)
+                              : Expected<std::shared_ptr<const ui::MetalArt>, std::string>{
+                                    Unexpected<std::string>{std::string{"no data is open"}}};
+    if (!art) {
+        OPENMOO2_LOG_WARN("app", "campaign: the pages of its guides are not measured: {}", art.error());
+        return {};
+    }
+    std::vector<campaign::Problem> out;
+    std::set<std::string> seen;
+    const auto measure = [&](const std::string& key, const std::string& station) {
+        if (key.empty() || !seen.insert(key).second) {
+            return;
+        }
+        for (const std::string& language : package.campaign.languages) {
+            if (package.texts.has(key, language) && !ui::tutorial_text_fits(**art, package.texts.find(key, language))) {
+                out.push_back({.file = std::format("text/{}.json", language),
+                               .line = package.texts.line(key, language),
+                               .station = station,
+                               .text = std::format("the text {} is too long for the box of the guide, which holds {} "
+                                                   "lines: use a second page",
+                                                   key, ui::kTutorialLines)});
+            }
+        }
+    };
+    for (const campaign::Station& s : package.campaign.stations) {
+        for (const campaign::GuideStep& step : s.map.guide.steps) {
+            for (const std::string& page : step.pages) {
+                measure(page, s.id);
+            }
+            for (const campaign::GuidePlace& place : step.way) {
+                measure(place.text, s.id);
+            }
+        }
+    }
+    return campaign::sentences_of(out);
+}
+
+// Everything in the texts that has no room on the screen.
+std::string without_room(const Session& session, const campaign::Package& package) {
+    std::string out = wide_names(session, package);
+    const std::string pages = long_pages(session, package);
+    if (!out.empty() && !pages.empty()) {
+        out += '\n';
+    }
+    return out + pages;
 }
 
 // Writes the author's names of the places into their stars, in the player's language; whether there was one.
@@ -387,7 +440,7 @@ Listed look_at(const Session& session, const std::filesystem::path& folder) {
                           log::untrusted(campaign::sentences_of(package.error()), 4000));
         return out;
     }
-    if (const std::string wide = wide_names(session, **package); !wide.empty()) {
+    if (const std::string wide = without_room(session, **package); !wide.empty()) {
         out.row.summary = wide;
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
                           log::untrusted(wide, 4000));
@@ -497,7 +550,7 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     if (const std::string error = open_data(options, session); !error.empty()) {
         return Unexpected<std::string>{error};
     }
-    if (std::string wide = wide_names(session, *package); !wide.empty()) {
+    if (std::string wide = without_room(session, *package); !wide.empty()) {
         return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
     }
     session.campaign_start.reset();
