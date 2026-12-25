@@ -443,8 +443,9 @@ against the original's whole routine in the routine oracle (method at the end of
 - **The defender's net** (0x3868F, flag 0): when the defender (an empire) has the net at the star, every attacker record
   is hit with the chance of its hull class (`combat.net_chance`): its shields drop to 0 and it takes 20-point hits until
   `rnd(401) + 149` points are spent or it is dead (destroyed records get removed 5; survivors get their shields back);
-  the result becomes -1, and when every ship was destroyed the battle is over without the screen (*verified* for the
-  hits: one battle of the routine oracle, 2026-12-24, #808; the end without the screen is *static*).
+  the result becomes -1, and when every ship was destroyed the battle is over without the screen (*verified (oracle)*: the
+  hits 2026-12-24, #808; the end 2026-12-25, #1105: 60 battles at a colony with the net, one to three small attackers: in the 12 where it took them all a message box, text 0x52, and neither
+  music nor screen nor a round, result -1; where some were left text 0x53 and the screen, or none when the colony had no defence, below).
 - **No battle:** when no defender ship is a warship (kind 0), the net did not end it, it is not the extra star and the
   colony (if any) has no defence building (40, 47, 8, 41, 26, 27, 42), the attacker wins (result 1) without the screen.
 - **Fighter weapons:** for each side below 9 the best point-defence beam (a known kind-0 weapon with modifier bit 4, by
@@ -668,7 +669,7 @@ asked for, the move grid is filled again.
 | raid, capture | in board mode, see below |
 | self destruct | the drive is destroyed and the ship explodes (section 9, 11); the planet slot refuses |
 | end of turn | all remaining ships of the side are done |
-| AUTO | the AUTO word of the side on; the computer plays on from the current ship. A click while it plays takes it back (0x29616, *static*, 2026-12-24): with several people at one computer that of the side whose ship is moving, else that of the player at the screen |
+| AUTO | the AUTO word of the side on; the computer plays on from the current ship. A click while it plays takes it back (0x29616, *verified (oracle)* 2026-12-25, all eight combinations): with several people at one computer that of the side whose ship is moving, else that of the player at the screen, whoever moves |
 | ignore the impact warning | while a move stops because a missile would hit (the warning stands where the radar is): the next move goes all the way |
 | look, scroll | a click on the radar centres the view; the pointer at the screen edge (x < 5, x > 635, y < 5, y > 475) moves it 1 cell a pass, 2 from the 3rd and 3 from the 5th. The view is a word of the battle (sections 10, 12) |
 

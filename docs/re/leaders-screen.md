@@ -32,9 +32,9 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
   for the next human at the computer. Classic does the same, the Remake always opens on the colony page.
 - **The star it opens on** (*verified* 2026-12-23, #235: 0x19453E and 0x1919C6 read in the running game, pictures):
   - LEADERS on the **galaxy map**: the star whose system box is open, if the player has a colony there; else the capital's star. Without
-    a colony there: the next star with one, round the end of the list (0x85BDD, this last step *static*).
+    a colony there: the next star with one, round the end of the list (0x85BDD, *verified (oracle)* 2026-12-25, 600 states).
   - LEADERS on the **fleets screen**: the star whose system was shown last (0x1919C6), in a star's box or on the leaders screen itself. A
-    leader sent off without a look at the star line therefore goes to that star. With no system shown yet: the capital's (*static*).
+    leader sent off without a look at the star line therefore goes to that star. With no system shown yet: as from the map, so the capital's as a rule (0x9453C, *verified (oracle)* 2026-12-25, 600 states).
   - From the **colony screen**: the star of that colony.
   - The remake follows this. The last star may be one without an own colony: the remake shows it, but chooses no star, so nobody can be
     sent there. The original does the same: a click on a leader only selects him, no question comes, and the next click on a star with an own colony un-selects him again (*verified* 2026-12-24).
