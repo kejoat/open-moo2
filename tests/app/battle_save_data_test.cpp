@@ -38,6 +38,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "save_differences.hpp"
@@ -212,7 +213,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             };
             // Closes the console that calls a human back to his map.
             const auto to_map = [](Game& g) {
-                g.run(5);
+                g.run(ui::kCallDeafTicks + 5);  // the console takes no click at once
                 if (g.shown() == "hand-over") {
                     g.click({320, 300});
                 }

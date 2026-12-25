@@ -415,6 +415,47 @@ TEST_CASE("hotseat: the Remake shows the map of the human a window of the turn s
     }
 }
 
+TEST_CASE("hotseat: after a battle of two humans the Remake calls the one who decides (#1128, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    const auto t = given.open(given.made([](save::SaveFile& g) {
+        prepare(g);
+        war(g, 0, 1);
+        g.header.raw[kTacticalOff] = 0;
+        const std::uint16_t star = star_of(g, 0);
+        add_ships(g, kWarship, star, 0, 1);
+        add_ships(g, kWarship, star, 1, 14);
+        add_ships(g, kTransport, star, 1, 6);
+    }));
+    for (const std::uint16_t human : {std::uint16_t{0}, std::uint16_t{1}}) {
+        t->sit(human);
+        t->end_turn();
+    }
+    bool fought = false;
+    for (int n = 0; n < 60 && t->shown() != "colony-popup" && !(fought && t->shown() == "hand-over"); ++n) {
+        const std::string name = t->shown();
+        INFO("window " << n << " " << name);
+        if (name == "battle-target") {
+            choose_target(*t);
+        } else if (name == "tactical") {
+            fought = true;
+            CHECK_FALSE(t->here().has_value());
+            press(*t, ui::Key::character, 'z');  // AUTO of the side whose ship waits
+            for (int k = 0; k < 2000 && t->shown() == name; ++k) {
+                t->stack.tick();
+            }
+        } else {
+            t->click({320, 300});
+        }
+    }
+    REQUIRE(fought);
+    // Human 1 ended the turn, but human 0 has led his ships at the same computer: the map of human 1 is not for him.
+    REQUIRE(t->shown() == "hand-over");
+    t->click({320, 300});
+    CHECK(t->shown() == "colony-popup");
+    CHECK(t->here() == 1);
+}
+
 namespace {
 
 // The lines of the turn just ended in a log, without their places.
