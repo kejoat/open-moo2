@@ -206,6 +206,7 @@ void restore_map_notes(Session& session) {
         return;
     }
     std::size_t empire = session.notes.size();  // lines before any marker belong to nobody
+    std::size_t odd = 0;                        // told once, not line by line: a file can have very many (#1064)
     for (const std::string& line : session.sidecar->map_notes) {
         if (line.starts_with('@')) {
             const auto [end, ec] = std::from_chars(line.data() + 1, line.data() + line.size(), empire);
@@ -213,8 +214,12 @@ void restore_map_notes(Session& session) {
                 empire = session.notes.size();
             }
         } else if (empire < session.notes.size() && !session.notes[empire].add_line(line)) {
-            OPENMOO2_LOG_WARN("app", "map notes: a line is not a note and is left out");
+            ++odd;
         }
+    }
+    if (odd > 0) {
+        OPENMOO2_LOG_WARN("app", "map notes: {} of {} lines are not notes and are left out", odd,
+                          session.sidecar->map_notes.size());
     }
 }
 

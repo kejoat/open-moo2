@@ -169,7 +169,8 @@ std::vector<std::string> format_waiting_windows(std::span<const WaitingWindows> 
 
 std::vector<WaitingWindows> parse_waiting_windows(std::span<const std::string> lines) {
     std::vector<WaitingWindows> out;
-    std::size_t at = 0;  // the block the lines go to
+    std::size_t at = 0;   // the block the lines go to
+    std::size_t odd = 0;  // told once, not line by line: a file can have very many (#1064)
     for (const std::string& line : lines) {
         const auto empire = block_of(line);
         if (empire || out.empty()) {
@@ -182,9 +183,12 @@ std::vector<WaitingWindows> parse_waiting_windows(std::span<const std::string> l
             }
         }
         if (!empire && !parse_line(line, out[at])) {
-            OPENMOO2_LOG_WARN("app", "a waiting window of the save is not understood and left out ({} characters)",
-                              line.size());
+            ++odd;
         }
+    }
+    if (odd > 0) {
+        OPENMOO2_LOG_WARN("app", "waiting windows of the save: {} of {} lines are not understood and left out", odd,
+                          lines.size());
     }
     std::erase_if(out, [](const WaitingWindows& w) { return w.empty(); });
     return out;
