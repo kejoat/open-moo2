@@ -39,6 +39,11 @@ struct DisplayStart {
 };
 [[nodiscard]] DisplayStart start_display(const Options& options);
 
+// The options for the start over again after an import from the settings: what the player has changed in them since the
+// program started counts as in the file, which only a real start reads.
+[[nodiscard]] Options options_of_restart(Options start, const Options& now, const DisplayStart& told,
+                                         Language language);
+
 // What to keep of `now`: what the command line or the configuration file asked for and the player did not touch since
 // (`at_start`) stays as it was remembered before.
 [[nodiscard]] platform::DisplayMemory worth_remembering(const DisplayStart& start,

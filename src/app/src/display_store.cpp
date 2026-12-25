@@ -129,6 +129,29 @@ DisplayStart start_display(const Options& o) {
     return start;
 }
 
+Options options_of_restart(Options start, const Options& now, const DisplayStart& told, Language language) {
+    start.vsync = now.vsync;
+    const bool named = start.pointer && !start.pointer_from_config;  // --pointer: its row goes on saying so
+    start.pointer = now.pointer;
+    start.pointer_from_config = now.pointer.has_value() && !named;
+    if (start.language) {
+        start.language = language;  // --language, or what the player picked over it
+    }
+    if (scripted_run(now)) {
+        return start;  // `told` knows nothing of the window
+    }
+    if (!told.fullscreen) {  // chosen in the settings: window.ini has it
+        start.fullscreen_given = false;
+        start.fullscreen_from_config = false;
+    }
+    if (!told.size_given) {
+        start.window_size = {};
+    }
+    start.monitor = told.monitor;
+    start.resolution = told.resolution;
+    return start;
+}
+
 platform::DisplayMemory worth_remembering(const DisplayStart& start, const platform::DisplayMemory& at_start,
                                           platform::DisplayMemory now) {
     const platform::DisplayMemory before = start.memory.value_or(platform::DisplayMemory{});

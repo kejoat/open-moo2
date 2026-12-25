@@ -4708,8 +4708,8 @@ void set_console_shows_errors(bool shown) noexcept {
 }
 
 // One run of the program; `restart_after_import` is set when the player chose another copy of the game in the settings
-// and imported it: run() then starts the program again with the new data (#292).
-static int run_once(const Options& cli_options, bool& restart_after_import) {
+// and imported it: run() then starts the program again with the new data (#292), with the options in `next`.
+static int run_once(const Options& cli_options, bool& restart_after_import, Options& next) {
     // The comfort settings (#161) of the configuration file, then the command line on top. main_entry() names the file;
     // none = the defaults, so tests never depend on or change the user's settings.
     const std::filesystem::path settings_file = content::from_utf8(cli_options.settings_file);
@@ -5245,7 +5245,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                   .comfort = comfort,
                                   .session = session,
                                   .options = options,
-                                  .in_force = [&] { return effective_comfort_settings(stored, classic_mode); },
+                                  .in_force =
+                                      [&, at_start = stored.monitor] {
+                                          ComfortSettings now = effective_comfort_settings(stored, classic_mode);
+                                          // --monitor-look counts until the player changes the look itself.
+                                          if (options.monitor_look && stored.monitor == at_start) {
+                                              now.monitor.preset = *options.monitor_look;
+                                          }
+                                          return now;
+                                      },
                                   .act = act_on_settings,
                                   .act_on_program = [&] { window.set_vsync(options.vsync && !options.headless); },
                                   .window = [&]() -> SettingsKeeper::Undo {
@@ -5841,6 +5849,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     window.on_session_end({});  // nothing is left to save
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     kept_settings.finish();
+    if (restart_after_import) {
+        next = options_of_restart(cli_options, options, keeper.told(), session.language);
+    }
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
     if (!options.snap.empty() && !snapshot(options.snap)) {
@@ -5853,12 +5864,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
 // Runs the program; again after an import of another copy of the game.
 int run(const Options& cli_options) {
     Options options = cli_options;
+    Options next = cli_options;
     bool restart = false;
-    int code = run_once(options, restart);
+    int code = run_once(options, restart, next);
     while (restart && code == 0) {
         // The player imported another copy from the settings: the same program again, now with the new data. What
         // asked for the screen on the command line was done already.
         restart = false;
+        options = next;
         options.import_screen = false;
         options.import_sources.clear();
         options.settings_screen = false;  // scripted steps of the first run are done
@@ -5866,7 +5879,7 @@ int run(const Options& cli_options) {
         options.input_script.clear();
         options.snap_at.clear();
         OPENMOO2_LOG_INFO("app", "restarting after the import of another copy of the game");
-        code = run_once(options, restart);
+        code = run_once(options, restart, next);
     }
     return code;
 }
