@@ -59,6 +59,9 @@ struct NewGameRules {
     RuleMatrix<kRaceRows, kExtraRow> race_extra{};
     RuleMatrix<kAiRaceRows, kAiRollColumns> ai_race_roll{};  // AI personality by race row and roll
 
+    // Set per game, not read from files: fix.ai.character_picks, the characters go by the picks' real values (#829).
+    bool fix_character_picks = false;
+
     // Reads and validates every newgame.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<NewGameRules, std::string> from_rule_file(const RuleFile& file);
 };

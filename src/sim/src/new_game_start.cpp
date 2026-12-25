@@ -47,6 +47,20 @@ std::uint8_t weighted_ai_pick(Rng& rng, std::array<std::int32_t, N>& w) {
     return k;
 }
 
+// fix.ai.character_picks: the value a pick really has where the original tests `v`. It asks for +1 and +2 food instead
+// of the half units (2, 4) the pick counts in, and for a ship defence of 20 and 40 (really 25, 50) and an attack of 25
+// (really 20): the two were exchanged.
+int real_pick_value(std::size_t k, int v) {
+    constexpr std::size_t kFood = 2, kDefence = 6, kAttack = 7;
+    if (k == kFood) {
+        return 2 * v;
+    }
+    if (k == kDefence) {
+        return v == 20 ? 25 : 50;
+    }
+    return k == kAttack && v == 25 ? 20 : v;
+}
+
 }  // namespace
 
 // Draws each empire's personality (by race and difficulty), objective, ship class mix and theme from its picks.
@@ -62,7 +76,10 @@ void ai_init(Rng& rng, const NewGameRules& rules, std::uint8_t difficulty, std::
         std::array<std::int32_t, 4> mix{2, 1, 2, 1};
         std::array<std::int32_t, 7> theme{2, 2, 1, 2, 1, 2, 3};
         // Every pick an empire has shifts the weights of the objectives, class mixes and themes.
-        const auto is = [&p](std::size_t k, int v) { return static_cast<int>(p[k]) == v; };
+        // The original asks three picks for values they do not have (real_pick_value).
+        const auto is = [&p, &rules](std::size_t k, int v) {
+            return static_cast<int>(p[k]) == (rules.fix_character_picks ? real_pick_value(k, v) : v);
+        };
         const auto add = [](std::int32_t& w, std::int32_t v) { w += v; };
         if (is(1, 50)) {
             objective[5] = 11;

@@ -43,6 +43,9 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
     rules.keep_surplus = on("opt.research.keep_surplus");
 }
 
+void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled) noexcept {
+    rules.fix_character_picks = std::find(enabled.begin(), enabled.end(), "fix.ai.character_picks") != enabled.end();
+}
 
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
