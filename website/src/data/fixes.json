@@ -5395,6 +5395,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.message_to_colony",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Message of the information screen leads to its colony",
+				"de": "Meldung im Informationsfenster führt zur Kolonie"
+			},
+			"sees": {
+				"en": "You click on a message about one of your colonies and land on the map instead of in the colony.",
+				"de": "Du klickst auf eine Meldung über eine deiner Kolonien und landest auf der Karte statt in der Kolonie."
+			},
+			"when": {
+				"en": "In the turn summary of the information screen. The summary that opens by itself after a turn is right.",
+				"de": "In der Rundenübersicht des Informationsfensters. Die Übersicht, die nach einer Runde von selbst aufgeht, ist richtig."
+			},
+			"right": {
+				"en": "The click should open the colony. The game wants that, but forgets it while it closes the screen.",
+				"de": "Der Klick sollte die Kolonie öffnen. Das Spiel will das auch, vergisst es aber beim Schließen des Fensters."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Opens the colony the message is about.",
+				"de": "Öffnet die Kolonie, um die es in der Meldung geht."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "B20"
+			},
+			"issue": 1013,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 1013
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 1013,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ui.planets_both_ships",
 			"state": "switch",
 			"group": "screens",

@@ -3229,7 +3229,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
     screen->set_keep(keep);
-    screen->set_colony_handler([&session](int colony) -> ui::Transition {
+    // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
+    const bool to_colony = rule_option_on(session, "fix.ui.message_to_colony");
+    screen->set_colony_handler([&session, to_colony](int colony) -> ui::Transition {
+        if (!to_colony) {
+            OPENMOO2_LOG_DEBUG("app", "information screen: a message about colony {} leads to the map", colony);
+            return ui::Transition::pop();
+        }
         auto opened = open_colony_screen(session, static_cast<std::uint16_t>(colony));
         if (!opened) {
             OPENMOO2_LOG_WARN("app", "{}", opened.error());
