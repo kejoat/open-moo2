@@ -288,27 +288,36 @@ TEST_CASE("battle save: a result box that waits shows again after loading (#548)
                 INFO("order " << k);
                 const auto saved = through_text(*screen->run()->moves);
                 REQUIRE(saved->open_boxes > 0);
-                auto again = open_screen(loaded(number, *saved), 640);
-                to_box(*again);
-                REQUIRE(again->box_waiting());
-                CHECK(again->run()->moves->open_boxes == saved->open_boxes);
-                CHECK(again->ended() == screen->ended());
-                CHECK(sim::compare_tactical_states(again->run()->state, screen->run()->state).empty());
-                ++boxes;
-                // As if this box had ended the battle: it shows all the same, and the end is told once.
-                auto over = loaded(number, *saved);
-                over->result = 1;
-                int told = 0;
-                over->on_end = [&told](const ui::TacticalRun&, int, int, std::string_view) { ++told; };
-                auto last = open_screen(std::move(over), 640);
-                to_box(*last);
-                REQUIRE(last->box_waiting());
-                CHECK(last->ended());
-                CHECK(told == 1);
                 ui::InputEvent close;
                 close.type = ui::InputEvent::Type::key_down;
                 close.key = ui::Key::escape;
-                again->handle(close);
+                // A new screen hears its canvas and its pointer before the battle starts: the number of the boxes that
+                // wait must outlive both (#1101).
+                for (const auto& [width, system] :
+                     {std::pair{640, false}, std::pair{640, true}, std::pair{1280, false}, std::pair{1280, true}}) {
+                    INFO("width " << width << ", the system's pointer " << system);
+                    auto again = open_screen(loaded(number, *saved), width);
+                    again->set_system_pointer(system);
+                    CHECK(again->run()->moves->open_boxes == saved->open_boxes);
+                    to_box(*again);
+                    REQUIRE(again->box_waiting());
+                    CHECK(again->run()->moves->open_boxes == saved->open_boxes);
+                    CHECK(again->ended() == screen->ended());
+                    CHECK(sim::compare_tactical_states(again->run()->state, screen->run()->state).empty());
+                    // As if this box had ended the battle: it shows all the same, and the end is told once.
+                    auto over = loaded(number, *saved);
+                    over->result = 1;
+                    int told = 0;
+                    over->on_end = [&told](const ui::TacticalRun&, int, int, std::string_view) { ++told; };
+                    auto last = open_screen(std::move(over), width);
+                    last->set_system_pointer(system);
+                    to_box(*last);
+                    REQUIRE(last->box_waiting());
+                    CHECK(last->ended());
+                    CHECK(told == 1);
+                    again->handle(close);
+                }
+                ++boxes;
                 screen->handle(close);
                 // Once closed it is not shown after loading any more.
                 CHECK(screen->run()->moves->open_boxes == saved->open_boxes - 1);

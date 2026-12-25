@@ -869,9 +869,10 @@ std::function<void()> keep_open_boxes(TacticalRun& run, int open) {
     };
 }
 
-// How many boxes still wait, for a save (#548).
+// How many boxes still wait, for a save (#548). Before the battle has started the number is that of the loaded save,
+// which start() still needs: a new screen hears its canvas and its pointer before that (#1091).
 void TacticalScreen::note_boxes() {
-    if (run_ && run_->moves) {
+    if (battle_ && run_ && run_->moves) {
         run_->moves->open_boxes = player_ ? player_->open_boxes() : 0;
     }
 }
