@@ -153,7 +153,7 @@ Both on in the Remake's "Recommended", off in Classic, where the menu of the bug
 ## How to add an option
 
 1. Add an entry to `kRegistry` in `src/sim/src/rule_options.cpp`, **sorted by id** (the test checks id syntax, order,
-   uniqueness and the four texts) and bump the array size. Start with `implemented = false`.
+   uniqueness and the four texts); the list counts itself. Start with `implemented = false`.
 2. Verify the Classic behaviour in the running original (skill `moo2`, `original/README.md`), then write the rule in
    the sim layer behind `if (options.has(id))`-style guard with "off" unchanged, add a unit test for on and off, set
    `implemented = true`.
@@ -165,7 +165,30 @@ Both on in the Remake's "Recommended", off in Classic, where the menu of the bug
    ([`replay.md`](replay.md) "Another version of the program").
 4. A repair of a fault of the original gets its entry in the register ([`fix-register.md`](fix-register.md)); any other
    `opt.*` id goes into its `no_repair` list. `scripts/ci/check_fix_register.py` refuses a switch without one.
-5. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
+5. Which screens show the value or the choice the switch changes? They take `play_rules(session)` (next section). A screen that works out a rule by itself has to be
+   changed by hand: nothing finds it.
+6. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
+
+## One way to the rules (#1112)
+
+What a screen shows before the turn must be what the turn does, with every switch. So nobody in the program gets the rule tables as they were read:
+`Session::rules` is an `app::RulesOfGame` (`app/rules_of_game.hpp`), into which the tables go and out of which they come only with the switches of a game.
+
+| Who asks | Takes |
+|---|---|
+| a screen, an order, the turn | `play_rules(session)`: every table of the turn, the repairs of a tactical battle (`battle`) and the ids they were made with |
+| the making of a new game | `new_game_rules(session)`: the same with the choice of the Rules window, with the tables of the start and the galaxy |
+| a file that is not the running game: a save that is just being opened, a battle (`--tactical`) | `rules_of_file(session, ids)` |
+| a view of the map or a list | `session_view_options(session)`: the switches, and that the Remake hides the orders of others; the views have no default for it |
+| a question about one switch | `rule_option_on(session, id)` |
+| saves and recordings | `session.rules.identity()`: rule set, hash, own tables |
+| the costs of race picks, which no switch reaches | `session.rules.race()` |
+
+One set is made for each list of ids and stays as long as the tables (about 30 KB each, a handful in a run), so nothing old is answered after a load and a reference into a
+set never points to nothing; the turn's thread may ask, too. Whoever keeps a part of a set longer than one statement keeps the pointer: then everybody sees which moment his
+rules are of. A raw table does not compile. `scripts/ci/check_game_rules.py` (CI) refuses the ways around it in all of `src`: the tables by name, switches put into a copy by
+hand, a view without options or a default for them, a part kept without its pointer. **Not found by either:** a screen that works out a rule without asking the tables, and a switch asked by its
+name in one place and forgotten in another.
 
 ## The Rules window
 
@@ -249,7 +272,7 @@ game is offered first; in a running game it shows that game's rules and switches
 
 A fix is a flag in the rule struct it acts on (`ResearchRules`, `DesignRules`, `TurnSmallRules`), set per game by
 `sim::apply_rule_fixes(TurnRules&, ids)` (`src/sim/src/rule_fixes.cpp`) from the sidecar's option list when the app
-builds the turn rules (`make_turn_rules`); the tables and the rule set hash are untouched, and every flag defaults to
+builds the rules of a game ("One way to the rules" above); the tables and the rule set hash are untouched, and every flag defaults to
 "off" = the original. Tests: `tests/sim/rule_fixes_test.cpp`, each with Classic None and the fix side by side.
 
 | Id | 1.31 behaviour (Classic None) | With the fix | Mark of the 1.31 behaviour |

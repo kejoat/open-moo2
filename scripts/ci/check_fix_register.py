@@ -45,9 +45,10 @@ def read_registry(text: str) -> dict[str, dict]:
         if name not in out:
             raise ValueError(f"{REGISTRY}: kHeldBack names {name}, which is no switch")
         out[name]["held_back"] = True
-    size = re.search(r"std::array<RuleOptionDef, (\d+)> kRegistry", text)
-    if size is None or int(size[1]) != len(out):
-        raise ValueError(f"{REGISTRY}: {len(out)} switches read, the list says {size and size[1]}")
+    start = text.find("kRegistry = std::to_array<RuleOptionDef>({")
+    lines = len(re.findall(r'^    \{"', text[start:text.find("\n});", start)], re.M)) if start >= 0 else None
+    if lines != len(out):  # an entry that is written in another way was not read
+        raise ValueError(f"{REGISTRY}: {len(out)} switches read, the list has {lines}")
     return out
 
 
