@@ -464,7 +464,7 @@ TEST_CASE("video: start-up and ending clip lists follow the original's rules", "
     CHECK(ui::ending_steps(E::council_self_turn_end).empty());
 }
 
-TEST_CASE("video options: skip-intro, mute and the Modern-only letterbox", "[app][options][video]") {
+TEST_CASE("video options: skip-intro, mute and the letterbox of the Remake", "[app][options][video]") {
     const auto parse = [](std::initializer_list<std::string_view> a) {
         const std::vector<std::string_view> v(a);
         return app::parse_options(v);
@@ -475,6 +475,6 @@ TEST_CASE("video options: skip-intro, mute and the Modern-only letterbox", "[app
     CHECK(parse({"--video-letterbox"}).options.video_letterbox);
     CHECK(parse({"--modern", "--video-letterbox"}).error.empty());
     const auto bad = parse({"--classic", "--video-letterbox"});
-    CHECK(bad.error.find("Modern") != std::string::npos);
-    CHECK(parse({"--video-letterbox", "--classic"}).error.find("Modern") != std::string::npos);
+    CHECK(bad.error.find("Remake") != std::string::npos);
+    CHECK(parse({"--video-letterbox", "--classic"}).error.find("Remake") != std::string::npos);
 }
