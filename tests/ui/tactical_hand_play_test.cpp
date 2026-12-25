@@ -3,6 +3,7 @@
 // A battle played by hand on the tactical screen without game data (issue #187): an invented battle, clicks and keys
 // become orders, the panel shows the waiting ship.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
@@ -277,71 +278,93 @@ TEST_CASE("tactical screen: the point of the pointer that counts is that of the 
                     stack.handle(e);
                 };
                 const auto owner = [&s](int ship) { return s.combat.ships.u8(ship, sf::owner); };
+                constexpr std::array kIn{render::Point{10, 10}, render::Point{0, 0}, render::Point{19, 0},
+                                         render::Point{0, 19}, render::Point{19, 19}};
+                // The mouse position that puts the point of the pointer on a place in a cell.
+                const auto mouse_on = [&screen, hot](render::Point cell, render::Point in) {
+                    return render::Point{(cell.x - screen.setup().view_x) * 20 + in.x - hot,
+                                         (cell.y - screen.setup().view_y) * 20 + in.y - hot};
+                };
                 // Every cell of the view with its middle and its four corners: where the point of the pointer stands is
-                // what the pointer shows.
+                // what the pointer shows. First as the battle shows itself, then with an enemy in the middle.
                 int targets = 0;
                 int moves_seen = 0;
                 std::optional<render::Point> enemy_cell;
-                const render::Point view{screen.setup().view_x, screen.setup().view_y};
-                for (int cy = view.y + 1; cy < view.y + 17; ++cy) {
-                    for (int cx = view.x + 1; cx < std::min(view.x + width / 20, sim::kTacticalGridW); ++cx) {
-                        const int there = on_grid(cx, cy);
-                        const render::Point cell{(cx - view.x) * 20, (cy - view.y) * 20};
-                        for (const render::Point in : {render::Point{10, 10}, {0, 0}, {19, 0}, {0, 19}, {19, 19}}) {
-                            const render::Point point{cell.x + in.x, cell.y + in.y};
-                            const render::Point mouse{point.x - hot, point.y - hot};
-                            CAPTURE(cx, cy, there, point.x, point.y);
-                            const int shown = stack.pointer_cursor(mouse);
-                            if (shown >= kFirstMove && shown <= kLastMove) {
-                                // The box of the place the ship would fly to is drawn round the point.
-                                send(ui::InputEvent::Type::mouse_move, mouse, ui::MouseButton::left);
-                                const std::int32_t left = screen.setup().hover_x * 20;
-                                const std::int32_t top = screen.setup().hover_y * 20;
-                                const std::int32_t size = screen.setup().hover_size * 20;
-                                CHECK(render::Rect{left, top, size, size}.contains(point));
-                                ++moves_seen;
-                            } else if (there > 0 && there < s.combat.count && owner(there) != owner(s.current)) {
-                                CHECK(shown == kTarget);
-                                ++targets;
-                                enemy_cell = render::Point{cx, cy};
-                            } else if (there > 0 && there < s.combat.count) {
-                                CHECK(shown == (there == s.current ? kNothing : kOwn));
+                const auto look_at_enemy = [&] {
+                    for (int k = 1; k < s.combat.count && !enemy_cell; ++k) {
+                        if (s.combat.ships.u8(k, sf::removed) == 0 && owner(k) != owner(s.current)) {
+                            enemy_cell =
+                                render::Point{s.combat.ships.u8(k, sf::grid_x), s.combat.ships.u8(k, sf::grid_y)};
+                        }
+                    }
+                    REQUIRE(enemy_cell);
+                    (void)screen.order({sim::TacticalOrder::Kind::look, enemy_cell->x, enemy_cell->y});
+                };
+                for (const bool enemy : {false, true}) {
+                    if (enemy) {
+                        look_at_enemy();
+                    }
+                    const render::Point view{screen.setup().view_x, screen.setup().view_y};
+                    for (int cy = view.y + 1; cy < std::min(view.y + 17, sim::kTacticalGridH); ++cy) {
+                        for (int cx = view.x + 1; cx < std::min(view.x + width / 20, sim::kTacticalGridW); ++cx) {
+                            const int there = on_grid(cx, cy);
+                            for (const render::Point in : kIn) {
+                                const render::Point mouse = mouse_on({cx, cy}, in);
+                                const render::Point point{mouse.x + hot, mouse.y + hot};
+                                CAPTURE(enemy, cx, cy, there, point.x, point.y);
+                                const int shown = stack.pointer_cursor(mouse);
+                                if (shown >= kFirstMove && shown <= kLastMove) {
+                                    // The box of the place the ship would fly to is drawn round the point.
+                                    send(ui::InputEvent::Type::mouse_move, mouse, ui::MouseButton::left);
+                                    const std::int32_t size = screen.setup().hover_size * 20;
+                                    CHECK(render::Rect{screen.setup().hover_x * 20, screen.setup().hover_y * 20, size,
+                                                       size}
+                                              .contains(point));
+                                    ++moves_seen;
+                                } else if (there > 0 && there < s.combat.count && owner(there) != owner(s.current)) {
+                                    CHECK(shown == kTarget);
+                                    ++targets;
+                                } else if (there > 0 && there < s.combat.count) {
+                                    CHECK(shown == (there == s.current ? kNothing : kOwn));
+                                }
                             }
                         }
                     }
                 }
                 CHECK(moves_seen > 0);
-                CHECK((targets > 0 || width == 640));
-                if (!enemy_cell) {
-                    continue;
-                }
+                CHECK(targets > 0);
                 // The right button turns to the cell under the point, SCAN asks for the ship under it.
-                const render::Point cell{(enemy_cell->x - view.x) * 20, (enemy_cell->y - view.y) * 20};
                 const int enemy = on_grid(enemy_cell->x, enemy_cell->y);
-                for (const render::Point in : {render::Point{10, 10}, {0, 0}, {19, 0}, {0, 19}, {19, 19}}) {
-                    const render::Point mouse{cell.x + in.x - hot, cell.y + in.y - hot};
+                REQUIRE(enemy > 0);
+                int turned = 0;
+                for (const render::Point in : kIn) {
                     CAPTURE(in.x, in.y);
                     if (screen.waiting()) {
-                        send(ui::InputEvent::Type::mouse_down, mouse, ui::MouseButton::right);
-                        send(ui::InputEvent::Type::mouse_up, mouse, ui::MouseButton::right);
+                        send(ui::InputEvent::Type::mouse_down, mouse_on(*enemy_cell, in), ui::MouseButton::right);
+                        send(ui::InputEvent::Type::mouse_up, mouse_on(*enemy_cell, in), ui::MouseButton::right);
                         const auto lines = moves->lines();
                         REQUIRE_FALSE(lines.empty());
                         CHECK(lines.back() == std::format("order turn {} {}", enemy_cell->x, enemy_cell->y));
+                        ++turned;
                     }
                 }
+                CHECK(turned > 0);
                 for (int k = 0; k < 5000 && !screen.waiting() && !screen.ended(); ++k) {
                     stack.tick();
                 }
                 REQUIRE(screen.waiting());
+                (void)screen.order({sim::TacticalOrder::Kind::look, enemy_cell->x, enemy_cell->y});
                 (void)screen.order({sim::TacticalOrder::Kind::scan_mode});
-                for (const render::Point in : {render::Point{10, 10}, {0, 0}, {19, 0}, {0, 19}, {19, 19}}) {
+                for (const render::Point in : kIn) {
+                    CAPTURE(in.x, in.y);
                     scanned = -1;
-                    (void)click(screen, {cell.x + in.x - hot, cell.y + in.y - hot});
+                    (void)click(screen, mouse_on(*enemy_cell, in));
                     CHECK(scanned == enemy);
                 }
-                // The player takes the other pointer during the battle: at the next event its point counts.
+                // The player takes the other pointer during the battle: its point counts at once.
+                screen.tick();  // the scanned ship's window is closed
                 (void)screen.order({sim::TacticalOrder::Kind::scan_mode});
-                const render::Point corner{cell.x + 19, cell.y + 19};
+                const render::Point corner{mouse_on(*enemy_cell, {19 + hot, 19 + hot})};
                 stack.set_system_pointer(true);
                 CHECK(stack.pointer_cursor(corner) == kTarget);
                 stack.set_system_pointer(false);
