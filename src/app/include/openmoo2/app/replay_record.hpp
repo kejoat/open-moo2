@@ -129,6 +129,7 @@ public:
     // Before ordered() and turned(), only without fix.economy.job_memory: the job values the step began with and those
     // it left (sim::JobMemory, #718). `fresh`: the session had none of its own, they are those of a load.
     void jobs(const Session& session, const sim::JobMemory& before, bool fresh, const sim::JobMemory& after);
+    // In a map of a campaign with marks the order itself is not kept: catch_up() takes what it left.
     void ordered(const Session& session, const sim::Command& command);
     // After a turn end. `entry` holds what the turn was given; `before` is the game it started from.
     void turned(const Session& session, ReplayEntry entry, const save::SaveFile& before);

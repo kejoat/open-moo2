@@ -249,6 +249,34 @@ TEST_CASE("undo: what the program did after an order is done again when the orde
     CHECK_FALSE(s.undo.take_back(s).has_value());
 }
 
+// Without fix.economy.job_memory the next calculation begins with the values of the colony calculated last: after an
+// order was taken back they are those from before it, not those of a load.
+TEST_CASE("undo: the remembered job values come back too (#1164)", "[app][undo]") {
+    const auto values = [](int colony) {
+        sim::JobMemory memory;
+        memory.on = true;
+        memory.sets[0].colony = colony;
+        return memory;
+    };
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    change(s, kTax);
+    s.remembered_jobs = {.of = s.save, .memory = values(1)};
+    s.undo.observe(s);
+    s.remembered_jobs.memory = values(2);  // a screen calculated a colony, after its mark
+    s.undo.observe(s);
+    change(s, kTax);
+    s.remembered_jobs = {.of = s.save, .memory = values(3)};
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 2);
+    REQUIRE(s.undo.take_back(s).has_value());
+    CHECK(s.remembered_jobs.of == s.save);
+    CHECK(s.remembered_jobs.memory == values(2));
+    REQUIRE(s.undo.take_back(s).has_value());
+    CHECK(s.remembered_jobs.of == nullptr);  // there were none: those of a load
+}
+
 TEST_CASE("undo: sent spies come back with it, and the journal's line sends them again (#935)", "[app][undo][replay]") {
     save::Bytes b = test::loadable_galaxy_save_bytes();
     const auto player = [](std::size_t p) { return save::kPlayerOffset + p * save::kPlayerSize; };
