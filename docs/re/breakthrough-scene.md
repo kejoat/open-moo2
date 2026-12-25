@@ -22,6 +22,15 @@ monitor and opens the choice of the next field. A field without a known applicat
 
 The applications come in the order of the field's table (4 per field, 0x17590E + 0x17 x field), only those with state 3.
 
+## Technologies captured with a colony (#1196)
+
+The routine 0x10D0DA (list, count, planet) shows the same room and loop (*static*, 1.31 English; the comparison with a capture is open):
+
+- **one** scene for all technologies of the list, a click goes on to the next one;
+- `SR_R<n>_TR.LBX` stands in place of `_SC` (a finished field) and `_SP` (the theft of a spy);
+- the caption is message 3 of `BILLTEXT.LBX`, code 0x8A = the planet's name;
+- the background music starts anew afterwards.
+
 ## Timing (one pass = one screen clock tick)
 
 - With T = number of passes since the start: scientist frame T mod 35, tube frame (T + 4) mod 13, monitor T - 1 and then its loop. The

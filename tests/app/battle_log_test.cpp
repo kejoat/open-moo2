@@ -166,6 +166,21 @@ TEST_CASE("battle log: the report counts the losses of both sides", "[app][log]"
           "Battle at Place: Blues against Reds; the defender won. Losses: 3 and 1 ships.");
 }
 
+TEST_CASE("battle log: technologies captured with a colony are told to the conqueror alone (#1196)", "[app][log]") {
+    Battle b(true);
+    app::BattleQuestion q = b.ask(Kind::captured);
+    q.attacker = 1;
+    q.techs = {50, 155};
+    b.tables.colonies.w8(kColony, 0, 1);
+    b.log(q);
+    CHECK(b.session.log.empty());  // empire 0 sits at the computer
+    const TurnEvent e = Battle::only(b.session.seats->views[1].log);
+    CHECK(e.text == "Technologies captured with Place: 2.");  // no game data, no names
+    CHECK(e.place == EventPlace::colony);
+    CHECK(e.number == kColony);
+    CHECK(b.session.seats->views[2].log.empty());
+}
+
 TEST_CASE("battle log: questions leave no line, nor does a switched off log", "[app][log]") {
     Battle b;
     for (const Kind kind : {Kind::target, Kind::choice, Kind::bombing, Kind::monster, Kind::film}) {

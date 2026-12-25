@@ -469,6 +469,9 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
                 }
                 env_.screen("ground", colony, attacker);  // replays the fight from inv_.seed and restores the state
                 if (inv_.tech_count != 0) {
+                    if (env_.techs_replay) {
+                        env_.techs_replay(colony, attacker, inv_);
+                    }
                     env_.screen("captured_tech", inv_.tech_count, inv_.planet);
                 }
                 env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, 0);
@@ -482,6 +485,9 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
             case 5: {  // mind control
                 change_owner(colony, attacker, &inv_);
                 if (inv_.tech_count != 0) {
+                    if (env_.techs_replay) {
+                        env_.techs_replay(colony, attacker, inv_);
+                    }
                     env_.screen("captured_tech", inv_.tech_count, s_.colonies.i16(colony, kCoPlanet));
                 }
                 env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star,
