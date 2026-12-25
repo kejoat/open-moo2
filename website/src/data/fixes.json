@@ -7466,6 +7466,59 @@
 			]
 		},
 		{
+			"id": "none.ui.window_without_drive",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Data window of a ship without a drive ends the game",
+				"de": "Datenfenster eines Schiffs ohne Antrieb beendet das Spiel"
+			},
+			"sees": {
+				"en": "A right click on one of your own ships ends the program, and everything since the last save is lost.",
+				"de": "Ein Rechtsklick auf ein eigenes Schiff beendet das Programm, und alles seit dem letzten Speichern ist verloren."
+			},
+			"when": {
+				"en": "When the ship has no drive: warships that a race with fast ships builds before it knows its first drive.",
+				"de": "Wenn das Schiff keinen Antrieb hat: Kriegsschiffe, die eine Rasse mit schnellen Schiffen baut, bevor sie ihren ersten Antrieb kennt."
+			},
+			"right": {
+				"en": "The window opens and shows the data of the ship.",
+				"de": "Das Fenster öffnet sich und zeigt die Daten des Schiffs."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "The original divides by the strength of the drive, which is nothing here. OpenMOO2 does not, and shows the window in both modes. A switch is not needed.",
+				"de": "Das Original teilt durch die Stärke des Antriebs, die hier null ist. OpenMOO2 tut das nicht und zeigt das Fenster in beiden Modi. Ein Schalter ist nicht nötig."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md"
+			},
+			"issue": 1047,
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1047
+				},
+				{
+					"date": "2026-12-25",
+					"event": "checked",
+					"issue": 1047,
+					"note": {
+						"en": "Seen twice in the running game.",
+						"de": "Zweimal im laufenden Spiel gesehen."
+					}
+				}
+			]
+		},
+		{
 			"id": "none.ui.missile_alert_stays",
 			"state": "refuted",
 			"group": "combat",

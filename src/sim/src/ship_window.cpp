@@ -5,6 +5,7 @@
 #include "openmoo2/sim/ship_window.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 #include "command_support.hpp"
@@ -42,12 +43,12 @@ bool works(const RecordTable& t, int special) {
     return bit(t, sf::specials, special) && !bit(t, sf::damaged_specials, special);
 }
 
-// The hull row with the hit points of the record: a ship's class, or the kind of an orbital base.
-int hull_row(const EmpireLayout& lay, const RecordTable& r, int station) {
-    if (r.u8(0, sf::drive) != 0) {
+// The hull row with the hit points of the record: a ship's class, or the kind of an orbital base (`station`).
+int hull_row(const EmpireLayout& lay, const RecordTable& r, std::optional<int> station) {
+    if (!station) {
         return r.u8(0, sf::hull_class);
     }
-    return lay.is(SpecialOwner::invaders, r.u8(0, sf::owner)) ? 8 : station;
+    return lay.is(SpecialOwner::invaders, r.u8(0, sf::owner)) ? 8 : *station;
 }
 
 // Hull row of the colony's orbital base.
@@ -64,9 +65,9 @@ int station_of(const RecordTable& colonies, int colony) {
     return 6;
 }
 
-// The window's values from a combat record.
+// The window's values from a combat record; `station` is set for an orbital base, or what counts as one.
 void fill(ShipWindowView& v, const RecordTable& players, const RecordTable& leaders, const DesignRules& design,
-          const CombatRules& combat, int station) {
+          const CombatRules& combat, std::optional<int> station) {
     const RecordTable& r = v.record;
     const EmpireLayout& lay = layout_of(players);
     v.layout = lay;
@@ -164,7 +165,10 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     r.w16(0, sf::beam_attack, d.attack);
     r.w16(0, sf::beam_defence, d.defence);
     r.w16(0, sf::missile_defence, d.evasion);
-    fill(v, ts.players, ts.leaders, rules.design, rules.combat, 6);
+    // A ship without a drive has no window in the original: a division by its drive points ends the program there
+    // (0x4CF97). Its armour is the one of its own hull; only what no empire has built stays as it was.
+    const bool built_by_nobody = r.u8(0, sf::drive) == 0 && layout_of(ts.players).special(r.u8(0, sf::original_owner));
+    fill(v, ts.players, ts.leaders, rules.design, rules.combat, built_by_nobody ? std::optional{6} : std::nullopt);
     ts.ships = kept;
     return v;
 }
@@ -211,7 +215,9 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
         v.record.w8(0, k, c.ships.u8(index, k));
     }
     v.planet = index == 0;
-    fill(v, c.players, c.leaders, design, combat, station_of(c.colony_tab, c.colony_slot));
+    // The original takes every record without a drive for a base here too; the battle's switch says which one is.
+    fill(v, c.players, c.leaders, design, combat,
+         counts_as_base(c, index) ? std::optional{station_of(c.colony_tab, c.colony_slot)} : std::nullopt);
     if (v.planet) {
         v.garrison = planet_garrison(state);
         const int owner = v.record.u8(0, sf::owner);
