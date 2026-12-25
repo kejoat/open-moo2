@@ -47,18 +47,3 @@ TEST_CASE("safe file: the new content takes the old one's place, and a failure l
     CHECK_FALSE(fs::exists(dir / "taken.tmp"));
     CHECK(text_of(file) == "two");
 }
-
-TEST_CASE("safe file: what cannot be read is an answer, never an exception (#992)", "[core]") {
-    const fs::path dir = test::unique_root("openmoo2-read-whole");
-    fs::create_directories(dir / "folder");
-    CHECK_FALSE(read_whole_file(dir / "missing").has_value());
-    CHECK_FALSE(read_whole_file(dir / "folder").has_value());  // Linux opens a folder and fails only at its first byte
-    const fs::path file = dir / "file";
-    REQUIRE_FALSE(replace_file(file, bytes_of("")).has_value());
-    CHECK(read_whole_file(file) == std::string{});
-    std::string long_text(40000, 'x');  // more than one step, with a zero and an end of line in it
-    long_text[17] = '\0';
-    long_text[16384] = '\n';
-    REQUIRE_FALSE(replace_file(file, bytes_of(long_text)).has_value());
-    CHECK(read_whole_file(file) == long_text);
-}

@@ -4,16 +4,17 @@
 #include "openmoo2/content/rule_set.hpp"
 
 #include <algorithm>
-#include <fstream>
-#include <iterator>
 #include <system_error>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace openmoo2::content {
 namespace {
+
+constexpr std::uint64_t kMostRuleBytes = 16ULL * 1024 * 1024;  // of one *.rules file
 
 // The *.rules files of a folder in name order.
 std::vector<std::filesystem::path> rule_files(const std::filesystem::path& dir, std::error_code& ec) {
@@ -43,12 +44,11 @@ Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::
     }
     std::vector<RuleFile> out;
     for (const auto& f : files) {
-        std::ifstream in(f, std::ios::binary);
-        if (!in) {
-            return Unexpected{"cannot open " + to_utf8(f)};
+        const auto text = read_file_text(f, kMostRuleBytes);
+        if (!text) {
+            return Unexpected{to_utf8(f) + ": " + text.error().text()};
         }
-        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        auto parsed = RuleFile::parse(text, to_utf8(f.filename()));
+        auto parsed = RuleFile::parse(*text, to_utf8(f.filename()));
         if (!parsed) {
             return Unexpected{to_utf8(dir) + ": " + parsed.error()};
         }
@@ -65,9 +65,8 @@ bool shipped_rule_set(const std::filesystem::path& root, std::string_view base) 
     std::error_code ec;
     Sha256 sha;
     for (const std::filesystem::path& file : rule_files(root / std::string(base), ec)) {
-        std::ifstream in(file, std::ios::binary);
-        std::string text = to_utf8(file.filename()) + "\n";
-        text.append(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        const auto content = read_file_text(file, kMostRuleBytes);
+        std::string text = to_utf8(file.filename()) + "\n" + (content ? *content : std::string{});
         std::erase(text, '\r');
         sha.update(text);
     }

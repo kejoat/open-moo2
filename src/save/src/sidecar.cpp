@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/sha256.hpp"
 
@@ -297,24 +298,36 @@ std::filesystem::path sidecar_path(const std::filesystem::path& save_path) {
     return p;
 }
 
-Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path) {
-    const std::string name = path.string();
-    std::error_code ec;
-    if (!std::filesystem::exists(path, ec)) {
-        OPENMOO2_LOG_TRACE("save", "no sidecar '{}'", log::path_str(path));
+Expected<std::optional<std::string>, SidecarError> read_sidecar_text(const std::filesystem::path& path) {
+    auto text = read_file_text(path, kMaxSidecarFile);
+    if (!text) {
+        if (text.error().why == ReadError::Why::missing) {
+            OPENMOO2_LOG_TRACE("save", "no sidecar '{}'", log::path_str(path));
+            return std::optional<std::string>{};
+        }
+        return Unexpected{fail(SidecarErrorCode::io, path.string(), 0, text.error().text())};
+    }
+    OPENMOO2_LOG_DEBUG("save", "sidecar '{}': {} bytes read", log::path_str(path), text->size());
+    return std::optional<std::string>{std::move(*text)};
+}
+
+Expected<std::optional<Sidecar>, SidecarError> parse_sidecar_text(
+    const Expected<std::optional<std::string>, SidecarError>& text, const std::filesystem::path& path) {
+    if (!text) {
+        return Unexpected{text.error()};
+    }
+    if (!*text) {
         return std::optional<Sidecar>{};
     }
-    const auto content = read_whole_file(path);
-    if (!content) {
-        return Unexpected{fail(SidecarErrorCode::io, name, 0, "cannot open the file for reading")};
-    }
-    const std::string& text = *content;
-    OPENMOO2_LOG_DEBUG("save", "sidecar '{}': {} bytes read", log::path_str(path), text.size());
-    auto sc = parse_sidecar(text, name);
+    auto sc = parse_sidecar(**text, path.string());
     if (!sc) {
         return Unexpected{sc.error()};
     }
     return std::optional<Sidecar>{std::move(*sc)};
+}
+
+Expected<std::optional<Sidecar>, SidecarError> read_sidecar_file(const std::filesystem::path& path) {
+    return parse_sidecar_text(read_sidecar_text(path), path);
 }
 
 std::optional<SidecarError> write_sidecar_file(const std::filesystem::path& path, const Sidecar& sidecar,

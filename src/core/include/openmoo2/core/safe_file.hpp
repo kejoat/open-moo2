@@ -35,10 +35,6 @@ void drop_beside(const std::filesystem::path& file) noexcept;
 [[nodiscard]] std::optional<FileProblem> replace_file(const std::filesystem::path& file,
                                                       std::span<const std::uint8_t> bytes);
 
-// The whole content of a file; nullopt when it is missing, is a folder or cannot be read to its end. Never throws for
-// the file's sake: iterators over a stream buffer do on Linux, in the middle of a saving (#992).
-[[nodiscard]] std::optional<std::string> read_whole_file(const std::filesystem::path& file);
-
 // What a message says about a file of `bytes` bytes that was not written.
 [[nodiscard]] std::string file_problem_text(FileProblem problem, std::size_t bytes);
 
