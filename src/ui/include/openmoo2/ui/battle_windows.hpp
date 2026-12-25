@@ -21,6 +21,9 @@ namespace openmoo2::ui {
 
 // A cloaked ship of another side than the viewer's: nothing new is told about it (#470).
 [[nodiscard]] bool battle_ship_cloaked(const sim::TacticalState& state, int ship, int viewer);
+// The panel in the turn of such a ship, with `battle_hide_cloaked` (#1154): nothing of the ship, only that it is
+// hidden. False when `shown` is none: the panel stays as it is.
+bool hide_battle_turn(TacticalPanel& panel, const sim::TacticalState& state, int shown, int viewer, Language language);
 
 // The numbers of one line of the weapon list; "-" = nothing to tell.
 struct BattleNumbers {
