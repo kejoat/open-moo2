@@ -102,8 +102,8 @@ diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT mess
 mode is 2 or 3) the empire does not talk: the message is DIPLOMS entry `0x7E + (treaty byte < 4)` and the scene has no menu. The room
 stays as its entrance starts (the entrance's first picture, no hologram, no movement) with the header and the message, whose outline is
 complete; the remake's picture equals the capture. The remake draws it from `AudienceView::talks` (`AudienceState::empty_room`). **After a council ruling the player refused** (mode 3, [`council.md`](council.md)) no
-empire talks to him any more, not even one with a peace treaty (*verified* DOSBox 2026-12-24: the word 0x1920E2 set to 3 gives message 0x7F, with 0 the same empire greets with 0x80); the remake does not ask
-for the mode there (#921, faults). An attitude
+empire talks to him any more, not even one with a peace treaty (*verified* DOSBox 2026-12-24: the word 0x1920E2 set to 3 gives message 0x7F, with 0 the same empire greets with 0x80; again
+2026-12-25 with the word in a loaded save, three draws at the opening, picture recorded). The remake: `sim::empire_talks` (#969). A campaign whose council does not end the game sets the word back to 1 (#963). An attitude
 of -100 alone did not trigger it (a capture with a war and attitude -100 shows the normal menu).
 
 ## Draws of an audience the player opens (#458)

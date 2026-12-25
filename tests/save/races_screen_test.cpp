@@ -12,6 +12,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -330,4 +331,27 @@ TEST_CASE("races screen: the picker's star crosses by star kind and holder", "[s
     CHECK(save::picker_dot_colour(5, true, 4) == -1);   // kind 5 stays white
     CHECK(save::picker_dot_colour(6, false, 0) == 9);   // kind 6 has its own cross, held or not
     CHECK(save::picker_dot_colour(6, true, 4) == 9);
+}
+
+TEST_CASE("audience view: after a ruling of the council nobody talks to the viewer (#969)", "[save][audience]") {
+    save::Bytes b = crafted_save();
+    meet(b, 2);
+    const Rules rules = classic_rules();
+    for (const int word : {0, 1, 2, 3}) {
+        CAPTURE(word);
+        b[save::kCouncilSessionOffset] = static_cast<std::uint8_t>(word);
+        b[save::kCouncilSessionOffset + 1] = 0;
+        const auto file = save::parse_save(b, "crafted");
+        REQUIRE(file);
+        const auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted");
+        REQUIRE(v);
+        CHECK(v->talks == (word < 2));
+        CHECK(v->refusal_message == 0x7F);
+        // The scene draws the music and the wording twice, and the exchange's lists only for an empire that talks.
+        sim::Rng rng(file->header.rng_seed);
+        for (int k = 0; k < (word < 2 ? 3 : 2); ++k) {
+            (void)rng.next_raw();
+        }
+        CHECK(v->greeting_wording == rng.seed());
+    }
 }
