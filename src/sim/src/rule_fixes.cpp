@@ -52,6 +52,7 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
     rules.fix_mind_reader_guard = on("fix.leaders.mind_reader_guard");
     rules.words_spy_hunter = on("fix.leaders.spy_hunter");
     rules.words_mind_reader_level = on("fix.leaders.mind_reader_level");
+    rules.fix_navigator_text = on("fix.leaders.navigator_text");
 }
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {

@@ -4026,7 +4026,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
 }
 
 sim::LeaderRules shown_leader_rules(const Session& session) {
-    const sim::LeaderRules& rules = session.rules->leaders;
+    const sim::LeaderRules rules = leader_rules_of(session);  // with the repairs of this game (#811 to #814)
     return rule_option_on(session, "fix.ui.spy_points") ? sim::with_spy_points(rules) : rules;
 }
 
