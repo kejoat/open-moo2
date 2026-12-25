@@ -257,7 +257,7 @@ std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
     }
     show_names(session, view->row);
     auto art =
-        ui::load_leader_offer_art(*session.assets, view->row, session.rules->leaders, ui::LeaderOfferMode::notice);
+        ui::load_leader_offer_art(*session.assets, view->row, shown_leader_rules(session), ui::LeaderOfferMode::notice);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", art.error());
         return nullptr;

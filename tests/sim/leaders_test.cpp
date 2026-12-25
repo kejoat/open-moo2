@@ -315,3 +315,18 @@ TEST_CASE("leaders: an effect runs where the original runs it, with the tables o
     CHECK(gained == std::vector<int>{kGift});  // the second gift sees the first gain
     CHECK(s.effects.size() == 1);
 }
+
+TEST_CASE("leader rules: the screens print the spy skills as points with the repair (#865)", "[leaders]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = LeaderRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    const LeaderRules shown = with_spy_points(*rules);
+    for (std::size_t skill = 0; skill < shown.skills.size(); ++skill) {
+        const bool spy = skill == 44 || skill == 45 || skill == 48 || skill == 49;
+        CHECK(rules->skills[skill][5] == (spy ? 2 : rules->skills[skill][5]));  // "+%d%%"
+        CHECK(shown.skills[skill][5] == (spy ? 1 : rules->skills[skill][5]));   // "+%d"
+        CHECK(shown.skills[skill][2] == rules->skills[skill][2]);
+    }
+}

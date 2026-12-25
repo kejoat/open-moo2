@@ -97,6 +97,7 @@ struct RacesState {
     int pulse = 0;            // step of the colour of the frames that follow the pointer
     std::int32_t hover = -1;  // the panel under the pointer, -1 none
     std::size_t page = 0;     // of the listed empires, seven on each
+    bool spy_points = false;  // fix.ui.spy_points: "+49" for the viewer's spy values, the original writes "49%"
     RacesMode mode = RacesMode::none;
     // A canvas larger than 640x480: where the parts stand, and the background in that size.
     RacesPlaces places{};
@@ -168,6 +169,7 @@ public:
     // A portrait click in the DECLARE WAR / IGNORE mode (the app asks for the confirmation and sends the command).
     void set_war_handler(EmpireHandler handler) { war_handler_ = std::move(handler); }
     void set_ignore_handler(EmpireHandler handler) { ignore_handler_ = std::move(handler); }
+    void set_spy_points(bool on) noexcept { state_.spy_points = on; }
     // Polled every tick: the view after a command changed the game (nothing when it did not change).
     using Refresh = std::function<std::optional<sim::RacesView>()>;
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }

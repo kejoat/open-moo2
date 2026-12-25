@@ -7228,6 +7228,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.spy_points",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Spy bonuses in points",
+				"de": "Spionageboni in Punkten"
+			},
+			"sees": {
+				"en": "The bonus of the spies looks like a part of something, so 50 percent seem to be half as good again.",
+				"de": "Der Bonus der Spione sieht wie ein Anteil aus, als wären 50 Prozent um die Hälfte besser."
+			},
+			"when": {
+				"en": "Always, on the screen of the races and with a leader who knows spying.",
+				"de": "Immer, auf der Tafel der Völker und bei einem Anführer mit Spionagekenntnis."
+			},
+			"right": {
+				"en": "Points, as the contest of the spies counts them.",
+				"de": "Punkte, wie der Wettstreit der Spione sie zählt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Writes them with a plus and without percent.",
+				"de": "Schreibt sie mit Plus und ohne Prozent."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V197"
+			},
+			"issue": 865,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 865
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 865
+				}
+			]
+		},
+		{
 			"id": "fix.ui.star_and_planet_icons",
 			"state": "switch",
 			"group": "screens",

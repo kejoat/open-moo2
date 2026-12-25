@@ -629,8 +629,11 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
                        art.texts.no_contact);
     }
     // The viewer's spy values.
-    const std::string spy = std::format("{}{}%", art.texts.spy, view.spy_attack);
-    const std::string agent = std::format("{}{}%", art.texts.agent, view.spy_defence);
+    const auto spy_value = [&](int value) {
+        return state.spy_points ? std::format("{:+}", value) : std::format("{}%", value);
+    };
+    const std::string spy = art.texts.spy + spy_value(view.spy_attack);
+    const std::string agent = art.texts.agent + spy_value(view.spy_defence);
     print_centered(surface, fonts, make_style(3, kTextColours), 466 + places.spy_x(), 372 + places.down(), spy);
     print_centered(surface, fonts, make_style(3, kTextColours), 567 + places.agent_x(), 372 + places.down(), agent);
     draw_pointed(surface, art, view, state);
