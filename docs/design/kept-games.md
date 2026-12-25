@@ -21,8 +21,9 @@ the old save of turn 100 is no way of its own, for 100 lies on the way to 200.
 - the next order of Y is not older than the date of X (else a way with few orders of its own would look like the beginning of another one), and
 - Y is at least as far.
 
-Date and time of the files cannot tell it: who opens the lost war once more and ends one turn has a state that is later *and* further than the game he plays. Measured on paper with a
-model of a month of play: the real game was lost in 37 % of the months with "the furthest and the latest state stay", in 3 % by the orders.
+Date and time of the files cannot tell it: who opens the lost war once more and ends one turn has a state that is later *and* further than the game he plays. On paper, in a
+model of an invented player's months, the real game was lost in 37 of 100 months with "the furthest and the latest state stay" and in 3 by the orders; only the comparison counts,
+not the numbers.
 
 ## What is kept, and when
 
@@ -49,7 +50,7 @@ future (a clock that was wrong once) counts as written now.
 ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded. A new attempt at the
 same map of a campaign goes before an older one that got as far.
 
-**Leaving after a mere look writes nothing** (Remake). When nothing was played or ordered since a save was loaded and its file is still there, leaving through the menu or by
+**Leaving after a mere look writes nothing** (Remake). When nothing was played or ordered since a save was loaded and its file still holds the same bytes, leaving through the menu or by
 closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded, so orders, notes on the map, build lists, exploring ships, names
 and answers in a waiting window count as played, and a loaded turn that waits in the middle and has not run again yet does not (#1118). Classic writes slot 10 as the original.
 
@@ -65,7 +66,7 @@ original file. The number says nothing, it is only a free place; one where a fol
 - **The same game is kept already:** of the kept states and the one that comes, those go that lie on the way to another one; of equal ones the one written last stays.
 - **More than five ways** (`kStatesOfGame`): the one goes with which the least is lost beside the others and the running game: first the maps it is ahead of them in a campaign, then the
   turns since their ways parted. It is counted anew after each. The one written last stays when it is worth at least four turns; less than that is what a quick load leaves.
-- **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. Most games have one or two.
+- **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. A game played straight on has one; who tries things out has four or five after a month.
 - **Ten games are kept and an eleventh comes:** first a game in its **first ten turns** makes room, else the game that was **not played for the longest time**, with all its
   states. They become backups (`KEPT3.omsave.backup`), which the page lists last; of one name there are ten at most. When a game was played last is told by the
   newest time of all its saves in the folder, not only of the kept ones; at equal times (a folder that was copied) the lowest date goes. Never the running game, never the one that comes in.

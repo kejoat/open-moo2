@@ -341,6 +341,8 @@ TEST_CASE("kept games: who only looks at a save and leaves writes nothing (#1122
             const std::string old = bytes_of(three);
             fs::remove(three);
             CHECK_FALSE(app::nothing_played(g.session));
+            std::ofstream(three, std::ios::binary) << "put there by somebody else";
+            CHECK_FALSE(app::nothing_played(g.session));
             std::ofstream(three, std::ios::binary) << old;
             CHECK(app::nothing_played(g.session));
             // An order, a note on the map, a turn: anything that a save holds.
