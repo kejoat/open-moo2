@@ -266,6 +266,7 @@ voice_volume = 100
 #    fix.events.diplomatic_events: Diplomatic events change relations
 #    fix.events.monster_end_told: News of the hydra's end
 #  * fix.events.pirate_loot: Pirates never bring money
+#    fix.events.supernova_no_research: A star does not save itself
 #  * fix.fleets.chain_bounds: Fleet icon chain bounds
 #  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
 #  * fix.fleets.settlers_together: Colony and outpost ships do not block each other

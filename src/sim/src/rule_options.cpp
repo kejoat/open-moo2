@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 153> kRegistry{{
+constexpr std::array<RuleOptionDef, 154> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -395,6 +395,13 @@ constexpr std::array<RuleOptionDef, 153> kRegistry{{
      "by it. Fix: always 30 to 50 % of the money, as with less.",
      "1.31: Hast du mehr als etwa 65.000 BC, rechnet das Spiel die Beute eines Piratenüberfalls falsch, und du kannst "
      "dabei sogar Geld gewinnen. Fix: immer 30 bis 50 % des Geldes, wie bei weniger."},
+    {"fix.events.supernova_no_research", F, false, true, "A star does not save itself",
+     "Ein Stern rettet sich nicht selbst",
+     "1.31: the work to save an exploding star is counted from the research done there. Without any it is 0, and the "
+     "danger is over in the next turn. Fix: at least 5 research points for each turn left.",
+     "1.31: Die Arbeit zur Rettung eines explodierenden Sterns wird aus der dortigen Forschung berechnet. Ohne "
+     "Forschung ist sie 0, und die Gefahr ist im nächsten Zug vorbei. Fix: mindestens 5 Forschungspunkte für jeden "
+     "Zug, der bleibt."},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
