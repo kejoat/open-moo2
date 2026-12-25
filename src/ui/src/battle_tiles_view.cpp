@@ -256,24 +256,19 @@ private:
         ship_heading(p, scene_.panel.left.name);
         speed(p);
     }
-    // The speed left in the lower corners of the picture, seen whatever tab is open; nothing for a planet. The word
+    // The speed left in the lower corners of the picture, seen whatever tab is open (battle_speed_text). The word
     // stands only where it covers nothing of the ship and its shields. With `signs` the right corner has the sign of
     // the empire, so the speed stands in the left one.
     void speed(const Place& p) {
-        const auto value = [&](int message) -> std::string {
-            const auto at = std::ranges::find(scene_.panel.systems, scene_.art.texts.message(message),
-                                              &TacticalPanel::System::label);
-            return at == scene_.panel.systems.end() ? std::string{} : at->value;
-        };
-        const std::string left = value(tm::remaining_speed), most = value(tm::max_speed);
-        if (left.empty()) {
+        const std::string numbers = battle_speed_text(scene_.panel, scene_.art.texts);
+        if (numbers.empty()) {
             return;
         }
         constexpr std::int32_t kCorner = 5, kRows = 8;
         const render::TextStyle s = colours_.head;
         if (access_look().signs) {
             clip(p);
-            print(surface_, fonts_, s, p.from + kCorner, kSpeedY, left + "/" + most);
+            print(surface_, fonts_, s, p.from + kCorner, kSpeedY, numbers);
             surface_.clear_clip();
             return;
         }
@@ -292,7 +287,7 @@ private:
         if (free) {
             print(surface_, fonts_, s, from, kSpeedY, word);
         }
-        print_right(surface_, fonts_, s, p.to - 1 - kCorner, kSpeedY, left + "/" + most);
+        print_right(surface_, fonts_, s, p.to - 1 - kCorner, kSpeedY, numbers);
         surface_.clear_clip();
     }
 
@@ -597,6 +592,16 @@ BattleTileHit battle_tile_at(const BattleTilePlan& plan, const BattleOpenTabs& t
         }
     }
     return out;
+}
+
+std::string battle_speed_text(const TacticalPanel& panel, const TacticalTexts& texts) {
+    const auto value = [&](int message) -> std::string {
+        const auto at = std::ranges::find(panel.systems, texts.message(message), &TacticalPanel::System::label);
+        return at == panel.systems.end() ? std::string{} : at->value;
+    };
+    const std::string left = value(tm::remaining_speed), most = value(tm::max_speed);
+    const bool moves = !most.empty() && most != "0" && !most.starts_with('-');
+    return moves && !left.empty() ? left + "/" + most : std::string{};
 }
 
 std::string shortened_line(const render::FontSet& fonts, const render::TextStyle& style, std::string_view text,
