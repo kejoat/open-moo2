@@ -102,6 +102,7 @@ public:
         std::string title{};
         std::string text{};
         std::size_t next = 0;
+        std::string data_title{};  // the title as the data have it, also with the natural names on
     };
     [[nodiscard]] Expected<HelpRecord, std::string> help_record(std::size_t record);
     // The text of help record `record` (HELP.LBX or the data's language variant, entry 0: records of 1403 bytes, the

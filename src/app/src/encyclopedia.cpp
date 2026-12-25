@@ -134,6 +134,9 @@ private:
         page.record = record;
         page.text = std::move(read->text);
         if (page.name.empty()) {
+            if (read->data_title != read->title) {
+                page.also = key_of(read->data_title, german_data_);
+            }
             page.name = std::move(read->title);
         }
         return !page.name.empty() && !page.text.empty();
