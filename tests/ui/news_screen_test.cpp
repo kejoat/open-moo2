@@ -4,8 +4,9 @@
 // comparison with DOSBox captures of the original (owner's PC only). The latter runs when MOO2_LBX_DIR names the data
 // folder and OPENMOO2_NEWS_CASES a local text file with one case per line:
 //
-//   <capture.png> kind=<k> page=<0|1> frame=<n|any> text=<words joined with '_'> [ignore=x,y,w,h]...
+//   <capture.png> kind=<k> page=<0|1> frame=<n|any> text=<words joined with '_'> [names=a,b,...] [ignore=x,y,w,h]...
 //
+// `names`: the ranking behind the headline (kind 31), the best first.
 // `frame=any` tries every picture of the studio and takes the best one (the capture's instant is not known). The texts
 // are the player's data and stay in the local case file.
 #include "openmoo2/ui/news_screen.hpp"
@@ -213,6 +214,12 @@ TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_L
         }
         std::string text = opt["text"];
         std::ranges::replace(text, '_', ' ');
+        std::vector<std::string> names;
+        std::stringstream listed(opt["names"]);
+        for (std::string name; std::getline(listed, name, ',');) {
+            names.push_back(name);
+        }
+        text = ui::with_ranking(text, names);
         const auto art = ui::load_news_art(assets, {{std::stoi(opt["kind"]), text, text}});
         if (!art) {
             WARN(art.error());

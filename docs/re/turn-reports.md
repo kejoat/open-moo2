@@ -175,7 +175,7 @@ numbers):
 | 28 wormhole | 120 | n1 = target, star = a |
 | 29 empire destroyed | 124 + `rnd(4) - 1` | none (the subject) |
 | 30 domination tally | 128 + min(a, 3) | n1 = target |
-| 31 ranking roll | 132 + a, followed by a ranking list of the empires (up to six lines: production, population, a stat word, fleet strength) | n1 = 0 |
+| 31 ranking roll | 132 + a, a = 0 .. 3, followed by a list of the empires ("The ranking" below) | n1 = 0 |
 | 32 Orion visited | 136 + `rnd(4) - 1` | leader_empire = subject |
 | 33 final victory over the invaders of the end game | 140 + `rnd(4) - 1` | none |
 | 34 surrender | 144 + `rnd(4) - 1` | second = target |
@@ -183,6 +183,21 @@ numbers):
 
 The other kinds with a story (the slot's `state` decides) show nothing in the states not listed. The subject of every story is the
 slot's own subject byte; no kind replaces it (the monsters' "destroyed by" and the comet's "struck" texts name the subject, *verified* 2026-12-18 with subject 3).
+
+**The ranking** (kind 31, built by 0x21B6D; #1232). Behind the headline stand the best **six** empires, three in a line, each as place, full stop, race word; best first, of
+equals the lower empire number first. **Every living empire is ranked, also one the player has not met**; the player's own is left out like any other when it is not among the six. The value a says what counts:
+
+| a | Value of an empire |
+|---|---|
+| 0 production | the cost of all buildings of its colonies whose state byte +6 is 0 (0xE2671, the same sum as the second history graph) |
+| 1 population | word +0xA6 |
+| 2 technology | the known technology cost +0x224 |
+| 3 fleet | for every ship in mode 0 or 1 its size class + 1 (0x2223D) |
+
+*Verified* 2026-12-25 in the running original (1.31 English, headless, a save of eight empires with the slot written in, a = 1): order, a tie (20 people each, the lower number first), five of the six not met, the
+places. The other three values are *read* from the code only. Look: the headline is centred as every story, the names are left-aligned at 120, 245 and 370 from the left edge of the text's area (x 176, 301
+and 426 on the screen), one line height apart; the page counts as three rows for its top. In the box without the studio the first column stands at 10 instead of 120 (*read*).
+A name wider than its column (125) runs into the next one in the original; the Remake cuts it with a full stop, Classic does as the original. The message log (Remake) has the same names in one line.
 
 **Draws** (*verified (oracle)* 2026-12-24, #920: 4,000 made-up events of all kinds, stories, values and draws as in the table): the builder draws `rnd(4)` for the kinds with a random variant (29, 32 .. 35) **before** the intro
 line's `rnd(4)`; every announcement draws the intro line's `rnd(4)`. They happen after the turn routine and are visible in
