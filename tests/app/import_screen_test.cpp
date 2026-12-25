@@ -370,7 +370,8 @@ TEST_CASE("import screen: a failed import shows the error and goes back with Ent
     }
 }
 
-TEST_CASE("import screen: Escape stops a running import's page, quit and close end the screen", "[app][first-start]") {
+TEST_CASE("import screen: Escape ends the screen when nothing runs, the pointer lights a button",
+          "[app][first-start]") {
     const fs::path root = fx::scratch("screen-esc");
     const c::EditionTable table = fx::fake_table();
     app::ImportFlow flow(config_for(root, table));
@@ -434,7 +435,7 @@ TEST_CASE("import screen: the importing page shows the stage, the count and a ba
         screen.draw(moved);
         CHECK_FALSE(std::ranges::equal(later.pixels().pixels(), moved.pixels().pixels()));
         CHECK(surface.palette()[0].r == 4);  // the screen sets its own palette: no game data needed
-        // Escape asks the flow to stop (the importer's next file ends the import).
+        // Escape does not end the screen here. That it stops the import: import_flow_test.cpp (#1189).
         CHECK(screen.handle(key(ui::Key::escape)).kind == ui::Transition::Kind::stay);
     }
 }
