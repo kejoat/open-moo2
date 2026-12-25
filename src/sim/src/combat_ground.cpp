@@ -192,7 +192,11 @@ int Combat::resolve_raid(int a, int t, int n) {
     RaidReport report;
     report.ship = a;
     report.target = t;
-    report.bonus_b = strength_b;
+    // Both signed (0x375CB, 0x3763D): a green crew of a weak race is below zero.
+    report.bonus_b = s16(strength_b);
+    if (r_.fix_troop_numbers) {
+        report.bonus_a = s16(strength_a);
+    }
     for (int k = 0; k < s16(n); ++k) {
         int dmg = 0x32;
         const int roll_a = rnd(100);  // the raider's roll first, then the defence's

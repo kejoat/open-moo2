@@ -199,9 +199,12 @@ struct BoardingReport {
 
 // What the box after a raid shows: the parts the raiders hit, in the order of the box's lines.
 struct RaidReport {
-    int ship = 0;                             // the ship that sent the raiders
-    int target = 0;                           // the ship they raided
-    int bonus_b = 0;                          // the defence's strength
+    int ship = 0;     // the ship that sent the raiders
+    int target = 0;   // the ship they raided
+    int bonus_b = 0;  // the defence's strength
+    // The attackers' strength, only with fix.ui.troop_numbers: the original writes its line and then the defence's over
+    // it.
+    std::optional<int> bonus_a{};
     int drive = 0, shield = 0, computer = 0;  // hits; the box tells only whether there were any
     bool shield_gone = false, computer_gone = false;
     struct Part {

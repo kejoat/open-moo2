@@ -631,3 +631,25 @@ TEST_CASE("battle repairs: the invaders' bombs fall in every direction (#740)", 
         }
     }
 }
+
+TEST_CASE("battle repairs: the report of a raid tells the attackers' strength, too (#857)", "[tactical]") {
+    for (const std::string& id : off_and("fix.ui.troop_numbers")) {
+        CAPTURE(id);
+        const auto strength = [&](int crew) {
+            Battle t(id);
+            RaidReport seen;
+            t.b->combat().hooks.raid_report = [&](const RaidReport& r) { seen = r; };
+            t.ships().w8(1, sf::crew_level, crew);
+            t.ships().w8(2, sf::owner, t.ships().u8(1, sf::owner) == 0 ? 1 : 0);  // no raid on an own ship
+            t.b->combat().resolve_raid(1, 2, 4);
+            CHECK(seen.target == 2);
+            CHECK((seen.bonus_b > -200 && seen.bonus_b < 200));  // signed, as in the original: no 65534
+            return seen.bonus_a;
+        };
+        REQUIRE(strength(0).has_value() == !id.empty());
+        if (!id.empty()) {
+            CHECK(*strength(4) > *strength(0));
+            CHECK(*strength(0) > -200);
+        }
+    }
+}

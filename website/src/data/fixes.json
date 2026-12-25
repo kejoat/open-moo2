@@ -7181,8 +7181,8 @@
 				"de": "Zahlen der Bodentruppen"
 			},
 			"sees": {
-				"en": "The strength below the troops is not the sum of the lines above it.",
-				"de": "Die Stärke unter den Truppen ist nicht die Summe der Zeilen darüber."
+				"en": "The strength below the troops is not the sum of the lines above it. After a raid only the strength of the defense is told.",
+				"de": "Die Stärke unter den Truppen ist nicht die Summe der Zeilen darüber. Nach einem Überfall steht nur die Stärke der Verteidigung da."
 			},
 			"when": {
 				"en": "When a computer empire of the two highest levels of difficulty fights on the ground, and when a governor with a skill for ground troops is on the planet.",
@@ -7194,8 +7194,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Shows the whole strength, names the governor and counts him in the garrison box too.",
-				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Kasten der Garnison mit."
+				"en": "Shows the whole strength, names the governor and counts him in the garrison box too. After a raid it adds the line of the attackers.",
+				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Kasten der Garnison mit. Nach einem Überfall kommt die Zeile der Angreifer dazu."
 			},
 			"play": "no",
 			"default": {
@@ -7249,6 +7249,20 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 855
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 857
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 857,
+					"note": {
+						"en": "The box after a raid has the line of the attackers.",
+						"de": "Der Kasten nach einem Überfall hat die Zeile der Angreifer."
+					}
 				}
 			]
 		},
