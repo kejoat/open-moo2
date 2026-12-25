@@ -37,8 +37,8 @@ std::optional<ui::Bilingual> DisplayRows::note(const ui::SettingRow& row) const 
     if (!start_is_set_ || row.topic != kShownAsTopic) {
         return std::nullopt;
     }
-    return ui::Bilingual{"Counts until you quit: the command line says how the game starts.",
-                         "Gilt bis zum Beenden: Wie das Spiel startet, steht in der Befehlszeile."};
+    return ui::Bilingual{"Counts only until you quit: at the start the command line decides.",
+                         "Gilt nur, bis du das Spiel beendest: Beim Start entscheidet die Befehlszeile."};
 }
 
 DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, Chosen chosen)
@@ -53,9 +53,9 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
         {"start_as",
          SettingKind::choice,
          {"Shown as", "Darstellung"},
-         {"Full screen or a window. F11 and Alt + Enter switch at any time. The next start is as you left it.",
-          "Vollbild oder Fenster. F11 und Alt + Enter wechseln jederzeit. Der nächste Start ist, wie du "
-          "aufgehört hast."},
+         {"Full screen or a window. F11 and Alt + Enter switch at any time. The game starts the way you left it.",
+          "Vollbild oder Fenster. F11 und Alt + Enter wechseln jederzeit. Das Spiel startet so, wie du es verlassen "
+          "hast."},
          [this](const ComfortSettings&) { return display_.full_screen() ? 0 : 1; },
          [this, tell](ComfortSettings&, int window) {
              display_.set_full_screen(window == 0);
@@ -81,19 +81,18 @@ DisplayRows::DisplayRows(platform::DisplayControl& display, bool start_is_set, C
                              tell(DisplayChoice::monitor);
                          }
                      }});
-    rows_.push_back(
-        {"resolution",
-         SettingKind::choice,
-         {"Resolution", "Auflösung"},
-         {"Automatic = the monitor's own, the sharpest. A smaller one is enlarged; your desktop stays as it "
-          "is. In a window: its size.",
-          "Automatisch = die des Monitors, am schärfsten. Kleinere werden vergrößert, der Desktop bleibt, wie "
-          "er ist. Im Fenster: dessen Größe."},
-         [this](const ComfortSettings&) { return size_index(); },
-         [this, tell](ComfortSettings&, int index) {
-             choose_size(index);
-             tell(DisplayChoice::size);
-         }});
+    rows_.push_back({"resolution",
+                     SettingKind::choice,
+                     {"Resolution", "Auflösung"},
+                     {"Automatic = the resolution of the monitor, the sharpest. A smaller one is enlarged; your "
+                      "desktop stays as it is. In a window: the size of the window.",
+                      "Automatisch = die Auflösung des Monitors, am schärfsten. Eine kleinere wird vergrößert, der "
+                      "Desktop bleibt, wie er ist. Im Fenster: die Größe des Fensters."},
+                     [this](const ComfortSettings&) { return size_index(); },
+                     [this, tell](ComfortSettings&, int index) {
+                         choose_size(index);
+                         tell(DisplayChoice::size);
+                     }});
     for (ui::SettingRow& row : rows_) {
         row.reset = std::function<void(ComfortSettings&)>{};  // "Defaults" leaves the window as it is
     }

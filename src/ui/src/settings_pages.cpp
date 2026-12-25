@@ -34,7 +34,7 @@ constexpr std::array<Bilingual, 24> kHeadings{{
     {"Pictures", "Bilder"},
     {"Battle", "Kampf"},
     {"Colours", "Farben"},
-    {"Reading and rest", "Lesen und Ruhe"},
+    {"Reading and rest", "Lesbarkeit und Bewegung"},
 }};
 
 const Bilingual* find_heading(std::string_view english) noexcept {

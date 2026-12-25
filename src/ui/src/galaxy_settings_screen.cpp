@@ -36,7 +36,7 @@ constexpr render::Point kTitleAt{321, 15};
 constexpr Bilingual kTitle{"Galaxy", "Galaxie"};
 constexpr Bilingual kBack{"Back", "Zurück"};
 constexpr Bilingual kOriginal{"Original", "Original"};
-constexpr Bilingual kAccept{"Accept", "Weiter"};
+constexpr Bilingual kAccept{"Accept", "Übernehmen"};
 constexpr Bilingual kLongGalaxy{
     "32:9 is a long, narrow galaxy: the ways are longer, and with few empires many have only one neighbour.",
     "32:9 ist eine lange, schmale Galaxie: Die Wege sind länger, und bei wenigen Reichen haben viele nur einen "
