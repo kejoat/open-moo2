@@ -30,14 +30,13 @@ call it (124 call sites, 24 distinct static tables; 3 callers build the table at
 | Offset | Size | Content |
 |---|---|---|
 | 0 | u16 | **cursor number**: 1..20 = image number - 1 of the palette entry, 0 = no pointer drawn |
-| 2 | s16 | field id (what a click reports; 0 for most) |
+| 2 | s16 | **the point of the picture that counts**, right and down from the mouse position: 0 = the corner, 12 = the middle. 0 in all 24 static tables (*file*, 2026-12-25), 12 only in the battle's |
 | 4, 6, 8, 10 | s16 | x1, y1, x2, y2 inclusive screen rectangle |
 
 After every mouse move the routine at 0x123ea7 (own name `mouse_field_hit_test`) walks the table and keeps the **last**
 record that contains the position; the cursor number of that record is the pointer to draw (verified in memory:
 a table of one whole-screen record `1, 0, 0, 0, 639, 479` on the main menu, the galaxy map, the planet list and the star
-popup of the galaxy map; static: the field test adds the field-id word to both coordinates, which is 0 in every table
-seen, so it is irrelevant). No field hit = cursor number 0 = no pointer.
+popup of the galaxy map; static: the field test and the drawing of a battle add the word at +2 to both coordinates). No field hit = cursor number 0 = no pointer.
 
 State variables (data object, own names; DOSBox linear = VA + 0x21E000 on 1.31 English, verified):
 `pointer_x` s16 0x1b3a38, `pointer_y` s16 0x1b3a36, `mouse_cursor_number` s16 0x1b3a3c, `mouse_field_table` ptr 0x1b1204,
@@ -87,6 +86,16 @@ of reach, 15 .. 18 the clock (0x46F42, *static* here; the pictures of battles: [
 | galaxy map, mouse at (98,374), (626,463) | top-left on the mouse, clipped at the edge | pixel comparison with the palette image |
 
 The other numbers: table "What the numbers mean".
+
+## Which point counts
+
+The picture always hangs with its corner at the mouse position. What a click hits is that corner on every screen but one: the table of a battle, built at run time
+(0x46F42), has 12 at +2 for every picture except number 1, so there the **middle** of the 24 x 24 picture counts (*verified* in play, #252, #615; own ships and boxes show number 1, whose
+corner counts).
+
+The remake asks for the pointer the player sees (#1091): `ScreenStack::set_system_pointer` tells every screen whether the system draws it. The tip of the system's arrow is the mouse
+position, so in a battle its own point counts then; `TacticalScreen::hot` is the one place that knows. No other screen needs it: there the corner and the tip are the same place. That holds
+at every size of the window, because a screen gets positions in pixels of its picture, and also for an enlarged system pointer, whose tip stays where it is.
 
 ## The remake
 
