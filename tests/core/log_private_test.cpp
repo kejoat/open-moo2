@@ -3,7 +3,10 @@
 // The log's marks for calculations on a copy, its quiet reading and the folders it leaves out. No player data.
 #include <catch2/catch_test_macros.hpp>
 #include <string>
+#include <vector>
 
+#include "../log_to_file.hpp"
+#include "../test_tmp.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 
@@ -82,40 +85,59 @@ TEST_CASE("hidden folders are left out of the lines", "[core][log]") {
 }
 
 TEST_CASE("a message of any length becomes a line of some kilobytes (#1115)", "[core][log]") {
-    start();
-    const std::string ordinary(8000, 'x');
+    const auto file = openmoo2::test::unique_root("log-long-message") / "x.log";
+    openmoo2::test::log_to(file);
+    const std::string ordinary(9000, 'x');
     OPENMOO2_LOG_INFO("test", "{}", ordinary);
-    CHECK(newest() == ordinary);
     OPENMOO2_LOG_INFO("test", "it begins so: {}", std::string(20 * 1024 * 1024, 'x'));
-    CHECK(newest().starts_with("it begins so: xxx"));
-    CHECK(newest().ends_with("xxx...(20971534 bytes)"));
-    CHECK(newest().size() < 8300);
-    // Letters of several bytes stay whole wherever the cut is, and control signs do not make it long again.
+    // Control signs do not make it long again, and letters of several bytes stay whole wherever the cut is.
+    OPENMOO2_LOG_INFO("test", "{}", std::string(100000, '\x01'));
     for (std::size_t before = 0; before < 4; ++before) {
         std::string text(before, 'a');
         for (int k = 0; k < 5000; ++k) {
             text += "\xF0\x9F\x9A\x80";
         }
         OPENMOO2_LOG_INFO("test", "{}", text);
-        CHECK(is_utf8(newest()));
     }
-    OPENMOO2_LOG_INFO("test", "{}", std::string(100000, '\x01'));
-    CHECK(newest().size() < 8300);
-    olog::shutdown();
+    OPENMOO2_LOG_INFO("test", "short again");
+    std::vector<std::string> texts;
+    for (const std::string& line : openmoo2::test::end_log(file)) {
+        if (line.find(" [test] ") != std::string::npos) {
+            texts.push_back(line.substr(line.find("): ") + 3));
+        }
+    }
+    REQUIRE(texts.size() == 8);
+    CHECK((texts[0] == ordinary));  // in brackets: a failure prints no 9000 letters
+    CHECK(texts[1].starts_with("it begins so: xxx"));
+    CHECK(texts[1].ends_with("xxx...(20971534 bytes)"));
+    for (std::size_t k = 1; k < 7; ++k) {
+        INFO(k);
+        CHECK(texts[k].size() > 8000);
+        CHECK(texts[k].size() < 8300);
+        CHECK((is_utf8(texts[k])));
+    }
+    CHECK(texts[7] == "short again");
 }
 
 TEST_CASE("of a hidden folder nothing is left where a long message is cut (#1115)", "[core][log]") {
-    start();
+    const auto file = openmoo2::test::unique_root("log-cut-folder") / "x.log";
+    openmoo2::test::log_to(file);
     const std::string folder = "/srv/players/Somebody Special/saves";
     olog::hide_folder(folder);
     for (std::size_t before = 8000; before < 9400; ++before) {
         std::string text(before, 'x');
         text += " " + folder + "/SAVE1.omsave " + std::string(3000, 'y');
         OPENMOO2_LOG_INFO("test", "{}", text);
-        const std::string line = newest();
-        INFO(before);
-        REQUIRE(line.find("/srv") == std::string::npos);
-        REQUIRE(line.find("players") == std::string::npos);
     }
-    olog::shutdown();
+    std::size_t cut = 0;
+    std::size_t with_a_part = 0;
+    for (const std::string& line : openmoo2::test::end_log(file)) {
+        if (line.find(" [test] ") == std::string::npos) {
+            continue;  // what the log says of itself
+        }
+        cut += line.ends_with(" bytes)") ? 1 : 0;
+        with_a_part += line.find("/s") != std::string::npos || line.find("players") != std::string::npos ? 1 : 0;
+    }
+    CHECK(cut == 1400);
+    CHECK(with_a_part == 0);
 }
