@@ -494,14 +494,27 @@ Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets, std::
     return art;
 }
 
-// A key or a released click closes the hand-over.
+// A key or a whole click closes the hand-over, but only what the human who is called can mean by it: not the release of
+// the click that closed the window before, nor what the one before him pressed while the turn was calculated.
 Transition HandOverScreen::handle(const InputEvent& e) {
-    const bool closes =
-        e.type == InputEvent::Type::key_down || (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left);
-    if (!closes) {
+    const bool left = e.button == MouseButton::left;
+    if (e.type == InputEvent::Type::mouse_move || ticks_ < kCallDeafTicks) {
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_down && left) {
+        pressed_ = true;
+        return Transition::stay();
+    }
+    const bool clicked = e.type == InputEvent::Type::mouse_up && left && std::exchange(pressed_, false);
+    if (e.type != InputEvent::Type::key_down && !clicked) {
         return Transition::stay();
     }
     return follow_ ? follow_() : Transition::pop();
+}
+
+Transition HandOverScreen::tick() {
+    ++ticks_;
+    return Transition::stay();
 }
 
 void HandOverScreen::draw(Surface& surface) {
