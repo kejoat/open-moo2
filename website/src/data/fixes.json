@@ -7783,6 +7783,15 @@
 						"en": "The box after a raid has the line of the attackers.",
 						"de": "Der Kasten nach einem Überfall hat die Zeile der Angreifer."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1148,
+					"note": {
+						"en": "The box after an attempt to capture a ship shows the whole strength of a computer player, too, as the box after a raid does.",
+						"de": "Auch der Kasten nach dem Versuch, ein Schiff zu kapern, zeigt die ganze Stärke eines Computergegners, wie der Kasten nach einem Überfall."
+					}
 				}
 			]
 		},
