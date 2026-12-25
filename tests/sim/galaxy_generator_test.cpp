@@ -887,26 +887,27 @@ TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#10
     struct Window {
         std::int32_t width;  // the map area, in pixels of the canvas
         std::int32_t height;
-        GalaxyShape many;  // for a large or huge galaxy with 8 empires or more
-        GalaxyShape few;   // for all others
+        GalaxyShape many;  // from 8 empires on in a large or huge galaxy
+        GalaxyShape some;  // from 5 empires on
+        GalaxyShape few;   // fewer, or a number the game keeps secret
     };
+    constexpr auto kNormal = GalaxyShape::original, k16 = GalaxyShape::wide_16_9, k21 = GalaxyShape::wide_21_9;
     const std::vector<Window> windows{
-        {506, 400, GalaxyShape::original, GalaxyShape::original},     // 640x480
-        {826, 460, GalaxyShape::wide_16_9, GalaxyShape::wide_16_9},   // 1920x1080
-        {826, 520, GalaxyShape::wide_16_9, GalaxyShape::wide_16_9},   // 1920x1200
-        {1014, 400, GalaxyShape::wide_21_9, GalaxyShape::wide_21_9},  // 3440x1440
-        {1572, 400, GalaxyShape::wide_32_9, GalaxyShape::wide_21_9},  // 5120x1440
+        {506, 400, kNormal, kNormal, kNormal},          // 640x480
+        {826, 460, k16, k16, k16},                      // 1920x1080
+        {826, 520, k16, k16, k16},                      // 1920x1200
+        {1014, 400, k21, k21, k16},                     // 3440x1440
+        {1572, 400, GalaxyShape::wide_32_9, k21, k16},  // 5120x1440
     };
     for (const Window& w : windows) {
         for (std::uint8_t size = 0; size < 4; ++size) {
             INFO(w.width << "x" << w.height << ", size " << int{size});
             for (std::uint8_t empires = 2; empires <= sim::kMostPlayers; ++empires) {
                 INFO("empires " << int{empires});
-                CHECK(sim::shape_for_window(w.width, w.height, size, empires) ==
-                      (size >= 2 && empires >= 8 ? w.many : w.few));
+                const GalaxyShape wanted = empires >= 8 && size >= 2 ? w.many : empires >= 5 ? w.some : w.few;
+                CHECK(sim::shape_for_window(w.width, w.height, size, empires) == wanted);
             }
-            CHECK(sim::shape_for_window(w.width, w.height, size, std::nullopt) ==
-                  w.few);  // a random number stays secret
+            CHECK(sim::shape_for_window(w.width, w.height, size, std::nullopt) == w.few);
         }
     }
     std::vector<std::string> rules{"fix.galaxy.nebula_mark", std::string{sim::kFitWindow},
