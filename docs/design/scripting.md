@@ -113,7 +113,7 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 | Limit | Value |
 |---|---|
 | Length of the script | 64 KiB of UTF-8 text |
-| Characters of the script | no characters that turn the writing; of the control characters (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) only tab and the line ends 0x0A and 0x0D 0x0A, which Lua and every other program read alike |
+| Characters of the script | none that turn the writing and none that nobody sees; at most 2 accents on a letter, and nothing behind more than 200 blanks in a line; of the control characters (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) only tab and the line ends 0x0A and 0x0D 0x0A, which Lua and every other program read alike |
 | Instructions per event | 2,000,000, compiling included (4 per byte) |
 | Instructions per turn, all events together | 10,000,000; each event costs 20,000 on top; with fewer than 5,000 left the turn is used up |
 | Memory per event | 16 MiB |
