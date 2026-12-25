@@ -275,6 +275,7 @@ voice_volume = 100
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #  * fix.leaders.captured_on_the_way: No leader for a ship that was taken
+#  * fix.leaders.discovery_first: A hero found joins before an offer
 #    fix.leaders.mind_reader_guard: Mind readers protect a colony
 #    fix.leaders.mind_reader_level: Mind readers give what the screen says
 #    fix.leaders.navigator_at_once: A fleet follows its pilot at once

@@ -2103,6 +2103,15 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         }
         again();
     };
+    // fix.leaders.discovery_first: a hero found at a star joins before an offer can fill the last place.
+    if (rule_option_on(session, "fix.leaders.discovery_first")) {
+        if (auto window = arrival_window(session)) {
+            return tell(std::move(*window));
+        }
+        if (windows_stop(session)) {
+            return ui::Transition::stay();
+        }
+    }
     if (auto offer = leader_offer_prompt(session, offer_answered)) {
         OPENMOO2_LOG_DEBUG("app", "turn_prompt: leader offer");
         return std::move(*offer);

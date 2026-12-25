@@ -10306,6 +10306,63 @@
 			]
 		},
 		{
+			"id": "fix.leaders.discovery_first",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "A hero found joins before an offer",
+				"de": "Ein gefundener Held kommt vor einem Angebot"
+			},
+			"sees": {
+				"en": "Your ships find a hero who waits at a star, but he does not join because you have too many leaders.",
+				"de": "Deine Schiffe finden einen Helden, der an einem Stern wartet, aber er tritt nicht bei, weil du zu viele Anführer hast."
+			},
+			"when": {
+				"en": "With three leaders of a kind, when an offer comes in the same turn.",
+				"de": "Bei drei Anführern einer Art, wenn im selben Zug ein Angebot kommt."
+			},
+			"right": {
+				"en": "The hero is free and unique, the offer can wait.",
+				"de": "Der Held ist umsonst und einmalig, das Angebot kann warten."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Shows the arrivals of the turn before the offer.",
+				"de": "Zeigt die Ankünfte des Zuges vor dem Angebot."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "139"
+			},
+			"issue": 817,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 817,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
