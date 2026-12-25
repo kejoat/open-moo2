@@ -1040,6 +1040,10 @@ new_game_galaxy_age = 1
 # Values: a whole number 2 to 13. Default: 5. Example: new_game_players = 8
 new_game_players = 5
 
+# The last new game: a random number of empires; only the Remake offers it.
+# Values: true or false. Default: false. Example: new_game_random_players = true
+new_game_random_players = false
+
 # The last new game: the technology at the start, from none (0) to advanced (2).
 # Values: a whole number 0 to 2. Default: 1. Example: new_game_tech_level = 0
 new_game_tech_level = 1

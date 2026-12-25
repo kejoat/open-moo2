@@ -842,6 +842,7 @@ void NewGameOptionsScreen::offer_more_empires(std::shared_ptr<sim::EmpireRoom> r
     galaxy_ = galaxy;
     language_ = language;
     room_->wanted = state_.settings.players;
+    room_->random = state_.settings.random_players;
     settle_empires();
 }
 
