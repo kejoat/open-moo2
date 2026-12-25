@@ -20,12 +20,14 @@ namespace {
 // Closes one screen after the other with Enter and notes what came: a clip's name, "score", "hall-of-fame".
 std::vector<std::string> run_to_the_end(app::Session& session) {
     bool finished = false;
+    session.in_game = true;
     auto flow = app::open_end_of_game(session, [&finished] {
         finished = true;
         return ui::Transition::pop();
     });
     INFO((flow ? std::string{} : flow.error()));
     REQUIRE(flow.has_value());
+    CHECK_FALSE(session.in_game);  // from its first film on nothing saves the finished game (#1130)
     auto* chain = dynamic_cast<ui::ScreenChain*>(flow->get());
     REQUIRE(chain != nullptr);
     std::vector<std::string> seen;

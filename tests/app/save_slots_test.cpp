@@ -30,6 +30,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/score_screen.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -90,6 +91,16 @@ Game running_game(const std::string& name, save::SidecarMode mode, std::uint16_t
 std::string bytes_of(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
+}
+
+// What the screens of a game's end draw (ui/score_screen.hpp), without a picture of the game.
+void write_end_pictures(const fs::path& data) {
+    constexpr std::size_t kRaceIcons = 171;
+    std::vector<formats::Bytes> score(ui::kHallBackground + 1, test::square_picture(1, 3));
+    score[ui::kScoreBackground] = score[ui::kHallBackground] = test::single_pixel_screen(10, 10, 1);
+    test::write_galaxy_file(data / "SCORE.LBX", test::make_lbx(score));
+    test::write_galaxy_file(data / "RACEICON.LBX",
+                            test::make_lbx(std::vector<formats::Bytes>(kRaceIcons, test::square_picture(1, 3))));
 }
 
 // The session's game as save bytes.
@@ -653,6 +664,53 @@ TEST_CASE("closing the window: a second place takes the game when slot 10 cannot
     }
 }
 
+TEST_CASE("the end of a game changes no save, also when the window is closed there (#1130)", "[app][saves][endgame]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "classic" : "remake"));
+        Game g = running_game(classic ? "openmoo2-closed-end-c" : "openmoo2-closed-end", mode);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        const fs::path slot = g.root / ("SAVE10" + suffix);
+        const auto end_the_game = [&g] {  // the made-up game has no human: every turn ends it
+            const std::string err = app::end_turn(g.session);
+            INFO(err);
+            REQUIRE(err.empty());
+            REQUIRE(g.session.game_end.has_value());
+        };
+        // An end that cannot be shown: the player is on the map again and goes on, so his game is saved.
+        end_the_game();
+        REQUIRE_FALSE(app::open_end_of_game(g.session, {}).has_value());
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK(app::read_save_slot(slot, app::kAutoSaveSlot).stardate_x10 == 35002);
+        const std::string before = bytes_of(slot);
+        // Its screens are open: slot 10 stays, whichever way the player leaves, and Continue offers that game.
+        write_end_pictures(g.data);
+        REQUIRE(g.session.files->look_again("SCORE.LBX"));
+        REQUIRE(g.session.files->look_again("RACEICON.LBX"));
+        end_the_game();
+        const auto shown = app::open_end_of_game(g.session, {});
+        INFO((shown ? std::string{} : shown.error()));
+        REQUIRE(shown.has_value());
+        CHECK((*shown)->name() == "score");
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK(app::leave_program(g.options, g.session).kind == ui::Transition::Kind::quit);
+        CHECK(bytes_of(slot) == before);
+        CHECK(app::main_menu_saves(g.session).can_continue);
+        const app::SaveSlot ten = app::read_save_slot(slot, app::kAutoSaveSlot);
+        CHECK(app::continue_slot(g.session, ten).stardate_x10 == 35002);
+        // Nor does it go to the second place when slot 10 is blocked.
+        fs::remove_all(slot);
+        fs::create_directories(slot / "in-the-way");
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK_FALSE(fs::exists(g.root / ("CLOSED" + suffix)));
+        // The next game is saved again.
+        fs::remove_all(slot);
+        REQUIRE(app::load_game(g.options, g.session, content::from_utf8(g.options.load)).has_value());
+        CHECK(app::close_program(g.options, g.session, true) == nullptr);
+        CHECK(app::read_save_slot(slot, app::kAutoSaveSlot).stardate_x10 == 35001);
+    }
+}
+
 // Runs the whole program on the game's start save with an input script; `save_dir` as given on the command line.
 int run_script(const Game& g, const std::string& text, bool classic, const std::string& save_dir,
                const std::string& auto_save_dir = {}) {
@@ -696,6 +754,11 @@ TEST_CASE("a script closes the window as the player does: the game goes to slot 
     SECTION("without the command nothing is saved") {
         CHECK(run_script(g, "at 5 move 1 1\n", classic, g.root.string()) == 0);
         CHECK_FALSE(fs::exists(g.root));
+    }
+    SECTION("a game that is over is not saved while its end is shown (#1130)") {
+        write_end_pictures(g.data);
+        CHECK(run_script(g, "at 20 close\n", classic, g.root.string()) == 0);  // the first tick ended turn and game
+        CHECK_FALSE(fs::exists(g.root / file));
     }
     SECTION("refused without a folder") {
         CHECK(run_script(g, "at 5 close\n", classic, "") == 1);
