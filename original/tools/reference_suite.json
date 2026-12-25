@@ -4,7 +4,7 @@
    "id": "game-data",
    "why": "the formats, the save round trip and the pictures and texts of the installed game (every other test of the tag skips here and runs in its own run below)",
    "tests": [
-    "[data]~[smk]"
+    "[data]~[smk]~[tutorial]"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
@@ -13,6 +13,26 @@
     "MOO2_GFX_DIGESTS": "refs:digests/gfx-1.31-en.txt",
     "MOO2_TEXT_DIGESTS": "refs:digests/text-en.txt",
     "MOO2_SAVE_WRITE_DIR": "tmp:save-write"
+   }
+  },
+  {
+   "id": "tutorial",
+   "why": "the tutorial played by its guide to both endings, and every fault once found in the guide (#532). It takes the recommended preset, so every new repair of that preset can change its course: this run belongs to the local checks of such a batch, the CI has no game data",
+   "tests": [
+    "[tutorial][data]"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game"
+   }
+  },
+  {
+   "id": "tutorial-de",
+   "why": "the same play with the German data",
+   "tests": [
+    "tutorial: the guide plays it*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de"
    }
   },
   {
