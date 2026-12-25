@@ -59,6 +59,8 @@ exactly there: the same ships, places and orders. Classic cannot do this, like t
 - **When saving fails,** for example because the disk is full, the save that was there before is still whole.
 - **A save of the original that does not have the usual size** is not loaded, in neither mode, and the box says why: that game
   could never be saved again. Newer saves of the community patch 1.50 can be of that kind.
+- **Another program holds a file** for a moment, such as a virus scanner or a backup: the game waits up to a second, then
+  the Remake says so. It never writes over a file it cannot read. Continue does not open an older game without asking.
 - In the original, a save over a damaged slot keeps the mark for a damaged file in its name, although it is sound.
   Delete the old text before you type the new name; the first Backspace clears all of it.
 - [Several people at one computer](/open-moo2/play/hotseat/) save and load the same way; the save remembers who has
