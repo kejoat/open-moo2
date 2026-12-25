@@ -46,15 +46,16 @@ backup per file; the next save of another game replaces it, saves of the running
 Remake do the same.
 
 In Classic slot 10 is written as soon as a new game is made, as in the original (#990). Such a first save (no name, first date) has not been played, so it
-never replaces a backup: after several new games in a row the backup is still the game that was played. When the game in slot 10 cannot be kept, the new
-game leaves the slot alone.
+never replaces a backup: after several new games in a row the backup is still the game that was played. A save without a name at the first date that
+somebody copies into slot 10 counts as such a first save, too.
 
 **To get it back:** close the game, open the folder of the saves, move the present `SAVE10...` files elsewhere if you want to keep them, and remove
 `.backup` from the end of the names.
 
 Which game a save belongs to is told by what stays the same from the first turn to the last: the places of the stars, and the rulers' and races'
-names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails,
-the log says so and the save goes on (but for the first save of a new game, see above).
+names. Two games started with the same seed and the same names count as one. A file that cannot be read counts as another game. If the copy fails
+(no room, the old backup held by another program), nothing is written over the game (#1113): the player is told that his game could not be saved, and
+closing the window takes the second place `CLOSED`.
 
 A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
 the whole check. A file replaced in the few milliseconds between that look and the write is written over without a backup.
