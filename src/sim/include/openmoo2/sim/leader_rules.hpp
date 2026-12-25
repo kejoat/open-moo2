@@ -57,6 +57,8 @@ struct LeaderRules {
     // Two switches of the spies' rules (EspionageRules), here only for the words that explain the skills.
     bool words_spy_hunter = false;
     bool words_mind_reader_level = false;
+    bool fix_navigator_text =
+        false;  // fix.leaders.navigator_text: the panel names the speed a pilot really gives (#814)
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);

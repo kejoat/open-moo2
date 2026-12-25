@@ -19,8 +19,8 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
         return std::nullopt;
     }
     const auto& rules = *session.rules;
-    auto offer =
-        save::to_leader_offer_view(*session.save, session.viewer, rules.economy, rules.leaders, session.save_name);
+    auto offer = save::to_leader_offer_view(*session.save, session.viewer, rules.economy, leader_rules_of(session),
+                                            session.save_name);
     if (!offer) {
         OPENMOO2_LOG_WARN("app", "leader offer: {}", offer.error().message);
         return std::nullopt;
