@@ -108,7 +108,10 @@ BattleFilm guardian_reward(EconomyState& s, int empire, const std::string& ship_
         s.leaders.w8(kGuardianOfficer, kLeStatus, kAssigned);
         s.leaders.w16(kGuardianOfficer, kLePlace, ship);
         s.leaders.w8(kGuardianOfficer, kLeEmployer, empire);
-        calls.gifts(kGuardianOfficer, empire);
+        const std::vector<int> brought = calls.gifts(kGuardianOfficer, empire);
+        if (calls.name_gifts) {  // the original gives them without a word
+            out.techs = brought;
+        }
     } else {
         s.leaders.w16(kGuardianOfficer, kLePlace, 0xFFFF);
         s.leaders.w8(kGuardianOfficer, kLeEmployer, 0xFF);

@@ -96,6 +96,9 @@ struct TurnSmallRules {
     // fix.ui.lone_repeat: NO to a special colonist with REPEAT BUILD on adds no marker to the queue
     // (#878).
     bool fix_lone_repeat = false;
+    // fix.ui.guardian_technologies: the window after the victory over the guardian also names what its leader brings
+    // (#828).
+    bool fix_guardian_technologies = false;
     // fix.events.arrival_without_zoom: monsters and invaders appear as on the map of the whole galaxy, whatever part of
     // it the player looks at (#830).
     bool fix_arrival_without_zoom = false;

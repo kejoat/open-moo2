@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 166> kRegistry{{
+constexpr std::array<RuleOptionDef, 167> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -720,6 +720,12 @@ constexpr std::array<RuleOptionDef, 166> kRegistry{{
      "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
      "Leiste stimmt und ist gut zu sehen.",
      true},
+    {"fix.ui.guardian_technologies", F, true, true, "The prize names every technology",
+     "Die Beute nennt jede Technologie",
+     "1.31: the window after the victory over the guardian lists the technologies found, but not the one its leader "
+     "brings. Fix: that one too. Display only.",
+     "1.31: Das Fenster nach dem Sieg über den Wächter nennt die gefundenen Technologien, aber nicht die, die sein "
+     "Anführer mitbringt. Fix: auch diese. Nur Anzeige."},
     {"fix.ui.hidden_ship_counts", F, true, true, "Hidden ships in the counts of a fleet",
      "Verborgene Schiffe in der Zählung einer Flotte",
      "1.31: the box of a star and the fleet screen count all ships of a foreign fleet, also those your scanners do"
