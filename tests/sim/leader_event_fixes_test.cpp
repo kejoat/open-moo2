@@ -651,9 +651,13 @@ TEST_CASE("event fixes: every deed of a monster is told once (#825)", "[sim][fix
             }
         };
         for (int turn = 0; turn < 4; ++turn) {
-            write(turn == 0 ? battles : Deeds{});
+            if (turn == 0) {
+                write(battles);
+            }
             Events(*w, r.events).turn_effects();
-            write(turn == 0 ? supply : Deeds{});
+            if (turn == 0) {
+                write(supply);
+            }
             for (const NewsItem& n : collect_news(w->events, w->planets, w->rng, false, every_end)) {
                 out.emplace_back(n.variant, n.args.subject);
             }
