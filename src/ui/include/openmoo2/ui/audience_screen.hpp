@@ -284,6 +284,9 @@ public:
     void stand_still();
     // Escape leaves the audience (Remake, the default); the original ignores the key once the menu is there.
     void set_escape_leaves(bool on) noexcept { escape_leaves_ = on; }
+    // Classic: a star of the small map takes the pointer on its 6 x 6 pixels only, as in the original; else the nearest
+    // star that can be chosen does, a little further away too.
+    void set_original_map(bool on) noexcept { original_map_ = on; }
     // True after the audience's end was announced (war, surrender or a lost relation): the next click or key leaves.
     [[nodiscard]] bool closing() const noexcept { return state_.closing; }
 
@@ -313,6 +316,7 @@ private:
     void fill_pick_page();
     void pick_chosen(std::size_t entry);
     void map_clicked(render::Point at);
+    void pick_star(std::int32_t star);
     // The words of a counter-offer's item, and a message with it filled in.
     [[nodiscard]] std::string offer_item(const sim::CommandResult& offer) const;
     [[nodiscard]] std::string with_offer(const std::string& text, const sim::CommandResult& offer) const;
@@ -337,6 +341,7 @@ private:
     void track_message();
     // The shown menu: where entry i is, how many there are, which can be chosen.
     [[nodiscard]] render::Rect entry_field(std::size_t i) const;
+    [[nodiscard]] std::int32_t entry_at(render::Point at) const;  // the entry under a point, usable or not, -1 none
     [[nodiscard]] std::size_t entry_count() const;
     [[nodiscard]] bool entry_enabled(std::size_t i) const;
 
@@ -349,6 +354,7 @@ private:
     AudienceHandlers handlers_{};
     std::unique_ptr<Screen> other_side_{};  // opens over the scene after this event: the other human answers
     bool escape_leaves_ = true;
+    bool original_map_ = false;
     decltype(sim::Command::order) last_order_{};  // the order whose reply is shown (demands and gifts write directly)
     std::optional<sim::Command> pending_{};       // the proposal a counter-offer is about
     int shown_message_ = 0;       // the number of the message on screen (a repeat becomes the plain refusal)

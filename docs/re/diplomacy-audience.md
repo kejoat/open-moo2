@@ -91,8 +91,10 @@ Flags per entry (the original's flag routine, static, checked against all captur
 
 Dim entries are drawn but do nothing. **The highlighted entry** is the last usable entry the pointer was over; before any move it
 is the **first usable entry** (*verified*: with "propose" dim the second entry starts highlighted; the highlight stays when the pointer
-leaves or moves over a dim entry). The field of entry i is x 10..255, y 138 + 21 i .. 159 + 21 i, whatever the length of its text, so the entries touch each other (*verified* DOSBox 2026-12-24, field table;
-the remake: x 10..189 and 19 rows).
+leaves or moves over a dim entry). The field of entry i is x 10..255, y 138 + 21 i .. 159 + 21 i, whatever the length of its text, so the entries touch each other and share a row, which the upper one has (*verified* DOSBox 2026-12-24 and 2026-12-25, field table). All pages, the pickers
+and the two answer lines of an empire's question have the same fields; the money page has y 134 + 17 i .. 151 + 17 i, the line over the small map x 15..157, y 139..162. In the map picker every star of the galaxy is a field of 6 x 6 pixels
+(9 + (x * 1000 / S) * 10 / 2812 - 2, 170 + (y * 1000 / S) * 10 / 3637 - 2), the first of the table counts. The remake does the same in Classic; the Remake takes the nearest star that can be chosen
+within 4 pixels.
 
 **The restricted menu** (*verified*, one save): when either empire has the race pick +0x8B2 (the pick that also drops most
 diplomatic messages, `diplomacy.md`) the menu has **four entries**: JIMTEXT message 43 (a peace treaty, usable only while a war runs),

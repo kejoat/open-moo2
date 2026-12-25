@@ -280,11 +280,15 @@ std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFi
     if (const auto state = to_game_state(save, name); state && state->galaxy.width > 0 && state->galaxy.height > 0) {
         const sim::GalaxyView marks = sim::galaxy_view(*state, static_cast<sim::PlayerId>(view.viewer));
         // The picker's box: 180 x 110 pixels from (9, 170) for the whole galaxy (verified on one galaxy, 36 stars).
+        const auto block = read_galaxy_block(save, name);
+        const std::int32_t scale = block ? std::max<std::int32_t>(block->whole_galaxy_scale, 1) : 1;
         for (std::size_t k = 0; k < save.stars.size() && k < save.star_count; ++k) {
             const Star& star = save.stars[k];
             sim::AudienceStarDot dot;
             dot.x = static_cast<std::int16_t>(9 + star.x * 180 / state->galaxy.width);
             dot.y = static_cast<std::int16_t>(170 + star.y * 110 / state->galaxy.height);
+            dot.field_x = static_cast<std::int16_t>(9 + (star.x * 1000 / scale) * 10 / (506000 / 180 + 1) - 2);
+            dot.field_y = static_cast<std::int16_t>(170 + (star.y * 1000 / scale) * 10 / (400000 / 110 + 1) - 2);
             const bool shown = k < marks.stars.size() && marks.stars[k].name_tone == sim::NameTone::owner;
             dot.colour = picker_dot_colour(star.raw[kStarKindOffset], shown,
                                            shown ? marks.stars[k].owner_colour : std::uint8_t{0});

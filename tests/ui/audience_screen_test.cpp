@@ -931,3 +931,65 @@ TEST_CASE("audience scene: Escape at the question about a system gives the compu
         CHECK(other_sits.expired());
     }
 }
+
+TEST_CASE("audience scene: the lines of the menu touch each other and are as wide as the original's (#971)",
+          "[ui][audience]") {
+    ui::AudienceScreen screen(talking_view(), art_with_menus());
+    ui::AudienceHandlers h;
+    h.send = [](const sim::Command&, bool) { return sim::CommandResult{}; };
+    h.refresh = [] { return std::optional<sim::AudienceView>{talking_view()}; };
+    screen.set_handlers(h);
+    skip_entrance(screen);
+    // The table of the running original: line i has x 10..255, y 138 + 21 i .. 159 + 21 i, the first hit counts.
+    const auto lit = [&screen](std::int32_t x, std::int32_t y) {
+        screen.handle(move_to(x, y));
+        return screen.state().selected;
+    };
+    REQUIRE(lit(60, entry_y(2)) == 2);
+    CHECK(lit(255, 138) == 0);
+    CHECK(lit(255, 201) == 2);  // the row it shares with the next line
+    CHECK(lit(10, 202) == 3);
+    CHECK(lit(220, 264) == 5);
+    CHECK(lit(220, 265) == 6);
+    CHECK(lit(256, 145) == 6);  // beside the lines the last one stays lit
+    CHECK(lit(60, 137) == 6);
+}
+
+TEST_CASE("audience scene: only Classic wants the pointer on the star itself in the small map", "[ui][audience]") {
+    auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+    a->demand_menu = {"actions",
+                      {"war on", "peace with", "break", "5%", "10%", "spying", "tech", "system", "fleet", "cancel"}};
+    a->map_heading = "choose";
+    a->cancel = "cancel";
+    sim::AudienceView v = talking_view();
+    v.offers.demand = {false, false, false, false, false, false, false, true, false};
+    v.offers.demand_systems = {0, 1};
+    v.star_names = {"s0", "s1", "s2"};
+    v.star_dots = {{20, 200, -1, 18, 198}, {100, 220, 2, 98, 218}, {60, 240, -1, 58, 238}};
+    for (const bool original : {true, false}) {
+        CAPTURE(original);
+        ui::AudienceScreen screen(v, a);
+        screen.set_original_map(original);
+        std::vector<std::string> sent;
+        ui::AudienceHandlers h;
+        h.send = [&](const sim::Command& c, bool) {
+            sent.push_back(sim::to_text(c));
+            return sim::CommandResult{};
+        };
+        h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(2)));
+        screen.handle(click_at(60, entry_y(7)));
+        REQUIRE(screen.state().map_pick);
+        screen.handle(click_at(60, 240));  // no candidate
+        CHECK(sent.empty());
+        screen.handle(click_at(104, 220));  // one pixel beside the field of star 1
+        CHECK(sent.size() == (original ? 0U : 1U));
+        if (original) {
+            screen.handle(click_at(103, 223));
+            REQUIRE(sent.size() == 1);
+        }
+        CHECK(sent[0] == "demand 0 2 7 1");
+    }
+}
