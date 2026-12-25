@@ -34,8 +34,8 @@ struct TurnNoteArt {
                                                                                            std::uint8_t colour,
                                                                                            std::uint32_t stardate_x10);
 
-// Draws over the galaxy map (its palette stays).
-void draw_turn_note(Surface& surface, const TurnNoteArt& art);
+// Draws over the galaxy map (its palette stays): the held TURN button in the map, the note as a box over it.
+void draw_turn_note(Surface& surface, const TurnNoteArt& art, const BoxScale& boxes = {});
 
 // Shows the box for a moment, then tells `done(true)` and closes. A key or a mouse button ends the run: `done(false)`.
 class TurnNoteScreen final : public Screen {
@@ -55,7 +55,7 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
-    void draw(Surface& surface) override { draw_turn_note(surface, *art_); }
+    void draw(Surface& surface) override { draw_turn_note(surface, *art_, box_scale()); }
 
 private:
     Transition close(bool go_on);

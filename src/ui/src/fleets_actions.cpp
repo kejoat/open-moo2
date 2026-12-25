@@ -264,6 +264,19 @@ void FleetsScreen::toggle_filter(bool support) {
     plan_trip();
 }
 
+bool FleetsScreen::shows_more(render::Size canvas, render::Size than) const {
+    const auto cells = [](render::Size size) {
+        return static_cast<std::size_t>(FleetsLayout::for_canvas(size).ships());
+    };
+    return entries_.fills(cells(canvas), cells(than), [this] {
+        std::size_t most = 0;
+        for (const auto& fleet : view_.ships) {
+            most = std::max(most, fleet.size());
+        }
+        return most;
+    });
+}
+
 // New canvas: the same ship stays at the top.
 void FleetsScreen::canvas_changed() {
     const std::int32_t top_ship = state_.first_row * layout_.columns;

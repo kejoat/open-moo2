@@ -149,16 +149,16 @@ void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::
 }
 
 // A line every 20 pixels over the map.
-void draw_tactical_grid(Surface& surface, std::int32_t from, std::int32_t to) {
-    const std::int32_t h = tactical_map_height(surface.height());
-    to = std::min(to, surface.width());
-    for (std::int32_t x = from; x < to; x += 20) {
-        for (std::int32_t y = 0; y < h; ++y) {
+void draw_tactical_grid(Surface& surface, const std::optional<render::ClipRect>& field) {
+    const render::ClipRect f =
+        field.value_or(render::ClipRect{0, 0, surface.width() - 1, tactical_map_height(surface.height()) - 1});
+    for (std::int32_t x = f.x1; x <= f.x2; x += kTacticalCell) {
+        for (std::int32_t y = f.y1; y <= f.y2; ++y) {
             surface.pixels().put({x, y}, kGridColour);
         }
     }
-    for (std::int32_t y = 0; y < h; y += 20) {
-        for (std::int32_t x = from; x < to; ++x) {
+    for (std::int32_t y = f.y1; y <= f.y2; y += kTacticalCell) {
+        for (std::int32_t x = f.x1; x <= f.x2; ++x) {
             surface.pixels().put({x, y}, kGridColour);
         }
     }

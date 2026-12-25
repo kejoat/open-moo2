@@ -51,6 +51,24 @@ struct PictureBand {
 
 // Up to this size the lists and the fleets screen look good; on a larger canvas they stand in the middle.
 inline constexpr render::Size kLargestListCanvas{1280, 720};
+// At a size of the picture chosen by the player (#454) a list fills the window, however large. But it takes one only
+// when it has more entries than lines, and enough to fill at least three quarters of the new ones (Screen::shows_more).
+// Their number when it was opened counts: so the size does not change under the pointer when a restriction or another
+// fleet is chosen.
+class OpeningCount {
+public:
+    // `now`: how many entries there are, only asked the first time.
+    template <class Count>
+    [[nodiscard]] bool fills(std::size_t lines, std::size_t than, Count now) const {
+        if (!first_) {
+            first_ = now();
+        }
+        return *first_ > than && *first_ * 4 >= lines * 3;
+    }
+
+private:
+    mutable std::optional<std::size_t> first_{};
+};
 
 // ---- the colonies list ------------------------------------------------------------------------------------------
 

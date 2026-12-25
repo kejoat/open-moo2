@@ -243,6 +243,11 @@ std::vector<SettingRow> make_rows() {
             v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, static_cast<int>(Widescreen::fill)));
         },
         kWidescreenChoices});
+    // The picture size (app/picture_row.hpp) is dimmed while this one is not "Crisp", so "Defaults" sets both here.
+    rows.back().reset = [](ComfortSettings& v) {
+        v.widescreen = Widescreen::crisp;
+        v.picture_size = 0;
+    };
     rows.push_back(choice_row("fade_speed", {"Screen fades", "Überblendungen"},
         {"How fast one screen fades out and the next one fades in. Normal = as in the original.",
          "Wie schnell ein Bildschirm aus- und der nächste eingeblendet wird. Normal = wie im Original."},

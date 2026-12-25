@@ -36,6 +36,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"graphics", "Window", "resolution"},
     {"graphics", "Window", "window_size", "in a window the row 'resolution' sets it"},
     {"graphics", "Window", "widescreen"},
+    {"graphics", "Window", "picture_size"},
     {"graphics", "Window", "vsync"},
 
     {"graphics", "Movement", "fade_speed"},

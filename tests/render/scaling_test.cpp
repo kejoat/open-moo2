@@ -271,6 +271,87 @@ TEST_CASE("wide mode: no window gets more rows than allowed, or a softer picture
     }
 }
 
+TEST_CASE("picture size: the steps of every window of the table in docs/design/tall-screens.md (#454)",
+          "[render][scaling][picture-size]") {
+    using render::PictureSteps;
+    struct Row {
+        Size window;
+        PictureSteps steps;
+    };
+    const Row r = GENERATE(Row{{1280, 720}, {1, 1}}, Row{{1366, 768}, {1, 1}}, Row{{1920, 1080}, {1, 2}},
+                           Row{{1920, 1200}, {1, 2}}, Row{{2560, 1080}, {1, 2}}, Row{{2560, 1440}, {2, 3}},
+                           Row{{3440, 1440}, {2, 3}}, Row{{3840, 2160}, {2, 4}}, Row{{5120, 2160}, {2, 4}},
+                           Row{{5120, 2880}, {3, 6}}, Row{{640, 480}, {1, 1}}, Row{{639, 480}, {0, 0}},
+                           Row{{0, 0}, {0, 0}}, Row{{20000, 480}, {0, 0}});
+    CAPTURE(r.window.w, r.window.h);
+    CHECK(render::picture_steps(r.window) == r.steps);
+    const Presentation automatic = compute_presentation(r.window, {.mode = AspectMode::wide});
+    CHECK_FALSE(automatic.chosen);
+    for (std::int32_t k = std::max(r.steps.smallest, 1); k <= r.steps.largest; ++k) {
+        const Presentation p = compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = k});
+        CAPTURE(k);
+        CHECK(p.chosen == (k != automatic.scale));  // else it is the automatic one
+        CHECK((p.chosen || p == automatic));
+        CHECK(p.scale == k);
+        CHECK_FALSE(p.sharp);
+        CHECK(p.logical.w % 2 == 0);
+        CHECK(p.logical.w >= 640);
+        CHECK(p.logical.h >= 480);
+        CHECK(std::int64_t{p.logical.w} * p.logical.h <= render::kMostChosenDots);
+        CHECK(p.dest.w == p.logical.w * k);
+        CHECK(p.dest.h == p.logical.h * k);
+        // The window is covered, and less than one dot is cut off at an edge.
+        CHECK((p.dest.x <= 0 && p.dest.x > -k && p.dest.x + p.dest.w >= r.window.w));
+        CHECK((p.dest.y <= 0 && p.dest.y > -k && p.dest.y + p.dest.h >= r.window.h));
+        CHECK(render::scale_in_tenths(p) == 10 * k);
+    }
+    // Beyond the largest: automatic. Below the smallest: that one.
+    CHECK(compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = r.steps.largest + 1}) == automatic);
+    if (r.steps.smallest > 1) {
+        CHECK(compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = 1}) ==
+              compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = r.steps.smallest}));
+    }
+    CHECK(compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = 1, .fill = true}) ==
+          compute_presentation(r.window, {.mode = AspectMode::wide, .fill = true}));
+}
+
+TEST_CASE("picture size: how large an automatic picture is, in tenths (#454)", "[render][scaling][picture-size]") {
+    const auto tenths = [](Size window) {
+        return render::scale_in_tenths(compute_presentation(window, {.mode = AspectMode::wide}));
+    };
+    CHECK(tenths({1280, 720}) == 15);
+    CHECK(tenths({1366, 768}) == 16);
+    CHECK(tenths({1600, 900}) == 19);
+    CHECK(tenths({1920, 1080}) == 20);
+    CHECK(tenths({320, 240}) == 5);
+    CHECK(render::scale_in_tenths({}) == 0);
+}
+
+// The rule of the automatic size as docs/design/tall-screens.md and widescreen.md word it, written once more: the size
+// a player who chooses nothing had before there was a choice.
+TEST_CASE("picture size: automatic is the size of before in every window (#454)", "[render][scaling][picture-size]") {
+    const auto up = [](std::int32_t v, std::int32_t k) {
+        const std::int32_t n = (v + k - 1) / k;
+        return n + n % 2;
+    };
+    for (std::int32_t w = 640; w <= 5200; w += 40) {
+        for (std::int32_t h = 480; h <= 2900; h += 20) {
+            const std::int32_t k = std::min(w / 640, h / 480);
+            const bool landscape = w * 480 >= h * 640;
+            const std::int32_t covered = k * (landscape ? 480 : 640);
+            const bool whole = up(h, k) <= 600 || covered * 8 >= (landscape ? h : w) * 7;
+            const Presentation p = compute_presentation({w, h}, {.mode = AspectMode::wide});
+            CAPTURE(w, h, k);
+            REQUIRE_FALSE(p.chosen);
+            REQUIRE(p.scale == (whole ? k : 0));
+            const Size stage = whole       ? Size{up(w, k), up(h, k)}
+                               : landscape ? Size{std::max(up(w * 480, h), 640), 480}
+                                           : Size{640, std::max(up(h * 640, w), 480)};
+            REQUIRE(p.logical == stage);
+        }
+    }
+}
+
 TEST_CASE("wide mode: every window size gives an even canvas and maps clicks back", "[render][scaling]") {
     using openmoo2::render::logical_to_window;
     using openmoo2::render::widescreen_canvas_width;

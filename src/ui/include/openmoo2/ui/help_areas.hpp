@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/box_scale.hpp"
 
 namespace openmoo2::ui {
 
@@ -74,8 +75,9 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
 // The map in canvas coordinates: the plates of the frame move with a larger canvas.
 [[nodiscard]] ScreenHelp galaxy_map(render::Size canvas = {640, 480});
 // The same for a box over the map whose own frame starts at the canvas pixel `frame`, and with the fleet box.
-[[nodiscard]] ScreenHelp map_popup(render::Size canvas, render::Point frame);
-[[nodiscard]] ScreenHelp fleet_panel(const FleetPanelLayout& box, render::Size canvas, render::Point frame);
+[[nodiscard]] ScreenHelp map_popup(render::Size canvas, render::Point frame, const BoxScale& boxes = {});
+[[nodiscard]] ScreenHelp fleet_panel(const FleetPanelLayout& box, render::Size canvas, render::Point frame,
+                                     const BoxScale& boxes = {});
 
 [[nodiscard]] ScreenHelp colony();
 [[nodiscard]] ScreenHelp colony_send();

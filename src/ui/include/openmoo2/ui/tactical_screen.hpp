@@ -338,6 +338,8 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override;
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override;
+    [[nodiscard]] bool pointer_in_own_dots() const noexcept override { return true; }
 
     // Gives the waiting ship an order; a refusal the original explains opens its message box.
     Transition order(const sim::TacticalOrder& order);

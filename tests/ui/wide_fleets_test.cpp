@@ -463,3 +463,22 @@ TEST_CASE("tall fleets: another height keeps the first ship in sight", "[ui][fle
     screen.set_canvas({640, 480});
     CHECK(screen.state().first_row == 18);
 }
+
+TEST_CASE("tall fleets: a smaller size of the picture only for a fleet that fills most of its grid (#454)",
+          "[ui][fleets][picture-size]") {
+    const render::Size automatic{960, 540};
+    const render::Size finer{1280, 720};
+    const auto cells = [](render::Size canvas) {
+        return static_cast<std::size_t>(ui::FleetsLayout::for_canvas(canvas).ships());
+    };
+    REQUIRE(cells(finer) > cells(automatic));
+    CHECK_FALSE(ui::FleetsScreen(fleet_of(cells(automatic)), art()).shows_more(finer, automatic));
+    CHECK(ui::FleetsScreen(fleet_of(std::max(cells(automatic) + 1, (cells(finer) * 3 + 3) / 4)), art())
+              .shows_more(finer, automatic));
+    CHECK_FALSE(ui::FleetsScreen(fleet_of(cells(finer)), art()).shows_more({1920, 1080}, finer));
+    // The largest fleet decides, also when another one is shown.
+    sim::FleetsView two = fleet_of(3);
+    two.icons.push_back(two.icons.front());
+    two.ships.push_back(fleet_of(cells(finer)).ships.front());
+    CHECK(ui::FleetsScreen(two, art()).shows_more(finer, automatic));
+}

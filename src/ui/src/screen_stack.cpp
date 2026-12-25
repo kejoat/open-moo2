@@ -52,8 +52,17 @@ render::Size ScreenStack::picture_of(const Screen& base) const noexcept {
     if (!fills_canvas(base)) {
         return kScreenSize;
     }
-    const render::Size most = base.largest_canvas();
+    const render::Size most = chosen_.now ? canvas_ : base.largest_canvas();
     return {std::min(canvas_.w, most.w), std::min(canvas_.h, most.h)};
+}
+
+bool ScreenStack::shows_more(render::Size canvas, render::Size than, bool than_automatic) const {
+    if (screens_.empty()) {
+        return false;
+    }
+    const Screen& base = *screens_[visible_base()];
+    const render::Size most = than_automatic ? base.largest_canvas() : than;
+    return base.shows_more(canvas, {std::min(than.w, most.w), std::min(than.h, most.h)});
 }
 
 render::Size ScreenStack::picture_size() const noexcept {
@@ -82,8 +91,9 @@ void ScreenStack::set_scene_hole(std::uint8_t colour) {
     }
 }
 
-void ScreenStack::set_canvas(render::Size canvas) {
+void ScreenStack::set_canvas(render::Size canvas, Chosen chosen) {
     canvas_ = {std::max(canvas.w / 2 * 2, kScreenSize.w), std::max(canvas.h, kScreenSize.h)};
+    chosen_ = chosen;
     lay_out();
 }
 
@@ -95,15 +105,23 @@ void ScreenStack::set_system_pointer(bool on) {
     }
 }
 
-// Every screen gets the size of the picture it belongs to, and which pointer is shown.
+// Every screen gets the size of the picture it belongs to, and which pointer is shown. Where each may have a size of
+// its own, a hidden one keeps its canvas until it is seen again: a list keeps its line, the map its place.
 void ScreenStack::lay_out() {
+    const std::size_t base = visible_base();
     render::Size picture = kScreenSize;
+    BoxScale boxes;
+    bool other = false;
     for (std::size_t i = 0; i < screens_.size(); ++i) {
         Screen& s = *screens_[i];
         if (i == 0 || s.opaque()) {
             picture = picture_of(s);
+            boxes = BoxScale::over(picture, chosen_.box_factor);
+            other = chosen_.other_canvases && i < base;
         }
-        s.set_canvas(picture);
+        if (!other) {
+            s.set_canvas(picture, boxes, chosen_.now);
+        }
         s.set_system_pointer(system_pointer_);
     }
 }
@@ -452,14 +470,22 @@ void ScreenStack::draw(Surface& surface) {
         if (s.place_taken() && !s.opaque()) {
             continue;  // a page of settings stands in the place of this menu
         }
-        if (i + 1 == screens_.size() && i > 0 && access_look().large_boxes && !s.opaque() && !s.wide() &&
-            is_zoomable_box(s.name())) {
-            zoom_ = draw_zoomed_box(surface, [&](Surface& target) { draw_one(s, target); });
-            zoomed_ = &s;
-            continue;
+        if (s.opaque() || s.wide() || i == 0) {
+            draw_one(s, surface);
+        } else {
+            draw_over(surface, box_scale(), [&](Surface& boxes) { draw_box(s, boxes); });
         }
-        draw_one(s, surface);
     }
+}
+
+// A box, enlarged if the player wants it and it is one that can be.
+void ScreenStack::draw_box(Screen& s, Surface& surface) {
+    if (&s == screens_.back().get() && access_look().large_boxes && is_zoomable_box(s.name())) {
+        zoom_ = draw_zoomed_box(surface, [&](Surface& target) { draw_one(s, target); });
+        zoomed_ = &s;
+        return;
+    }
+    draw_one(s, surface);
 }
 
 // One screen with its held buttons, in its frame on a wide canvas.
@@ -475,12 +501,14 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
                 continue;
             }
             target.clear_clip();
-            if (shown->button.other != nullptr) {
-                target.draw(*shown->button.other, shown->button.other_at);
-            }
-            if (shown->button.picture != nullptr) {
-                target.draw(*shown->button.picture, shown->button.at);
-            }
+            draw_over(target, shown->button.on_boxes ? s.box_scale() : BoxScale{}, [&](Surface& on) {
+                if (shown->button.other != nullptr) {
+                    on.draw(*shown->button.other, shown->button.other_at);
+                }
+                if (shown->button.picture != nullptr) {
+                    on.draw(*shown->button.picture, shown->button.at);
+                }
+            });
             s.draw_over_held(target);
         }
     };
@@ -504,9 +532,11 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
 
 // A place over an enlarged box, in the box's own pixels.
 render::Point ScreenStack::unzoomed(render::Point at) const noexcept {
-    return zoom_ && !screens_.empty() && zoomed_ == screens_.back().get() && access_look().large_boxes
-               ? zoom_source(*zoom_, at)
-               : at;
+    if (!zoom_ || screens_.empty() || zoomed_ != screens_.back().get() || !access_look().large_boxes) {
+        return at;
+    }
+    const BoxScale boxes = box_scale();
+    return boxes.to_whole(zoom_source(*zoom_, boxes.to_box(at)));
 }
 
 // What the top screen says about the pointer at a place.
@@ -534,7 +564,7 @@ void ScreenStack::pass_below(const Transition& t) {
     InputEvent e = t.event;
     if (e.type != InputEvent::Type::key_down) {
         const Screen& box = *screens_.back();
-        e.pos = screens_[screens_.size() - 2]->in_frame({e.pos.x + box.frame_x(), e.pos.y + box.frame_y()});
+        e.pos = screens_[screens_.size() - 2]->in_frame(box.in_picture(e.pos));
     }
     if (t.pass == BoxPass::close || t.pass == BoxPass::none) {
         OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());

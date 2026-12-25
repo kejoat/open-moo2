@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "openmoo2/core/expected.hpp"
@@ -93,8 +94,9 @@ private:
 
 // The panel over the finished screen: the picture at its row with the lamps, and once open the two buttons.
 void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, const TacticalOptionsPanel& panel);
-// The grid lines over the map (colour 4, every 20 pixels), from one column to before another.
-void draw_tactical_grid(Surface& surface, std::int32_t from = 0, std::int32_t to = 1 << 16);
+// The grid lines over the map (colour 4, every 20 pixels), only over this part of it: the field, where the canvas is
+// larger.
+void draw_tactical_grid(Surface& surface, const std::optional<render::ClipRect>& field = std::nullopt);
 // The shield switch: from the middle of the selected ship the lines between its four shield arcs (colour 0x54) up to
 // the edges of the map, and beside the ship the letter of each arc (docs/re/tactical-combat-screen.md "Options").
 // Facing 0 looks to the right, the number grows counter-clockwise in steps of 22.5 degrees.

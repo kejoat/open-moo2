@@ -17,6 +17,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/picture_row.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -36,6 +37,7 @@ struct SettingsHost {
     std::function<std::function<void()>()> remember{};
     bool start_is_set = false;  // the command line decides over every start
     DisplayRows::Chosen display_chosen{};
+    PictureRow* picture = nullptr;  // the row "Picture size"; one page is open at a time, so they share it
     // Settings of the program that are no ComfortSettings, and whether the command line has said something else.
     struct ProgramSwitch {
         std::function<bool()> get{};
@@ -45,7 +47,7 @@ struct SettingsHost {
     ProgramSwitch vsync{};
     ProgramSwitch original_pointer{};
     ui::SettingsScreen::ActionHandler other{};  // "import", "replay"
-    std::function<render::Size()> canvas{};     // what the window has room for now (ScreenStack::canvas)
+    std::function<render::Size()> canvas{};     // the canvas a battle gets now, for the tiles of its panel
 };
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.

@@ -38,6 +38,11 @@ std::int32_t battle_view(const sim::TacticalState& state, std::size_t axis) {
 
 }  // namespace
 
+bool battle_shows_more(render::Size canvas) noexcept {
+    return canvas.w / kTacticalCell < sim::kTacticalGridW ||
+           kTacticalViewRows + (canvas.h - kScreenSize.h) / kTacticalCell < sim::kTacticalGridH;
+}
+
 // A new size of the canvas keeps the middle of the view. A direction that has no more cells than the battle's view
 // follows that one and begins anew when it has more again.
 void TacticalCamera::set_size(render::Size canvas) {

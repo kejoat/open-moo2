@@ -17,6 +17,7 @@
 
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/ui/box_scale.hpp"
 #include "openmoo2/ui/frame_rows.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/input.hpp"
@@ -140,6 +141,9 @@ struct HeldButton {
     bool own = false;
     // While it is held the screen is not told where the pointer goes: what it shows under the pointer stands still.
     bool still = false;
+    // The pictures and their places have the dots of the boxes over this screen (Screen::box_scale, #454), the field
+    // has the screen's own.
+    bool on_boxes = false;
 };
 // A screen that a click anywhere takes on: one field over everything, whatever the canvas and the frame's place.
 [[nodiscard]] inline HeldButton held_everywhere() {
@@ -214,6 +218,9 @@ public:
             pointer_changed();
         }
     }
+    // Whether the original's pointer pictures have the dots of this screen, also where boxes have larger ones (#454):
+    // in a battle they are as large as its cells and their middle counts.
+    [[nodiscard]] virtual bool pointer_in_own_dots() const noexcept { return false; }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // What a key does in the original where the remake's own use of it is a convenience (Classic,
@@ -298,6 +305,11 @@ public:
     [[nodiscard]] virtual render::Size largest_canvas() const noexcept {
         return {render::kMaxWideWidth, kScreenSize.h};
     }
+    // Whether this screen shows more on `canvas` than on the smaller one `than`, and fills it (#454): only then a
+    // smaller size of the picture, chosen by the player, counts for it. A fixed picture never does; the map always, a
+    // battle as long as its field is not in sight, a list with more entries than lines. The answer must not change
+    // while the player works with the screen. docs/design/tall-screens.md has the list of all screens.
+    [[nodiscard]] virtual bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const { return false; }
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }
@@ -320,15 +332,26 @@ public:
     [[nodiscard]] std::int32_t canvas_width() const noexcept { return canvas_.w; }
     [[nodiscard]] std::int32_t canvas_height() const noexcept { return canvas_.h; }
     // The screen becomes part of a picture of this size.
-    void set_canvas(render::Size picture) {
-        const render::Size most = wide() ? largest_canvas() : picture;
-        const render::Size own{std::min(picture.w, most.w), std::min(picture.h, most.h)};
-        picture_ = picture;
+    void set_canvas(render::Size picture) { set_canvas(picture, BoxScale::over(picture, 1), false); }
+    // The same with the scale of the boxes over that picture; `chosen`: its size is the player's, and a full screen
+    // that shows more by it fills it, however large.
+    void set_canvas(render::Size picture, const BoxScale& boxes, bool chosen) {
+        whole_ = picture;
+        boxes_ = boxes;
+        chosen_ = chosen;
+        on_boxes_ = boxes.factor > 1 && !wide() && !opaque();
+        picture_ = on_boxes_ ? boxes.picture : picture;
+        const render::Size most = !wide() || (chosen && opaque()) ? picture_ : largest_canvas();
+        const render::Size own{std::min(picture_.w, most.w), std::min(picture_.h, most.h)};
         if (own != canvas_) {
             canvas_ = own;
             canvas_changed();
         }
     }
+    // The picture this screen is part of, in its own dots, also for a box with larger ones.
+    [[nodiscard]] render::Size whole_picture() const noexcept { return whole_; }
+    // How boxes over this screen's picture stand on it.
+    [[nodiscard]] const BoxScale& box_scale() const noexcept { return boxes_; }
     void set_canvas_width(std::int32_t width) { set_canvas({width, picture_.h}); }
     // Moves the frame of a popup from the middle of a larger canvas, e.g. beside the star it belongs to.
     void set_frame_shift(std::int32_t columns, std::int32_t rows = 0) noexcept { frame_shift_ = {columns, rows}; }
@@ -346,9 +369,19 @@ public:
     }
     // A pixel of the picture in this screen's own coordinates.
     [[nodiscard]] render::Point in_frame(render::Point at) const noexcept {
+        at = on_boxes_ ? boxes_.to_box(at) : at;
         const FrameRows rows = frame_rows();
         const bool parted = rows.top > 0 || rows.bottom < kScreenSize.h;
         return {at.x - frame_x(), parted ? rows.in_screen(at.y, picture_.h) : at.y - frame_y()};
+    }
+    // The other way: this screen's pixel, or a part of the screen, in the picture (for screens in one piece).
+    [[nodiscard]] render::Point in_picture(render::Point own) const noexcept {
+        const render::Point at{own.x + frame_x(), own.y + frame_y()};
+        return on_boxes_ ? boxes_.to_whole(at) : at;
+    }
+    [[nodiscard]] render::Rect in_picture(render::Rect own) const noexcept {
+        const render::Rect at{own.x + frame_x(), own.y + frame_y(), own.w, own.h};
+        return on_boxes_ ? boxes_.to_whole(at) : at;
     }
 
 protected:
@@ -356,6 +389,8 @@ protected:
     // The other kind of pointer is shown from now on: another point of it may count.
     virtual void pointer_changed() {}
     [[nodiscard]] bool system_pointer() const noexcept { return system_pointer_; }
+    // A screen inside this one gets the same canvas.
+    void share_canvas(Screen& inner) const { inner.set_canvas(wide() ? canvas_ : whole_, boxes_, chosen_); }
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
@@ -374,8 +409,12 @@ private:
     bool renewed_ = false;
     bool held_map_ = false;
     bool after_disabling_ = false;
-    render::Size picture_ = kScreenSize;  // the whole picture
+    render::Size picture_ = kScreenSize;  // the whole picture; for a box with larger dots the boxes' one
     render::Size canvas_ = kScreenSize;   // what canvas_width() and canvas_height() say
+    render::Size whole_ = kScreenSize;    // whole_picture()
+    BoxScale boxes_{};
+    bool on_boxes_ = false;  // this is a box with larger dots than the picture below it
+    bool chosen_ = false;
     render::Point frame_shift_{};
 };
 

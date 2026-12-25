@@ -752,9 +752,13 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override {
         return backdrop_ ? backdrop_->largest_canvas() : ui::kMapLargestCanvas;
     }
+    // Without a map (black for a moment) it keeps the size of the map before and after it.
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
+        return !backdrop_ || backdrop_->shows_more(canvas, than);
+    }
     void draw(ui::Surface& surface) override {
         if (backdrop_) {
-            backdrop_->set_canvas({canvas_width(), canvas_height()});
+            share_canvas(*backdrop_);
             backdrop_->draw(surface);
         } else {
             surface.fill(0);

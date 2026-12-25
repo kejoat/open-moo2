@@ -14,6 +14,7 @@
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/box_scale.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -44,11 +45,12 @@ struct HintPlace {
                                       std::int32_t factor) noexcept;
 
 // Draws a small box with `text` (UTF-8, '\n' = a new line) for the pointer position `at`.
+// `boxes`: how boxes stand on the picture (#454); places are pixels of the picture.
 void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
-               render::Rect about = {}, std::int32_t factor = 1);
+               render::Rect about = {}, std::int32_t factor = 1, const BoxScale& boxes = {});
 // The same box at the upper edge of the picture.
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
-                  std::span<const render::Rect> about = {}, std::int32_t factor = 1);
+                  std::span<const render::Rect> about = {}, std::int32_t factor = 1, const BoxScale& boxes = {});
 
 // Tooltips and short messages drawn over every screen.
 class ComfortLayer {
@@ -73,7 +75,7 @@ public:
     // The player goes on: the message goes away too.
     void dismiss() noexcept;
     void tick();
-    void draw(Surface& surface) const;
+    void draw(Surface& surface, const BoxScale& boxes = {}) const;
 
 private:
     [[nodiscard]] render::Rect thing_at(render::Point at) const;

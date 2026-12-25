@@ -15,8 +15,9 @@
 //           filtering like a DOSBox window).
 //   wide    Remake widescreen (docs/design/widescreen.md, tall-screens.md): a canvas as wide and high as the window
 //           allows. The largest whole-number factor at which 640x480 fits, when that adds at most kMaxAddedRows rows;
-//           else the window is filled with sharp scaling. `logical` is the stage: everything the window shows; the
-//           canvas (widescreen_canvas_width, widescreen_canvas_height) lies in its middle.
+//           else the window is filled with sharp scaling. A step chosen by the player (picture_steps) comes before
+//           both. `logical` is the stage: everything the window shows; the canvas (widescreen_canvas_width,
+//           widescreen_canvas_height) lies in its middle.
 // Too-small windows never shrink the canvas below min_logical (native/ratio) or the fixed size: the picture is then
 // larger than the window and centred, so the edges are cut off.
 #include <cstdint>
@@ -42,7 +43,7 @@ enum class AspectMode : std::uint8_t { native, ratio, fixed, fit, wide };
 
 struct ScalingSettings {
     AspectMode mode = AspectMode::native;
-    std::int32_t zoom = 0;     // whole-number zoom; 0 (or negative) = automatic rule
+    std::int32_t zoom = 0;     // whole-number zoom; 0 (or negative) = automatic rule; not in mode fit
     std::int32_t ratio_w = 4;  // mode ratio; non-positive values fall back to native
     std::int32_t ratio_h = 3;
     Size fixed_size = kClassicSize;   // modes fixed and fit; non-positive sides fall back to kClassicSize
@@ -58,6 +59,7 @@ struct Presentation {
     bool sharp = false;      // mode wide, not a whole number: enlarge to the next whole number, then reduce smoothly
     // Curve of the old monitor look in percent (#307): the picture bulges, and the mouse is mapped to what is seen.
     std::int32_t curve = 0;
+    bool chosen = false;  // mode wide: the scale is the player's step, not the automatic one (#454)
     friend bool operator==(const Presentation&, const Presentation&) = default;
 };
 
@@ -65,6 +67,20 @@ struct Presentation {
 [[nodiscard]] std::int32_t widescreen_canvas_width(Size stage) noexcept;
 // Its partner for the height (docs/design/tall-screens.md): 480 or more, also odd.
 [[nodiscard]] std::int32_t widescreen_canvas_height(Size stage) noexcept;
+
+// The size of the picture chosen by the player (#454, docs/design/tall-screens.md "Step 10"): the whole-number scales
+// that make sense in a window. The largest at which 640x480 fits, so that no button is lost; the smallest that gives a
+// picture of at most kMostChosenDots, so that letters can be read and drawing stays quick enough.
+inline constexpr std::int64_t kMostChosenDots = std::int64_t{2560} * 1200;
+struct PictureSteps {
+    std::int32_t smallest = 0;  // both 0 = the window has none
+    std::int32_t largest = 0;
+    friend bool operator==(const PictureSteps&, const PictureSteps&) = default;
+};
+[[nodiscard]] PictureSteps picture_steps(Size output) noexcept;
+
+// How large a dot of the picture is, in tenths of a window pixel, rounded: 20 = twice, 15 = one and a half times.
+[[nodiscard]] std::int32_t scale_in_tenths(const Presentation& presentation) noexcept;
 
 // ADR 0004 automatic zoom: max(1, floor(height / 540)).
 [[nodiscard]] std::int32_t auto_zoom(std::int32_t output_height) noexcept;

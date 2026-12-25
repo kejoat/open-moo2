@@ -59,13 +59,29 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
     // Which pointer the player sees: the system's (true) or the original's pictures. May change at any time.
     void set_system_pointer(bool on);
+    // How many dots of the picture a pixel of the original's pointer takes: as large as in a box (box_scale()).
+    [[nodiscard]] std::int32_t pointer_factor() const noexcept {
+        return screens_.empty() || screens_.back()->pointer_in_own_dots() ? 1 : box_scale().factor;
+    }
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).
     [[nodiscard]] bool fills_height() const noexcept;
     // Widescreen: how large a canvas a wide screen can have (even columns, at least 640x480 = the original's screen,
     // the default). May change at any time, e.g. with the window.
-    void set_canvas(render::Size canvas);
+    void set_canvas(render::Size canvas) { set_canvas(canvas, {}); }
+    // With a size of the picture chosen by the player (#454).
+    struct Chosen {
+        bool now = false;             // the canvas is one of that size; else it is the automatic one
+        std::int32_t box_factor = 1;  // how many times larger the dots of boxes are than those of this canvas
+        bool other_canvases = false;  // screens that show more get another canvas than the others
+    };
+    void set_canvas(render::Size canvas, Chosen chosen);
+    // Whether the screen that fills the picture shows more on `canvas` than on `than` (Screen::shows_more);
+    // `than_automatic`: that is the canvas of the automatic size, where a screen has its largest canvas.
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than, bool than_automatic) const;
+    // How boxes stand on the picture, and what else lies over it (tooltips, the tutorial).
+    [[nodiscard]] BoxScale box_scale() const noexcept { return BoxScale::over(picture_size(), chosen_.box_factor); }
     [[nodiscard]] render::Size canvas() const noexcept { return canvas_; }
     void set_canvas_width(std::int32_t columns) { set_canvas({columns, canvas_.h}); }
     // The picture draw() makes now: the canvas, at most Screen::largest_canvas(), when the lowest visible screen is
@@ -135,6 +151,7 @@ private:
     static constexpr std::int64_t kSecondClickTicks = 30;
     std::optional<render::Point> kept_{};  // the pointer on the last button held that stays chosen (HeldButton::stays)
     void draw_one(Screen& s, Surface& surface);
+    void draw_box(Screen& s, Surface& surface);  // the same, or larger with that switch (#297)
     // The pointer as the top screen sees it while its box is shown enlarged (#297).
     [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;
     std::optional<BoxZoom> zoom_{};
@@ -154,6 +171,7 @@ private:
     HelpOpener help_{};
     render::Size canvas_ = kScreenSize;
     bool system_pointer_ = false;
+    Chosen chosen_{};
     Surface frame_;  // what a popup over a wide screen draws into
     bool quit_ = false;
     Phase phase_ = Phase::none;
