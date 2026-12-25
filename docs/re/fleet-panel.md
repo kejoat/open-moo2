@@ -97,7 +97,7 @@ over a star the trip planner (`sim::plan_move`, the same planner as the order) a
 otherwise a visited star H 105 / 106 (one turn / more) with eta and name (*verified* 2026-12-24, 7 turns), an unvisited one H 107 / 108 with eta only
 (*verified*, green). Refused (red): black hole in the lane H 109; no drive H 110; out of range: visited star H 111 / 112 with
 the gap in parsecs and the name, unvisited H 235 with the gap (*verified*, "5 parsecs"), gap 0 H 113; hyperspace flux H 115.
-Precedence as listed. A black hole star under the pointer plans nothing.
+Precedence as listed. **A black hole under the pointer plans nothing** (*verified* 2026-12-25, #1186, hole within range, six ships marked and a colony ship alone): the line shows only where the fleet orbits (H 103), no trip line, no turns; a click on it does nothing, no box and no order, and the marks stay.
 
 **A ship under the pointer** (*verified*) takes the line for its name; a warship of another empire shows only its hull (TECHNAME 542 +
 class). An ordered fleet shows its trip ("turns to the star") as one in transit does, one that leaves through the portal H 0x68.

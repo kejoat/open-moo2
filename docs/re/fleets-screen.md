@@ -135,7 +135,7 @@ listed ship (it does not unmark, unlike the fleet panel's).
 
 **Moving.** A click on a star sends the marked ships there (`MoveShips`; part of the fleet = the fleet is split). Afterwards the screen
 shows the fleet at the same **place in the list of fleets**, whichever that is now (*verified*); the marks are gone, the ship data stay.
-Refusals are red boxes: a black hole as goal H 0x78, a black hole in the way H 0x21 with the star, too far H 0x90 (H 0x91 for a star the
+Refusals are red boxes: a black hole as goal H 0x78 (*verified* 2026-12-25, #1186; under the pointer it changes nothing, the text of the star before stays), a black hole in the way H 0x21 with the star, too far H 0x90 (H 0x91 for a star the
 viewer has not explored), hyperspace flux H 0x24; ships between two stars out of reach of orders H 0x75 (the rule of [`fleet-panel.md`](fleet-panel.md) "Fleets in
 transit": the same routine decides, *static* for this screen; in reach they get the new target).
 
