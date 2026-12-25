@@ -47,6 +47,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.research.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
     rules.research.fix_turns_shown = on("fix.ui.research_turns");
     rules.small.fix_refit_condition = on("fix.design.refit_condition");
+    rules.small.fix_refit_value = on("fix.design.refit_value");
     rules.endgame.fix_surrender_technologies = on("fix.diplomacy.surrender_technologies");
     rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");

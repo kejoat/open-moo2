@@ -466,6 +466,36 @@ TEST_CASE("faults: who can build the smallest warship can refit (#782)", "[sim][
     CHECK(known(*fixed));
 }
 
+TEST_CASE("faults: a finished refit is valued with its owner's technologies (#999)", "[sim][faults]") {
+    // The ship of the first of two people is finished while the other one sits at the computer; his government builds
+    // ships for a third of the price.
+    const auto cost = [](const TurnRules& rules, PlayerId at_the_computer) {
+        TurnState s = one_star({3});
+        put_colony(s, 0, 0, kPlayer, false);
+        put_ship(s, 1, 0);
+        s.ships.w8(1, kShipMode, 4);  // under refit, its refit price in the cost field
+        s.ships.w16(1, 0x5E, 5);
+        s.colonies.w16(0, 0x115, static_cast<std::uint16_t>(-101));
+        s.colonies.w16(0, 0x125, 5000);
+        s.players.w8(kPlayer, 0x89F, 3);
+        s.players.w8(kOther, 0x89F, 1);
+        s.players.w8(kOther, 0x28, 100);
+        s.current_player = at_the_computer;
+        const TurnReport report = run_turn(s, rules);
+        INFO(report.error);
+        REQUIRE(report.ok);
+        REQUIRE(s.ships.u8(1, kShipMode) == 0);
+        return s.ships.u16(1, 0x5E);
+    };
+    const auto none = rules_with({});
+    const auto fixed = rules_with({"fix.design.refit_value"});
+    const auto own = cost(*none, kPlayer);
+    CHECK(own > 5);
+    CHECK(cost(*none, kOther) == (own + 2) / 3);  // as in the original
+    CHECK(cost(*fixed, kOther) == own);
+    CHECK(cost(*fixed, kPlayer) == own);
+}
+
 TEST_CASE("faults: a surrendering empire hands over the technologies above 82 too (#783)", "[sim][faults]") {
     constexpr int kApps = 0x117;
     for (const bool fix : {false, true}) {

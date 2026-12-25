@@ -5275,6 +5275,66 @@
 			]
 		},
 		{
+			"id": "fix.design.refit_value",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Value of a finished refit",
+				"de": "Wert eines fertigen Umbaus"
+			},
+			"sees": {
+				"en": "Your rebuilt ship is worth more or less than it should be: scrapping brings another sum, and the next refit has another price.",
+				"de": "Dein umgebautes Schiff ist mehr oder weniger wert, als es sollte: Verschrotten bringt eine andere Summe, und der nächste Umbau hat einen anderen Preis."
+			},
+			"when": {
+				"en": "Only with several people at one computer: when somebody else sits there while your refit is finished at the end of the round.",
+				"de": "Nur bei mehreren Spielern an einem Computer: wenn jemand anderes dort sitzt, während dein Umbau am Ende der Runde fertig wird."
+			},
+			"right": {
+				"en": "The price of a ship depends on the technologies of the empire that owns it.",
+				"de": "Der Preis eines Schiffs hängt von den Technologien des Reiches ab, dem es gehört."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The value is worked out with the technologies of the ship's owner.",
+				"de": "Der Wert wird mit den Technologien des Besitzers berechnet."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "B22"
+			},
+			"issue": 999,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 999
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 999,
+					"commit": null,
+					"note": {
+						"en": "On in the Remake, which always did it so; Classic keeps the original's way, its bug-fix menu offers it.",
+						"de": "Im Remake an, dort war es immer so; Classic behält die Art des Originals, sein Menü der Fehlerkorrekturen bietet es an."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.events.monster_end_told",
 			"state": "switch",
 			"group": "events",

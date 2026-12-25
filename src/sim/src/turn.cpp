@@ -480,7 +480,7 @@ void set_up_economy(const Ctx& c, EconomyState& st, Economy& e) {
         DesignState ds;
         ds.players = st.players;
         ds.num_players = st.num_players;
-        ds.current = player;
+        ds.current = c.r.small.fix_refit_value ? player : c.ts.current_player;  // whose technologies (#999)
         ShipDesign sd(c.r.design, ds);
         RecordTable d(kDesignRecord, 1);
         for (int k = 0; k < kDesignRecord; ++k) {

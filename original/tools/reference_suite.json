@@ -558,6 +558,16 @@
    }
   },
   {
+   "id": "turn-steps-refit-person",
+   "why": "147 turns in which queued ships are finished, refits of several empires among them: the cost asks for the technologies of the person at the computer (#999)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/refits-999"
+   }
+  },
+  {
    "id": "orders",
    "why": "",
    "tests": [
