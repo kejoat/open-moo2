@@ -63,7 +63,7 @@ struct NewsItem {
 // The variant of the story of a slot, -1 = no announcement (the original's builder, static). `draw` is called for the
 // kinds with a random variant and returns rnd(4) - 1.
 template <typename Draw>
-[[nodiscard]] constexpr int news_variant(int kind, int state, int a, Draw&& draw) {
+[[nodiscard]] constexpr int news_variant(int kind, int state, int a, Draw&& draw, bool every_end = false) {
     const auto s = [&](int s6, int s4, int s5) { return state == 6 ? s6 : state == 4 ? s4 : state == 5 ? s5 : -1; };
     switch (kind) {
         case 0:
@@ -97,8 +97,11 @@ template <typename Draw>
         case 20:
         case 21:
         case 22:
-        case 23:
             return s(0, 3, a != -1 ? 1 : 2);
+        case 23:
+            // The original asks for a state that never comes, so this one's end is not told, though its texts are
+            // there; `every_end` (fix.events.monster_end_told) tells it (#998).
+            return s(0, 3, !every_end ? -1 : a != -1 ? 1 : 2);
         case 24:
             return s(0, 1, a < 1 ? 2 : 3);
         case 25:
@@ -125,8 +128,9 @@ template <typename Draw>
 // The items of one empire's announcement run, in slot order. Draws come in the original's order per item: the
 // builder's variant draw first, then the intro line's rnd(4); the first item of the run gets the intro entries 0..3,
 // the following ones 4..7. The slots are edited as the builder does (a monster's attack target is cleared).
+// `every_end`: as in news_variant.
 [[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng,
-                                                 bool broadcast = true);
+                                                 bool broadcast = true, bool every_end = false);
 
 // ---- the announcement of an invader wave (docs/re/turn-reports.md section 3) ----
 

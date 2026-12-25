@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 127> kRegistry{{
+constexpr std::array<RuleOptionDef, 129> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -353,6 +353,12 @@ constexpr std::array<RuleOptionDef, 127> kRegistry{{
      "players.",
      "1.31: Geht das Geld aus, werden Schiffe verschrottet, bis es reicht, aber der Unterhalt des letzten zählt noch "
      "mit; ab und zu geht daher ein Schiff mehr als nötig. Fix: nur so viele wie nötig. Auch bei den Computergegnern."},
+    {"fix.events.monster_end_told", F, false, true, "News of the hydra's end", "Meldung vom Ende der Hydra",
+     "1.31: five kinds of monsters can roam the galaxy. The news tells when the hydra comes and when it attacks, but "
+     "by a slip never that it was destroyed or has left, although the texts are there. Fix: the news tells it.",
+     "1.31: Fünf Arten von Monstern können durch die Galaxie ziehen. Die Nachrichten melden, wenn die Hydra kommt und "
+     "wenn sie angreift, aber durch ein Versehen nie, dass sie vernichtet wurde oder fort ist, obwohl die Texte da "
+     "sind. Fix: Die Nachrichten melden es."},
     {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
      "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
      "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
