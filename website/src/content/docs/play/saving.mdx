@@ -17,7 +17,7 @@ Open the menu with **G** or Escape on the map, or with the button at the top. It
 | Save | When | Slot or file |
 | --- | --- | --- |
 | Yours | when you save in the menu | slots 1 to 9 |
-| Automatic save of the original | before the end of every 4th turn (can be switched off), and when you quit from the menu | slot 10 |
+| Automatic save of the original | before the end of every 4th turn (can be switched off), when you quit from the menu, and in Classic also as soon as a new game begins | slot 10 |
 | Slot used last (Classic) | Alt + F10 on the map, after a question; Alt + F9 loads it | that slot |
 | Quick save (Remake) | F5; F9 loads it after a question | `QUICKSAVE` |
 | Save every turn (Remake, off at first) | before the end of every turn | `AUTOSAVE`, `AUTOSAVE2`, ... |
@@ -53,7 +53,12 @@ exactly there: the same ships, places and orders. Classic cannot do this, like t
 - Closing the window during a game saves to slot 10, like leaving through the menu. If that fails, the game goes to a
   second file, `CLOSED`, which the load list shows. If that fails too, the window stays open and the game asks.
 - Before the program writes over the save of **another game**, it keeps the old file beside it with `.backup` at the end.
-  To get it back, close the game and remove `.backup` from the name.
+  To get it back, close the game and remove `.backup` from the name. There is one such file for each slot: when you go on to
+  a third game and save there, it holds the second one. A game in Classic that has only just begun does not count: it never
+  takes the place of one you have played.
+- **When saving fails,** for example because the disk is full, the save that was there before is still whole.
+- **A save of the original that does not have the usual size** is not loaded, in neither mode, and the box says why: that game
+  could never be saved again. Newer saves of the community patch 1.50 can be of that kind.
 - In the original, a save over a damaged slot keeps the mark for a damaged file in its name, although it is sound.
   Delete the old text before you type the new name; the first Backspace clears all of it.
 - [Several people at one computer](/open-moo2/play/hotseat/) save and load the same way; the save remembers who has
@@ -72,6 +77,11 @@ The load pages also list the saves of your original game. Both modes can load th
 
 Notes, the message log and the replay need the Remake's format. A game with more stars, the wide galaxy or more than eight
 empires can only be saved there. Classic cannot load a game with more than eight empires.
+
+- **The small file beside a Classic save** (it ends with `.openmoo2`) holds the bug fixes you chose for that game. Copy both
+  files together. When it is missing, the Remake lets you choose the rules again; when it is damaged or belongs to another save,
+  it also says so. In Classic the bug fixes are then off, without a word.
+- **A game of the Remake that you go on with in Classic** keeps its messages and its recording, although Classic shows neither.
 
 ## Take back an order
 
