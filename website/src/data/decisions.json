@@ -2,6 +2,33 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q92",
+			"when": "later",
+			"issue": 1015,
+			"title": "The new battle panel in the running game: is it good like this?",
+			"asked": "2026-12-25",
+			"about": "These are real pictures of the panel you designed, no drawings. A few things came out a little differently or were in no drawing: the tab SYSTEMS stands at your own ship beside CREW, so the closed tabs are shortened there (SPEC, SYS). The speed that is left stands in the corner of your ship's picture. While the pointer is on the panel, the last ship you pointed at stays in the target's tiles, so that you can use their tabs. In a very wide picture the field stands in the middle, with stars beside it. Tab and Shift + Tab switch the tabs. Everything can be set on the page of its own. Classic and the small picture of 640 columns are unchanged.",
+			"pictures": [
+				{ "title": "The panel at different widths", "note": "Real pictures, the same battle and the same moment.", "images": [
+					{ "file": "q92-1.webp", "label": "Picture 854 wide", "alt": "Battle panel at 854 columns", "width": 854, "height": 130 },
+					{ "file": "q92-2.webp", "label": "Picture 1280 wide", "alt": "Battle panel at 1280 columns", "width": 1280, "height": 130 },
+					{ "file": "q92-3.webp", "label": "Picture 1720 wide", "alt": "Battle panel at 1720 columns with more tiles open", "width": 1720, "height": 130 }
+				] },
+				{ "title": "The widest picture", "note": "2560 wide. The field is not wider than 81 cells, so it stands in the middle.", "images": [
+					{ "file": "q92-4.webp", "label": "The whole battle", "alt": "A battle in a very wide window, the field in the middle, stars at both sides", "width": 2560, "height": 720 }
+				] },
+				{ "title": "The page to arrange it", "note": "A battle behind the page follows at once.", "images": [
+					{ "file": "q92-5.webp", "label": "Battle panel, page of the options", "alt": "A page with the tiles of both sides and arrows to move them", "width": 440, "height": 440 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Good like this", "means": "It stays, and we repair only what the tester still finds." },
+				{ "key": "b", "name": "Something should be different", "means": "Say in the chat what; the panel stays in the game meanwhile." }
+			],
+			"recommend": "a",
+			"why": "It follows your drawing at every width, the rows are easy to read, and whoever wants it another way can move every tile."
+		},
+		{
 			"id": "Q91",
 			"when": "later",
 			"issue": 996,
