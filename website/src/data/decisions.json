@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q98",
+			"when": "now",
+			"issue": 1177,
+			"title": "JPEG for your own pictures: may this library come in?",
+			"asked": "2026-12-25",
+			"about": "You decided that own pictures may be JPEG files too. For that the program needs a library, and a new one comes in only with your yes. We compared four. The usual one is libjpeg-turbo: it reads all normal JPEG pictures on Windows and Linux, its licence fits our free and our commercial licence, and it is tested all the time with broken files. Two things speak against it: its project gets no new functions for now because money is short, though faults are still to be repaired; and it is written in C, where an undiscovered fault can do more harm than in newer languages. In every case the program checks the size of file and picture before it unpacks anything, and refuses damaged files.",
+			"options": [
+				{ "key": "a", "name": "libjpeg-turbo", "means": "The usual library, only its core for reading. We add one sentence and its licence text to our notices. If its project should fall asleep one day, we change to another one." },
+				{ "key": "b", "name": "Wait for Wuffs", "means": "A library from Google that is safer by design. Its part for JPEG is only a preview today, so JPEG comes later, and until then only PNG works." },
+				{ "key": "c", "name": "PNG only after all", "means": "No new library. Whoever has a JPEG saves it as PNG first." }
+			],
+			"recommend": "a",
+			"why": "It is the best tested one, and the checks before unpacking keep the risk small."
+		},
+		{
 			"id": "Q96",
 			"when": "later",
 			"issue": 698,
