@@ -8,7 +8,11 @@
 #include <lua.h>
 
 #include <array>
+#include <exception>
+#include <new>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "room.hpp"
@@ -72,6 +76,21 @@ void push_value(lua_State* lua, const Value& value) {
     }
 }
 
+// Asks the game. What it throws is no error of the script, which must neither catch it nor read its words: the program
+// may be leaving the turn. No memory ends the script in guarded().
+Expected<Value, std::string> ask_game(lua_State* lua, ApiSession& session, Function function,
+                                      std::span<const Value> args) {
+    std::exception_ptr thrown;
+    try {
+        return session.call(function, args);
+    } catch (const std::bad_alloc&) {
+        throw;
+    } catch (...) {
+        thrown = std::current_exception();
+    }
+    Room::of(lua).leave_with(lua, std::move(thrown));
+}
+
 // Every function of `game` and `act`; upvalue 2 is its number in the list.
 int call_function(lua_State* lua) {
     Script& script = script_of(lua);
@@ -89,7 +108,7 @@ int call_function(lua_State* lua) {
     for (int i = 1; i <= count; ++i) {
         args.push_back(read_value(lua, i));
     }
-    const Expected<Value, std::string> answer = script.session->call(function, args);
+    const Expected<Value, std::string> answer = ask_game(lua, *script.session, function, args);
     if (!answer) {
         return luaL_error(lua, "%s", answer.error().c_str());
     }

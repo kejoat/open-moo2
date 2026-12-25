@@ -44,7 +44,7 @@ public:
     // Compiles the text (never compiled code) and runs it. Instructions add up over all calls of a room.
     EngineResult run(std::string_view chunk_name, std::string_view text);
     // Runs code of the program inside the room, protected and counted like a script. `block` may raise Lua errors and
-    // throw std::exceptions; both become a fault.
+    // throw std::exceptions; both become a fault. Throws what leave_with() was given.
     EngineResult protect(const Block& block);
 
     [[nodiscard]] std::size_t memory_used() const noexcept { return used_; }
@@ -61,6 +61,9 @@ public:
     [[nodiscard]] bool aborting() const noexcept { return abort_ != Fault::none; }
     // Ends the script because the program itself got no memory (std::bad_alloc in a function of the library).
     [[noreturn]] static void raise_out_of_memory(lua_State* lua);
+    // Ends the script because the game threw an exception that is not the script's business: no pcall keeps it, and
+    // protect() throws it again when Lua is in order.
+    [[noreturn]] void leave_with(lua_State* lua, std::exception_ptr thrown);
     // Writes one printed line, or drops it when there were too many.
     void print(std::string_view line);
 
@@ -90,6 +93,7 @@ private:
     struct Tracing;
     bool tracing_ = false;  // the program itself looks where the script was: not the script's work
     std::string traceback_;
+    std::exception_ptr thrown_;  // see leave_with()
 
     // Memory. Lua collects its garbage after a refusal and asks again; only the second refusal is final.
     std::size_t used_ = 0;
