@@ -82,7 +82,9 @@ struct PlanetsListView {
     std::int32_t map_scale = 15;  // the galaxy's map scale (the original's maximum scale variable)
     bool colony_ship = false;     // the viewer has a colony ship that could be sent: the SEND COLONY SHIP button is lit
     bool outpost_ship = false;    // the same for outpost ships
-    std::vector<PlanetsListShip> ships{};  // the viewer's colony and outpost ships, in ship-table order
+    // The viewer's colony and outpost ships in the order of the original's ship stacks: place after place, at each
+    // place the colony ships before the outpost ships (docs/re/planets-list.md "Sending ships").
+    std::vector<PlanetsListShip> ships{};
     // The hyperspace flux runs: the SEND buttons are dark and nothing is offered, in the original also to a race whose
     // ships fly through it (#1003).
     bool hyperspace_flux = false;
