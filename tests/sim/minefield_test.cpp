@@ -80,7 +80,7 @@ struct Outcome {
     bool operator==(const Outcome&) const = default;
 };
 
-Outcome fight(EconomyState& s, int defender) {
+Outcome fight(EconomyState& s, int defender, const CombatRules& combat = rules().combat) {
     BattleFight f;
     f.attacker = 0;
     f.defender = defender;
@@ -90,7 +90,7 @@ Outcome fight(EconomyState& s, int defender) {
     Outcome out;
     CampaignCombatEnv env;
     env.remove_ship = [&out](int ship) { out.lost.push_back(ship); };
-    out.result = campaign_strategic_combat(s, f, kStars, 1, rules().combat, rules().design, env);
+    out.result = campaign_strategic_combat(s, f, kStars, 1, combat, rules().design, env);
     return out;
 }
 
@@ -119,6 +119,19 @@ TEST_CASE("minefield: it destroys attackers before an automatic battle", "[sim][
                 CHECK(with.lost.size() == static_cast<std::size_t>(worn));
             }
         }
+    }
+}
+
+TEST_CASE("minefield: who is left has won, with the repair (#833)", "[sim][battles][fixes]") {
+    CombatRules fixed = rules().combat;
+    fixed.fix_minefield_winner = true;
+    for (const int worn : {0, 1, 2}) {
+        INFO("worn out ships " << worn);
+        EconomyState s = world(false, 1, worn);
+        s.stars.set_mask(kStar, kMinefieldMark, 1 << 1);
+        const Outcome out = fight(s, 1, fixed);
+        CHECK((out.result > 0) == (worn < 2));  // with both ships sunk the defender has won
+        CHECK(out.lost.size() == static_cast<std::size_t>(worn));
     }
 }
 
