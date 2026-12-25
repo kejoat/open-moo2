@@ -509,11 +509,7 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
     ui::GuideAnswer own;  // what the screen on top says
     screen->guide_place(question, own);
     const auto shift = [](const ui::Screen& of, ui::GuideAnswer& answer) {
-        const auto rect = [&of](render::Rect& r) {
-            const render::Point at = of.in_picture({r.x, r.y});
-            r.x = at.x;
-            r.y = at.y;
-        };
+        const auto rect = [&of](render::Rect& r) { r = of.in_picture(r); };
         rect(answer.field);
         answer.click = of.in_picture(answer.click);
         std::ranges::for_each(answer.keep, rect);
@@ -521,10 +517,12 @@ ui::GuideAnswer CampaignGuide::ask(const campaign::GuidePlace& place, campaign::
         if (answer.inside) {
             rect(*answer.inside);
         }
-        if (answer.mark) {
-            rect(answer.mark->place);
-            std::ranges::for_each(answer.mark->parts, rect);
-            answer.mark->lit_at = of.in_picture(answer.mark->lit_at);
+        if (answer.mark) {  // in the dots the screen itself is drawn with (#454)
+            const auto drawn = [&of](render::Rect& r) { r = of.in_boxes(r); };
+            drawn(answer.mark->place);
+            std::ranges::for_each(answer.mark->parts, drawn);
+            answer.mark->lit_at = of.in_boxes(answer.mark->lit_at);
+            answer.mark->on_boxes = of.on_boxes();
         }
     };
     shift(*screen, own);
@@ -625,8 +623,9 @@ bool CampaignGuide::may_react(const Now& now, render::Point at) {
             return false;
         }
         // Of a place made of parts only the parts react (the banners).
+        const render::Point there = a.mark->on_boxes ? stack_.box_scale().to_box(at) : at;
         return a.mark->kind != ui::TutorialMarkKind::line || a.mark->parts.size() < 2 ||
-               std::ranges::any_of(a.mark->parts, [&](const render::Rect& r) { return r.contains(at); });
+               std::ranges::any_of(a.mark->parts, [&](const render::Rect& r) { return r.contains(there); });
     });
 }
 
@@ -950,7 +949,7 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
         }
     } else {
         for (const ui::GuideAnswer& a : now.answers) {
-            out.keep.box.push_back(a.mark->place);
+            out.keep.box.push_back(a.mark->on_boxes ? stack_.box_scale().to_whole(a.mark->place) : a.mark->place);
         }
     }
     return out;
@@ -995,7 +994,7 @@ void CampaignGuide::draw(ui::Surface& surface) {
         OPENMOO2_LOG_DEBUG("app", "guide: tick {}: step {} ({}) page {} on '{}'", ticks_, index_ + 1, current()->id,
                            page_ + 1, stack_.top()->name());
     }
-    layer_.show(std::move(*next), surface.pixels().size());
+    layer_.show(std::move(*next), surface.pixels().size(), stack_.box_scale());
     layer_.draw(surface);
 }
 

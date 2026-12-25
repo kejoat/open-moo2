@@ -94,6 +94,7 @@ struct Play {
         stack.tick();
         guide->tick();
         if (++ticks % 4 == 0) {
+            surface.set_size(stack.picture_size());  // every screen has the size it asks for
             stack.draw(surface);
             guide->draw(surface);
         }
