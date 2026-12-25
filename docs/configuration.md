@@ -215,6 +215,7 @@ voice_volume = 100
 # Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
+#    fix.ai.character_picks: Characters fit the race picks
 #    fix.ai.colony_worth_flags: AI rates colonies with its own traits
 #  * fix.colony.base_needs_place: Settlement base only with a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item

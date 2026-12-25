@@ -609,7 +609,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                          .banner = static_cast<std::uint8_t>(human.banner % sim::banner_count(settings.players)),
                          .picks = human.custom_picks});
     }
-    const sim::NewGameStart start = sim::new_game_start(session.rules->new_game, settings, seats, seed, data->picks);
+    sim::NewGameRules start_rules = session.rules->new_game;
+    sim::apply_rule_fixes(start_rules, session.new_game_rule_options);
+    const sim::NewGameStart start = sim::new_game_start(start_rules, settings, seats, seed, data->picks);
     OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {:#x}",
                       static_cast<int>(settings.difficulty), static_cast<int>(settings.galaxy_size),
                       static_cast<int>(settings.galaxy_age), settings.players, humans.size(), seed);
