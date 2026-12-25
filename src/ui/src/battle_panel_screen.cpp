@@ -24,6 +24,7 @@ constexpr std::size_t kNoteLines = 3;
 constexpr TextLook kHeading{.font = 3, .shade = {22, 22, 25}, .body = {50, 50, 54}};
 constexpr TextLook kLabel{.font = 2, .shade = {0, 14, 0}, .body = {30, 54, 24}};
 constexpr TextLook kValue{.font = 2, .shade = {22, 22, 25}, .body = {50, 50, 54}};
+constexpr TextLook kNoRoom{.font = 2, .shade = {30, 14, 0}, .body = BattlePanelPreview::kNoRoom};
 constexpr TextLook kOff{.font = 2, .shade = {10, 14, 10}, .body = {24, 30, 22}};
 constexpr TextLook kNote{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 constexpr formats::Vga6 kArrow{50, 50, 54}, kNoArrow{17, 18, 18};
@@ -54,6 +55,13 @@ render::Rect panel_page_line_rect(std::size_t line) noexcept {
 render::Rect panel_page_arrow_rect(std::size_t line, bool later) noexcept {
     const render::Rect r = panel_page_line_rect(line);
     return {kPanel.at.x + kArrowsLeft + (later ? kArrowWide : 0), r.y, kArrowWide, r.h};
+}
+
+render::Rect panel_page_picture_room() noexcept {
+    constexpr std::int32_t kLeft = 28, kWide = 384, kApart = 4;
+    const render::Rect last = panel_page_line_rect(kPanelPageLines - 1);
+    const std::int32_t top = last.y + last.h + kApart;
+    return {kPanel.at.x + kLeft, top, kWide, kPanel.at.y + kRuleDown - kApart - top};
 }
 
 BattlePanelScreen::BattlePanelScreen(std::shared_ptr<const MetalArt> art, const BattlePanelTiles& tiles,
@@ -121,7 +129,7 @@ std::optional<std::string> BattlePanelScreen::no_room(const Row& row) const {
         return say("Not seen now: the game's window has no room for it.",
                    "Jetzt nicht zu sehen: Das Fenster des Spiels hat keinen Platz dafür.");
     }
-    if (tile.as == TileState::tile && place->tabs.front() != tile.what) {
+    if (tab_for_want_of_room(plan, row.own, tile)) {
         return say("A tab for now: the game's window has no room for a tile of its own.",
                    "Vorerst ein Reiter: Für ein eigenes Feld ist das Fenster des Spiels zu schmal.");
     }
@@ -133,6 +141,23 @@ std::string BattlePanelScreen::note() const {
         if (auto text = no_room(*row)) {
             return *std::move(text);
         }
+    }
+    // What the orange of the picture means, while there is some.
+    const auto wanting = [this](bool own) {
+        const auto list = side(own);
+        for (std::size_t k = 0; k < list.size(); ++k) {
+            if (no_room({own, k})) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (preview_ && !plan_battle_tiles(width_, tiles_, numbers_).tiles.empty() && (wanting(true) || wanting(false))) {
+        return language_ == Language::german
+                   ? "Klick: eigenes Feld, als Reiter im Feld daneben, aus. Pfeile: weiter nach links oder rechts. "
+                     "Orange und \"!\": Dafür ist das Fenster jetzt zu schmal."
+                   : "Click: own tile, a tab in the tile beside it, hidden. Arrows: further left or right. Orange and "
+                     "\"!\": the window has no room for it now.";
     }
     return language_ == Language::german
                ? "Klick: eigenes Feld, als Reiter im Feld daneben, aus. Pfeile: weiter nach links oder rechts. Wird es "
@@ -302,6 +327,9 @@ void BattlePanelScreen::draw(Surface& surface) {
     if (!art_) {
         return;
     }
+    width_ = width_now_ ? width_now_() : width_;
+    const BattleTilePlan plan = plan_battle_tiles(width_, tiles_, numbers_);
+    const bool pictured = preview_ && !plan.tiles.empty();
     surface.clear_clip();
     const MetalArt& art = *art_;
     NativePainter painter(surface, art.palette, art.fonts.get());
@@ -331,15 +359,25 @@ void BattlePanelScreen::draw(Surface& surface) {
         const bool off = tile.as == TileState::hidden;
         painter.text(off ? kOff : kLabel, at, kNames[static_cast<std::size_t>(tile.what)].in(language_));
         std::string state{kStates[static_cast<std::size_t>(tile.as)].in(language_)};
-        if (no_room(*row)) {
+        const bool wanting = no_room(*row).has_value();
+        if (wanting) {
             state += " !";  // a sign, not only the note below
         }
         if (focus_ == line) {
             state = "(" + state + ")";
         }
-        painter.text(off ? kOff : kValue, {kPanel.at.x + kStateRight, at.y}, state, TextPlace::right);
+        painter.text(off                   ? kOff
+                     : wanting && pictured ? kNoRoom
+                                           : kValue,
+                     {kPanel.at.x + kStateRight, at.y}, state, TextPlace::right);
         arrow(line, false, row->at > 0);
         arrow(line, true, row->at + 1 < side(row->own).size());
+    }
+    if (pictured) {
+        const auto row = focus_ ? row_of(*focus_) : std::nullopt;
+        preview_->draw(
+            surface, panel_page_picture_room(), width_, plan, tiles_,
+            row ? std::optional{BattlePanelPreview::Content{row->own, side(row->own)[row->at].what}} : std::nullopt);
     }
     const auto lines = painter.wrap(kNote, note(), kPageTextWidth);
     for (std::size_t k = 0; k < lines.size() && k < kNoteLines; ++k) {

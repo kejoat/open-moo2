@@ -3,13 +3,16 @@
 #pragma once
 // The page for the tiles of a battle's panel (#1015, S120, docs/design/menus.md): for each side its tiles in their
 // order, every one "own tile", "as a tab" or "hidden", with two arrows that move it. Every change is told at once, so a
-// battle has it when the menu is left. The three buttons are those of every page (page_buttons.hpp).
+// battle has it when the menu is left; a small picture below the lists shows the panel as it is now (#1099). The three
+// buttons are those of every page (page_buttons.hpp).
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "openmoo2/core/battle_panel.hpp"
+#include "openmoo2/ui/battle_panel_preview.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/page_buttons.hpp"
 
@@ -19,6 +22,8 @@ namespace openmoo2::ui {
 inline constexpr std::size_t kPanelPageLines = 12;
 [[nodiscard]] render::Rect panel_page_line_rect(std::size_t line) noexcept;
 [[nodiscard]] render::Rect panel_page_arrow_rect(std::size_t line, bool later) noexcept;
+// The room for the picture of the panel, between the lists and the note.
+[[nodiscard]] render::Rect panel_page_picture_room() noexcept;
 
 class BattlePanelScreen final : public Screen {
 public:
@@ -33,6 +38,11 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_); }
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+
+    // The picture of the panel; without one the page is as it was before.
+    void set_preview(std::shared_ptr<BattlePanelPreview> preview) { preview_ = std::move(preview); }
+    // The width a battle would have now, asked at every drawing: the window may change while the page is open.
+    void set_width_now(std::function<std::int32_t()> width) { width_now_ = std::move(width); }
 
     [[nodiscard]] const BattlePanelTiles& tiles() const noexcept { return tiles_; }
     // What stands under the list: how the page works, or that the tile in focus has no room now.
@@ -61,6 +71,8 @@ private:
     BattlePanelTiles tiles_;
     BattlePanelTiles opened_;
     std::int32_t width_;
+    std::shared_ptr<BattlePanelPreview> preview_{};
+    std::function<std::int32_t()> width_now_{};
     bool numbers_;
     Language language_;
     Handler handler_;
