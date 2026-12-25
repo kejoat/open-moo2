@@ -45,6 +45,10 @@ struct RankedText {
 };
 [[nodiscard]] RankedText ranked_text(std::string_view text);
 
+// The columns of a ranking stand this far apart; a name that would run into the next one, cut off with a full stop.
+inline constexpr std::int32_t kRankingStep = 125;
+[[nodiscard]] std::string ranking_cell(const render::FontSet& fonts, const render::TextStyle& style, std::string cell);
+
 // Draws the lines of a ranking, the first name at `at`. `cut`: a name that would run into the next one is cut off with
 // a full stop (Remake); the original prints them over each other.
 void draw_ranking(render::Framebuffer8& pixels, const render::FontSet& fonts, const render::TextStyle& style,

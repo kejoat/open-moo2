@@ -41,7 +41,8 @@ struct BoxRow {
 
 void draw_titled_box(Surface& surface, const NoticeBoxArt& art, const render::FontSet& fonts, std::string_view title,
                      std::string_view text, std::uint8_t text_base, BoxPlace place, std::span<const BoxRow> rows = {},
-                     std::int32_t right = 0);  // `right`: moved by so many columns (a wide canvas)
+                     std::int32_t right = 0,   // `right`: moved by so many columns (a wide canvas)
+                     bool cut_names = false);  // of the news' ranking, as draw_ranking does (Remake)
 
 // A long text in pieces that a titled box can hold on the screen, broken where the box breaks its lines; a line `---`
 // begins a new piece. At least one piece.
@@ -70,6 +71,8 @@ public:
     // Lines with two columns instead of the text.
     void set_rows(std::vector<BoxRow> rows) { rows_ = std::move(rows); }
     [[nodiscard]] const std::vector<BoxRow>& rows() const noexcept { return rows_; }
+    // Names of the news' ranking that are too wide are cut (Remake).
+    void set_cut_names(bool on) noexcept { cut_names_ = on; }
     void set_follow_up(std::function<Transition()> follow_up) { follow_up_ = std::move(follow_up); }
     [[nodiscard]] const std::string& title() const noexcept { return title_; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }
@@ -82,6 +85,7 @@ private:
     std::vector<BoxRow> rows_{};
     std::uint8_t text_base_ = kNoticeTextBase;
     BoxPlace place_ = BoxPlace::screen;
+    bool cut_names_ = false;
     std::function<Transition()> follow_up_{};
 };
 

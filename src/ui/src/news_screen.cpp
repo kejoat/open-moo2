@@ -23,7 +23,7 @@ constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0xF8, 0xF
 constexpr std::int32_t kTextCentre = 331, kTextWidth = 550, kTextMiddle = 445;
 // The ranking of kind 31: three names a line, the first this far from the left edge of the text's area.
 constexpr std::size_t kRankingColumns = 3;
-constexpr std::int32_t kRankingStep = 125, kRankingGap = 4;
+constexpr std::int32_t kRankingGap = 4;
 constexpr std::int32_t kRankingLeft = kTextCentre - kTextWidth / 2 + 120;
 
 // The text's top row: centred on a fixed row; two and three rows count a little less, longer texts more. The original's
@@ -67,21 +67,25 @@ RankedText ranked_text(std::string_view text) {
     return out;
 }
 
+std::string ranking_cell(const render::FontSet& fonts, const render::TextStyle& style, std::string cell) {
+    const auto too_wide = [&](std::string_view shown) {
+        return render::text_width(fonts, style, shown) > kRankingStep - kRankingGap;
+    };
+    if (!too_wide(cell)) {
+        return cell;
+    }
+    while (!cell.empty() && too_wide(cell + ".")) {
+        cell.pop_back();
+    }
+    return cell + ".";
+}
+
 void draw_ranking(render::Framebuffer8& pixels, const render::FontSet& fonts, const render::TextStyle& style,
                   render::Point at, std::int32_t pitch, const RankedText& text, bool cut) {
     for (const std::vector<std::string>& row : text.rows) {
         std::int32_t x = at.x;
-        for (std::string cell : row) {
-            const auto too_wide = [&](std::string_view shown) {
-                return render::text_width(fonts, style, shown) > kRankingStep - kRankingGap;
-            };
-            if (cut && too_wide(cell)) {
-                while (!cell.empty() && too_wide(cell + ".")) {
-                    cell.pop_back();
-                }
-                cell += '.';
-            }
-            render::draw_text(pixels, fonts, style, {x, at.y}, cell, nullptr);
+        for (const std::string& cell : row) {
+            render::draw_text(pixels, fonts, style, {x, at.y}, cut ? ranking_cell(fonts, style, cell) : cell, nullptr);
             x += kRankingStep;
         }
         at.y += pitch;

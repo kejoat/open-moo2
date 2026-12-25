@@ -140,6 +140,41 @@ TEST_CASE("news: the studio moves at 9.1 pictures a second, not with the animati
     }
 }
 
+TEST_CASE("news: a ranking is one text of a headline and lines of three names", "[ui][news]") {
+    const std::vector<std::string> names{"Aa", "Bb", "Cc", "Dd"};
+    const std::string text = ui::with_ranking("Best:", names);
+    CHECK(text == "Best:\n\t1. Aa\t2. Bb\t3. Cc\n\t4. Dd");
+    const ui::RankedText parts = ui::ranked_text(text);
+    CHECK(parts.headline == "Best:");
+    CHECK(parts.rows == std::vector<std::vector<std::string>>{{"1. Aa", "2. Bb", "3. Cc"}, {"4. Dd"}});
+    // Every other story is all headline, also one of two lines.
+    CHECK(ui::with_ranking("Best:", {}) == "Best:");
+    CHECK(ui::ranked_text("One.\nTwo.").headline == "One.\nTwo.");
+    CHECK(ui::ranked_text("One.\nTwo.").rows.empty());
+    CHECK(ui::ranked_text("").headline.empty());
+    CHECK(ui::ranked_text("A\n\t").rows == std::vector<std::vector<std::string>>{{""}});  // a damaged save
+}
+
+TEST_CASE("news: the Remake cuts a name that would run into the next column", "[ui][news]") {
+    render::FontSet fonts;
+    for (render::FontFace& face : fonts.faces) {
+        face.height = 13;
+        face.hspace = 1;
+        face.vspace = 2;
+        face.advance.fill(8);
+    }
+    render::TextStyle style;
+    style.font = 4;
+    const auto wide = [&](std::string_view s) { return render::text_width(fonts, style, s); };
+    const ui::RankedText text = ui::ranked_text(ui::with_ranking("H", std::vector<std::string>{std::string(20, 'W')}));
+    REQUIRE(wide(text.rows[0][0]) > ui::kRankingStep);
+    const std::string cut = ui::ranking_cell(fonts, style, text.rows[0][0]);
+    CHECK(wide(cut) < ui::kRankingStep);
+    CHECK(cut.starts_with("1. WWW"));
+    CHECK(cut.ends_with("W."));
+    CHECK(ui::ranking_cell(fonts, style, "1. Aa") == "1. Aa");
+}
+
 TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_LBX_DIR)", "[ui][news][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     const std::string cases_file = content::environment_variable("OPENMOO2_NEWS_CASES");
