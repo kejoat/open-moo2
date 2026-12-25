@@ -239,12 +239,15 @@ of `end_map` starts the next script afterwards.
 1. Two independent security reviews are done and their finds are repaired (#945 to #984). A third look at these repairs by
    somebody else (#1023, `tests/scripting/room/third_look_test.cpp`) confirms them except for rests of #984 and #981 (#1041 to
    #1043). In the test build with Lua's own checks one check failed when a limit was reached while variables were being
-   closed. That is repaired and looked at again before the room is used, and all of them before scripts of strangers are
-   offered.
+   closed (#1058). All four are repaired. Somebody else looks at these last repairs before the room is used.
 2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
    and German.
 3. The fuzzer in the regular runs of the server.
 4. The step that joins campaign and host (#287) needs a review of its own. It has to keep a mark of the script in the save
    and refuse another text, answer a question within about 10 microseconds, show messages as words of the campaign, and call
-   `restore()` when a turn is taken back.
+   `restore()` when a turn is taken back. The same holds for a turn that is **run again**: a game saved in the middle of a
+   battle computes its turn anew from the start when it is loaded (`TurnWorker` in `app/src/turn_run.cpp`), and a player
+   can drop a turn there. The script's state goes back with the game each time, or orders and limits count twice. A turn
+   runs on a thread of its own: the depth of the stack above has to be measured there, on top of what the turn uses.
+   A question never waits for a window: only `std::exception` may leave `ask()`, Lua would swallow anything else.
 5. macOS: the reference script has not been compared there (no build for it yet).
