@@ -153,6 +153,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Leaders screen and hire box: the technologies a leader brings along, and which of them you know already.",
     // Until 2026-12-25 (#989).
     "# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.",
+    // Until 2026-12-25 (#1150): the line of a switch that was taken out.
+    "#    fix.events.arrival_without_zoom: The map view decides no arrivals",
 });
 
 }  // namespace

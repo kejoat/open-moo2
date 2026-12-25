@@ -51,6 +51,18 @@ TEST_CASE("campaign: a small campaign is read with all its parts", "[campaign]")
     REQUIRE(none.campaign);
     CHECK(none.campaign->rule_options == sim::read_saved_options(sim::rule_option_registry(), {}));
     CHECK(none.campaign->rule_options.size() < c.rule_options.size());
+    // A switch that was taken out because it did nothing is no problem of the campaign (#1150).
+    for (const std::string sign : {"", "-"}) {
+        CAPTURE(sign);
+        const ReadResult old =
+            read_campaign(with(small_campaign(), "\"start\": \"first\",",
+                               "\"start\": \"first\", \"rules\": { \"preset\": \"none\", \"options\": [ \"" + sign +
+                                   "fix.events.arrival_without_zoom\" ] },"));
+        INFO(sentences_of(old.problems));
+        REQUIRE(old.campaign);
+        CHECK(old.problems.empty());
+        CHECK(old.campaign->rule_options == none.campaign->rule_options);
+    }
     const Station* first = c.station("first");
     REQUIRE(first != nullptr);
     const Map& map = first->map;

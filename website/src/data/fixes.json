@@ -1553,8 +1553,8 @@
 					"event": "changed",
 					"issue": 1147,
 					"note": {
-						"en": "Colonists who farm already are asked, too, when you put them onto the farmers of another colony. Before, they went to a world without fields and became scientists.",
-						"de": "Auch Kolonisten, die schon Bauern sind, werden gefragt, wenn du sie zu den Bauern einer anderen Kolonie setzt. Bisher flogen sie auf eine Welt ohne Felder und wurden dort Wissenschaftler."
+						"en": "Colonists who farm already are checked, too, when you put them onto the farmers of another colony, and refused when there is no field for them. Before, they went to a world without fields and became scientists.",
+						"de": "Auch Kolonisten, die schon Bauern sind, werden geprüft, wenn du sie zu den Bauern einer anderen Kolonie setzt, und abgelehnt, wenn es dort kein Feld für sie gibt. Bisher flogen sie auf eine Welt ohne Felder und wurden dort Wissenschaftler."
 					}
 				}
 			]

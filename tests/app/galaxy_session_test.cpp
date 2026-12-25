@@ -19,6 +19,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -50,6 +51,23 @@ TEST_CASE("session: a save opens as the galaxy map showing the whole galaxy", "[
     CHECK(s.pixels().at({47, 41}) == 101);
     // the nebula (99, 132), kind 6, step 1: top-left (87, 109)
     CHECK(s.pixels().at({87, 109}) == 50 + 24 + 1);
+}
+
+TEST_CASE("session: a save of the original that was zoomed in starts with the whole galaxy (#1150)", "[app][galaxy]") {
+    const app::Options o = galaxy_options("openmoo2-session-zoom");
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        CAPTURE(static_cast<int>(mode));
+        app::Session session;
+        session.game_mode = mode;
+        session.program_mode = mode;
+        REQUIRE(app::open_galaxy_map(o, session));
+        const auto block = save::read_galaxy_block(*session.save, "loaded");
+        REQUIRE(block);
+        CHECK(block->whole_galaxy_scale == 15);
+        CHECK(block->view_scale == 15);  // the file says 10
+        CHECK(block->view_x == 0);
+        CHECK(block->view_y == 0);
+    }
 }
 
 TEST_CASE("session: the leaders of a loaded game have the titles of the data's language (#269)", "[app][galaxy]") {
