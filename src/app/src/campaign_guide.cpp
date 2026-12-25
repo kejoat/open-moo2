@@ -916,8 +916,8 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
     ui::TutorialBox out;
     out.title = std::format("{} {}/{}", words(package_->campaign.title), index_ + 1, guide_->steps.size());
     if (now.where == Now::Where::go_back) {
-        out.text = german ? "Hier ist gerade nichts zu tun. Geh mit dem leuchtenden Knopf zurück."
-                          : "There is nothing to do here now. Go back with the glowing button.";
+        out.text = german ? "Hier ist alles getan. Geh mit dem leuchtenden Knopf zurück."
+                          : "All is done here. Go back with the glowing button.";
     } else {
         const bool own = last_page() && !now.place->text.empty();
         out.text = words(own ? now.place->text : step.pages[page_]);
