@@ -29,6 +29,9 @@ struct ResearchOptions {
     std::int64_t stardate_x10 = 35000;
 };
 
+// The choices made for the game leave this app out for every empire: battles by hand off, or no attacks of race 13.
+[[nodiscard]] bool left_out_of_game(const ResearchOptions& options, const ResearchRules& rules, int app) noexcept;
+
 // Side effects of gaining techs that are not changes of the player record (the callers that own the colonies and the
 // ship design lists handle them). `value` is the app or field id (0 when the kind has none).
 enum class ResearchEffectKind : std::uint8_t {

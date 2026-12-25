@@ -162,3 +162,28 @@ TEST_CASE("research: Classic loses what is beyond a breakthrough (#706)", "[rese
         CHECK_FALSE(turn.research.keep_surplus);
     }
 }
+
+// The encyclopedia asks this for the running game (#1159): it has to say the same as the rule for trade and theft.
+TEST_CASE("research: what the choices of a game leave out nobody may get", "[research]") {
+    const ResearchRules r = rules(false);
+    for (const int by_hand_off : {0, 1}) {
+        for (const int invaders : {0, 1}) {
+            ResearchState open;
+            open.num_players = 1;
+            open.options.invader_attacks = 1;
+            ResearchState s = open;
+            s.options.tactical_combat_off = by_hand_off;
+            s.options.invader_attacks = invaders;
+            for (int app = 0; app < kResearchApps; ++app) {
+                CAPTURE(by_hand_off, invaders, app);
+                const bool lost = Research(open, r).may_get(0, app) && !Research(s, r).may_get(0, app);
+                // The next form of the own government is allowed before the choices are asked.
+                if (Research(open, r).may_get(0, app)) {
+                    CHECK(left_out_of_game(s.options, r, app) == lost);
+                }
+            }
+        }
+    }
+    CHECK_FALSE(left_out_of_game({}, r, -1));
+    CHECK_FALSE(left_out_of_game({}, r, kResearchApps));
+}
