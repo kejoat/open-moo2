@@ -50,6 +50,9 @@ void hold_new_ships(Session& session, const ShipsAndEmpires& before, const Ships
 // The new ships of the viewer that `after` sends on to another star and `before` had in orbit.
 [[nodiscard]] std::vector<Session::NewShipsCount::Leaving> new_ships_leaving(int viewer, const sim::RecordTable& before,
                                                                              const sim::RecordTable& after);
+// The slot of a ship of a fleet as the map shows it, by which the fleet is found again when the new ships show at their
+// new place: one that stays, if there is one.
+[[nodiscard]] std::optional<std::uint16_t> ship_of_shown_fleet(const Session& session, const sim::FleetSight& fleet);
 // The new ships that have left show at their new place from now on; the map looks at the game again.
 void show_ships_leaving(Session& session);
 // The game as the map shows it: under the windows of a turn the ships it completed are still in orbit (#1082).

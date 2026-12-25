@@ -23,6 +23,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -597,6 +598,22 @@ Expected<sim::GameState, save::SaveError> map_game_state(const Session& session,
         }
     }
     return save::to_game_state(shown, name);
+}
+
+std::optional<std::uint16_t> ship_of_shown_fleet(const Session& session, const sim::FleetSight& fleet) {
+    std::optional<std::uint16_t> found;
+    sim::FleetSight one;
+    for (const std::uint16_t member : fleet.members) {
+        one.members = {member};
+        const auto slot = save::slot_of_fleet(*session.save, one);
+        const bool leaves = slot && std::ranges::any_of(session.new_ships_unread.leaving,
+                                                        [&](const auto& l) { return l.ship == *slot; });
+        if (slot && !leaves) {
+            return slot;
+        }
+        found = found ? found : slot;
+    }
+    return found;
 }
 
 void show_ships_leaving(Session& session) {
