@@ -5,8 +5,10 @@
 #include "openmoo2/ui/assets.hpp"
 
 #include <format>
+#include <utility>
 
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::ui {
@@ -288,8 +290,8 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
         return Unexpected<std::string>{raw.error()};
     }
     HelpRecord out;
-    out.title = help_field(*raw, 0, kHelpTitleLength);
-    out.text = help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset);
+    out.title = shown_text(help_field(*raw, 0, kHelpTitleLength));
+    out.text = shown_text(help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset));
     if (auto own = own_help(record)) {
         out.text = std::move(*own);
     }
@@ -321,7 +323,7 @@ Expected<std::string, std::string> Assets::main_text(std::size_t entry) {
     if (!text) {
         return Unexpected<std::string>{text.error().message};
     }
-    return *text;
+    return shown_text(std::move(*text));
 }
 
 // Message `number` of a text archive that holds 6 entries per message, one per language.
@@ -336,7 +338,7 @@ Expected<std::string, std::string> Assets::language_message(std::string_view arc
     if (!text) {
         return Unexpected<std::string>{text.error().message};
     }
-    return *text;
+    return shown_text(std::move(*text));
 }
 
 // The H or E string table of the data's language.
@@ -370,10 +372,15 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::h_str
         }
         h_strings_ = *t;
     }
-    return h_strings_;
+    return shown_table(h_strings_);
 }
 
 Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::e_strings() {
+    auto table = data_e_strings();
+    return table ? shown_table(*table) : table;
+}
+
+Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::data_e_strings() {
     if (!e_strings_) {
         auto t = load_strings(false);
         if (!t) {
@@ -412,7 +419,32 @@ Expected<std::shared_ptr<const formats::StringTable>, std::string> Assets::r_str
         }
         r_strings_ = std::make_shared<const formats::StringTable>(std::move(*table));
     }
-    return r_strings_;
+    return shown_table(r_strings_);
+}
+
+bool Assets::set_natural_names(bool on) {
+    const bool now = on && language() == static_cast<unsigned>(formats::Language::german);
+    return std::exchange(natural_names_, now) != now;
+}
+
+std::string Assets::shown_text(std::string text) const {
+    return natural_names_ ? natural_text(text) : std::move(text);
+}
+
+std::shared_ptr<const formats::StringTable> Assets::shown_table(
+    const std::shared_ptr<const formats::StringTable>& table) {
+    if (!natural_names_) {
+        return table;
+    }
+    auto& shown = shown_tables_[table.get()];
+    if (!shown) {
+        auto copy = std::make_shared<formats::StringTable>(*table);
+        for (std::string& text : copy->strings) {
+            text = natural_text(text);
+        }
+        shown = std::move(copy);
+    }
+    return shown;
 }
 
 }  // namespace openmoo2::ui

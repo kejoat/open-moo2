@@ -16,6 +16,7 @@ openmoo2_add_module(core SOURCES
     src/rule_file.cpp
     src/utf8.cpp
     src/game_format.cpp
+    src/german_names.cpp
     src/build_lists.cpp
     src/scouts.cpp
     src/battle_panel.cpp

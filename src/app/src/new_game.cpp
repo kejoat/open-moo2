@@ -28,6 +28,7 @@
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -41,6 +42,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -77,7 +79,7 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     in.home_star_names = data.home_star_names;
     in.guarded_star_name = content::kGuardedStarName;
     in.ruler_names = data.ruler_names;
-    auto estr = session.assets->e_strings();
+    auto estr = session.assets->data_e_strings();  // the save keeps the names of the data
     if (!estr) {
         return Unexpected<std::string>{estr.error()};
     }
@@ -232,14 +234,32 @@ std::optional<sim::LastRace> offered_last_race(Session& session, const Humans& h
     return last_custom_race(session);
 }
 
+// The last race with its name as the screen shows it: one that was never typed is the picture's people's.
+sim::LastRace shown_last_race(const Session& session, sim::LastRace race) {
+    if (natural_names(session)) {
+        race.name = natural_name(race.name, race.picture);
+    }
+    return race;
+}
+
+// What is stored for the name on the custom race screen: the data's own name when it is still the one the screen offers
+// for the picture, else what the player typed.
+std::string stored_race(Session& session, const std::string& name, std::uint8_t picture) {
+    const auto strings = session.assets->data_e_strings();
+    const auto own = strings ? (*strings)->at(kRaceNameString + picture % sim::kRaceCount)
+                             : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
+    return natural_names(session) && own && natural_name(*own, picture) == name ? std::string{*own} : name;
+}
+
 // The custom race: the race pictures first, then the custom race screen with the picks of the picture's race.
 ui::Transition choose_custom_picture(const Options& options, Session& session, const sim::NewGameSettings& settings,
                                      const Humans& humans) {
     const std::optional<sim::LastRace> last = offered_last_race(session, humans);
     const sim::Halves halves =
         chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
-    auto race_art = last ? ui::load_race_select_art(*session.assets, session.rules->race, *last, halves)
-                         : ui::load_race_select_art(*session.assets, session.rules->race);
+    auto race_art =
+        last ? ui::load_race_select_art(*session.assets, session.rules->race, shown_last_race(session, *last), halves)
+             : ui::load_race_select_art(*session.assets, session.rules->race);
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
@@ -251,6 +271,7 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
             const std::uint8_t picture = again ? last->picture : button;
             OPENMOO2_LOG_DEBUG("app", "new game: custom race with the picture of race {}, the last one {}", picture,
                                again);
+            const sim::LastRace offered = again ? shown_last_race(session, *last) : sim::LastRace{};
             auto art = ui::load_custom_race_art(*session.assets, session.rules->race, picture, true, again);
             auto data = content::load_new_game_data(*session.files);
             if (!art || !data) {
@@ -262,9 +283,10 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
                 sim::CustomRace::from_picks(again ? last->picks : data->picks[picture % sim::kRaceCount]),
                 [&options, &session, settings, humans, picture](const std::array<std::int8_t, sim::kPickBytes>& picks,
                                                                 const std::string& name) -> ui::Transition {
-                    return choose_ruler(options, session, settings, humans, picture, CustomChoice{picks, name});
+                    return choose_ruler(options, session, settings, humans, picture,
+                                        CustomChoice{picks, stored_race(session, name, picture)});
                 },
-                again ? std::optional{last->name} : std::nullopt));
+                again ? std::optional{offered.name} : std::nullopt));
         },
         true);
     if (humans) {

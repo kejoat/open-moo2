@@ -1312,6 +1312,16 @@
    }
   },
   {
+   "id": "names-de",
+   "why": "the German names of three peoples (#1051): a new game with the German data writes the same bytes with and without them",
+   "tests": [
+    "shown names*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de"
+   }
+  },
+  {
    "id": "ui-newgame-screens-de",
    "why": "the same with the German data (#272)",
    "tests": [

@@ -35,6 +35,7 @@
 #include "openmoo2/ui/colony_send_box.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "settings_effects.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -136,6 +137,7 @@ bool load_visit(Visit& v, std::string& error) {
         error = panel.error().message;
         return false;
     }
+    show_names(s, *panel);
     v.hold = false;
     v.show = false;
     auto art = ui::load_colony_screen_art(*s.assets, *view, &*panel, v.layout ? &*v.layout : nullptr);
@@ -176,6 +178,7 @@ void show_half_sent(Visit& v, std::uint16_t to, std::uint8_t sent) {
     if (!view || !panel) {
         return;
     }
+    show_names(s, *panel);
     sim::ColonyView half = v.view;
     half.pops = view->pops;
     sim::ColonyPanelView numbers = v.art->panel->view;
