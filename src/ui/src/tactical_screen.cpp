@@ -1926,6 +1926,12 @@ Transition TacticalScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == Type::key_down && event.key == Key::character) {
+        // Ctrl + Z must not hand the battle to the computer, nor Ctrl + R let a ship flee.
+        if (run_->letters_alone && (event.ctrl || event.alt)) {
+            OPENMOO2_LOG_DEBUG("ui", "battle screen: key {} with Ctrl or Alt ignored",
+                               static_cast<int>(event.character));
+            return Transition::stay();
+        }
         if (event.character == 'c') {
             return show_current();
         }

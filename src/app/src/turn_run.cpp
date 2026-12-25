@@ -981,6 +981,7 @@ private:
         run->language = session_.language;
         run->in_turn = true;
         run->super_fast_rules = session_.game_mode == save::SidecarMode::classic;
+        run->letters_alone = !run->super_fast_rules;
         run->sound = [&s = session_](const audio::EffectOrder& order) { s.pending_effects.push_back(order); };
         run->close_after = 2 * ui::ScreenStack::kTicksPerSecond;
         run->on_end = [w = worker_](const ui::TacticalRun& r, int result, int rounds, std::string_view unsupported) {

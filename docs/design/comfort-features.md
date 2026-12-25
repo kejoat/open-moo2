@@ -121,6 +121,8 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 - Going from one main screen to another closes the first as Escape does, so the way back always leads to the map.
   Screens with something unfinished (the build screen, questions, battles, the council) keep their keys; nothing can
   be left by accident.
+- In a battle a letter held with Ctrl or Alt is no key (#1154): Ctrl + Z handed the battle to the computer, Ctrl + R let a ship
+  flee. Classic takes the letter as before: what the original does with one is not known.
 - That the original opens its screens with the first letters of its buttons is remembered, not verified
   (*hypothesis*); the letters above follow the buttons' names.
 

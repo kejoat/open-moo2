@@ -131,6 +131,7 @@ Rectangles as x, y, width x height.
   *verified* 2026-12-23 in both: no planet box appears under a pointer dragged off CLOSE);
 - **the window of a scanned ship** closes when the left button is let go, or by Enter; not by Escape, other keys or the right button;
 - boarding refused: one field over the whole screen, Escape and Enter close it.
+- **Not known:** a letter with Ctrl or Alt held. DOS hands such a press on as another character, so it probably does nothing (*hypothesis*); Classic takes the letter (#1154).
 
 ## The number pad
 

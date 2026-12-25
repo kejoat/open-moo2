@@ -3732,6 +3732,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->box_lights_weapons = !rule_option_on(session, "fix.ui.refused_boarding_list");
     run->language = session.language;
     run->super_fast_rules = options.presentation == Presentation::classic;
+    run->letters_alone = !run->super_fast_rules;
     run->wait_for_auto = want_rounds > 0;  // a recorded AUTO battle starts with the AUTO button
     auto panel = ui::load_tactical_panel_art(*session.assets);
     if (!panel) {

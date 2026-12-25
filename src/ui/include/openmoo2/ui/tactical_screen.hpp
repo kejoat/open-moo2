@@ -256,6 +256,9 @@ struct TacticalRun {
     // Classic: the key Z starts the original's super-fast mode, whose rules differ (docs/re/tactical-ai.md 10). In the
     // Remake Z only leaves the pictures out.
     bool super_fast_rules = false;
+    // Remake: a letter pressed with Ctrl or Alt is no key of the battle (#1154). Off in Classic: what the original does
+    // with one is not known.
+    bool letters_alone = false;
     // The switches of the Remake's additions in use, which the player may change during the battle; null = none.
     const ComfortFeatures* comforts = nullptr;
     Language language = Language::english;  // of the remake's own texts

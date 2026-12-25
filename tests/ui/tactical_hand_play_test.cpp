@@ -142,6 +142,44 @@ TEST_CASE("tactical screen: the human side's ship waits for orders, the buttons 
     CHECK((screen->ended() || s.current != first || s.round > 0));
 }
 
+TEST_CASE("tactical screen: letters with Ctrl or Alt are no keys of a battle in the Remake (#1154)", "[ui][tactical]") {
+    for (const bool remake : {true, false}) {
+        INFO("Remake " << remake);
+        auto run = human_run();
+        run->letters_alone = remake;
+        run->moves = std::make_shared<sim::TacticalMoves>();
+        const auto moves = run->moves;
+        auto screen = open_screen(std::move(run));
+        ticks_to_wait(*screen);
+        REQUIRE(screen->waiting());
+        const sim::TacticalState& s = screen->run()->state;
+        const std::size_t before = moves->list.size();
+        const auto with = [&screen](char letter, bool ctrl, bool alt) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::key_down;
+            e.key = ui::Key::character;
+            e.character = letter;
+            e.ctrl = ctrl;
+            e.alt = alt;
+            (void)screen->handle(e);
+        };
+        if (remake) {
+            for (const char letter : std::string_view{"abcdorstwz"}) {
+                with(letter, true, false);
+                with(letter, false, true);
+            }
+            CHECK(moves->list.size() == before);
+            CHECK_FALSE(screen->auto_on());
+            CHECK_FALSE(screen->options().shown());
+            key(*screen, 's');  // alone it is one
+            CHECK(s.scan == 1);
+        } else {
+            with('s', true, false);
+            CHECK(s.scan == 1);
+        }
+    }
+}
+
 TEST_CASE("tactical screen: without the right button a ship is not turned (#868)", "[ui][tactical]") {
     for (const bool answers : {true, false}) {
         INFO("the button answers " << answers);
