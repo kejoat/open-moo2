@@ -265,7 +265,9 @@ TEST_CASE("kept games: in a campaign the last state of a map stays, and maps cou
         settings.mode = kRemake;
         settings.journal = orders_of(way, date);
         settings.campaign_run = campaign::run_lines(run_of(maps, attempt));
-        REQUIRE(save::write_remake_game(file, game, settings, save::kOriginNewGame, {}).empty());
+        const std::string error = save::write_remake_game(file, game, settings, save::kOriginNewGame, {});
+        INFO(error);
+        REQUIRE(error.empty());
         played(file, hours_ago);
     };
     // The running game stands at the start of a map; only what is in its way is asked for here.
@@ -457,7 +459,9 @@ TEST_CASE("kept games: two ways of one game, both can always be found (#1122)", 
             save::Sidecar settings;
             settings.mode = kRemake;
             settings.journal.assign(300, "35001 " + std::string(4000, 'x'));  // longer than a save holds: cut
-            REQUIRE(save::write_remake_game(file, game, settings, save::kOriginNewGame, {}).empty());
+            const std::string error = save::write_remake_game(file, game, settings, save::kOriginNewGame, {});
+            INFO(error);
+            REQUIRE(error.empty());
             played(file, hours_ago);
         };
         put(g.root / "SAVE3.omsave", 35100, 5);
