@@ -32,7 +32,7 @@
 				{ "title": "The widest picture", "note": "2560 wide. The field is not wider than 81 cells, so it stands in the middle.", "images": [
 					{ "file": "q92-4.webp", "label": "The whole battle", "alt": "A battle in a very wide window, the field in the middle, stars at both sides", "width": 2560, "height": 720 }
 				] },
-				{ "title": "The page to arrange it", "note": "A battle behind the page follows at once.", "images": [
+				{ "title": "The page to arrange it", "note": "The battle shows the change when you leave the page. A picture of the panel on the page itself is planned (#1099).", "images": [
 					{ "file": "q92-5.webp", "label": "Battle panel, page of the options", "alt": "A page with the tiles of both sides and arrows to move them", "width": 440, "height": 440 }
 				] }
 			],
