@@ -33,7 +33,7 @@ void restore_map_notes(Session& session);
 [[nodiscard]] std::vector<ui::FindEntry> find_entries(Session& session);
 
 // Shows the place of `event` on the map (the check of the message log first) and opens what stands for it there.
-[[nodiscard]] ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const TurnEvent& event);
+[[nodiscard]] ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const TurnEvent& target);
 
 // The windows of the search, of the note list and of one star's note (#304).
 [[nodiscard]] ui::Transition open_find(Session& session, ui::GalaxyMapScreen& map);
