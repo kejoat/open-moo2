@@ -73,8 +73,8 @@ constexpr std::array<std::string_view, 4> kFileHead{
 };
 constexpr std::string_view kOnlyRemake = "Only in the Remake.";
 constexpr std::array<std::string_view, 3> kRuleListHead{
-    "The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the "
-    "Remake every fix. without a - and each opt. with a * is recommended, in Classic each fix. with a *.",
+    "The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). Recommended "
+    "in the Remake: every fix. but those with a -, and the opt. with a *. Recommended in Classic: the fix. with a *.",
     "Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings shows "
     "which.",
     "The list is that of the version that wrote it; openmoo2 --print-config prints the newest.",
