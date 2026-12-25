@@ -14,6 +14,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/formats/png.hpp"
 
 namespace openmoo2::app {
@@ -193,14 +194,11 @@ static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder
     std::size_t entries = 0;
     for (auto it = fs::directory_iterator(folder, ec);
          !ec && it != fs::directory_iterator() && ++entries <= kMostFolderEntries; it.increment(ec)) {
-        std::string kind;
-        try {
-            (void)content::to_utf8(it->path().filename());
-            kind = content::to_upper_ascii(content::to_utf8(it->path().extension()));
-        } catch (const std::exception&) {
-            ++odd;  // characters in its name that are none: such a file cannot even be named in the log
+        if (!listed_name(it->path())) {
+            ++odd;  // characters in its name that are none (#1044)
             continue;
         }
+        const std::string kind = content::to_upper_ascii(content::to_utf8(it->path().extension()));
         if (kind == ".PNG") {
             found.push_back(it->path());
         } else if (kind == ".JPG" || kind == ".JPEG") {
