@@ -1419,81 +1419,30 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!save.campaign_files.empty()) {
         w.section(out, "CDEF", save.campaign_files);
     }
-    if (!save.turn.empty()) {
-        std::string turn;
-        for (const std::string& line : save.turn) {
-            turn += line;
-            turn += '\n';
+    // The sections of lines. One that is larger could be written, but not be read again.
+    struct Lines {
+        std::string_view tag;
+        std::string_view what;
+        const std::vector<std::string>& lines;
+        std::size_t most = kRemakeMaxTextSection;
+    };
+    for (const Lines& s :
+         {Lines{"TURN", "a waiting turn", save.turn}, Lines{"jrnl", "a journal", save.journal},
+          Lines{"mlog", "a message log", save.message_log, kRemakeMaxLogSection},
+          Lines{"note", "map notes", save.map_notes}, Lines{"bwai", "waiting build items", save.build_waits},
+          Lines{"xplr", "exploring ships", save.scouts}, Lines{"wind", "waiting windows", save.windows}}) {
+        std::string text;
+        for (const std::string& line : s.lines) {
+            text += line;
+            text += '\n';
         }
-        if (turn.size() > kRemakeMaxTextSection) {
-            return Unexpected{
-                make_error(RemakeErrorCode::too_large, name, 0,
-                           std::format("a waiting turn of {} bytes, at most {}", turn.size(), kRemakeMaxTextSection))};
+        if (text.size() > s.most) {
+            return Unexpected{make_error(RemakeErrorCode::too_large, name, 0,
+                                         std::format("{} of {} bytes, at most {}", s.what, text.size(), s.most))};
         }
-        w.section(out, "TURN", turn);
-    }
-    if (!save.journal.empty()) {
-        std::string journal;
-        for (const std::string& line : save.journal) {
-            journal += line;
-            journal += '\n';
+        if (!text.empty()) {
+            w.section(out, s.tag, text);
         }
-        if (journal.size() > kRemakeMaxTextSection) {
-            return Unexpected{
-                make_error(RemakeErrorCode::too_large, name, 0,
-                           std::format("a journal of {} bytes, at most {}", journal.size(), kRemakeMaxTextSection))};
-        }
-        w.section(out, "jrnl", journal);
-    }
-    if (!save.message_log.empty()) {
-        std::string log;
-        for (const std::string& line : save.message_log) {
-            log += line;
-            log += '\n';
-        }
-        if (log.size() > kRemakeMaxLogSection) {
-            return Unexpected{
-                make_error(RemakeErrorCode::too_large, name, 0,
-                           std::format("a message log of {} bytes, at most {}", log.size(), kRemakeMaxLogSection))};
-        }
-        w.section(out, "mlog", log);
-    }
-    if (!save.map_notes.empty()) {
-        std::string notes;
-        for (const std::string& line : save.map_notes) {
-            notes += line;
-            notes += '\n';
-        }
-        if (notes.size() > kRemakeMaxTextSection) {
-            return Unexpected{
-                make_error(RemakeErrorCode::too_large, name, 0,
-                           std::format("map notes of {} bytes, at most {}", notes.size(), kRemakeMaxTextSection))};
-        }
-        w.section(out, "note", notes);
-    }
-    if (!save.build_waits.empty()) {
-        std::string waits;
-        for (const std::string& line : save.build_waits) {
-            waits += line;
-            waits += '\n';
-        }
-        w.section(out, "bwai", waits);
-    }
-    if (!save.scouts.empty()) {
-        std::string scouts;
-        for (const std::string& line : save.scouts) {
-            scouts += line;
-            scouts += '\n';
-        }
-        w.section(out, "xplr", scouts);
-    }
-    if (!save.windows.empty()) {
-        std::string windows;
-        for (const std::string& line : save.windows) {
-            windows += line;
-            windows += '\n';
-        }
-        w.section(out, "wind", windows);
     }
     if (!save.replay.empty()) {
         w.section(out, "rply", save.replay);
