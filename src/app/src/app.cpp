@@ -282,7 +282,7 @@ bool g_console_shows_errors = false;
 void report_error(const std::string& text) {
     OPENMOO2_LOG_ERROR("app", "{}", text);
     if (!g_console_shows_errors) {
-        std::cerr << "openmoo2: " << text << '\n';
+        std::cerr << "openmoo2: " << log::printable(text) << '\n';
     }
 }
 

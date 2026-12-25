@@ -326,6 +326,42 @@ void strip_folders(std::string& line, std::size_t from) {
     }
 }
 
+// Control signs from `from` on as printable() writes them. One of the second row (U+0080 to U+009F) has two bytes.
+void clean_signs(std::string& text, std::size_t from, bool mark_lines) {
+    const auto sign_at = [&](std::size_t i) -> std::size_t {  // bytes of the sign, 0 = none
+        const auto c = static_cast<unsigned char>(text[i]);
+        if (c == '\n') {
+            return mark_lines ? 1 : 0;
+        }
+        if (c < 0x20 || c == 0x7F) {
+            return c == '\t' ? 0 : 1;
+        }
+        const auto next = i + 1 < text.size() ? static_cast<unsigned char>(text[i + 1]) : 0U;
+        return c == 0xC2 && next >= 0x80 && next < 0xA0 ? 2 : 0;
+    };
+    std::size_t at = from;
+    while (at < text.size() && sign_at(at) == 0) {
+        ++at;
+    }
+    if (at == text.size()) {
+        return;  // nearly always
+    }
+    std::string rest;
+    for (std::size_t i = at; i < text.size();) {
+        const std::size_t bytes = sign_at(i);
+        if (bytes == 0) {
+            rest += text[i++];
+        } else if (text[i] == '\n') {
+            rest += "\n    | ";
+            ++i;
+        } else {
+            std::format_to(std::back_inserter(rest), "\\x{:02x}", static_cast<unsigned char>(text[i + bytes - 1]));
+            i += bytes;
+        }
+    }
+    text.replace(at, std::string::npos, rest);
+}
+
 void set_error(std::string* error, std::string text) {
     if (error != nullptr) {
         *error = std::move(text);
@@ -597,6 +633,12 @@ std::string path_str(const std::filesystem::path& path) {
     return path_to_text(native);
 }
 
+std::string printable(std::string_view text, bool mark_lines) {
+    std::string out{text};
+    clean_signs(out, 0, mark_lines);
+    return out;
+}
+
 std::string untrusted(std::string_view text, std::size_t max_bytes) {
     std::string out;
     out.reserve(std::min(text.size(), max_bytes) + 16);
@@ -690,6 +732,7 @@ void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_v
         } catch (const std::exception& e) {
             std::format_to(std::back_inserter(line), "<log format error: {}; format '{}'>", e.what(), fmt);
         }
+        clean_signs(line, message, true);
         if (line.find_first_of("/\\", message) != std::string::npos) {  // only a path can hold a folder
             strip_folders(line, message);
             line.resize(message + internal::hide_home(line.data() + message, line.size() - message));

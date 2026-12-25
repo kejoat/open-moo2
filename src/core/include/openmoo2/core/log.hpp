@@ -142,6 +142,11 @@ struct ScopeInfo {
 // UTF-8 boundary) with "...(<n> bytes)".
 [[nodiscard]] std::string untrusted(std::string_view text, std::size_t max_bytes = 1024);
 
+// A text for a console or a log, whatever it was made of (#1063): control signs but tab and the end of a line as \xNN,
+// so a value out of a foreign file cannot steer a terminal. Every line of the log goes through it by itself.
+// `mark_lines`: a further line begins with "    | ", so it does not read like a message of its own.
+[[nodiscard]] std::string printable(std::string_view text, bool mark_lines = true);
+
 // Leaves a folder of the player out of every later line of every place: "<folder>/x" reads "x", and the folder alone
 // reads as its last part. For the program's, the data and the save folders (the home folder is hidden anyway). A path
 // given without any separator is not a folder to hide. shutdown() forgets them; call it before init() to cover every
