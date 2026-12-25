@@ -192,13 +192,15 @@ struct World {
 // The combat record of campaign ship `ship`.
 int record_of(const TacticalSetup& t, int ship) {
     const RecordTable& S = t.state.combat.ships;
-    for (int i = 1; i < t.state.combat.count; ++i) {
+    int found = -1;
+    for (int i = 1; i < t.state.combat.count && found < 0; ++i) {
         if (S.i16(i, 0x1E) == ship) {
-            return i;
+            found = i;
         }
     }
-    FAIL("no combat record for campaign ship " << ship);
-    return -1;
+    INFO("combat record for campaign ship " << ship);
+    REQUIRE(found >= 0);
+    return found;
 }
 
 // Plays the battle twice, without and with the switch, and compares every step and the tables after it. Returns the
