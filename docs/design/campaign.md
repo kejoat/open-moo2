@@ -634,7 +634,7 @@ The mark goes when the ship goes. Without a campaign there are no marks, and eve
 ## 20. A guide on a map (#532, #529)
 
 A map may have a `guide`: steps that say what to do next. The tutorial ([`tutorial.md`](tutorial.md)) is a campaign made of it, in
-`data/campaigns/tutorial`; every other campaign can use it for its first turns. Not judged by the owner yet: the look and the words of the tutorial.
+`data/campaigns/tutorial`; every other campaign can use it for its first turns.
 
 ```json
 "guide": {
