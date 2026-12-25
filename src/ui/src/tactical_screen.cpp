@@ -1881,11 +1881,16 @@ Transition TacticalScreen::handle(const InputEvent& event) {
     if (!playable()) {
         return Transition::stay();
     }
-    if (event.type == Type::mouse_wheel) {  // the list of ships still to move
+    if (event.type == Type::mouse_wheel) {  // the lists that may have more entries than lines
         const BattleTilePlan plan = tiles();
         const BattleTilePlace* tile = battle_tile_at(plan, open_tabs_, run_->language, in_panel_rows(event.pos)).tile;
-        if (tile != nullptr && open_tabs_.open(*tile) == BattleContent::initiative) {
-            waiting_.turn(run_->state.current, battle_ships_to_move(run_->state, setup_.viewer).size(), -event.wheel);
+        const BattleContent open = tile != nullptr ? open_tabs_.open(*tile) : BattleContent::ship;
+        const int current = run_->state.current;
+        if (open == BattleContent::initiative) {
+            waiting_.turn(current, battle_ships_to_move(run_->state, setup_.viewer).size(), -event.wheel);
+        } else if (open == BattleContent::specials && run_->panel) {
+            listed_.turn(current, tactical_special_lines(run_->state, run_->panel->texts, current).size(),
+                         -event.wheel);
         }
         return Transition::stay();
     }
@@ -2072,7 +2077,7 @@ ScreenHelp TacticalScreen::help() const {
             const int tech = r.design == nullptr ? 0 : r.design->special.at(static_cast<std::size_t>(line.slot))[0];
             systems.push_back(static_cast<std::int16_t>(tech == 0 ? -1 : tech));
         }
-        add_battle_tiles_help(out, plan, open_tabs_, lines, systems, parts.down);
+        add_battle_tiles_help(out, plan, open_tabs_, lines, systems, parts.down, listed_.at(shown));
     }
     return out;
 }
@@ -2088,8 +2093,9 @@ void TacticalScreen::draw(Surface& surface) {
     art.tab = specials_;
     art.clock = r.time_of_day.value_or(static_cast<std::int32_t>(ticks_));
     const BattleTilePlan plan = tiles();
-    art.windows = {plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language,
-                   waiting_.at(r.state.current)};
+    art.windows = {
+        plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, waiting_.at(r.state.current),
+        listed_.at(r.state.current)};
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {

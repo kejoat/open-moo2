@@ -469,13 +469,8 @@ private:
             return;
         }
         clip(p);
-        for (const TacticalPanelLine& l : lines) {
-            const std::int32_t y = kLineY + kTacticalRowH * l.row;
-            if (lines.size() > kBattleWindowRows && l.row + 1 == static_cast<int>(kBattleWindowRows)) {
-                print(surface_, fonts_, blue(kListFont), p.from + kSpecialLeft, y,
-                      with_number(kMore.in(scene_.language), lines.size() - kBattleWindowRows + 1));
-                break;
-            }
+        long_list(p, kSpecialLeft, lines.size(), scene_.first_special, [&](std::size_t k, std::int32_t y) {
+            const TacticalPanelLine& l = lines[k];
             const render::TextStyle s = shown_style(surface_, l.look);
             print(surface_, fonts_, s, p.from + kSpecialLeft, y,
                   shortened_line(fonts_, s, l.text, p.width() - kSpecialLeft - kStripSide - 2));
@@ -483,7 +478,7 @@ private:
                                     : l.look == Look::used ? BattleMark::used
                                                            : BattleMark::none;
             draw_battle_mark(surface_, {p.from + kMarkLeft, y + 1}, mark, s.colours[1]);
-        }
+        });
     }
 
     void ships_to_move(const Place& p) {
@@ -655,7 +650,8 @@ void clear_battle_weapons(Surface& surface, const BattleTilePlan& plan, const Ba
 
 void add_battle_tiles_help(ScreenHelp& help, const BattleTilePlan& plan, const BattleOpenTabs& tabs,
                            const std::vector<std::int16_t>& weapon_technologies,
-                           const std::vector<std::int16_t>& special_technologies, std::int32_t down) {
+                           const std::vector<std::int16_t>& special_technologies, std::int32_t down,
+                           std::size_t first_special) {
     // Records of the player's help archive: the own ship, the ship under the pointer, the two lists.
     constexpr std::int16_t kOwnShip = 618, kTargetShip = 622, kLists = 629;
     const auto s = [](std::int32_t v) { return static_cast<std::int16_t>(v); };
@@ -664,9 +660,13 @@ void add_battle_tiles_help(ScreenHelp& help, const BattleTilePlan& plan, const B
         const bool listed = p.own && (open == BattleContent::weapons || open == BattleContent::specials);
         if (listed) {
             const auto& technologies = open == BattleContent::weapons ? weapon_technologies : special_technologies;
-            for (std::size_t k = 0; k < std::min(technologies.size(), kBattleWindowRows); ++k) {
-                const std::int32_t y = kTacticalRowY + kTacticalRowH * static_cast<std::int32_t>(k) + down;
-                help.areas.push_back({technologies[k], s(p.from), s(y), s(p.to - 1), s(y + kTacticalRowH - 1)});
+            const std::size_t first =
+                open == BattleContent::specials ? battle_list_scrolled(technologies.size(), first_special, 0) : 0;
+            for (std::size_t row = 0; row < kBattleWindowRows; ++row) {
+                if (const auto k = battle_list_entry(technologies.size(), first, row)) {
+                    const std::int32_t y = kTacticalRowY + kTacticalRowH * static_cast<std::int32_t>(row) + down;
+                    help.areas.push_back({technologies[*k], s(p.from), s(y), s(p.to - 1), s(y + kTacticalRowH - 1)});
+                }
             }
         }
         const std::int16_t record = listed ? kLists : p.own && open == BattleContent::ship ? kOwnShip : kTargetShip;
