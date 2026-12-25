@@ -18,7 +18,8 @@ The file lies with the website's other data, because a better text then needs no
 2. Copy the entry of a similar switch in `fixes.json`, change every field, and write the texts for players in both languages, without names from the game.
 3. What you do not know is `null` and its name stands in `gaps`. Never guess.
 4. `py -3 -I scripts/ci/check_fix_register.py --base origin/main` must end with `0 fault(s)`.
-5. The commit names the switch's id and the issue. `"commit": null` is right at first; after the merge `--fill-commits` finds the commit by the id.
+5. The commit names the switch's id and the issue. `"commit": null` is right at first; after the merge `--fill-commits` finds the commit by the id,
+   or by the issue when its diff adds the switch; what it cannot tell for sure it names and leaves empty.
 
 No switch? The id is `none.<area>.<name>`, the state `kept`, `open` or `refuted`.
 

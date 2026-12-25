@@ -251,16 +251,48 @@ def check_commits(root: Path, register: dict) -> list[str]:
             if git(root, "merge-base", "--is-ancestor", c, "HEAD").returncode]
 
 
-def fill_commits(root: Path, register: dict) -> int:
-    """Writes the first commit whose message names the id into the entries that have none yet."""
-    count = 0
+def named_in(root: Path, word: str) -> list[str]:
+    """The commits whose message holds the word as a whole (a switch's id, or an issue such as #12), the oldest first."""
+    whole = re.compile(rf"(?<!\w){re.escape(word)}(?!\w)")
+    rows = git(root, "log", "--reverse", "--format=%h%x00%B%x01", "--fixed-strings", f"--grep={word}").stdout.split("\1")
+    return [h.strip() for h, _, message in (r.partition("\0") for r in rows) if whole.search(message)]
+
+
+def adds_switch(root: Path, commit: str, name: str) -> bool:
+    """True when the commit brings the switch into the program's list; a changed text of its line does not count."""
+    lines = git(root, "show", "--format=", "--unified=0", commit, "--", REGISTRY).stdout.splitlines()
+    return any(x.startswith("+") and f'"{name}"' in x for x in lines) and not any(x.startswith("-") and f'"{name}"' in x for x in lines)
+
+
+def commit_of(root: Path, e: dict) -> tuple[str | None, str]:
+    """The commit of a switch, or None and the reason. The message names the switch, or its issue and the diff adds the switch."""
+    by_name = named_in(root, e["id"])
+    by_issue = named_in(root, f"#{e['issue']}")
+    for candidates in (by_name, by_issue):
+        adding = [c for c in candidates if adds_switch(root, c, e["id"])]
+        if len(adding) == 1:
+            return adding[0], ""
+        if adding:
+            return None, f"several commits add the switch ({', '.join(adding)}): enter the right one by hand"
+    if by_name:
+        return by_name[0], ""
+    if by_issue:
+        return None, f"no commit that names #{e['issue']} adds the switch ({', '.join(by_issue)}): enter it by hand"
+    return None, f"no commit names the switch or #{e['issue']}"
+
+
+def fill_commits(root: Path, register: dict) -> tuple[int, list[str]]:
+    """Enters the commit of every switch that has none yet; returns how many, and a line for each one that was not found."""
+    count, open_ones = 0, []
     for e in register["fixes"]:
         if e.get("state") == "switch" and not e.get("commit"):
-            found = git(root, "log", "--reverse", "--format=%h", "--fixed-strings", f"--grep={e['id']}").stdout.split()
+            found, why = commit_of(root, e)
             if found:
-                e["commit"], count = found[0], count + 1
+                e["commit"], count = found, count + 1
+            else:
+                open_ones.append(f"{e['id']}: {why}")
     (root / REGISTER).write_text(json.dumps(register, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8", newline="\n")
-    return count
+    return count, open_ones
 
 
 def run(root: Path, base: str | None) -> tuple[list[str], list[str]]:
@@ -292,12 +324,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2], help="repository (default: this one)")
     parser.add_argument("--base", help="commit whose entries and history must still be there, for example origin/main")
-    parser.add_argument("--fill-commits", action="store_true", help="enter missing commits, found by the id in their message")
+    parser.add_argument("--fill-commits", action="store_true", help="enter missing commits, found by the id or the issue in their message")
     parser.add_argument("--verbose", action="store_true", help="say what was left out")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(message)s")
     if args.fill_commits:
-        print(f"{fill_commits(args.root, json.loads((args.root / REGISTER).read_text(encoding='utf-8')))} commit(s) entered")
+        count, open_ones = fill_commits(args.root, json.loads((args.root / REGISTER).read_text(encoding="utf-8")))
+        for line in [*(f"not entered: {x}" for x in open_ones), f"{count} commit(s) entered"]:
+            print(line)
     bad, notes = run(args.root, args.base)
     for line in [f"note: {n}" for n in notes] + bad:
         print(line)
