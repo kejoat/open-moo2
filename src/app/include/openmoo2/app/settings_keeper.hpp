@@ -57,4 +57,11 @@ private:
     std::vector<ProgramChange> lines_{};
 };
 
+// What the program itself remembers on the way (the original's switches, the slot used last, the rules of the last new
+// game) goes into the settings of the file AND into those in force: after Cancel on a page, and after every change on
+// one, the session gets the second ones back (apply_settings).
+void note_options(ComfortSettings& stored, ComfortSettings& comfort, const GameOptions& values);
+void note_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, bool classic,
+                const std::vector<std::string>& ids);
+
 }  // namespace openmoo2::app
