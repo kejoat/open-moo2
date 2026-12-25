@@ -242,3 +242,21 @@ TEST_CASE("the user's home folder never stands in a log line or breadcrumb", "[c
     OPENMOO2_LOG_SCOPE("Home", "file={}/x", home);
     CHECK(openmoo2::log::current_scopes().back().values == "file=~/x");
 }
+
+TEST_CASE("log: control signs of a foreign text stand there as numbers (#1063)", "[core][log]") {
+    namespace log = openmoo2::log;
+    CHECK(log::printable("a\tb \xC3\xA4 \xE2\x82\xAC") == "a\tb \xC3\xA4 \xE2\x82\xAC");
+    CHECK(log::printable("\x1B[31mred\x07") == "\\x1b[31mred\\x07");
+    CHECK(log::printable("x\x7F\r\n2026-01-01 ERROR") == "x\\x7f\\x0d\n    | 2026-01-01 ERROR");
+    CHECK(log::printable("one\ntwo", false) == "one\ntwo");
+    CHECK(log::printable("\xC2\x9B"
+                         "31m \xC2\xA0") == "\\x9b31m \xC2\xA0");  // the short form of ESC [, and a blank
+    CHECK(log::printable("cut off \xC2") == "cut off \xC2");
+
+    // Every line of the log by itself.
+    REQUIRE(log::init(test_config("trace")));
+    OPENMOO2_LOG_WARN("test", "name '{}'", "\x1B]0;title\x07\nforged");
+    const auto lines = log::recent_lines();
+    REQUIRE_FALSE(lines.empty());
+    CHECK(lines.back().ends_with("name '\\x1b]0;title\\x07\n    | forged'"));
+}

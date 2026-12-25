@@ -272,7 +272,7 @@ int start(std::span<const std::string_view> args) {
         }
     }
     if (!failure.empty() && !on_console) {
-        std::cerr << "openmoo2: " << failure << '\n';
+        std::cerr << "openmoo2: " << log::printable(failure) << '\n';
     }
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started);
     OPENMOO2_LOG_INFO("start", "ends with code {} after {} s", code, seconds.count());
@@ -289,7 +289,7 @@ int main_entry(std::span<const std::string_view> args) {
         return start(args);
     } catch (const std::exception& e) {
         OPENMOO2_LOG_FATAL("start", "the program cannot start: {}", e.what());
-        std::cerr << "openmoo2: the program cannot start: " << e.what() << '\n';
+        std::cerr << "openmoo2: the program cannot start: " << log::printable(e.what()) << '\n';
         log::shutdown();
         return 1;
     }
