@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // A game saved between the end of a battle and the next window (#1118): the battle is decided, its last flights are
 // still shown. Loading goes on right after it, also with a save of an older program, whose record has no checksum for
-// that moment. Made-up games, ships and pictures; the program's own screens play them.
+// that moment. And a game saved again before its waiting turn has been played on (#1182): nothing of the turn is lost.
+// Made-up games, ships and pictures; the program's own screens play them.
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -29,6 +30,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "save_differences.hpp"
 
@@ -485,4 +487,144 @@ TEST_CASE("battle end: a full disk and a file cut in the middle cost no game (#1
     g->stack.request(ui::Transition::replace(std::move(*loaded)));
     CHECK(to_end(*g, stardate));
     CHECK((after(*g).game == through.game));
+}
+
+namespace {
+
+// Saves from the middle of the turn of `start`: the battle just open, after an order, over, and as an older program
+// wrote the last one.
+std::vector<fs::path> waiting_saves(const fs::path& start, const fs::path& data) {
+    const fs::path folder = start.parent_path();
+    std::vector<fs::path> out;
+    auto g = to_battle(start, data);
+    const auto keep = [&](std::string_view name) {
+        out.push_back(folder / name);
+        REQUIRE(app::write_quick_save(g->session, out.back()) == "");
+    };
+    keep("OPEN.omsave");
+    for (int n = 0; n < 60000 && !battle_of(*g)->waiting(); ++n) {
+        g->run(1);
+    }
+    g->stack.request(battle_of(*g)->order({sim::TacticalOrder::Kind::done}));
+    keep("ORDER.omsave");
+    std::size_t given = 0;
+    for (int n = 0; n < 60000 && !battle_of(*g)->ended(); ++n) {
+        play_on(*g, {.name = "AUTO", .key = 'a'}, given);
+    }
+    REQUIRE(battle_of(*g)->ended());
+    keep("END.omsave");
+    out.push_back(with_lines(out.back(), folder / "OLD.omsave", without_check(lines_of(out.back()))));
+    return out;
+}
+
+// The game of a save once its turn has gone on and ended by AUTO.
+After played_on(const fs::path& save, const fs::path& data) {
+    auto g = open(save, data.string(), save::SidecarMode::modern, shared_rules(), save.parent_path());
+    const int stardate = g->session.save->header.stardate_x10;
+    g->until = stardate + 1;
+    std::size_t given = 0;
+    for (int n = 0; n < 60000 && g->session.save->header.stardate_x10 == stardate; ++n) {
+        REQUIRE(g->shown() != "notice-box");
+        REQUIRE(g->shown() != "galaxy-map");
+        if (battle_of(*g) != nullptr) {
+            play_on(*g, {.name = "AUTO", .key = 'a'}, given);
+        } else {
+            g->run(1);
+        }
+    }
+    CHECK(g->session.save->header.stardate_x10 == stardate + 1);
+    return after(*g);
+}
+
+}  // namespace
+
+TEST_CASE("waiting turn: saved again before it has been played on, it stays as it was read (#1182)",
+          "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-saved-again");
+    const fs::path folder = save_folder("openmoo2-saved-again");
+    for (const int humans : {1, 2}) {
+        for (const fs::path& save : waiting_saves(battle_game(folder, 9, humans), data)) {
+            INFO(humans << " humans, " << save.filename().string());
+            const std::vector<std::string> lines = lines_of(save);
+            REQUIRE_FALSE(lines.empty());
+            const After through = played_on(save, data);
+            const fs::path slot = folder / "SAVE10.omsave";
+            const auto load = [&](const fs::path& file) {
+                auto g = open(file, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+                g->session.in_game = true;
+                CHECK(g->shown() == "turn-battles");
+                return g;
+            };
+            // The window is closed while the program still loads: before any tick, over the very file that was read.
+            fs::copy_file(save, slot, fs::copy_options::overwrite_existing);
+            {
+                auto g = load(slot);
+                REQUIRE(app::close_program(g->options, g->session, true) == nullptr);
+            }
+            CHECK(lines_of(slot) == lines);
+            CHECK((played_on(slot, data) == through));
+            // The box about other rules lies over the turn and stops its ticks: F5 only closes it, closing saves.
+            fs::copy_file(save, slot, fs::copy_options::overwrite_existing);
+            {
+                auto g = load(slot);
+                g->stack.push(std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, "other rules"));
+                for (int n = 0; n < 200; ++n) {
+                    g->stack.tick();
+                }
+                REQUIRE(g->shown() == "notice-box");
+                const fs::path quick = folder / "QUICKSAVE.omsave";
+                REQUIRE(app::write_quick_save(g->session, quick) == "");
+                CHECK(lines_of(quick) == lines);
+                REQUIRE(app::close_program(g->options, g->session, true) == nullptr);
+                CHECK(lines_of(slot) == lines);
+                // It is read and closed: the turn goes on here as well, and a save made then holds the same place.
+                g->key(ui::Key::escape);
+                for (int n = 0; n < 20 && g->shown() == "turn-battles"; ++n) {
+                    g->run(1);
+                }
+                if (g->shown() == "tactical") {
+                    REQUIRE(app::write_quick_save(g->session, quick) == "");
+                    CHECK(lines_of(quick) == lines);
+                }
+            }
+            CHECK((played_on(slot, data) == through));
+            // Read and written ten times without a tick; the switch for saving in a battle is about new saves.
+            fs::path file = save;
+            for (int k = 0; k < 10; ++k) {
+                auto g = load(file);
+                g->session.comforts.save_in_battle = k % 2 == 0;
+                file = folder / ("AGAIN" + std::to_string(k) + ".omsave");
+                REQUIRE(app::write_quick_save(g->session, file) == "");
+                CHECK(lines_of(file) == lines);
+            }
+            CHECK((played_on(file, data) == through));
+        }
+    }
+}
+
+TEST_CASE("waiting turn: a record that cannot be read is not written again, Classic writes none (#1182)",
+          "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-saved-again-broken");
+    const fs::path folder = save_folder("openmoo2-saved-again-broken");
+    const fs::path start = battle_game(folder, 9);
+    const fs::path slot = with_lines(start, folder / "SAVE10.omsave", {"nonsense"});
+    {
+        auto g = open(slot, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+        g->session.in_game = true;
+        const auto own = g->session.save;
+        REQUIRE(app::close_program(g->options, g->session, true) == nullptr);
+        CHECK(lines_of(slot).empty());
+        g->run(3);  // told as before
+        CHECK(g->shown() == "notice-box");
+        CHECK(g->session.save == own);
+    }
+    // The game itself is whole: the one before the turn.
+    auto back = open(slot, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+    CHECK(back->shown() == "galaxy-map");
+    // Classic has no place for a waiting turn, whatever the session holds.
+    auto g = open(start, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+    REQUIRE(g->session.turn);
+    CHECK_FALSE(app::turn_record_lines(g->session).empty());
+    g->session.game_mode = save::SidecarMode::classic;
+    CHECK(app::turn_record_lines(g->session).empty());
 }
