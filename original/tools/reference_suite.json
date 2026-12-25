@@ -480,6 +480,16 @@
    }
   },
   {
+   "id": "turn-steps-refits",
+   "why": "step 22 with finished ships and refits: byte 8 of the message (#933). 64 of the 147 recorded cases; the other 83 show the cost of a refit with several people at one computer (#999)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/refits-933"
+   }
+  },
+  {
    "id": "turn-steps-human-parity-c",
    "why": "single turns of recorded games with a human who plays: orders of every kind, repeated buildings, AUTO BUILD, spies without room",
    "tests": [
