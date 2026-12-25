@@ -4760,11 +4760,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     session.language_chosen = options.language.has_value() || comfort.language_chosen;
     // Callbacks that write a value back into the configuration file.
     session.remember_rules = [&](bool classic, const std::vector<std::string>& ids) {
-        (classic ? stored.last_rules_classic : stored.last_rules_remake) = ids;
-        (classic ? session.last_rules_classic : session.last_rules_remake) = ids;
-        if (!classic) {
-            stored.moved_settings = session.moved_settings = kMovedSettings;  // from here on the list speaks for them
-        }
+        note_rules(session, stored, comfort, classic, ids);
         if (!settings_file.empty()) {
             if (const std::string err = save_settings(settings_file, stored); !err.empty()) {
                 report_error(err);
@@ -4794,7 +4790,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         };
     }
     session.remember_options = [&](const GameOptions& values) {
-        stored.game = values;
+        note_options(stored, comfort, values);
         store_settings();
     };
     GameMenuHost menu_host;  // filled below, once the sound and the settings screen exist

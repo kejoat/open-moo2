@@ -60,7 +60,11 @@ struct Running {
                   .comfort = comfort,
                   .session = session,
                   .options = options,
-                  .act = [this] { ++acted; },
+                  .act =
+                      [this] {
+                          ++acted;
+                          app::apply_settings(session, comfort);  // as the program does
+                      },
                   .act_on_program = [this] { waits = options.vsync; },
                   .window = [this]() -> app::SettingsKeeper::Undo {
                       return [this, before = control.memory()] { control.restore(before); };
@@ -342,6 +346,43 @@ TEST_CASE("settings cancel: what the program itself wrote meanwhile stays, in th
     CHECK(run.stored.last_rules_classic == std::vector<std::string>{"fix.a.b"});
     CHECK(run.stored.save_dir == "elsewhere");
     CHECK(run.stored.music_volume == 45);
+}
+
+// Remembered while no page was open: Cancel must not bring back what counted when the program started (#940).
+TEST_CASE("settings cancel: what the program remembered before the page opened stays, too (#940)", "[app][settings]") {
+    Running run("remembered", kPlayersFile);
+    app::apply_settings(run.session, run.comfort);
+    GameOptions options = run.session.options;
+    options.last_slot = 7;            // a save
+    options.battle.grid = true;       // a switch of a battle
+    options.new_game.difficulty = 3;  // the page before a new game
+    run.session.options = options;
+    app::note_options(run.stored, run.comfort, options);
+    const std::vector<std::string> rules{"opt.combat.ship_initiative"};
+    app::note_rules(run.session, run.stored, run.comfort, false, rules);
+    app::note_rules(run.session, run.stored, run.comfort, true, {"fix.a.b"});
+    CHECK(app::save_settings(run.file, run.stored).empty());
+    const std::string before = bytes(run.file);
+    CHECK(before.find("game_last_slot = 7") != std::string::npos);
+
+    for (const bool changed : {false, true}) {
+        CAPTURE(changed);
+        const auto page = run.open(ui::SettingsPage::sound);
+        if (changed) {
+            page->handle(key(ui::Key::down));
+            page->handle(key(ui::Key::right));
+        }
+        page->handle(key(ui::Key::escape));
+        CHECK(run.session.options == options);
+        CHECK(run.session.last_rules_remake == rules);
+        CHECK(run.session.last_rules_classic == std::vector<std::string>{"fix.a.b"});
+        CHECK(run.session.moved_settings == kMovedSettings);
+        CHECK(bytes(run.file) == before);
+        // The next thing remembered is written from the session: nothing old comes into the file.
+        app::note_options(run.stored, run.comfort, run.session.options);
+        CHECK(app::save_settings(run.file, run.stored).empty());
+        CHECK(bytes(run.file) == before);
+    }
 }
 
 TEST_CASE("settings cancel: the window comes back from another monitor and full screen (#902)", "[platform][display]") {

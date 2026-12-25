@@ -125,4 +125,19 @@ void SettingsKeeper::write() {
     OPENMOO2_LOG_INFO("app", "settings written to '{}'", log::path_str(p_.file));
 }
 
+void note_options(ComfortSettings& stored, ComfortSettings& comfort, const GameOptions& values) {
+    stored.game = comfort.game = values;
+}
+
+void note_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, bool classic,
+                const std::vector<std::string>& ids) {
+    if (classic) {
+        stored.last_rules_classic = comfort.last_rules_classic = session.last_rules_classic = ids;
+        return;
+    }
+    stored.last_rules_remake = comfort.last_rules_remake = session.last_rules_remake = ids;
+    // From here on the list speaks for the settings that became rules (#940).
+    stored.moved_settings = comfort.moved_settings = session.moved_settings = kMovedSettings;
+}
+
 }  // namespace openmoo2::app
