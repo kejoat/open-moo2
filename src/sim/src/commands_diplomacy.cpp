@@ -433,6 +433,21 @@ CommandResult propose_treaty(TurnState& ts, const TurnRules& rules, PlayerId pla
     return out;
 }
 
+// What a second person at the same computer says to the end of a treaty (the end of 0x18309): the words a computer
+// empire has for it, but he never answers with a war of his own.
+int human_break_reply(int which) {
+    switch (which) {
+        case 7:
+            return 0x9C;
+        case 8:
+            return 0x9E;
+        case 9:
+            return 0xAB;
+        default:  // pact, alliance
+            return 0x99;
+    }
+}
+
 // Ending a pact, alliance, trade, research or tribute; the other empire may react with a message.
 CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId player, const BreakTreaty& o,
                            Consent consent) {
@@ -492,7 +507,7 @@ CommandResult break_treaty(TurnState& ts, const TurnRules& rules, PlayerId playe
                 dip.end_tribute(a, other);
                 break;
         }
-        out.reply = is_human_record(ts, other) ? 0 : dip.break_reaction(o.which, a, other);
+        out.reply = is_human_record(ts, other) ? human_break_reply(o.which) : dip.break_reaction(o.which, a, other);
     }
     // The sums of the two empires are not recalculated here: the original does it with its next economy pass.
     out.message = std::format("empire {} ended {} with empire {}", a, o.which, other);
@@ -526,8 +541,9 @@ CommandResult declare_war(TurnState& ts, const TurnRules& rules, PlayerId player
     }
     CommandResult out;
     // The reply text is chosen before the war starts (it looks at the pair's treaty then).
+    // Only a computer empire has a character; a person always has the plain answer (0x179F4).
     const bool grudge =
-        ts.players.u8(other, dip::kPers) == 4 && ts.players.u8_of(a, 0x727, other) == 0 &&
+        !is_human(ts, other) && ts.players.u8(other, dip::kPers) == 4 && ts.players.u8_of(a, 0x727, other) == 0 &&
         (ts.players.u8_of(other, dip::kTreaty, a) == 1 || ts.players.u8_of(other, dip::kTreaty, a) == 2);
     out.reply = grudge ? 0x42 : 0xA0;
     {
