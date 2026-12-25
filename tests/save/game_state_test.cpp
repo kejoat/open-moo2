@@ -36,6 +36,31 @@ TEST_CASE("save: the galaxy block names the map and nebula fields", "[save][gala
     CHECK(b->view_y == 199);
 }
 
+TEST_CASE("save: a loaded game shows the whole galaxy, whatever the map showed when it was saved (#1150)",
+          "[save][galaxy]") {
+    save::SaveFile s = parsed(test::synthetic_galaxy_save_bytes());
+    const save::SaveFile before = s;
+    save::show_whole_galaxy(s);
+    const auto b = save::read_galaxy_block(s, "test.GAM");
+    REQUIRE(b);
+    CHECK(b->view_scale == b->whole_galaxy_scale);
+    CHECK(b->view_x == 0);
+    CHECK(b->view_y == 0);
+    // Nothing but the six bytes of the view.
+    REQUIRE(s.tail.size() == before.tail.size());
+    for (std::size_t i = 0; i < s.tail.size(); ++i) {
+        const std::size_t at = i + save::kTailOffset;
+        if (at < save::kViewScaleOffset || at >= save::kGalaxyBlockEnd) {
+            CHECK(s.tail[i] == before.tail[i]);
+        }
+    }
+    // A file that ends before the view stays as it is.
+    s.tail.resize(4);
+    const auto cut = s.tail;
+    save::show_whole_galaxy(s);
+    CHECK(s.tail == cut);
+}
+
 TEST_CASE("save: to_game_state copies stars and nebulae in table order", "[save][galaxy]") {
     const save::SaveFile s = parsed(test::synthetic_galaxy_save_bytes());
     auto g = save::to_game_state(s, "test.GAM");

@@ -11187,7 +11187,7 @@
 		},
 		{
 			"id": "fix.events.arrival_without_zoom",
-			"state": "switch",
+			"state": "removed",
 			"group": "events",
 			"title": {
 				"en": "The map view decides no arrivals",
@@ -11206,15 +11206,11 @@
 				"de": "Was du ansiehst, darf nicht ändern, was geschieht, schon gar nicht für Wiederholungen und beim Spiel miteinander."
 			},
 			"basis": "program",
-			"repair": {
-				"en": "Works the place out with the scale of the whole map.",
-				"de": "Berechnet den Ort im Maßstab der ganzen Karte."
+			"reason": {
+				"en": "The fault cannot happen here: the zoom of the map is no part of a game, with or without the switch.",
+				"de": "Der Fehler kann hier nicht vorkommen: Die Vergrößerung der Karte gehört nicht zum Spiel, mit oder ohne Schalter."
 			},
-			"play": "yes",
-			"default": {
-				"remake": "on",
-				"classic": "off"
-			},
+			"play": "no",
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -11226,8 +11222,6 @@
 				"ref": "160"
 			},
 			"issue": 830,
-			"commit": "ccf85bdfa",
-			"built": "2026-12-25",
 			"history": [
 				{
 					"date": "2026-12-24",
@@ -11239,6 +11233,15 @@
 					"event": "built",
 					"issue": 830,
 					"commit": null
+				},
+				{
+					"date": "2026-12-25",
+					"event": "removed",
+					"issue": 1150,
+					"note": {
+						"en": "Taken out: it changed nothing in any game. This program never tells the rules how far the map is zoomed, and a saved game of the original now starts with the whole galaxy, as in the original after loading.",
+						"de": "Herausgenommen: Er änderte in keinem Spiel etwas. Dieses Programm sagt den Regeln nie, wie weit die Karte vergrößert ist, und ein Spielstand des Originals beginnt jetzt mit der ganzen Galaxie, wie im Original nach dem Laden."
+					}
 				}
 			]
 		},

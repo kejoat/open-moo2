@@ -1032,6 +1032,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_INFO("app", "{}: game of kind {} goes on with all its people at one computer",
                           log::path_str(load_path), static_cast<int>(played));
     }
+    // A game of the Remake that began with a zoomed save of the original may still have that view.
+    save::show_whole_galaxy(*save);
     auto state = save::to_game_state(*save, options.load);
     if (!state) {
         return Unexpected<std::string>{state.error().message};

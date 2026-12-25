@@ -36,10 +36,11 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 170 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 169 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
-a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
-taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
+a game is not offered** (#239): eleven entries for places no state of a game reaches, or that the remake does not show, were
+taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. The one that
+could be switched on before (`retired_rule_option`, #1150) is read in settings, saves, recordings and campaigns without a word.
 Still offered without an effect: the structural ids of 1.40b23 in the last row of "Implemented fixes" (an open point).
 
 - **Fixes of the original-bugs list** (endless loops, undefined values, logic bugs, quirks):
@@ -289,7 +290,6 @@ builds the turn rules (`make_turn_rules`); the tables and the rule set hash are 
 | `fix.events.monster_news` | the slot written by the battles is ended or changed by the event step of the same turn, before the news; result 0 of a battle writes nothing | `Events::monster_slot` keeps an attack until the news told it; the last value of the slot marks it. Each story more draws the number of its opening line, as every story does. Recommended | original-bugs 148 |
 | `fix.events.monster_leaves_once` | the retreat pass (0xE6E52) runs after the battles and once per empire in the supply step (0xED8BF) | the monsters roll only after the battles; fewer draws. Held back in Remake | original-bugs 149 |
 | `fix.events.waste_for_all` | the climate is changed inside the branch that shows the clip to a human (0xE87D2) | for every owner; the clip stays the human's. Not recommended: it changes play | original-bugs 149 |
-| `fix.events.arrival_without_zoom` | 0xA1762 works in pixels of the map as it was left | the scale that shows the whole galaxy; the draws can differ from 1.31 only for a game played zoomed in. Not recommended: it changes play | original-bugs 160 |
 | `fix.diplomacy.relation_overflow` | the change of the attitude is added in one byte and limited afterwards (0x4E3B5), so beyond 127 it changes its sign | added and limited first, then stored (`Diplomacy::relation_event`). Not recommended: it changes play | original-bugs 143 |
 | `fix.diplomacy.spy_truce_pair` | the call of the demand (kind 5) always names empire 0, whose truce counter (+0x806) starts | it names the empire that asks (`DemandAudience`). Recommended | original-bugs 162 |
 | `fix.diplomacy.human_exchange_list` | the list leaves out everything the computer players' value routine rates 0 | between two humans a technology of value 0 that may be learned is listed last (`Diplomacy::tech_offer_list`). Not recommended: it changes play | original-bugs P94 |

@@ -214,7 +214,7 @@ Rec. = in Classic "Recommended". Without the switches Classic does as the origin
 | 154 | prize 0x980DB | The leader found with the guardian brings a technology that the window does not name; "nothing" was never seen | `fix.ui.guardian_technologies` | y |
 | 157 | 0x589D6 | Characters of computer players ignore some race picks; their fighters are not smaller than allowed, their ships even carry more of them than fits (#1032, [`ship-design.md`](ship-design.md) section 10) | `fix.ai.character_picks` (the picks), `fix.ai.fighter_space` (the space) | n |
 | 158 | 0x616A5, 0x4528F | **Refuted:** Computer ships with the engine upgrade get the bonus once, like human ones | - | - |
-| 160 | monster place 0xA1762 | Where wandering monsters and invaders appear, when they arrive and all later luck depend on the zoom of the map | `fix.events.arrival_without_zoom` | n |
+| 160 | monster place 0xA1762 | Where wandering monsters and invaders appear, when they arrive and all later luck depend on the zoom of the map | none needed, see 2.4 | - |
 | 161 | gift 0x53723 (its four calls), answer 0x5272D | **Refuted** (first taken for confirmed: the check had exchanged giver and taker): a gift marks the pair in the record of the empire that gets it, the answer looks into the giver's own record. So the thanks for a gift never comes with an accepted proposal, 0 of 400 | - | - |
 | 162 | demand answer 0x539D9 | "Stop spying" protects only the first player, whoever asked | `fix.diplomacy.spy_truce_pair` | y |
 | 163 | score 0x58F4A | **Refuted:** The race bonus of the score is the same before and after the advanced government | - | - |
@@ -238,6 +238,8 @@ implemented yet" and were taken out after the code was read again (*static*, 1.3
 | U4 | `fix.combat.unreachable_faults` | crew levels end at 4, the range byte at 24, and a ship with a part to raid has internal space |
 | U5 | `fix.events.victim_none` | the stale entry is read only when two or more empires stand in the list and none has a population below the search's start value of 32000; empires without population were taken out of the game before |
 | U6 | `fix.council.candidate_unset` | needs more than two living empires of which at most one has any population; an empire without a colony has left the game at step 25, before the council. The bytes lie in static memory, and the port keeps their old value as the original does |
+
+| 160 | `fix.events.arrival_without_zoom` | the fault is real in the original (2.3), but this program never tells the rules how far the map is zoomed. Only the view stored in a save of the original could; it is set to the whole galaxy when a game is loaded (`save::show_whole_galaxy`, #1150), as the original does (*verified* 2026-12-13). Taken out 2026-12-25 |
 
 The community catalogue lists roughly 100 more rule bugs (combat specials, boarding, spies, build queue, AI ...) found
 by that team in 1.31; they are listed there with the ids B1-B55, C1-C14 and are **not re-verified here**. When the

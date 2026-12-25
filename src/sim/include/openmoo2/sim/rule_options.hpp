@@ -46,6 +46,10 @@ struct RuleOptionDef {
 [[nodiscard]] const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry,
                                                     std::string_view id) noexcept;
 
+// An id that was a switch once and was taken out because it changed nothing in any game. Old settings, saves,
+// recordings and campaigns may name it: it is left out, and nobody is told.
+[[nodiscard]] bool retired_rule_option(std::string_view id) noexcept;
+
 // A fix that is in no "Recommended" for now, although it works: the reason stands in the list in rule_options.cpp.
 [[nodiscard]] bool held_back(std::string_view id) noexcept;
 

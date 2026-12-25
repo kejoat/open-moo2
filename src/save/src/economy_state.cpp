@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/game_state.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -177,6 +178,7 @@ std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyS
 }
 
 void apply_load_fixups(SaveFile& save) {
+    show_whole_galaxy(save);
     auto state = to_economy_state(save);
     if (!state) {
         OPENMOO2_LOG_WARN("save", "the repairs after loading are skipped: {}", state.error().message);
