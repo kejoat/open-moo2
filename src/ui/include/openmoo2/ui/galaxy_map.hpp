@@ -469,6 +469,7 @@ public:
         return left_palette_ ? &*left_palette_ : nullptr;
     }
     void shown_again() override { left_palette_.reset(); }
+    void other_opens() override { navigator_.end_drag(); }
     [[nodiscard]] render::Point pointer() const noexcept { return pointer_; }  // in canvas pixels
     // Drawn over the finished map (Remake, the player's own notes #304); `pointer` in canvas pixels, none while a box
     // lies over the map. Unset = the original's picture.

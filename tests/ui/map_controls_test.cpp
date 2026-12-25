@@ -216,6 +216,27 @@ TEST_CASE("galaxy map: the zoom buttons and keys move the Remake's camera", "[ui
     CHECK(camera.scale == 20);
 }
 
+// The button is held on the map while a key opens another screen, which gets its release.
+TEST_CASE("galaxy map: a drag ends when another screen opens", "[ui][galaxy][zoom]") {
+    ui::MapCamera camera{.scale = 10, .middle = {700, 600}};
+    auto map = screen();
+    map->set_camera(&camera);
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    stack.handle(press({300, 300}));
+    stack.handle(move({290, 300}));
+    const ui::MapCamera dragged = camera;
+    CHECK(dragged.middle.x != 700);
+    stack.push(std::make_unique<Box>());
+    stack.handle(letter('x'));
+    REQUIRE(stack.size() == 1);
+    stack.handle(move({200, 250}));
+    CHECK(camera == dragged);
+    stack.handle(press({300, 300}));  // and a new one begins
+    stack.handle(move({290, 300}));
+    CHECK_FALSE(camera == dragged);
+}
+
 TEST_CASE("galaxy map: a click picks the first star in reach, larger stars from further away", "[ui][galaxy]") {
     auto map = screen();
     CHECK(map->star_at({121 + 12, 121}) == 0U);
