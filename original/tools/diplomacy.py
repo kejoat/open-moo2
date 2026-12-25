@@ -116,6 +116,7 @@ class Tables:
     threat_cap: tuple = (1, 2, 3, 3, 4, 5, 2, 0)               # data 0x178cf0, by personality value: divisor of the refusal pressure the AI asks with (#110)
     break_peace_pct: tuple = (7, 10, 1, 1, 0, 0, 5, 0)         # data 0x179070, by personality value (#110)
     ask_bias: tuple = (-10, -5, -3, 0, 20, 20, -10, 0)         # data 0x179080, by personality value: added to the AI's wish to ask (#110)
+    treaty_end_pct: tuple = (100, 50, 50, 100, 50, 20, 0, 0)   # data 0x178db8, by personality byte: war (or the end of the pact) when a person ends a treaty (#1067)
     tier_rank: tuple = ()                                   # u8 per research field, index field + 1 (entry 0 = the byte before the table), row +4 of the research cost table (#110)
 
 

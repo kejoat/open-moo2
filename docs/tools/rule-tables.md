@@ -114,9 +114,10 @@ by mod bit), `design.fuel` (6 x 2), `design.ai_weights` (48 x 12: the AI's desig
 `original/tools/ship_design_gen.py`; 1.30 and 1.31 have the same numbers.
 ## Diplomacy and espionage tables (areas `diplomacy` and `espionage`)
 
-The numbers of diplomacy ([`../re/diplomacy.md`](../re/diplomacy.md)): `diplomacy.personality` (8 x 7: one row per
+The numbers of diplomacy ([`../re/diplomacy.md`](../re/diplomacy.md)): `diplomacy.personality` (8 x 8: one row per
 personality value 0..7, 6 = the value used instead of 4 while a pair is provoked, 7 unused; columns relation bias, threat
-bias, tracked threats, offer chance percent, break-peace chance percent, ask bias, treaty protection unit in turns),
+bias, tracked threats, offer chance percent, chance percent to ask a person in spite of a bond, ask bias, treaty protection unit in turns, chance
+percent to answer the end of a treaty with war or with the end of the pact),
 `diplomacy.race_attitude` (14 x 14: start attitude by the races of the holder and the other empire) and
 `diplomacy.wish_start` (start value of the wish pressure factor by personality 0..5). The espionage tables
 ([`../re/espionage.md`](../re/espionage.md)): `espionage.tech_bonus` (5 x 2: technology id and the value it adds to both skill

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy (issue #128): rule tables and the C++ port against the generated cases of the models.
+#include <array>
+#include <cstdint>
 #include <string>
 
 #include "diplomacy_core_cases.inc"
@@ -128,16 +130,21 @@ TEST_CASE("diplomacy rules: the classic set loads and the tables have their shap
     CHECK(r.dip.bond_turns[4] == 50);
     CHECK(r.dip.threat_bias[0] == 40);
     CHECK(r.dip.wish_start[5] == 5);
+    // Two tables of the original that must not be mixed up (#1067): asking a person in spite of a bond, and the answer
+    // to the end of a treaty.
+    CHECK(r.dip.ask_despite_bond_pct == std::array<std::int32_t, kPersonalityValues>{7, 10, 1, 1, 0, 0, 5, 0});
+    CHECK(r.dip.treaty_end_pct == std::array<std::int32_t, kPersonalityValues>{100, 50, 50, 100, 50, 20, 0, 0});
 }
 
 TEST_CASE("diplomacy rules: a damaged table is an error that names the entry", "[diplomacy]") {
     auto parsed = RuleFile::parse(
-        "openmoo2-rules 1\nruleset t\ntable diplomacy.personality 2 7\n 1 2 3 4 5 6 7\n 1 2 3 4 5 6 7\n", "t.rules");
+        "openmoo2-rules 1\nruleset t\ntable diplomacy.personality 2 8\n 1 2 3 4 5 6 7 8\n 1 2 3 4 5 6 7 8\n",
+        "t.rules");
     REQUIRE(parsed.has_value());
     const auto rules = DiplomacyRules::from_rule_file(*parsed);
     REQUIRE_FALSE(rules.has_value());
     CHECK(rules.error().find("diplomacy.personality") != std::string::npos);
-    CHECK(rules.error().find("8 x 7") != std::string::npos);
+    CHECK(rules.error().find("8 x 8") != std::string::npos);
 }
 
 TEST_CASE("diplomacy: the core port reproduces the model on the generated cases", "[diplomacy]") {

@@ -289,10 +289,11 @@ names `temper_*`), used by the AI diplomacy routines (attitude sums, threat, sne
 | expansion chance percent (0x8d7c) | 80 | 100 | 80 | 70 | 90 | 30 | 90 |
 | losing-ground chance percent (0x8d90) | 60 | 100 | 70 | 50 | 30 | 0 | 100 |
 | peace treaty length in turns (0x905c) | 5 | 10 | 20 | 5 | 50 | 40 | 5 |
-| chance percent to break a peace (0x9070) | 7 | 10 | 1 | 1 | 0 | 0 | 5 |
+| chance percent to ask a person for something in spite of a bond (0x9070) | 7 | 10 | 1 | 1 | 0 | 0 | 5 |
+| chance percent to answer the end of a treaty with war (0x8db8, by the personality byte; [`diplomacy-actions.md`](diplomacy-actions.md) "Ending a treaty", *verified (oracle)* 2026-12-25) | 100 | 50 | 50 | 100 | 50 | 20 | - |
 
-The neighbouring blocks in the same data run (0x8d18, 0x8d2c, 0x8da4, 0x8db8, 0x9080) are further per-personality columns of the
-same kind (sneak attack restriction, peace modifiers, reward chance, war-break chance, sneak modifier) and are not catalogued separately.
+The neighbouring blocks in the same data run (0x8d18, 0x8d2c, 0x8da4, 0x9080) are further per-personality columns of the
+same kind (sneak attack restriction, peace modifiers, reward chance, sneak modifier) and are not catalogued separately.
 Special cases in the code: personality 0 amplifies a negative relation change by 3/2 and damps a positive one to 3/4; personality 4
 doubles a negative change; personality 3 gets an extra spy roll; personality 5 is excluded from a per-turn penalty in the treaty code (0x277cf; *verified (oracle)*, [`diplomacy.md`](diplomacy.md)).
 Own labels by the relation order (labels only): 0 and 1 hostile, 2 wary, 3 neutral, 4 amiable, 5 peaceful, 6 provoked.

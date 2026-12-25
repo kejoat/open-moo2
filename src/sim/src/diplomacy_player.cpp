@@ -40,7 +40,7 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
     value -= war_partners(ai, human) * 50;
     const bool tribute = kind == 9 || kind == 10;
     const I roll = rnd(tribute ? 150 : 100);
-    const I limit = table(r_.break_peace_pct, u8(ai, kPers));
+    const I limit = table(r_.treaty_end_pct, u8(ai, kPers));
     const bool angry = roll <= limit && s16(value) > (tribute ? 0x4B : 100);
     const int fourth = u8(ai, kPers) == 4 ? 1 : 0;
     // The original writes the "retaliation" message first and then always overwrites it with the plain one.

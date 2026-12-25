@@ -75,14 +75,20 @@ once and grows back by a fifth a turn when the pirates are gone. (Until 2026-12-
 The ended treaty's routine runs first (`break_treaty` for pact and alliance, `end_trade`, `end_research`, `end_tribute`; all
 ported and oracle-checked); the sums are **not** recalculated (the economy pass does it next turn). Then the AI reacts,
 with two draws made before anything is tested (a value `rnd(200) - power_trend(a, h) - 50 x war_partners(a, h)` and a roll
-`rnd(100)`, `rnd(150)` for the tribute) against the personality's break percent (`diplomacy.personality` column 5: 7 10 1 1
-0 0 5 for the values 0..6; the roll is 1..100, so personalities with 0 still react in 1 case of 100):
+`rnd(100)`, `rnd(150)` for the tribute) against the percent of its personality byte +0x27 for this (`diplomacy.personality`, last column; table 0x178DB8): **100, 50, 50, 100, 50, 20** for the values 0..5
+(*verified (oracle)* 2026-12-25; until then this line, and our program, had the table 0x179070, 7 10 1 1 0 0 5, which only the request of a computer empire to a person reads: #1067):
 
 | Ended | The AI, when roll <= percent and value above | Reply |
 |---|---|---|
 | pact, alliance | declares war on the human (value > 100); both empires get `+0x727` set about each other | 0x99 (+1 for personality 4) |
 | trade, research | ends the pact it has with the human (value > 100, treaty 1 or 2), no war | 0x9C / 0x9E |
 | tribute | declares war on the human (value > 75; roll `rnd(150)`) | 0xAB (+1 for personality 4) |
+
+`power_trend(a, h)` is 100 or more as soon as the fleet of the empire is at least as strong as the human's, -1 when it has between half and all of it, -9 at a tenth and -100 with nothing. So only a **weaker** empire reacts, about half as often as
+the table says, and nearly as often as the table says when it has next to no fleet; for a tribute a third less. Counted (*verified (oracle)* 2026-12-25, 57 states of recorded games with all wars taken out, 27,360 draws), by the personality values 0..5, fleet weaker:
+pact or alliance, war in 57 25 27 55 26 10 of 100; trade or research, the pact ends in 54 27 29 54 25 11; tribute, war in 41 22 24 44 24 11. Fleet as strong or stronger: never (tribute: 1 of 100).
+
+Every other empire it fights lowers the value by 50 (a human by 100): one war halves the chance, with two only an empire with next to no fleet reacts at all.
 
 The original builds a "retaliation" message first and then always overwrites it with the plain one, so the reply never
 tells (a bug kept, Classic "None"); the effects happen.

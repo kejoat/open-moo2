@@ -7,16 +7,16 @@
 openmoo2-rules 1
 ruleset classic-1.31
 
-# row = personality value 0..7; columns = relation bias, threat bias, tracked threats, offer chance percent, break chance percent, ask bias, bond turns unit
-table diplomacy.personality 8 7
-  -50 40 1 0 7 -10 5
-  -20 30 2 30 10 -5 10
-  -20 20 3 80 1 -3 20
-  0 5 3 20 1 0 5
-  20 0 4 10 0 20 50
-  30 -10 5 0 0 20 40
-  -70 50 2 80 5 -10 5
-  0 0 0 0 0 0 0
+# row = personality value 0..7; columns = relation bias, threat bias, tracked threats, offer chance percent, ask despite bond percent, ask bias, bond turns unit, react to treaty end percent
+table diplomacy.personality 8 8
+  -50 40 1 0 7 -10 5 100
+  -20 30 2 30 10 -5 10 50
+  -20 20 3 80 1 -3 20 50
+  0 5 3 20 1 0 5 100
+  20 0 4 10 0 20 50 50
+  30 -10 5 0 0 20 40 20
+  -70 50 2 80 5 -10 5 0
+  0 0 0 0 0 0 0 0
 
 # row = race of the holder 0..13, column = race of the other empire 0..13: start attitude (stored as a byte)
 table diplomacy.race_attitude 14 14

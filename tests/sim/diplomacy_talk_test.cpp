@@ -114,7 +114,7 @@ TEST_CASE("diplomacy: a changed rule value is noticed by the talk cases (negativ
     }
     CHECK(count_bad(b) > 0);
     DipRules c = good;
-    for (auto& v : c.dip.break_peace_pct) {
+    for (auto& v : c.dip.ask_despite_bond_pct) {
         v = 100 - v;
     }
     CHECK(count_bad(c) > 0);

@@ -12,11 +12,11 @@ using namespace rule_read;
 
 Expected<DiplomacyRules, std::string> DiplomacyRules::from_rule_file(const RuleFile& f) {
     DiplomacyRules r;
-    OPENMOO2_TRY(read_table(f, "diplomacy.personality", kPersonalityValues, 7, -1000, 1000,
+    OPENMOO2_TRY(read_table(f, "diplomacy.personality", kPersonalityValues, 8, -1000, 1000,
                             [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) {
-                                std::array<std::int32_t, kPersonalityValues>* column[7] = {
-                                    &r.relation_bias,   &r.threat_bias, &r.threat_cap, &r.offer_chance,
-                                    &r.break_peace_pct, &r.ask_bias,    &r.bond_turns};
+                                std::array<std::int32_t, kPersonalityValues>* column[8] = {
+                                    &r.relation_bias,        &r.threat_bias, &r.threat_cap, &r.offer_chance,
+                                    &r.ask_despite_bond_pct, &r.ask_bias,    &r.bond_turns, &r.treaty_end_pct};
                                 (*column[col])[row] = v;
                             }));
     OPENMOO2_TRY(read_table(
