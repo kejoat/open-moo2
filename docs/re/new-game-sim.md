@@ -62,7 +62,7 @@ player**, with `earlier` = the players with a lower index:
 6. **Ruler name:** `rnd(8) - 1`; the name is record `8 x race + k` of the race name table of the player's data.
 
 Order of the draws per computer player: race (1 or more), customisation (hard levels), banner, name. The human keeps the
-banner and race the screens chose; the remake takes banner 0 until the banner screen exists.
+banner and race the screens chose.
 
 ## Start fleets
 
@@ -116,5 +116,5 @@ program). Written by `newgame_gen.py`.
   index): verified in 9 games; the C++ takes it from the generated galaxy (`home_stars`).
 - The command points at the time of the advanced start come from the economy; with the buildings of the new colonies (#283) the
   remake's own totals equal the original's in 13 recorded games.
-- Network games and the custom race (the race screen for it does not exist) are not covered.
+- Network games are not covered. The custom race: [`new-game.md`](new-game.md).
 - Other languages and the 1.40b / 1.50 builds were not examined.
