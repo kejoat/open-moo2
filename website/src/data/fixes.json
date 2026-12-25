@@ -384,12 +384,12 @@
 			},
 			"right": {
 				"en": "Every empire starts with the same number of colonies. The program takes an unfinished round back, but at the wrong planets.",
-				"de": "Alle Reiche starten mit gleich vielen Kolonien. Das Programm nimmt eine unvollständige Runde zwar zurück, aber bei den falschen Planeten."
+				"de": "Alle Reiche starten mit gleich vielen Kolonien. Das Programm nimmt einen unvollständigen Spielzug zwar zurück, aber bei den falschen Planeten."
 			},
 			"basis": "program",
 			"repair": {
 				"en": "Keeps a clean list for each empire and takes an unfinished round back completely.",
-				"de": "Führt für jedes Reich eine saubere Liste und nimmt eine unvollständige Runde ganz zurück."
+				"de": "Führt für jedes Reich eine saubere Liste und nimmt einen unvollständigen Spielzug ganz zurück."
 			},
 			"play": "yes",
 			"default": {
@@ -507,7 +507,7 @@
 			],
 			"sees": {
 				"en": "After a ship has claimed the special find of a system, the planets of that system lose their own finds one turn later, for example a bonus to research.",
-				"de": "Hat ein Schiff den besonderen Fund eines Systems beansprucht, verlieren die Planeten dieses Systems eine Runde später ihre eigenen Funde, zum Beispiel einen Forschungsbonus."
+				"de": "Hat ein Schiff den besonderen Fund eines Systems beansprucht, verlieren die Planeten dieses Systems einen Spielzug später ihre eigenen Funde, zum Beispiel einen Forschungsbonus."
 			},
 			"when": {
 				"en": "Seen when a computer player claims the find. A person who closes the report in time keeps the finds.",
@@ -588,7 +588,7 @@
 			},
 			"sees": {
 				"en": "The turn never ends: the game hangs while the computer players move.",
-				"de": "Die Runde endet nie: Das Spiel hängt, während die Computergegner ziehen."
+				"de": "Der Spielzug endet nie: Das Spiel hängt, während die Computergegner ziehen."
 			},
 			"when": {
 				"en": "Rarely, when a conquered colony without fields rises for its old empire and is blockaded there: the computer player looks for one more farmer for ever.",
@@ -670,7 +670,7 @@
 			},
 			"when": {
 				"en": "In every turn of a computer player who rates colonies.",
-				"de": "In jeder Runde, in der ein Computergegner Kolonien bewertet."
+				"de": "In jedem Spielzug, in dem ein Computergegner Kolonien bewertet."
 			},
 			"right": {
 				"en": "The empire that decides uses its own traits and looks at the colony that builds; the routine is asked about exactly that empire.",
@@ -727,7 +727,7 @@
 			},
 			"sees": {
 				"en": "The same turn can run differently after a load: a ship of a computer player stays that would otherwise leave.",
-				"de": "Dieselbe Runde kann nach dem Laden anders verlaufen: Ein Schiff eines Computergegners bleibt, das sonst aufbricht."
+				"de": "Derselbe Spielzug kann nach dem Laden anders verlaufen: Ein Schiff eines Computergegners bleibt, das sonst aufbricht."
 			},
 			"when": {
 				"en": "Rarely, when computer players plan their defence: the program reads a value that nobody has set.",
@@ -877,16 +877,16 @@
 			},
 			"when": {
 				"en": "In the build queue, in the turn of the purchase.",
-				"de": "In der Bauliste, in der Runde des Kaufs."
+				"de": "In der Bauliste, im Spielzug des Kaufs."
 			},
 			"right": {
 				"en": "A bought item can no longer be changed in that turn; the original has this rule and forgets only the repeat. Version 1.40 repairs it too.",
-				"de": "Ein gekaufter Auftrag lässt sich in dieser Runde nicht mehr ändern; das Original hat diese Regel und vergisst nur die Wiederholung. Auch Version 1.40 behebt das."
+				"de": "Ein gekaufter Auftrag lässt sich in diesem Spielzug nicht mehr ändern; das Original hat diese Regel und vergisst nur die Wiederholung. Auch Version 1.40 behebt das."
 			},
 			"basis": "patch140",
 			"repair": {
 				"en": "Keeps the repeat of a bought item locked in that turn, like the item itself.",
-				"de": "Lässt die Wiederholung eines gekauften Auftrags in dieser Runde gesperrt, wie den Auftrag selbst."
+				"de": "Lässt die Wiederholung eines gekauften Auftrags in diesem Spielzug gesperrt, wie den Auftrag selbst."
 			},
 			"play": "only_then",
 			"default": {
@@ -1066,7 +1066,7 @@
 			},
 			"when": {
 				"en": "With 63 spies at home, when a colony finishes one more. A large late empire fills these places in a few turns.",
-				"de": "Bei 63 Spionen im eigenen Reich, wenn eine Kolonie noch einen fertigstellt. Ein großes spätes Reich füllt diese Plätze in wenigen Runden."
+				"de": "Bei 63 Spionen im eigenen Reich, wenn eine Kolonie noch einen fertigstellt. Ein großes spätes Reich füllt diese Plätze in wenigen Spielzügen."
 			},
 			"right": {
 				"en": "Only the spies should leave the queue, and they should not bring more than trade goods.",
@@ -1220,7 +1220,7 @@
 			},
 			"right": {
 				"en": "A bought item can no longer be changed in that turn; the original has this rule and forgets the line that is still picked up.",
-				"de": "Ein gekaufter Auftrag lässt sich in dieser Runde nicht mehr ändern; das Original hat diese Regel und vergisst die Zeile, die noch aufgenommen ist."
+				"de": "Ein gekaufter Auftrag lässt sich in diesem Spielzug nicht mehr ändern; das Original hat diese Regel und vergisst die Zeile, die noch aufgenommen ist."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -1570,7 +1570,7 @@
 			},
 			"sees": {
 				"en": "A large colony trains a ground unit, and in the next turn it is gone again.",
-				"de": "Eine große Kolonie bildet eine Bodeneinheit aus, und in der nächsten Runde ist sie wieder weg."
+				"de": "Eine große Kolonie bildet eine Bodeneinheit aus, und im nächsten Spielzug ist sie wieder weg."
 			},
 			"when": {
 				"en": "When a colony has more people than usual for the size of its planet, for example with a race that also lives below the ground.",
@@ -1853,7 +1853,7 @@
 			},
 			"right": {
 				"en": "The computer player picks nothing, and the turn goes on.",
-				"de": "Der Computergegner wählt nichts, und die Runde geht weiter."
+				"de": "Der Computergegner wählt nichts, und der Spielzug geht weiter."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -1967,7 +1967,7 @@
 			},
 			"sees": {
 				"en": "The game hangs at the end of a turn after a lucky research event.",
-				"de": "Das Spiel hängt am Ende einer Runde nach einem glücklichen Forschungsereignis."
+				"de": "Das Spiel hängt am Ende eines Spielzugs nach einem glücklichen Forschungsereignis."
 			},
 			"when": {
 				"en": "When the event that completes a research comes to a person who has never chosen one.",
@@ -1975,7 +1975,7 @@
 			},
 			"right": {
 				"en": "The turn goes on.",
-				"de": "Die Runde geht weiter."
+				"de": "Der Spielzug geht weiter."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -2122,15 +2122,15 @@
 			"group": "research",
 			"title": {
 				"en": "Research of the first turn counts",
-				"de": "Forschung der ersten Runde zählt"
+				"de": "Forschung des ersten Spielzugs zählt"
 			},
 			"sees": {
 				"en": "Your scientists work in the first turn, but after it no research point is there.",
-				"de": "Deine Forscher arbeiten in der ersten Runde, aber danach ist kein Forschungspunkt da."
+				"de": "Deine Forscher arbeiten im ersten Spielzug, aber danach ist kein Forschungspunkt da."
 			},
 			"when": {
 				"en": "In every turn in which no research field is chosen, above all in the first turn of a new game, which asks for one only afterwards.",
-				"de": "In jeder Runde, in der kein Forschungsgebiet gewählt ist, vor allem in der ersten eines neuen Spiels, das erst danach fragt."
+				"de": "In jedem Spielzug, in dem kein Forschungsgebiet gewählt ist, vor allem im ersten eines neuen Spiels, das erst danach fragt."
 			},
 			"right": {
 				"en": "The points should be kept for the first choice.",
@@ -4739,7 +4739,7 @@
 			"basis": "judgement",
 			"reason": {
 				"en": "OpenMOO2 remembers it only within one turn, so that a save alone decides what its next turn brings. No switch is planned.",
-				"de": "OpenMOO2 merkt sie sich nur innerhalb einer Runde, damit ein Spielstand allein bestimmt, was die nächste Runde bringt. Ein Schalter ist nicht geplant."
+				"de": "OpenMOO2 merkt sie sich nur innerhalb eines Spielzugs, damit ein Spielstand allein bestimmt, was der nächste Spielzug bringt. Ein Schalter ist nicht geplant."
 			},
 			"play": "yes",
 			"evidence": {
@@ -5233,20 +5233,20 @@
 			],
 			"sees": {
 				"en": "Free money: a colony that finishes an item and falls back to trade goods earns with them in the same turn, although its work went into the item.",
-				"de": "Geld umsonst: Eine Kolonie, die einen Auftrag beendet und auf Handelswaren zurückfällt, verdient damit noch in derselben Runde, obwohl ihre Arbeit im Auftrag steckt."
+				"de": "Geld umsonst: Eine Kolonie, die einen Auftrag beendet und auf Handelswaren zurückfällt, verdient damit noch im selben Spielzug, obwohl ihre Arbeit im Auftrag steckt."
 			},
 			"when": {
 				"en": "In every turn in which such an item is finished. The money is booked after the colonies have been calculated.",
-				"de": "In jeder Runde, in der so ein Auftrag fertig wird. Das Geld wird erst nach der Berechnung der Kolonien gebucht."
+				"de": "In jedem Spielzug, in dem so ein Auftrag fertig wird. Das Geld wird erst nach der Berechnung der Kolonien gebucht."
 			},
 			"right": {
 				"en": "The income you saw during your turn is what you get. Version 1.40 books the money first as well.",
-				"de": "Du bekommst das Einkommen, das du während deiner Runde gesehen hast. Auch Version 1.40 bucht das Geld zuerst."
+				"de": "Du bekommst das Einkommen, das du während deines Spielzugs gesehen hast. Auch Version 1.40 bucht das Geld zuerst."
 			},
 			"basis": "patch140",
 			"repair": {
 				"en": "Books the money first. New buildings, spies and freighters cost and bring nothing in their first turn. Research is then completed before the battles of a turn.",
-				"de": "Bucht das Geld zuerst. Neue Gebäude, Spione und Frachter kosten und bringen in ihrer ersten Runde nichts. Forschung wird dadurch vor den Kämpfen einer Runde fertig."
+				"de": "Bucht das Geld zuerst. Neue Gebäude, Spione und Frachter kosten und bringen in ihrem ersten Spielzug nichts. Forschung wird dadurch vor den Kämpfen eines Spielzugs fertig."
 			},
 			"play": "yes",
 			"default": {
@@ -5348,7 +5348,7 @@
 			},
 			"when": {
 				"en": "When a computer player gives up in a long war from turn 150 on, when the other computer players join the elected ruler because you refuse the vote of the council, or when you give up yourself.",
-				"de": "Wenn ein Computergegner in einem langen Krieg ab Runde 150 aufgibt, wenn sich die übrigen Computergegner dem gewählten Herrscher anschließen, weil du die Wahl des Rats ablehnst, oder wenn du selbst aufgibst."
+				"de": "Wenn ein Computergegner in einem langen Krieg ab Spielzug 150 aufgibt, wenn sich die übrigen Computergegner dem gewählten Herrscher anschließen, weil du die Wahl des Rats ablehnst, oder wenn du selbst aufgibst."
 			},
 			"right": {
 				"en": "All technologies the new master may have, not only the first 82 of the list.",
@@ -5400,7 +5400,7 @@
 			},
 			"sees": {
 				"en": "The box that explains a colony's research can show too high a total, and small parts lose their zero: 0.05 reads .5.",
-				"de": "Die Box, die die Forschung einer Kolonie erklärt, kann eine zu hohe Summe zeigen, und kleine Anteile verlieren ihre Null: Aus 0,05 wird .5."
+				"de": "Das Fenster, das die Forschung einer Kolonie erklärt, kann eine zu hohe Summe zeigen, und kleine Anteile verlieren ihre Null: Aus 0,05 wird .5."
 			},
 			"when": {
 				"en": "On the colony screen; the total only on a planet with a special find.",
@@ -5408,7 +5408,7 @@
 			},
 			"right": {
 				"en": "The box shows what the turn really counts.",
-				"de": "Die Box zeigt, was die Runde wirklich zählt."
+				"de": "Das Fenster zeigt, was der Spielzug wirklich zählt."
 			},
 			"basis": "program",
 			"repair": {
@@ -5457,7 +5457,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Colony ship count in the fleet tooltip",
-				"de": "Zahl der Kolonieschiffe im Flotten-Tooltip"
+				"de": "Zahl der Kolonieschiffe einer Flotte"
 			},
 			"sees": {
 				"en": "The small window of a fleet shows an absurdly high number of colony ships.",
@@ -5523,11 +5523,11 @@
 			"group": "screens",
 			"title": {
 				"en": "Text and keys of the freighter box",
-				"de": "Text und Tasten der Frachterbox"
+				"de": "Text und Tasten im Frachterfenster"
 			},
 			"sees": {
 				"en": "A click on the freighters shows a message about something else, and in their box plus takes a freighter away and minus adds one.",
-				"de": "Ein Klick auf die Frachter zeigt eine Meldung über etwas anderes, und in ihrer Box nimmt Plus einen Frachter weg und Minus fügt einen hinzu."
+				"de": "Ein Klick auf die Frachter zeigt eine Meldung über etwas anderes, und in ihrem Fenster nimmt Plus einen Frachter weg und Minus fügt einen hinzu."
 			},
 			"when": {
 				"en": "The message when all freighters are in use, the keys always.",
@@ -5643,7 +5643,7 @@
 			},
 			"when": {
 				"en": "In the boxes that explain the numbers.",
-				"de": "In den Boxen, die die Zahlen erklären."
+				"de": "In den Fenstern, die die Zahlen erklären."
 			},
 			"right": {
 				"en": "Research: see fix.popup.colony_numbers. Food: was never wrong.",
@@ -5652,7 +5652,7 @@
 			"basis": "program",
 			"reason": {
 				"en": "fix.popup.colony_numbers has taken its place since the boxes exist.",
-				"de": "Seit es die Boxen gibt, steht fix.popup.colony_numbers an seiner Stelle."
+				"de": "Seit es diese Fenster gibt, steht fix.popup.colony_numbers an seiner Stelle."
 			},
 			"play": "no",
 			"evidence": {
@@ -5959,7 +5959,7 @@
 			},
 			"when": {
 				"en": "Until the next calculation. If you end the turn right away, that turn lacks their work.",
-				"de": "Bis zur nächsten Berechnung. Beendest du die Runde sofort, fehlt ihr auch die Arbeit dieser Kolonisten."
+				"de": "Bis zur nächsten Berechnung. Beendest du den Spielzug sofort, fehlt ihr auch die Arbeit dieser Kolonisten."
 			},
 			"right": {
 				"en": "Whoever works is counted.",
@@ -6522,7 +6522,7 @@
 			},
 			"when": {
 				"en": "Only with several people at one computer: when somebody else sits there while your refit is finished at the end of the round.",
-				"de": "Nur bei mehreren Spielern an einem Computer: wenn jemand anderes dort sitzt, während dein Schiff am Ende der Runde fertig umgerüstet wird."
+				"de": "Nur bei mehreren Spielern an einem Computer: wenn jemand anderes dort sitzt, während dein Schiff am Ende des Spielzugs fertig umgerüstet wird."
 			},
 			"right": {
 				"en": "The price of a ship depends on the technologies of the empire that owns it.",
@@ -6642,7 +6642,7 @@
 			},
 			"when": {
 				"en": "In the turn summary of the information screen. The summary that opens by itself after a turn is right.",
-				"de": "In der Rundenübersicht des Informationsfensters. Die Übersicht, die nach einer Runde von selbst aufgeht, ist richtig."
+				"de": "In der Übersicht des Spielzugs, die im Informationsfenster steht. Die Übersicht, die nach einem Spielzug von selbst aufgeht, ist richtig."
 			},
 			"right": {
 				"en": "The click should open the colony. The game wants that, but forgets it while it closes the screen.",
@@ -6819,7 +6819,7 @@
 			},
 			"right": {
 				"en": "The numbers of the economy step of the turn.",
-				"de": "Die Zahlen aus der Wirtschaftsrechnung der Runde."
+				"de": "Die Zahlen aus der Wirtschaftsrechnung des Spielzugs."
 			},
 			"basis": "program",
 			"repair": {
@@ -7318,7 +7318,7 @@
 			},
 			"when": {
 				"en": "In a game of several people at one computer, when the automatic save is loaded after the start of the program and its turn begins with a battle.",
-				"de": "In einem Spiel für mehrere Leute an einem Computer, wenn nach dem Programmstart der automatische Spielstand geladen wird und seine Runde mit einem Kampf beginnt."
+				"de": "In einem Spiel für mehrere Leute an einem Computer, wenn nach dem Programmstart der automatische Spielstand geladen wird und sein Spielzug mit einem Kampf beginnt."
 			},
 			"right": {
 				"en": "The button does the same in every battle.",
@@ -7832,12 +7832,12 @@
 			},
 			"right": {
 				"en": "The box shows the strength the fight uses.",
-				"de": "Der Kasten zeigt die Stärke, mit der gekämpft wird."
+				"de": "Das Fenster zeigt die Stärke, mit der gekämpft wird."
 			},
 			"basis": "program",
 			"repair": {
 				"en": "Shows the whole strength, names the governor and counts him in the garrison box too. After a raid it adds the line of the attackers.",
-				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Kasten der Garnison mit. Nach einem Überfall kommt die Zeile der Angreifer dazu."
+				"de": "Zeigt die ganze Stärke, nennt den Gouverneur und zählt ihn auch im Fenster der Garnison mit. Nach einem Überfall kommt die Zeile der Angreifer dazu."
 			},
 			"play": "no",
 			"default": {
@@ -8124,7 +8124,7 @@
 			},
 			"sees": {
 				"en": "The box that explains a colony's food was said to count a part of it twice.",
-				"de": "Die Box, die die Nahrung einer Kolonie erklärt, sollte einen Teil doppelt zählen."
+				"de": "Das Fenster, das die Nahrung einer Kolonie erklärt, sollte einen Teil doppelt zählen."
 			},
 			"when": {
 				"en": "With a building that makes extra food.",
@@ -8191,7 +8191,7 @@
 			"basis": "program",
 			"reason": {
 				"en": "Repaired since 2026-12-25 by the switch for the numbers of a planet (fix.ui.planet_numbers), which holds the same half in another box.",
-				"de": "Seit 2026-12-25 vom Schalter für die Zahlen eines Planeten behoben (fix.ui.planet_numbers), der dieselbe Hälfte in einem anderen Kasten zeigt."
+				"de": "Seit 2026-12-25 vom Schalter für die Zahlen eines Planeten behoben (fix.ui.planet_numbers), der dieselbe Hälfte in einem anderen Fenster zeigt."
 			},
 			"play": "no",
 			"evidence": {
@@ -8420,7 +8420,7 @@
 			},
 			"when": {
 				"en": "From the landing until something is calculated again, at the latest at the end of the turn.",
-				"de": "Von der Landung, bis wieder etwas berechnet wird, spätestens am Ende der Runde."
+				"de": "Von der Landung, bis wieder etwas berechnet wird, spätestens am Ende des Spielzugs."
 			},
 			"right": {
 				"en": "The number should be right at once.",
@@ -8583,11 +8583,11 @@
 			"group": "screens",
 			"title": {
 				"en": "Right number of turns until a breakthrough",
-				"de": "Richtige Rundenzahl bis zum Durchbruch"
+				"de": "Richtige Dauer bis zum Durchbruch"
 			},
 			"sees": {
 				"en": "The map says 100 % and about 2 turns, but the research is finished in the next turn.",
-				"de": "Die Karte sagt 100 % und etwa 2 Runden, aber die Forschung ist in der nächsten Runde fertig."
+				"de": "Die Karte sagt 100 % und etwa 2 Spielzüge, aber die Forschung ist im nächsten Spielzug fertig."
 			},
 			"when": {
 				"en": "As long as the points collected are not above the cost of the field.",
@@ -8595,12 +8595,12 @@
 			},
 			"right": {
 				"en": "100 % means the next turn.",
-				"de": "100 % heißt: in der nächsten Runde."
+				"de": "100 % heißt: im nächsten Spielzug."
 			},
 			"basis": "judgement",
 			"repair": {
 				"en": "Counts the turn that passes the cost once.",
-				"de": "Zählt die Runde, in der die Kosten überschritten werden, nur einmal."
+				"de": "Zählt den Spielzug, in dem die Kosten überschritten werden, nur einmal."
 			},
 			"play": "no",
 			"default": {
@@ -8701,11 +8701,11 @@
 			},
 			"sees": {
 				"en": "You agree on peace, or declare war, for the next turn, save and load: nothing of it happens.",
-				"de": "Du vereinbarst für die nächste Runde Frieden oder erklärst Krieg, speicherst und lädst: Nichts davon geschieht."
+				"de": "Du vereinbarst für den nächsten Spielzug Frieden oder erklärst Krieg, speicherst und lädst: Nichts davon geschieht."
 			},
 			"when": {
 				"en": "When the game is loaded before that turn has ended.",
-				"de": "Wenn die Partie geladen wird, bevor diese Runde zu Ende ist."
+				"de": "Wenn die Partie geladen wird, bevor dieser Spielzug zu Ende ist."
 			},
 			"right": {
 				"en": "A loaded game goes on as if it had never been left.",
@@ -10456,12 +10456,12 @@
 			},
 			"right": {
 				"en": "The description of the skill promises a chance in every turn for both forms, and the game holds a number for the plain one.",
-				"de": "Die Beschreibung der Fähigkeit verspricht für beide Formen eine Chance in jedem Zug, und das Spiel hat für die einfache eine Zahl."
+				"de": "Die Beschreibung der Fähigkeit verspricht für beide Formen eine Chance in jedem Spielzug, und das Spiel hat für die einfache eine Zahl."
 			},
 			"basis": "help",
 			"repair": {
 				"en": "Gives the plain form 2 % per level in every turn.",
-				"de": "Gibt der einfachen Form 2 % je Stufe in jedem Zug."
+				"de": "Gibt der einfachen Form 2 % je Stufe in jedem Spielzug."
 			},
 			"play": "yes",
 			"default": {
@@ -10687,7 +10687,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "Looks at the pilots of every fleet under way before it flies on, and corrects its speed and its turns left.",
-				"de": "Sieht vor jedem Weiterflug nach den Navigatoren einer Flotte und berichtigt ihr Tempo und die restlichen Züge."
+				"de": "Sieht vor jedem Weiterflug nach den Navigatoren einer Flotte und berichtigt ihr Tempo und die restlichen Spielzüge."
 			},
 			"play": "yes",
 			"default": {
@@ -10790,7 +10790,7 @@
 			},
 			"when": {
 				"en": "With three leaders of a kind, when an offer comes in the same turn.",
-				"de": "Bei drei Anführern einer Art, wenn im selben Zug ein Angebot kommt."
+				"de": "Bei drei Anführern einer Art, wenn im selben Spielzug ein Angebot kommt."
 			},
 			"right": {
 				"en": "The hero is free and unique, the offer can wait.",
@@ -10799,7 +10799,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "Shows the arrivals of the turn before the offer.",
-				"de": "Zeigt die Ankünfte des Zuges vor dem Angebot."
+				"de": "Zeigt die Ankünfte des Spielzugs vor dem Angebot."
 			},
 			"play": "only_then",
 			"default": {
@@ -10957,7 +10957,7 @@
 			},
 			"sees": {
 				"en": "A star is about to explode, and one turn later it is saved although nobody did research there.",
-				"de": "Ein Stern droht zu explodieren, und einen Zug später ist er gerettet, obwohl dort niemand geforscht hat."
+				"de": "Ein Stern droht zu explodieren, und einen Spielzug später ist er gerettet, obwohl dort niemand geforscht hat."
 			},
 			"when": {
 				"en": "When the colonies at the star do no research.",
@@ -11071,7 +11071,7 @@
 			},
 			"sees": {
 				"en": "You play for hundreds of turns and never see a comet. During a disturbance of hyperspace, when no ship can fly, monsters set out.",
-				"de": "Du spielst Hunderte von Zügen und siehst nie einen Kometen. Während einer Störung des Hyperraums, wenn kein Schiff fliegen kann, brechen Monster auf."
+				"de": "Du spielst Hunderte von Spielzügen und siehst nie einen Kometen. Während einer Störung des Hyperraums, wenn kein Schiff fliegen kann, brechen Monster auf."
 			},
 			"when": {
 				"en": "In every game with random events.",
@@ -11141,7 +11141,7 @@
 			"basis": "program",
 			"repair": {
 				"en": "Tells the attack first and the departure in the next turn, and closes the event when the monster dies with its last enemy.",
-				"de": "Meldet erst den Angriff und im nächsten Zug den Abzug, und schließt das Ereignis, wenn das Monster mit seinem letzten Gegner stirbt."
+				"de": "Meldet erst den Angriff und im nächsten Spielzug den Abzug, und schließt das Ereignis, wenn das Monster mit seinem letzten Gegner stirbt."
 			},
 			"play": "only_then",
 			"default": {
@@ -11193,7 +11193,7 @@
 			},
 			"right": {
 				"en": "Probably one roll a turn: the game has a routine for the next target that is hardly ever reached.",
-				"de": "Vermutlich ein Wurf je Zug: Das Spiel hat eine Routine für das nächste Ziel, die kaum je erreicht wird."
+				"de": "Vermutlich ein Wurf je Spielzug: Das Spiel hat eine Routine für das nächste Ziel, die kaum je erreicht wird."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -11299,7 +11299,7 @@
 			},
 			"sees": {
 				"en": "The same game goes on differently when you zoom the map before you end the turn.",
-				"de": "Dasselbe Spiel geht anders weiter, wenn du vor dem Ende des Zuges in die Karte hineinzoomst."
+				"de": "Dasselbe Spiel geht anders weiter, wenn du vor dem Ende des Spielzugs in die Karte hineinzoomst."
 			},
 			"when": {
 				"en": "When a monster or a wave of invaders sets out while the map is zoomed in.",
