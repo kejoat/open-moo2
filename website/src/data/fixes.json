@@ -3541,6 +3541,61 @@
 			]
 		},
 		{
+			"id": "fix.combat.point_defence_off",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Point defence can be switched off",
+				"de": "Punktabwehr lässt sich abschalten"
+			},
+			"sees": {
+				"en": "A weapon that is switched off fires all the same.",
+				"de": "Eine abgeschaltete Waffe feuert trotzdem."
+			},
+			"when": {
+				"en": "When missiles or fighters reach the ship.",
+				"de": "Wenn Raketen oder Jäger das Schiff erreichen."
+			},
+			"right": {
+				"en": "Off means off: the player may want the ship to be hit.",
+				"de": "Aus heißt aus: Der Spieler kann wollen, dass das Schiff getroffen wird."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "A second click switches a weapon off completely; a line through its name shows it. Held for one volley it still defends the ship. Computer players and AUTO play as before.",
+				"de": "Ein zweiter Klick schaltet eine Waffe ganz ab; eine Linie durch ihren Namen zeigt es. Nur für eine Salve ausgesetzt verteidigt sie das Schiff weiter. Computergegner und AUTO spielen wie bisher."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M72"
+			},
+			"issue": 737,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 737
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 737
+				}
+			]
+		},
+		{
 			"id": "fix.combat.repaired_parts_work",
 			"state": "switch",
 			"group": "combat",

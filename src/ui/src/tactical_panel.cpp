@@ -191,6 +191,10 @@ TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::Tactic
     if (state.true_signs && look == Look::off) {       // switched off shows, empty or not
         l.count_look = l.look = Look::off;
     }
+    if (S.i8(cur, sf::weapon(slot, sf::w_state)) == sim::kWeaponShut && !tactical_computer_plays(state, cur)) {
+        l.count_look = l.look = Look::off;
+        l.shut = true;
+    }
     l.count = std::to_string(
         shots == 0 && S.u8(cur, sf::weapon(slot, sf::w_fired)) == 1 ? S.u8(cur, sf::weapon(slot, sf::w_count)) : shots);
     if ((mods & 2) != 0) {
@@ -1060,6 +1064,10 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
             print_right(surface, fonts, shown_style(surface, l.count_look), kCountRight, y, l.count);
         }
         print(surface, fonts, s, panel.specials ? kSpecialX : kWeaponX, y, l.text);
+        if (l.shut) {
+            strike(surface, s, kCountRight + 1 - render::text_width(fonts, s, l.count),
+                   std::min(kWeaponX + render::text_width(fonts, s, l.text), kTacticalList.x2), y);
+        }
         const Look told = l.count_look == Look::off ? Look::off : l.look;
         draw_battle_mark(surface, {kTacticalList.x1 + 1, y + 1}, tactical_line_mark(l),
                          shown_style(surface, told).colours[1]);
