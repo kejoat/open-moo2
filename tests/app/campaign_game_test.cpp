@@ -233,6 +233,37 @@ TEST_CASE("campaign game: saved in the middle and loaded, it goes on as without"
     CHECK_FALSE(classic.session.campaign);
 }
 
+TEST_CASE("campaign game: a game with a guide is saved and loaded at every step of it (#1065)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-save-guide", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, test::with(patient(), "\"goals\": [", R"("guide": { "steps": [
+{ "id": "one", "pages": [{ "text": "hello" }], "way": [{ "on": "galaxy-map" }] },
+{ "id": "two", "pages": [{ "text": "hello" }], "way": [{ "on": "galaxy-map" }] }] },
+"goals": [)"));
+    const fs::path file = app::game_save_path(g.session, g.session.save_dir, "SAVE3");
+    for (const int step : {0, 1, 2}) {  // at its first step, in the middle, and over (END GUIDE says the same)
+        INFO("step " << step);
+        auto at = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        at->guide_step = step;
+        g.session.campaign = at;
+        REQUIRE(app::save_to_slot(g.session, 3, "guide").empty());
+        auto map = app::load_into_session(g.options, g.session, file);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        REQUIRE(g.session.campaign);
+        CHECK(g.session.campaign->guide_step == step);
+        REQUIRE(app::end_turn(g.session).empty());
+    }
+    // A step the map does not have is damage.
+    save::SaveFile game = *g.session.save;
+    save::Sidecar sidecar = app::make_sidecar(g.session);
+    sidecar.campaign_map.back() = "guide 3";
+    const auto read = app::read_campaign_game(g.session, sidecar, game);
+    REQUIRE_FALSE(read.has_value());
+    CHECK(contains(read.error(), "guide 3"));
+}
+
 TEST_CASE("campaign game: damaged parts of a save are named and the running game stays", "[app][campaign][saves]") {
     Game g = running_game("campaign-damage", save::SidecarMode::modern);
     set_money(g.session, 200);

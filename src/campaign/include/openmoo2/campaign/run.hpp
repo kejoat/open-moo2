@@ -86,5 +86,9 @@ struct MapMarks {
 };
 [[nodiscard]] std::vector<std::string> mark_lines(const MapMarks& marks);
 [[nodiscard]] Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, int groups);
+// The step the guide of the map is at, one more line of the section, and passed over in the same way; without the line
+// it is 0. As many as `steps` are done at most.
+[[nodiscard]] std::string guide_line(int step);
+[[nodiscard]] Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, std::size_t steps);
 
 }  // namespace openmoo2::campaign

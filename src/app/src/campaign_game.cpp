@@ -4,7 +4,6 @@
 #include "openmoo2/app/campaign_game.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <format>
 #include <system_error>
@@ -36,7 +35,6 @@ namespace {
 
 constexpr std::size_t kMostListed = 200;  // folders the list looks at
 constexpr std::int64_t kStartStardate = 35000;
-constexpr std::string_view kGuideLine = "guide ";  // of the section MISN: the step the guide is at
 
 bool is_classic(const Session& session) {
     return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
@@ -691,7 +689,7 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
         sidecar.campaign_map.insert(sidecar.campaign_map.end(), marks.begin(), marks.end());
     }
     if (session.campaign->guide_step > 0) {
-        sidecar.campaign_map.push_back(std::format("{}{}", kGuideLine, session.campaign->guide_step));
+        sidecar.campaign_map.push_back(campaign::guide_line(session.campaign->guide_step));
     }
     sidecar.campaign_files = campaign::pack_files(session.campaign->package->files);
 }
@@ -740,13 +738,11 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     }
     game.campaign_marks = {.ships = std::move(marks->ships), .players = std::move(marks->players)};
     out->state = std::move(*state);
-    for (const std::string& line : sidecar.campaign_map) {  // the guide begins anew where the line is missing
-        if (line.starts_with(kGuideLine)) {
-            int step = 0;
-            (void)std::from_chars(line.data() + kGuideLine.size(), line.data() + line.size(), step);
-            out->guide_step = std::max(step, 0);
-        }
+    const auto step = campaign::parse_guide_step(sidecar.campaign_map, station->map.guide.steps.size());
+    if (!step) {
+        return damaged(step.error());
     }
+    out->guide_step = *step;
     out->package = std::move(*package);
     out->run = std::move(*run);
     return std::shared_ptr<const CampaignGame>{std::move(out)};

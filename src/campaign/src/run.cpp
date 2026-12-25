@@ -7,6 +7,7 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <optional>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -321,6 +322,26 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
     return MapMarks{.ships = ships.marks(), .players = players.marks()};
 }
 
+std::string guide_line(int step) {
+    return std::format("guide {}", step);
+}
+
+Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, std::size_t steps) {
+    std::optional<std::int64_t> out;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (key_of(lines[i]) != "guide") {
+            continue;
+        }
+        const auto w = words_of(lines[i], 2);
+        std::int64_t step = 0;
+        if (out || w.empty() || !to_number(w[1], step) || step < 0 || step > static_cast<std::int64_t>(steps)) {
+            return bad("map", i, lines[i]);
+        }
+        out = step;
+    }
+    return static_cast<int>(out.value_or(0));
+}
+
 Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines) {
     sim::MissionState out;
     if (lines.size() > kMostLines) {
@@ -347,8 +368,8 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
                 (key == "failure" ? out.failures_held : key == "group" ? out.groups : out.variables).push_back(n);
                 ok = true;
             }
-        } else if (key == "ship" || key == "treaty") {
-            ok = true;  // parse_marks reads them
+        } else if (key == "ship" || key == "treaty" || key == "guide") {
+            ok = true;  // parse_marks and parse_guide_step read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
             sim::TriggerProgress t;
