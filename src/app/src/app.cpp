@@ -1235,6 +1235,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             t.next->set_frame_shift(place.shift.x, place.shift.y);
         }
         if (auto* box = dynamic_cast<ui::StarSystemPopup*>(t.next.get())) {
+            if (session.game_mode == save::SidecarMode::classic) {
+                box->open_like_original(session.star_box_corner, galaxy->pointer());
+                galaxy->leave_colours([box](formats::Vga6Palette& p) { ui::popup_planet_colours(box->art(), p); });
+            }
             box->set_map_hooks(
                 {.pass =
                      [&session, galaxy, star](const ui::InputEvent& event) {
@@ -1866,6 +1870,13 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return panel_view_of_ship(session, name, next);
     };
     const MapPopupPlace place = map_popup_place(map, anchor);
+    if (session.game_mode == save::SidecarMode::classic && (*art)->ship_palette) {
+        map.leave_colours([&part = *(*art)->ship_palette](formats::Vga6Palette& palette) {
+            for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette.size(); ++i) {
+                palette[part.start + i] = part.colours[i];
+            }
+        });
+    }
     auto panel = std::make_unique<ui::FleetPanel>(std::move(*view), std::move(*art), place.anchor, std::move(hooks));
     panel->set_frame_shift(place.shift.x, place.shift.y);
     if (!session.options.auto_select_ships) {

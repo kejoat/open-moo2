@@ -340,6 +340,8 @@ proposals and touch the display only, unless the row says "changes play".
 | V197 | races screen, one leader skill | a percent sign behind points that are added to a roll of 1 to 100 | verified | same | `fix.ui.spy_points` |
 | V198 | turn summary with "only serious reports" | a ship or building sold for money does not open it; the refund also hides the warning of an empty treasury | verified (played turn) | same | `fix.ui.serious_reports` |
 | V199 | fleets screen, F5 | takes an unexplored star as the goal of all relocations and names it; the normal way refuses it | verified | same | `fix.ui.relocate_unexplored`, changes play a little |
+| V200 | first star box after the program starts | names a belt that is not under the pointer until the mouse moves: looked for round the corner of the box drawn before | verified | same (#1034) | none: Classic keeps it, the Remake never had it |
+| V201 | dimmed map while a zoom is chosen | other dark tones after a star box or a fleet panel was open: their colours stay in the palette | verified | same (#1035) | none: Classic keeps it, the Remake never had it |
 
 **Not reproduced:** an empty box in the research choice after a finished research and a lucky event in one turn (V191): three combinations gave a proper list (the event that completes the
 research; a technology gift of the field in work, of the target itself; a gift of another field was not tried). Part of a star box in bright green (V187): never seen, no state known. **Not reachable as far as known:** a

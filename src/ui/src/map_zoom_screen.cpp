@@ -78,7 +78,7 @@ Transition MapZoomScreen::tick() {
 }
 
 void MapZoomScreen::draw(Surface& surface) {
-    draw_zoom_frame(surface, frame(), pattern_phase(pictures_));
+    draw_zoom_frame(surface, frame(), pattern_phase(pictures_), map_.left_palette());
 }
 
 }  // namespace openmoo2::ui

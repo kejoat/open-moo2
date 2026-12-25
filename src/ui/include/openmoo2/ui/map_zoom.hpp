@@ -40,7 +40,9 @@ struct MapZoomView {
 [[nodiscard]] MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapExtent& extent) noexcept;
 
 // Draws the choice over the finished map: everything in the window but the inside of `frame` at half brightness, and
-// the frame's moving pattern (`phase` counts its steps).
-void draw_zoom_frame(Surface& surface, const render::ClipRect& frame, std::uint8_t phase);
+// the frame's moving pattern (`phase` counts its steps). `left`: the colours the original still has in its palette from
+// the last box over the map (GalaxyMapScreen::left_palette); null = the surface's.
+void draw_zoom_frame(Surface& surface, const render::ClipRect& frame, std::uint8_t phase,
+                     const formats::Vga6Palette* left = nullptr);
 
 }  // namespace openmoo2::ui

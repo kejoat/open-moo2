@@ -225,6 +225,11 @@ void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end);
 // round the sun it draws at (467, 107).
 inline constexpr render::Point kLeadersBeltShift{10, 44};
 
+// Classic (#1034): the original looks for a belt under the pointer once before it has drawn the new box, so round the
+// corner of the box it drew last ({0, 0} before the first one). The belt of the new star found there; none: nullopt.
+[[nodiscard]] std::optional<std::size_t> popup_belt_by_corner(const StarSystemPopupArt& art, render::Point corner,
+                                                              render::Point pointer) noexcept;
+
 // One pass of the original later: the pulse of the brackets of a hovered planet and the frames of a hovered fleet icon.
 void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) noexcept;
 
@@ -256,6 +261,11 @@ public:
     };
     void set_map_hooks(MapHooks hooks) { map_ = std::move(hooks); }
 
+    // Classic: names the belt the original finds by mistake while the box opens (popup_belt_by_corner), until the mouse
+    // moves. `corner` is where the last box was drawn; this one writes its own place there. `pointer`: in the box's
+    // frame.
+    void open_like_original(std::shared_ptr<render::Point> corner, render::Point pointer);
+
     // A strip outside the box with something of the Remake (the player's note of the star, #304). Unset = none.
     struct Footer {
         render::Rect rect{};  // in the box's own frame
@@ -265,6 +275,8 @@ public:
     void set_footer(Footer footer) { footer_ = std::move(footer); }
     [[nodiscard]] Transition open_footer() { return footer_.open ? footer_.open() : Transition::stay(); }
     [[nodiscard]] render::Point origin() const noexcept { return origin_; }
+    [[nodiscard]] const StarSystemPopupArt& art() const noexcept { return *art_; }
+    [[nodiscard]] const PopupHover& hover() const noexcept { return hover_; }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "star-system-popup"; }
     [[nodiscard]] ScreenHelp help() const override {
@@ -302,6 +314,7 @@ private:
     Footer footer_{};
     PassClock passes_{};
     PopupHover hover_{};
+    std::shared_ptr<render::Point> corner_drawn_{};  // Classic: where the last box stood, for the next one
 };
 
 // The choice of a planet for a new colony or outpost (docs/re/colonise-question.md "The planet choice"): the same box

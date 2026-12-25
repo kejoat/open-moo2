@@ -214,6 +214,9 @@ struct Session {
     // Zoom and scroll of the galaxy map (Remake); kept over a turn end, reset with a loaded or new game.
     ui::MapCamera map_camera{};
     ui::MapZoomView map_zoom{};  // the same of Classic
+    // Classic: the corner of the star box drawn last, as long as the program runs
+    // (StarSystemPopup::open_like_original).
+    std::shared_ptr<render::Point> star_box_corner = std::make_shared<render::Point>();
     // The command points the command summary counted: the map's panel shows them from then on, until an order or a turn
     // makes another save (`of`) with its own sums (docs/re/galaxy-map.md "The boxes behind the panel values").
     struct CommandCount {

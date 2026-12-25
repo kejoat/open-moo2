@@ -448,6 +448,14 @@ public:
         apply_selection();
     }
     void set_trip_line(std::optional<TripLine> line) { trip_ = line; }
+    // Classic (#1035): a star box and a fleet panel leave their colours (192 and up) in the original's palette, where
+    // the dimming of the zoom choice finds them, until another screen has been open. `change` puts them in.
+    void leave_colours(const std::function<void(formats::Vga6Palette&)>& change);
+    [[nodiscard]] const formats::Vga6Palette* left_palette() const noexcept {
+        return left_palette_ ? &*left_palette_ : nullptr;
+    }
+    void shown_again() override { left_palette_.reset(); }
+    [[nodiscard]] render::Point pointer() const noexcept { return pointer_; }  // in canvas pixels
     // Drawn over the finished map (Remake, the player's own notes #304); `pointer` in canvas pixels, none while a box
     // lies over the map. Unset = the original's picture.
     using Decoration = std::function<void(Surface&, const GalaxyMapScreen&, std::optional<render::Point> pointer)>;
@@ -476,6 +484,7 @@ private:
     MapZoomView* zoom_ = nullptr;
     std::int32_t zoom_step_ = 0;
     render::Point pointer_{};
+    std::optional<formats::Vga6Palette> left_palette_{};
     void look();  // takes the viewport and the parallax from the camera
     // The seamless zoom (#600). The camera holds the goal, the glide what is shown on the way there.
     [[nodiscard]] bool seamless() const noexcept { return camera_ != nullptr && seamless_ != nullptr && *seamless_; }

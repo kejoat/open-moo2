@@ -479,6 +479,7 @@ buttons do nothing. The size chosen last is remembered, also after a cancel. A l
 | Frame | width 506 * new / old scale, height 400 * new / old; its upper left corner is the pointer, at least 22, 22. When x + width > 535 the left side is 526 - width, when y + height > 419 the top is 420 - height. So the frame may end up to 9 pixels outside the window before it jumps back (an original quirk) |
 | Frame lines | one pixel, drawn top, right, bottom, left, in a pattern that moves one step per picture |
 | Dimming | the last window column stays undimmed; black pixels (colour 0) inside the frame are dimmed too |
+| Dark tones | the nearest colour of the whole palette. A star box and a fleet panel leave their colours 192 to 255 there when they close until another screen was open (*verified* 2026-12-25 in the palette 0x1B3358; the map's own 192 to 254 are one bright green), so the dimmed map has other dark tones afterwards (#1035). Classic does the same (`GalaxyMapScreen::leave_colours`) |
 | Zoom in | new corner = old corner + (frame corner - 21) * old scale / 10; all starfield offsets become 22 |
 | Zoom out (ZOOM - or the key - with no choice running) | one step: corner - window / 4 on each axis, kept inside the galaxy; the last step shows the whole galaxy. The star fields move by the **old corner**, not by the way moved |
 | Right click on the map | zoomed in: brings that point to the middle as far as the galaxy reaches, in steps of 50 units; the three star fields move with 1, 2 and 4 times the way, always in the same direction |

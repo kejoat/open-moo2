@@ -1584,6 +1584,22 @@ PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, r
     return hover;
 }
 
+std::optional<std::size_t> popup_belt_by_corner(const StarSystemPopupArt& art, render::Point corner,
+                                                render::Point pointer) noexcept {
+    constexpr std::uint8_t kBelt = 1;
+    const render::Point rel{pointer.x - corner.x, pointer.y - corner.y};
+    if (rel.x <= 0 || rel.y <= 0 || rel.x >= kPopupSize.w || rel.y >= kPopupSize.h) {
+        return std::nullopt;
+    }
+    const auto orbit = popup_orbit_at({rel.x - kPopupOrbitCentre.x, rel.y - kPopupOrbitCentre.y});
+    for (std::size_t k = 0; orbit && k < art.planets.size(); ++k) {
+        if (art.planets[k].kind == kBelt && art.planets[k].orbit == *orbit) {
+            return k;
+        }
+    }
+    return std::nullopt;
+}
+
 void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) noexcept {
     // Drawing a picture advances its frame: the pulse of the brackets goes on while a planet is hovered, and the
     // hovered fleet icon plays its frames (the pictures keep their frame between draws).
@@ -1598,6 +1614,13 @@ void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) n
 StarSystemPopup::StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin,
                                  OpenColony open_colony)
     : art_(std::move(art)), origin_(origin), open_colony_(std::move(open_colony)) {}
+
+void StarSystemPopup::open_like_original(std::shared_ptr<render::Point> corner, render::Point pointer) {
+    corner_drawn_ = std::move(corner);
+    if (corner_drawn_ && shown().contains(pointer)) {
+        hover_.planet = popup_belt_by_corner(*art_, *corner_drawn_, pointer);
+    }
+}
 
 std::vector<HeldButton> StarSystemPopup::held_buttons() const {
     const render::Point close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y};
@@ -1721,6 +1744,9 @@ Transition StarSystemPopup::tick() {
 
 void StarSystemPopup::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, art_->running->system, hover_);
+    if (corner_drawn_) {
+        *corner_drawn_ = origin_;
+    }
     if (footer_.draw) {
         footer_.draw(surface);
     }

@@ -12,6 +12,7 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
+#include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/map_zoom_screen.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -733,4 +734,69 @@ TEST_CASE("galaxy map: a fleet outside the zoomed map window has no icon under t
         }
     }
     CHECK(inside > 0);
+}
+
+TEST_CASE("star box: Classic's first box names a belt found round the corner of the box before (#1034)",
+          "[ui][galaxy][popup]") {
+    auto art = std::make_shared<ui::StarSystemPopupArt>();
+    ui::PopupPlanet planet;
+    planet.kind = 3;
+    planet.orbit = 0;
+    art->planets.push_back(planet);
+    ui::PopupPlanet belt;
+    belt.kind = 1;
+    belt.orbit = 2;
+    art->planets.push_back(belt);
+    // The place of the running original (1.31, 2026-12-25): a star at (215, 173), its box at (180, 148).
+    const render::Point pointer{215, 173}, origin{180, 148};
+    const auto found = ui::popup_belt_by_corner(*art, {0, 0}, pointer);
+    REQUIRE(found.has_value());
+    CHECK(*found == 1);
+    CHECK_FALSE(ui::popup_belt_by_corner(*art, origin, pointer).has_value());       // once the box is drawn: none
+    CHECK_FALSE(ui::popup_belt_by_corner(*art, {300, 0}, pointer).has_value());     // beside the box before
+    CHECK_FALSE(ui::popup_hover_at(*art, origin, pointer, {}).planet.has_value());  // the title of the box
+
+    const auto corner = std::make_shared<render::Point>();
+    const auto open = [&](bool classic) {
+        auto box = std::make_unique<ui::StarSystemPopup>(art, origin, nullptr);
+        if (classic) {
+            box->open_like_original(corner, pointer);
+        }
+        return box;
+    };
+    CHECK_FALSE(open(false)->hover().planet.has_value());  // the Remake names what the pointer is on
+    const auto first = open(true);
+    CHECK(first->hover().planet == std::optional<std::size_t>{1});
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_move;
+    e.pos = {pointer.x + 1, pointer.y};
+    first->handle(e);
+    CHECK_FALSE(first->hover().planet.has_value());
+    *corner = origin;  // it has been drawn
+    CHECK_FALSE(open(true)->hover().planet.has_value());
+}
+
+TEST_CASE("map zoom: the dimmed map takes colours a box has left, until another screen was open (#1035)",
+          "[ui][galaxy][zoom]") {
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    art->base_palette.fill({0, 63, 0});
+    art->base_palette[0] = {0, 0, 0};
+    art->base_palette[1] = {0, 3, 0};
+    ui::GalaxyMapScreen map(galaxy(), ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3), art);
+    CHECK(map.left_palette() == nullptr);
+    const auto ground = [&] {  // the empty space beside the frame
+        ui::Surface surface;
+        surface.set_palette(art->base_palette);
+        ui::draw_zoom_frame(surface, {100, 100, 200, 200}, 0, map.left_palette());
+        return surface.pixels().at({50, 50});
+    };
+    CHECK(ground() == 1);
+    map.leave_colours([](formats::Vga6Palette& p) { p[192] = {0, 0, 1}; });
+    REQUIRE(map.left_palette() != nullptr);
+    CHECK(ground() == 192);
+    map.leave_colours([](formats::Vga6Palette& p) { p[193] = {5, 5, 5}; });  // the next box: the others stay
+    CHECK(ground() == 192);
+    map.shown_again();
+    CHECK(map.left_palette() == nullptr);
+    CHECK(ground() == 1);
 }
