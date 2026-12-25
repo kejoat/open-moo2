@@ -76,10 +76,9 @@ inline constexpr std::array<ColourSightChoice, 5> kColourSights{{
 inline constexpr std::string_view kColourSightEnglish = "Colour blindness";
 inline constexpr std::string_view kColourSightGerman = "Farbenblindheit";
 inline constexpr std::string_view kColourSightHelpEnglish =
-    "Which colours you cannot tell apart. Switches the signs and the blue and orange lines below to what helps.";
+    "Which colours you cannot tell apart. The choice switches on what helps below.";
 inline constexpr std::string_view kColourSightHelpGerman =
-    "Welche Farben du nicht unterscheiden kannst. Stellt die Zeichen und die blauen und orange Linien darunter passend "
-    "ein.";
+    "Welche Farben du nicht unterscheiden kannst. Die Auswahl schaltet die passenden Hilfen darunter ein.";
 
 [[nodiscard]] constexpr const ColourSightChoice& colour_sight_choice(ColourSight sight) noexcept {
     return kColourSights[static_cast<std::size_t>(sight)];

@@ -38,7 +38,7 @@ inline constexpr std::array<SettingsPageInfo, 6> kSettingsPages{{
      "gameplay",
      {"Gameplay", "Spiel"},
      {"Rules and bug fixes, battles, saving, the end of the turn and helpers.",
-      "Regeln und Fehlerbehebungen, Kämpfe, Speichern, Ende des Spielzugs und Helfer."}},
+      "Regeln und Korrekturen, Kämpfe, Speichern, Ende des Spielzugs und Helfer."}},
     {SettingsPage::controls,
      "controls",
      {"Controls", "Steuerung"},
