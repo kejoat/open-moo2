@@ -484,6 +484,7 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
             }
             case 5: {  // mind control
                 change_owner(colony, attacker, &inv_);
+                env_.mind_taken(colony, defender, attacker);
                 if (inv_.tech_count != 0) {
                     if (env_.techs_replay) {
                         env_.techs_replay(colony, attacker, inv_);
@@ -518,6 +519,7 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
     const int colony_star = s_.planets.u8(col_planet(colony), kPlStar);
     if (mind_control_possible(attacker, colony)) {
         change_owner(colony, attacker, &inv_);
+        env_.mind_taken(colony, defender, attacker);
         colony_count_add(row, attacker, 1);
         colony_count_add(row, defender, -1);
         return;
