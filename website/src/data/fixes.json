@@ -10534,6 +10534,63 @@
 			]
 		},
 		{
+			"id": "fix.events.finished_stays_finished",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "What is over stays over",
+				"de": "Was vorbei ist, bleibt vorbei"
+			},
+			"sees": {
+				"en": "The news say that a comet is destroyed to 133 %, or it strikes the same colony twice. A plague goes on although no points are missing.",
+				"de": "Die Nachrichten melden, ein Komet sei zu 133 % zerstört, oder er trifft dieselbe Kolonie zweimal. Eine Seuche geht weiter, obwohl keine Punkte mehr fehlen."
+			},
+			"when": {
+				"en": "Once in twenty cases.",
+				"de": "In einem von zwanzig Fällen."
+			},
+			"right": {
+				"en": "Over is over: one hit, and an end when enough is done.",
+				"de": "Vorbei ist vorbei: ein Einschlag, und ein Ende, wenn genug getan ist."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "The roll for a repeated news no longer brings back an event that has ended.",
+				"de": "Der Wurf für eine wiederholte Nachricht holt ein beendetes Ereignis nicht mehr zurück."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "146"
+			},
+			"issue": 823,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 823,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
