@@ -16,14 +16,12 @@
 #include <string_view>
 #include <vector>
 
-#include "openmoo2/core/tutorial.hpp"
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/box_scale.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tutorial_marks.hpp"
-#include "openmoo2/ui/wide_lists.hpp"
 
 namespace openmoo2::ui {
 
@@ -48,21 +46,13 @@ struct TutorialKeep {
         columns{};  // the box stands in one of these, not across the frame between them; empty = any
 };
 
-// What of a screen depends on the game.
-struct TutorialLive {
-    ColoniesListLayout list{};  // of the colonies list, and where it stands in the picture
-    render::Point list_at{};
-    std::optional<render::Rect> fleet_box{};  // where the open fleet box stands
-    std::size_t rows = 0;                     // empires of the race screen, colonies of the colonies list
-};
-
 // The part of a picture of this size within the frame of `screen`, as far as the box in its corners is concerned.
 [[nodiscard]] render::Rect tutorial_inside(std::string_view screen, render::Size picture);
-// What `screen` (ui::Screen::name) needs free in a picture of this size.
-[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, const TutorialLive& live, render::Size picture);
+// What `screen` (ui::Screen::name) needs free in a picture of this size, whatever stands on it.
+[[nodiscard]] TutorialKeep tutorial_keep_free(std::string_view screen, render::Size picture);
 
-// The words on the box's buttons; `last`: only the one that closes it.
-[[nodiscard]] std::vector<std::string> tutorial_button_labels(bool german, bool last);
+// The words on the box's buttons: of a step, and of the question of the first start.
+[[nodiscard]] std::vector<std::string> tutorial_button_labels(bool german);
 [[nodiscard]] std::vector<std::string> tutorial_offer_labels(bool german);
 
 // One step's box: texts, buttons and the place it points at.
@@ -97,12 +87,6 @@ struct TutorialSize {
                                                             std::size_t buttons, std::size_t turn,
                                                             std::span<const TutorialSize> sizes = {},
                                                             std::size_t corner = 0);
-
-// How a place is marked.
-[[nodiscard]] TutorialMarkKind tutorial_mark_kind(TutorialPlace place) noexcept;
-// A part of one of the original's screens, in that screen's coordinates on a canvas of this size; nullopt for
-// the places that depend on the game (a star, a fleet) and for `none`.
-[[nodiscard]] std::optional<render::Rect> tutorial_place_rect(TutorialPlace place, render::Size canvas);
 
 // The tutorial's box above all screens.
 class TutorialLayer {

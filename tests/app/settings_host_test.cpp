@@ -254,21 +254,14 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
 
 TEST_CASE("settings pages: what the program wrote down while a page was open stays (#910)", "[app][settings]") {
     ComfortSettings page;  // the page's copy of the moment it was opened
-    page.tutorial_step = 5;
     ComfortSettings stored = page;
-    // The tutorial is switched on on the page, begins at its first step under the page's help box, and the page closes.
-    page.comforts.tutorial = true;
     page.music_volume = 30;
-    stored.comforts.tutorial = true;
-    stored.tutorial_step = 0;
     stored.tutorial_offered = true;
     stored.game.last_slot = 7;
     stored.game.new_game.players = 3;
     const ComfortSettings now = app::settings_of_page(page, stored);
-    CHECK(now.tutorial_step == 0);
     CHECK(now.tutorial_offered);
     CHECK(now.game.last_slot == 7);
     CHECK(now.game.new_game.players == 3);
     CHECK(now.music_volume == 30);
-    CHECK(now.comforts.tutorial);
 }

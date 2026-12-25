@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The question of the first start (#306, #1068): who is asked, what the answer does, nothing while there is none. No
+// game data; that YES opens the tutorial is checked with them (campaign_guide_data_test.cpp).
+#include "openmoo2/app/tutorial_offer.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/config_file.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// A screen that has nothing but a name.
+class Named final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+
+}  // namespace
+
+TEST_CASE("tutorial offer: only a start by a person in the Remake is asked", "[app][tutorial]") {
+    const app::Options plain;
+    CHECK(app::tutorial_may_offer(plain, false));
+    CHECK_FALSE(app::tutorial_may_offer(plain, true));
+    const auto asked = [](auto change) {
+        app::Options o;
+        change(o);
+        return app::tutorial_may_offer(o, false);
+    };
+    CHECK_FALSE(asked([](app::Options& o) { o.headless = true; }));
+    CHECK_FALSE(asked([](app::Options& o) { o.frames = 3; }));
+    CHECK_FALSE(asked([](app::Options& o) { o.input_script = "script.txt"; }));
+    CHECK_FALSE(asked([](app::Options& o) { o.load = "SAVE1.GAM"; }));
+    CHECK_FALSE(asked([](app::Options& o) { o.campaign = "somewhere"; }));
+    // A headless test can ask for the question, but Classic never has it.
+    app::Options o;
+    o.headless = true;
+    o.tutorial_offer = true;
+    CHECK(app::tutorial_may_offer(o, false));
+    CHECK_FALSE(app::tutorial_may_offer(o, true));
+}
+
+TEST_CASE("tutorial offer: without the question nothing is drawn and no event is taken", "[app][tutorial]") {
+    for (const bool due : {false, true}) {  // due, but there are no pictures of the game: nothing either
+        app::Session session;
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Named>());
+        int answers = 0;
+        app::TutorialOffer offer(session, stack, due, [&](bool) { ++answers; });
+        ui::Surface surface;
+        surface.pixels().fill_rect({0, 0, 640, 480}, 7);
+        const std::vector<std::uint8_t> before(surface.pixels().pixels().begin(), surface.pixels().pixels().end());
+        offer.tick();
+        offer.draw(surface);
+        CHECK(std::equal(before.begin(), before.end(), surface.pixels().pixels().begin()));
+        CHECK_FALSE(offer.layer().shown());
+        ui::InputEvent click;
+        click.type = ui::InputEvent::Type::mouse_down;
+        click.pos = {100, 300};
+        CHECK_FALSE(offer.mouse(click));
+        ui::InputEvent escape;
+        escape.key = ui::Key::escape;
+        CHECK_FALSE(offer.key(escape));
+        CHECK(answers == 0);
+    }
+}
+
+TEST_CASE("tutorial offer: the tutorial is found where the program or --campaign-dir has it (#1068)",
+          "[app][tutorial]") {
+    app::Options options;
+    options.campaign_dir = content::to_utf8(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "campaigns");
+    CHECK(app::tutorial_folder(options).filename() == "tutorial");
+    options.campaign_dir.clear();
+    options.rules_dir = content::to_utf8(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    CHECK(app::tutorial_folder(options).filename() == "tutorial");
+    options.campaign_dir = content::to_utf8(test::unique_root("no-tutorial"));
+    CHECK(app::tutorial_folder(options).empty());
+}
+
+TEST_CASE("tutorial offer: a settings file with the first tour of older versions is read without a warning (#1068)",
+          "[core][config]") {
+    // With its line for wide windows: an older file without it keeps the crisp picture (#1055), one setting more.
+    const std::string old =
+        "widescreen = fill\n[gameplay]\ntutorial = true\n[remembered]\ntutorial_offered = true\ntutorial_step = 7\n";
+    const ConfigParse parsed = parse_config(old);
+    CHECK(parsed.warnings.empty());
+    CHECK(parsed.config.comfort.tutorial_offered);
+    CHECK(changed_settings(parsed.config).size() == 1);  // the answer to the question
+    // The lines stay where they are, and no new file has them.
+    const std::string updated = update_config(old, parsed.config);
+    CHECK(updated.find("\ntutorial = true\n") != std::string::npos);
+    CHECK(updated.find("\ntutorial_step = 7\n") != std::string::npos);
+    CHECK(format_config({}).find("\ntutorial = ") == std::string::npos);
+    CHECK(format_config({}).find("tutorial_step") == std::string::npos);
+}

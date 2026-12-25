@@ -152,6 +152,12 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.",
     // Until 2026-12-25 (#1083): the name of an option in the list of the rules.
     "#    opt.galaxy.wide: Wide galaxy",
+    // Until 2026-12-25 (#1068): the first tour.
+    "# A short guided game, one step at a time; switching it on starts at the first step.",
+    "# Values: true or false. Default: false. Example: tutorial = true",
+    "# Whether the tutorial was offered at the first start.",
+    "# The step the tutorial stands at.",
+    "# Values: a whole number 0 to 9. Default: 0. Example: tutorial_step = 2",
 });
 
 }  // namespace

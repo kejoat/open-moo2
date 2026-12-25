@@ -414,7 +414,6 @@ TEST_CASE("configuration store: every setting of the menus has a line in the fil
     in_file(changed);
     changed = {};
     changed.tutorial_offered = true;
-    changed.tutorial_step = 3;
     in_file(changed);
 }
 

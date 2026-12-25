@@ -330,7 +330,6 @@ TEST_CASE("main menu of the Remake: nine buttons, the new ones act, Mods does no
     CHECK(explained == std::vector<MenuWord>{MenuWord::campaign, MenuWord::options, MenuWord::mods});
     CHECK(menu.help().record_at(middle(places[2].rect)) == 647U);
     CHECK(menu.help().record_at(middle(places[8].rect)) == 650U);
-    CHECK(menu.lit_button(B::new_game).field.y == ui::kMainMenuRows[2].y);
     CHECK(menu.word_at(middle(places[6].rect)) == MenuWord::mods);
 }
 

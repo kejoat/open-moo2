@@ -263,7 +263,6 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     ComfortSettings out = page;
     out.game.last_slot = stored.game.last_slot;
     out.game.new_game = stored.game.new_game;
-    out.tutorial_step = stored.tutorial_step;
     out.tutorial_offered = stored.tutorial_offered;
     out.last_rules_classic = stored.last_rules_classic;
     out.build_lists = stored.build_lists;
