@@ -23,7 +23,10 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
 // are made before there are turn rules.
 void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept;
 void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled) noexcept;
+// The switches of the spies' and the leaders' rules alone, for screens that show their numbers (parts of the first
+// one).
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept;
+void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) noexcept;
 // The final score has its own rule struct (the score screen is not ported yet; its caller must call this): with
 // `opt.galaxy.no_orion` there is no Orion score entry.
 void apply_rule_fixes(EndgameRules& rules, std::span<const std::string> enabled) noexcept;
