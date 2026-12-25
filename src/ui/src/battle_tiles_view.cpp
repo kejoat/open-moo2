@@ -32,7 +32,7 @@ constexpr std::int32_t kSpecialLeft = 10, kMarkLeft = 4, kWaitingLeft = 8;
 constexpr std::int32_t kHitsRight = 9, kVolleyStep = 40, kEachStep = 58;  // the columns of the numbers, from the right
 constexpr std::int32_t kEachRoom = 33, kVolleyRoom = 54;
 
-constexpr Bilingual kEach{"Each", "Schuß"}, kVolley{"Volley", "Salve"}, kHits{"Hits", "Treffer"};
+constexpr Bilingual kEach{"Each", "Schuss"}, kVolley{"Volley", "Salve"}, kHits{"Hits", "Treffer"};
 constexpr Bilingual kShut{"off", "aus"};  // a weapon switched off in every way
 constexpr Bilingual kNoTarget{"No target", "Kein Ziel"}, kNobody{"None", "Keine"}, kNothing{"None", "Nichts"};
 constexpr Bilingual kCloaked{"Cloaked", "Getarnt"};
