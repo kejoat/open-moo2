@@ -30,6 +30,7 @@ struct DiplomacyRules {
 
     // Set per game, not read from files (rule_fixes.hpp).
     bool fix_relation_overflow = false;    // fix.diplomacy.relation_overflow: a big change stops at the limit (#820)
+    bool fix_spy_truce_pair = false;       // fix.diplomacy.spy_truce_pair: the truce is with the one who asked (#832)
 
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);

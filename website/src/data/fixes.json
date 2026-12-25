@@ -10933,6 +10933,63 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.spy_truce_pair",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "A promise not to spy goes to who asked",
+				"de": "Spionageverzicht gilt für den, der fragt"
+			},
+			"sees": {
+				"en": "A computer player promises you to stop spying and goes on, while another player has peace.",
+				"de": "Ein Computergegner verspricht dir, nicht mehr zu spionieren, und macht weiter, während ein anderer Spieler Ruhe hat."
+			},
+			"when": {
+				"en": "With several humans, when any but the first one asks.",
+				"de": "Mit mehreren menschlichen Spielern, wenn ein anderer als der erste fragt."
+			},
+			"right": {
+				"en": "The promise is made to the one who asked.",
+				"de": "Das Versprechen gilt dem, der gefragt hat."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Counts the time of the promise for the empire that asked.",
+				"de": "Zählt die Zeit des Versprechens für das Reich, das gefragt hat."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "162"
+			},
+			"issue": 832,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 832,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
