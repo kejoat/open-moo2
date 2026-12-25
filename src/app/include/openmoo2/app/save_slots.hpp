@@ -116,9 +116,9 @@ struct SaveList {
 // (default_saves_dir). A run by a machine (run_by_machine) has no default: without an explicit folder the result is
 // empty and nothing is read or written.
 [[nodiscard]] std::filesystem::path save_folder(const Options& options, const ComfortSettings& settings);
-// The sentence for the start of the Remake when a folder the player has named himself (`folder`) is not there, and the
-// folder around it is not either: a stick or a network drive that is not connected. Empty = there is nothing to say; a
-// folder that only waits for the first save is made then. UTF-8, in the player's language.
+// The sentence for the start of the Remake when a folder the player has named himself (`folder`) is not there and
+// cannot be made either: a stick or a network drive that is not connected. Empty = there is nothing to say; a folder
+// that only waits for the first save is made then, with all steps to it. UTF-8, in the player's language.
 [[nodiscard]] std::string lost_save_folder_text(const std::filesystem::path& folder, Language language);
 // The folders that may hold saves of the original game: the data folder when it is an installed game, else the folder
 // the data was imported from. Never written to.

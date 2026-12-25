@@ -16,6 +16,10 @@
 #include <optional>
 #include <string>
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #include "../held_file.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
@@ -778,18 +782,35 @@ TEST_CASE("saves: a slot that holds a save of the original is named as the reaso
 TEST_CASE("saves: the start names a save folder that is not there (#1084)", "[app][saves]") {
     const fs::path root = test::unique_root("openmoo2-lost-folder");
     fs::create_directories(root);
-    // There, not yet made, the usual one: nothing to say.
-    CHECK(app::lost_save_folder_text(root, Language::english).empty());
-    CHECK(app::lost_save_folder_text(root / "saves", Language::english).empty());
-    CHECK(app::lost_save_folder_text({}, Language::english).empty());
-    // A drive that is not connected.
-    const fs::path gone = root / "stick" / "saves";
+    // There, not yet made (one step, two steps, with a stroke at its end, without a path), the usual one.
+    for (const fs::path& fine :
+         {root, root / "saves", root / "new" / "saves", root / "new" / "", fs::path{"saves"}, fs::path{}}) {
+        INFO(content::to_utf8(fine));
+        CHECK(app::lost_save_folder_text(fine, Language::english).empty());
+    }
+    CHECK_FALSE(fs::exists(root / "new"));  // only asked
+    // A drive that is not connected; outside Windows a place nobody may write to.
+    fs::path gone;
+#if defined(_WIN32)
+    for (char letter = 'Z'; letter > 'C' && gone.empty(); --letter) {
+        std::error_code ec;
+        if (const fs::path drive = std::string{letter} + ":\\"; !fs::exists(drive, ec)) {
+            gone = drive / "games" / "saves";
+        }
+    }
+#else
+    if (::geteuid() != 0) {
+        gone = "/no-such-stick/saves";
+    }
+#endif
+    if (gone.empty()) {
+        SKIP("every drive is there, or this user may write everywhere");
+    }
     const std::string english = app::lost_save_folder_text(gone, Language::english);
     CHECK(english.starts_with("The save folder is not there: "));
     CHECK(english.find(content::to_utf8(gone)) != std::string::npos);
     CHECK(
         app::lost_save_folder_text(gone, Language::german).starts_with("Der Ordner f\xC3\xBCr Spielst\xC3\xA4nde ist"));
-    CHECK_FALSE(fs::exists(root / "stick"));
 }
 
 TEST_CASE("closing the window: a second place takes the game when slot 10 cannot be written (#603)", "[app][saves]") {
