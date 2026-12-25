@@ -485,8 +485,9 @@ before. Two galaxies (wA, wB) create nothing in 100 turns; no empire met another
 | pre-warp with the technologies of the average start | 45 | none | none |
 | average with the technologies of the pre-warp start, no warships | 45 | turn 6 | none |
 
-Without contact an empire measures itself against the people in the game only ([`ai-colonies.md`](ai-colonies.md) 6b), so a person with many warships brings the first one forward. The start is what counts: from pre-warp the first ship comes after 80 turns or more, and technology alone does not
-change that. What else of the pre-warp start holds it back was not taken apart (its colony and its income are the candidates). So 70 or 100 quiet turns after such a start are no fault. Idle warships stay in orbit
+**What decides is range and drive** (*verified (oracle)* 2026-12-25, #1105, [`ai-colonies.md`](ai-colonies.md) 6c.1): an empire orders no ship while its range (+0x324) or drive speed (+0x5A0) is 0, and without range it knows nobody and so never wants a warship. A pre-warp start begins with range 0 and no drive; its colony, treasury and income
+are those of the average start. (The run "pre-warp with the technologies of the average start" had left these two values at 0.) The person's own warships do not bring the first one forward while he knows nobody either: a ship's strength is its mean against the empires its owner knows, so eight of them count 0, and the turns 13 and 5 above
+can only be other dice. How long a pre-warp start stays quiet depends on the first two technologies and on how near the homes are: first warships in turns 12 to 39 at levels 3 and 4, turn 86 above at level 0. So 70 or 100 quiet turns after such a start are no fault. Idle warships stay in orbit
 (mission 0): the attack, defence and gathering missions need a war level or a threatened star, so over 100 turns only
 colony ships and early scouts move (`mov` is 0 from about turn 15 on) and one war was declared (wD, turn 20).
 
