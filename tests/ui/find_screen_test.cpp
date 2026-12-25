@@ -78,6 +78,11 @@ TEST_CASE("find: names that begin with the text come first, then by kind and nam
     CHECK(ui::find_matches(all, "") == std::vector<std::size_t>{1, 0, 2, 3});
     CHECK(ui::find_matches(all, "al") == std::vector<std::size_t>{1, 0, 2});  // Alnor, Borealis, the fleet at Alnor
     CHECK(ui::find_matches(all, "zz").empty());
+    // Another spelling of a name counts as the name (#1051).
+    auto spelled = all;
+    spelled[2].also = "Zzscout";
+    CHECK(ui::find_matches(spelled, "zz") == std::vector<std::size_t>{2});
+    CHECK(ui::find_matches(spelled, "scout") == std::vector<std::size_t>{2});
 }
 
 TEST_CASE("find window: typing narrows, Enter chooses, Escape closes", "[ui][find]") {
