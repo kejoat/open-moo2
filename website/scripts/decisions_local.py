@@ -9,7 +9,7 @@
 
 Questions: website/src/data/decisions.json, read again for every view. Answers: local/decisions/ (git-ignored).
 Safety: bound to 127.0.0.1; a request needs the right Host, a click also the page's own secret, so no other computer
-and no foreign website can answer. The server ends by itself half an hour after the last page was closed.
+and no foreign website can answer. The server ends by itself a day after the last page was closed.
 """
 import argparse
 import hmac
@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PORT = 4280
-IDLE_SECONDS = 30 * 60
+IDLE_SECONDS = 24 * 3600
 QUIET_SECONDS = 45  # --wait: so long without a further click, then the answers are handed over together
 MAX_NOTE = 2000
 MAX_BODY = 16 * 1024

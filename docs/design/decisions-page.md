@@ -30,7 +30,7 @@ Changes of the website alone go to `main` without a CI run; GitHub Pages shows t
 
 The public page is only for reading. The desktop shortcut opens a second one at `http://127.0.0.1:4280/` that runs on the
 owner's computer alone (`website/scripts/decisions_local.py`): the same questions, with choices to click and a field for a
-note. It answers no other computer and no foreign website, and ends half an hour after it was last open.
+note. It answers no other computer and no foreign website, and ends a day after it was last open (owner, 2026-12-25).
 
 The answers lie in `local/decisions/` (git-ignored). They are not sent to a window or a session: the coordinating session
 of this project, and no other, waits for them (`--wait` as a background task; `--pending` at its start and in the
