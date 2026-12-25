@@ -169,15 +169,15 @@ button of the settings screen keeps it and the language. Headless runs write it 
 
 **Running games (#1030, Remake):** a game keeps the options it was begun with, so a new repair does not reach it. That is wrong for
 one kind of switch: one the Remake did not need, because it was right anyway, and that was made only when Classic learned the
-original's way. Those have `remake_always` in the registry, 14 today: `fix.colony.bought_item_locked`, `fix.newgame.mutation_choices`,
-`fix.ui.battle_report_names`, `fix.ui.captured_label`, `fix.ui.fleet_scroll_bar`, `fix.ui.list_put_back`, `fix.ui.lone_repeat`,
-`fix.ui.panel_place`, `fix.ui.queue_moves`, `fix.ui.refused_boarding_list`, `fix.ui.right_button_after_load`, `fix.ui.score_icons`,
+original's way. Those have `remake_always` in the registry, 18 today: `fix.colony.bought_item_locked`, `fix.design.refit_value`, `fix.events.monster_end_told`,
+`fix.newgame.mutation_choices`, `fix.ui.battle_report_names`, `fix.ui.captured_label`, `fix.ui.fleet_scroll_bar`, `fix.ui.list_put_back`, `fix.ui.lone_repeat`,
+`fix.ui.message_to_colony`, `fix.ui.panel_place`, `fix.ui.planets_both_ships`, `fix.ui.queue_moves`, `fix.ui.refused_boarding_list`, `fix.ui.right_button_after_load`, `fix.ui.score_icons`,
 `fix.ui.scrap_message` and `fix.ui.troop_numbers`. The rule for all of them (`saved_options`, `read_saved_options` in
 `sim/remembered_rules.hpp`):
 
-- a Remake save lists the enabled ids, and with a minus before them those of the 14 that are off (`option -fix.ui.lone_repeat`).
+- a Remake save lists the enabled ids, and with a minus before them those of the 18 that are off (`option -fix.ui.lone_repeat`).
   Older programs keep such a line and read nothing from it;
-- one of the 14 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
+- one of the 18 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
   newest id it has tells which switches its program knew (the table of the remembered choice), and one of those that is missing
   was left out on purpose;
 - the options in a recording (#300) and an own choice in the settings file follow the same rule;
