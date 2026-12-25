@@ -10,8 +10,10 @@
 //
 // The message is English (the tool prints it). Errors a screen shows also carry a `key` and the values (`args`) the
 // sentence is made of, so a screen can say the same thing in its own language (message_text.hpp, issue #292).
+#include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,11 +28,20 @@ struct Message {
     std::vector<Message> inner{};  // sentences that go into this one as "{n}" after the plain values (see message_text)
 };
 
+// A name in a file can have any length, a window has not (#1115): so many letters of a value and of the English
+// sentence, which holds the values. With them the advice below still fits into the import window (10 lines of 98
+// letters). The middle of a longer one is left out.
+inline constexpr std::size_t kMostValueLetters = 300;
+inline constexpr std::size_t kMostSentenceLetters = 500;
+
+// The text in at most so many letters. In a longer one the user's home folder reads "~": the log would not know the
+// half that a cut leaves of it.
+[[nodiscard]] std::string fitting(std::string_view text, std::size_t most = kMostSentenceLetters);
+
 // Every failure of finding, preparing and importing data.
 class ImportError : public std::runtime_error {
 public:
-    ImportError(std::string code, const std::string& message, std::string key = {}, std::vector<std::string> args = {})
-        : std::runtime_error(message), code_(std::move(code)), key_(std::move(key)), args_(std::move(args)) {}
+    ImportError(std::string code, const std::string& message, std::string key = {}, std::vector<std::string> args = {});
     // Stable id of the failure kind, the values of the sentence, and the sentence with both.
     [[nodiscard]] const std::string& code() const noexcept { return code_; }
     [[nodiscard]] const std::string& key() const noexcept { return key_; }  // "" = no translation, use what()

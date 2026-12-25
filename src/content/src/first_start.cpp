@@ -170,8 +170,8 @@ SourceCheck check_source(const Candidate& source, const EditionTable& table, con
         OPENMOO2_LOG_INFO("content", "source '{}' not usable: {}", log::untrusted(out.label), log::untrusted(e.what()));
     } catch (const std::exception& e) {
         out.error_code = "io-error";
-        out.error = e.what();
-        out.error_message = {"", {}, e.what()};
+        out.error = fitting(e.what());
+        out.error_message = {"", {}, out.error};
         OPENMOO2_LOG_WARN("content", "source '{}': {}", log::untrusted(out.label), log::untrusted(e.what()));
     }
     return out;

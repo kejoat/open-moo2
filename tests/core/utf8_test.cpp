@@ -88,3 +88,32 @@ TEST_CASE("utf-8: every name of a file becomes text (#1044)", "[core][utf8]") {
     CHECK(listed_name("M\xFCller") == "M\xFCller");
 #endif
 }
+
+TEST_CASE("utf-8: a long text keeps its beginning and its end, in whole letters (#1115)", "[core][utf8]") {
+    CHECK(shortened("", 0).empty());
+    CHECK(shortened("abcdef", 6) == "abcdef");
+    CHECK(shortened("abcdefg", 6) == "abcd ... fg");
+    CHECK(shortened("abcdefg", 0) == " ... ");
+    // Letters count, not bytes: six of two, three and four bytes each.
+    const std::string umlauts = "\xC3\xBC\xC3\xBC\xC3\xBC\xC3\xBC\xC3\xBC\xC3\xBC";
+    CHECK(shortened(umlauts, 6) == umlauts);
+    CHECK(shortened(umlauts + "x", 6) == "\xC3\xBC\xC3\xBC\xC3\xBC\xC3\xBC ... \xC3\xBCx");
+    CHECK(shortened("a\xF0\x9F\x9A\x80\xE2\x82\xAC\xF0\x9F\x9A\x80", 3) == "a\xF0\x9F\x9A\x80 ... \xF0\x9F\x9A\x80");
+    for (std::size_t most = 0; most < 40; ++most) {
+        std::string text;
+        for (int k = 0; k < 10; ++k) {
+            text += "a\xC3\xBC\xE2\x82\xAC\xF0\x9F\x9A\x80";
+        }
+        INFO(most);
+        CHECK(is_utf8(shortened(text, most)));
+        CHECK(shortened(text, most).size() <= most * 4 + 5);
+        // Bytes that are no letters: each counts as one, and nothing is read beyond the text.
+        for (const std::string_view odd : {"\x80"sv, "\xC3"sv, "\xF0\x9F\x9A"sv, "\xFF"sv}) {
+            std::string bytes;
+            for (int k = 0; k < 41; ++k) {
+                bytes += odd;
+            }
+            CHECK(shortened(bytes, most).size() == most + 5);
+        }
+    }
+}
