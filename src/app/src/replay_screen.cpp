@@ -143,9 +143,10 @@ void ReplayScreen::refresh() {
 bool ReplayScreen::enabled(ReplayButton b) const {
     switch (b) {
         case ReplayButton::play:
+            return player_->turn() + 1 < player_->turns() && player_->problem().empty();
         case ReplayButton::forward:
         case ReplayButton::forward_ten:
-            return player_->turn() + 1 < player_->turns() && player_->problem().empty();
+            return player_->turn() + 1 < player_->turns() && (player_->problem().empty() || player_->goes_on_at());
         case ReplayButton::back:
         case ReplayButton::back_ten:
             return player_->turn() > 0;
@@ -192,11 +193,12 @@ std::string ReplayScreen::label(ReplayButton b) const {
 std::string ReplayScreen::status() const {
     const Session& s = player_->session();
     const bool de = s.language == Language::german;
-    if (!player_->problem().empty()) {
-        return player_->problem();
-    }
+    const bool stopped = !player_->problem().empty();
     const std::uint32_t stardate = s.save ? s.save->header.stardate_x10 : 0;
-    std::string out = std::format("{}: {} {}/{}, {} {}", de ? "Wiederholung, nur zum Zusehen" : "Replay, watching only",
+    std::string out = std::format("{}: {} {}/{}, {} {}",
+                                  stopped ? (de ? "Die Wiederholung steht" : "The replay has stopped")
+                                  : de    ? "Wiederholung, nur zum Zusehen"
+                                          : "Replay, watching only",
                                   de ? "Zug" : "turn", player_->turn() + 1, player_->turns(),
                                   de ? "Sternzeit" : "stardate", stardate_text(s, stardate));
     if (view_ == kReplayViewAll) {
@@ -216,7 +218,7 @@ void ReplayScreen::press(ReplayButton b) {
     if (!enabled(b)) {
         return;
     }
-    const std::size_t turn = player_->turn();
+    const std::size_t turn = on_the_way_ ? player_->target() : player_->turn();
     OPENMOO2_LOG_DEBUG("app", "replay: button {} at turn {} of {}", static_cast<int>(b), turn + 1, player_->turns());
     switch (b) {
         case ReplayButton::play:
@@ -226,14 +228,12 @@ void ReplayScreen::press(ReplayButton b) {
         case ReplayButton::back_ten:
         case ReplayButton::back:
             playing_ = false;
-            player_->go_to(turn - std::min<std::size_t>(turn, b == ReplayButton::back ? 1 : 10));
-            refresh();
+            travel(turn - std::min<std::size_t>(turn, b == ReplayButton::back ? 1 : 10));
             break;
         case ReplayButton::forward:
         case ReplayButton::forward_ten:
             playing_ = false;
-            player_->go_to(turn + (b == ReplayButton::forward ? 1 : 10));
-            refresh();
+            travel(turn + (b == ReplayButton::forward ? 1 : 10));
             break;
         case ReplayButton::speed:
             speed_ = (speed_ + 1) % kReplaySpeeds;
@@ -288,8 +288,55 @@ ui::Transition ReplayScreen::handle(const ui::InputEvent& event) {
     return leaving_ ? ui::Transition::pop() : ui::Transition::stay();
 }
 
+// What the player has to say before the start and at a stop. The sentences are too long for the bar.
+ui::Transition ReplayScreen::tell() {
+    if (!art_->help) {
+        return ui::Transition::stay();
+    }
+    if (player_->problem().empty()) {
+        told_.clear();  // the next stop is told again, also the same one
+    }
+    std::string text;
+    if (!std::exchange(notice_told_, true)) {
+        text = player_->notice();
+    } else if (player_->problem() != told_ && !player_->problem().empty()) {
+        text = told_ = player_->problem();
+    }
+    if (text.empty()) {
+        return ui::Transition::stay();
+    }
+    const bool de = player_->session().language == Language::german;
+    return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(art_->help, de ? "Wiederholung" : "Replay", text));
+}
+
+void ReplayScreen::travel(std::size_t turn) {
+    player_->aim(turn);
+    on_the_way_ = player_->play_on();
+    if (!on_the_way_) {
+        arrived();
+    }
+}
+
+// The way is played, or it stopped on it.
+void ReplayScreen::arrived() {
+    if (player_->turn() + 1 >= player_->turns() || !player_->problem().empty()) {
+        playing_ = false;
+    }
+    refresh();
+}
+
 // Plays on by the chosen speed.
 ui::Transition ReplayScreen::tick() {
+    if (ui::Transition box = tell(); box.next) {
+        return box;
+    }
+    if (on_the_way_) {
+        on_the_way_ = player_->play_on();
+        if (!on_the_way_) {
+            arrived();
+        }
+        return ui::Transition::stay();
+    }
     if (!playing_) {
         return ui::Transition::stay();
     }
@@ -297,11 +344,7 @@ ui::Transition ReplayScreen::tick() {
         std::max(1, ui::ScreenStack::kTicksPerSecond * kSpeedTicksTenths[static_cast<std::size_t>(speed_)] / 10);
     if (++ticks_ >= wait) {
         ticks_ = 0;
-        player_->next_turn();
-        if (player_->turn() + 1 >= player_->turns() || !player_->problem().empty()) {
-            playing_ = false;
-        }
-        refresh();
+        travel(player_->turn() + 1);
     }
     return ui::Transition::stay();
 }
