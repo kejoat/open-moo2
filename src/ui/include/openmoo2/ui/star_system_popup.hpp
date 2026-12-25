@@ -315,6 +315,7 @@ private:
     PassClock passes_{};
     PopupHover hover_{};
     std::shared_ptr<render::Point> corner_drawn_{};  // Classic: where the last box stood, for the next one
+    std::optional<render::Point> opened_at_{};       // the pointer while the belt named at the opening is shown
 };
 
 // The choice of a planet for a new colony or outpost (docs/re/colonise-question.md "The planet choice"): the same box

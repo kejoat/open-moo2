@@ -772,6 +772,16 @@ TEST_CASE("star box: Classic's first box names a belt found round the corner of 
     e.pos = {pointer.x + 1, pointer.y};
     first->handle(e);
     CHECK_FALSE(first->hover().planet.has_value());
+    // A press on the title at another place says that the pointer has moved, too; without a movement the text stays.
+    const auto dragged = open(true);
+    dragged->set_map_hooks({.movable = true});
+    e.pos = pointer;
+    dragged->handle(e);
+    CHECK(dragged->hover().planet == std::optional<std::size_t>{1});
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.pos = {345, 165};
+    dragged->handle(e);
+    CHECK_FALSE(dragged->hover().planet.has_value());
     *corner = origin;  // it has been drawn
     CHECK_FALSE(open(true)->hover().planet.has_value());
 }
