@@ -27,6 +27,7 @@ constexpr int kLdPortrait = 0x31;
 constexpr int kShKind = 0x11, kShLeader = 0x74, kShStructureDamage = 0x7D;
 constexpr int kShPicture = 0x5C;
 constexpr int kTripleArmour = 14, kFasterSpecial = 2;
+constexpr int kSmallestBase = 6;  // the hull row of a base when the colony has none
 
 // Rule table cell with the row clamped, a special's bit, and whether it works.
 template <typename Matrix>
@@ -49,20 +50,6 @@ int hull_row(const EmpireLayout& lay, const RecordTable& r, std::optional<int> s
         return r.u8(0, sf::hull_class);
     }
     return lay.is(SpecialOwner::invaders, r.u8(0, sf::owner)) ? 8 : *station;
-}
-
-// Hull row of the colony's orbital base.
-int station_of(const RecordTable& colonies, int colony) {
-    constexpr int kBuildings = 0x136;
-    constexpr std::array<std::pair<int, int>, 3> kStations{{{40, 6}, {8, 7}, {41, 8}}};  // building, hull row
-    if (colony >= 0 && colony < colonies.count()) {
-        for (const auto& [building, row] : kStations) {
-            if (colonies.u8(colony, kBuildings + building) != 0) {
-                return row;
-            }
-        }
-    }
-    return 6;
 }
 
 // The window's values from a combat record; `station` is set for an orbital base, or what counts as one.
@@ -234,7 +221,7 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
     v.planet = index == 0;
     // The original takes every record without a drive for a base here too; the battle's switch says which one is.
     fill(v, c.players, c.leaders, design, combat,
-         counts_as_base(c, index) ? std::optional{station_of(c.colony_tab, c.colony_slot)} : std::nullopt);
+         counts_as_base(c, index) ? std::optional{std::max(base_row(c), kSmallestBase)} : std::nullopt);
     if (v.planet) {
         v.garrison = planet_garrison(state);
         const int owner = v.record.u8(0, sf::owner);
