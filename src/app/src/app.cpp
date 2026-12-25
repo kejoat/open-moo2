@@ -5880,6 +5880,11 @@ int run(const Options& cli_options) {
         // asked for the screen on the command line was done already.
         restart = false;
         options = next;
+        // Not the save of the command line once more: the game that ran is in the auto-save slot ("Continue").
+        options.load.clear();
+        options.campaign.clear();
+        options.campaigns = false;
+        options.tactical.clear();
         options.import_screen = false;
         options.import_sources.clear();
         options.settings_screen = false;  // scripted steps of the first run are done
