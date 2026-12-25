@@ -502,6 +502,14 @@ void ReplayRecorder::ordered(const Session& session, const sim::Command& command
     if (!can_record(session) || !record_) {
         return;
     }
+    if (anchor_ && !anchor_->campaign_marks.empty()) {
+        // What a campaign holds (a treaty that is locked) counts in an order and is not in the image a player of the
+        // recording has. So the next step records what the order left, as a change.
+        OPENMOO2_LOG_TRACE("app", "replay: order of a campaign, recorded as a change");
+        player_fresh_ = false;
+        player_jobs_.reset();
+        return;
+    }
     const std::string text = sim::to_text(command);
     OPENMOO2_LOG_TRACE("app", "replay: order recorded, entry {}", record_->entries.size());
     record_->entries.push_back({.kind = ReplayEntry::Kind::order,

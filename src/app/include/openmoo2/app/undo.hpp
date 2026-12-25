@@ -18,6 +18,7 @@
 #include "openmoo2/core/scouts.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::app {
 
@@ -100,6 +101,7 @@ private:
         std::optional<std::uint16_t> destination{};
         std::uint16_t viewer = 0;
         ReplayRecorder::Mark replay{};
+        std::optional<sim::JobMemory> jobs{};  // Session::remembered_jobs, when they are of `save` (#718)
     };
     struct Step {
         State before{};

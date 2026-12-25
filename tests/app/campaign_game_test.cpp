@@ -25,9 +25,11 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -424,6 +426,47 @@ TEST_CASE("campaign game: held ships and a locked treaty through turns, a save a
     // The same marks do not go into a game without the campaign.
     REQUIRE(app::load_into_session(g.options, s, fs::path{g.options.load}).has_value());
     CHECK(s.save->campaign_marks.empty());
+}
+
+// Another empire says that it goes to war while the campaign holds the peace: nothing comes of it, and the recording,
+// which does not know the campaign, has to say the same (#1164).
+TEST_CASE("campaign game: an order that a locked treaty stops is played again as it was (#1164)",
+          "[app][campaign][replay]") {
+    constexpr std::size_t kMessageFor = 0x657;  // the record of the empire that talks, a byte per empire
+    const auto treaty = [](const save::SaveFile& game) {
+        return int{sim::empire_u8(game.players[0].raw, save::kPlayerTreatyOffset, 1)};
+    };
+    Game g = running_game("campaign-locked", save::SidecarMode::modern);
+    app::Session& s = g.session;
+    s.comforts.replays = true;
+    const std::string start =
+        R"("at_start": [{ "do": "lock_treaty", "who": "rival", "whom": "player", "turns": 5 }],
+"goals": [)";
+    put_campaign(s, test::with(patient(), "\"goals\": [", start));
+    REQUIRE_FALSE(s.save->campaign_marks.empty());
+    auto told = std::make_shared<save::SaveFile>(*s.save);
+    told->players[1].raw[kMessageFor] = 0x39;
+    s.save = std::move(told);
+    const int before = treaty(*s.save);
+    REQUIRE(before < 4);  // no war
+
+    const auto heard = app::issue_command(
+        s, {.player = 0, .order = sim::ReadReport{.kind = sim::ReadReport::Kind::message, .number = 1}});
+    INFO(heard.message);
+    REQUIRE(heard.ok());
+    CHECK(treaty(*s.save) == before);
+    REQUIRE(app::end_turn(s).empty());
+
+    const app::ReplayBytes image = app::replay_image(*s.save);
+    auto player = app::ReplayPlayer::open(s);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    INFO((*player)->problem());
+    CHECK((*player)->problem().empty());
+    CHECK((*player)->at_end());
+    CHECK(app::replay_image(*(*player)->session().save) == image);
 }
 
 TEST_CASE("campaign game: the name of a place stands in the star, also after saving and loading (#807)",

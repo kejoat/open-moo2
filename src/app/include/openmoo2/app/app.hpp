@@ -244,7 +244,7 @@ struct Session {
     };
     NewShipsCount new_ships_unread{};
     // The job values of the colony calculated last (sim::JobMemory, #718), for the save it belongs to: another save (a
-    // load, an order taken back) starts as after a load.
+    // load) starts as after a load. An order taken back brings those from before it (UndoHistory).
     struct RememberedJobs {
         std::shared_ptr<const save::SaveFile> of{};
         sim::JobMemory memory{};
