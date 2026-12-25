@@ -145,7 +145,7 @@ a human sits down later, nothing tells him of a battle, neither one of his own n
 - The human who attacks is asked for the target (the dialog names his race), the notice about the attack opens for the defender, then the fight, then
   the report; all on one screen. If both could attack, the order of the battle search decides who is asked.
 - **Tactical Combat on:** both fight on the same screen. The ships come in the order of the battle, and whoever owns the ship gives its orders; AUTO
-  is kept per side (*static*). No screen stands between the two.
+  is kept per side: a click while the computer plays takes back that of the side whose ship is moving, whoever sits there (0x29616, *verified (oracle)* 2026-12-25). No screen stands between the two.
 - **Tactical Combat off:** the fight is computed and one report shown.
 
 - **Against a computer player** (*verified* 2026-12-24, two and three humans, one of them without a part): a human who attacks gets the question about his
