@@ -44,6 +44,15 @@ add_test(NAME smoke_openmoo2_input_script
                  --input-script "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt" --snap-at 1
                  "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png")
 set_tests_properties(smoke_openmoo2_input_script PROPERTIES TIMEOUT 60)
+# A configuration file in the old encoding of Windows, with an umlaut in a folder's name, does not keep the program from
+# starting (#1045).
+string(ASCII 252 OPENMOO2_OLD_UMLAUT)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/smoke-old-encoding.ini"
+     "[gameplay]\nsave_dir = ${CMAKE_CURRENT_BINARY_DIR}/M${OPENMOO2_OLD_UMLAUT}ller\n")
+add_test(NAME smoke_openmoo2_old_encoding
+         COMMAND openmoo2 --headless --mute --skip-intro --log warn --frames 3 --window 640x480
+                 --settings "${CMAKE_CURRENT_BINARY_DIR}/smoke-old-encoding.ini")
+set_tests_properties(smoke_openmoo2_old_encoding PROPERTIES TIMEOUT 60)
 # First start (#292): a headless start without game data never opens the import screen (its log line would show);
 # --import-screen opens it on request, draws it and writes the picture, with a data folder that does not exist yet.
 add_test(NAME smoke_openmoo2_no_import_screen_headless

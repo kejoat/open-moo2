@@ -198,10 +198,8 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
     OPENMOO2_LOG_INFO("config", "settings that differ from the default: {}", changed.empty() ? "none" : changed);
 }
 
-}  // namespace
-
-// Reads options and configuration, sets up log and crash handler, runs the program; returns the exit code.
-int main_entry(std::span<const std::string_view> args) {
+// The whole start; main_entry catches what goes wrong before run() is asked.
+int start(std::span<const std::string_view> args) {
     const auto started = std::chrono::steady_clock::now();
     ParseResult parsed = parse_options(args);
     if (!parsed.error.empty()) {
@@ -280,6 +278,21 @@ int main_entry(std::span<const std::string_view> args) {
     OPENMOO2_LOG_INFO("start", "ends with code {} after {} s", code, seconds.count());
     log::shutdown();
     return code;
+}
+
+}  // namespace
+
+// Reads options and configuration, sets up log and crash handler, runs the program; returns the exit code. A start that
+// fails before there is a log says so all the same (#1045).
+int main_entry(std::span<const std::string_view> args) {
+    try {
+        return start(args);
+    } catch (const std::exception& e) {
+        OPENMOO2_LOG_FATAL("start", "the program cannot start: {}", e.what());
+        std::cerr << "openmoo2: the program cannot start: " << e.what() << '\n';
+        log::shutdown();
+        return 1;
+    }
 }
 
 }  // namespace openmoo2::app

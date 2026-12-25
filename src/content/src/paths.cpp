@@ -16,6 +16,7 @@
 
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/first_start.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::content {
 
@@ -25,7 +26,7 @@ std::string to_utf8(const std::filesystem::path& path) {
 }
 
 std::filesystem::path from_utf8(std::string_view text) {
-    return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
+    return path_from_text(text);
 }
 
 std::string to_upper_ascii(std::string_view text) {
