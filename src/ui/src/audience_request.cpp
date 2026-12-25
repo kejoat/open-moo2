@@ -184,10 +184,8 @@ Transition AudienceScreen::request_event(const InputEvent& event) {
     if (event.type != InputEvent::Type::mouse_down || event.button != MouseButton::left) {
         return Transition::stay();
     }
-    for (std::size_t i = 0; i < entry_count(); ++i) {
-        if (!entry_field(i).contains(event.pos)) {
-            continue;
-        }
+    if (const std::int32_t under = entry_at(event.pos); under >= 0) {
+        const auto i = static_cast<std::size_t>(under);
         if (view_.request.message != kExchangeRequest) {
             return answer_request(i == 0, 0);
         }

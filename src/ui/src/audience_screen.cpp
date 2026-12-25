@@ -267,8 +267,7 @@ std::int32_t entry_top(const AudienceState& state, std::size_t i) {
 // The system picker's map (docs/re/diplomacy-actions.md "The map picker"): a box with a green outline at (9, 170),
 // 182 x 112 pixels, its inside dimmed to half (blend class 0), the stars as small crosses.
 constexpr render::Rect kMapBox{9, 170, 182, 112};
-constexpr std::int32_t kMapHitRadius =
-    4;  // a click takes the candidate star within this many pixels (hypothesis: 3 seen)
+constexpr std::int32_t kMapHitRadius = 4;  // Remake: a click takes the candidate star within this many pixels
 
 // Palette indices of the picker's star crosses (centre, arms) by the empire colour number (0..7), then the white
 // pair of a star nobody shows as held (8) and the pair of a kind 6 star (9). Colours 0, 1, 2, 3, 4, 6 and both white
@@ -867,9 +866,24 @@ ScreenHelp AudienceScreen::help() const {
     return help::whole_screen(help::kAudience);
 }
 
-// The clickable rectangle of entry `i`.
+// The clickable rectangle of entry `i`: as wide as the original's whatever its text, one row over the text and down to
+// the first row of the next entry.
 render::Rect AudienceScreen::entry_field(std::size_t i) const {
-    return {kHeadingX, entry_top(state_, i) - 2, 180, 19};
+    const std::int32_t top = entry_top(state_, i);
+    if (state_.map_pick) {
+        return {15, top - 2, 143, 24};  // the one line over the small map
+    }
+    return {kHeadingX, top - 1, 246, (state_.money_pick ? kMoneyEntryPitch : kEntryPitch) + 1};
+}
+
+// Two entries share a row: the upper one has it, as the first field of the original's table.
+std::int32_t AudienceScreen::entry_at(render::Point at) const {
+    for (std::size_t i = 0; i < entry_count(); ++i) {
+        if (entry_field(i).contains(at)) {
+            return static_cast<std::int32_t>(i);
+        }
+    }
+    return -1;
 }
 
 // The entry under the pointer is highlighted, else the first usable one of the shown menu.
@@ -886,10 +900,8 @@ void AudienceScreen::reset_menu() {
 
 // Highlights the usable entry under the pointer, if any.
 void AudienceScreen::select_under_pointer() {
-    for (std::size_t i = 0; i < entry_count(); ++i) {
-        if (entry_enabled(i) && entry_field(i).contains(pointer_)) {
-            state_.selected = static_cast<std::int32_t>(i);
-        }
+    if (const std::int32_t i = entry_at(pointer_); i >= 0 && entry_enabled(static_cast<std::size_t>(i))) {
+        state_.selected = i;
     }
 }
 
@@ -1197,6 +1209,19 @@ void AudienceScreen::open_pick(bool demand, std::uint8_t kind) {
 
 // A click on the map: the candidate star within reach of the pointer is picked (the others do nothing).
 void AudienceScreen::map_clicked(render::Point at) {
+    if (original_map_) {  // the first star of the table whose field has the pointer, also one that cannot be chosen
+        for (std::size_t i = 0; i < view_.star_dots.size(); ++i) {
+            const sim::AudienceStarDot& dot = view_.star_dots[i];
+            if (render::Rect{dot.field_x, dot.field_y, 6, 6}.contains(at)) {
+                const auto star = static_cast<std::int32_t>(i);
+                if (std::ranges::find(pick_values_, star) != pick_values_.end()) {
+                    pick_star(star);
+                }
+                return;
+            }
+        }
+        return;
+    }
     std::int32_t best = -1;
     std::int32_t best_distance = kMapHitRadius + 1;
     for (const std::int32_t star : pick_values_) {
@@ -1214,9 +1239,14 @@ void AudienceScreen::map_clicked(render::Point at) {
         OPENMOO2_LOG_DEBUG("ui", "audience: map click at {},{}: no candidate star near", at.x, at.y);
         return;
     }
-    OPENMOO2_LOG_DEBUG("ui", "audience: map click picks star {}", best);
+    pick_star(best);
+}
+
+// The star of the small map is chosen.
+void AudienceScreen::pick_star(std::int32_t star) {
+    OPENMOO2_LOG_DEBUG("ui", "audience: map click picks star {}", star);
     state_.map_pick = false;
-    page_values_ = {best};
+    page_values_ = {star};
     pick_chosen(0);
 }
 
@@ -1757,15 +1787,12 @@ Transition AudienceScreen::react(const InputEvent& event) {
         pointer_ = event.pos;
         const bool menu =
             !state_.closing && (view_.talks || state_.level != AudienceLevel::main) && state_.frame >= entrance;
-        const std::size_t count = entry_count();
-        for (std::size_t i = 0; menu && i < count; ++i) {
-            if (!entry_field(i).contains(event.pos) || !entry_enabled(i)) {
-                continue;
-            }
-            state_.selected = static_cast<std::int32_t>(i);
+        const std::int32_t under = menu ? entry_at(event.pos) : -1;
+        if (const auto i = static_cast<std::size_t>(under); under >= 0 && entry_enabled(i)) {
+            state_.selected = under;
             if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
                 if (state_.level == AudienceLevel::main &&
-                    i + 1 == count) {  // the last entry of both menus: "good bye"
+                    i + 1 == entry_count()) {  // the last entry of both menus: "good bye"
                     OPENMOO2_LOG_DEBUG("ui", "audience closes: good bye");
                     return Transition::pop();
                 }

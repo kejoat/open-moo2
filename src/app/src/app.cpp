@@ -3260,6 +3260,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
     screen->set_escape_leaves(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
+    screen->set_original_map(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     if (!session.options.animations) {
         screen->stand_still();
     }
