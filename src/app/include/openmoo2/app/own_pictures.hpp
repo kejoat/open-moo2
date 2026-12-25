@@ -14,7 +14,7 @@
 
 namespace openmoo2::app {
 
-inline constexpr std::uintmax_t kMostPictureBytes = 32 * 1024 * 1024;  // of a file; a painting for 4K has about 16
+inline constexpr std::uintmax_t kMostPictureBytes = 64 * 1024 * 1024;  // of a file; 7680x2160 has about 33
 inline constexpr std::int64_t kMostPicturePixels = 20'000'000;         // 7680x2160 has 16.6 million
 inline constexpr std::size_t kMostOwnPictures = 16;                    // looked at in one folder
 inline constexpr std::size_t kMostFolderEntries = 1000;                // files of any kind passed on the way to them

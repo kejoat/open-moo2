@@ -64,7 +64,7 @@ A picture may come from anywhere. Before it is used:
 
 | Check | Limit |
 |---|---|
-| ordinary file, size | 32 MB (a painting for a 4K screen has about 16); the text file 16 KB |
+| ordinary file, size | 64 MB (a painting of 7680x2160 has about 33); the text file 16 KB |
 | kind | PNG by its first bytes, whatever its name; chunks with their check sums; the decoder is our own (`formats::decode_png`) |
 | dimensions | from the header, before anything is unpacked: 8192 on a side, 20 million pixels |
 | unpacked data | exactly as much as the dimensions say |
@@ -75,7 +75,7 @@ What fails gives the usual hall and **one line in the log** with the file and th
 meeting is checked again.
 
 A picture is read once: it stays in memory until the program ends (as many bytes as it has pixels, times 3; at most 64 MB for all of them, the oldest goes first), so only the
-first meeting waits for the file. A changed file is read again.
+first meeting waits for the file. A changed file is read again, and so is one that only could not be read at that moment, for example because it was still being copied.
 
 ## Limits of the trial
 

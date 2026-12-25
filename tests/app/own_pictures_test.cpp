@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -15,6 +16,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#ifdef _WIN32
+#include <share.h>
+#endif
 
 #include "../made_up_hall.hpp"
 #include "../test_tmp.hpp"
@@ -104,6 +109,18 @@ TEST_CASE("own pictures: the folder lies beside the saves", "[app][own]") {
 }
 
 #ifdef _WIN32
+TEST_CASE("own pictures: a file that another program holds is asked again later", "[app][own]") {
+    const Folders f;
+    write_hall(f.council, "a");
+    const auto halls = app::find_own_halls(f.council);
+    REQUIRE(halls != nullptr);
+    std::FILE* held = _wfsopen((f.council / "a.png").c_str(), L"rb", _SH_DENYRW);
+    REQUIRE(held != nullptr);
+    CHECK(halls->open(0) == nullptr);
+    std::fclose(held);
+    CHECK(halls->open(0) != nullptr);  // the same size and time as before
+}
+
 TEST_CASE("own pictures: a file whose name is no text is passed over, the picture beside it is used", "[app][own]") {
     const Folders f;
     write_hall(f.council, "a");
