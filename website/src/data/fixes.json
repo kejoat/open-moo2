@@ -7326,8 +7326,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Accepts the button from the first battle on, not only after a map was opened.",
-				"de": "Beachtet die Taste ab dem ersten Kampf, nicht erst nach dem Öffnen einer Karte."
+				"en": "Accepts the button from the first battle on, not only after a map was opened. In the Remake it always works, so the switch does nothing there.",
+				"de": "Beachtet die Taste ab dem ersten Kampf, nicht erst nach dem Öffnen einer Karte. Im Remake wirkt sie immer, dort tut der Schalter nichts."
 			},
 			"play": "no",
 			"default": {
