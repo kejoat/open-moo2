@@ -232,7 +232,6 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
         p.stack.handle(click);
         click.type = ui::InputEvent::Type::mouse_up;
         p.stack.handle(click);
-        p.stack.handle(press(ui::Key::enter));
     };
     first_row();
     REQUIRE(p.stack.size() == 3);  // the main menu, the list, the box
