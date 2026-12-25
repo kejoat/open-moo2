@@ -186,14 +186,15 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
         if (fleet.owner == viewer || !slot) {
             continue;
         }
+        // In orbit where the view shows it: a ship of another human here may have orders already (#1185).
         const int word = session.save->ships[*slot].star_or_trip;
-        const int star = word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
+        const bool under_way = fleet.spot == sim::FleetSpot::in_transit;
+        const int star = under_way ? (word >= 1000 ? word - 1000 : word - 500) : fleet.star;
         if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
             !sim::empire_mask_has(session.save->stars[static_cast<std::size_t>(star)].raw, kStarColoniesByte, viewer)) {
             continue;
         }
-        const FleetAt found{static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star), *slot,
-                            word >= 500};
+        const FleetAt found{static_cast<std::uint8_t>(fleet.owner), static_cast<std::uint16_t>(star), *slot, under_way};
         if (std::ranges::none_of(out, [&](const FleetAt& f) { return f.key() == found.key(); })) {
             out.push_back(found);
         }

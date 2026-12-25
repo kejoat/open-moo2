@@ -546,7 +546,37 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
     return o;
 }
 
+namespace {
+
+// The game with the ordered ships of others back in orbit at the star where they stand; nullopt = there are none.
+std::optional<GameState> without_orders_of_others(const GameState& state, PlayerId viewer) {
+    const auto ordered = [viewer](const Ship& s) {
+        return s.owner != viewer && s.mode != kModeTransit && s.star_or_trip >= kOrderedBase;
+    };
+    if (std::ranges::none_of(state.ships, ordered)) {
+        return std::nullopt;
+    }
+    GameState out = state;
+    for (Ship& s : out.ships) {
+        if (const auto here = ordered(s) ? star_at(state, s.x, s.y) : std::nullopt) {
+            s.mode = 0;
+            s.star_or_trip = *here;
+            s.trip_turns_left = 0;
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options) {
+    if (options.orders_of_others_hidden) {
+        if (const auto shown = without_orders_of_others(state, viewer)) {
+            ViewOptions rest = options;
+            rest.orders_of_others_hidden = false;
+            return galaxy_view(*shown, viewer, rest);
+        }
+    }
     OPENMOO2_LOG_TRACE("sim", "galaxy view of empire {}: {} stars, {} ships", viewer, state.galaxy.stars.size(),
                        state.ships.size());
     GalaxyView v;
