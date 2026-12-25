@@ -173,6 +173,17 @@ struct FleetAt {
     }
 };
 
+// The star a ship is at or flies to, from its star word (1000 and more: ordered to, 500 and more: under way).
+int star_of_word(int word) noexcept {
+    return word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
+}
+
+// The star of a fleet as the view shows it. In orbit the view's own: a ship of another human here may have orders already (#1185).
+int shown_star(const save::SaveFile& game, const sim::FleetSight& fleet, std::size_t ship) {
+    return fleet.spot == sim::FleetSpot::in_transit ? star_of_word(game.ships[ship].star_or_trip)
+                                                    : static_cast<int>(fleet.star);
+}
+
 // Where ships of others stand at a star with an own colony or outpost, or are on their way to it.
 std::vector<FleetAt> fleets_at_colonies(Session& session) {
     std::vector<FleetAt> out;
@@ -186,10 +197,8 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
         if (fleet.owner == viewer || !slot) {
             continue;
         }
-        // In orbit where the view shows it: a ship of another human here may have orders already (#1185).
-        const int word = session.save->ships[*slot].star_or_trip;
         const bool under_way = fleet.spot == sim::FleetSpot::in_transit;
-        const int star = under_way ? (word >= 1000 ? word - 1000 : word - 500) : fleet.star;
+        const int star = shown_star(*session.save, fleet, *slot);
         if (star < 0 || star >= static_cast<int>(session.save->stars.size()) ||
             !sim::empire_mask_has(session.save->stars[static_cast<std::size_t>(star)].raw, kStarColoniesByte, viewer)) {
             continue;
@@ -314,6 +323,65 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
         default:
             return true;
     }
+}
+
+// Notes what stays of a colony's or a fleet's place.
+void anchor_place(const Session& session, TurnEvent& event) {
+    const auto n = static_cast<std::size_t>(event.number);
+    event.anchor = -1;
+    event.owner = -1;
+    if (!session.save || event.number < 0) {
+        return;
+    }
+    if (event.place == EventPlace::colony && n < session.save->colonies.size()) {
+        event.anchor = session.save->colonies[n].planet;
+    } else if (event.place == EventPlace::fleet && n < session.save->ships.size()) {
+        const auto view = session_galaxy_view(session);
+        const auto at = view ? save::fleet_of_slot(*session.save, *view, static_cast<std::uint16_t>(n)) : std::nullopt;
+        if (at) {  // as the viewer sees it
+            event.anchor = shown_star(*session.save, view->fleets[*at], n);
+            event.owner = session.save->ships[n].owner;
+        }
+    }
+}
+
+// Where a message leads now: the number of its colony or ship may belong to another one since.
+TurnEvent place_now(const Session& session, const sim::GalaxyView& view, TurnEvent event) {
+    if (!session.save || event.anchor < 0) {
+        return event;
+    }
+    const save::SaveFile& game = *session.save;
+    const auto anchor = static_cast<std::size_t>(event.anchor);
+    int star = event.anchor;  // of a fleet
+    if (event.place == EventPlace::colony) {
+        if (anchor >= game.planets.size()) {
+            return event;  // a damaged line: as one without an anchor
+        }
+        const std::size_t colony = game.planets[anchor].colony;
+        if (colony < game.colonies.size() && game.colonies[colony].owner == session.viewer &&
+            game.colonies[colony].planet == anchor) {
+            event.number = static_cast<std::int32_t>(colony);
+            return event;
+        }
+        star = game.planets[anchor].star;
+    } else if (event.place == EventPlace::fleet) {
+        const auto slot = static_cast<std::size_t>(event.number);
+        if (event.number >= 0 && slot < game.ships.size() && game.ships[slot].owner == event.owner) {
+            const auto at = save::fleet_of_slot(game, view, static_cast<std::uint16_t>(slot));
+            if (at && shown_star(game, view.fleets[*at], slot) == event.anchor) {
+                return event;
+            }
+        }
+    } else {
+        return event;
+    }
+    OPENMOO2_LOG_DEBUG("app", "message log: place kind {} number {} is gone, star {} instead",
+                       static_cast<int>(event.place), event.number, star);
+    event.place = EventPlace::star;
+    event.number = star;
+    event.anchor = -1;
+    event.owner = -1;
+    return event;
 }
 
 // How many messages the log keeps: as many as the player chose; with the log switched off nothing that is there goes.
@@ -605,6 +673,9 @@ void record_collected(Session& session) {
                 e.event.number = 0;
             }
         }
+    }
+    for (CollectedEvent& e : turn.events) {
+        anchor_place(session, e.event);
     }
     session.log.seen_fleets = std::move(turn.fleets_now);
     OPENMOO2_LOG_DEBUG("app", "events of the turn: {} collected, {} fleets at own colonies", turn.events.size(),

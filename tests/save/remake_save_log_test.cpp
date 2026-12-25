@@ -72,6 +72,22 @@ TEST_CASE("remake save: the message log comes back as it was written", "[save][r
     CHECK(remake_settings_sidecar(*back).message_log == r.message_log);
 }
 
+TEST_CASE("remake save: the planet and the star of a message come back (#1144)", "[save][remake][log]") {
+    MessageLog log;
+    log.add(
+        {.kind = EventKind::colony, .turn = 4, .place = EventPlace::colony, .number = 9, .text = "a", .anchor = 12});
+    log.add({.kind = EventKind::fleet,
+             .turn = 5,
+             .place = EventPlace::fleet,
+             .number = 3,
+             .text = "b",
+             .anchor = 6,
+             .owner = 2});
+    const auto back = parse_remake_save(written(game(log.to_lines())), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(MessageLog::from_lines(back->message_log, 500) == log);
+}
+
 TEST_CASE("remake save: a game without a log writes no log section, so older files stay what they were",
           "[save][remake][log]") {
     const RemakeSave r = game({});
