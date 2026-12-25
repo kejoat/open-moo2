@@ -163,12 +163,12 @@ void remember_own_file(const Session& session, const std::filesystem::path& file
 
 // Before `file` is written over (#556): when it holds another game than the running one, or nothing readable, it is
 // copied with its sidecar to its backup, one per file. A file of the running game leaves the backup alone. A copy that
-// fails is logged and the result is false; only the save of a new game stops then, every other goes on. A file whose
+// fails is logged and the result is false: then nobody writes over the file (#1113). A file whose
 // content is the one remembered (remember_own_file) is not taken apart (#580). A first save of a new game (#990) never
 // replaces a backup: nobody has played it.
-bool keep_other_game(const Session& session, const std::filesystem::path& file);
+[[nodiscard]] bool keep_other_game(const Session& session, const std::filesystem::path& file);
 // The same for a file that is no save at all (#574), whoever writes over it: does nothing when it was kept just before.
-void keep_unknown_file(const Session& session, const std::filesystem::path& file);
+[[nodiscard]] bool keep_unknown_file(const Session& session, const std::filesystem::path& file);
 
 // The save of every turn (settings `auto_save_every_turn` and `autosave_slots`): `game` goes to AUTOSAVE of `dir`, up
 // to `slots` older ones are kept. It is written to AUTOSAVE0 first, then the older ones make room, then it takes its
