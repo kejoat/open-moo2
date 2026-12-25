@@ -10,6 +10,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -186,7 +187,8 @@ content::PrepareOptions ImportFlow::check_options() {
             throw content::ImportError("cancelled", "the check was stopped", "cancelled");
         }
         const std::scoped_lock lock(mutex_);
-        state_.file = std::string{name};
+        constexpr std::size_t kMostLetters = 100;  // about one line of the window
+        state_.file = shortened(name, kMostLetters);
     };
     return po;
 }
@@ -445,8 +447,8 @@ void ImportFlow::run_import() {
         state_.phase = FlowPhase::failed;
         state_.earlier_whole = earlier_import_whole();
         state_.error_code = "io-error";
-        state_.error = e.what();
-        state_.error_message = {"", {}, e.what()};
+        state_.error = content::fitting(e.what());
+        state_.error_message = {"", {}, state_.error};
     }
 }
 

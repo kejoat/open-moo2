@@ -20,7 +20,9 @@ namespace {
 constexpr std::string_view kMagic = "openmoo2-sidecar";
 
 // Every refusal of this file. The log stops before a quoted text: a line of the file can hold what the player typed.
-SidecarError fail(SidecarErrorCode code, std::string_view file, std::uint32_t line, const std::string& detail) {
+SidecarError fail(SidecarErrorCode code, std::string_view file, std::uint32_t line, const std::string& text) {
+    constexpr std::size_t kMostLetters = 500;  // a line of the file can have any length (#1115)
+    const std::string detail = shortened(text, kMostLetters);
     OPENMOO2_LOG_DEBUG("save", "{} line {}: sidecar refused ({}): {}", log::untrusted(file), line, to_string(code),
                        log::untrusted(std::string_view{detail}.substr(0, detail.find(" \""))));
     return {.code = code,

@@ -5,7 +5,9 @@
 #include <string>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 
+using openmoo2::is_utf8;
 namespace olog = openmoo2::log;
 
 namespace {
@@ -76,5 +78,44 @@ TEST_CASE("hidden folders are left out of the lines", "[core][log]") {
     start();  // after a shutdown they are forgotten
     OPENMOO2_LOG_INFO("test", "{}", "/srv/games/My Orion/saves/a");
     CHECK(newest() == "/srv/games/My Orion/saves/a");
+    olog::shutdown();
+}
+
+TEST_CASE("a message of any length becomes a line of some kilobytes (#1115)", "[core][log]") {
+    start();
+    const std::string ordinary(8000, 'x');
+    OPENMOO2_LOG_INFO("test", "{}", ordinary);
+    CHECK(newest() == ordinary);
+    OPENMOO2_LOG_INFO("test", "it begins so: {}", std::string(20 * 1024 * 1024, 'x'));
+    CHECK(newest().starts_with("it begins so: xxx"));
+    CHECK(newest().ends_with("xxx...(20971534 bytes)"));
+    CHECK(newest().size() < 8300);
+    // Letters of several bytes stay whole wherever the cut is, and control signs do not make it long again.
+    for (std::size_t before = 0; before < 4; ++before) {
+        std::string text(before, 'a');
+        for (int k = 0; k < 5000; ++k) {
+            text += "\xF0\x9F\x9A\x80";
+        }
+        OPENMOO2_LOG_INFO("test", "{}", text);
+        CHECK(is_utf8(newest()));
+    }
+    OPENMOO2_LOG_INFO("test", "{}", std::string(100000, '\x01'));
+    CHECK(newest().size() < 8300);
+    olog::shutdown();
+}
+
+TEST_CASE("of a hidden folder nothing is left where a long message is cut (#1115)", "[core][log]") {
+    start();
+    const std::string folder = "/srv/players/Somebody Special/saves";
+    olog::hide_folder(folder);
+    for (std::size_t before = 8000; before < 9400; ++before) {
+        std::string text(before, 'x');
+        text += " " + folder + "/SAVE1.omsave " + std::string(3000, 'y');
+        OPENMOO2_LOG_INFO("test", "{}", text);
+        const std::string line = newest();
+        INFO(before);
+        REQUIRE(line.find("/srv") == std::string::npos);
+        REQUIRE(line.find("players") == std::string::npos);
+    }
     olog::shutdown();
 }

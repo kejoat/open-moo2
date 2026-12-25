@@ -3,6 +3,7 @@
 #pragma once
 // Text and file names as UTF-8 (#1044, #1045). Nothing here throws for what a file or a folder holds: Microsoft's
 // library does when it turns a name into text or back, and a name out of somebody's file is not ours to trust.
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -29,6 +30,11 @@ void append_utf8(std::string& out, std::uint32_t c);
 
 // The same text where it is UTF-8, else read as from_old_encoding.
 [[nodiscard]] std::string to_valid_utf8(std::string_view bytes);
+
+// A text for a line or a box: as it is when it has at most `most` letters, else its beginning and its end with " ... "
+// between them, together so many letters. The end counts, because the reason stands behind a long name. Only whole
+// letters (code points); of bytes that are no UTF-8 each counts as one.
+[[nodiscard]] std::string shortened(std::string_view text, std::size_t most);
 
 // Whether the name of a file is text on this system. Elsewhere it is bytes, and any of them count.
 #if defined(_WIN32)

@@ -19,7 +19,8 @@ numbers can be changed in the section `[log]` of `openmoo2.ini`.
 
 A line reads: time (UTC), level, `[part]`, thread, `function (file.cpp:line)`, text. A line that begins with `[preview ...]`,
 `[replay]` or `[read for the message log, on a copy]` belongs to a calculation on a copy of the game: what it tells did not
-happen in the game. A key or mouse button is written before the screen acts on it, with the screen that got it.
+happen in the game. A key or mouse button is written before the screen acts on it, with the screen that got it. Of a very
+long text (more than 9 KB) the line holds the beginning only, and its length in bytes.
 
 ## Reporting a bug
 

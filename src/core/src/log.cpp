@@ -326,6 +326,23 @@ void strip_folders(std::string& line, std::size_t from) {
     }
 }
 
+// Bytes of one message. A value out of a file may have any length (#1115): the log keeps the beginning. Of a folder
+// that the cut goes through only a part is there, which is not known as one to hide: so the last bytes before it go as
+// well.
+constexpr std::size_t kLongestMessage = 8 * 1024;
+constexpr std::size_t kAtTheCut = 1024;
+
+// Ends a message that was cut: whole letters, then how long it was.
+void end_message(std::string& line, std::size_t message, std::size_t bytes) {
+    const std::size_t there = line.size() - message;
+    std::size_t end = message + std::min(kLongestMessage, there - std::min(there, kAtTheCut));
+    while (end > message && (static_cast<unsigned char>(line[end]) & 0xC0U) == 0x80U) {
+        --end;
+    }
+    line.resize(end);
+    std::format_to(std::back_inserter(line), "...({} bytes)", bytes);
+}
+
 // Control signs from `from` on as printable() writes them. One of the second row (U+0080 to U+009F) has two bytes.
 void clean_signs(std::string& text, std::size_t from, bool mark_lines) {
     const auto sign_at = [&](std::size_t i) -> std::size_t {  // bytes of the sign, 0 = none
@@ -733,10 +750,19 @@ void emit(Module& mod, Level lvl, const std::source_location& loc, std::string_v
         } catch (const std::exception& e) {
             std::format_to(std::back_inserter(line), "<log format error: {}; format '{}'>", e.what(), fmt);
         }
+        const std::size_t bytes = line.size() - message;
+        const bool too_long = bytes > kLongestMessage + kAtTheCut;
+        if (too_long) {  // first of all: looking for folders in a text without end takes long
+            line.resize(message + kLongestMessage + kAtTheCut);
+            line.shrink_to_fit();  // the next lines need no such room
+        }
         clean_signs(line, message, true);
         if (line.find_first_of("/\\", message) != std::string::npos) {  // only a path can hold a folder
             strip_folders(line, message);
             line.resize(message + internal::hide_home(line.data() + message, line.size() - message));
+        }
+        if (too_long) {
+            end_message(line, message, bytes);
         }
         st.ring.push(line);
         if (lvl >= ModuleAccess::small_level(mod)) {
