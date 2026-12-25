@@ -1267,9 +1267,14 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session);
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
 ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
+// The fleet an open panel shows: another one after an order.
+struct ShownFleet {
+    std::size_t icon = 0;                 // its number in the view's fleet list, which an order builds anew
+    std::optional<std::uint16_t> ship{};  // one of its ships
+};
 ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                 render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
-                                const std::shared_ptr<std::size_t>& current);
+                                const std::shared_ptr<ShownFleet>& shown);
 ui::Transition settle_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                  render::Point anchor, render::Point place, bool outpost,
                                  const std::vector<std::uint16_t>& fleet);
@@ -1925,17 +1930,17 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
-    hooks.pass = [&session, &map, ship = view->ships.empty() ? std::uint16_t{0} : view->ships.front().slot](
-                     const ui::InputEvent& event) {
-        keep_turn_box(session, map, event, {.fleet = true, .number = ship});
+    const auto shown = std::make_shared<ShownFleet>(
+        ShownFleet{.icon = icon, .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}});
+    hooks.pass = [&session, &map, shown](const ui::InputEvent& event) {
+        keep_turn_box(session, map, event, {.fleet = true, .number = shown->ship.value_or(0)});
         return map.pass_for(event);
     };
     hooks.open_star = [&map](std::size_t star) { return map.open_star(star); };
-    hooks.reopen = [&session, &map,
-                    ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}] {
+    hooks.reopen = [&session, &map, shown] {
         refresh_map(session, map);
         map.set_selected_fleet(std::nullopt);
-        const auto now = ship ? save::fleet_of_slot(*session.save, map.view(), *ship) : std::nullopt;
+        const auto now = shown->ship ? save::fleet_of_slot(*session.save, map.view(), *shown->ship) : std::nullopt;
         ui::Transition panel = now ? box_at_once(map.open_fleet(*now)) : ui::Transition::stay();
         if (auto* box = dynamic_cast<ui::FleetPanel*>(panel.next.get())) {
             box->clear_marks();  // as in the original
@@ -1946,12 +1951,10 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.plan = [&session](const std::vector<std::uint16_t>& ships, std::size_t star) {
         return plan_ships(session, ships, star);
     };
-    // The panel's fleet as a number into the view's fleet list, which an order builds anew.
-    auto current = std::make_shared<std::size_t>(icon);
-    hooks.set_line = [&map, current](ui::TripLineKind kind, std::size_t star) {
+    hooks.set_line = [&map, shown](ui::TripLineKind kind, std::size_t star) {
         map.set_trip_line(kind == ui::TripLineKind::none ? std::nullopt
                                                          : std::optional<ui::TripLine>{ui::TripLine{
-                                                               *current, star, kind == ui::TripLineKind::green}});
+                                                               shown->icon, star, kind == ui::TripLineKind::green}});
     };
     // While the panel is open its fleet is the map's selected one: the map draws its course.
     map.set_selected_fleet(icon);
@@ -1959,22 +1962,22 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.settle = [&session, &map, name, anchor](const ui::FleetPanel& panel, bool outpost) {
         return settle_from_panel(session, name, map, anchor, panel.place(), outpost, panel.slots());
     };
-    hooks.war = [&session, &map, name, anchor, current](ui::FleetPanel& panel, ui::PanelButton button) {
-        return press_war_button(session, name, map, anchor, panel, button, current);
+    hooks.war = [&session, &map, name, anchor, shown](ui::FleetPanel& panel, ui::PanelButton button) {
+        return press_war_button(session, name, map, anchor, panel, button, shown);
     };
     hooks.message = [&session](std::string text) { return warning_box(session, std::move(text)); };
     add_panel_extras(session, hooks);
-    hooks.ship_window = [&session, &map, name, current](ui::FleetPanel& panel, std::uint16_t ship) {
-        auto renamed = [&session, &map, &panel, name, current, ship] {
+    hooks.ship_window = [&session, &map, name, shown](ui::FleetPanel& panel, std::uint16_t ship) {
+        auto renamed = [&session, &map, &panel, name, shown, ship] {
             refresh_map(session, map);
-            map.set_selected_fleet(*current);
+            map.set_selected_fleet(shown->icon);
             if (auto now = panel_view_of_ship(session, name, ship)) {
                 panel.show(std::move(*now));
             }
         };
         return open_ship_window(session, ship, {}, std::move(renamed));
     };
-    hooks.order = [&session, &map, name, current](
+    hooks.order = [&session, &map, name, shown](
                       const std::vector<std::uint16_t>& ships, std::size_t star,
                       const std::vector<std::uint16_t>& fleet,
                       std::optional<std::size_t> unmarked) -> std::optional<sim::FleetPanelView> {
@@ -1990,7 +1993,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         const std::uint16_t next = shown_after_order(session, fleet, unmarked, unmarked.value_or(0));
         const auto now = save::fleet_of_slot(*session.save, map.view(), next);
         map.set_selected_fleet(now);
-        *current = now.value_or(*current);
+        *shown = {.icon = now.value_or(shown->icon), .ship = next};
         return panel_view_of_ship(session, name, next);
     };
     const MapPopupPlace place = map_popup_place(map, anchor);
@@ -2645,7 +2648,7 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
 
 // The attack button: the marked ships leave through the portal after a YES.
 ui::Transition attack_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
-                                 ui::FleetPanel& panel, const std::shared_ptr<std::size_t>& current) {
+                                 ui::FleetPanel& panel, const std::shared_ptr<ShownFleet>& shown) {
     constexpr std::size_t kHSendOne = 0xE4, kHSendMany = 0xE5, kHNoShips = 0xE6;
     std::vector<std::uint16_t> ships = panel.marked_slots();
     if (ships.empty()) {
@@ -2654,21 +2657,21 @@ ui::Transition attack_from_panel(Session& session, const std::string& name, ui::
     const auto count = static_cast<std::int32_t>(ships.size());
     std::string question =
         format_game_text(h_text_of(session, count == 1 ? kHSendOne : kHSendMany), std::array<FormatArg, 1>{count});
-    return question_box(session, std::move(question), [&session, name, &map, &panel, ships, current](bool yes) {
+    return question_box(session, std::move(question), [&session, name, &map, &panel, ships, shown](bool yes) {
         OPENMOO2_LOG_DEBUG("app", "attack_from_panel: {} ships through the portal: yes={}", ships.size(), yes);
         const auto fleet = panel.slots();
         const auto stays = std::ranges::find_if(
             fleet, [&](std::uint16_t slot) { return std::ranges::find(ships, slot) == ships.end(); });
         const auto unmarked =
             stays != fleet.end() ? std::optional{static_cast<std::size_t>(stays - fleet.begin())} : std::nullopt;
-        const std::uint16_t shown = shown_after_order(session, fleet, unmarked, 0);
+        const std::uint16_t next_ship = shown_after_order(session, fleet, unmarked, 0);
         if (yes &&
             issue_command(session, sim::Command{.player = session.viewer, .order = sim::PortalAttack{ships}}).ok()) {
             refresh_map(session, map);
-            if (auto next = panel_view_of_ship(session, name, shown)) {
-                const auto icon = save::fleet_of_slot(*session.save, map.view(), shown);
+            if (auto next = panel_view_of_ship(session, name, next_ship)) {
+                const auto icon = save::fleet_of_slot(*session.save, map.view(), next_ship);
                 map.set_selected_fleet(icon);
-                *current = icon.value_or(*current);
+                *shown = {.icon = icon.value_or(shown->icon), .ship = next_ship};
                 panel.show(std::move(*next));
             }
             panel.clear_marks();
@@ -2680,7 +2683,7 @@ ui::Transition attack_from_panel(Session& session, const std::string& name, ui::
 // ENGAGE, transport and attack buttons of the fleet panel.
 ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                 render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
-                                const std::shared_ptr<std::size_t>& current) {
+                                const std::shared_ptr<ShownFleet>& shown) {
     if (!session.save || panel.view().ships.empty()) {
         return ui::Transition::stay();
     }
@@ -2691,7 +2694,7 @@ ui::Transition press_war_button(Session& session, const std::string& name, ui::G
         case ui::PanelButton::transport:
             return unload_from_panel(session, name, map, anchor, panel);
         case ui::PanelButton::attack:
-            return attack_from_panel(session, name, map, panel, current);
+            return attack_from_panel(session, name, map, panel, shown);
         default:
             return ui::Transition::stay();
     }
