@@ -82,8 +82,9 @@ struct ConfigMistake {
 
 struct ConfigParse {
     PlayerConfig config{};
-    std::vector<ConfigMistake> mistakes{};  // the same lines as the warnings
-    std::vector<std::string> warnings{};    // one sentence per problem line: line number, key, value, allowed values
+    std::vector<ConfigMistake> mistakes{};  // every line that is not understood
+    // One sentence for each of them: line number, key, value, allowed values. After 100 one more with their number.
+    std::vector<std::string> warnings{};
 };
 
 // `key = value` lines; `#` or `;` starts a comment line, `[name]` a section. Key names are unique, so a key counts in
