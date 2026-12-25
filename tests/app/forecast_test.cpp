@@ -316,29 +316,32 @@ TEST_CASE("battle forecast: ships the map hides are not betrayed (#888)", "[app]
 // The turn fights with the switches of the game, so the forecast must, too.
 TEST_CASE("battle forecast: the repair switches of the game count (#888)", "[app][forecast]") {
     save::SaveFile game = made_up_game(true, true);
-    // Equal technologies, and ten ships against a colony with a large base, missiles and beams.
-    game.players[kFoe].raw = game.players[kMe].raw;
+    // The same technologies and no race bonus on both sides, nine ships against a colony with a large base,
+    // missiles and beams: neither far too weak nor far too strong.
+    constexpr std::size_t kTechState = 0x117, kTechs = 204;
+    auto& mine = game.players[kMe].raw;
+    std::ranges::fill(mine, std::uint8_t{0});
+    for (std::size_t tech = 0; tech < kTechs; tech += 3) {
+        mine[kTechState + tech] = 3;
+    }
+    game.players[kFoe].raw = mine;
     game.players[kMe].raw[save::kPlayerContactOffset + kFoe] = 1;
     game.players[kMe].raw[save::kPlayerTreatyOffset + kFoe] = 4;
     for (const std::size_t building : {41U, 26U, 27U}) {
         game.colonies[kColony].raw[save::kColonyBuildingFlagsOffset + building] = 1;
     }
     game.ships[6].raw[0x11] = game.ships[7].raw[0x11] = 2;  // transports: they are there, but do not fight
-    int different = 0;
-    for (std::size_t i = 8; i < 12; ++i) {
+    for (std::size_t i = 8; i < 11; ++i) {
         game.ships[i] = game.ships[0];
     }
-    for (const int hull : {1, 2, 3, 4}) {
-        for (const std::size_t i : {0U, 1U, 2U, 3U, 4U, 5U, 8U, 9U, 10U, 11U}) {
-            game.ships[i].raw[0x10] = static_cast<std::uint8_t>(hull);
-        }
-        const Asked without = ask_forecast(game, Language::english);
-        const Asked with = ask_forecast(game, Language::english, {"fix.combat.damage_quirks"});
-        WARN("hull " << hull << ": " << without.window.lines.at(1) << " / " << with.window.lines.at(1));
-        different += without.window.lines != with.window.lines ? 1 : 0;
-        CHECK(with.window.parts.starts_with("0 ships; "));
+    for (const std::size_t i : {0U, 1U, 2U, 3U, 4U, 5U, 8U, 9U, 10U}) {
+        game.ships[i].raw[0x10] = 2;
     }
-    CHECK(different > 0);
+    const Asked without = ask_forecast(game, Language::english);
+    const Asked with = ask_forecast(game, Language::english, {"fix.combat.damage_quirks"});
+    CHECK(says(without.window.lines, ": an even fight"));
+    CHECK(says(with.window.lines, ": poor chances"));
+    CHECK(with.window.parts.starts_with("0 ships; "));  // the two transports are not counted
 }
 
 TEST_CASE("battle forecast: the strip leaves the window's CLOSE free (#888)", "[app][forecast]") {
