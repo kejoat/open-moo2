@@ -25,13 +25,10 @@ constexpr std::uint32_t kScaleLimit = 250;  // a value / scale must fit this
 
 }  // namespace
 
-// One entry per empire in each of the four graphs (population, buildings, ships, technology), scaled to a byte.
-void record_history(TurnState& ts, const EconomyRules& eco) {
+// Building cost per empire (0xE2671): the colonies of an empire with the state byte 0.
+PerEmpire<std::uint32_t> building_worth(const TurnState& ts, const EconomyRules& eco) {
     const EmpireLayout& lay = layout_of(ts.players);
-    std::uint32_t val[4][kMostEmpires] = {};
-    const int np = std::min(ts.num_players, lay.slots);
-
-    // Building cost per empire (colonies of an empire with the state byte 0).
+    PerEmpire<std::uint32_t> worth{};
     for (int c = ts.num_colonies - 1; c >= 0; --c) {
         const int owner = ts.colonies.i8(c, kColonyOwner);
         if (!lay.empire(owner) || ts.colonies.u8(c, kColonyState) != 0) {
@@ -39,10 +36,21 @@ void record_history(TurnState& ts, const EconomyRules& eco) {
         }
         for (int b = 0; b < static_cast<int>(kEconomyBuildingIds); ++b) {
             if (ts.colonies.u8(c, kColonyBuildings + b) != 0) {
-                val[1][owner] += static_cast<std::uint32_t>(eco.building_cost[static_cast<std::size_t>(b)]);
+                worth[static_cast<std::size_t>(owner)] +=
+                    static_cast<std::uint32_t>(eco.building_cost[static_cast<std::size_t>(b)]);
             }
         }
     }
+    return worth;
+}
+
+// One entry per empire in each of the four graphs (population, buildings, ships, technology), scaled to a byte.
+void record_history(TurnState& ts, const EconomyRules& eco) {
+    const EmpireLayout& lay = layout_of(ts.players);
+    std::uint32_t val[4][kMostEmpires] = {};
+    const int np = std::min(ts.num_players, lay.slots);
+
+    std::ranges::copy(building_worth(ts, eco), val[1]);
     // Ship strength: 10 << (size class + 1) per ship in mode 0 or 1, summed by owner.
     for (int s = 0; s < ts.num_ships; ++s) {
         const int owner = ts.ships.i8(s, kShipOwner);
