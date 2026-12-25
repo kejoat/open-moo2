@@ -3380,6 +3380,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
     screen->set_keep(keep);
+    screen->set_all_traits(rule_option_on(session, "fix.ui.race_traits_all"));
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
     const bool to_colony = rule_option_on(session, "fix.ui.message_to_colony");
     screen->set_colony_handler([&session, to_colony](int colony) -> ui::Transition {

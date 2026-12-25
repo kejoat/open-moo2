@@ -307,6 +307,7 @@ voice_volume = 100
 #  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
 #  * fix.ui.race_selection_custom_button: Custom race button and picture
+#  * fix.ui.race_traits_all: All traits of a race in the statistics
 #  * fix.ui.redraw_bounds_checks: Redraw bounds checks
 #  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research

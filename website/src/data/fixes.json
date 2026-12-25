@@ -6761,6 +6761,61 @@
 			]
 		},
 		{
+			"id": "fix.ui.race_traits_all",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "All traits of a race in the statistics",
+				"de": "Alle Eigenschaften eines Volkes in der Statistik"
+			},
+			"sees": {
+				"en": "The last traits of a race are missing on its card.",
+				"de": "Auf der Karte eines Volkes fehlen die letzten Eigenschaften."
+			},
+			"when": {
+				"en": "With a race of more than ten traits: many cheap ones and some drawbacks, or picks chosen again.",
+				"de": "Bei einem Volk mit mehr als zehn Eigenschaften: viele billige und einige Nachteile, oder nach einer neuen Wahl."
+			},
+			"right": {
+				"en": "The page lists the traits of every race met.",
+				"de": "Die Seite nennt die Eigenschaften jedes getroffenen Volkes."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Closer lines, and smaller letters when that is not enough.",
+				"de": "Engere Zeilen, und kleinere Schrift, wenn das nicht reicht."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V183"
+			},
+			"issue": 858,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 858
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 858
+				}
+			]
+		},
+		{
 			"id": "fix.ui.redraw_bounds_checks",
 			"state": "switch",
 			"group": "screens",
