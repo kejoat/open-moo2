@@ -1558,6 +1558,19 @@ static void tell_locked_treaty(Session& session, const sim::TurnState& state, co
     }
 }
 
+namespace {
+// Whether a ship of the empire was completed in the last turn and is not counted yet.
+bool has_new_ships(const sim::TurnState& state, sim::PlayerId empire) {
+    constexpr int kOwner = 0x63, kNew = 0x80;
+    for (int s = 0; s < std::min(state.num_ships, state.ships.count()); ++s) {
+        if (state.ships.u8(s, kOwner) == empire && state.ships.u8(s, kNew) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+}  // namespace
+
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
     const std::string text = sim::to_text(command);             // for the journal
     const std::string logged = sim::command_log_text(command);  // the log gets no names (#517)
@@ -1613,6 +1626,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     const sim::JobMemory jobs_before = jobs_remembered(session, *state, *rules);
     const bool fresh_jobs = !own_jobs(session);
     state->economy_shell.job_memory = jobs_before;
+    constexpr int kCommandUsed = 0x3C;
+    const bool new_ships = has_new_ships(*state, session.viewer);
+    const int used_before = session.viewer < state->num_players ? state->players.i16(session.viewer, kCommandUsed) : 0;
     sim::CommandResult result = sim::apply_command(*state, *rules, command);
     // The answer to a star name quotes it.
     const std::string_view answer =
@@ -1630,6 +1646,12 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     session.save = std::move(next);
     remember_jobs(session, session.save, state->economy_shell.job_memory);
     ++session.revision;
+    // An answer in the windows after a turn can count the new ships; the map's panel shows it after the last window.
+    if (new_ships && !has_new_ships(*state, session.viewer) &&
+        (waiting_windows(session) || turn_windows_wait(session))) {
+        session.new_ships_unread.command_used =
+            static_cast<std::int16_t>(state->players.i16(session.viewer, kCommandUsed) - used_before);
+    }
     session.journal.push_back(std::format("{} {}", state->stardate, text));
     session.undo.ordered(command, state->rng.seed() != generator);
     if (!rules->small.fix_job_memory) {
@@ -1665,14 +1687,23 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session) {
                 OPENMOO2_LOG_WARN("app", "map values: {}", fresh.error().message);
             }
         }
-        if (values && session.command_count.of == of) {
+        const bool counted = session.command_count.of == of;  // by the box of the command points, with every ship
+        if (values && counted) {
             values->command_points = session.command_count.total;
             values->command_used = session.command_count.used;
         }
-        if (values) {
-            values->show_tax_rate = session.comforts.tax_rate;  // #701, off in Classic
+        std::optional<sim::MapValues> shown = values;
+        if (shown) {
+            shown->show_tax_rate = session.comforts.tax_rate;  // #701, off in Classic
+            // Under the windows of a turn the ships it completed do not count yet (0xFE793 runs after the last one).
+            const Session::NewShipsCount& ships = session.new_ships_unread;
+            if (!counted) {
+                shown->command_points = static_cast<std::int16_t>(shown->command_points - ships.command_points);
+                shown->command_used = static_cast<std::int16_t>(shown->command_used - ships.command_used);
+            }
+            shown->income = static_cast<std::int16_t>(shown->income - ships.income);
         }
-        return values;
+        return shown;
     };
 }
 
@@ -2901,6 +2932,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     session.open_window.reset();
     session.loaded_windows.reset();
+    session.new_ships_unread = {};
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto state = std::move(prepared->state);
     const sim::TurnRules& rules = *prepared->rules;
@@ -3067,6 +3099,9 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (!seats && !end.over) {
         bring_in_waiting(session);  // before the reports, so no colony with something to come asks for orders
         tell_scouts(session, run_scouts(session));
+        if (waiting_windows(session) || turn_windows_wait(session)) {
+            hold_new_ships(session, report.players_before_reports, state->players);
+        }
     }
     record_turn_events(session);  // the message log (#293): reads only, so it is in the save written below
     if (!session.save_to.empty() && !no_saves) {

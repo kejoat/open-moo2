@@ -37,5 +37,8 @@ namespace openmoo2::app {
 [[nodiscard]] bool turn_windows_wait(const Session& session);
 // Nothing is left to show: the reports of this turn are through.
 void finish_turn_windows(Session& session);
+// Notes what the viewer's new ships have changed between two states of the empires, for the map's panel under the
+// windows (Session::new_ships_unread); `finish_turn_windows` forgets it.
+void hold_new_ships(Session& session, const sim::RecordTable& before, const sim::RecordTable& after);
 
 }  // namespace openmoo2::app

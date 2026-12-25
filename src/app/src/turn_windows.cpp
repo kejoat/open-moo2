@@ -564,12 +564,29 @@ bool turn_windows_wait(const Session& session) {
     return needs_first_field(session) || open_reports(session).has_value();
 }
 
+void hold_new_ships(Session& session, const sim::RecordTable& before, const sim::RecordTable& after) {
+    constexpr int kCommandPoints = 0x3A, kCommandUsed = 0x3C, kIncome = 0xB2;
+    const int me = session.viewer;
+    session.new_ships_unread = {};
+    if (me >= before.count() || me >= after.count()) {
+        return;
+    }
+    const auto change = [&](int offset) {
+        return static_cast<std::int16_t>(after.i16(me, offset) - before.i16(me, offset));
+    };
+    session.new_ships_unread = {
+        .command_points = change(kCommandPoints), .command_used = change(kCommandUsed), .income = change(kIncome)};
+    OPENMOO2_LOG_DEBUG("app", "new ships of empire {} count after the windows: command {:+}, income {:+}", me,
+                       session.new_ships_unread.command_used, session.new_ships_unread.income);
+}
+
 void finish_turn_windows(Session& session) {
     session.idle_colony_shown.reset();
     if (open_reports(session)) {
         OPENMOO2_LOG_DEBUG("app", "turn windows of player {} done: reports marked read", session.viewer);
         (void)read(session, Read::all);
     }
+    session.new_ships_unread = {};
 }
 
 // The game is the one of the battle step: the war stands in it already. The turn draws with the number of wordings.
