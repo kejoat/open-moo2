@@ -53,6 +53,12 @@ SeatMemory& seats_of(Session& session) {
     return *session.seats;
 }
 
+// Whether the human has not looked yet at what this turn has for him.
+bool first_look_open(const save::SaveFile& game, std::uint16_t empire) {
+    return game.header.stardate_x10 != kFirstStardate && !save::reports_done(game, empire) &&
+           !save::news_shown(game, empire);
+}
+
 // 1234567 -> "1,234,567", as the original prints scores.
 std::string with_commas(int value) {
     std::string digits = std::to_string(value < 0 ? -value : value);
@@ -171,13 +177,16 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     const sim::RecordTable before = state->players;
     const sim::RecordTable ships_before = state->ships;
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
-    if (news && !session.pending_news.empty()) {
+    // The original marks only a story as heard. In the Remake the notice about a wave of the invaders counts as well: a
+    // save made after it would bring it once more (#1171).
+    const bool remake = session.game_mode == save::SidecarMode::modern;
+    if (news && (!session.pending_news.empty() || (remake && session.pending_invaders))) {
         save::set_news_shown(next, session.viewer);
         // Telling a story clears its monster's target, so in the original the next human does not hear it. The Remake
         // keeps it until the last human has heard it.
         const auto seats = save::living_seats(next);
         const bool last = std::ranges::all_of(seats, [&](const auto& s) { return save::news_shown(next, s.empire); });
-        if (session.game_mode == save::SidecarMode::modern && !last) {
+        if (remake && !last) {
             state->events = events;
         }
     }
@@ -301,8 +310,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     SeatView& drawer = seats.views[empire % seats.views.size()];
     show_view(session, drawer);
     // His first look at the reports of this turn: what they tell goes into his log, once.
-    const bool first_look = next->header.stardate_x10 != kFirstStardate && !save::reports_done(*next, empire) &&
-                            !save::news_shown(*next, empire);
+    const bool first_look = first_look_open(*next, empire);
     if (auto err = begin_seat(session, *next)) {
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
@@ -618,6 +626,15 @@ void restore_seat_logs(Session& session) {
         const std::vector<std::string>& lines = legacy ? unmarked : groups[e];
         seats.views[e].log = MessageLog::from_lines(lines, message_limit(session, lines.size()));
         seats.views[e].fleets_noted = false;
+    }
+    // Who has looked at this turn knows the fleets at his colonies, so the next turn does not tell them as new (#1170).
+    // Who has not keeps an empty list: one of them may have come in this very turn.
+    for (const save::Seat& seat : save::living_seats(*session.save)) {
+        if (session.comforts.message_log && seat.empire < seats.views.size() &&
+            (seat.done || !first_look_open(*session.save, seat.empire))) {
+            seats.views[seat.empire].log.seen_fleets = known_fleets(session, seat.empire);
+            seats.views[seat.empire].fleets_noted = true;
+        }
     }
 }
 
