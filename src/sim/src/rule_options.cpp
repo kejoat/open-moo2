@@ -870,16 +870,13 @@ constexpr std::array<RuleOptionDef, 174> kRegistry{{
      "nächsten Berechnung mit. Fix: sofort richtig. Nur die Anzeige."},
     {"fix.ui.queue_moves", F, true, true, "Moving a repeated item in the build queue",
      "Verschieben eines wiederholten Auftrags in der Bauliste",
-     "1.31: moving an item that has a repeat marker deletes the item behind the pair, an item moved onto a repeated "
-     "one takes the marker over, and the item that settles a planet of the same star stays in the list after the last "
-     "free planet is taken: a click on it adds the next entry. Fix: the item and its marker move together, nothing is "
-     "lost, and the list follows the queue.",
-     "1.31: Wer einen Auftrag mit Wiederholung verschiebt, verliert den Auftrag dahinter, ein auf einen wiederholten "
-     "Auftrag verschobener übernimmt dessen Wiederholung, und der Auftrag, der einen Planeten desselben Sterns "
-     "besiedelt, bleibt nach dem letzten freien Planeten in der Liste: ein Klick darauf nimmt den nächsten Eintrag. "
-     "Fix: Auftrag und Wiederholung wandern "
-     "gemeinsam, "
-     "nichts geht verloren.",
+     "1.31: when you move a repeated item, the item behind it is lost. An item put onto a repeated one takes over its "
+     "repeat. The settlement base stays in the list after the last free planet is taken. Fix: item and repeat move "
+     "together, nothing is lost, and the list is up to date.",
+     "1.31: Verschiebst du einen Auftrag mit Wiederholung, geht der Auftrag dahinter verloren. Ein Auftrag, den du auf "
+     "einen wiederholten legst, übernimmt dessen Wiederholung. Die Siedlungsbasis bleibt in der Liste, auch wenn kein "
+     "Planet mehr frei ist. Fix: Auftrag und Wiederholung wandern gemeinsam, nichts geht verloren, und die Liste ist "
+     "aktuell.",
      true},
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
