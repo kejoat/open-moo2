@@ -51,6 +51,22 @@ void draw_frame(Surface& surface, render::Point a, render::Point b, const std::a
     line(surface, {a.x + 1, b.y - 1}, {b.x - 1, b.y - 1}, shade(1));
 }
 
+// The note in the middle of the map window.
+void draw_note(Surface& surface, const TurnNoteArt& art) {
+    const MapLayout layout = MapLayout::for_canvas(surface.pixels().size());
+    const EmpireTextColours colours = empire_text_colours(surface, art.colour);
+    render::TextStyle style;
+    style.font = kNoteFont;
+    style.colours.fill(colours.body);
+    style.colours[0] = colours.shade;
+    // Centred in the map window; the frame lies two pixels inside the box that is measured.
+    const std::int32_t w = render::text_width(*art.fonts, style, art.text) + 8;
+    const std::int32_t h = kFontHeight + 4;
+    const render::Point at{(506 - w) / 2 + 21 + layout.extra() / 2, (400 - h) / 2 + 21 + layout.extra_rows() / 2};
+    draw_frame(surface, {at.x + 2, at.y + 2}, {at.x + 2 + w, at.y + 2 + h}, colours.frame);
+    render::draw_text(surface.pixels(), *art.fonts, style, {at.x + 8, at.y + 6}, art.text, nullptr);
+}
+
 }  // namespace
 
 Expected<std::shared_ptr<const TurnNoteArt>, std::string> load_turn_note_art(Assets& assets, std::string_view empire,
@@ -79,24 +95,13 @@ Expected<std::shared_ptr<const TurnNoteArt>, std::string> load_turn_note_art(Ass
 }
 
 // The turn note in the middle of the map, with the turn button held.
-void draw_turn_note(Surface& surface, const TurnNoteArt& art) {
-    const MapLayout layout = MapLayout::for_canvas(surface.pixels().size());
+void draw_turn_note(Surface& surface, const TurnNoteArt& art, const BoxScale& boxes) {
     surface.clear_clip();
     surface.set_blend_colours(art.blend_colours);
     if (art.turn_pressed) {
-        surface.draw(*art.turn_pressed, layout.moved(kTurnPressedAt));
+        surface.draw(*art.turn_pressed, MapLayout::for_canvas(surface.pixels().size()).moved(kTurnPressedAt));
     }
-    const EmpireTextColours colours = empire_text_colours(surface, art.colour);
-    render::TextStyle style;
-    style.font = kNoteFont;
-    style.colours.fill(colours.body);
-    style.colours[0] = colours.shade;
-    // Centred in the map window; the frame lies two pixels inside the box that is measured.
-    const std::int32_t w = render::text_width(*art.fonts, style, art.text) + 8;
-    const std::int32_t h = kFontHeight + 4;
-    const render::Point at{(506 - w) / 2 + 21 + layout.extra() / 2, (400 - h) / 2 + 21 + layout.extra_rows() / 2};
-    draw_frame(surface, {at.x + 2, at.y + 2}, {at.x + 2 + w, at.y + 2 + h}, colours.frame);
-    render::draw_text(surface.pixels(), *art.fonts, style, {at.x + 8, at.y + 6}, art.text, nullptr);
+    draw_over(surface, boxes, [&](Surface& on) { draw_note(on, art); });
 }
 
 // Tells the handler whether to go on, and closes.

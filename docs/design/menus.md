@@ -161,7 +161,6 @@ A rule option needs none of this: it appears in the Rules window by itself. The 
 | Issue | Setting | Where |
 |---|---|---|
 | #698 | area each empire controls | Interface, Galaxy map, after the range of the ships |
-| #454 | size of the picture | Graphics, Window, after the use of a wide window |
 
 ## Keys
 
@@ -178,7 +177,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-108 rows on six pages: 103 settings of `openmoo2.ini` and five lines that open a window. The player's own keys stand behind "change the keys",
+111 rows on six pages: 105 settings of `openmoo2.ini` and six lines that open a window. The player's own keys stand behind "change the keys",
 20 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -193,7 +192,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 2 | monitor: which monitor shows the game | `monitor` | F |
 |  | 3 | resolution: the monitor's own or a smaller one | `resolution` | F |
 |  | 4 | use of a wide window | `widescreen` | F |
-|  | 5 | size of the picture: the chosen step of enlargement | with its task | #454 |
+|  | 5 | picture size of map, battles and lists: automatic or a smaller step (#454); dimmed unless a wide window is used "Crisp" | `picture_size` | - |
 |  | 6 | wait for the screen | `vsync` | - |
 | Movement | 7 | speed of the fades | `fade_speed` | F |
 |  | 8 | speed of the animations | `animation_speed` | F |
@@ -209,7 +208,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 18 | curve | `monitor_curve` | F |
 | Pictures | 19 | scenes from the player's own pictures (#904, #1021) | `own_pictures` | - |
 
-19 rows, 5 headings; the size of the picture comes with #454, so 18 today.
+19 rows, 5 headings.
 
 ### Sound
 

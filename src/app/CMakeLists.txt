@@ -22,6 +22,7 @@ openmoo2_add_module(app
         src/comforts_fleets.cpp
         src/data_names.cpp
         src/display_rows.cpp
+        src/picture_row.cpp
         src/display_store.cpp
         src/game_inputs.cpp
         src/game_menu.cpp

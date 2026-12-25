@@ -102,8 +102,13 @@ constexpr std::int32_t even_up(std::int64_t v) noexcept {
     return to_i32(v + (v & 1));
 }
 
+// The stage that covers the window at a whole-number scale: at each edge at most half a dot is cut off.
+constexpr Size stage_at(Size output, std::int32_t k) noexcept {
+    return {even_up(ceil_div(output.w, k)), even_up(ceil_div(output.h, k))};
+}
+
 // The classic picture as large as it goes, on a wider or higher stage.
-Presentation wide(Size output, const ScalingSettings& s) noexcept {
+Presentation wide_automatic(Size output, const ScalingSettings& s) noexcept {
     constexpr Size base = kClassicSize;
     const std::int64_t w = output.w;
     const std::int64_t h = output.h;
@@ -114,7 +119,7 @@ Presentation wide(Size output, const ScalingSettings& s) noexcept {
     // stretched.
     const std::int64_t covered = std::int64_t{k} * (height_limits ? base.h : base.w);
     const std::int64_t side = height_limits ? h : w;
-    const Size stage = k < 1 ? base : Size{even_up(ceil_div(w, k)), even_up(ceil_div(h, k))};
+    const Size stage = k < 1 ? base : stage_at(output, k);
     const bool few_rows = stage.h - base.h <= kMaxAddedRows;
     if (k >= 1 && (covered == side || (!s.fill && (few_rows || covered * 8 >= side * 7)))) {
         return {.logical = stage, .dest = centre(output, scaled(stage, k)), .scale = k, .smooth = false};
@@ -129,6 +134,18 @@ Presentation wide(Size output, const ScalingSettings& s) noexcept {
         dest.h = to_i32(ceil_div(std::int64_t{filled.h} * w, base.w));
     }
     return {.logical = filled, .dest = centre(output, dest), .scale = 0, .smooth = false, .sharp = true};
+}
+
+// The player's step, or the automatic size: also when the step is that one, and when the window has no room for it.
+Presentation wide(Size output, const ScalingSettings& s) noexcept {
+    const Presentation automatic = wide_automatic(output, s);
+    const PictureSteps steps = picture_steps(output);
+    const std::int32_t k = std::max(s.zoom, steps.smallest);
+    if (s.zoom <= 0 || s.fill || k > steps.largest || k == automatic.scale) {
+        return automatic;
+    }
+    const Size stage = stage_at(output, k);
+    return {.logical = stage, .dest = centre(output, scaled(stage, k)), .scale = k, .chosen = true};
 }
 
 }  // namespace
@@ -156,6 +173,27 @@ std::int32_t widescreen_canvas_width(Size stage) noexcept {
 
 std::int32_t widescreen_canvas_height(Size stage) noexcept {
     return std::max(stage.h, kClassicSize.h);
+}
+
+PictureSteps picture_steps(Size output) noexcept {
+    const std::int32_t largest = std::min(output.w / kClassicSize.w, output.h / kClassicSize.h);
+    const auto dots = [&](std::int32_t k) {
+        const Size stage = stage_at(output, k);
+        return std::int64_t{stage.w} * stage.h;
+    };
+    std::int32_t smallest = 1;
+    while (smallest <= largest && dots(smallest) > kMostChosenDots) {
+        ++smallest;
+    }
+    // A window of a very odd shape can have too many dots at every scale.
+    return smallest <= largest ? PictureSteps{smallest, largest} : PictureSteps{};
+}
+
+std::int32_t scale_in_tenths(const Presentation& p) noexcept {
+    if (p.logical.h <= 0) {
+        return 0;
+    }
+    return to_i32(floor_div(std::int64_t{p.dest.h} * 20 + p.logical.h, std::int64_t{p.logical.h} * 2));
 }
 
 std::int32_t auto_zoom(std::int32_t output_height) noexcept {

@@ -142,6 +142,7 @@ struct PlanetsListState {
     std::int32_t warning_frame = 0;  // light frame of the open box: steps 0..6 and back, one step per pass
     std::int32_t warning_step = 1;
     bool warning_open = false;  // the warning box is up (modal: any click or key closes it)
+    BoxScale boxes{};           // how it stands on the picture (#454)
     std::string warning{};      // its text
 };
 
@@ -228,6 +229,10 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
+    [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {
+        return entries_.fills(PlanetsListLayout::for_canvas(canvas).rows(), PlanetsListLayout::for_canvas(than).rows(),
+                              [this] { return state_.list.order.size(); });
+    }
     [[nodiscard]] const PlanetsListLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -284,6 +289,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    OpeningCount entries_{};
     // The original's list does not wait in its loop (5.7 passes a timer tick at the measured speed of the computer):
     // the list moves once a timer tick, our choice (docs/re/animation-speeds.md). The warning box waits two ticks a
     // pass.

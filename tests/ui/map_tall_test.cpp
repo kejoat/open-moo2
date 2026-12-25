@@ -122,7 +122,7 @@ TEST_CASE("tall map: no more rows are today's layout, more rows only move and ne
 
 TEST_CASE("tall map: the frame fills the canvas, its buttons and boxes are the same pictures", "[ui][galaxy][tall]") {
     const render::Sprite frame = open_frame();
-    for (const std::int32_t width : {640, 854, 960, 1280}) {
+    for (const std::int32_t width : {640, 854, 960, 1280, 1920}) {
         const MapLayout flat = MapLayout::for_width(width);
         const ui::WideFrame before = ui::make_wide_frame(frame, flat);
         for (const std::int32_t rows : {1, 45, 60, 120, 240}) {

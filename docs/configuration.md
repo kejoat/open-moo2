@@ -116,6 +116,13 @@ window_size = auto
 # Only in the Remake.
 widescreen = fill
 
+# Size of the galaxy map, the battles and the long lists: window pixels for each dot of the game. Smaller =
+# you see more of them, with smaller letters; auto = as large as possible, like all other screens. A number
+# that does not fit the window counts as the nearest one that does. Only with widescreen = crisp.
+# Values: auto, or a whole number 1 to 16. Default: auto. Example: picture_size = 2
+# Only in the Remake.
+picture_size = auto
+
 # Wait for the screen, so the picture does not tear. --vsync and --no-vsync win.
 # Values: true or false. Default: true. Example: vsync = false
 vsync = true

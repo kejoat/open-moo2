@@ -44,6 +44,7 @@ struct Running {
     app::SettingsKeeper keeper;
     app::SettingsHost host;
     app::DisplayRows display;
+    app::PictureRow picture{[] { return render::Size{3840, 2160}; }};  // (#454)
 
     static platform::StartPlan start(test::MadeUpDevice& device) {
         const platform::StartPlan plan = platform::plan_start(device.all, {.fullscreen = false});
@@ -75,6 +76,7 @@ struct Running {
         session.last_rules_remake = stored.last_rules_remake;
         app::apply_program_settings(options, loaded.config.program, false);
         waits = options.vsync;
+        host.picture = &picture;
         host.vsync = {.get = [this] { return options.vsync; },
                       .set =
                           [this](bool on) {
@@ -109,7 +111,12 @@ struct Running {
             nullptr, shown, [this](const ComfortSettings& v, bool accepted) { keeper.take(v, accepted); },
             ui::SettingsList{.title = ui::settings_page_info(page).title,
                              .rows = ui::page_rows(page, app::all_setting_rows(session, host, &display))});
-        screen->set_refresh([this](ComfortSettings&, std::vector<ui::SettingRow>& rows) { display.refresh(rows); });
+        screen->set_refresh([this](ComfortSettings& v, std::vector<ui::SettingRow>& rows) {
+            display.refresh(rows);
+            picture.refresh(rows, v);
+        });
+        screen->set_lock(
+            [self = screen.get()](const ui::SettingRow& row) { return app::picture_size_lock(self->values(), row); });
         screen->set_cancel(keeper.remember());
         return screen;
     }
@@ -215,13 +222,15 @@ TEST_CASE("settings cancel: Accept writes everything at once, also the lines of 
     change("vsync");
     change("skip_intro");
     change("start_as");
+    change("picture_size");
+    CHECK(run.comfort.picture_size == 3);  // at once, the file waits
     CHECK(run.device.full);
     CHECK(bytes(run.file) == kPlayersFile);
     CHECK(page->handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
     const std::string text = bytes(run.file);
     for (const char* line :
          {"# my own words\r\n", "start_as = fullscreen\r\n", "monitor = Right\r\n", "vsync = true\r\n",
-          "skip_intro = true\r\n", "my_line = 5\r\n", "window_size = 700x500\r\n"}) {
+          "skip_intro = true\r\n", "picture_size = 3\r\n", "my_line = 5\r\n", "window_size = 700x500\r\n"}) {
         INFO(line);
         CHECK(text.find(line) != std::string::npos);
     }
@@ -232,6 +241,67 @@ TEST_CASE("settings cancel: Accept writes everything at once, also the lines of 
     next->handle(key(ui::Key::escape));
     CHECK(bytes(run.file) == text);
     CHECK(run.device.full);
+}
+
+TEST_CASE("settings cancel: the picture size with Accept, Default and Cancel (#454)", "[app][settings][picture-size]") {
+    const std::string text = "[graphics]\r\nwidescreen = crisp\r\npicture_size = 2\r\n";
+    Running run("picture", text);
+    REQUIRE(run.stored.picture_size == 2);
+    const auto click = [](ui::SettingsScreen& page, ui::PageButton button) {
+        const render::Rect r = page.layout().button(button);
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = {r.x + r.w / 2, r.y + r.h / 2};
+            page.handle(e);
+        }
+    };
+    const auto step = [](ui::SettingsScreen& page) {  // a click on the line itself
+        const auto at = std::ranges::find(page.rows(), "picture_size", &ui::SettingRow::key) - page.rows().begin();
+        page.handle(key(ui::Key::home));
+        for (std::size_t v = 0; v < page.layout().visible(); ++v) {
+            const ui::SettingsLine* line = page.line_at(v);
+            if (line != nullptr && !line->heading && line->row == static_cast<std::size_t>(at)) {
+                const render::Rect r = page.layout().line(v);
+                ui::InputEvent e;
+                e.type = ui::InputEvent::Type::mouse_down;
+                e.pos = {r.x + 40, r.y + r.h / 2};
+                page.handle(e);
+                e.type = ui::InputEvent::Type::mouse_up;
+                page.handle(e);
+                return;
+            }
+        }
+        FAIL("the line is not on the page");
+    };
+    {  // Cancel: seen at once, gone again, also after Default
+        const auto page = run.open(ui::SettingsPage::graphics);
+        step(*page);
+        CHECK(run.comfort.picture_size == 0);  // 2x is the smallest: round to automatic
+        step(*page);
+        CHECK(run.comfort.picture_size == 3);
+        click(*page, ui::PageButton::standard);
+        CHECK(run.comfort.picture_size == 0);
+        CHECK(bytes(run.file) == text);
+        click(*page, ui::PageButton::cancel);
+        CHECK(run.comfort.picture_size == 2);
+        CHECK(run.stored.picture_size == 2);
+        CHECK(bytes(run.file) == text);
+    }
+    {  // Default and Accept
+        const auto page = run.open(ui::SettingsPage::graphics);
+        click(*page, ui::PageButton::standard);
+        click(*page, ui::PageButton::accept);
+        CHECK(run.comfort.picture_size == 0);
+        CHECK(bytes(run.file).find("picture_size = auto\r\n") != std::string::npos);
+    }
+    {  // a step and Accept
+        const auto page = run.open(ui::SettingsPage::graphics);
+        step(*page);
+        click(*page, ui::PageButton::accept);
+        CHECK(run.comfort.picture_size == 3);
+        CHECK(bytes(run.file).find("picture_size = 3\r\n") != std::string::npos);
+    }
 }
 
 TEST_CASE("settings cancel: a program that ends with a page open keeps the changes (#787)", "[app][settings]") {

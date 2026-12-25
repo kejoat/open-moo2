@@ -180,17 +180,39 @@ HintPlace message_place(render::Size text, render::Size screen, std::span<const 
     return {{(screen.w - text.w) / 2 - kPadX, kMessageTop, text.w + 2 * kPadX, text.h + 2 * kPadY}, 1};
 }
 
+namespace {
+
+// The size of the picture the places are worked out in.
+render::Size boxes_picture(const Surface& surface, const BoxScale& boxes) {
+    return boxes.factor > 1 ? boxes.picture : surface.pixels().size();
+}
+
+// A place on the boxes' picture, on the whole one.
+HintPlace on_whole(const HintPlace& place, const BoxScale& boxes) {
+    return boxes.factor > 1 ? HintPlace{boxes.to_whole(place.box), place.factor * boxes.factor} : place;
+}
+
+}  // namespace
+
 // The hint at the pointer, and the message at the top.
 void draw_hint(Surface& surface, const render::FontSet& fonts, std::string_view text, render::Point at,
-               render::Rect about, std::int32_t factor) {
+               render::Rect about, std::int32_t factor, const BoxScale& boxes) {
     const Hint hint(fonts, text);
-    hint.draw(surface, tooltip_place(hint.size(), at, about, surface.pixels().size(), factor));
+    if (boxes.factor > 1) {
+        at = boxes.to_box(at);
+        about = about.empty() ? about : boxes.to_box(about);
+    }
+    hint.draw(surface, on_whole(tooltip_place(hint.size(), at, about, boxes_picture(surface, boxes), factor), boxes));
 }
 
 void draw_message(Surface& surface, const render::FontSet& fonts, std::string_view text,
-                  std::span<const render::Rect> about, std::int32_t factor) {
+                  std::span<const render::Rect> about, std::int32_t factor, const BoxScale& boxes) {
     const Hint hint(fonts, text);
-    hint.draw(surface, message_place(hint.size(), surface.pixels().size(), about, factor));
+    std::vector<render::Rect> free(about.begin(), about.end());
+    if (boxes.factor > 1) {
+        std::ranges::transform(free, free.begin(), [&](const render::Rect& r) { return boxes.to_box(r); });
+    }
+    hint.draw(surface, on_whole(message_place(hint.size(), boxes_picture(surface, boxes), free, factor), boxes));
 }
 
 // Shows a message for a while.
@@ -255,16 +277,16 @@ render::Rect ComfortLayer::thing_at(render::Point at) const {
 }
 
 // Draws both over the screen.
-void ComfortLayer::draw(Surface& surface) const {
+void ComfortLayer::draw(Surface& surface, const BoxScale& boxes) const {
     if (!fonts_) {
         return;
     }
-    const std::int32_t factor = access_look().large_boxes ? larger_hint(surface.pixels().size()) : 1;
+    const std::int32_t factor = access_look().large_boxes ? larger_hint(boxes_picture(surface, boxes)) : 1;
     if (!tooltip_.empty()) {
-        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor);
+        draw_hint(surface, *fonts_, tooltip_, at_, tooltip_about_, factor, boxes);
     }
     if (!message_.empty()) {
-        draw_message(surface, *fonts_, message_, message_about_, factor);
+        draw_message(surface, *fonts_, message_, message_about_, factor, boxes);
     }
 }
 

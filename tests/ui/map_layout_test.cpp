@@ -38,7 +38,7 @@ TEST_CASE("map layout: 640 columns are the original's", "[ui][galaxy][wide]") {
 }
 
 TEST_CASE("map layout: every original column stays and the rows fill the canvas", "[ui][galaxy][wide]") {
-    const std::int32_t width = GENERATE(642, 768, 854, 960, 1120, 1148, 1280);
+    const std::int32_t width = GENERATE(642, 768, 854, 960, 1120, 1148, 1280, 1708, 1920, 2560);
     const MapLayout l = MapLayout::for_width(width);
     CAPTURE(width);
     for (std::int32_t y = 0; y < 480; ++y) {
