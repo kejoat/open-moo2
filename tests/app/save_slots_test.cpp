@@ -569,7 +569,10 @@ TEST_CASE("saves: a folder that cannot be created is an error and the turn goes 
     REQUIRE(app::end_turn(g.session).empty());
     CHECK(g.session.save->header.stardate_x10 == 35005);
     REQUIRE_FALSE(g.session.pending_reports.empty());
-    CHECK(g.session.pending_reports.back().find("auto-save") != std::string::npos);
+    CHECK(g.session.pending_reports.back() == render::utf8_to_font_text(app::auto_not_saved_text(g.session)));
+    CHECK(app::auto_not_saved_text(g.session).find("the save folder cannot be reached") != std::string::npos);
+    g.session.language = Language::german;
+    CHECK(app::auto_not_saved_text(g.session).find("nicht erreichbar") != std::string::npos);
     fs::remove(g.root);
 }
 
@@ -772,6 +775,33 @@ TEST_CASE("saves: when the game cannot be saved the player reads whole sentences
                                                                                              : "no save folder."));
         }
     }
+}
+
+TEST_CASE("saves: the box after a turn whose automatic save failed has plain words (#1084)", "[app][saves][turn]") {
+    for (const Language language : {Language::english, Language::german}) {
+        Game g = running_game("openmoo2-not-saved-turn", save::SidecarMode::modern, 35004);
+        g.session.language = language;
+        fs::create_directories(g.root / "SAVE10.omsave" / "in-the-way");
+        REQUIRE(app::end_turn(g.session).empty());
+        const std::string words = render::utf8_to_font_text(app::auto_not_saved_text(g.session));
+        CHECK(std::ranges::count(g.session.pending_reports, words) == 1);
+        for (const std::string& report : g.session.pending_reports) {
+            CHECK(report.find("cannot replace") == std::string::npos);
+        }
+    }
+}
+
+TEST_CASE("saves: a slot that holds a save of the original is named as the reason (#1084)", "[app][saves]") {
+    Game g = running_game("openmoo2-not-saved-original", save::SidecarMode::modern);
+    fs::create_directories(g.root);
+    REQUIRE(save::write_original_save_file(g.root / "SAVE3.omsave", synthetic_game(21, 35040)).has_value());
+    REQUIRE_FALSE(app::save_to_slot(g.session, 3, "x").empty());
+    g.session.language = Language::english;
+    CHECK(app::slot_not_saved_text(g.session, 3).find("SAVE3.omsave: This is a save of the original game.") !=
+          std::string::npos);
+    g.session.language = Language::german;
+    CHECK(app::slot_not_saved_text(g.session, 3).find("Spielstand des Originals") != std::string::npos);
+    CHECK(app::slot_not_saved_text(g.session, 4).find("Spielstand des Originals") == std::string::npos);
 }
 
 TEST_CASE("closing the window: a second place takes the game when slot 10 cannot be written (#603)", "[app][saves]") {
