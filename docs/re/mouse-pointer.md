@@ -10,8 +10,8 @@ Code: `src/ui/pointer.*`, `ui::Screen::pointer_cursor`, app main loop. Format of
 - **The game never uses the DOS mouse driver's own cursor.** It reads the mouse position from the driver and draws one
   of the 20 images itself. The images come from the palette entry the current screen loaded (`palette_load` keeps a
   pointer to entry + 0x400), so every screen's pointer uses that screen's palette indices (*verified* with the pictures of the main menu and the map, below).
-- **Position and hot spot (verified):** the image's top-left pixel sits on the mouse position; there is no hot-spot
-  offset for any of the 20 images. The galaxy map with the mouse at (98, 374): all 576 pixels of the 24 x 24 box equal
+- **Position (verified):** the image's top-left pixel sits on the mouse position, for all of the 20 images; which point of it
+  counts for a click is another matter ("Which point counts"). The galaxy map with the mouse at (98, 374): all 576 pixels of the 24 x 24 box equal
   "image 0 through palette 0 where the image index is not 0, the frame behind it elsewhere".
 - **Transparency (verified):** image index 0 is transparent; every other index is written as the palette colour.
 - **Clipping (verified):** only the part inside the 640 x 480 screen is drawn (width = min(24, 640 - x), height =
