@@ -28,30 +28,30 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Ziele, Schiffe und Waffen, die ein Computergegner bevorzugt, werden aus seinen Volkseigenschaften gelost, "
      "aber besserer Schiffsangriff, bessere Schiffsverteidigung und viel Nahrung zählen nichts. Fix: Jede Eigenschaft "
      "zählt. Andere Gegner in jedem neuen Spiel."},
-    {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
-     "KI bewertet Kolonien mit eigenen Merkmalen",
-     "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
-     "defence buildings with the costs and the danger mark of another colony. Fix: its own traits and the right "
-     "colony. Changes AI play.",
-     "1.31: Die KI bewertet eine Kolonie mit den Nahrungs-, Wasser- und Schwerkraft-Merkmalen der Kolonisten "
-     "statt den eigenen und wählt Abwehranlagen mit Kosten und Gefahrenmarke einer anderen Kolonie. Fix: eigene "
-     "Merkmale, richtige Kolonie. Ändert das KI-Spiel."},
+    {"fix.ai.colony_worth_flags", F, false, true, "Computer players rate colonies by their own race",
+     "Computergegner bewerten Kolonien nach ihrem Volk",
+     "1.31: a computer player rates a colony by the race that lives there instead of its own, and picks defence "
+     "buildings by the costs and the danger of another colony. Fix: its own race and the right colony count. Computer "
+     "players play differently.",
+     "1.31: Ein Computergegner bewertet eine Kolonie nach dem Volk, das dort lebt, statt nach dem eigenen, und wählt "
+     "Abwehranlagen nach Kosten und Gefahr einer anderen Kolonie. Fix: Es zählen das eigene Volk und die richtige "
+     "Kolonie. Computergegner spielen dadurch anders."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
      "Siedlungsbasis nur mit freiem Planeten",
-     "1.31: the base that settles a planet of the same star is offered although only another empire's outpost is left "
-     "there, and is scrapped when it is finished. When the star is full, other finished bases vanish without a word, "
-     "and giving up one gives up all. Fix: it needs a free planet or an own outpost, a message tells what is scrapped, "
-     "and one YES gives up one base.",
-     "1.31: Die Basis, die einen Planeten desselben Sterns besiedelt, wird angeboten, obwohl dort nur noch ein fremder "
-     "Außenposten ist, und nach dem Bau verschrottet. Ist der Stern voll, verschwinden andere fertige Basen ohne ein "
-     "Wort, und wer eine aufgibt, verliert alle. Fix: Sie braucht einen freien Planeten oder eigenen Außenposten, eine "
-     "Meldung nennt das Verschrottete, und ein JA gibt eine Basis auf."},
+     "1.31: you can build a settlement base although only another empire's outpost is left at the star; it is then "
+     "scrapped. When the star is full, other finished bases vanish without a word, and giving up one gives up all. "
+     "Fix: the base needs a free planet or your own outpost, each base asks for itself, and a message tells what was "
+     "scrapped.",
+     "1.31: Du kannst eine Siedlungsbasis bauen, obwohl beim Stern nur noch ein fremder Außenposten ist; sie wird dann "
+     "verschrottet. Ist der Stern voll, verschwinden andere fertige Basen ohne ein Wort, und wer eine aufgibt, "
+     "verliert alle. Fix: Sie braucht einen freien Planeten oder deinen eigenen Außenposten, jede Basis fragt für "
+     "sich, und Verschrottetes wird gemeldet."},
     {"fix.colony.bought_item_locked", F, true, true, "Nothing goes before a bought item",
      "Nichts kommt vor einen gekauften Auftrag",
-     "1.31: a line of the build queue picked up before the purchase stays picked, so the next item goes before the "
-     "bought one and gets the production that was paid for. Fix: the bought item stays first.",
-     "1.31: Eine vor dem Kauf aufgenommene Zeile der Bauliste bleibt aufgenommen, der nächste Auftrag kommt daher vor "
-     "den gekauften und bekommt die bezahlte Produktion. Fix: Der gekaufte Auftrag bleibt vorn.",
+     "1.31: pick up a line of the build queue, buy the first item, then add another one: it goes before the bought "
+     "item and gets the production you paid for. Fix: the bought item stays first.",
+     "1.31: Nimmst du eine Zeile der Bauliste auf, kaufst den ersten Auftrag und fügst einen weiteren hinzu, steht "
+     "dieser vorn und bekommt die bezahlte Produktion. Fix: Der gekaufte Auftrag bleibt vorn.",
      true},
     {"fix.colony.foreign_outpost_safe", F, false, true, "No settling on a foreign outpost",
      "Kein Siedeln auf fremden Außenposten",
@@ -72,34 +72,34 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Etwas mehr Truppen. Vorerst in keinem Modus empfohlen: In unseren Testspielen hatten die Computergegner am Ende "
      "weniger Kolonien, im Mittel etwa drei."},
     {"fix.colony.refit_taken_back", F, false, true, "Cancelled refit keeps the ship",
-     "Abgebrochener Umbau behält das Schiff",
-     "1.31: a refit that was just ordered costs the ship when it is taken out of the queue again or the build screen "
-     "is "
-     "left with CANCEL. Fix: until the build screen is left with OK, the ship stays as it was, without a question. A "
-     "refit ordered before is still lost with its ship when it is taken out.",
-     "1.31: Ein eben bestellter Umbau kostet das Schiff, wenn man ihn wieder aus der Bauliste nimmt oder den "
-     "Bauschirm mit CANCEL verlässt. Fix: Bis man den Bauschirm mit OK verlässt, bleibt das Schiff, wie es war, ohne "
-     "Frage. Ein früher bestellter Umbau geht weiter mit dem Schiff verloren, wenn man ihn herausnimmt."},
-    {"fix.colony.repeat_cancel_after_purchase", F, true, true, "No money from cancelled repeat builds",
-     "Kein Geld aus abgebrochenen Wiederholungsbauten",
-     "1.31: cancelling the repeat of an item bought this turn keeps the money as stored production. Fix: no production "
-     "from it. The order for such a queue is refused.",
-     "1.31: Wird die Wiederholung eines in diesem Zug gekauften Postens abgebrochen, bleibt das Geld als Produktion. "
-     "Fix: keine Produktion daraus. Der Befehl für eine solche Warteschlange wird abgelehnt."},
-    {"fix.colony.settler_job_check", F, true, true, "Farmers sent by the fields of their new home",
-     "Siedler als Bauern nach den Feldern am Ziel",
-     "1.31: colonists put down on the farmers of another colony are checked against the fields of the colony they "
-     "leave. From a world without fields they are refused, and to one they are accepted. Fix: the fields of their new "
-     "colony count.",
-     "1.31: Kolonisten, die man auf die Bauern einer anderen Kolonie setzt, werden nach den Feldern der Kolonie "
-     "geprüft, die sie verlassen. Von einer Welt ohne Felder werden sie abgelehnt, zu einer solchen angenommen. Fix: "
-     "Die Felder am Ziel zählen."},
+     "Abgebrochenes Umrüsten behält das Schiff",
+     "1.31: order a refit, then take it out of the queue again or leave the build screen with CANCEL, and the ship is "
+     "lost. Fix: until you leave with OK the ship stays as it was, without a question. A refit ordered earlier is "
+     "still lost with its ship when you take it out.",
+     "1.31: Bestellst du das Umrüsten eines Schiffs und nimmst es gleich wieder aus der Bauliste oder verlässt den "
+     "Baubildschirm mit CANCEL, ist das Schiff verloren. Fix: Bis du mit OK bestätigst, bleibt das Schiff ohne Frage, "
+     "wie es war. Nimmst du ein früher bestelltes Umrüsten heraus, ist das Schiff weiter verloren."},
+    {"fix.colony.repeat_cancel_after_purchase", F, true, true, "No money from cancelled repeats",
+     "Kein Geld aus abgebrochenen Wiederholungen",
+     "1.31: buy an item that is set to repeat, cancel the repeat in the same turn, and the money stays as stored "
+     "production. Fix: the repeat of a bought item cannot be cancelled in that turn.",
+     "1.31: Kaufst du einen Auftrag mit Wiederholung und brichst sie im selben Zug ab, bleibt das Geld als Produktion "
+     "liegen. Fix: Die Wiederholung eines gekauften Auftrags lässt sich in diesem Zug nicht abbrechen."},
+    {"fix.colony.settler_job_check", F, true, true, "Settlers farm where there are fields",
+     "Siedler werden Bauern, wo es Felder gibt",
+     "1.31: when you send colonists to the farmers of another colony, the fields of the colony they leave count. So "
+     "they are refused although there are fields, or sent to a world without any. Fix: the fields of their new colony "
+     "count.",
+     "1.31: Schickst du Kolonisten zu den Bauern einer anderen Kolonie, zählen die Felder der Kolonie, die sie "
+     "verlassen. So werden sie abgelehnt, obwohl es dort Felder gibt, oder auf eine Welt ohne Felder geschickt. Fix: "
+     "Es zählen die Felder der neuen Kolonie."},
     {"fix.colony.spy_without_room", F, false, true, "Spy without room", "Spion ohne Platz",
-     "1.31: a spy that finds no room (63) brings 101 BC for 100 production, twice as much as trade goods, and the item "
-     "behind the spies is lost from the build queue. Fix: it brings as much as trade goods, and the next item stays.",
-     "1.31: Ein Spion, der keinen Platz mehr findet (63), bringt 101 BC für 100 Produktion, doppelt so viel wie "
-     "Handelsgüter, und der Auftrag hinter den Spionen fällt aus der Bauliste. Fix: Er bringt so viel wie "
-     "Handelsgüter, und der nächste Auftrag bleibt."},
+     "1.31: when a spy is finished and all 63 places are taken, you get 101 BC for 100 production, twice as much as "
+     "for trade goods, and the next item of the build queue is lost. Fix: you get as much as for trade goods, and the "
+     "next item stays.",
+     "1.31: Wird ein Spion fertig und alle 63 Plätze sind belegt, bekommst du 101 BC für 100 Produktion, doppelt so "
+     "viel wie für Handelswaren, und der nächste Auftrag der Bauliste geht verloren. Fix: Du bekommst so viel wie für "
+     "Handelswaren, und der nächste Auftrag bleibt."},
     {"fix.combat.battle_signs", F, true, true, "Signs in battle tell the truth", "Anzeigen im Kampf stimmen",
      "1.31: the word for a ship that cannot move comes and goes a round late; a weapon without ammunition looks the "
      "same switched on and off; missiles point the wrong way after their target jumped, and so do fighters on their "
@@ -107,7 +107,7 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "sound only.",
      "1.31: Das Wort für ein unbewegliches Schiff kommt und geht eine Runde zu spät; eine Waffe ohne Munition sieht "
      "an- und abgeschaltet gleich aus; Raketen zeigen nach einem Sprung ihres Ziels in die falsche Richtung, ebenso "
-     "Jäger auf dem Heimweg; ein Offizier ist zu hören, wenn Schiffe ohne Offizier explodieren. Fix: Diese Anzeigen "
+     "Jäger auf dem Heimweg; ein Anführer ist zu hören, wenn Schiffe ohne Anführer explodieren. Fix: Diese Anzeigen "
      "stimmen. Nur Bild und Ton."},
     {"fix.combat.black_hole_retreat", F, false, true, "No retreat out of a black hole",
      "Kein Rückzug aus einem Schwarzen Loch",
@@ -127,10 +127,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "werfen einmal Bomben. Bombardieren wird doppelt so stark, auch für die Computergegner. Darum ist es vorerst in "
      "keinem Modus empfohlen."},
     {"fix.combat.broken_cloak", F, false, true, "A broken cloak hides no ship", "Defekte Tarnung verbirgt kein Schiff",
-     "1.31: a ship stays hidden when its hiding device is destroyed, and it hides again after a shot. Fix: it "
-     "is seen at once and stays so until the device is repaired. Changes battles.",
-     "1.31: Ein Schiff bleibt verborgen, wenn sein Tarngerät zerstört ist, und verbirgt sich auch nach einem "
-     "Schuss wieder. Fix: Es ist sofort zu sehen, bis das Gerät repariert ist. Ändert Kämpfe."},
+     "1.31: a ship stays hidden although its hiding device is destroyed. Fix: it is seen at once, until the device is "
+     "repaired. Changes battles.",
+     "1.31: Ein Schiff bleibt verborgen, obwohl sein Tarngerät zerstört ist. Fix: Es ist sofort zu sehen, bis das "
+     "Gerät repariert ist. Ändert Kämpfe."},
     {"fix.combat.broken_weapon_fires", F, false, true, "Broken weapons do not fire", "Zerstörte Waffen feuern nicht",
      "1.31: weapons that are destroyed after they were loaded for the turn still fire in that turn. Fix: only weapons "
      "that still work fire. Changes battles.",
@@ -141,56 +141,52 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: the experience of the crews counts when marines raid a ship, and the computer counts on it when it plans a "
      "boarding, but it has no effect when they try to capture the ship. Fix: it counts there in the same way. Changes "
      "battles.",
-     "1.31: Die Erfahrung der Besatzungen zählt bei einem Überfall, und der Computer rechnet damit, wenn er das Entern "
-     "plant, aber beim Versuch, das Schiff zu erobern, hat sie keine Wirkung. Fix: Sie zählt dort genauso. Ändert "
-     "Kämpfe."},
-    {"fix.combat.captured_carrier_fighters", F, false, true, "Fighters of a taken ship stay loyal",
-     "Jäger eines geenterten Schiffs bleiben treu",
-     "1.31: fighters whose carrier is taken by the enemy turn against their own side once they lose their "
-     "target. Fix: they look for an enemy of their own side; without one they are gone. Changes battles.",
-     "1.31: Jäger, deren Trägerschiff der Feind entert, wenden sich gegen die eigene Seite, sobald sie ihr "
-     "Ziel verlieren. Fix: Sie suchen einen Feind ihrer eigenen Seite; gibt es keinen, sind sie verloren. "
+     "1.31: Die Erfahrung der Besatzungen zählt bei einem Überfall, und der Computergegner rechnet damit, wenn er das "
+     "Entern plant, aber beim Versuch, das Schiff zu kapern, hat sie keine Wirkung. Fix: Sie zählt dort genauso. "
      "Ändert Kämpfe."},
+    {"fix.combat.captured_carrier_fighters", F, false, true, "Fighters of a captured ship stay loyal",
+     "Jäger eines gekaperten Schiffs bleiben treu",
+     "1.31: fighters whose carrier is captured turn against their own side once they lose their target. Fix: they look "
+     "for an enemy of their own side; without one they are gone. Changes battles.",
+     "1.31: Jäger, deren Trägerschiff gekapert wird, wenden sich gegen die eigene Seite, sobald sie ihr Ziel "
+     "verlieren. Fix: Sie suchen einen Feind ihrer eigenen Seite; gibt es keinen, sind sie verloren. Ändert Kämpfe."},
     {"fix.combat.captured_retreat", F, false, true, "A captured ship does not retreat",
      "Ein gekapertes Schiff zieht sich nicht zurück",
      "1.31: when boarding shuttles take a ship while it is turning to leave the battle, it leaves all the same, with "
-     "its new owner. Fix: it stays, as a ship does that is taken a moment earlier. Changes such battles.",
-     "1.31: Erobern Entermannschaften aus Shuttles ein Schiff, während es sich zum Verlassen des Kampfes dreht, "
-     "verlässt "
-     "es ihn trotzdem, mit seinem neuen Besitzer. Fix: Es bleibt, wie ein Schiff, das einen Augenblick früher erobert "
-     "wird. Ändert solche Kämpfe."},
+     "its new owner. Fix: it stays, as if it had been taken a moment earlier. Changes such battles.",
+     "1.31: Kapern Entermannschaften aus Shuttles ein Schiff, während es sich zum Verlassen des Kampfes dreht, "
+     "verlässt es ihn trotzdem, mit seinem neuen Besitzer. Fix: Es bleibt, als wäre es einen Augenblick früher "
+     "gekapert worden. Ändert solche Kämpfe."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
-     "1.31: a ship's evasion special can save a missile, structure-breaking weapons do their extra damage twice, "
-     "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a destroyed target. "
-     "Fix: none of this. Changes battles.",
-     "1.31: Das Ausweich-Extra eines Schiffs kann eine Rakete retten, strukturbrechende Waffen machen ihren "
+     "1.31: a ship's evasion device can save a missile, weapons that break structure do their extra damage twice, "
+     "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a wreck. Fix: all four are "
+     "right. Changes battles.",
+     "1.31: Das Ausweichsystem eines Schiffs kann eine Rakete retten, Waffen gegen die Struktur machen ihren "
      "Zusatzschaden doppelt, schnellere Raketen sind nicht schwerer zu treffen, und in Schnellkämpfen feuert ein "
-     "Schiff weiter auf ein zerstörtes Ziel. Fix: nichts davon. Ändert Kämpfe."},
+     "Schiff weiter auf ein Wrack. Fix: Alle vier stimmen. Ändert Kämpfe."},
     {"fix.combat.defence_range_at_moment", F, false, true, "Defensive fire at the real distance",
      "Abwehrfeuer auf die wahre Entfernung",
      "1.31: a ship that flies past is shot at as if it still stood where its move began, so it is hardly hit. "
      "Fix: the distance and the side at that moment count. Changes battles.",
      "1.31: Auf ein vorbeifliegendes Schiff wird geschossen, als stünde es noch am Anfang seines Zuges; es "
      "wird kaum getroffen. Fix: Entfernung und Seite in diesem Augenblick zählen. Ändert Kämpfe."},
-    {"fix.combat.explosion_draws", F, false, true, "Explosions without random draws",
-     "Explosionen ohne Zufallsziehungen",
-     "1.31: with the combat effects on, the explosion of a ship shakes the ships near it with draws from the game's "
-     "random numbers, so a battle plays differently with effects on or off and with other explosion pictures. Fix: no "
-     "draws; the exploding ship is gone before its blast hits. Changes battle results.",
-     "1.31: Bei eingeschalteten Kampfeffekten schüttelt die Explosion eines Schiffs die Schiffe in der Nähe mit "
-     "Ziehungen aus den Zufallszahlen des Spiels, daher verläuft ein Kampf mit und ohne Effekte und mit anderen "
-     "Explosionsbildern verschieden. Fix: keine Ziehungen; das explodierende Schiff ist weg, bevor seine Druckwelle "
-     "trifft. Ändert Kampfergebnisse."},
+    {"fix.combat.explosion_draws", F, false, true, "Combat effects use no random numbers",
+     "Kampfeffekte ohne Zufallszahlen",
+     "1.31: explosions and some other effects use up random numbers of the battle, so the same battle ends differently "
+     "with the combat effects on or off. Fix: pictures and sounds use up none, and an exploding ship is gone before "
+     "its blast hits. Changes battle results.",
+     "1.31: Explosionen und einige andere Effekte verbrauchen Zufallszahlen des Kampfes, daher endet derselbe Kampf "
+     "mit und ohne Kampfeffekte verschieden. Fix: Bilder und Klänge verbrauchen keine mehr, und ein explodierendes "
+     "Schiff ist weg, bevor seine Druckwelle trifft. Ändert Kampfergebnisse."},
     {"fix.combat.fast_ships_without_drive", F, false, true, "Fast ships fight without a drive",
      "Schnelle Schiffe kämpfen ohne Antrieb",
      "1.31: a race with fast ships reaches other stars before it has a drive, but in a battle such a ship stands still "
-     "and counts as an orbital base: it is placed beside the planet and turns on the spot, and when it is lost or "
-     "attacks, the colony can lose its orbital base. Fix: it is a ship and moves with the bonus of its race. Changes "
-     "such battles.",
-     "1.31: Eine Rasse mit schnellen Schiffen erreicht andere Sterne, bevor sie einen Antrieb hat, aber im Kampf steht "
-     "ein solches Schiff still und zählt als Orbitalbasis: Es steht neben dem Planeten und dreht sich auf der Stelle, "
-     "und geht es verloren oder greift es an, kann die Kolonie ihre Orbitalbasis verlieren. Fix: Es ist ein Schiff und "
-     "bewegt sich mit dem Bonus seiner Rasse. Ändert solche Kämpfe."},
+     "beside the planet and counts as an orbital base. When it is lost or attacks, the colony can lose its real one. "
+     "Fix: it is a ship and moves with the bonus of its race. Changes such battles.",
+     "1.31: Ein Volk mit schnellen Schiffen erreicht andere Sterne, bevor es einen Antrieb hat. Im Kampf steht ein "
+     "solches Schiff aber still neben dem Planeten und zählt als Orbitalbasis. Geht es verloren oder greift es an, "
+     "kann die Kolonie ihre echte verlieren. Fix: Es ist ein Schiff und bewegt sich mit dem Bonus seines Volkes. "
+     "Ändert solche Kämpfe."},
     {"fix.combat.fighter_aim_point", F, false, true, "Fighters strike alike from every side",
      "Jäger treffen von jeder Seite gleich",
      "1.31: fighters aim to the right of the target, so from the right they strike at once and from the left "
@@ -213,9 +209,9 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
     {"fix.combat.fled_ship_saved", F, false, true, "A ship that got away is not lost",
      "Ein entkommenes Schiff ist nicht verloren",
      "1.31: when enemy fire breaks half of a ship's drive while it leaves a battle, the ship gets away, but it counts "
-     "as destroyed when the battle is over. Fix: it comes home with its damage and its officer. Changes such battles.",
+     "as destroyed when the battle is over. Fix: it comes home with its damage and its leader. Changes such battles.",
      "1.31: Zerstört feindliches Feuer die Hälfte des Antriebs eines Schiffs, während es einen Kampf verlässt, "
-     "entkommt das Schiff, zählt nach dem Kampf aber als zerstört. Fix: Es kommt beschädigt und mit seinem Offizier "
+     "entkommt das Schiff, zählt nach dem Kampf aber als zerstört. Fix: Es kommt beschädigt und mit seinem Anführer "
      "davon. Ändert solche Kämpfe.",
      true},
     {"fix.combat.frozen_ship_out", F, false, true, "Frozen ships are out of the battle",
@@ -233,13 +229,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Auf ein ganz verborgenes Schiff kann niemand schießen, aber ein Spieler kann es entern, und "
      "Flächenwaffen und Explosionen treffen es. Fix: Beides ist nicht möglich. Ändert Kämpfe."},
     {"fix.combat.immobile_ship_end", F, true, true, "Battle end with a ship that cannot move",
-     "Kampfende mit einem Schiff ohne Geschwindigkeit",
-     "1.31: at the end of a battle the drive of every ship is repaired until it can move; for a ship without combat "
-     "speed, or one still held by enemy beams, the game hangs. Fix: the beams let go and such a ship keeps its drive "
-     "as it is.",
-     "1.31: Am Ende eines Kampfes wird der Antrieb jedes Schiffs repariert, bis es sich bewegen kann; bei einem Schiff "
-     "ohne Kampfgeschwindigkeit oder einem, das noch von feindlichen Strahlen gehalten wird, hängt das Spiel. Fix: Die "
-     "Strahlen lassen los, und ein solches Schiff behält seinen Antrieb, wie er ist."},
+     "Kampfende mit einem unbeweglichen Schiff",
+     "1.31: the game hangs at the end of a battle when a ship cannot move, because it has no combat speed or enemy "
+     "beams still hold it. Fix: the beams let go, and such a ship keeps its drive as it is.",
+     "1.31: Das Spiel hängt am Ende eines Kampfes, wenn sich ein Schiff nicht bewegen kann, weil es keine "
+     "Kampfgeschwindigkeit hat oder feindliche Strahlen es noch halten. Fix: Die Strahlen lassen los, und ein solches "
+     "Schiff behält seinen Antrieb, wie er ist."},
     {"fix.combat.initiative_fraction", F, false, true, "Ship initiative counts all of the attack",
      "Schiffsinitiative zählt den ganzen Angriff",
      "1.31: with ship initiative the ships act by speed plus a tenth of their beam attack, and the tenth is "
@@ -276,10 +271,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "auf. Fix: Es prüft jede Rakete einmal, die Hälfte wird zerstört. Ändert Kämpfe."},
     {"fix.combat.out_of_range_reads", F, true, true, "Ground battery shots are not lost",
      "Schüsse der Bodenbatterie gehen nicht verloren",
-     "1.31: in a quick battle the big ground battery finds no target when every attacker is already too badly "
-     "damaged; its four shots are lost. Fix: they hit an attacker. Changes such battles.",
-     "1.31: Im Schnellkampf findet die große Bodenbatterie kein Ziel, wenn alle Angreifer schon zu stark "
-     "beschädigt sind; ihre vier Schüsse gehen verloren. Fix: Sie treffen einen Angreifer. Ändert solche Kämpfe."},
+     "1.31: in a quick battle the four shots of the big ground battery are lost when every attacker is already badly "
+     "damaged. Fix: they hit an attacker. Changes such battles.",
+     "1.31: Im Schnellkampf gehen die vier Schüsse der großen Bodenbatterie verloren, wenn alle Angreifer schon schwer "
+     "beschädigt sind. Fix: Sie treffen einen Angreifer. Ändert solche Kämpfe."},
     {"fix.combat.planet_range", F, false, true, "Same distance to a planet on all sides",
      "Gleiche Entfernung zum Planeten von allen Seiten",
      "1.31: the distance to a planet is measured to its upper left part. Bombs reach a larger planet from the left and "
@@ -298,10 +293,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "wieder an."},
     {"fix.combat.raid_last_system", F, false, true, "Raids reach the last system",
      "Überfälle erreichen das letzte System",
-     "1.31: raiders never damage the last working system of a ship, because its chance to be picked is 0. Fix: they "
-     "do. Changes such battles.",
-     "1.31: Ein Überfall beschädigt nie das letzte arbeitende System eines Schiffs, weil seine Chance, ausgewählt zu "
-     "werden, 0 ist. Fix: Er tut es. Ändert solche Kämpfe."},
+     "1.31: a raid never damages the last system that still works on a ship. Fix: it can be hit like every other. "
+     "Changes such battles.",
+     "1.31: Ein Überfall beschädigt nie das letzte System, das auf einem Schiff noch arbeitet. Fix: Es kann getroffen "
+     "werden wie jedes andere. Ändert solche Kämpfe."},
     {"fix.combat.repaired_parts_work", F, false, true, "Repaired parts work again", "Reparierte Teile arbeiten wieder",
      "1.31: repairs in a battle do not bring back lost weapons, devices or shields, only their hit points; and "
      "the complete repair after a battle forgets lost weapons. Fix: all of them work again. Changes battles.",
@@ -310,15 +305,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "wieder. Ändert Kämpfe."},
     {"fix.combat.screen_independent_rules", F, false, true, "Combat rules independent of the screen",
      "Kampfregeln unabhängig vom Bildschirm",
-     "1.31: weapon arcs, explosions, the retreat flight and the losses of missiles and fighters to beams apply only "
-     "with the combat effects on, and moving the view frees the cells of a destroyed ship for the computer player's "
-     "next move. Fix: the rules are those of the effects "
-     "on in any case, and the cells are freed after every destroyed ship. Changes battle results.",
-     "1.31: Feuerwinkel, Explosionen, der Rückzugsflug und die Verluste von Raketen und Jägern durch Strahlen gelten "
-     "nur mit eingeschalteten Kampfeffekten, und erst das "
-     "Verschieben der Ansicht gibt die Felder eines zerstörten Schiffs für den nächsten Zug des Computerspielers frei. "
-     "Fix: Es gelten immer die Regeln mit Effekten, und die Felder werden nach jedem zerstörten Schiff frei. Ändert "
-     "Kampfergebnisse."},
+     "1.31: with the combat effects off, weapons fire in every direction and beams shoot down no missiles or fighters. "
+     "The speed of the animations and moving the view can change a battle, too. Fix: the rules with the effects on and "
+     "at normal speed always hold. Changes battle results.",
+     "1.31: Sind die Kampfeffekte aus, feuern Waffen in jede Richtung, und Strahlen schießen weder Raketen noch Jäger "
+     "ab. Auch das Tempo der Animationen und das Verschieben der Ansicht können einen Kampf ändern. Fix: Es gelten "
+     "immer die Regeln mit Effekten und normalem Tempo. Ändert Kampfergebnisse."},
     {"fix.combat.ship_without_shots", F, false, true, "Unarmed ships are not passed over",
      "Unbewaffnete Schiffe werden nicht übergangen",
      "1.31: after its last step a ship without loaded weapons is done at once; with the last ship the whole turn is "
@@ -337,10 +329,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "sich genau auf die Schiffe richten, die ihre Wirkung erreicht. Die Wirkung selbst bleibt gleich. Ändert Kämpfe."},
     {"fix.combat.system_exact_damage", F, false, true, "Devices break at their last point",
      "Geräte gehen beim letzten Punkt kaputt",
-     "1.31: a ship's device whose last points are taken by a hit of exactly that strength goes on working, and nothing "
-     "can hit it any more. Fix: it is destroyed when no points are left. Changes battles.",
-     "1.31: Ein Gerät eines Schiffs, dessen letzte Punkte ein Treffer von genau dieser Stärke nimmt, arbeitet weiter "
-     "und kann nicht mehr getroffen werden. Fix: Es ist zerstört, wenn keine Punkte übrig sind. Ändert Kämpfe."},
+     "1.31: when a hit takes exactly the last points of a ship's device, the device goes on working and cannot be hit "
+     "any more. Fix: it is destroyed. Changes battles.",
+     "1.31: Nimmt ein Treffer einem Gerät genau seine letzten Punkte, arbeitet es weiter und kann nicht mehr getroffen "
+     "werden. Fix: Es ist zerstört. Ändert Kämpfe."},
     {"fix.combat.turn_missile_warning", F, false, true, "Missile warning when turning", "Raketenwarnung beim Drehen",
      "1.31: with the missile warning on, a flight stops before a missile hits, but a turn on the spot does not: "
      "missiles close to the ship hit it without a warning. Fix: the turn stops, too, and the warning comes. Click on "
@@ -354,12 +346,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "meant for tactical battles, with other weapons and a higher price. Fix: all six alike.",
      "1.31, einfache Kämpfe: Fünf Schiffsklassen bekommen feste Waffen und einen festen Preis, die größte einen "
      "Entwurf für taktische Kämpfe mit anderen Waffen und höherem Preis. Fix: alle sechs gleich."},
-    {"fix.design.miniaturization_loop", F, true, true, "Miniaturization chain loop",
-     "Schleife der Miniaturisierungskette",
-     "1.31: a ship design that asks for the self-linked research field never leaves the miniaturization chain. Fix: "
-     "the chain ends.",
-     "1.31: Ein Schiffsentwurf, der das auf sich selbst verweisende Forschungsfeld verlangt, verlässt die "
-     "Miniaturisierungskette nie. Fix: Die Kette endet."},
+    {"fix.design.miniaturization_loop", F, true, true, "No hang while a ship is designed",
+     "Kein Hängen beim Entwerfen eines Schiffs",
+     "1.31: the game would hang in ship design if the research field that points to itself ever counted as done. No "
+     "game does that. Fix: the design goes on.",
+     "1.31: Das Spiel würde beim Entwerfen hängen, wenn das Forschungsgebiet, das auf sich selbst verweist, je als "
+     "erforscht gälte. Das kommt in keinem Spiel vor. Fix: Der Entwurf geht weiter."},
     {"fix.design.refit_condition", F, true, true, "Refit as soon as warships can be built",
      "Umrüsten, sobald Kriegsschiffe gebaut werden können",
      "1.31: after an early start you can build warships for some time before you may refit one, because that needs a "
@@ -368,20 +360,21 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Nach einem frühen Start kannst du eine Zeit lang Kriegsschiffe bauen, aber keines umrüsten, weil dafür ein "
      "zweites Forschungsgebiet nötig ist, das nichts damit zu tun hat. Fix: Wer das kleinste Kriegsschiff bauen kann, "
      "kann auch umrüsten."},
-    {"fix.design.refit_value", F, false, true, "Value of a finished refit", "Wert eines fertigen Umbaus",
+    {"fix.design.refit_value", F, false, true, "Value of a finished refit", "Wert nach dem Umrüsten",
      "1.31: when a refit is finished the cost of the ship is worked out with the technologies of the person at the "
      "computer, also for a ship of somebody else. Only with several people at one computer. Fix: with those of its "
      "owner. The cost decides what scrapping brings and what the next refit costs.",
-     "1.31: Ist ein Umbau fertig, werden die Kosten des Schiffs mit den Technologien dessen berechnet, der am Computer "
-     "sitzt, auch wenn das Schiff jemand anderem gehört. Nur bei mehreren Spielern an einem Computer. Fix: mit denen "
-     "des Besitzers. Von den Kosten hängt ab, was das Verschrotten bringt und was der nächste Umbau kostet.",
+     "1.31: Ist ein Schiff umgerüstet, werden seine Kosten mit den Technologien dessen berechnet, der am Computer "
+     "sitzt, auch wenn es jemand anderem gehört. Nur bei mehreren Spielern an einem Computer. Fix: mit denen des "
+     "Besitzers. Von den Kosten hängt ab, was das Verschrotten bringt und was das nächste Umrüsten kostet.",
      true},
-    {"fix.design.tech_of_player_zero", F, false, true, "AI ship design uses the right technologies",
-     "KI-Schiffsentwurf mit den richtigen Technologien",
-     "1.31: some steps of the AI's ship design always look at the first player's technologies. Fix: at the AI's "
-     "own, or at its rival's where the step is about the rival. Changes AI designs.",
-     "1.31: Einige Schritte des KI-Schiffsentwurfs sehen immer auf die Technologien des ersten Spielers. Fix: auf "
-     "die eigenen der KI, oder auf die des Rivalen, wo es um ihn geht. Ändert KI-Entwürfe."},
+    {"fix.design.tech_of_player_zero", F, false, true, "Computer players design with their own technologies",
+     "Computergegner entwerfen mit eigener Technologie",
+     "1.31: in some steps computer players design their ships by the technologies of the first player. Fix: by their "
+     "own, or by their rival's where the step is about the rival. Computer players build other ships.",
+     "1.31: In einigen Schritten entwerfen Computergegner ihre Schiffe nach den Technologien des ersten Spielers. Fix: "
+     "nach ihren eigenen, oder nach denen des Rivalen, wo es um ihn geht. Computergegner bauen dadurch andere "
+     "Schiffe."},
     {"fix.diplomacy.human_exchange_list", F, false, true, "Humans may trade every technology",
      "Tausch unter Mitspielern vollständig",
      "1.31: the lists for gifts and exchanges between two humans leave out what a computer player would have no use "
@@ -416,16 +409,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Das Gebäude, das fehlende Nahrung aus Produktion macht, zählt nur einen Teil dessen, was es ausgegeben "
      "hat; die Produktion einer Kolonie mit wenigen Arbeitern fällt daher unter null. Fix: Es hört auf, wenn die "
      "Produktion verbraucht ist. Weniger Nahrung in solchen Kolonien."},
-    {"fix.economy.job_memory", F, false, true, "Colony output without remembered job values",
-     "Kolonieertrag ohne gemerkte Arbeitswerte",
-     "1.31: the job values per race of the last calculated colony are remembered until another colony comes, so a "
-     "colony recalculated right after its values changed (a building sold in the deficit sale, minerals changed by an "
-     "event) still produces with the old ones. Fix: every calculation uses the current values. Changes colony output "
-     "in those turns.",
-     "1.31: Die Arbeitswerte je Rasse der zuletzt berechneten Kolonie bleiben gemerkt, bis eine andere Kolonie kommt; "
-     "eine Kolonie, die gleich nach einer Änderung neu berechnet wird (Gebäudeverkauf bei Defizit, Ereignis ändert "
-     "Mineralien), erzeugt daher noch mit den alten Werten. Fix: Jede Berechnung nutzt die aktuellen Werte. Ändert "
-     "den Kolonieertrag in diesen Zügen."},
+    {"fix.economy.job_memory", F, false, true, "Colonies use new values at once",
+     "Kolonien rechnen sofort mit neuen Werten",
+     "1.31: when something changes in a colony (a building is sold for lack of money, an event changes its minerals), "
+     "it sometimes produces once more with the old values. Fix: with the new ones at once.",
+     "1.31: Ändert sich in einer Kolonie etwas (ein Gebäude wird aus Geldnot verkauft, ein Ereignis ändert die "
+     "Mineralien), erzeugt sie manchmal noch einmal mit den alten Werten. Fix: sofort mit den neuen."},
     {"fix.economy.scrap_count", F, false, true, "No ship too many scrapped for a debt",
      "Kein Schiff zu viel wegen Schulden verschrottet",
      "1.31: when the money runs out ships are scrapped until it is enough, but the upkeep of the last one still "
@@ -437,8 +426,8 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Der Kartenausschnitt entscheidet keine Ankunft",
      "1.31: where wandering monsters and invaders appear, when they arrive and all luck after that depend on how far "
      "you have zoomed the map. Fix: always as on the map of the whole galaxy.",
-     "1.31: Wo wandernde Monster und Eindringlinge auftauchen, wann sie ankommen und alles Glück danach hängen davon "
-     "ab, wie weit du in die Karte hineingezoomt hast. Fix: immer wie auf der Karte der ganzen Galaxie."},
+     "1.31: Wo wandernde Monster und Invasoren auftauchen, wann sie ankommen und alles Glück danach hängen davon ab, "
+     "wie weit du in die Karte hineingezoomt hast. Fix: immer wie auf der Karte der ganzen Galaxie."},
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
@@ -498,42 +487,35 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "yours, never that of a computer player. Fix: all alike.",
      "1.31: Eine Art von Monstern macht aus dem Planeten einer Kolonie, die ihren Angriff überlebt, einen toten "
      "Felsen, aber nur aus deinem, nie aus dem eines Computergegners. Fix: alle gleich."},
-    {"fix.fleets.chain_bounds", F, true, true, "Fleet icon chain bounds", "Grenzen der Flottensymbolkette",
-     "1.31: the fleet icon chain walk can run past a garbage head and crash the fleet screen. Fix: the walk is "
-     "bounds-checked. Every list walk of the remake is bounds-checked anyway: no effect beyond the menu.",
-     "1.31: Die Flottensymbolkette kann über einen ungültigen Kopf hinauslaufen und das Flottenbild abstürzen lassen. "
-     "Fix: Die Kette wird geprüft. Jeder Listenlauf des Nachbaus wird ohnehin geprüft: keine Wirkung über das Menü "
-     "hinaus."},
+    {"fix.fleets.chain_bounds", F, true, true, "No crash of the list of fleets", "Kein Absturz der Flottenliste",
+     "1.31: the screen with the list of fleets can crash. This cannot happen in OpenMOO2, so the switch changes "
+     "nothing.",
+     "1.31: Der Bildschirm mit der Flottenliste kann abstürzen. In OpenMOO2 kann das nicht geschehen, der Schalter "
+     "ändert nichts."},
     {"fix.fleets.consumed_ship_revive", F, true, true, "Used colony ship cannot fly on",
      "Verbrauchtes Kolonieschiff fliegt nicht weiter",
-     "1.31: a stale fleet list lets a colony or outpost ship that founded a colony fly on. Fix: it is used up. The "
-     "remake reads the real ship state for every move order, so a used ship is always "
-     "refused: no effect beyond the menu.",
-     "1.31: Eine veraltete Flottenliste lässt ein Kolonie- oder Außenpostenschiff, das eine Kolonie gegründet hat, "
-     "weiterfliegen. Fix: Es ist verbraucht. Der Nachbau liest für jeden Bewegungsbefehl den echten Schiffszustand, "
-     "ein "
-     "verbrauchtes Schiff wird daher immer abgelehnt: keine Wirkung über das Menü hinaus."},
+     "1.31: a colony or outpost ship that has founded a colony can fly on, ready for the next one. This cannot happen "
+     "in OpenMOO2, so the switch changes nothing.",
+     "1.31: Ein Kolonie- oder Außenpostenschiff, das eine Kolonie gegründet hat, kann weiterfliegen, bereit für die "
+     "nächste. In OpenMOO2 kann das nicht geschehen, der Schalter ändert nichts."},
     {"fix.fleets.settlers_together", F, true, true, "Colony and outpost ships do not block each other",
      "Kolonie- und Außenpostenschiffe blockieren sich nicht",
      "1.31: when a colony ship and an outpost ship wait at the same star, only one of them decides whether you may "
      "settle there, so the other one may not land although it has a place. Fix: each one lands where it can.",
      "1.31: Warten ein Kolonieschiff und ein Außenpostenschiff am selben Stern, entscheidet nur eines davon, ob du "
      "dort siedeln darfst; das andere darf nicht landen, obwohl es einen Platz hat. Fix: Jedes landet, wo es kann."},
-    {"fix.galaxy.generator_quirks", F, false, true, "Galaxy generator slips", "Fehler des Galaxiegenerators",
-     "1.31: the world that gets food for one home can lie near another home, the planet limit of full galaxies "
-     "looks at the wrong planet, and monsters stand closer together on larger maps. Fix: all three. Changes "
-     "galaxies.",
-     "1.31: Die Nahrungswelt einer Heimat kann bei einer anderen Heimat liegen, die Planetengrenze voller "
-     "Galaxien prüft den falschen Planeten, und auf größeren Karten stehen Monster dichter. Fix: alle drei. "
-     "Ändert Galaxien."},
+    {"fix.galaxy.generator_quirks", F, false, true, "Faults of the galaxy generator", "Fehler des Galaxiegenerators",
+     "1.31: the world that should feed one home can lie near another, full galaxies lose the wrong planet, and "
+     "monsters stand closer together on larger maps. Fix: all three are right. New galaxies become different.",
+     "1.31: Die Welt, die eine Heimat ernähren soll, kann bei einer anderen liegen, volle Galaxien verlieren den "
+     "falschen Planeten, und auf größeren Karten stehen Monster dichter. Fix: Alle drei stimmen. Neue Galaxien werden "
+     "anders."},
     {"fix.galaxy.home_planet_minimum", F, false, true, "Guaranteed planets in home systems",
      "Garantierte Planeten in Heimatsystemen",
-     "1.31: a home system gets planets in at most 3 attempts, so it can end up with fewer than 2. Fix: attempts go on "
-     "after the "
-     "third until there are at least 2. Changes only galaxies where 1.31 stays below 2.",
-     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann weniger als 2 haben. Fix: Die Versuche "
-     "gehen nach "
-     "dem dritten weiter, bis es mindestens 2 sind. Ändert nur Galaxien, in denen 1.31 unter 2 bleibt."},
+     "1.31: the game tries at most three times to add a planet to a home system, so there can be fewer than two. Fix: "
+     "it goes on until there are two. Only such galaxies change.",
+     "1.31: Das Spiel versucht höchstens dreimal, einem Heimatsystem einen Planeten zu geben, daher können es weniger "
+     "als zwei sein. Fix: Es versucht es weiter, bis es zwei sind. Nur solche Galaxien ändern sich."},
     {"fix.galaxy.lone_wormhole", F, false, true, "No wormhole without a partner", "Kein Wurmloch ohne Gegenstück",
      "1.31: a wormhole that finds no partner star leads one way to the guarded star of the galaxy. This is rare and "
      "happens mostly on small maps. Fix: there is no wormhole at that star. Everything else in the galaxy stays the "
@@ -542,10 +524,9 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "ist selten und kommt vor allem auf kleinen Karten vor. Fix: An diesem Stern gibt es kein Wurmloch. Alles andere "
      "in der Galaxie bleibt gleich. Gilt für neue Spiele."},
     {"fix.galaxy.nebula_kind_repeat", F, false, true, "Every nebula looks different", "Jeder Nebel sieht anders aus",
-     "1.31: two nebulae of a galaxy can have the same picture, the check against it never works. Fix: it works. "
-     "Changes galaxies.",
-     "1.31: Zwei Nebel einer Galaxie können dasselbe Bild haben, die Prüfung dagegen greift nie. Fix: Sie greift. "
-     "Ändert Galaxien."},
+     "1.31: two nebulae of a galaxy can look the same. Fix: each one has its own picture. Such galaxies change.",
+     "1.31: Zwei Nebel einer Galaxie können gleich aussehen. Fix: Jeder hat sein eigenes Bild. Solche Galaxien ändern "
+     "sich."},
     {"fix.galaxy.nebula_mark", F, false, true, "Nebulae where you see them", "Nebel dort, wo man sie sieht",
      "1.31: the game looks for a nebula a little to the left of a star or a ship. Stars beside the cloud count as "
      "inside, others in the middle of it do not. Fix: a star is inside when at least half of the space around it is "
@@ -572,28 +553,25 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
      "kleineren in alle Richtungen. Fix: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. Ändert "
      "solche Kämpfe."},
-    {"fix.invaders.tables_in_save", F, false, true, "Invaders' tables in the save",
-     "Tabellen der Invasoren im Spielstand",
-     "1.31: the invaders' cost cut and cleared ship maxima change program data that no save holds: after loading they "
-     "pay the full costs and build lost small ships again, and a new game in the same session keeps the cut costs. "
-     "Fix: the tables go into the game's settings (sidecar or Remake save) and come back on load; a new game starts "
-     "with the rule tables. No effect on a game that is not loaded.",
-     "1.31: Kostensenkung und gelöschte Schiffsmaxima der Invasoren ändern Programmdaten, die kein Spielstand enthält: "
-     "nach dem Laden zahlen sie wieder volle Kosten und bauen verlorene kleine Schiffe erneut, ein neues Spiel in "
-     "derselben Sitzung behält die gesenkten Kosten. Fix: Die Tabellen werden in den Einstellungen des Spiels "
-     "(Sidecar oder Remake-Spielstand) gespeichert und beim Laden wiederhergestellt; ein neues Spiel beginnt mit den "
-     "Regeltabellen. Keine Wirkung auf ein Spiel, das nicht geladen wird."},
-    {"fix.leaders.captured_on_the_way", F, true, true, "No leader for a ship that was taken",
-     "Kein Anführer für ein erobertes Schiff",
+    {"fix.invaders.tables_in_save", F, false, true, "Invaders stay as strong after loading",
+     "Invasoren bleiben nach dem Laden gleich stark",
+     "1.31: after loading, the invaders pay full prices again and rebuild small ships they had given up. A new game in "
+     "the same session starts with their lowered prices. Fix: their prices and limits are saved with the game, and a "
+     "new game starts afresh.",
+     "1.31: Nach dem Laden zahlen die Invasoren wieder volle Preise und bauen kleine Schiffe nach, die sie schon "
+     "aufgegeben hatten. Ein neues Spiel ohne Neustart des Programms beginnt mit ihren gesenkten Preisen. Fix: Ihre "
+     "Preise und Grenzen werden mit dem Spiel gespeichert, und ein neues Spiel beginnt von vorn."},
+    {"fix.leaders.captured_on_the_way", F, true, true, "No leader for a captured ship",
+     "Kein Anführer für ein gekapertes Schiff",
      "1.31: a leader still on the way to a ship that the enemy captures travels on, arrives there and serves the "
      "enemy, while you pay. Fix: such a leader comes back, as when the ship is destroyed.",
-     "1.31: Ein Anführer, der noch auf dem Weg zu einem Schiff ist, das der Feind erobert, reist weiter, kommt dort "
-     "an und dient dem Feind, während du zahlst. Fix: Er kommt zurück, wie bei der Zerstörung des Schiffs."},
+     "1.31: Ein Anführer, der noch auf dem Weg zu einem Schiff ist, das der Feind kapert, reist weiter, kommt dort an "
+     "und dient dem Feind, während du zahlst. Fix: Er kommt zurück, wie bei der Zerstörung des Schiffs."},
     {"fix.leaders.discovery_first", F, true, true, "A hero found joins before an offer",
      "Ein gefundener Held kommt vor einem Angebot",
      "1.31: the offer of a leader is shown before the discovery at a star. Hired or only put off, he can take the "
      "last place, and the hero found there is lost. Fix: the discovery comes first.",
-     "1.31: Das Angebot eines Anführers kommt vor der Entdeckung an einem Stern. Eingestellt oder nur vertagt kann er "
+     "1.31: Das Angebot eines Anführers kommt vor der Entdeckung an einem Stern. Angeheuert oder nur vertagt kann er "
      "den letzten Platz nehmen, und der dort gefundene Held ist verloren. Fix: Die Entdeckung kommt zuerst."},
     {"fix.leaders.mind_reader_guard", F, false, true, "Mind readers protect a colony",
      "Gedankenleser schützen eine Kolonie",
@@ -604,11 +582,11 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Gedankenleser nicht, obwohl die Meldung von einem spricht. Fix: Gedankenleser schützen sie, Spionjäger nicht. "
      "Ändert, welche Kolonien fallen."},
     {"fix.leaders.mind_reader_level", F, false, true, "Mind readers give what the screen says",
-     "Gedankenleser geben, was der Schirm zeigt",
+     "Gedankenleser geben, was der Bildschirm zeigt",
      "1.31: a mind reader gives the spy defence of one level lower than the leaders screen shows, nothing at all at "
      "the first level. Fix: the number shown. Spy defence rises by 2 or 3.",
-     "1.31: Ein Gedankenleser gibt die Spionageabwehr einer Stufe weniger, als der Anführer-Schirm zeigt, auf der "
-     "ersten Stufe gar nichts. Fix: die gezeigte Zahl. Die Spionageabwehr steigt um 2 oder 3."},
+     "1.31: Ein Gedankenleser gibt die Spionageabwehr einer Stufe weniger, als der Bildschirm der Anführer zeigt, auf "
+     "der ersten Stufe gar nichts. Fix: die gezeigte Zahl. Die Spionageabwehr steigt um 2 oder 3."},
     {"fix.leaders.navigator_at_once", F, false, true, "A fleet follows its pilot at once",
      "Eine Flotte folgt ihrem Navigator sofort",
      "1.31: a fleet under way keeps the speed it had when it got the order, also when its pilot leaves, arrives or "
@@ -618,8 +596,8 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
     {"fix.leaders.navigator_text", F, true, true, "A pilot's real speed is shown", "Das wahre Tempo eines Navigators",
      "1.31: from the third level on the leaders screen shows more speed for a pilot than his fleet really gets. Fix: "
      "the number that counts. Display only.",
-     "1.31: Ab der dritten Stufe zeigt der Anführer-Schirm für einen Navigator mehr Tempo, als seine Flotte wirklich "
-     "bekommt. Fix: die Zahl, die zählt. Nur Anzeige."},
+     "1.31: Ab der dritten Stufe zeigt der Bildschirm der Anführer für einen Navigator mehr Tempo, als seine Flotte "
+     "wirklich bekommt. Fix: die Zahl, die zählt. Nur Anzeige."},
     {"fix.leaders.spy_hunter", F, false, true, "Every spy hunter finds spies", "Jeder Spionjäger findet Spione",
      "1.31: only leaders with the better form of the skill against spies ever catch one. Fix: the plain form works "
      "too, with 2 % per level and turn (the better one has 3 %). More spies are lost.",
@@ -635,47 +613,47 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "gleich vielen. Ändert fortgeschrittene Starts."},
     {"fix.newgame.mutation_choices", F, true, true, "Prices when race picks are chosen again",
      "Preise bei der neuen Wahl der Volkseigenschaften",
-     "1.31: when race picks may be chosen again, the price already paid for a step is looked up in the line of "
-     "another trait. Steps that would fit stay closed. Fix: the price of the trait's own step counts. Changes only"
-     " this choice.",
-     "1.31: Dürfen Volkseigenschaften neu gewählt werden, wird der schon bezahlte Preis einer Stufe in der Zeile "
-     "einer anderen Eigenschaft nachgesehen. Stufen, die passen würden, bleiben zu. Fix: Es zählt der Preis der "
-     "eigenen Stufe. Ändert nur diese Wahl.",
+     "1.31: when you choose race picks again, a better step of a trait you have can stay closed although your picks "
+     "are enough, because the price already paid is read from the wrong line. Fix: the right price counts.",
+     "1.31: Wählst du Volkseigenschaften neu, kann die bessere Stufe einer Eigenschaft gesperrt bleiben, obwohl deine "
+     "Punkte reichen, weil der schon bezahlte Preis in der falschen Zeile gelesen wird. Fix: Es zählt der richtige "
+     "Preis.",
      true},
     {"fix.popup.colony_numbers", F, true, true, "Numbers explained on the colony screen",
-     "Erklärte Zahlen im Kolonieschirm",
-     "1.31: the box that explains a colony's research can show a total that is too high on a planet with a special, "
-     "and "
-     "the boxes print small parts without their zeros (0.05 as .5). Fix: the right total and the right parts. The game "
-     "itself counts right.",
-     "1.31: Die Box, die die Forschung einer Kolonie erklärt, kann auf einem Planeten mit Besonderheit eine zu hohe "
-     "Summe zeigen, und die Boxen drucken kleine Anteile ohne ihre Nullen (0,05 als .5). Fix: richtige Summe und "
-     "richtige Anteile. Das Spiel selbst rechnet richtig."},
+     "Erklärte Zahlen auf dem Koloniebildschirm",
+     "1.31: the box that explains a colony's research can show too high a total on a planet with a special find, and "
+     "small parts lose their zero (0.05 reads .5). Fix: the right total and the right parts. The game itself counts "
+     "right.",
+     "1.31: Die Box, die die Forschung einer Kolonie erklärt, kann auf einem Planeten mit besonderem Fund eine zu hohe "
+     "Summe zeigen, und kleine Anteile verlieren ihre Null (aus 0,05 wird .5). Fix: richtige Summe und richtige "
+     "Anteile. Das Spiel selbst rechnet richtig."},
     {"fix.popup.colony_ship_count", F, true, true, "Colony ship count in the fleet tooltip",
-     "Kolonieschiffzahl im Flotten-Tooltip",
-     "1.31: the plural colony ship line of the fleet tooltip prints a leftover number from the text buffer instead of "
-     "the count. Fix: it prints the real count.",
-     "1.31: Die Kolonieschiff-Mehrzahlzeile des Flotten-Tooltips zeigt eine Restzahl aus dem Textpuffer statt der "
-     "Anzahl. Fix: Sie zeigt die echte Anzahl."},
+     "Zahl der Kolonieschiffe im Flotten-Tooltip",
+     "1.31: when a fleet has two or more colony ships, its tooltip shows an absurdly high number of them. Fix: the "
+     "right number.",
+     "1.31: Hat eine Flotte zwei oder mehr Kolonieschiffe, zeigt ihr Tooltip eine unsinnig hohe Zahl. Fix: die "
+     "richtige."},
     {"fix.popup.freighter_box", F, true, true, "Text and keys of the freighter box", "Text und Tasten der Frachterbox",
-     "1.31: when every freighter is in use, a click on the freighters shows the notice of another box, and in the box "
-     "the plus key takes a freighter away and the minus key adds one. Fix: the notice about the freighters in use, and "
-     "the keys do what they say.",
-     "1.31: Sind alle Frachter im Einsatz, zeigt ein Klick auf die Frachter den Hinweis einer anderen Box, und in der "
-     "Box nimmt die Plustaste einen Frachter weg und die Minustaste fügt einen hinzu. Fix: der Hinweis über die "
-     "Frachter im Einsatz, und die Tasten tun, was sie sagen."},
-    {"fix.research.ai_pick_nothing_finishable", F, true, true, "AI research pick with nothing finishable",
-     "KI-Forschungswahl ohne Abschließbares",
-     "1.31: with no finishable technology at any limit the AI pick widens its limit for ever. Fix: it picks nothing.",
-     "1.31: Gibt es keine abschließbare Technologie, weitet die KI-Wahl ihre Grenze endlos aus. Fix: Sie wählt "
-     "nichts."},
-    {"fix.research.ai_quirks", F, false, true, "AI research choice", "Forschungswahl der KI",
-     "1.31: when an AI tries to catch up in research it compares unrelated numbers, and it guesses the time with "
-     "the first player's research. Fix: it compares technology levels and uses its own research. Changes AI "
-     "research.",
-     "1.31: Will eine KI in der Forschung aufholen, vergleicht sie unpassende Zahlen, und sie schätzt die Dauer "
-     "mit der Forschung des ersten Spielers. Fix: Sie vergleicht Technologiestufen und nutzt die eigene "
-     "Forschung. Ändert die KI-Forschung."},
+     "1.31: when every freighter is in use, a click on the freighters shows a notice about something else, and in the "
+     "box the plus key takes a freighter away and the minus key adds one. Fix: the right notice, and the keys do what "
+     "stands on them.",
+     "1.31: Sind alle Frachter im Einsatz, zeigt ein Klick auf die Frachter einen Hinweis über etwas anderes, und in "
+     "der Box nimmt die Plustaste einen Frachter weg und die Minustaste fügt einen hinzu. Fix: der richtige Hinweis, "
+     "und die Tasten tun, was auf ihnen steht."},
+    {"fix.research.ai_pick_nothing_finishable", F, true, true, "No hang while a computer player picks research",
+     "Kein Hängen bei der Forschung der Computergegner",
+     "1.31: when a computer player finds nothing that it could research, the game hangs. Fix: it picks nothing, and "
+     "the game goes on.",
+     "1.31: Findet ein Computergegner nichts, was er erforschen könnte, hängt das Spiel. Fix: Er wählt nichts, und das "
+     "Spiel geht weiter."},
+    {"fix.research.ai_quirks", F, false, true, "Research choice of the computer players",
+     "Forschungswahl der Computergegner",
+     "1.31: when a computer player tries to catch up in research, it compares numbers that do not belong together and "
+     "guesses the time with the first player's research. Fix: it compares technology levels and uses its own research. "
+     "Computer players research differently.",
+     "1.31: Will ein Computergegner in der Forschung aufholen, vergleicht er Zahlen, die nicht zusammengehören, und "
+     "schätzt die Dauer mit der Forschung des ersten Spielers. Fix: Er vergleicht Technologiestufen und nutzt die "
+     "eigene Forschung. Computergegner forschen dadurch anders."},
     {"fix.research.chain_self_loop", F, true, true, "No hang after a lucky research event",
      "Kein Hängen nach einem Glücksfall der Forschung",
      "1.31: when an event completes a research for somebody who has never chosen one, the game hangs at the end of the "
@@ -691,52 +669,49 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "danach, die Forschung dieses Zugs ist also verloren. Fix: Sie bleibt für das Gebiet, das du wählst. Jeder Anfang "
      "wird etwas schneller."},
     {"fix.research.repair_tech_offer", F, false, true, "No useless repair technology",
-     "Keine nutzlose Reparaturtechnik",
-     "1.31: races never get technologies offered that they cannot use, but one was forgotten: a race whose ships "
-     "repair themselves after a battle may research the technology that does just that. Fix: it is not offered. New "
-     "games only.",
-     "1.31: Rassen bekommen nie Technologien angeboten, die sie nicht brauchen können, aber eine wurde vergessen: Eine "
-     "Rasse, deren Schiffe sich nach einem Kampf selbst reparieren, darf die Technologie erforschen, die genau das "
-     "tut. Fix: Sie wird nicht angeboten. Nur in neuen Spielen."},
+     "Keine nutzlose Reparaturtechnologie",
+     "1.31: a race is never offered a technology it cannot use, with one exception: a race whose ships repair "
+     "themselves after a battle may research the technology that does just that. Fix: it is not offered. New games "
+     "only.",
+     "1.31: Was ein Volk nicht brauchen kann, wird ihm nicht angeboten, mit einer Ausnahme: Ein Volk, dessen Schiffe "
+     "sich nach einem Kampf selbst reparieren, darf die Technologie erforschen, die genau das tut. Fix: Auch sie wird "
+     "nicht angeboten. Nur in neuen Spielen."},
     {"fix.specials.claimed_system_keeps_planets", F, true, true, "Planets keep their special finds",
      "Planeten behalten ihre besonderen Funde",
      "1.31: when a ship claims the special find of a system, the planets there lose their own finds one turn later. "
      "Fix: they keep them.",
      "1.31: Beansprucht ein Schiff den besonderen Fund eines Systems, verlieren die Planeten dort im nächsten Zug ihre "
      "eigenen Funde. Fix: Sie behalten sie."},
-    {"fix.turn.economy_step_first", F, false, true, "Empire economy before colonies",
-     "Imperiumswirtschaft vor den Kolonien",
-     "1.31: money is booked after the colonies are calculated: a finished build that leaves trade goods behind earns "
-     "them in the same turn, and new upkeep is not paid yet. Fix: money is booked first (as 1.40b23 does): no such "
-     "trade goods, and new buildings, spies and freighters cost and bring nothing in their first turn. Changes the "
-     "turn results of every game.",
-     "1.31: Das Geld wird nach den Kolonien gebucht: Fällt eine Kolonie nach einem Bau auf Handelswaren, bringen diese "
-     "schon im selben Zug Geld, und neuer Unterhalt wird noch nicht gezahlt. Fix: Das Geld wird zuerst gebucht (wie "
-     "1.40b23): keine solchen Handelswaren, und neue Gebäude, Spione und Frachter kosten und bringen im ersten Zug "
-     "nichts. Ändert die Zugergebnisse jedes Spiels."},
-    {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report",
-     "Monsternamen im Gefechtsbericht",
+    {"fix.turn.economy_step_first", F, false, true, "Money is booked before the colonies",
+     "Geld wird vor den Kolonien gebucht",
+     "1.31: a colony that finishes an item and falls back to trade goods earns money with them in the same turn, "
+     "although its work went into the item. Fix: money is booked first. New buildings, spies and freighters cost and "
+     "bring nothing in their first turn. Changes the results of every game.",
+     "1.31: Eine Kolonie, die einen Auftrag beendet und auf Handelswaren zurückfällt, verdient damit noch im selben "
+     "Zug, obwohl ihre Arbeit im Auftrag steckt. Fix: Das Geld wird zuerst gebucht. Neue Gebäude, Spione und Frachter "
+     "kosten und bringen im ersten Zug nichts. Ändert die Ergebnisse jedes Spiels."},
+    {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report", "Monsternamen im Kampfbericht",
      "1.31: the report of an automatic battle names monsters and invaders in English in every language. Fix: the names "
      "of the game's language. No effect with English game data.",
-     "1.31: Der Bericht eines automatischen Gefechts nennt Monster und Invasoren in jeder Sprache auf Englisch. Fix: "
+     "1.31: Der Bericht eines automatischen Kampfes nennt Monster und Invasoren in jeder Sprache auf Englisch. Fix: "
      "die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung.",
      true},
     {"fix.ui.captured_label", F, true, true, "The word captured in the ship window",
      "Das Wort gekapert im Schiffsfenster",
      "1.31: after a captured ship was looked at in a battle, the ship window on the map calls every ship captured."
      " Fix: the word stands only where it is true.",
-     "1.31: Wurde in einer Schlacht ein gekapertes Schiff angesehen, nennt das Schiffsfenster auf der Karte danach"
-     " jedes Schiff gekapert. Fix: Das Wort steht nur da, wo es stimmt.",
+     "1.31: Wurde in einem Kampf ein gekapertes Schiff angesehen, nennt das Schiffsfenster auf der Karte danach jedes "
+     "Schiff gekapert. Fix: Das Wort steht nur da, wo es stimmt.",
      true},
     {"fix.ui.fleet_scroll_bar", F, true, true, "Scroll bar after a change of the fleet",
      "Bildlaufleiste nach einem Wechsel der Flotte",
-     "1.31: after the arrows showed another fleet, the scroll bar of the fleet and officer screens stands in a "
-     "wrong place, or the list stays scrolled; after a click on the officers' small map the list cannot be "
-     "scrolled at all. Fix: another fleet starts at its first row, and the bar is right and easy to see.",
-     "1.31: Nach dem Wechsel der Flotte mit den Pfeilen steht die Bildlaufleiste der Flotten- und der "
-     "Offizierstafel falsch, oder die Liste bleibt gerollt; nach einem Klick auf die kleine Karte der Offiziere "
-     "lässt sich die Liste gar nicht mehr rollen. Fix: Eine andere Flotte beginnt mit ihrer ersten Reihe, und die "
-     "Leiste stimmt und ist gut zu sehen.",
+     "1.31: when the arrows show another fleet, the scroll bar of the fleet and leader screens stands in a wrong "
+     "place, or the list stays scrolled. After a click on the leaders' small map the list cannot be scrolled at all. "
+     "Fix: every fleet starts at its first row, and the bar is right and easy to see.",
+     "1.31: Zeigen die Pfeile eine andere Flotte, steht die Bildlaufleiste auf den Bildschirmen der Flotten und der "
+     "Anführer falsch, oder die Liste bleibt verschoben. Nach einem Klick auf die kleine Karte der Anführer lässt sie "
+     "sich gar nicht mehr verschieben. Fix: Jede Flotte beginnt mit ihrer ersten Reihe, und die Leiste stimmt und ist "
+     "gut zu sehen.",
      true},
     {"fix.ui.guardian_technologies", F, true, true, "The prize names every technology",
      "Die Beute nennt jede Technologie",
@@ -748,7 +723,7 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Verborgene Schiffe in der Zählung einer Flotte",
      "1.31: the box of a star and the fleet screen count all ships of a foreign fleet, also those your scanners do"
      " not see. Fix: they count the ships you see.",
-     "1.31: Das Fenster eines Sterns und die Flottentafel zählen alle Schiffe einer fremden Flotte, auch die, die "
+     "1.31: Das Fenster eines Sterns und der Flottenbildschirm zählen alle Schiffe einer fremden Flotte, auch die, die "
      "deine Scanner nicht sehen. Fix: Sie zählen die Schiffe, die du siehst."},
     {"fix.ui.last_race_text", F, true, true, "Values in the text of the last custom race",
      "Werte im Text des letzten eigenen Volkes",
@@ -759,32 +734,34 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Heimat."},
     {"fix.ui.list_put_back", F, true, true, "Colonists put back in the colonies list",
      "Zurückgelegte Kolonisten in der Kolonieliste",
-     "1.31: leaving the colonies list with colonists in hand leaves the numbers of their colony and empire without "
-     "their work until the next calculation. Fix: the numbers are calculated at once. Without it a turn ended right "
-     "then counts their work as missing.",
-     "1.31: Wer die Kolonieliste mit Kolonisten in der Hand verlässt, sieht bis zur nächsten Berechnung die Zahlen der "
-     "Kolonie und des Reiches ohne deren Arbeit. Fix: Die Zahlen werden sofort neu berechnet. Ohne ihn fehlt "
-     "ihre Arbeit auch der Runde, die gleich danach beendet wird.",
+     "1.31: when you leave the colonies list with colonists in hand, they go back to work, but the numbers of their "
+     "colony and your empire leave them out until the next calculation. If you end the turn right then, their work is "
+     "missing. Fix: the numbers are right at once.",
+     "1.31: Verlässt du die Kolonieliste mit Kolonisten in der Hand, arbeiten sie wieder, aber die Zahlen der Kolonie "
+     "und deines Reiches zählen sie bis zur nächsten Berechnung nicht mit. Beendest du den Zug gleich danach, fehlt "
+     "ihre Arbeit. Fix: Die Zahlen stimmen sofort.",
      true},
-    {"fix.ui.load_list_month", F, true, true, "Month in the list of saves for several",
-     "Monat in der Liste für mehrere Spieler",
-     "1.31: LOAD for several players lists the saves with dates that have no month. Fix: the month is shown. The list "
-     "stands before a game: the choice of your last new Classic game counts.",
-     "1.31: LADEN für mehrere Spieler zeigt die Spielstände mit Daten ohne Monat. Fix: Der Monat steht dabei. Die "
-     "Liste steht vor einem Spiel: Es gilt die Wahl deines letzten neuen Classic-Spiels."},
-    {"fix.ui.load_slot_number", F, true, true, "Slot number in the refusal for several",
-     "Nummer des Platzes in der Absage",
-     "1.31: in that list, the notice for a slot that cannot be opened names the number one lower. Fix: the slot's own "
-     "number. The choice of your last new Classic game counts.",
-     "1.31: In dieser Liste nennt die Meldung zu einem Platz, der sich nicht öffnen lässt, eine um eins kleinere "
-     "Nummer. Fix: die eigene Nummer. Es gilt die Wahl deines letzten neuen Classic-Spiels."},
+    {"fix.ui.load_list_month", F, true, true, "Saves for several players with their month",
+     "Spielstände für mehrere Spieler mit Monat",
+     "1.31: the list of saves for several players shows dates without the month. Fix: the month is shown. The list "
+     "comes before a game, so the choice of your last new Classic game counts.",
+     "1.31: Die Liste der Spielstände für mehrere Spieler zeigt Daten ohne Monat. Fix: Der Monat steht dabei. Die "
+     "Liste kommt vor einem Spiel, daher gilt die Wahl deines letzten neuen Classic-Spiels."},
+    {"fix.ui.load_slot_number", F, true, true, "Right slot number for saves of several players",
+     "Richtige Platznummer bei mehreren Spielern",
+     "1.31: in the list of saves for several players, the notice for a slot that cannot be opened names a number one "
+     "too low. Fix: the right number. The list comes before a game, so the choice of your last new Classic game "
+     "counts.",
+     "1.31: In der Liste der Spielstände für mehrere Spieler nennt die Meldung zu einem Platz, der sich nicht öffnen "
+     "lässt, eine um eins zu kleine Nummer. Fix: die richtige. Die Liste kommt vor einem Spiel, daher gilt die Wahl "
+     "deines letzten neuen Classic-Spiels."},
     {"fix.ui.lone_repeat", F, true, true, "No lone repeat in the build queue",
      "Keine einzelne Wiederholung in der Bauliste",
-     "1.31: with the button for repeating on and NO to the question whether a special colonist should be built on a "
-     "full planet, the queue still gets the word for the repeat, which then repeats nothing or the wrong item. Fix: NO "
-     "adds nothing.",
-     "1.31: Ist der Knopf zum Wiederholen an und lautet die Antwort auf die Frage nach einem besonderen Kolonisten auf "
-     "einem vollen Planeten NEIN, kommt trotzdem das Wort für die Wiederholung in die Bauliste; es wiederholt dann "
+     "1.31: the button for repeating is on, you choose a special colonist for a full planet and answer the question "
+     "with NO: the word for the repeat still goes into the queue and repeats nothing or the wrong item. Fix: NO adds "
+     "nothing.",
+     "1.31: Der Knopf zum Wiederholen ist an, du wählst einen besonderen Kolonisten für einen vollen Planeten und "
+     "beantwortest die Frage mit NEIN: Das Wort für die Wiederholung kommt trotzdem in die Bauliste und wiederholt "
      "nichts oder den falschen Auftrag. Fix: NEIN fügt nichts hinzu.",
      true},
     {"fix.ui.message_to_colony", F, true, true, "Message of the information screen leads to its colony",
@@ -795,40 +772,39 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "schließt das Fenster und zeigt die Karte. Fix: Er öffnet die Kolonie. Die Übersicht, die nach einer Runde von "
      "selbst aufgeht, tat das schon immer.",
      true},
-    {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled",
-     "Modem-Info-Schaltfläche gesperrt",
-     "1.31: the modem info button is active although modem play does not exist in the remake. Fix: disabled. The "
-     "remake has no modem play and no such button: no effect beyond the menu.",
-     "1.31: Die Modem-Info-Schaltfläche ist aktiv, obwohl es Modemspiel nicht gibt. Fix: gesperrt. Der Nachbau hat "
-     "kein Modemspiel und keinen solchen Knopf: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.modem_info_button_disabled", F, true, true, "Modem info button disabled", "Modem-Knopf gesperrt",
+     "1.31: the set-up for several players has a button for modem information. OpenMOO2 has no play by modem and no "
+     "such button, so the switch changes nothing.",
+     "1.31: In der Einrichtung für mehrere Spieler gibt es einen Knopf für Modem-Informationen. OpenMOO2 hat kein "
+     "Spiel per Modem und keinen solchen Knopf, der Schalter ändert nichts."},
     {"fix.ui.no_false_vesa_message", F, true, true, "No false graphics-mode message",
      "Keine falsche Grafikmodus-Meldung",
-     "1.31: a graphics-mode warning can appear although the mode works. Fix: the warning is only shown when needed. "
-     "The remake has no such warning: no effect beyond the menu.",
-     "1.31: Eine Grafikmodus-Warnung kann erscheinen, obwohl der Modus funktioniert. Fix: Sie erscheint nur, wenn "
-     "nötig. Der Nachbau hat keine solche Warnung: keine Wirkung über das Menü hinaus."},
-    {"fix.ui.no_last_race_button_multiplayer", F, true, true, "No last-race button in multiplayer",
-     "Kein Letztes-Volk-Knopf im Mehrspieler",
-     "1.31: the last-race button is offered in multiplayer games. Fix: it is not offered to several "
-     "people at one computer.",
-     "1.31: Der Knopf für das zuletzt gespielte Volk wird im Mehrspielerspiel angeboten. Fix: nicht für "
-     "mehrere Leute an einem Computer."},
+     "1.31: at the start the game can report a missing graphics driver although the picture works. This cannot happen "
+     "in OpenMOO2, so the switch changes nothing.",
+     "1.31: Beim Start kann das Spiel einen fehlenden Grafiktreiber melden, obwohl das Bild funktioniert. In OpenMOO2 "
+     "kann das nicht geschehen, der Schalter ändert nichts."},
+    {"fix.ui.no_last_race_button_multiplayer", F, true, true, "Several players: no button for the last race",
+     "Mehrere Spieler: kein Knopf für das letzte Volk",
+     "1.31: the button that takes the race of the last game again is offered in games for several players, too. Fix: "
+     "not to several people at one computer.",
+     "1.31: Der Knopf, der das Volk des letzten Spiels noch einmal nimmt, wird auch in Spielen für mehrere Spieler "
+     "angeboten. Fix: nicht, wenn mehrere an einem Computer spielen."},
     {"fix.ui.no_transport_text", F, true, true, "Message without a marked transport",
      "Meldung ohne markierten Truppentransporter",
-     "1.31: the transport button of the fleet panel without a marked transport prints a text about multi-player games. "
-     "Fix: it prints the text that says what is missing.",
-     "1.31: Die Transport-Schaltfläche des Flottenfensters zeigt ohne markiertes Transportschiff einen Text über "
-     "Mehrspielerpartien. Fix: Es erscheint der Text, der sagt, was fehlt."},
+     "1.31: when no transport is marked, the button for transports in the fleet panel answers with a text about games "
+     "for several players. Fix: the text that says what is missing.",
+     "1.31: Ist kein Truppentransporter markiert, antwortet der Knopf dafür im Flottenfenster mit einem Text über "
+     "Spiele für mehrere Spieler. Fix: Es erscheint der Text, der sagt, was fehlt."},
     {"fix.ui.panel_after_order", F, true, true, "Fleet panel after an order", "Flottenfenster nach einem Befehl",
      "1.31: after an order to a part of a fleet the fleet panel often shows the ships that just left. Fix: it shows "
      "the ships that stay.",
      "1.31: Nach einem Befehl an einen Teil einer Flotte zeigt das Flottenfenster oft die Schiffe, die gerade "
      "aufbrechen. Fix: Es zeigt die Schiffe, die bleiben."},
     {"fix.ui.panel_place", F, true, true, "Fleet panel place", "Platz des Flottenfensters",
-     "1.31: on the right side of the map the fleet panel stands where the width of the panel shown before puts it: "
-     "2 pixels further right from the second opening on. Fix: always the place of the first one.",
-     "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
-     "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten.",
+     "1.31: on the right side of the map the fleet panel opens 2 pixels further right from the second time on. Fix: "
+     "always at the same place.",
+     "1.31: Auf der rechten Seite der Karte öffnet sich das Flottenfenster ab dem zweiten Mal 2 Pixel weiter rechts. "
+     "Fix: immer an derselben Stelle.",
      true},
     {"fix.ui.planet_numbers", F, true, true, "Numbers of a planet", "Zahlen eines Planeten",
      "1.31: the facts of a planet cut half a unit of food off, the question before a colony writes it as .1, both "
@@ -872,23 +848,23 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Planet mehr frei ist. Fix: Auftrag und Wiederholung wandern gemeinsam, nichts geht verloren, und die Liste ist "
      "aktuell.",
      true},
-    {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
-     "Eigenes-Volk-Knopf und -Bild",
-     "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the button keeps "
-     "its picture. The Remake has no Escape there: no effect.",
-     "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Der Knopf "
-     "behält sein Bild. Das Remake hat dort kein Escape: keine Wirkung."},
+    {"fix.ui.race_selection_custom_button", F, true, true, "Right button for a custom race",
+     "Richtiger Knopf für ein eigenes Volk",
+     "1.31: after Escape the button for a custom race carries the label of the last race. Fix: it keeps its own. Only "
+     "in Classic: the Remake has no Escape there.",
+     "1.31: Nach Escape trägt der Knopf für ein eigenes Volk die Aufschrift des letzten Volkes. Fix: Er behält seine "
+     "eigene. Nur in Classic: Das Remake hat dort kein Escape."},
     {"fix.ui.race_traits_all", F, true, true, "All traits of a race in the statistics",
      "Alle Eigenschaften eines Volkes in der Statistik",
      "1.31: the race statistics show a government and ten traits at most, further ones are cut off. Fix: a race "
      "with more shows them all, in closer lines or smaller letters.",
      "1.31: Die Statistik der Völker zeigt eine Regierung und höchstens zehn Eigenschaften, weitere sind "
      "abgeschnitten. Fix: Ein Volk mit mehr zeigt alle, in engeren Zeilen oder kleinerer Schrift."},
-    {"fix.ui.redraw_bounds_checks", F, true, true, "Redraw bounds checks", "Grenzprüfungen beim Neuzeichnen",
-     "1.31: 14 redraw routines do not check their bounds and can draw outside the screen. Fix: they are checked. The "
-     "remake clips every drawing: no effect beyond the menu.",
-     "1.31: 14 Zeichenroutinen prüfen ihre Grenzen nicht und können außerhalb des Bildschirms zeichnen. Fix: Sie "
-     "werden geprüft. Der Nachbau beschneidet jedes Zeichnen: keine Wirkung über das Menü hinaus."},
+    {"fix.ui.redraw_bounds_checks", F, true, true, "No crashes while drawing", "Keine Abstürze beim Zeichnen",
+     "1.31: in 14 places the game can draw outside the screen and crash. This cannot happen in OpenMOO2, so the switch "
+     "changes nothing.",
+     "1.31: An 14 Stellen kann das Spiel über den Bildschirm hinaus zeichnen und abstürzen. In OpenMOO2 kann das nicht "
+     "geschehen, der Schalter ändert nichts."},
     {"fix.ui.refused_boarding_list", F, true, true, "Weapon list under a refused boarding",
      "Waffenliste unter einem verweigerten Entern",
      "1.31: while the message about a refused boarding is open, weapons that could fire at the ship under the pointer "
@@ -901,7 +877,7 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Alle Verlegungen zu einem unerforschten Stern",
      "1.31: F5 on the fleet screen and F4 on the map take an unexplored star as the goal of all new ships and tell "
      "its name, F5 a black hole, too; the normal way refuses them. Fix: refused there, too. Takes away one order.",
-     "1.31: F5 auf der Flottentafel und F4 auf der Karte nehmen einen unerforschten Stern als Ziel aller neuen "
+     "1.31: F5 auf dem Flottenbildschirm und F4 auf der Karte nehmen einen unerforschten Stern als Ziel aller neuen "
      "Schiffe und nennen den Namen, F5 auch ein schwarzes Loch; der normale Weg lehnt sie ab. Fix: Auch dort "
      "abgelehnt. Nimmt einen Befehl weg."},
     {"fix.ui.repeat_cost_shown", F, true, true, "Right cost of repeatable research",
@@ -917,38 +893,39 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Die Karte zeigt eine Chance von 100 % neben etwa 2 Runden, weil die Runde, in der die Punkte die Kosten "
      "übersteigen, doppelt zählt. Fix: Sie zählt einmal. Nur die Anzeige."},
     {"fix.ui.right_button_after_load", F, true, true, "Right button after loading the automatic save",
-     "Rechte Maustaste nach automatischer Sicherung",
+     "Rechte Maustaste nach dem Laden",
      "1.31: with several people at one computer, a battle right after loading the automatic save ignores the right"
      " mouse button: ships cannot be turned with it. Fix: it works in every battle.",
-     "1.31: Bei mehreren Leuten an einem Computer reagiert eine Schlacht gleich nach dem Laden der automatischen "
-     "Sicherung nicht auf die rechte Maustaste: Schiffe lassen sich nicht damit drehen. Fix: Sie wirkt in jeder "
-     "Schlacht.",
+     "1.31: Bei mehreren Spielern an einem Computer reagiert ein Kampf gleich nach dem Laden des automatischen "
+     "Spielstands nicht auf die rechte Maustaste: Schiffe lassen sich nicht damit drehen. Fix: Sie wirkt in jedem "
+     "Kampf.",
      true},
     {"fix.ui.score_icons", F, true, true, "Icon rows of the score screen", "Symbolreihen der Punktetafel",
-     "1.31: an empire with fewer than 16 inhabitants shows one of another colony in the rest of its row, and fewer "
-     "than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
-     "1.31: Ein Reich mit weniger als 16 Einwohnern zeigt im Rest der Reihe einen aus einer fremden Kolonie, und "
-     "weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur die richtigen.",
+     "1.31: in the score, an empire with fewer than 16 people fills its row with somebody from another colony, and "
+     "fewer than 16 captured colonists show a wrong race. Fix: both rows show only the right ones.",
+     "1.31: Auf der Punktetafel füllt ein Reich mit weniger als 16 Einwohnern seine Reihe mit jemandem aus einer "
+     "fremden Kolonie, und weniger als 16 gefangene Kolonisten zeigen ein falsches Volk. Fix: Beide Reihen zeigen nur "
+     "die richtigen.",
      true},
     {"fix.ui.scrap_message", F, true, true, "Message after scrapping a captured ship",
-     "Meldung nach dem Verschrotten eines erbeuteten Schiffs",
+     "Meldung nach dem Verschrotten eines gekaperten Schiffs",
      "1.31: scrapping a captured ship can report a new technology without naming one, or name the same one twice. "
      "Fix: each is named once, and without a new one there is no message.",
-     "1.31: Das Verschrotten eines erbeuteten Schiffs kann eine neue Technologie melden, ohne eine zu nennen, oder"
-     " dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung.",
+     "1.31: Das Verschrotten eines gekaperten Schiffs kann eine neue Technologie melden, ohne eine zu nennen, oder "
+     "dieselbe zweimal nennen. Fix: Jede wird einmal genannt, und ohne eine neue kommt keine Meldung.",
      true},
     {"fix.ui.serious_reports", F, true, true, "Forced sales are serious reports", "Notverkäufe sind wichtige Meldungen",
-     "1.31: with \"only serious reports\" the summary of the turn stays closed when ships, buildings or leaders had "
-     "to go for want of money. Fix: it opens for them.",
-     "1.31: Mit „nur Wichtiges“ bleibt die Übersicht der Runde zu, wenn Schiffe, Gebäude oder Anführer aus "
+     "1.31: with \"Summary for serious messages only\" the turn summary stays closed when ships, buildings or leaders "
+     "had to go for want of money. Fix: it opens for them.",
+     "1.31: Mit \"Übersicht nur bei Wichtigem\" bleibt die Zugübersicht zu, wenn Schiffe, Gebäude oder Anführer aus "
      "Geldmangel gehen mussten. Fix: Sie öffnet sich dafür."},
     {"fix.ui.ship_numbers", F, true, true, "Numbers of a ship", "Zahlen eines Schiffs",
-     "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window "
-     "halves a race's defense against missiles, shows negative structure with Tactical Combat off, and adds a "
-     "ship's shield to that of a planet. Fix: the values of the battle.",
+     "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window halves "
+     "a race's defence against missiles, shows negative structure with Tactical Combat off, and adds a ship's shield "
+     "to that of a planet. Fix: the values of the battle.",
      "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
-     "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, zeigt ohne taktischen Kampf negative Struktur"
-     " und zählt den Schild eines Schiffs zu dem eines Planeten. Fix: die Werte der Schlacht."},
+     "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, zeigt ohne taktischen Kampf negative Struktur und "
+     "zählt den Schild eines Schiffs zu dem eines Planeten. Fix: die Werte des Kampfes."},
     {"fix.ui.spy_points", F, true, true, "Spy bonuses in points", "Spionageboni in Punkten",
      "1.31: bonuses of spies have a percent sign, but they are points added to a roll of 1 to 100. Fix: a plus "
      "sign and no percent.",
@@ -956,10 +933,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "gezählt werden. Fix: ein Pluszeichen und kein Prozent."},
     {"fix.ui.star_and_planet_icons", F, true, true, "Marks of brown stars and icons of tiny planets",
      "Zeichen brauner Sterne und winziger Planeten",
-     "1.31: on the small maps a brown star never shows its owner, and in the colony's list of planets the smallest"
-     " pictures of three climates are swapped. Fix: owner's color and right pictures.",
-     "1.31: Auf den kleinen Karten zeigt ein brauner Stern nie seinen Besitzer, und in der Planetenliste der "
-     "Kolonie sind die kleinsten Bilder dreier Klimata vertauscht. Fix: Farbe des Besitzers und richtige Bilder."},
+     "1.31: on the small maps a brown star never shows its owner, and in the colony's list of planets the smallest "
+     "pictures of three climates are swapped. Fix: the owner's colour and the right pictures.",
+     "1.31: Auf den kleinen Karten zeigt ein brauner Stern nie seinen Besitzer, und in der Planetenliste der Kolonie "
+     "sind die kleinsten Bilder dreier Klimazonen vertauscht. Fix: Farbe des Besitzers und richtige Bilder."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
      "it, and the governor who helps the troops is not named; the garrison box leaves his points out; the box after "
@@ -970,17 +947,16 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "mitgezählt.",
      true},
     {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
-     "1.31: with an officer who knows the galaxy, the planets list shows worlds of unvisited stars without their "
-     "guard. Fix: the guard is named, and the question before sending a ship tells of him.",
-     "1.31: Mit einem Offizier, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne "
-     "ihren Wächter. Fix: Der Wächter wird genannt, und die Frage vor dem Losschicken eines Schiffs weist auf ihn "
-     "hin."},
+     "1.31: with a leader who knows the galaxy, the planets list shows worlds of unvisited stars without their guard. "
+     "Fix: the guard is named, and the question before sending a ship tells of him.",
+     "1.31: Mit einem Anführer, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne ihren "
+     "Wächter. Fix: Der Wächter wird genannt, und die Frage vor dem Losschicken eines Schiffs weist auf ihn hin."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "
      "Option: yours retreat too, by the same rule, if you own another colony.",
-     "1.31: Spielt AUTO deine Schiffe, kämpfen sie eine aussichtslose Schlacht zu Ende; die der Computerspieler "
-     "fliehen. Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt."},
+     "1.31: Spielt AUTO deine Schiffe, kämpfen sie einen aussichtslosen Kampf zu Ende; die der Computergegner fliehen. "
+     "Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt."},
     {"opt.combat.one_shot_each", O, false, true, "One shot for each special weapon", "Ein Schuss je Spezialwaffe",
      "1.31: several trap weapons or planet breakers in one slot all go off at one target. Option: each shot "
      "uses one of them; the others can take another target. Changes battles.",
@@ -1007,36 +983,31 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: the home systems keep a minimum distance. Option: a greater one, as far as the map has room.",
      "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: einen größeren, soweit die Karte Platz hat."},
     {"opt.galaxy.fewer_planets", O, false, true, "Fewer planets", "Weniger Planeten",
-     "1.31: a table gives how many bodies a star gets. Option: the table is read three rows lower, so "
-     "stars have fewer.",
-     "1.31: Eine Tabelle legt fest, wie viele Himmelskörper ein Stern bekommt. Option: drei Zeilen tiefer "
-     "gelesen, also weniger."},
+     "1.31: chance decides how many planets a star has. Option: fewer on average.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: im Mittel weniger."},
     {"opt.galaxy.fewer_specials", O, false, true, "Fewer special finds", "Weniger besondere Funde",
      "1.31: about one system in three holds something special. Option: about one in six.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
     {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
      "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
-     "1.31: Ein Heimatsystem kann bei nur 2 Planeten enden. Option: Jedes Heimatsystem hat 5."},
+     "1.31: Ein Heimatsystem kann am Ende nur 2 Planeten haben. Option: Jedes Heimatsystem hat 5."},
     {"opt.galaxy.friendlier_climates", O, false, true, "Friendlier climates", "Mildere Klimazonen",
-     "1.31: the climate is drawn by weights. Option: climates that give food count twice.",
-     "1.31: Das Klima wird nach Gewichten gezogen. Option: Klimazonen mit Nahrung zählen doppelt."},
+     "1.31: chance decides the climate of a planet. Option: climates with food are more common.",
+     "1.31: Das Klima eines Planeten bestimmt der Zufall. Option: Klimazonen mit Nahrung sind häufiger."},
     {"opt.galaxy.half_more_stars", O, false, true, "One and a half times the stars", "Eineinhalbmal so viele Sterne",
      "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: half as many again (30, 54, 81, 106) on a map "
      "1.2 times as wide and high. Remake saves only.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: um die Hälfte mehr (30, 54, 81, "
      "106) auf einer 1,2-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
     {"opt.galaxy.harsher_climates", O, false, true, "Harsher climates", "Rauere Klimazonen",
-     "1.31: the climate is drawn by weights. Option: climates that give no food count twice.",
-     "1.31: Das Klima wird nach Gewichten gezogen. Option: Klimazonen ohne Nahrung zählen doppelt."},
+     "1.31: chance decides the climate of a planet. Option: climates without food are more common.",
+     "1.31: Das Klima eines Planeten bestimmt der Zufall. Option: Klimazonen ohne Nahrung sind häufiger."},
     {"opt.galaxy.larger_planets", O, false, true, "Larger planets", "Größere Planeten",
-     "1.31: a planet's size is rolled from tiny to huge. Option: the roll is moved two steps up.",
-     "1.31: Die Größe eines Planeten wird von winzig bis riesig gewürfelt. Option: Der Wurf steigt um zwei "
-     "Stufen."},
+     "1.31: chance decides how large a planet is. Option: larger on average.",
+     "1.31: Wie groß ein Planet ist, bestimmt der Zufall. Option: im Mittel größer."},
     {"opt.galaxy.more_planets", O, false, true, "More planets", "Mehr Planeten",
-     "1.31: a table gives how many bodies a star gets. Option: the table is read three rows higher, so "
-     "stars have more.",
-     "1.31: Eine Tabelle legt fest, wie viele Himmelskörper ein Stern bekommt. Option: drei Zeilen höher "
-     "gelesen, also mehr."},
+     "1.31: chance decides how many planets a star has. Option: more on average.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: im Mittel mehr."},
     {"opt.galaxy.more_space_monsters", O, false, true, "More space monsters", "Mehr Weltraummonster",
      "1.31: the difficulty gives the chance of a space monster at a system. Option: three times that "
      "chance.",
@@ -1046,49 +1017,44 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: about one system in three holds something special. Option: about three in five.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa drei von fünf."},
     {"opt.galaxy.no_black_holes", O, false, true, "No black holes", "Keine Schwarzen Löcher",
-     "1.31: some stars are black holes (more in organic rich galaxies). Option: no star is a black hole; the weight "
-     "goes to no other class, so the galaxy differs from the same seed without it.",
-     "1.31: Manche Sterne sind Schwarze Löcher (mehr in organisch reichen Galaxien). Option: Kein Stern ist ein "
-     "Schwarzes Loch; die Galaxie weicht von der ohne Option mit gleichem Startwert ab."},
+     "1.31: some stars are black holes (more in organic rich galaxies). Option: none is.",
+     "1.31: Manche Sterne sind Schwarze Löcher (mehr in organisch reichen Galaxien). Option: Keiner ist eines."},
     {"opt.galaxy.no_nebulae", O, false, true, "No nebulae", "Keine Nebel",
-     "1.31: a galaxy has up to four nebulae. Option: none. Changes the galaxy of a seed.",
-     "1.31: Eine Galaxie hat bis zu vier Nebel. Option: keine. Ändert die Galaxie eines Startwerts."},
+     "1.31: a galaxy has up to four nebulae. Option: none.",
+     "1.31: Eine Galaxie hat bis zu vier Nebel. Option: keinen."},
     {"opt.galaxy.no_orion", O, false, true, "No Orion system", "Kein Orion-System",
      "1.31: every galaxy has the Orion system with its guardian. Option: it has neither. The Orion bonus in the "
      "council and the points for Orion are gone, too.",
      "1.31: Jede Galaxie hat das Orion-System mit seinem Wächter. Option: Beides gibt es nicht. Auch der Orion-Bonus "
      "im Rat und die Punkte für Orion entfallen."},
     {"opt.galaxy.no_space_monsters", O, false, true, "No space monsters", "Keine Weltraummonster",
-     "1.31: the difficulty gives some stars a space monster that guards a planet. Option: none are placed.",
-     "1.31: Je nach Schwierigkeit bewacht ein Weltraummonster einen Planeten. Option: Es werden keine platziert."},
+     "1.31: depending on the difficulty, some stars have a space monster that guards a planet. Option: there are none.",
+     "1.31: Je nach Schwierigkeit bewachen Weltraummonster manche Planeten. Option: Es gibt keine."},
     {"opt.galaxy.no_splinter_worlds", O, false, true, "No splinter worlds", "Keine Splitterwelten",
-     "1.31: some planets start as splinter colonies. Option: none are generated.",
-     "1.31: Manche Planeten beginnen als Splitterkolonien. Option: Es werden keine erzeugt."},
+     "1.31: some planets start as splinter colonies. Option: there are none.",
+     "1.31: Manche Planeten beginnen als Splitterkolonien. Option: Es gibt keine."},
     {"opt.galaxy.no_wormholes", O, false, true, "No wormholes", "Keine Wurmlöcher",
-     "1.31: stars get wormholes that link two distant systems. Option: none are generated.",
-     "1.31: Sterne bekommen Wurmlöcher, die zwei ferne Systeme verbinden. Option: Es werden keine erzeugt."},
+     "1.31: wormholes link two distant stars. Option: there are none.",
+     "1.31: Wurmlöcher verbinden zwei ferne Sterne. Option: Es gibt keine."},
     {"opt.galaxy.poorer_minerals", O, false, true, "Poorer minerals", "Ärmere Mineralien",
-     "1.31: a table gives the minerals of a planet. Option: it is read three rows lower; gravity follows.",
-     "1.31: Eine Tabelle legt die Mineralien eines Planeten fest. Option: drei Zeilen tiefer gelesen; die "
-     "Schwerkraft folgt."},
+     "1.31: chance decides how rich in minerals a planet is. Option: poorer on average; gravity follows the minerals.",
+     "1.31: Wie mineralreich ein Planet ist, bestimmt der Zufall. Option: im Mittel ärmer; die Schwerkraft folgt den "
+     "Mineralien."},
     {"opt.galaxy.rich_neighbour_planet", O, false, true, "Stronger neighbour planet", "Stärkerer Nachbarplanet",
-     "1.31: a star with a planet lies near each home, but it can be small and poor. Option: its first planet is made "
-     "at least large and mineral rich (no extra random draws).",
-     "1.31: Nahe jedem Heimatsystem liegt ein Stern mit Planet, der klein und arm sein kann. Option: Sein erster "
-     "Planet wird mindestens groß und mineralreich (ohne zusätzliche Zufallszahlen)."},
+     "1.31: a star with a planet lies near each home, but it can be small and poor. Option: its first planet is at "
+     "least large and rich in minerals.",
+     "1.31: Nahe jedem Heimatsystem liegt ein Stern mit einem Planeten, der klein und arm sein kann. Option: Der erste "
+     "Planet dort ist mindestens groß und mineralreich."},
     {"opt.galaxy.richer_home_systems", O, false, true, "Richer home systems", "Reichere Heimatsysteme",
-     "1.31: a home system gets planets in at most 3 attempts, so it can end with only 2. Option: attempts go on until "
-     "the home system has 4 planets.",
-     "1.31: Ein Heimatsystem bekommt Planeten in höchstens 3 Versuchen und kann bei 2 enden. Option: Die Versuche "
-     "laufen, bis das Heimatsystem 4 Planeten hat."},
+     "1.31: a home system can end with only 2 planets. Option: every home system has at least 4.",
+     "1.31: Ein Heimatsystem kann am Ende nur 2 Planeten haben. Option: Jedes Heimatsystem hat mindestens 4."},
     {"opt.galaxy.richer_minerals", O, false, true, "Richer minerals", "Reichere Mineralien",
-     "1.31: a table gives the minerals of a planet. Option: it is read three rows higher; gravity follows.",
-     "1.31: Eine Tabelle legt die Mineralien eines Planeten fest. Option: drei Zeilen höher gelesen; die "
-     "Schwerkraft folgt."},
+     "1.31: chance decides how rich in minerals a planet is. Option: richer on average; gravity follows the minerals.",
+     "1.31: Wie mineralreich ein Planet ist, bestimmt der Zufall. Option: im Mittel reicher; die Schwerkraft folgt den "
+     "Mineralien."},
     {"opt.galaxy.smaller_planets", O, false, true, "Smaller planets", "Kleinere Planeten",
-     "1.31: a planet's size is rolled from tiny to huge. Option: the roll is moved two steps down.",
-     "1.31: Die Größe eines Planeten wird von winzig bis riesig gewürfelt. Option: Der Wurf sinkt um zwei "
-     "Stufen."},
+     "1.31: chance decides how large a planet is. Option: smaller on average.",
+     "1.31: Wie groß ein Planet ist, bestimmt der Zufall. Option: im Mittel kleiner."},
     {"opt.galaxy.star_cluster", O, false, true, "Dense star cluster", "Dichter Sternhaufen",
      "1.31: every galaxy size has its own map. Option: the stars of the chosen size stand closer together, on the map "
      "of the next smaller size. No effect on a small galaxy.",
@@ -1106,17 +1072,17 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist ein Fünftel breiter und ein Sechstel "
      "niedriger, die ganze Karte füllt so ein breites Fenster. Zahl und Abstände der Sterne bleiben. Nur "
      "Remake-Spielstände."},
-    {"opt.newgame.post_warp_start", O, false, true, "Post-warp start", "Start nach dem Warp-Zeitalter",
-     "1.31: an average start knows six research fields. Option: at an average start every empire also knows the "
-     "technologies that cost up to 250 research points. No effect on the other start levels.",
-     "1.31: Ein durchschnittlicher Start kennt sechs Forschungsfelder. Option: Beim durchschnittlichen Start kennt "
-     "jedes Reich auch die Technologien bis 250 Forschungspunkte. Keine Wirkung auf die anderen Startstufen."},
+    {"opt.newgame.post_warp_start", O, false, true, "Start with more technologies", "Start mit mehr Technologien",
+     "1.31: at an average start you know six research fields. Option: every empire then also knows the technologies "
+     "that cost up to 250 research points. The other start levels stay as they are.",
+     "1.31: Bei einem durchschnittlichen Start kennst du sechs Forschungsgebiete. Option: Jedes Reich kennt dann auch "
+     "die Technologien, die bis zu 250 Forschungspunkte kosten. Die anderen Startstufen bleiben, wie sie sind."},
     {"opt.research.keep_surplus", O, false, true, "Surplus research is kept", "Überschüssige Forschung bleibt",
      "1.31: a breakthrough uses up all collected research points, also those beyond the cost of the field. Option: "
      "these "
      "count for the next field, for every empire. Still at most one breakthrough a turn.",
-     "1.31: Ein Durchbruch verbraucht alle gesammelten Forschungspunkte, auch die über die Kosten des Feldes hinaus. "
-     "Option: Diese zählen für das nächste Feld, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
+     "1.31: Ein Durchbruch verbraucht alle gesammelten Forschungspunkte, auch die über den Kosten des Gebiets. Option: "
+     "Diese zählen für das nächste Gebiet, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
     {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
      "1.31: with ship initiative on, a cloak wears off (and comes back) only for the first player. Option: for every "
@@ -1124,15 +1090,15 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Mit Schiffsinitiative lässt eine Tarnung nur beim ersten Spieler nach (und kehrt nur bei ihm zurück). "
      "Option: bei jedem Spieler."},
     {"opt.ui.refit_price_shown", O, true, true, "Refit price in the choice", "Preis des Umrüstens in der Auswahl",
-     "1.31: the two windows of a refit show the price of a new ship; what the refit itself costs stands only in the "
-     "build list afterwards. Changed: the choice of the design names the price of the refit.",
-     "1.31: Die zwei Fenster des Umrüstens zeigen den Preis eines neuen Schiffs; was das Umrüsten selbst kostet, steht "
-     "erst danach in der Bauliste. Geändert: Die Auswahl des Entwurfs nennt den Preis des Umrüstens."},
+     "1.31: the two windows of a refit show the price of a new ship. What the refit itself costs stands only in the "
+     "build queue afterwards. Option: the choice of the design names the price of the refit.",
+     "1.31: Die zwei Fenster des Umrüstens zeigen den Preis eines neuen Schiffs. Was das Umrüsten selbst kostet, steht "
+     "erst danach in der Bauliste. Option: Die Auswahl des Entwurfs nennt den Preis des Umrüstens."},
     {"opt.view.cloaked_ships_stay_hidden", O, false, true, "Cloaked ships stay hidden on the map",
      "Getarnte Schiffe bleiben auf der Karte verborgen",
-     "1.31: cloaked, stealthy or phased ships can show on the galaxy map. Option: they stay hidden.",
-     "1.31: Getarnte, unauffällige oder phasenverschobene Schiffe können auf der Galaxiekarte erscheinen. Option: Sie "
-     "bleiben verborgen."},
+     "1.31: cloaked ships can be seen on the galaxy map as if they were not. Option: they stay hidden.",
+     "1.31: Getarnte Schiffe können auf der Sternenkarte zu sehen sein, als wären sie es nicht. Option: Sie bleiben "
+     "verborgen."},
 }};
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list

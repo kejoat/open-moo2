@@ -163,7 +163,7 @@
 			"state": "switch",
 			"group": "galaxy",
 			"title": {
-				"en": "Galaxy generator slips",
+				"en": "Faults of the galaxy generator",
 				"de": "Fehler des Galaxiegenerators"
 			},
 			"sees": {
@@ -440,7 +440,7 @@
 				"de": "Bei der neuen Wahl der Volkseigenschaften kann die bessere Stufe einer schon vorhandenen Eigenschaft grau bleiben, obwohl die Punkte reichen."
 			},
 			"when": {
-				"en": "After the technology that gives new picks, when the people has a bonus with a further step.",
+				"en": "After the technology that gives new picks, when your race has a bonus with a further step.",
 				"de": "Nach der Technologie, die neue Punkte gibt, wenn das Volk einen Bonus mit einer weiteren Stufe hat."
 			},
 			"right": {
@@ -449,7 +449,7 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Takes the price of the step the people has in that same trait.",
+				"en": "Takes the price of the step your race has in that same trait.",
 				"de": "Nimmt den Preis der Stufe, die das Volk in genau dieser Eigenschaft hat."
 			},
 			"play": "only_then",
@@ -514,12 +514,12 @@
 			},
 			"right": {
 				"en": "Only the mark at the system has to go; the finds of the planets have nothing to do with it. Version 1.40 repairs it too.",
-				"de": "Nur die Marke am System muss weg; die Funde der Planeten haben damit nichts zu tun. Auch Version 1.40 behebt das."
+				"de": "Nur das Zeichen am System muss weg; die Funde der Planeten haben damit nichts zu tun. Auch Version 1.40 behebt das."
 			},
 			"basis": "patch140",
 			"repair": {
 				"en": "Removes the mark and leaves the planets alone.",
-				"de": "Entfernt die Marke und lässt die Planeten in Ruhe."
+				"de": "Entfernt das Zeichen und lässt die Planeten in Ruhe."
 			},
 			"play": "only_then",
 			"default": {
@@ -582,8 +582,8 @@
 			"state": "removed",
 			"group": "ai",
 			"title": {
-				"en": "AI colony job loop limit",
-				"de": "Begrenzung der KI-Kolonie-Schleife"
+				"en": "No hang while a computer player shares out jobs",
+				"de": "Kein Hängen, wenn ein Computergegner Arbeit verteilt"
 			},
 			"sees": {
 				"en": "The turn never ends: the game hangs while the computer players move.",
@@ -660,8 +660,8 @@
 			"state": "switch",
 			"group": "ai",
 			"title": {
-				"en": "AI rates colonies with its own traits",
-				"de": "KI bewertet Kolonien mit eigenen Merkmalen"
+				"en": "Computer players rate colonies by their own race",
+				"de": "Computergegner bewerten Kolonien nach ihrem Volk"
 			},
 			"sees": {
 				"en": "Computer players misjudge colonies: they rate them with the traits of the people who live there instead of their own, and pick defence buildings by the costs and dangers of another colony.",
@@ -864,8 +864,8 @@
 			"state": "switch",
 			"group": "colonies",
 			"title": {
-				"en": "No money from cancelled repeat builds",
-				"de": "Kein Geld aus abgebrochenen Wiederholungsbauten"
+				"en": "No money from cancelled repeats",
+				"de": "Kein Geld aus abgebrochenen Wiederholungen"
 			},
 			"former": [
 				"fix.economy.cancel-repeat-refund"
@@ -975,8 +975,8 @@
 			"state": "switch",
 			"group": "colonies",
 			"title": {
-				"en": "Colony output without remembered job values",
-				"de": "Kolonieertrag ohne gemerkte Arbeitswerte"
+				"en": "Colonies use new values at once",
+				"de": "Kolonien rechnen sofort mit neuen Werten"
 			},
 			"sees": {
 				"en": "A colony goes on producing with old values for one calculation after its values have changed.",
@@ -1069,12 +1069,12 @@
 			},
 			"right": {
 				"en": "Only the spies should leave the queue, and they should not bring more than trade goods.",
-				"de": "Nur die Spione sollten aus der Liste fallen, und sie sollten nicht mehr bringen als Handelsgüter."
+				"de": "Nur die Spione sollten aus der Liste fallen, und sie sollten nicht mehr bringen als Handelswaren."
 			},
 			"basis": "judgement",
 			"repair": {
 				"en": "Pays half the production as money, as trade goods do, and keeps the next item.",
-				"de": "Zahlt die halbe Produktion als Geld, wie Handelsgüter, und behält den nächsten Auftrag."
+				"de": "Zahlt die halbe Produktion als Geld, wie Handelswaren, und behält den nächsten Auftrag."
 			},
 			"play": "only_then",
 			"default": {
@@ -1416,15 +1416,15 @@
 			"group": "colonies",
 			"title": {
 				"en": "Cancelled refit keeps the ship",
-				"de": "Abgebrochener Umbau behält das Schiff"
+				"de": "Abgebrochenes Umrüsten behält das Schiff"
 			},
 			"sees": {
 				"en": "You order a refit, think better of it and leave the build screen with CANCEL. The game asks once, and then the ship is gone for good, although nothing was built.",
-				"de": "Du bestellst einen Umbau, überlegst es dir anders und verlässt den Bauschirm mit CANCEL. Das Spiel fragt einmal, dann ist das Schiff für immer weg, obwohl nichts gebaut wurde."
+				"de": "Du willst ein Schiff umrüsten, überlegst es dir anders und verlässt den Baubildschirm mit CANCEL. Das Spiel fragt einmal, dann ist das Schiff für immer weg, obwohl nichts gebaut wurde."
 			},
 			"when": {
 				"en": "Also with Escape, a right click, or when you take the refit out of the queue again.",
-				"de": "Auch mit Escape, einem Rechtsklick oder wenn du den Umbau wieder aus der Bauliste nimmst."
+				"de": "Auch mit Escape, einem Rechtsklick oder wenn du das Umrüsten wieder aus der Bauliste nimmst."
 			},
 			"right": {
 				"en": "Hard to say: the original asks before, so it means it that way. But CANCEL should take everything back.",
@@ -1433,7 +1433,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "Until you leave with OK the ship stays as it was, without a question. A refit ordered on an earlier visit is still lost with its ship when you take it out.",
-				"de": "Bis du mit OK gehst, bleibt das Schiff, wie es war, ohne Frage. Ein bei einem früheren Besuch bestellter Umbau geht weiter mit dem Schiff verloren, wenn du ihn herausnimmst."
+				"de": "Bis du mit OK gehst, bleibt das Schiff, wie es war, ohne Frage. Nimmst du ein früher bestelltes Umrüsten heraus, ist das Schiff weiter verloren."
 			},
 			"play": "only_then",
 			"default": {
@@ -1481,8 +1481,8 @@
 			"state": "switch",
 			"group": "colonies",
 			"title": {
-				"en": "Farmers sent by the fields of their new home",
-				"de": "Siedler als Bauern nach den Feldern am Ziel"
+				"en": "Settlers farm where there are fields",
+				"de": "Siedler werden Bauern, wo es Felder gibt"
 			},
 			"sees": {
 				"en": "In the list of colonies you put colonists on the farmers of another colony and are told that nothing grows there, although it has fields.",
@@ -1546,7 +1546,7 @@
 			},
 			"when": {
 				"en": "When a colony has more people than usual for the size of its planet, for example with a race that also lives below the ground.",
-				"de": "Wenn eine Kolonie mehr Bewohner hat als für die Größe ihres Planeten üblich, zum Beispiel mit einer Rasse, die auch unter der Erde lebt."
+				"de": "Wenn eine Kolonie mehr Bewohner hat als für die Größe ihres Planeten üblich, zum Beispiel mit einem Volk, das auch unter der Erde lebt."
 			},
 			"right": {
 				"en": "What the colony may train should also stay.",
@@ -1721,11 +1721,11 @@
 			},
 			"sees": {
 				"en": "Settlers of another race get into a colony that is full already, so more people live there than the highest number shown.",
-				"de": "Siedler einer anderen Rasse kommen in eine Kolonie, die schon voll ist, sodass dort mehr Bewohner leben als die gezeigte Höchstzahl."
+				"de": "Siedler eines anderen Volkes kommen in eine Kolonie, die schon voll ist, sodass dort mehr Bewohner leben als die gezeigte Höchstzahl."
 			},
 			"when": {
 				"en": "It would need a full colony of a race that also lives below the ground and settlers of a race with a lower limit. No game is known in which it happened.",
-				"de": "Nötig wären eine volle Kolonie einer Rasse, die auch unter der Erde lebt, und Siedler einer Rasse mit niedrigerer Grenze. Es ist kein Spiel bekannt, in dem es geschah."
+				"de": "Nötig wären eine volle Kolonie eines Volkes, das auch unter der Erde lebt, und Siedler eines Volkes mit niedrigerer Grenze. Es ist kein Spiel bekannt, in dem es geschah."
 			},
 			"right": {
 				"en": "Nobody should get in beyond the highest number.",
@@ -1733,8 +1733,8 @@
 			},
 			"basis": "judgement",
 			"reason": {
-				"en": "The routine of the original does it when it is given such a colony, but in 39007 colonies of recorded games none was above its limit. No switch until a game shows it.",
-				"de": "Die Routine des Originals tut es, wenn man ihr eine solche Kolonie gibt, aber von 39007 Kolonien aufgezeichneter Spiele lag keine über ihrer Grenze. Kein Schalter, bis ein Spiel es zeigt."
+				"en": "The routine of the original does it when it is given such a colony, but in 39,007 colonies of recorded games none was above its limit. No switch until a game shows it.",
+				"de": "Die Routine des Originals tut es, wenn man ihr eine solche Kolonie gibt, aber von 39.007 Kolonien aufgezeichneter Spiele lag keine über ihrer Grenze. Kein Schalter, bis ein Spiel es zeigt."
 			},
 			"play": "only_then",
 			"evidence": {
@@ -1764,8 +1764,8 @@
 			"state": "switch",
 			"group": "research",
 			"title": {
-				"en": "AI research pick with nothing finishable",
-				"de": "KI-Forschungswahl ohne Abschließbares"
+				"en": "No hang while a computer player picks research",
+				"de": "Kein Hängen bei der Forschung der Computergegner"
 			},
 			"sees": {
 				"en": "The game hangs while a computer player looks for its next research.",
@@ -1825,8 +1825,8 @@
 			"state": "switch",
 			"group": "research",
 			"title": {
-				"en": "AI research choice",
-				"de": "Forschungswahl der KI"
+				"en": "Research choice of the computer players",
+				"de": "Forschungswahl der Computergegner"
 			},
 			"sees": {
 				"en": "Computer players choose their research by wrong numbers: they compare things that do not belong together, and guess the time with the first player's research.",
@@ -2103,7 +2103,7 @@
 			"group": "research",
 			"title": {
 				"en": "No useless repair technology",
-				"de": "Keine nutzlose Reparaturtechnik"
+				"de": "Keine nutzlose Reparaturtechnologie"
 			},
 			"sees": {
 				"en": "Your ships repair themselves after every battle, and you are offered a technology that does exactly this.",
@@ -2111,11 +2111,11 @@
 			},
 			"when": {
 				"en": "With a race that has this trait, in every game.",
-				"de": "Mit einer Rasse mit dieser Eigenschaft, in jedem Spiel."
+				"de": "Mit einem Volk mit dieser Eigenschaft, in jedem Spiel."
 			},
 			"right": {
 				"en": "Other races are not offered what they cannot use either.",
-				"de": "Anderen Rassen wird auch nicht angeboten, was sie nicht brauchen können."
+				"de": "Anderen Völkern wird auch nicht angeboten, was sie nicht brauchen können."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -2159,8 +2159,8 @@
 			"state": "switch",
 			"group": "fleets",
 			"title": {
-				"en": "Fleet icon chain bounds",
-				"de": "Grenzen der Flottensymbolkette"
+				"en": "No crash of the list of fleets",
+				"de": "Kein Absturz der Flottenliste"
 			},
 			"former": [
 				"fix.ui.fleet-screen-crash-guard"
@@ -2171,7 +2171,7 @@
 			},
 			"when": {
 				"en": "When the list starts with an invalid entry, probably when the leaders of ships are shown and there are no ships.",
-				"de": "Wenn die Liste mit einem ungültigen Eintrag beginnt, vermutlich beim Ansehen der Schiffsoffiziere ohne ein einziges Schiff."
+				"de": "Wenn die Liste mit einem ungültigen Eintrag beginnt, vermutlich beim Ansehen der Anführer von Schiffen, wenn es kein einziges Schiff gibt."
 			},
 			"right": {
 				"en": "The list is checked before it is read. Version 1.40 does so too.",
@@ -2495,8 +2495,8 @@
 				"de": "Du verschrottest eine sehr große Flotte auf einmal und bekommst kein Geld oder viel zu wenig."
 			},
 			"when": {
-				"en": "It would need ships worth more than 131000 production at one star. The richest fleet at one star in 2412 recorded saves would bring 3604 BC; the fault begins above 32767.",
-				"de": "Nötig wären Schiffe für mehr als 131000 Produktion an einem Stern. Die teuerste Flotte an einem Stern in 2412 aufgezeichneten Spielständen brächte 3604 BC; der Fehler beginnt über 32767."
+				"en": "It would need ships worth more than 131,000 production at one star. The richest fleet at one star in 2,412 recorded saves would bring 3,604 BC; the fault begins above 32,767.",
+				"de": "Nötig wären Schiffe für mehr als 131.000 Produktion an einem Stern. Die teuerste Flotte an einem Stern in 2.412 aufgezeichneten Spielständen brächte 3.604 BC; der Fehler beginnt über 32.767."
 			},
 			"right": {
 				"en": "A quarter of the price of every ship.",
@@ -2638,8 +2638,8 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Fighters of a taken ship stay loyal",
-				"de": "Jäger eines geenterten Schiffs bleiben treu"
+				"en": "Fighters of a captured ship stay loyal",
+				"de": "Jäger eines gekaperten Schiffs bleiben treu"
 			},
 			"sees": {
 				"en": "Fighters fly at ships of their own side.",
@@ -2655,8 +2655,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "They choose the nearest enemy, but not their old ship, and keep the weapons and officers of their side. Without such an enemy, or when they were on their way home, they are lost.",
-				"de": "Sie wählen den nächsten Feind, aber nicht ihr altes Schiff, und behalten Waffen und Offiziere ihrer Seite. Ohne solchen Feind oder auf dem Heimweg sind sie verloren."
+				"en": "They choose the nearest enemy, but not their old ship, and keep the weapons and leaders of their side. Without such an enemy, or when they were on their way home, they are lost.",
+				"de": "Sie wählen den nächsten Feind, aber nicht ihr altes Schiff, und behalten Waffen und Anführer ihrer Seite. Ohne solchen Feind oder auf dem Heimweg sind sie verloren."
 			},
 			"play": "only_then",
 			"default": {
@@ -2818,16 +2818,16 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Explosions without random draws",
-				"de": "Explosionen ohne Zufallsziehungen"
+				"en": "Combat effects use no random numbers",
+				"de": "Kampfeffekte ohne Zufallszahlen"
 			},
 			"sees": {
 				"en": "The same battle ends differently, depending on how the explosions are shown.",
 				"de": "Derselbe Kampf endet anders, je nachdem, wie die Explosionen gezeigt werden."
 			},
 			"when": {
-				"en": "In tactical battles with the combat effects on: the shaking of ships near a blast, some sounds and the pictures of fighters take random numbers away from the battle.",
-				"de": "Im taktischen Kampf mit eingeschalteten Kampfeffekten: Das Schütteln der Schiffe neben einer Explosion, manche Klänge und die Bilder von Jägern nehmen dem Kampf Zufallszahlen weg."
+				"en": "In tactical battles with the combat effects on: ships shaken by a blast, some sounds and the pictures of fighters use up random numbers that the battle needs.",
+				"de": "Im taktischen Kampf mit eingeschalteten Kampfeffekten: Schiffe, die bei einer Explosion wackeln, manche Klänge und die Bilder von Jägern verbrauchen Zufallszahlen, die der Kampf braucht."
 			},
 			"right": {
 				"en": "Pictures and sounds must not decide a battle. For its beams the original itself puts the random numbers back.",
@@ -2892,16 +2892,16 @@
 			},
 			"when": {
 				"en": "Early in a game, with a race whose ships are faster than others: they reach other stars before the first drive is known.",
-				"de": "Früh in einer Partie, mit einer Rasse, deren Schiffe schneller sind als andere: Sie erreichen andere Sterne, bevor der erste Antrieb bekannt ist."
+				"de": "Früh in einer Partie, mit einem Volk, dessen Schiffe schneller sind als andere: Sie erreichen andere Sterne, bevor der erste Antrieb bekannt ist."
 			},
 			"right": {
 				"en": "The bonus of the race also counts in battle, as it does on the map and in the window of the ship. A ship is not an orbital base.",
-				"de": "Der Bonus der Rasse zählt auch im Kampf, wie auf der Karte und im Fenster des Schiffs. Ein Schiff ist keine Orbitalbasis."
+				"de": "Der Bonus des Volkes zählt auch im Kampf, wie auf der Karte und im Fenster des Schiffs. Ein Schiff ist keine Orbitalbasis."
 			},
 			"basis": "program",
 			"repair": {
 				"en": "Such a ship starts among the other ships, moves slowly (combat speed 4) and can retreat; the computer treats it the same way. Without the bonus a ship without a drive also starts among the ships, but stands still. The orbital base of a colony is lost only when it is destroyed or taken, and the armour bar shows the ship's own armour. Monsters that guard a star are not touched.",
-				"de": "Ein solches Schiff startet bei den anderen Schiffen, bewegt sich langsam (Kampfgeschwindigkeit 4) und kann sich zurückziehen; der Computer behandelt es genauso. Ohne den Bonus startet ein Schiff ohne Antrieb auch bei den Schiffen, steht aber still. Die Orbitalbasis einer Kolonie geht nur verloren, wenn sie zerstört oder erobert wird, und der Balken der Panzerung zeigt die des Schiffs. Monster, die einen Stern bewachen, sind nicht betroffen."
+				"de": "Ein solches Schiff startet bei den anderen Schiffen, bewegt sich langsam (Kampfgeschwindigkeit 4) und kann sich zurückziehen; der Computergegner behandelt es genauso. Ohne den Bonus startet ein Schiff ohne Antrieb auch bei den Schiffen, steht aber still. Die Orbitalbasis einer Kolonie geht nur verloren, wenn sie zerstört oder erobert wird, und der Balken der Panzerung zeigt die des Schiffs. Monster, die einen Stern bewachen, sind nicht betroffen."
 			},
 			"play": "only_then",
 			"default": {
@@ -3137,7 +3137,7 @@
 			},
 			"when": {
 				"en": "Boarding: only by the player, not by the computer. The devices: jammer for the fleet, block against retreats, and the scanner bonus against monsters.",
-				"de": "Entern: nur durch den Spieler, nicht durch den Computer. Die Geräte: Störsender für die Flotte, Rückzugssperre und der Bonus gegen Monster."
+				"de": "Entern: nur durch dich, nicht durch den Computergegner. Die Geräte: Störsender für die Flotte, Rückzugssperre und der Bonus gegen Monster."
 			},
 			"right": {
 				"en": "The manual says that such a ship is removed from the battle entirely; the computer player never boards it.",
@@ -3198,7 +3198,7 @@
 			},
 			"when": {
 				"en": "Boarding: only by the player, not by the computer. Blasts: every area weapon and every exploding ship beside it.",
-				"de": "Entern: nur durch den Spieler, nicht durch den Computer. Druckwellen: jede Flächenwaffe und jedes explodierende Schiff daneben."
+				"de": "Entern: nur durch dich, nicht durch den Computergegner. Druckwellen: jede Flächenwaffe und jedes explodierende Schiff daneben."
 			},
 			"right": {
 				"en": "Help and manual say that such a ship cannot be attacked while it is hidden.",
@@ -3246,7 +3246,7 @@
 			"group": "combat",
 			"title": {
 				"en": "Battle end with a ship that cannot move",
-				"de": "Kampfende mit einem Schiff ohne Geschwindigkeit"
+				"de": "Kampfende mit einem unbeweglichen Schiff"
 			},
 			"sees": {
 				"en": "The game hangs when a battle is over.",
@@ -3254,7 +3254,7 @@
 			},
 			"when": {
 				"en": "When one of the ships cannot move: it was built with tactical combat off and the option was switched later, it has no drive (possible early in a game with a race of fast ships), or, very rarely, enemy beams still hold it at the last round.",
-				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktischen Kampf gebaut und die Option später umgestellt, es hat keinen Antrieb (früh in einer Partie mit einer Rasse schneller Schiffe möglich), oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
+				"de": "Wenn sich eines der Schiffe nicht bewegen kann: Es wurde ohne taktischen Kampf gebaut und die Option später umgestellt, es hat keinen Antrieb (früh in einer Partie mit einem Volk schneller Schiffe möglich), oder feindliche Strahlen halten es, sehr selten, noch in der letzten Runde fest."
 			},
 			"right": {
 				"en": "The battle ends, and the ship keeps its drive as it is.",
@@ -3636,7 +3636,7 @@
 				"de": "Reparierte Waffen, Geräte und Schildgeneratoren tun nichts."
 			},
 			"when": {
-				"en": "In every battle with a repair unit, an engineer or a people that repairs its ships by itself. After the battle lost weapons are missing until the ship is at an own colony.",
+				"en": "In every battle with a repair unit, an engineer or a race that repairs its ships by itself. After the battle lost weapons are missing until the ship is at an own colony.",
 				"de": "In jedem Kampf mit Reparatureinheit, Ingenieur oder einem Volk, das seine Schiffe selbst repariert. Nach dem Kampf fehlen verlorene Waffen, bis das Schiff an einer eigenen Kolonie ist."
 			},
 			"right": {
@@ -3965,20 +3965,20 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Miniaturization chain loop",
-				"de": "Schleife der Miniaturisierungskette"
+				"en": "No hang while a ship is designed",
+				"de": "Kein Hängen beim Entwerfen eines Schiffs"
 			},
 			"sees": {
 				"en": "The game hangs while a ship is designed.",
 				"de": "Das Spiel hängt beim Entwerfen eines Schiffs."
 			},
 			"when": {
-				"en": "Only when a research field that points to itself is marked as done. No game marks it; never seen in a game.",
-				"de": "Nur wenn ein Forschungsgebiet, das auf sich selbst zeigt, als erledigt markiert ist. Keine Partie markiert es; im Spiel nie gesehen."
+				"en": "When the research field that points to itself counts as done while a ship is designed. No game does that; never seen.",
+				"de": "Wenn das Forschungsgebiet, das auf sich selbst verweist, beim Entwerfen als erforscht gilt. Das kommt in keinem Spiel vor; nie gesehen."
 			},
 			"right": {
 				"en": "Each field counts once, then the count ends.",
-				"de": "Jedes Feld zählt einmal, dann endet die Zählung."
+				"de": "Jedes Gebiet zählt einmal, dann endet die Zählung."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -4035,8 +4035,8 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "AI ship design uses the right technologies",
-				"de": "KI-Schiffsentwurf mit den richtigen Technologien"
+				"en": "Computer players design with their own technologies",
+				"de": "Computergegner entwerfen mit eigener Technologie"
 			},
 			"sees": {
 				"en": "Computer players design ships by the first player's technologies instead of their own or their rival's.",
@@ -4096,8 +4096,8 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Invaders' tables in the save",
-				"de": "Tabellen der Invasoren im Spielstand"
+				"en": "Invaders stay as strong after loading",
+				"de": "Invasoren bleiben nach dem Laden gleich stark"
 			},
 			"sees": {
 				"en": "After loading, the invaders start again from small: they pay full prices and rebuild small ships they had given up. A new game after such a game starts with their lowered prices.",
@@ -4590,7 +4590,7 @@
 			},
 			"when": {
 				"en": "In tactical battles against the computer: it remembers its way of fighting from the last battle since the program was started.",
-				"de": "Im taktischen Kampf gegen den Computer: Er merkt sich seine Kampfweise vom letzten Kampf seit dem Programmstart."
+				"de": "Im taktischen Kampf gegen einen Computergegner: Er merkt sich seine Kampfweise vom letzten Kampf seit dem Programmstart."
 			},
 			"right": {
 				"en": "Each battle starts afresh.",
@@ -4830,7 +4830,7 @@
 			},
 			"when": {
 				"en": "When a small ship of the attacker stands at the very edge of the battlefield and retreats.",
-				"de": "Wenn ein kleines Schiff des Angreifers ganz am Rand des Schlachtfelds steht und sich zurückzieht."
+				"de": "Wenn ein kleines Schiff des Angreifers ganz am Rand des Kampffelds steht und sich zurückzieht."
 			},
 			"right": {
 				"en": "The ship leaves, and the battle goes on.",
@@ -4875,7 +4875,7 @@
 			},
 			"when": {
 				"en": "When a ship of the computer, or one on AUTO, holds another one or is held, and flies out of the visible part of the battlefield at the top.",
-				"de": "Wenn ein Schiff des Computergegners oder eines auf AUTO ein anderes hält oder gehalten wird und oben aus dem sichtbaren Teil des Schlachtfelds fliegt."
+				"de": "Wenn ein Schiff des Computergegners oder eines auf AUTO ein anderes hält oder gehalten wird und oben aus dem sichtbaren Teil des Kampffelds fliegt."
 			},
 			"right": {
 				"en": "The flight is shown, and the battle goes on.",
@@ -5085,8 +5085,8 @@
 			"state": "switch",
 			"group": "events",
 			"title": {
-				"en": "Empire economy before colonies",
-				"de": "Imperiumswirtschaft vor den Kolonien"
+				"en": "Money is booked before the colonies",
+				"de": "Geld wird vor den Kolonien gebucht"
 			},
 			"former": [
 				"fix.turn.economy-before-colony"
@@ -5256,7 +5256,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Numbers explained on the colony screen",
-				"de": "Erklärte Zahlen im Kolonieschirm"
+				"de": "Erklärte Zahlen auf dem Koloniebildschirm"
 			},
 			"sees": {
 				"en": "The box that explains a colony's research can show too high a total, and small parts lose their zero: 0.05 reads .5.",
@@ -5264,7 +5264,7 @@
 			},
 			"when": {
 				"en": "On the colony screen; the total only on a planet with a special find.",
-				"de": "Im Kolonieschirm; die Summe nur auf einem Planeten mit einem besonderen Fund."
+				"de": "Auf dem Koloniebildschirm; die Summe nur auf einem Planeten mit einem besonderen Fund."
 			},
 			"right": {
 				"en": "The box shows what the turn really counts.",
@@ -5317,7 +5317,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Colony ship count in the fleet tooltip",
-				"de": "Kolonieschiffzahl im Flotten-Tooltip"
+				"de": "Zahl der Kolonieschiffe im Flotten-Tooltip"
 			},
 			"sees": {
 				"en": "The small window of a fleet shows an absurdly high number of colony ships.",
@@ -5439,11 +5439,11 @@
 			"group": "screens",
 			"title": {
 				"en": "Monster names in the battle report",
-				"de": "Monsternamen im Gefechtsbericht"
+				"de": "Monsternamen im Kampfbericht"
 			},
 			"sees": {
 				"en": "The report of a battle names monsters and invaders in English, also in a German game.",
-				"de": "Der Bericht eines Gefechts nennt Monster und Invasoren auf Englisch, auch in einem deutschen Spiel."
+				"de": "Der Bericht eines Kampfes nennt Monster und Invasoren auf Englisch, auch in einem deutschen Spiel."
 			},
 			"when": {
 				"en": "After a battle that was calculated without the tactical screen, in every language but English.",
@@ -5499,7 +5499,7 @@
 			},
 			"sees": {
 				"en": "The colony screen explains food and research with totals that are too high.",
-				"de": "Der Kolonieschirm erklärt Nahrung und Forschung mit zu hohen Summen."
+				"de": "Der Koloniebildschirm erklärt Nahrung und Forschung mit zu hohen Summen."
 			},
 			"when": {
 				"en": "In the boxes that explain the numbers.",
@@ -5562,11 +5562,11 @@
 			},
 			"when": {
 				"en": "After a captured ship was looked at with the scan button of a battle, until another ship is looked at in a battle or the program is started again.",
-				"de": "Nachdem in einer Schlacht ein gekapertes Schiff mit der Taste zum Ansehen geöffnet wurde, bis in einer Schlacht ein anderes angesehen oder das Programm neu gestartet wird."
+				"de": "Nachdem in einem Kampf ein gekapertes Schiff mit dem Knopf SCAN angesehen wurde, bis in einem Kampf ein anderes angesehen oder das Programm neu gestartet wird."
 			},
 			"right": {
 				"en": "The word belongs to a ship that was captured in the battle being fought.",
-				"de": "Das Wort gehört zu einem Schiff, das in der laufenden Schlacht gekapert wurde."
+				"de": "Das Wort gehört zu einem Schiff, das im laufenden Kampf gekapert wurde."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -5636,8 +5636,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Starts every fleet at the top and places the bar for its number of ships. On the officers' screen the bar gets the blue of the fleet screen.",
-				"de": "Beginnt jede Flotte oben und stellt die Leiste nach ihrer Zahl der Schiffe. Auf der Offizierstafel bekommt sie das Blau der Flottentafel."
+				"en": "Starts every fleet at the top and places the bar for its number of ships. On the leaders' screen the bar gets the blue of the fleet screen.",
+				"de": "Beginnt jede Flotte oben und stellt die Leiste nach ihrer Zahl der Schiffe. Auf dem Bildschirm der Anführer bekommt sie das Blau des Flottenbildschirms."
 			},
 			"play": "no",
 			"default": {
@@ -5866,8 +5866,8 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "Month in the list of saves for several",
-				"de": "Monat in der Liste für mehrere Spieler"
+				"en": "Saves for several players with their month",
+				"de": "Spielstände für mehrere Spieler mit Monat"
 			},
 			"former": [
 				"none.hotseat.load_list"
@@ -5933,8 +5933,8 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "Slot number in the refusal for several",
-				"de": "Nummer des Platzes in der Absage"
+				"en": "Right slot number for saves of several players",
+				"de": "Richtige Platznummer bei mehreren Spielern"
 			},
 			"former": [
 				"none.hotseat.load_list"
@@ -6001,7 +6001,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Modem info button disabled",
-				"de": "Modem-Info-Schaltfläche gesperrt"
+				"de": "Modem-Knopf gesperrt"
 			},
 			"former": [
 				"fix.ui.modem-info-button-disabled"
@@ -6168,18 +6168,18 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "No last-race button in multiplayer",
-				"de": "Kein Letztes-Volk-Knopf im Mehrspieler"
+				"en": "Several players: no button for the last race",
+				"de": "Mehrere Spieler: kein Knopf für das letzte Volk"
 			},
 			"former": [
 				"fix.ui.no-last-race-button-multiplayer"
 			],
 			"sees": {
-				"en": "The button that takes the people of the last game again is offered in games for several players too.",
+				"en": "The button that takes the race of the last game again is offered in games for several players too.",
 				"de": "Der Knopf, der das Volk der letzten Partie noch einmal nimmt, wird auch in Partien für mehrere Spieler angeboten."
 			},
 			"when": {
-				"en": "When a people is chosen for such a game.",
+				"en": "When a race is chosen for such a game.",
 				"de": "Bei der Wahl des Volkes für so eine Partie."
 			},
 			"right": {
@@ -6374,15 +6374,15 @@
 			"group": "combat",
 			"title": {
 				"en": "Value of a finished refit",
-				"de": "Wert eines fertigen Umbaus"
+				"de": "Wert nach dem Umrüsten"
 			},
 			"sees": {
 				"en": "Your rebuilt ship is worth more or less than it should be: scrapping brings another sum, and the next refit has another price.",
-				"de": "Dein umgebautes Schiff ist mehr oder weniger wert, als es sollte: Verschrotten bringt eine andere Summe, und der nächste Umbau hat einen anderen Preis."
+				"de": "Dein umgerüstetes Schiff ist mehr oder weniger wert, als es sollte: Verschrotten bringt eine andere Summe, und das nächste Umrüsten hat einen anderen Preis."
 			},
 			"when": {
 				"en": "Only with several people at one computer: when somebody else sits there while your refit is finished at the end of the round.",
-				"de": "Nur bei mehreren Spielern an einem Computer: wenn jemand anderes dort sitzt, während dein Umbau am Ende der Runde fertig wird."
+				"de": "Nur bei mehreren Spielern an einem Computer: wenn jemand anderes dort sitzt, während dein Schiff am Ende der Runde fertig umgerüstet wird."
 			},
 			"right": {
 				"en": "The price of a ship depends on the technologies of the empire that owns it.",
@@ -6810,11 +6810,11 @@
 			},
 			"when": {
 				"en": "When an item with the mark for repeating is moved, or another one is put onto it. The item that settles a planet of the same star also stays in the list after the last free planet is taken. And when an item is picked up and a click in the list takes out one before it, the next item is moved or thrown out instead.",
-				"de": "Wenn ein Auftrag mit der Marke für Wiederholung verschoben oder ein anderer auf ihn gelegt wird. Der Auftrag, der einen Planeten desselben Sterns besiedelt, bleibt außerdem in der Liste, wenn kein Planet mehr frei ist. Und wenn ein Auftrag aufgenommen ist und ein Klick in der Liste einen davor herausnimmt, wird stattdessen der nächste verschoben oder gelöscht."
+				"de": "Wenn ein Auftrag mit dem Zeichen für Wiederholung verschoben oder ein anderer auf ihn gelegt wird. Der Auftrag, der einen Planeten desselben Sterns besiedelt, bleibt außerdem in der Liste, wenn kein Planet mehr frei ist. Und wenn ein Auftrag aufgenommen ist und ein Klick in der Liste einen davor herausnimmt, wird stattdessen der nächste verschoben oder gelöscht."
 			},
 			"right": {
 				"en": "Item and mark belong together, and a move loses nothing.",
-				"de": "Auftrag und Marke gehören zusammen, und beim Verschieben geht nichts verloren."
+				"de": "Auftrag und Zeichen gehören zusammen, und beim Verschieben geht nichts verloren."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -6877,28 +6877,28 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "Custom race button and picture",
-				"de": "Eigenes-Volk-Knopf und -Bild"
+				"en": "Right button for a custom race",
+				"de": "Richtiger Knopf für ein eigenes Volk"
 			},
 			"former": [
 				"fix.ui.custom-race-picture-after-escape"
 			],
 			"sees": {
-				"en": "After Escape the button for a people of your own shows the wrong picture.",
-				"de": "Nach Escape zeigt der Knopf für ein eigenes Volk das falsche Bild."
+				"en": "After Escape the button for a race of your own carries the label of the last race.",
+				"de": "Nach Escape trägt der Knopf für ein eigenes Volk die Aufschrift des letzten Volkes."
 			},
 			"when": {
-				"en": "When you make a people of your own and go back.",
+				"en": "When you make a race of your own and go back.",
 				"de": "Wenn du ein eigenes Volk erstellst und zurückgehst."
 			},
 			"right": {
-				"en": "The picture that belongs to the button; the other way to this screen shows it. Version 1.40 repairs it too.",
-				"de": "Das Bild, das zu dem Knopf gehört; der andere Weg zu diesem Bildschirm zeigt es. Auch Version 1.40 behebt das."
+				"en": "The label that belongs to the button; the other way to this screen shows it. Version 1.40 repairs it too.",
+				"de": "Die Aufschrift, die zu dem Knopf gehört; der andere Weg zu diesem Bildschirm zeigt sie. Auch Version 1.40 behebt das."
 			},
 			"basis": "patch140",
 			"repair": {
-				"en": "The button keeps its own picture. OpenMOO2 has Escape there only in Classic, so the switch does nothing in the Remake.",
-				"de": "Der Knopf behält sein eigenes Bild. OpenMOO2 hat Escape dort nur in Classic, im Remake tut der Schalter nichts."
+				"en": "The button keeps its own label. OpenMOO2 has Escape there only in Classic, so the switch does nothing in the Remake.",
+				"de": "Der Knopf behält seine eigene Aufschrift. OpenMOO2 hat Escape dort nur in Classic, im Remake tut der Schalter nichts."
 			},
 			"play": "no",
 			"default": {
@@ -7026,8 +7026,8 @@
 			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "Redraw bounds checks",
-				"de": "Grenzprüfungen beim Neuzeichnen"
+				"en": "No crashes while drawing",
+				"de": "Keine Abstürze beim Zeichnen"
 			},
 			"former": [
 				"fix.ui.redraw-bounds-checks"
@@ -7118,7 +7118,7 @@
 			},
 			"when": {
 				"en": "When F5 is pressed on the fleet screen and an unexplored star is clicked.",
-				"de": "Wenn auf der Flottentafel F5 gedrückt und ein unerforschter Stern angeklickt wird."
+				"de": "Wenn auf dem Flottenbildschirm F5 gedrückt und ein unerforschter Stern angeklickt wird."
 			},
 			"right": {
 				"en": "The same refusal as with the button for one star.",
@@ -7170,7 +7170,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Right button after loading the automatic save",
-				"de": "Rechte Maustaste nach automatischer Sicherung"
+				"de": "Rechte Maustaste nach dem Laden"
 			},
 			"sees": {
 				"en": "The right mouse button does not turn the ship.",
@@ -7178,16 +7178,16 @@
 			},
 			"when": {
 				"en": "In a game of several people at one computer, when the automatic save is loaded after the start of the program and its turn begins with a battle.",
-				"de": "In einem Spiel für mehrere Leute an einem Computer, wenn nach dem Programmstart die automatische Sicherung geladen wird und ihre Runde mit einer Schlacht beginnt."
+				"de": "In einem Spiel für mehrere Leute an einem Computer, wenn nach dem Programmstart der automatische Spielstand geladen wird und seine Runde mit einem Kampf beginnt."
 			},
 			"right": {
 				"en": "The button does the same in every battle.",
-				"de": "Die Taste tut in jeder Schlacht dasselbe."
+				"de": "Die Taste tut in jedem Kampf dasselbe."
 			},
 			"basis": "judgement",
 			"repair": {
 				"en": "Accepts the button from the first battle on, not only after a map was opened.",
-				"de": "Beachtet die Taste ab der ersten Schlacht, nicht erst nach dem Öffnen einer Karte."
+				"de": "Beachtet die Taste ab dem ersten Kampf, nicht erst nach dem Öffnen einer Karte."
 			},
 			"play": "no",
 			"default": {
@@ -7285,7 +7285,7 @@
 				"de": "Symbolreihen der Punktetafel"
 			},
 			"sees": {
-				"en": "The score at the end shows people who do not belong to the empire, or a wrong people among the captured colonists.",
+				"en": "The score at the end shows people who do not belong to the empire, or a wrong race among the captured colonists.",
 				"de": "Die Punktetafel am Ende zeigt Leute, die nicht zum Reich gehören, oder ein falsches Volk unter den gefangenen Kolonisten."
 			},
 			"when": {
@@ -7343,15 +7343,15 @@
 			"group": "screens",
 			"title": {
 				"en": "Message after scrapping a captured ship",
-				"de": "Meldung nach dem Verschrotten eines erbeuteten Schiffs"
+				"de": "Meldung nach dem Verschrotten eines gekaperten Schiffs"
 			},
 			"sees": {
 				"en": "A message tells of technologies learned from a captured ship, but names none, or one of them twice.",
-				"de": "Eine Meldung berichtet von Technologien aus einem erbeuteten Schiff, nennt aber keine oder eine davon zweimal."
+				"de": "Eine Meldung berichtet von Technologien aus einem gekaperten Schiff, nennt aber keine oder eine davon zweimal."
 			},
 			"when": {
 				"en": "When a captured ship is scrapped at an own colony and its place for a computer is empty, or it has the same weapon in two places.",
-				"de": "Wenn ein erbeutetes Schiff bei einer eigenen Kolonie verschrottet wird und keinen Computer hat oder dieselbe Waffe an zwei Stellen."
+				"de": "Wenn ein gekapertes Schiff bei einer eigenen Kolonie verschrottet wird und keinen Computer hat oder dieselbe Waffe an zwei Stellen."
 			},
 			"right": {
 				"en": "The message names what was learned.",
@@ -7468,7 +7468,7 @@
 			},
 			"sees": {
 				"en": "Attack, defense or strength of a ship on the screens are not those of the battle.",
-				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Tafeln sind nicht die der Schlacht."
+				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Bildschirmen sind nicht die des Kampfes."
 			},
 			"when": {
 				"en": "With a design that has one of the two devices, a race with a trait for ship defense, damaged ships without Tactical Combat, and planets with a shield but no defenses.",
@@ -7476,12 +7476,12 @@
 			},
 			"right": {
 				"en": "What the battle counts with.",
-				"de": "Womit die Schlacht rechnet."
+				"de": "Womit der Kampf rechnet."
 			},
 			"basis": "program",
 			"repair": {
 				"en": "Takes every number from the rules of the battle; damage without Tactical Combat goes off the armor first.",
-				"de": "Nimmt jede Zahl aus den Regeln der Schlacht; Schaden ohne taktischen Kampf geht zuerst von der Panzerung ab."
+				"de": "Nimmt jede Zahl aus den Regeln des Kampfes; Schaden ohne taktischen Kampf geht zuerst von der Panzerung ab."
 			},
 			"play": "no",
 			"default": {
@@ -7562,7 +7562,7 @@
 			},
 			"when": {
 				"en": "Always, on the screen of the races and with a leader who knows spying.",
-				"de": "Immer, auf der Tafel der Völker und bei einem Anführer mit Spionagekenntnis."
+				"de": "Immer, auf dem Bildschirm der Völker und bei einem Anführer mit Spionagekenntnis."
 			},
 			"right": {
 				"en": "Points, as the contest of the spies counts them.",
@@ -7781,8 +7781,8 @@
 				"de": "Eine bewachte Welt steht wie eine freie in der Liste, und das Schiff, das dorthin fliegt, ist verloren."
 			},
 			"when": {
-				"en": "With an officer who knows the whole galaxy, at stars nobody of the empire has visited.",
-				"de": "Mit einem Offizier, der die ganze Galaxie kennt, bei Sternen, die noch niemand vom Reich besucht hat."
+				"en": "With a leader who knows the whole galaxy, at stars nobody of the empire has visited.",
+				"de": "Mit einem Anführer, der die ganze Galaxie kennt, bei Sternen, die noch niemand vom Reich besucht hat."
 			},
 			"right": {
 				"en": "Who knows the planets of a star knows its guard too.",
@@ -7837,7 +7837,7 @@
 			],
 			"sees": {
 				"en": "Ships with a cloaking or stealth device are visible on the galaxy map as if they had none.",
-				"de": "Schiffe mit Tarnung sind auf der Galaxiekarte zu sehen, als hätten sie keine."
+				"de": "Schiffe mit Tarnung sind auf der Sternenkarte zu sehen, als hätten sie keine."
 			},
 			"when": {
 				"en": "Always, unless the device is damaged: the program looks at the damaged devices instead of the installed ones.",
@@ -7962,7 +7962,7 @@
 			"group": "screens",
 			"title": {
 				"en": "Food counted twice in the colony screen",
-				"de": "Nahrung im Kolonieschirm doppelt gezählt"
+				"de": "Nahrung auf dem Koloniebildschirm doppelt gezählt"
 			},
 			"sees": {
 				"en": "The box that explains a colony's food was said to count a part of it twice.",
@@ -8371,12 +8371,12 @@
 				"de": "Richtige Kosten wiederholbarer Forschung"
 			},
 			"sees": {
-				"en": "The research window says 25000 points for the first level of a field that can be repeated, but it is finished with 15000.",
-				"de": "Das Forschungsfenster nennt 25000 Punkte für die erste Stufe eines wiederholbaren Gebiets, aber sie ist mit 15000 fertig."
+				"en": "The research window says 25,000 points for the first level of a field that can be repeated, but it is finished with 15,000.",
+				"de": "Das Forschungsfenster nennt 25.000 Punkte für die erste Stufe eines wiederholbaren Gebiets, aber sie ist mit 15.000 fertig."
 			},
 			"when": {
-				"en": "At the end of every branch of research, for each level: always 10000 too many.",
-				"de": "Am Ende jedes Forschungszweigs, bei jeder Stufe: immer 10000 zu viel."
+				"en": "At the end of every branch of research, for each level: always 10,000 too many.",
+				"de": "Am Ende jedes Forschungszweigs, bei jeder Stufe: immer 10.000 zu viel."
 			},
 			"right": {
 				"en": "The number shown and the number needed should be the same. Which of the two was meant is not known; showing what is needed changes nothing in the game.",
@@ -8499,7 +8499,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "Leaves the mark for the repeat out after a NO. The standstill is in neither mode, also without the switch.",
-				"de": "Lässt die Marke für die Wiederholung nach einem NEIN weg. Den Stillstand gibt es in keinem Modus, auch ohne den Schalter nicht."
+				"de": "Lässt das Zeichen für die Wiederholung nach einem NEIN weg. Den Stillstand gibt es in keinem Modus, auch ohne den Schalter nicht."
 			},
 			"play": "only_then",
 			"default": {
@@ -8630,11 +8630,11 @@
 			"group": "leaders",
 			"title": {
 				"en": "Marks of leaders who are gone",
-				"de": "Marken von Anführern, die nicht mehr da sind"
+				"de": "Zeichen von Anführern, die nicht mehr da sind"
 			},
 			"sees": {
 				"en": "Nothing: the star of a stranded leader keeps its mark although the leader is gone.",
-				"de": "Nichts: Der Stern eines gestrandeten Anführers behält seine Marke, obwohl der Anführer fort ist."
+				"de": "Nichts: Der Stern eines gestrandeten Anführers behält sein Zeichen, obwohl der Anführer fort ist."
 			},
 			"when": {
 				"en": "Until a ship explores the star.",
@@ -8642,7 +8642,7 @@
 			},
 			"right": {
 				"en": "The mark goes with the leader.",
-				"de": "Die Marke verschwindet mit dem Anführer."
+				"de": "Das Zeichen verschwindet mit dem Anführer."
 			},
 			"basis": "program",
 			"reason": {
@@ -8744,7 +8744,7 @@
 			"basis": "judgement",
 			"repair": {
 				"en": "Aiming asks whether the blast reaches the ship. The blast stays as it is, and the computer follows the same rule.",
-				"de": "Beim Zielen zählt, ob die Wirkung das Schiff erreicht. Die Wirkung bleibt gleich, und der Computer folgt derselben Regel."
+				"de": "Beim Zielen zählt, ob die Wirkung das Schiff erreicht. Die Wirkung bleibt gleich, und der Computergegner folgt derselben Regel."
 			},
 			"play": "yes",
 			"default": {
@@ -8951,11 +8951,11 @@
 			},
 			"sees": {
 				"en": "The battle screen shows or plays what is not true: the word for a ship that cannot move, the colour of an empty weapon, the direction of missiles, the cry of a leader.",
-				"de": "Der Kampfbildschirm zeigt oder spielt, was nicht stimmt: das Wort für ein unbewegliches Schiff, die Farbe einer leeren Waffe, die Richtung von Raketen, den Schrei eines Offiziers."
+				"de": "Der Kampfbildschirm zeigt oder spielt, was nicht stimmt: das Wort für ein unbewegliches Schiff, die Farbe einer leeren Waffe, die Richtung von Raketen, den Schrei eines Anführers."
 			},
 			"when": {
 				"en": "After a holding beam lets go or a black hole opens; when an empty weapon is switched off; after a target has jumped; when a ship without a leader explodes.",
-				"de": "Wenn ein Haltestrahl loslässt oder ein Schwarzes Loch entsteht; wenn eine leere Waffe abgeschaltet wird; nach dem Sprung eines Ziels; wenn ein Schiff ohne Offizier explodiert."
+				"de": "Wenn ein Haltestrahl loslässt oder ein Schwarzes Loch entsteht; wenn eine leere Waffe abgeschaltet wird; nach dem Sprung eines Ziels; wenn ein Schiff ohne Anführer explodiert."
 			},
 			"right": {
 				"en": "A sign should say what is so. The program itself decides by the real speed when a ship is boarded.",
@@ -9139,8 +9139,8 @@
 				"de": "Ein entkommenes Schiff ist nicht verloren"
 			},
 			"sees": {
-				"en": "A damaged ship leaves the battle, but after the battle it is gone, and its officer no longer serves on it.",
-				"de": "Ein beschädigtes Schiff verlässt den Kampf, aber danach ist es weg, und sein Offizier dient nicht mehr darauf."
+				"en": "A damaged ship leaves the battle, but after the battle it is gone, and its leader no longer serves on it.",
+				"de": "Ein beschädigtes Schiff verlässt den Kampf, aber danach ist es weg, und sein Anführer dient nicht mehr darauf."
 			},
 			"when": {
 				"en": "When enemy fire breaks half of its drive while it turns to leave.",
@@ -9584,7 +9584,7 @@
 			},
 			"when": {
 				"en": "When the ship has no drive: warships that a race with fast ships builds before it knows its first drive.",
-				"de": "Wenn das Schiff keinen Antrieb hat: Kriegsschiffe, die eine Rasse mit schnellen Schiffen baut, bevor sie ihren ersten Antrieb kennt."
+				"de": "Wenn das Schiff keinen Antrieb hat: Kriegsschiffe, die ein Volk mit schnellen Schiffen baut, bevor es seinen ersten Antrieb kennt."
 			},
 			"right": {
 				"en": "The window opens and shows the data of the ship.",
@@ -10399,7 +10399,7 @@
 			"group": "leaders",
 			"title": {
 				"en": "Mind readers give what the screen says",
-				"de": "Gedankenleser geben, was der Schirm zeigt"
+				"de": "Gedankenleser geben, was der Bildschirm zeigt"
 			},
 			"sees": {
 				"en": "The leaders screen promises a mind reader's bonus against spies, but the number on the diplomacy screen rises by less, or not at all.",
@@ -10567,8 +10567,8 @@
 			"state": "switch",
 			"group": "leaders",
 			"title": {
-				"en": "No leader for a ship that was taken",
-				"de": "Kein Anführer für ein erobertes Schiff"
+				"en": "No leader for a captured ship",
+				"de": "Kein Anführer für ein gekapertes Schiff"
 			},
 			"sees": {
 				"en": "One of your leaders serves on a ship of the enemy.",
@@ -11598,8 +11598,8 @@
 				"de": "Nach dem Sieg kennst du eine Technologie, von der dir niemand etwas gesagt hat."
 			},
 			"when": {
-				"en": "When the leader joins you, so with fewer than four ship officers.",
-				"de": "Wenn der Anführer sich dir anschließt, also mit weniger als vier Schiffsoffizieren."
+				"en": "When the leader joins you, so with fewer than four leaders of ships.",
+				"de": "Wenn der Anführer sich dir anschließt, also mit weniger als vier Anführern von Schiffen."
 			},
 			"right": {
 				"en": "The window names everything you gain.",
