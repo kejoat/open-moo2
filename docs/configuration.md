@@ -710,6 +710,11 @@ game_auto_select_colony = false
 # Values: auto, en or de. Default: auto. Example: language = de
 language = auto
 
+# German game data: three peoples have more natural German names on every screen. Saved games do not change.
+# Values: true or false. Default: true. Example: natural_names = false
+# Only in the Remake.
+natural_names = true
+
 # --- Help and search ---
 
 # A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the

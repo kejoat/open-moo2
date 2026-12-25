@@ -53,8 +53,9 @@ inline constexpr std::size_t kRulerLetters = 14;
 // makes the number (or id) appear instead.
 struct NameSource {
     std::function<std::string(int)> race{}, leader{}, technology{}, building{}, star{}, hull{};
-    std::function<std::string(int)> empire{};      // by number in the game
-    std::function<std::string(int)> place_star{};  // the name of star n of the running map
+    std::function<std::string(int)> race_dative{};  // {race_dat:N}; not set = as `race`
+    std::function<std::string(int)> empire{};       // by number in the game
+    std::function<std::string(int)> place_star{};   // the name of star n of the running map
     std::string ruler{};
     std::string player_race{};
 };

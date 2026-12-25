@@ -14,6 +14,7 @@
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/turn_note.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -32,8 +33,8 @@ ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     const save::Player& me = session.save->players[session.viewer];
-    auto art =
-        ui::load_turn_note_art(*session.assets, me.race, me.raw[save::kPlayerColourOffset], map.view().stardate_x10);
+    auto art = ui::load_turn_note_art(*session.assets, shown_race(session, me), me.raw[save::kPlayerColourOffset],
+                                      map.view().stardate_x10);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return ui::Transition::stay();

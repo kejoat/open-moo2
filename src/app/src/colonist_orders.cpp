@@ -19,6 +19,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 #include "settings_effects.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -39,8 +40,6 @@ constexpr std::size_t kNoRoomInJob = 0x187, kFarmersOnly = 0x20A, kFixedJob = 0x
 constexpr std::size_t kColonistFormat = 0x4C, kConqueredWord = 0x256, kFixedKindName = 0xB3, kFarmerKindName = 0x255;
 constexpr std::array<std::size_t, 3> kJobWords{0x123, 0x22D, 0x1C7};
 constexpr unsigned kItalian = 4;
-
-constexpr std::size_t kPlayerRaceName = 0x15;
 
 // What the boxes need from the player's data.
 struct Boxes {
@@ -89,17 +88,14 @@ std::shared_ptr<const Boxes> load_boxes(const Session& session) {
 }
 
 // Origin, race and job of a colonist in the order of the data's language.
-std::string colonist_name(const Boxes& boxes, const save::SaveFile& save, std::uint32_t word) {
+std::string colonist_name(const Session& session, const Boxes& boxes, const save::SaveFile& save, std::uint32_t word) {
     const sim::EmpireLayout& layout = sim::layout_for_slots(save.players.size());
     const int kind = sim::EmpireLayout::kind_of(word);
     std::string race;
     if (kind == layout.native() || kind == layout.android()) {
         race = boxes.text(kind == layout.native() ? kFarmerKindName : kFixedKindName);
     } else if (static_cast<std::size_t>(kind) < save.players.size()) {
-        const auto& raw = save.players[static_cast<std::size_t>(kind)].raw;
-        for (std::size_t i = kPlayerRaceName; i < raw.size() && raw[i] != 0; ++i) {
-            race.push_back(static_cast<char>(raw[i]));
-        }
+        race = shown_race(session, save, kind);
     }
     const std::string conquered = (word & 0x400U) != 0 ? boxes.text(kConqueredWord) : std::string{};
     const std::uint32_t job = (word >> 7) & 3U;
@@ -253,7 +249,7 @@ private:
         const auto sent = static_cast<std::int32_t>(at_);
         std::string report;
         if (sent > 0) {
-            const std::string name = colonist_name(*boxes_, *session_->save, plan_.first);
+            const std::string name = colonist_name(*session_, *boxes_, *session_->save, plan_.first);
             const std::string from = planet_name(order_.from);
             const std::string to = planet_name(order_.to);
             order_.count = static_cast<std::uint8_t>(sent);
@@ -354,6 +350,7 @@ std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", view.error().message);
         return std::nullopt;
     }
+    show_names(session, *view);
     auto art = ui::load_colonies_list_art(*session.assets, *view);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", art.error());

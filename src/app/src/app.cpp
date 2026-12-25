@@ -163,6 +163,7 @@
 #include "scene_stage.hpp"
 #include "send_here.hpp"
 #include "settings_effects.hpp"
+#include "shown_names.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
 #include "turn_windows.hpp"
@@ -1743,6 +1744,7 @@ std::optional<sim::FleetPanelView> panel_view_of_ship(Session& session, const st
         return std::nullopt;
     }
     fill_panel_facts(session, **view);
+    show_names(session, **view);
     return std::move(**view);
 }
 
@@ -1772,6 +1774,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return ui::Transition::stay();
     }
     fill_panel_facts(session, *view);
+    show_names(session, *view);
     const std::uint8_t colour = session.viewer < session.save->players.size()
                                     ? session.save->players[session.viewer].raw[save::kPlayerColourOffset]
                                     : std::uint8_t{0};
@@ -1893,6 +1896,7 @@ Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_
         session.sidecar &&
         std::ranges::find(session.sidecar->options, "fix.popup.colony_ship_count") != session.sidecar->options.end();
     options.colony_ship_stack_leftover = !count_fix;
+    show_names(session, *system);
     if (view != nullptr) {
         *view = *system;
     }
@@ -2655,7 +2659,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     }
     const std::string planet_name = planet_display_name(session, star, planet);
     ui::LandingFacts facts{.planet_name = planet_name,
-                           .race = c.owner < session.save->players.size() ? session.save->players[c.owner].race : "",
+                           .race = shown_race(session, *session.save, c.owner),
                            .size = p.size,
                            .climate = climate,
                            .richness = p.richness,
@@ -2774,6 +2778,7 @@ void open_assets(Session& session) {
     // What the colour signs add (banner names, class letters) speaks the same language, from the first picture on
     // (#522).
     ui::set_access_look(ui::access_look(), session.language);
+    use_natural_names(session);
 }
 
 // After a load: the home star name prompt at turn 0, else the turn's reports when this player has not seen them.
@@ -2813,7 +2818,7 @@ std::optional<sim::HallOfFame> make_default_hall(Session& session, sim::Rng& rng
         return std::nullopt;
     }
     auto data = content::load_new_game_data(*session.files);
-    auto e_strings = session.assets->e_strings();
+    auto e_strings = session.assets->data_e_strings();
     if (!data || !e_strings) {
         OPENMOO2_LOG_WARN("app", "hall of fame: no default table: {}", !data ? data.error() : e_strings.error());
         return std::nullopt;
@@ -3133,6 +3138,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    show_names(session, *view);
     auto art = ui::load_leaders_art(*session.assets, *view, session.rules->leaders);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -3186,6 +3192,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
             OPENMOO2_LOG_WARN("app", "leader order not possible: {}", next.error().message);
             return std::nullopt;
         }
+        show_names(session, *next);
         return std::move(*next);
     };
     host.commit = [&session](const std::vector<sim::LeaderStep>& steps) {
@@ -3316,6 +3323,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& s
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    show_names(session, *view);
     auto art = ui::load_report_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -3337,6 +3345,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     const ui::InfoScreen::Keep keep = keep_info_screen(session);
     const std::vector<sim::MessageRecord> messages = save::queued_messages(*session.save, session.viewer);
     sim::InfoView view = sim::make_info_view(*turn, session.viewer, messages, session.assets->language() == 4);
+    show_names(session, view);
     const std::vector<ui::SummaryRow> settlers = settler_rows(session, *turn);
     auto art = ui::load_info_art(*session.assets, view, settlers);
     if (!art) {
@@ -3380,6 +3389,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{error->message};
     }
     limit_talk(session, empire, *view);
+    show_names(session, *view);
     auto art = ui::load_audience_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -3417,6 +3427,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
             return std::nullopt;
         }
         limit_talk(session, empire, *fresh);
+        show_names(session, *fresh);
         return std::move(*fresh);
     };
     set_talk_handlers(session, empire, handlers);
@@ -3798,6 +3809,7 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
         if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic) {
             sim::offer_fast_ships(*view);
         }
+        show_names(session, *view);
     }
     auto state = view && !view->ships.empty() ? planner_state(session) : std::nullopt;
     if (!state) {
@@ -3882,6 +3894,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    show_names(session, *view);
     auto art = ui::load_colonies_list_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -3915,6 +3928,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
             OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh.error().message);
             return std::nullopt;
         }
+        show_names(session, *fresh);
         auto fresh_art = ui::load_colonies_list_art(*session.assets, *fresh);
         if (!fresh_art) {
             OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh_art.error());
@@ -4260,6 +4274,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
         return Unexpected<std::string>{"council screen: no data folder is open"};
     }
     sim::CouncilView view = sim::council_view(meeting, rules);
+    show_names(session, view);
     std::shared_ptr<const ui::OwnHalls> halls = own_halls(session);
     auto art = ui::load_council_art(*session.assets, view, halls != nullptr);
     if (!art) {
@@ -4302,8 +4317,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
             session.default_hall->normalise();
         }
     }
+    sim::HallOfFame hall = load_hall(session);
+    show_names(session, hall);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(
-        load_hall(session), std::move(*art), [] { return ui::Transition::pop().fading(true, false); },
+        std::move(hall), std::move(*art), [] { return ui::Transition::pop().fading(true, false); },
         classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};
 }
 
@@ -4372,7 +4389,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
             return std::make_unique<ui::ScoreScreen>(view, art, std::function<ui::Transition()>{}, message, keys);
         });
         const ui::HallGlow glow = outcome.inserted ? ui::HallGlow(outcome.place, 0) : ui::HallGlow{};
-        stages.push_back([hall, art = *hall_art, keys, glow]() -> std::unique_ptr<ui::Screen> {
+        sim::HallOfFame shown = hall;  // the file keeps the names of the data
+        show_names(session, shown);
+        stages.push_back([hall = std::move(shown), art = *hall_art, keys, glow]() -> std::unique_ptr<ui::Screen> {
             return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys, glow);
         });
     }
@@ -4996,6 +5015,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         session.turn_save_dir = turn_dir(comfort);
         session.overlays = comfort.overlays;
         session.comforts = comfort.comforts;
+        use_natural_names(session);
         session.keys = comfort.keys;
         session.options = stored.game;
         ui::set_access_look(comfort.access, session.language);

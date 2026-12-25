@@ -16,6 +16,7 @@
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -202,7 +203,7 @@ std::string ReplayScreen::status() const {
     if (view_ == kReplayViewAll) {
         out += de ? ", ganze Karte" : ", whole map";
     } else if (player_->game_over() && static_cast<std::size_t>(view_) < s.save->players.size()) {
-        out += std::format(", {}", data_name(s, s.save->players[static_cast<std::size_t>(view_)].race));
+        out += std::format(", {}", data_name(s, shown_race(s, *s.save, view_)));
     }
     return out;
 }

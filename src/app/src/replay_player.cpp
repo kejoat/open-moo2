@@ -16,6 +16,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -74,6 +75,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     s.sidecar->rules_hash = record.rules_hash;
     s.save_name = running.save_name;
     open_assets(s);
+    (void)s.assets->set_natural_names(natural_names(running));
     if (record.language != static_cast<std::uint32_t>(s.assets->language())) {
         return refuse("The recording was made with game data of another language and cannot be played again.",
                       "Die Aufzeichnung entstand mit Spieldaten einer anderen Sprache und kann nicht noch einmal "

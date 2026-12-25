@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/sim/rng.hpp"
@@ -65,11 +66,16 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
         return asked.error();
     }
     art.friendly[view.request.message] = asked->flag != 0;
+    // A sentence with the names in the case it asks for (#1051).
+    const auto said = [&](std::string_view text) {
+        std::string out = fill_audience_text(text, view, viewer_race, other_race);
+        return assets.natural_names() ? inflected_text(out) : out;
+    };
     if (asked->used_slots > 0) {
         const auto count = static_cast<std::uint32_t>(asked->used_slots);
         sim::Rng rng(view.request.wording);
         const std::size_t slot = view.pick ? *view.pick % count : rng.rnd(count) - 1;
-        art.request_text = fill_audience_text(asked->slots[slot], view, viewer_race, other_race);
+        art.request_text = said(asked->slots[slot]);
     }
     for (const int n : kReplies) {
         const auto reply = load_diplomacy_message(assets, n);
@@ -80,7 +86,7 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
         auto& texts = art.replies[n];
         texts.clear();
         for (std::size_t k = 0; k < reply->used_slots; ++k) {
-            texts.push_back(fill_audience_text(reply->slots[k], view, viewer_race, other_race));
+            texts.push_back(said(reply->slots[k]));
         }
     }
     const auto line = [&](std::size_t n) {

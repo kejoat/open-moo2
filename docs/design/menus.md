@@ -154,7 +154,7 @@ change meanwhile (the save slot used last, step and offer of the tutorial) are k
    row along. Everything else needs a row in `src/ui/src/settings_rows.cpp`.
 3. Without a row the line says why (fourth field). A test names every key that has neither.
 
-Built this way: `map_tax_rate` (#701, Interface, Galaxy map), `summary_settlers` (#702, Messages), `research_chance` (#703, Lists and boxes).
+Built this way: `map_tax_rate` (#701, Interface, Galaxy map), `summary_settlers` (#702, Messages), `research_chance` (#703, Lists and boxes), `natural_names` (#1051, Language).
 
 A rule option needs none of this: it appears in the Rules window by itself. The settings that are already wished for:
 

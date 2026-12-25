@@ -72,6 +72,15 @@ public:
 
     // The game's E strings (ESTRINGS.LBX or the data's language variant, entry 0), addressed by number.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> e_strings();
+    // The same as the data have them, for what is stored: the race names of a new game and of the hall of fame.
+    [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> data_e_strings();
+
+    // More natural German names of three peoples (#1051) in every text these functions give; only with German data.
+    // True = something changed. Screens that are open keep the texts they have loaded.
+    bool set_natural_names(bool on);
+    [[nodiscard]] bool natural_names() const noexcept { return natural_names_; }
+    // A text read past these functions (a record of the help archive).
+    [[nodiscard]] std::string shown_text(std::string text) const;
     // The English table of the E strings, which the data of the other languages hold too: for the few places where the
     // original prints an English word of its program whatever the language.
     [[nodiscard]] Expected<std::shared_ptr<const formats::StringTable>, std::string> english_e_strings();
@@ -121,8 +130,13 @@ private:
     [[nodiscard]] Expected<std::span<const std::uint8_t>, std::string> help_bytes(std::size_t record);
     Expected<std::shared_ptr<const formats::StringTable>, std::string> load_strings(bool h);
     using Key = std::tuple<std::string, std::size_t, std::size_t>;
+    // The table itself, or its copy with the natural names, made once.
+    [[nodiscard]] std::shared_ptr<const formats::StringTable> shown_table(
+        const std::shared_ptr<const formats::StringTable>& table);
     content::DataFiles* files_;
     OwnHelp own_help_{};
+    bool natural_names_ = false;
+    std::map<const formats::StringTable*, std::shared_ptr<const formats::StringTable>> shown_tables_;
     std::shared_ptr<RunningFrames> running_ = std::make_shared<RunningFrames>();
     std::map<std::tuple<std::string, std::size_t>, std::shared_ptr<const formats::Picture>> pictures_;
     std::map<Key, std::shared_ptr<const render::Sprite>> sprites_;

@@ -65,6 +65,7 @@ openmoo2_add_module(app
         src/settings_store.cpp
         src/leader_offers.cpp
         src/ship_design_flow.cpp
+        src/shown_names.cpp
         src/design_fill.cpp
         src/event_films.cpp
         src/film_stage.cpp
