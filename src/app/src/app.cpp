@@ -3147,7 +3147,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         session.end_scores.clear();
         return err->message;
     }
-    store_turn_messages(session, *next, *state);
+    decided = store_turn_messages(session, *next, *state) || decided;
     if (seats) {
         // Hot seat: the next round of seats begins.
         begin_seats(*next);

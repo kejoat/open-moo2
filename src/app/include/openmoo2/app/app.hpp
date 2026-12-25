@@ -401,6 +401,9 @@ struct Session {
     int moved_settings = 0;  // the player's ComfortSettings::moved_settings (moved_settings.hpp)
     // Only while a recorded turn from before #939 is played: its news were drawn only when they were shown.
     bool news_drawn_as_shown = false;
+    // One turn has a message of its own when the computer's date is 1 April, as in the original (#941). Not set: the
+    // date is asked. A replay and the tests say no, so that a turn does not depend on the day it is calculated on.
+    std::optional<bool> first_of_april{};
     std::function<void(bool classic, const std::vector<std::string>&)> remember_rules{};
     // The command journal of the game (docs/design/commands.md): "<stardate x 10> <command text>" per applied command,
     // continued from the loaded sidecar and written into every sidecar of this session.
