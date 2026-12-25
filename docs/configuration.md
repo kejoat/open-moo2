@@ -316,6 +316,7 @@ voice_volume = 100
 #  * fix.ui.score_icons: Icon rows of the score screen
 #  * fix.ui.scrap_message: Message after scrapping a captured ship
 #  * fix.ui.ship_numbers: Numbers of a ship
+#  * fix.ui.spy_points: Spy bonuses in points
 #  * fix.ui.star_and_planet_icons: Marks of brown stars and icons of tiny planets
 #  * fix.ui.troop_numbers: Numbers of the ground troops
 #  * fix.ui.unseen_guard: Guards in the planets list

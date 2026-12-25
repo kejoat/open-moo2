@@ -562,6 +562,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 [[nodiscard]] std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session);
 // Whether the running game has the option of the rule registry (docs/design/rule-options.md).
 [[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
+// The leader rules as the screens of the running game print them (fix.ui.spy_points); the game itself uses its own.
+[[nodiscard]] sim::LeaderRules shown_leader_rules(const Session& session);
 // What the views of the running game follow: its rule options that change what a screen tells.
 [[nodiscard]] sim::ViewOptions session_view_options(const Session& session);
 

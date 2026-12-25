@@ -3162,7 +3162,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{view.error().message};
     }
     show_names(session, *view);
-    auto art = ui::load_leaders_art(*session.assets, *view, session.rules->leaders);
+    auto art = ui::load_leaders_art(*session.assets, *view, shown_leader_rules(session));
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
@@ -3314,6 +3314,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         (void)issue_command(
             session, sim::Command{.player = session.viewer, .order = sim::SetSpyMode{.other = empire, .mode = mode}});
     });
+    screen->set_spy_points(rule_option_on(session, "fix.ui.spy_points"));
     // Spies carried from row to row: one order for each time they are put down.
     screen->set_spies_handler([&session](std::uint8_t from, std::uint8_t to, std::uint8_t count) {
         return issue_command(session, sim::Command{.player = session.viewer,
@@ -4012,6 +4013,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
 }
 
 // Is this rule option on in the running game?
+sim::LeaderRules shown_leader_rules(const Session& session) {
+    const sim::LeaderRules& rules = session.rules->leaders;
+    return rule_option_on(session, "fix.ui.spy_points") ? sim::with_spy_points(rules) : rules;
+}
+
 bool rule_option_on(const Session& session, std::string_view id) {
     const auto options = active_rule_options(session);
     return std::ranges::find(options, id) != options.end();

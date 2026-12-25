@@ -32,7 +32,8 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     const sim::LeaderOfferView& view = **offer;
     OPENMOO2_LOG_INFO("app", "leader {} offers to join empire {} for {} BC (treasury {})", view.row.record,
                       session.viewer, view.row.cost, view.treasury);
-    auto art = ui::load_leader_offer_art(*session.assets, view.row, rules.leaders, ui::LeaderOfferMode::after_turn);
+    auto art = ui::load_leader_offer_art(*session.assets, view.row, shown_leader_rules(session),
+                                         ui::LeaderOfferMode::after_turn);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         (void)hold_question(session, art.error());
