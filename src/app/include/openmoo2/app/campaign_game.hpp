@@ -33,6 +33,7 @@ struct CampaignGame {
     sim::Mission mission{};     // the rules of the map, from the package and the level
     sim::MissionState state{};  // where the goals and events of the map stand
     int guide_step = 0;         // where the guide of the map stands (campaign_guide.hpp); saved with the map
+    bool guide_to_end = false;  // its last step ended together with the map
     [[nodiscard]] const campaign::Station& station() const { return *package->campaign.station(run.station); }
     [[nodiscard]] bool map_ended() const noexcept { return !state.result.empty(); }
 };

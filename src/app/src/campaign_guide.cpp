@@ -137,6 +137,7 @@ void CampaignGuide::follow_campaign() {
     level_ = run != nullptr ? run->level : campaign::Level::easy;
     attempt_ = run != nullptr ? run->attempts : 0;
     ended_ = false;
+    tell_goals_ = false;
     index_ = 0;
     page_ = 0;
     read_ = seen_ = chosen_ = doing_ = pressed_ = blocked_ = gave_up_ = false;
@@ -373,6 +374,8 @@ void CampaignGuide::next_step() {
     if (session_.campaign) {  // a save of a campaign that allows one goes on here
         auto after = std::make_shared<CampaignGame>(*session_.campaign);
         after->guide_step = static_cast<int>(index_);
+        after->guide_to_end = index_ >= guide_->steps.size() && campaign_map_ended(session_);
+        tell_goals_ = index_ >= guide_->steps.size() && !after->guide_to_end;
         session_.campaign = std::move(after);
     }
     OPENMOO2_LOG_INFO("app", "guide: step {} ({}) is done at screen '{}', stardate {}, next {}", index_,
@@ -389,6 +392,14 @@ void CampaignGuide::tick() {
     // An enlarged box would leave no room for the guide's own, and its places would lie elsewhere.
     stack_.set_plain_boxes(ui::access_look().large_boxes && running() && !stack_.empty() &&
                            look().where == Now::Where::on_way);
+    if (tell_goals_ && !stack_.finished() && !stack_.empty() && !stack_.fading() &&
+        stack_.top()->name() == "galaxy-map") {
+        tell_goals_ = false;
+        if (session_.campaign && !campaign_map_ended(session_)) {
+            stack_.request(open_campaign_goals(session_));
+        }
+        return;
+    }
     if (!running() || stack_.finished() || stack_.empty() || stack_.fading()) {
         return;
     }
@@ -824,6 +835,7 @@ void CampaignGuide::end_here() {
         auto after = std::make_shared<CampaignGame>(*session_.campaign);
         after->guide_step = static_cast<int>(guide_->steps.size());
         session_.campaign = std::move(after);
+        tell_goals_ = true;
     }
     layer_.hide();
 }

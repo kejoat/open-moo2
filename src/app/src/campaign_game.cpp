@@ -323,8 +323,8 @@ ui::Transition map_result(Session& session) {
     const campaign::MapResult result =
         campaign::judge_map(game->run, game->station(), game->mission, game->state, turns);
     const campaign::Run next = campaign::after_map(game->run, game->station(), game->state, result);
-    // With a guide the story goes on at once: it has said what was done.
-    if (!game->station().map.guide.empty() && next.station != game->run.station) {
+    // With a guide to the end the story goes on at once: it has said what was done. A defeat always has its box.
+    if (guide_speaks(*game) && result.result != "lost" && next.station != game->run.station) {
         return enter(session, game->package, next);
     }
     return show_campaign_boxes(session, result_boxes(session, *game, result), [&session, game, next] {

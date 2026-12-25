@@ -126,17 +126,18 @@ private:
     // The look at a place before the step (GuideStep::look_at).
     enum class Look : std::uint8_t { waits, runs, over };
     Look map_look_ = Look::waits;
-    int on_map_ = 0;          // ticks the map has been the top screen: what opens with it comes first
-    int map_alone_ = 0;       // the same, through all steps
-    bool doing_ = false;      // the guide does the step
-    int wait_ = 0;            // ticks until its next click
-    int clicks_ = 0;          // it has made for this step
-    int shown_for_ = 0;       // ticks since the box changed (play_every_)
-    bool pressed_ = false;    // the left button went down where it may
-    bool blocked_ = false;    // it went down where nothing reacts: so does its release
-    bool gave_up_ = false;    // the player has heard that this step cannot be done any more
-    std::int64_t ticks_ = 0;  // since the program started
-    std::string told_{};      // the text the log told last
+    int on_map_ = 0;           // ticks the map has been the top screen: what opens with it comes first
+    int map_alone_ = 0;        // the same, through all steps
+    bool doing_ = false;       // the guide does the step
+    int wait_ = 0;             // ticks until its next click
+    int clicks_ = 0;           // it has made for this step
+    int shown_for_ = 0;        // ticks since the box changed (play_every_)
+    bool pressed_ = false;     // the left button went down where it may
+    bool blocked_ = false;     // it went down where nothing reacts: so does its release
+    bool tell_goals_ = false;  // the guide is over and the map goes on: its goals come over the map
+    bool gave_up_ = false;     // the player has heard that this step cannot be done any more
+    std::int64_t ticks_ = 0;   // since the program started
+    std::string told_{};       // the text the log told last
     // The game is read once per state.
     std::unique_ptr<sim::TurnState> state_{};
     std::shared_ptr<const save::SaveFile> state_of_{};
