@@ -135,7 +135,9 @@ public:
     void leader_release(int lid);
     void leader_dismiss(int lid);
     // false = a trip loop of the planner would not end.
-    [[nodiscard]] bool retreat_pass();
+    // `monsters_too` false: roaming monsters had their roll whether they leave already
+    // (fix.events.monster_leaves_once).
+    [[nodiscard]] bool retreat_pass(bool monsters_too = true);
     [[nodiscard]] bool recall_pass();
 
     static constexpr int kTripLimit = 100000;  // steps of one planner loop before it counts as endless

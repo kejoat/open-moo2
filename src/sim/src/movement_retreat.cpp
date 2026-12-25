@@ -102,7 +102,7 @@ void Movement::lose_leader(int ship, std::array<int, 3>& stat, bool release_firs
 }
 
 // Sends every retreating group to the nearest colony, or loses it.
-bool Movement::retreat_pass() {
+bool Movement::retreat_pass(bool monsters_too) {
     const EmpireLayout& lay = layout_of(s_.players);
     auto& sh = s_.ships;
     PerEmpire<int> target{};
@@ -150,6 +150,9 @@ bool Movement::retreat_pass() {
         }
         // Monsters and other non-players that stopped may leave the map.
         if (sh.u8(i, kShMode) != kModeRetreat) {
+            if (!monsters_too && !lay.is(SpecialOwner::invaders, owner)) {
+                continue;  // fix.events.monster_leaves_once: they had their roll after the battles
+            }
             if (lay.is(SpecialOwner::invaders, owner) && sh.u8(i, kShMode) == 0) {
                 s_.effects.push_back({MovementEffectKind::monster_left, {sh.u8(i, 0x10)}});
                 remove_ship(i);
@@ -253,7 +256,7 @@ bool Movement::recall_pass() {
                 }
             }
         }
-        if (!retreat_pass()) {
+        if (!retreat_pass(!r_.fix_monster_leaves_once)) {
             return false;
         }
     }
