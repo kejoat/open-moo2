@@ -2,12 +2,15 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """The table of original/tools/reference_suite.py must name every environment variable that a test in tests/ reads, so
 that a new data-gated test cannot go unnoticed by the run before a merge (#230). Plus unit tests of the helpers."""
+import contextlib
 import io
+import json
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import reference_suite as S  # noqa: E402
@@ -55,6 +58,81 @@ class Table(unittest.TestCase):
     def test_every_excluded_variable_has_a_reason(self):
         for var, why in self.table["excluded"].items():
             self.assertTrue(why.strip(), var)
+
+
+class Counts(unittest.TestCase):
+    """A list of cases that gets shorter turns the comparison red (#1191)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.refs = Path(folder.name) / "refs"
+        (self.refs / "steps").mkdir(parents=True)
+        self.counts = Path(folder.name) / "counts.json"
+        self.write("list.txt", "# a comment\ncase 1\n\n  case 2\n   # another\ncase 3\n")
+        for name in ("a.GAM", "a.steps", "b.GAM", "b.steps"):
+            self.write(f"steps/{name}", "x")
+        self.runs = [{"id": "one", "env": {"L": "refs:list.txt", "G": "game"}},
+                     {"id": "two", "env": {"L": "refs:list.txt;refs:steps", "T": "tmp:x"}}]
+
+    def write(self, name, text):
+        (self.refs / name).write_text(text, encoding="utf-8")
+
+    def test_every_reference_of_the_table_has_its_number(self):
+        table = S.load_table()
+        self.assertEqual(sorted(S.references_of(table["runs"])), sorted(S.load_counts()),
+                         "write them on the PC with the references: reference_suite.py --write-counts")
+
+    def test_what_counts(self):
+        self.write("steps/readme.txt", "notes")
+        self.write("steps/pending-7.case", "waits to be joined")
+        self.write("one.GAM", "xyz")
+        self.write("cases.bin", "12345")
+        self.assertEqual([S.case_count(self.refs / n) for n in ("list.txt", "steps", "one.GAM", "cases.bin")], [3, 4, 1, 5])
+
+    def test_fewer_cases_are_wrong_in_every_run_that_uses_them(self):
+        S.write_counts(self.runs, self.refs, False, self.counts)
+        counts = S.load_counts(self.counts)
+        self.assertEqual(counts, {"list.txt": 3, "steps": 4})
+        self.assertEqual(S.compare_counts(self.runs, self.refs, counts), ({}, []))
+        self.write("list.txt", "case 1\n# case 2\ncase 3\n")
+        wrong, more = S.compare_counts(self.runs, self.refs, counts)
+        self.assertEqual((sorted(wrong), more), (["one", "two"], []))
+        self.assertIn("list.txt has 2 cases, 3 are noted", wrong["one"])
+        (self.refs / "steps/b.steps").unlink()
+        wrong, _ = S.compare_counts(self.runs, self.refs, counts)
+        self.assertNotIn("steps", wrong["one"])
+        self.assertIn("steps has 3 cases, 4 are noted", wrong["two"])
+
+    def test_more_cases_are_told_and_a_missing_number_is_wrong(self):
+        self.write("list.txt", "1\n2\n3\n4\n")
+        wrong, more = S.compare_counts(self.runs, self.refs, {"list.txt": 3})
+        self.assertEqual(more, ["list.txt: 4 cases, noted 3"])
+        self.assertEqual(list(wrong), ["two"])
+        self.assertIn("no number of cases for steps (now 4)", wrong["two"])
+
+    def test_a_smaller_number_is_written_only_on_purpose(self):
+        S.write_counts(self.runs, self.refs, False, self.counts)
+        self.write("list.txt", "case 1\n")
+        with self.assertRaisesRegex(S.SetupError, "list.txt: 3 -> 1"):
+            S.write_counts(self.runs, self.refs, False, self.counts)
+        self.assertEqual(S.load_counts(self.counts)["list.txt"], 3)
+        self.assertEqual(S.write_counts(self.runs, self.refs, True, self.counts), ["list.txt: 3 -> 1"])
+        self.assertEqual(S.load_counts(self.counts)["list.txt"], 1)
+
+    def test_a_run_with_fewer_cases_ends_red_although_its_tests_pass(self):
+        S.write_counts(self.runs, self.refs, False, self.counts)
+        table = {"runs": self.runs, "excluded": {}, "allowed_skips": []}
+        passed = lambda run, *_: S.RunResult(run["id"], tests=[S.TestResult("t", "passed", "", run["id"])])  # noqa: E731
+        call = ["--build-dir", str(self.refs), "--refs", str(self.refs), "--game", str(self.refs)]
+        with mock.patch.multiple(S, load_table=lambda: table, COUNTS=self.counts, run_one=passed, MAIN=self.refs.parent,
+                                 find_test_program=lambda d: d, load_counts=lambda: json.loads(self.counts.read_text())):
+            for text, code, words in (("1\n2\n3\n", S.EXIT_OK, "result: OK"), ("1\n2\n", S.EXIT_FAIL, "PROBLEM in run one: list.txt has 2")):
+                self.write("list.txt", text)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(S.main(call), code)
+                self.assertIn(words, out.getvalue())
 
 
 class Helpers(unittest.TestCase):
