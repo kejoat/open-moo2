@@ -580,8 +580,10 @@ DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
         }
         const std::filesystem::path dir = path.has_parent_path() ? path.parent_path() : std::filesystem::path(".");
         const std::string bin_name = base_name(cue->file);
-        std::filesystem::path bin = dir / std::filesystem::path(std::u8string(
-                                              reinterpret_cast<const char8_t*>(bin_name.data()), bin_name.size()));
+        std::filesystem::path bin = dir / path_from_text(bin_name);
+        if (std::error_code e1; !std::filesystem::is_regular_file(bin, e1)) {
+            bin = dir / path_from_text(to_valid_utf8(bin_name));  // a sheet of an old Windows program (#1049)
+        }
         if (std::error_code e2; !std::filesystem::is_regular_file(bin, e2)) {
             // The image may have been renamed after the sheet was written: the .bin with the sheet's stem fits.
             if (const auto alt = sibling(path, ".bin")) {
@@ -589,7 +591,7 @@ DiscResult<DiscImage> open_disc_image(const std::filesystem::path& path) {
             } else {
                 return fail(DiscErrorCode::io,
                             std::format("{}: the cue sheet names '{}', which is not next to it (looked for '{}')",
-                                        shown, cue->file, path_text(bin)));
+                                        shown, to_valid_utf8(cue->file), path_text(bin)));
             }
         }
         auto source = open_file(bin);

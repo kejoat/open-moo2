@@ -106,6 +106,12 @@ TEST_CASE("disc: raw BIN with and without a cue sheet", "[formats][disc]") {
         write_bytes(dir / "game.bin", to_raw(iso, 1));
         write_text(dir / "game.cue", "FILE \"old name.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
         CHECK(check_sample(dir / "game.cue", SectorMode::mode1_raw) == 4);
+        // The name with an umlaut in the old encoding of Windows, in UTF-8, and as bytes that are neither (#1049).
+        for (const std::string_view name : {"M\xFCller.bin", "M\xC3\xBCller.bin", "\xED\xA0\x80.bin"}) {
+            write_text(dir / "game.cue",
+                       "FILE \"" + std::string{name} + "\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
+            CHECK(check_sample(dir / "game.cue", SectorMode::mode1_raw) == 4);
+        }
     }
 }
 
@@ -274,6 +280,15 @@ TEST_CASE("disc: errors name the values", "[formats][disc]") {
         const auto r = open_disc_image(dir / "g.cue");
         REQUIRE_FALSE(r.has_value());
         CHECK(r.error().message.find("g.bin") != std::string::npos);
+    }
+    SECTION("cue sheet of an old program, the image beside it under its right name (#1049)") {
+        write_bytes(dir / std::filesystem::path{std::u8string{u8"M\u00FCller.bin"}}, to_raw(iso, 1));
+        write_text(dir / "other.cue", "FILE \"M\xFCller.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
+        CHECK(open_disc_image(dir / "other.cue").has_value());
+        write_text(dir / "gone.cue", "FILE \"\xD6sel.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
+        const auto r = open_disc_image(dir / "gone.cue");
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().message.find("\xC3\x96sel.bin") != std::string::npos);  // readable in the message
     }
     SECTION("cue sheet that points past the end of the image") {
         write_bytes(dir / "g.bin", to_raw(iso, 1));
