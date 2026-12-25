@@ -77,7 +77,7 @@ is full, so a game does not get there). Then timer 0, employer = the empire, sta
 technology of the empire's government class instead (class = government / 2: 0 -> tech #42, 1 -> #92, 2 -> #65, 3 -> #77, other
 classes nothing). A hired ship officer with an officer skill bit 0x10 or 0x20 sets the empire's `+0xE75`. The
 owner marks of the stars (star +0x14) are written again when the map comes back, now with every empire's colonies (*verified*
-2026-12-23 after an offer was accepted, #235; not checked for a hire on the leaders screen). A colony leader
+2026-12-23 after an offer was accepted, #235). A hire on the leaders screen changes no mark by itself; the way back to the map writes them again, with or without a hire (*verified* 2026-12-25, two marks spoiled in memory, #1105). A colony leader
 hired or offered makes the empire's colonies recalculate.
 
 **Cost** = hire value (+0x32) x (level + 1) x 10 (level without the famous option), doubled for the cost-double / no-upkeep
