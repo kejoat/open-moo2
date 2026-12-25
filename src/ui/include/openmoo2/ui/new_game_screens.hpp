@@ -487,7 +487,7 @@ public:
     RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "ruler-name"; }
     void set_original_field(bool on) noexcept { field_.original = on; }  // Classic, see NameField
-    // What Escape does: back to the races (0x5D2BB). Unset = nothing.
+    // What Escape does: back to the races or to the sheet of a custom race (0x5D2BB). Unset = nothing.
     void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt); }
     [[nodiscard]] bool takes_text() const noexcept override { return field_.typing; }
@@ -756,7 +756,7 @@ public:
     // `name`: the race's name at the start, unset = that of the race whose picture it has.
     CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, const sim::CustomRace& start, Accept accept,
                      const std::optional<std::string>& name = std::nullopt);
-    // Classic: what Escape does (nothing when unset): back to the race selection.
+    // What Escape does (nothing when unset): back to the race selection.
     void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }

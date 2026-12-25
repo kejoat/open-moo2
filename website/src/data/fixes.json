@@ -6906,8 +6906,8 @@
 			},
 			"basis": "patch140",
 			"repair": {
-				"en": "The button keeps its own picture. OpenMOO2 has Escape there only in Classic, so the switch does nothing in the Remake.",
-				"de": "Der Knopf behält sein eigenes Bild. OpenMOO2 hat Escape dort nur in Classic, im Remake tut der Schalter nichts."
+				"en": "The button keeps its own picture. In the Remake that is always so, there the switch does nothing.",
+				"de": "Der Knopf behält sein eigenes Bild. Im Remake ist das immer so, dort tut der Schalter nichts."
 			},
 			"play": "no",
 			"default": {

@@ -883,9 +883,9 @@ constexpr std::array<RuleOptionDef, 170> kRegistry{{
     {"fix.ui.race_selection_custom_button", F, true, true, "Custom race button and picture",
      "Eigenes-Volk-Knopf und -Bild",
      "1.31: the custom race button and picture choice slip (the wrong picture after Escape). Fix: the button keeps "
-     "its picture. The Remake has no Escape there: no effect.",
+     "its picture. The Remake always keeps it: no effect.",
      "1.31: Knopf und Bildwahl des eigenen Volkes rutschen (falsches Bild nach Escape). Fix: Der Knopf "
-     "behält sein Bild. Das Remake hat dort kein Escape: keine Wirkung."},
+     "behält sein Bild. Im Remake ist das immer so: keine Wirkung."},
     {"fix.ui.race_traits_all", F, true, true, "All traits of a race in the statistics",
      "Alle Eigenschaften eines Volkes in der Statistik",
      "1.31: the race statistics show a government and ten traits at most, further ones are cut off. Fix: a race "
