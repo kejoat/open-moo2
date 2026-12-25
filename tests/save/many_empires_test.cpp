@@ -181,7 +181,7 @@ TEST_CASE("many empires: how many a galaxy holds, and those it holds are made (#
                 s.options.home_distance = static_cast<std::int8_t>((kind & 8) != 0 ? -1 : 0);
                 s.size = size;
                 s.seed = 585U + static_cast<std::uint32_t>(kind);
-                const std::uint8_t most = sim::most_empires(size, s.options);
+                const auto most = static_cast<std::uint8_t>(sim::most_empires(size, s.options));
                 CHECK(most >= sim::kMaxPlayersChoice);
                 CHECK(most <= sim::kMostPlayers);
                 // The new shapes (#1083) with the original's stars, where it is tightest: every number above eight.
