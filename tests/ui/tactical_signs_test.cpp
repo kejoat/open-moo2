@@ -66,6 +66,46 @@ TEST_CASE("battle repairs: a switched-off weapon shows it without ammunition, to
     }
 }
 
+TEST_CASE("battle repairs: the weapon list tells how many fighters came home (#1152)", "[ui][tactical]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = sim::CombatRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    constexpr int kFighters = 0x1C, kMissiles = 14;
+    sim::TacticalState s = battle(true);
+    sim::RecordTable& S = s.combat.ships;
+    for (int k = 0; k < 8; ++k) {
+        S.w16(1, sf::weapon(k, sf::w_id), 0);
+    }
+    S.w16(1, sf::weapon(0, sf::w_id), kFighters);
+    S.w8(1, sf::weapon(0, sf::w_count), 3);
+    S.w8(1, sf::weapon(0, sf::w_shots), 3);
+    S.w16(1, sf::weapon(0, sf::w_ammo), 1);
+    S.w8(1, sf::weapon(0, sf::w_state), 1);
+    // The current ship's list and the one of a target in the wide panel.
+    const auto text = [&](bool mounts) {
+        const auto lines = ui::tactical_weapon_lines(s, nullptr, *rules, ui::TacticalTexts{}, 1, {}, mounts);
+        REQUIRE(lines.size() == 1);
+        CHECK(lines[0].count == "3");
+        return lines[0].text;
+    };
+    for (const bool mounts : {false, true}) {
+        CAPTURE(mounts);
+        s.combat.fighters_aboard.clear();
+        CHECK(text(mounts).ends_with(" x1"));  // full bays, and every battle without the switch
+        s.combat.fighters_aboard[{1, 0}] = 5;
+        CHECK(text(mounts).ends_with(" 5/12"));
+        S.w8(1, sf::weapon(0, sf::w_count), 3);
+        S.w16(1, sf::weapon(0, sf::w_ammo), 0);  // they are out
+        CHECK(text(mounts).ends_with(" x0"));
+        S.w16(1, sf::weapon(0, sf::w_ammo), 1);
+        S.w16(1, sf::weapon(0, sf::w_id), kMissiles);  // only bays have fighters
+        CHECK(text(mounts).ends_with(" x1"));
+        S.w16(1, sf::weapon(0, sf::w_id), kFighters);
+    }
+}
+
 TEST_CASE("battle repairs: a leader is only heard when one is on board (#738)", "[ui][tactical]") {
     using Kind = sim::TacticalEvent::Kind;
     for (const bool fixed : {false, true}) {

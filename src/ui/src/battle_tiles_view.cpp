@@ -525,7 +525,7 @@ private:
     Colours colours_;
 };
 
-// Where the part of a line begins that must not be cut: "x10", "(360)", or both, behind the name.
+// Where the part of a line begins that must not be cut: "x10", "5/12", "(360)", or two of them, behind the name.
 std::size_t kept_part(std::string_view text) {
     std::size_t from = text.size();
     while (from > 0) {
@@ -534,7 +534,9 @@ std::size_t kept_part(std::string_view text) {
             break;
         }
         const std::string_view word = text.substr(blank + 1, from - blank - 1);
-        const bool number = word.size() > 1 && word[0] == 'x' && word[1] >= '0' && word[1] <= '9';
+        const auto digit = [&](std::size_t at) { return word.size() > at && word[at] >= '0' && word[at] <= '9'; };
+        const bool number =
+            (word[0] == 'x' && digit(1)) || (digit(0) && word.find('/') != std::string_view::npos);  // of fighters
         if (!number && word[0] != '(') {
             break;
         }

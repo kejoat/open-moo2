@@ -20,6 +20,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
 
 using namespace openmoo2;
@@ -426,6 +427,7 @@ TEST_CASE("battle windows: a line that is too long keeps its number (needs MOO2_
     CHECK(cut("Long name of a thing x1200", 100).ends_with("... x1200"));
     CHECK(cut("Long name of a thing (360) x12", 100).ends_with("... (360) x12"));
     CHECK(cut("Long name of a thing (360)", 90).ends_with("... (360)"));
+    CHECK(cut("Long name of a thing 5/12", 90).ends_with("... 5/12"));  // fighters aboard (#1152)
     CHECK(cut("WWWWWWWWWWWWWWW", 80).ends_with("W..."));
 }
 
@@ -497,5 +499,15 @@ TEST_CASE("battle windows: the texts have room in English and German (needs MOO2
                 CHECK(width(r.label) + width(r.value) <= 146 - 18);
             }
         }
+    }
+    // The original's weapon list cuts nothing: the fighters aboard have room behind the names in the data (#1152).
+    const auto panel = ui::load_tactical_panel_art(assets);
+    REQUIRE(panel.has_value());
+    constexpr std::int32_t kNameFrom = 0x83;
+    constexpr std::size_t kFirstFighter = 0x1C, kLastFighter = 0x1F;
+    for (std::size_t weapon = kFirstFighter; weapon <= kLastFighter; ++weapon) {
+        const std::string line = (*panel)->texts.name(ui::kDesignNameWeaponPlural + weapon) + " 100/120";
+        CAPTURE(weapon, render::text_width(**fonts, style, line));
+        CHECK(kNameFrom + render::text_width(**fonts, style, line) <= ui::kTacticalList.x2);
     }
 }

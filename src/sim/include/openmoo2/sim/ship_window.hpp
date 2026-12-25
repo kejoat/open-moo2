@@ -45,6 +45,8 @@ struct ShipWindowView {
     // torpedo.
     std::array<int, 8> weapon_kind{};    // not an empire's number
     std::array<int, 8> weapon_reload{};  // not an empire's number
+    // Per weapon slot: the fighters aboard while loaded bays are not full; `room` 0 = nothing to say.
+    std::array<HangarLoad, 8> bays{};  // not an empire's number
 };
 
 // An empire's ship of the campaign (slot of the ship table). `state` is borrowed: it is the same afterwards. With

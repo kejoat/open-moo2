@@ -235,6 +235,15 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
                             ? 0
                             : static_cast<int>(combat.shield_level[static_cast<std::size_t>(shield)]);
     }
+    // Loaded bays that are not full: the fighters aboard.
+    constexpr int kFighters = 4;  // a weapon's kind
+    for (std::size_t k = 0; k < v.bays.size(); ++k) {
+        const int slot = static_cast<int>(k);
+        const HangarLoad bays = hangar_load(c, index, slot);
+        if (v.weapon_kind[k] == kFighters && c.ships.i16(index, sf::weapon(slot, sf::w_ammo)) > 0 && !bays.full()) {
+            v.bays[k] = bays;
+        }
+    }
     return v;
 }
 

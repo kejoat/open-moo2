@@ -173,6 +173,25 @@ TEST_CASE("ship window: without Tactical Combat damage goes off the armour first
     CHECK(campaign_ship_window(s, rules, 0).record.i16(0, sf::structure_damage) == 3);
 }
 
+TEST_CASE("ship window: the scan of a battle tells how many fighters came home (#1152)", "[sim][ship-window]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kFighters = 0x1C;
+    TacticalState battle;
+    battle.combat = CombatState(2, 1, 8, 1);
+    RecordTable& ships = battle.combat.ships;
+    ships.w16(1, sf::weapon(2, sf::w_id), kFighters);
+    ships.w8(1, sf::weapon(2, sf::w_count), 3);
+    ships.w16(1, sf::weapon(2, sf::w_ammo), 1);
+    const auto bays = [&] { return combat_ship_window(battle, rules.combat, rules.design, 1).bays[2]; };
+    REQUIRE(combat_ship_window(battle, rules.combat, rules.design, 1).weapon_kind[2] == 4);
+    CHECK(bays().room == 0);  // full: the window writes the original's number
+    battle.combat.fighters_aboard[{1, 2}] = 11;
+    CHECK(bays().aboard == 11);
+    CHECK(bays().room == 12);
+    ships.w16(1, sf::weapon(2, sf::w_ammo), 0);  // they are out
+    CHECK(bays().room == 0);
+}
+
 TEST_CASE("ship window: the owner's ship shield protects a planet's defences only (#853)", "[sim][ship-window]") {
     TacticalState state;
     TurnRules rules = classic_rules();

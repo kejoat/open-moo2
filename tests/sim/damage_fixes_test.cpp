@@ -411,9 +411,14 @@ TEST_CASE("damage repairs: bays keep every fighter that comes home (#762)", "[ta
         a.combat().fighters_home(0);
         a.stacks().w16(0, mf::weapon, 0);
         CHECK(S.u8(kMe, sf::weapon(0, sf::w_count)) == (repaired ? 3 : 2));
+        // What the screens tell (#1152): 1.31 has two full bays, the repair eleven of twelve.
+        const HangarLoad bays = hangar_load(a.state().combat, kMe, 0);
+        CHECK(bays.aboard == (repaired ? 11 : 8));
+        CHECK(bays.full() == !repaired);
         // The next start: eleven instead of eight.
         Access::turn_begins(a.battle(), kMe);
         Access::fire_ship(a.battle(), kMe, kFoe);
+        CHECK(hangar_load(a.state().combat, kMe, 0).full());  // nothing is left to remember
         int out = 0;
         for (int m = 0; m < kTacticalStacks; ++m) {
             out += a.stacks().i16(m, mf::weapon) == kFighters ? a.stacks().i16(m, mf::count) : 0;
