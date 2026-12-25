@@ -214,6 +214,7 @@ I Diplomacy::peace_partner(int a) {
 // What a values: the technologies of b it may get, with their value within lo..hi, best first when sorted.
 std::vector<std::pair<int, I>> Diplomacy::tech_offer_list(int a, int b, I lo, I hi, bool sort) {
     std::vector<std::pair<int, I>> out;
+    std::vector<std::pair<int, I>> of_no_use;  // fix.diplomacy.human_exchange_list: they stand at the end
     const auto rival = tech_.rival_tiers(a);
     for (int k = 0; k < kApps; ++k) {
         if (u8(b, kAppState + k) != 3) {
@@ -221,11 +222,18 @@ std::vector<std::pair<int, I>> Diplomacy::tech_offer_list(int a, int b, I lo, I 
         }
         I v = tech_.tech_value(a, k, rival);
         const I gov = u8(a, kTechGov);
+        bool open = u8(a, kAppState + k) != 3;
         if ((k == 0x2A && gov != 0) || (k == 0x5C && gov != 2) || (k == 0x41 && gov != 4) || (k == 0x4D && gov != 6)) {
             v = 0;
+            open = false;
         }
         if (!tech_.may_get(a, k)) {
             v = 0;
+            open = false;
+        }
+        // What a computer empire has no use for is worth 0; between humans it may still be offered.
+        if (v == 0 && lo <= 0 && open && r_.fix_human_exchange_list && human(a) && human(b)) {
+            of_no_use.emplace_back(k, v);
         }
         if (v != 0 && lo <= v && v <= hi) {
             out.emplace_back(k, v);
@@ -240,6 +248,7 @@ std::vector<std::pair<int, I>> Diplomacy::tech_offer_list(int a, int b, I lo, I 
             },
             true);
     }
+    out.insert(out.end(), of_no_use.begin(), of_no_use.end());
     return out;
 }
 
