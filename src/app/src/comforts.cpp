@@ -618,7 +618,7 @@ void Comforts::ask_quick_load() {
         return;
     }
     // Read it now: the question names its date, and an unusable file never costs the running game.
-    auto loaded = save::load_save_with_sidecar(path);
+    auto loaded = save::load_save_patiently(path);
     auto state = loaded ? save::to_game_state(loaded->save, content::to_utf8(path))
                         : Expected<sim::GameState, save::SaveError>{Unexpected<save::SaveError>{loaded.error()}};
     auto art = session_.assets ? ui::load_confirm_box_art(*session_.assets)

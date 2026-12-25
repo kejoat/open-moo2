@@ -255,6 +255,8 @@ std::string_view to_string(SaveErrorCode code) noexcept {
             return "remake-save";
         case SaveErrorCode::newer_program:
             return "newer-program";
+        case SaveErrorCode::held:
+            return "held";
     }
     return "unknown";
 }
