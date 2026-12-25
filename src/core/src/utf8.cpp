@@ -3,6 +3,7 @@
 // Text and file names as UTF-8 (utf8.hpp).
 #include "openmoo2/core/utf8.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <mutex>
@@ -10,6 +11,16 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace openmoo2 {
 namespace {
@@ -113,8 +124,53 @@ std::string from_windows_1252(std::string_view bytes) {
     return out;
 }
 
+std::optional<std::string> from_code_page([[maybe_unused]] std::string_view bytes, [[maybe_unused]] unsigned page) {
+#if defined(_WIN32)
+    if (bytes.empty()) {
+        return std::string{};
+    }
+    constexpr std::size_t kMost = 64U * 1024 * 1024;
+    if (bytes.size() > kMost) {
+        return std::nullopt;
+    }
+    const int size = static_cast<int>(bytes.size());
+    std::wstring wide(bytes.size(), L'\0');  // never more characters than bytes
+    const int length = ::MultiByteToWideChar(page, MB_ERR_INVALID_CHARS, bytes.data(), size, wide.data(), size);
+    if (length <= 0) {
+        return std::nullopt;
+    }
+    wide.resize(static_cast<std::size_t>(length));
+    return path_to_text(std::filesystem::path{std::move(wide)});
+#else
+    return std::nullopt;
+#endif
+}
+
+std::string from_old_encoding(std::string_view bytes) {
+    constexpr unsigned kWestern = 1252;
+#if defined(_WIN32)
+    // Not GetACP(): the program itself runs with UTF-8 (its manifest).
+    static const unsigned page = [] {
+        DWORD number = 0;
+        const int got =
+            ::GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
+                              reinterpret_cast<wchar_t*>(&number),  // NOLINT(*-reinterpret-cast)
+                              sizeof(number) / sizeof(wchar_t));
+        return got > 0 && number != 0 ? static_cast<unsigned>(number) : kWestern;
+    }();
+#else
+    constexpr unsigned page = kWestern;
+#endif
+    if (page != kWestern) {
+        if (auto text = from_code_page(bytes, page); text && is_utf8(*text)) {
+            return std::move(*text);
+        }
+    }
+    return from_windows_1252(bytes);
+}
+
 std::string to_valid_utf8(std::string_view bytes) {
-    return is_utf8(bytes) ? std::string{bytes} : from_windows_1252(bytes);
+    return is_utf8(bytes) ? std::string{bytes} : from_old_encoding(bytes);
 }
 
 std::filesystem::path path_from_text(std::string_view text) {
@@ -140,6 +196,14 @@ std::filesystem::path path_from_text(std::string_view text) {
 
 std::string path_to_text(const std::filesystem::path& path) {
     return text_of(path).text;
+}
+
+std::string path_to_generic_text(const std::filesystem::path& path) {
+    std::string text = path_to_text(path);
+#if defined(_WIN32)
+    std::ranges::replace(text, '\\', '/');
+#endif
+    return text;
 }
 
 std::optional<std::string> listed_name(const std::filesystem::path& path) {

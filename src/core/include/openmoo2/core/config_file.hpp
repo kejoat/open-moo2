@@ -83,8 +83,8 @@ struct ConfigParse {
 [[nodiscard]] ConfigParse parse_config(std::string_view text);
 
 // The text of a configuration file from its bytes: UTF-16 with a byte order mark ("Unicode" of some editors) becomes
-// UTF-8, line ends of CR alone become LF (#669), and a line that is no UTF-8 is read in the old encoding of Windows
-// (#1045). Every other text stays as it is. nullopt: the bytes are no text.
+// UTF-8, line ends of CR alone become LF (#669), and on Windows a line that is no UTF-8 is read in the old encoding of
+// this Windows (#1045). Every other text stays as it is. nullopt: the bytes are no text.
 [[nodiscard]] std::optional<std::string> config_text(std::string_view bytes);
 // The number of the first line that is no UTF-8, 0 = none.
 [[nodiscard]] std::size_t first_line_not_utf8(std::string_view bytes);

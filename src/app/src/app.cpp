@@ -473,8 +473,8 @@ void cache_store(const std::filesystem::path& file, const std::string& key, cons
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     static std::atomic<unsigned> counter{0};
-    const std::filesystem::path tmp =
-        file.parent_path() / (file.filename().string() + "." + std::to_string(counter++) + ".tmp");
+    std::filesystem::path tmp = file;
+    tmp += "." + std::to_string(counter++) + ".tmp";
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         for (const std::string& line : keep) {
@@ -832,7 +832,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
     }
     if (!session.rules) {
         OPENMOO2_LOG_DEBUG("app", "save refused, no rule tables loaded: {}", log::path_str(path));
-        return std::format("{}: cannot write the save sidecar, no rule tables are loaded", path.string());
+        return std::format("{}: cannot write the save sidecar, no rule tables are loaded", content::to_utf8(path));
     }
     // Classic: an original save file with its sidecar. Remake: its own format.
     if (session.game_mode == save::SidecarMode::classic) {
@@ -840,7 +840,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
         std::string error = save::write_save_with_sidecar(path, save, make_sidecar(session, &save), &content);
         return written(session, save, path, std::move(content), std::move(error));
     }
-    std::string ext = path.extension().string();
+    std::string ext = content::to_utf8(path.extension());
     std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (ext == ".gam") {
         OPENMOO2_LOG_WARN("app",

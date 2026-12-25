@@ -39,7 +39,22 @@ TEST_CASE("utf-8: the old encoding of Windows (#1045)", "[core][utf8]") {
     }
     CHECK(is_utf8(from_windows_1252(all)));
     CHECK(to_valid_utf8("M\xC3\xBCller") == "M\xC3\xBCller");
+    CHECK(is_utf8(to_valid_utf8("M\xFCller")));
+    CHECK(is_utf8(from_old_encoding(all)));
+    // Other encodings: only Windows knows them. The same bytes are other letters there.
+#if defined(_WIN32)
+    CHECK(from_code_page("\xA3\xF3"
+                         "d\x9F",
+                         1250) == "\xC5\x81\xC3\xB3\x64\xC5\xBA");
+    CHECK(from_code_page("\xC8\xE3\xF0\xFB", 1251) == "\xD0\x98\xD0\xB3\xD1\x80\xD1\x8B");
+    CHECK(from_code_page("M\xFCller \x80", 1252) == from_windows_1252("M\xFCller \x80"));
+    CHECK(from_code_page("", 1250) == "");
+    CHECK_FALSE(from_code_page("x\x81", 932).has_value());  // half a character
+    CHECK_FALSE(from_code_page("x", 1).has_value());        // no encoding
+#else
+    CHECK_FALSE(from_code_page("x", 1250).has_value());
     CHECK(to_valid_utf8("M\xFCller") == "M\xC3\xBCller");
+#endif
 }
 
 TEST_CASE("utf-8: a path out of any text (#1045)", "[core][utf8]") {
@@ -47,7 +62,7 @@ TEST_CASE("utf-8: a path out of any text (#1045)", "[core][utf8]") {
           std::filesystem::path{std::u8string{u8"a/M\u00FCller \U0001F680"}});
     CHECK(path_from_text("").empty());
 #if defined(_WIN32)
-    CHECK(path_from_text("M\xFCller") == std::filesystem::path{L"M\u00FCller"});
+    CHECK(path_from_text("M\xFCller") == path_from_text(from_old_encoding("M\xFCller")));
 #endif
     for (const std::string_view odd : {"\xED\xA0\x80"sv, "\xFF\xFE"sv, "x\xC3"sv}) {
         CHECK_NOTHROW(path_from_text(odd));
