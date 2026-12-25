@@ -171,6 +171,28 @@ TEST_CASE("races screen view: the spy values come from the espionage port (gover
     CHECK(v.spy_defence == rules.espionage.gov_defence[2]);
 }
 
+TEST_CASE("races screen view: a spy leader at the star of a blackout does not count, as in the turn (#1155)",
+          "[save][races]") {
+    constexpr std::size_t kLeader = 5, kStar = 3, kBlackout = 25, kEventSize = 9;
+    save::Bytes b = crafted_save();
+    const std::size_t leader = save::kLeaderOffset + kLeader * 59;
+    std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(leader), 59, std::uint8_t{0});
+    b[leader + 0x23] = 1;     // a colony leader of empire 0
+    b[leader + 0x27] = 0x40;  // the plain spy skill: 2 at the first level
+    b[leader + 0x39] = 1;     // at his post
+    put16(b, leader + 0x35, kStar);
+    CHECK(view_of(b).spy_attack == 2);
+    const std::size_t event = save::kEventOffset + kBlackout * kEventSize;
+    put16(b, event + 3, kStar);
+    b[event + 1] = 4;  // the event runs
+    CHECK(view_of(b).spy_attack == 0);
+    put16(b, event + 3, kStar + 1);  // at another star
+    CHECK(view_of(b).spy_attack == 2);
+    put16(b, event + 3, kStar);
+    b[leader + 0x37] = 2;  // still on his way there
+    CHECK(view_of(b).spy_attack == 2);
+}
+
 TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind the attitude", "[save][audience]") {
     save::Bytes b = crafted_save();
     meet(b, 2);
