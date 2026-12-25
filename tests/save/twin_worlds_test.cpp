@@ -54,11 +54,19 @@ std::string map_of(const save::SaveFile& game) {
     return out;
 }
 
-sim::RacesView races_of(const save::SaveFile& game) {
+// The screen of the races before anybody was met: no row, only the player's own numbers.
+std::string races_of(const save::SaveFile& game) {
     const auto& r = test::rules();
     auto v = save::to_races_view(game, kMe, r.economy, r.research, r.diplomacy, r.espionage, "test");
     REQUIRE(v.has_value());
-    return *v;
+    REQUIRE(v->rows.empty());
+    std::string out;
+    for (const int own :
+         {static_cast<int>(v->viewer_race), static_cast<int>(v->spy_attack), static_cast<int>(v->spy_defence),
+          static_cast<int>(v->spies_home), static_cast<int>(v->difficulty), static_cast<int>(v->sees_all)}) {
+        out += std::to_string(own) + " ";
+    }
+    return out;
 }
 
 }  // namespace
@@ -67,8 +75,7 @@ TEST_CASE("twin worlds: what an unknown empire does in secret changes nothing th
     const auto game = save::build_new_game_save(test::make_input(5, 2, 1, 0x2468ACE0), "test");
     REQUIRE(game.has_value());
     const std::string map = map_of(*game);
-    const sim::RacesView races = races_of(*game);
-    REQUIRE(races.rows.empty());  // nobody has met anybody yet
+    const std::string races = races_of(*game);
 
     auto state = save::to_turn_state(*game, "test");
     REQUIRE(state.has_value());
