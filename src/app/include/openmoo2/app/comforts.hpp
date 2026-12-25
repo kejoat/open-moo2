@@ -92,6 +92,7 @@ private:
     void all_ships_wait();  // in a battle (#699)
     // The single actions.
     void quick_save();
+    [[nodiscard]] bool chooses_a_save() const;  // the player is about to load a save he has read about
     void ask_quick_load();
     void take_back_order();
     void jump_to_colony();
@@ -129,6 +130,7 @@ private:
     const ui::Screen* marked_map_ = nullptr;  // the map that has the marks of this state
     std::shared_ptr<const save::SaveFile> marked_save_{};
     std::filesystem::path load_now_{};                // a quick load the player confirmed: done at the next tick
+    std::weak_ptr<void> load_question_{};             // the question before it stands (#1133)
     std::optional<std::uint16_t> seat_{};             // the human the two places below belong to
     std::optional<std::uint16_t> last_colony_{};      // where Tab was last
     std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last
