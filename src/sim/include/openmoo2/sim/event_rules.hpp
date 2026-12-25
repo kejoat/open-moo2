@@ -72,6 +72,9 @@ struct EventRules {
     std::int32_t extra_roll = 0;
     std::int32_t extra_turn = 0;
 
+    // Set per game, not read from files (rule_fixes.hpp).
+    bool fix_diplomatic_events = false;      // fix.events.diplomatic_events: any empire known, and it feels it (#819)
+
     // Reads them from the rule file.
     [[nodiscard]] static Expected<EventRules, std::string> from_rule_file(const RuleFile& file);
 };
