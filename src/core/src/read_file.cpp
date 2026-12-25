@@ -7,6 +7,7 @@
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <thread>
 
 #include "openmoo2/core/log.hpp"
 
@@ -52,6 +53,26 @@ Expected<Bytes, ReadError> read_whole(const std::filesystem::path& file, std::ui
     return out;
 }
 
+// The same with patience for a file another program holds.
+template <class Bytes>
+Expected<Bytes, ReadError> read_patiently(const std::filesystem::path& file, std::uint64_t most,
+                                          std::chrono::milliseconds patience) {
+    constexpr std::chrono::milliseconds kPause{50};
+    const auto start = std::chrono::steady_clock::now();
+    const auto waited = [&start] {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    };
+    auto read = read_whole<Bytes>(file, most);
+    while (!read && read.error().why == ReadError::Why::unreadable && waited() < patience) {
+        std::this_thread::sleep_for(kPause);
+        read = read_whole<Bytes>(file, most);
+        if (read) {
+            OPENMOO2_LOG_INFO("core", "'{}' could be read after {} ms", log::path_str(file), waited().count());
+        }
+    }
+    return read;
+}
+
 }  // namespace
 
 std::string ReadError::text() const {
@@ -68,12 +89,14 @@ std::string ReadError::text() const {
     return "the file cannot be read";
 }
 
-Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file, std::uint64_t most) {
-    return read_whole<std::vector<std::uint8_t>>(file, most);
+Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file, std::uint64_t most,
+                                                               std::chrono::milliseconds patience) {
+    return read_patiently<std::vector<std::uint8_t>>(file, most, patience);
 }
 
-Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most) {
-    return read_whole<std::string>(file, most);
+Expected<std::string, ReadError> read_file_text(const std::filesystem::path& file, std::uint64_t most,
+                                                std::chrono::milliseconds patience) {
+    return read_patiently<std::string>(file, most, patience);
 }
 
 std::vector<std::uint8_t> first_file_bytes(const std::filesystem::path& file, std::size_t count) {
