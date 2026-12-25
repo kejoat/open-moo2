@@ -333,3 +333,37 @@ TEST_CASE(
     CHECK_FALSE(read(file) == mine);
     CHECK_FALSE(app::start_display(o).unread);
 }
+
+TEST_CASE("the start over again after an import keeps what the player changed in the settings (#1158)",
+          "[app][display]") {
+    const app::Options start =
+        started({"--language", "en"}, "start_as = window\nmonitor = main\nresolution = 800x600\nwindow_size = 700x500");
+    // Nothing changed: the same start again.
+    const app::DisplayStart as_told{.fullscreen = false,
+                                    .memory = {},
+                                    .file = {},
+                                    .size_given = true,
+                                    .monitor = start.monitor,
+                                    .resolution = start.resolution};
+    const app::Options same = app::options_of_restart(start, start, as_told, Language::english);
+    CHECK(same.vsync == start.vsync);
+    CHECK_FALSE(same.pointer);
+    CHECK(same.fullscreen_given);
+    CHECK(same.monitor == start.monitor);
+    CHECK(same.resolution == start.resolution);
+    CHECK(same.window_size == start.window_size);
+    // The original's pointer, no waiting for the screen, full screen on another monitor, the other language.
+    app::Options now = start;
+    now.vsync = false;
+    now.pointer = app::PointerStyle::original;
+    const app::DisplayStart chosen{.fullscreen = {}, .memory = {}, .file = {}, .size_given = false};
+    const app::Options again = app::options_of_restart(start, now, chosen, Language::german);
+    CHECK_FALSE(again.vsync);
+    CHECK(again.pointer == app::PointerStyle::original);
+    CHECK(again.pointer_from_config);  // not the command line: the page does not say so
+    CHECK(again.language == Language::german);
+    CHECK_FALSE(again.fullscreen_given);
+    CHECK(again.monitor.empty());
+    CHECK(again.resolution == render::Size{});
+    CHECK(again.window_size == render::Size{});
+}
