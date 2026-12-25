@@ -119,6 +119,10 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     } else {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
+        if (session.program_mode != save::SidecarMode::classic &&
+            content::to_utf8(slot.file.filename()) == std::format("{}{}", kLaterSaveName, save::kRemakeSuffix)) {
+            row.name = own_text(session, "newer state of a game, kept", "neuerer Stand einer Partie");  // #1122
+        }
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).
         row.stardate =

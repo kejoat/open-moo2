@@ -1391,6 +1391,97 @@ void overwrite(const fs::path& file, const std::string& content) {
 
 }  // namespace
 
+TEST_CASE("saves: a newer state of the same game is kept before an automatic save takes its place (#1122)",
+          "[app][saves]") {
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "classic" : "remake"));
+        Game g = running_game(classic ? "openmoo2-later-c" : "openmoo2-later", mode);
+        fs::create_directories(g.root);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        const fs::path ten = g.root / ("SAVE10" + suffix);
+        const fs::path every_turn = g.root / ("AUTOSAVE" + suffix);
+        const fs::path kept = g.root / ("LATER" + suffix);
+        const auto put = [&](const fs::path& file, std::uint16_t date, int hours_ago) {
+            save::SaveFile game = *g.session.save;
+            game.header.stardate_x10 = date;
+            REQUIRE(app::write_game_save(g.session, game, file).empty());
+            fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hours_ago));
+        };
+        const auto date_of = [](const fs::path& file) { return app::read_save_slot(file, 1).stardate_x10; };
+        // The game of turn 80 stands in slot 10; the player has loaded the one of the first turn.
+        put(ten, 35080, 5);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(date_of(ten) == 35001);
+        CHECK(fs::exists(kept) == !classic);  // the original keeps nothing, and so does Classic
+        if (classic) {
+            continue;
+        }
+        CHECK(date_of(kept) == 35080);
+        const auto lists = app::list_saves(g.session);
+        CHECK(std::ranges::any_of(lists, [&](const app::SaveList& l) {
+            return l.kind == app::SaveListKind::others && l.slots[0].file == kept;
+        }));
+        CHECK(app::continue_slot(g.session, app::read_save_slot(ten, app::kAutoSaveSlot)).slot.file == ten);
+        // The next saves of this game leave it alone, also after a new start of the program.
+        REQUIRE(app::write_auto_save(g.session).empty());
+        g.session.own_files->files.clear();
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(date_of(kept) == 35080);
+        // Slot 10 and the save of every turn both hold a newer state: the one written last stays.
+        fs::remove(kept);
+        put(ten, 35078, 3);
+        put(every_turn, 35080, 2);
+        REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(date_of(kept) == 35080);
+        CHECK(date_of(every_turn) == 35001);
+        // Played on from there, and an older one loaded again: now that state is the last one.
+        put(ten, 35040, 1);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(date_of(kept) == 35040);
+        // Another game in slot 10 goes to its own backup, whatever its date.
+        save::SaveFile other = *g.session.save;
+        other.players[0].leader = "Somebody";
+        other.header.stardate_x10 = 35090;
+        REQUIRE(app::write_game_save(g.session, other, ten).empty());
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(date_of(kept) == 35040);
+        CHECK(date_of(ten) == 35001);
+        CHECK(fs::exists(g.root / "SAVE10.omsave.backup"));
+        const std::string backup = bytes_of(g.root / "SAVE10.omsave.backup");
+        // No room for it, or its place is taken: the newer state stays where it is, and nothing half is left.
+        fs::remove(kept);
+        for (const bool full : {true, false}) {
+            put(ten, 35080, 1);
+            put(every_turn, 35080, 1);
+            const std::string whole = bytes_of(ten);
+            if (!full) {
+                fs::create_directories(kept / "in-the-way");
+            }
+            {
+                const DiskFullAfter disk(full ? 1000 : 1'000'000'000);
+                CHECK_FALSE(app::write_auto_save(g.session).empty());
+                CHECK_FALSE(app::write_turn_save(g.session, g.root, 3, *g.session.save).empty());
+            }
+            CHECK(bytes_of(ten) == whole);
+            CHECK(date_of(every_turn) == 35080);
+            CHECK_FALSE(fs::is_regular_file(kept));
+            CHECK_FALSE(fs::exists(g.root / "LATER.omsave.tmp"));
+        }
+        CHECK(bytes_of(g.root / "SAVE10.omsave.backup") == backup);
+        // Held by another program: not written over either.
+        fs::remove_all(kept);
+        {
+            const test::HeldFile held(ten);
+            if (held.holds()) {
+                CHECK_FALSE(app::write_auto_save(g.session).empty());
+            }
+        }
+        CHECK(date_of(ten) == 35080);
+    }
+}
+
 TEST_CASE("saves: the program's own file is not taken apart again (#580)", "[app][saves]") {
     const auto mode = GENERATE(save::SidecarMode::modern, save::SidecarMode::classic);
     const bool classic = mode == save::SidecarMode::classic;

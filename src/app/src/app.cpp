@@ -825,7 +825,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
 static std::string written(const Session& session, const save::SaveFile& save, const std::filesystem::path& path,
                            save::SaveContent content, std::string error) {
     if (error.empty()) {
-        remember_own_file(session, path, std::move(content), game_identity(save));
+        remember_own_file(session, path, std::move(content), game_identity(save), save.header.stardate_x10);
     }
     return error;
 }
@@ -978,6 +978,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_WARN("app", "{}", warning);
     }
     GameIdentity loaded_game = game_identity(save_read->save);  // of the file, before any fix-up
+    const std::uint16_t loaded_date = save_read->save.header.stardate_x10;
     if (!save_read->remake) {
         // Fix-ups the original applies when it loads one of its saves.
         save::apply_load_fixups(save_read->save);
@@ -1058,7 +1059,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.rules_notice = std::move(rules_notice);
     }
     if (loaded_content) {
-        remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game));
+        remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game), loaded_date);
     }
     session.campaign = std::move(campaign);
     session.rules_choice_pending = offer_rules;

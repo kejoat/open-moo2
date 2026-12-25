@@ -348,6 +348,11 @@ std::string not_kept_error(const Session& session, const fs::path& file) {
     return std::format("{} holds another game that cannot be kept", content::to_utf8(file.filename()));
 }
 
+// The same for a later state of the running game (keep_later_state).
+std::string later_not_kept_error(const fs::path& file) {
+    return std::format("{} holds a later state of this game that cannot be kept", content::to_utf8(file.filename()));
+}
+
 // Writes `copy` to `dir`/SAVEn in the format of the game's mode, never over another game that could not be kept.
 std::string write_slot(const Session& session, const fs::path& dir, int number, save::SaveFile copy) {
     if (dir.empty()) {
@@ -844,8 +849,12 @@ std::string write_auto_save(const Session& session) {
     }
     save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = "(Auto Save)";       // as the original names it
-    return write_slot(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir, kAutoSaveSlot,
-                      std::move(copy));
+    const fs::path& dir = !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir;
+    if (const fs::path ten = game_save_path(session, dir, std::format("SAVE{}", kAutoSaveSlot));
+        !dir.empty() && !keep_later_state(session, ten, copy.header.stardate_x10)) {
+        return later_not_kept_error(ten);
+    }
+    return write_slot(session, dir, kAutoSaveSlot, std::move(copy));
 }
 
 std::string write_closing_save(const Session& session) {
@@ -935,8 +944,48 @@ GameIdentity game_identity(const save::SaveFile& save) {
     return out;
 }
 
-void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game) {
-    session.own_files->files.insert_or_assign(file, OwnFile{std::move(content), std::move(game)});
+void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game,
+                       std::uint16_t stardate) {
+    session.own_files->files.insert_or_assign(file, OwnFile{std::move(content), std::move(game), stardate});
+}
+
+bool keep_later_state(const Session& session, const fs::path& file, std::uint16_t stardate) {
+    std::error_code ec;
+    if (!session.save || session.game_mode == save::SidecarMode::classic || !fs::is_regular_file(file, ec)) {
+        return true;
+    }
+    const GameIdentity running = game_identity(*session.save);
+    // As in keep_other_game: what the session wrote there itself is not taken apart.
+    if (const auto known = session.own_files->files.find(file);
+        known != session.own_files->files.end() && known->second.game == running &&
+        known->second.stardate <= stardate && still_holds(file, known->second.content)) {
+        return true;
+    }
+    const auto later_state = [&](const fs::path& save) {
+        const log::Quiet quiet;  // a look at the old file is no loading
+        const auto old = save::load_save_with_sidecar(save);
+        return old && game_identity(old->save) == running && old->save.header.stardate_x10 > stardate;
+    };
+    if (!later_state(file)) {
+        return true;  // whatever else it is, keep_other_game looks after it
+    }
+    // Slot 10 and the save of every turn both hold one: the state written last stays.
+    const fs::path place = game_save_path(session, file.parent_path(), kLaterSaveName);
+    if (fs::exists(place, ec) && fs::last_write_time(place, ec) >= fs::last_write_time(file, ec) && !ec &&
+        later_state(place)) {
+        return true;
+    }
+    const auto bytes = read_file_bytes(file, save::kRemakeMaxFileSize);
+    const auto problem = bytes ? openmoo2::replace_file(place, *bytes) : FileProblem::held;
+    if (problem) {
+        OPENMOO2_LOG_WARN("app", "{} holds a later state of this game, and it cannot be kept: {}", log::path_str(file),
+                          file_problem_text(*problem, bytes ? bytes->size() : 0));
+        return false;
+    }
+    fs::last_write_time(place, fs::last_write_time(file, ec), ec);  // the list shows when it was played
+    OPENMOO2_LOG_INFO("app", "{} holds a later state of this game: kept as {}", log::path_str(file),
+                      log::path_str(place));
+    return true;
 }
 
 // The automatic save that the original writes as soon as a new game is made (#990): no name, the first date.
@@ -1065,6 +1114,10 @@ bool shift_auto_saves(const Session& session, const fs::path& dir, int slots) {
 std::string write_turn_save(const Session& session, const fs::path& dir, int slots, const save::SaveFile& game) {
     if (std::string problem = prepare_folder(dir); !problem.empty()) {
         return problem;
+    }
+    if (const fs::path newest = turn_save_file(session, dir, 1);
+        !keep_later_state(session, newest, game.header.stardate_x10)) {
+        return later_not_kept_error(newest);
     }
     // The new save is whole on the disk before an older one moves or goes (#1110).
     const fs::path fresh = turn_save_file(session, dir, 0);

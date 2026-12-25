@@ -30,6 +30,7 @@ the data was imported from.
 | `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in Classic also at once when a new game is made, without a name, as the original does (#990) |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
+| `LATER` | the Remake, before an automatic save (`SAVE10`, `AUTOSAVE`) takes the place of a newer state of the same game ("The newer state" below) |
 | `CLOSED` | closing the window, only when `SAVE10` cannot be written ("Closing the window" below) |
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
@@ -103,6 +104,17 @@ nothing, and a wrong number for the player at the computer becomes the first hum
 
 **Measured** on 2026-12-24: none of 6,953 different recorded saves of the original has an impossible number, and none of 326 Remake saves of our tests (10 with more than 8 empires, 7 with more than 72 stars). The original itself checks only the format number when it loads (*static*); what it does
 with such a file was not tried.
+
+### The newer state (#1122)
+
+Who loads an older save of his game to look something up would lose the newest state at the next automatic save. The Remake keeps it: when `SAVE10` or
+`AUTOSAVE` holds a **later date of the same game** than the one that is to be saved, that file is copied to `LATER` in the same folder first
+(`keep_later_state`). There is one such file, the state written last, whichever of the two held it. It never touches `.backup`, which is for another
+game. If the copy cannot be made, nothing is written over the newer state, and the player is told that his game could not be saved.
+
+The load lists show it on the page "quick, auto" as "newer state of a game, kept" ("neuerer Stand einer Partie") with its date in the game and the day it
+was played. *Continue* does not take it. A slot the player clicks himself and the quick save are written over as before: that is his own choice.
+Classic keeps nothing, as the original.
 
 ### Closing the window (#603)
 

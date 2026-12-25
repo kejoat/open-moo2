@@ -34,7 +34,7 @@ the disk (`DiskFullAfter`, `core/safe_file.hpp`).
 | `settings-notice.txt`, wrong lines he was told of | he may be told once more | he is told once more |
 | `edition-check.cache` | the check of the game data runs again | the same at the next start |
 | `import-manifest.json` in the data folder | the folder still counts as imported; what needs the list says that it cannot be read | only an import writes it, which puts back what was there when it fails ([`../tools/import.md`](../tools/import.md)) |
-| saves, their companion files, `CLOSED`, `AUTOSAVE`, `QUICKSAVE`, `.backup` | named as held, not as damaged; never loaded without the companion file | the old game stays ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
+| saves, their companion files, `CLOSED`, `LATER`, `AUTOSAVE`, `QUICKSAVE`, `.backup` | named as held, not as damaged; never loaded without the companion file | the old game stays ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
 | own pictures, campaigns, rule sets, mods | left out with a line that names the file, asked again the next time | never written |
 | logs and reports of a crash | never read by the game | the game goes on without them |
 

@@ -162,12 +162,18 @@ struct ContinueGame {
 // The end of the name of a kept file, behind the whole name: SAVE10.omsave.backup, SAVE10.GAM.openmoo2.backup. No list
 // shows it.
 inline constexpr std::string_view kBackupSuffix = ".backup";
+// The Remake: an older save of the running game was loaded, and an automatic save is about to take the place of the
+// newer state in `file` (#1122). That state is kept as the file kLaterSaveName beside it, which the load lists show;
+// there is one of it, the state written last. `stardate`: of the game that is to be saved. False when there is such a
+// state and it cannot be kept: then nobody writes over the file. Classic does as the original: nothing is kept.
+inline constexpr std::string_view kLaterSaveName = "LATER";
+[[nodiscard]] bool keep_later_state(const Session& session, const std::filesystem::path& file, std::uint16_t stardate);
 // What tells `save`'s game from another one.
 [[nodiscard]] GameIdentity game_identity(const save::SaveFile& save);
 // The session knows that `file` holds `content`, a save of `game` (#580): keep_other_game does not take it apart while
 // file and sidecar hold exactly that.
 void remember_own_file(const Session& session, const std::filesystem::path& file, save::SaveContent content,
-                       GameIdentity game);
+                       GameIdentity game, std::uint16_t stardate);
 
 // Before `file` is written over (#556): when it holds another game than the running one, or nothing readable, it is
 // copied with its sidecar to its backup, one per file. A file of the running game leaves the backup alone. A copy that

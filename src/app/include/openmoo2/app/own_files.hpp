@@ -25,6 +25,7 @@ struct GameIdentity {
 struct OwnFile {
     save::SaveContent content{};  // the bytes of the file and of its sidecar
     GameIdentity game{};          // the game they hold
+    std::uint16_t stardate = 0;   // and its date, x 10
 };
 
 struct OwnFiles {
