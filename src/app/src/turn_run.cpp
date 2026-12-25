@@ -609,9 +609,9 @@ void take_back(Session& session, const std::string& err, const BeforeTurn& befor
         session.turn = std::move(kept);
         return;
     }
-    session.log = before.log;  // the battles of the turn that did not happen
+    session.log = before.log;      // the battles of the turn that did not happen
+    forget_battle_lines(session);  // nor those a save made in this turn had already, nor in the logs of the others
     if (hotseat_game(session)) {
-        forget_battle_lines(session);  // nor for the others
         // The last human goes on with his turn and can end it again.
         auto same = std::make_shared<save::SaveFile>(*session.save);
         save::set_turn_done(*same, session.viewer, false);
