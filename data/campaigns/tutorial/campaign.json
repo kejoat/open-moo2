@@ -338,6 +338,7 @@
             "way": [
               { "on": "ground-combat", "mark": "anywhere", "text": "note.ground" },
               { "on": "colony-popup", "mark": "button", "button": ["invade", "bombard"], "text": "note.again" },
+              { "on": "colony-popup", "mark": "button", "button": "back", "text": "note.nobody" },
               { "on": "bombing-report", "mark": "anywhere" },
               { "on": "battle-target", "mark": "planet", "place": "target", "orbit": 1, "text": "note.again_2" },
               { "on": "galaxy-map", "mark": "button", "button": "turn", "text": "note.still" }
