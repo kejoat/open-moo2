@@ -523,6 +523,18 @@ std::string held_save_text(const Session& session, const fs::path& file) {
                              name);
 }
 
+std::string damaged_save_text(const Session& session, const fs::path& file) {
+    const bool de = session.language == Language::german;
+    const std::string name = content::to_utf8(file.filename());
+    if (std::error_code ec; !fs::exists(file, ec) && !ec) {
+        return de ? std::format("Die Datei {} gibt es nicht.", name) : std::format("There is no file {}.", name);
+    }
+    return de ? std::format(
+                    "{} ist beschädigt oder unvollständig und lässt sich nicht laden. Nimm einen anderen Spielstand.",
+                    name)
+              : std::format("{} is damaged or incomplete and cannot be loaded. Use another save.", name);
+}
+
 std::string unreadable_save_text(const Session& session, const SaveSlot& slot) {
     const bool de = session.language == Language::german;
     switch (slot.trouble) {
