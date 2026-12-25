@@ -168,7 +168,7 @@ render::Rect build_edit_item_rect(std::size_t visible_row) noexcept {
     return span_rect(visible_row + 2, kItemLeft - 4, kScrollLeft - 2);
 }
 render::Rect build_edit_button_rect(std::size_t index) noexcept {
-    // "From queue" and "Annehmen" need the room.
+    // "From queue" and "Übernehmen" need the room.
     return button_of(index, std::array<std::int32_t, 4>{134, 92, 120, 100});
 }
 render::Rect build_targets_button_rect(std::size_t index) noexcept {
@@ -437,8 +437,8 @@ void BuildListsScreen::draw(Surface& surface) {
         const TextLook& look = selected_ == row ? kLit : kLabel;
         if (forget_row(row)) {
             painter.text(look, {left, y},
-                         german ? std::format("Nichts soll mehr warten ({})", place_.waiting.size())
-                                : std::format("Nothing shall wait any more ({})", place_.waiting.size()));
+                         german ? std::format("Wartende Aufträge vergessen ({})", place_.waiting.size())
+                                : std::format("Forget the waiting items ({})", place_.waiting.size()));
             continue;
         }
         const BuildList& list = lists_[row];
@@ -451,7 +451,7 @@ void BuildListsScreen::draw(Surface& surface) {
     draw_scroll_bar(surface, art.scroll, scroller_);
     draw_help(painter, help_text());
     const std::array<Bilingual, 5> words{
-        {{"Use", "Geben"}, {"New", "Neu"}, {"Edit", "Ändern"}, {"Delete", "Löschen"}, {"Close", "Zu"}}};
+        {{"Assign", "Zuweisen"}, {"New", "Neu"}, {"Edit", "Ändern"}, {"Delete", "Löschen"}, {"Close", "Zu"}}};
     draw_buttons(painter, art, buttons_, words, art_.language);
 }
 
@@ -653,15 +653,19 @@ void BuildListEditScreen::draw(Surface& surface) {
     }
     draw_scroll_bar(surface, art.scroll, all_scroller_);
     draw_scroll_bar(surface, art.scroll, item_scroller_);
-    draw_help(painter,
-              picked_ ? (german ? "Klick auf einen anderen Eintrag: dorthin. Noch ein Klick auf denselben: weg damit."
-                                : "Click another entry to move it there. Click the same one again to take it out.")
-                      : (german ? "Klick links nimmt ein Gebäude auf oder heraus, Klick rechts nimmt einen Eintrag zum "
-                                  "Verschieben. Den Namen einfach tippen. Was noch nicht gebaut werden kann, wartet."
-                                : "Click on the left to add or remove a building, on the right to move an entry. Just "
-                                  "type the name. What cannot be built yet waits."));
+    draw_help(
+        painter,
+        picked_
+            ? (german ? "Klicke einen anderen Eintrag an, um ihn dorthin zu schieben. Klicke denselben noch einmal an, "
+                        "um ihn herauszunehmen."
+                      : "Click another entry to move it there. Click the same one again to take it out.")
+            : (german
+                   ? "In der linken Liste nimmt ein Klick ein Gebäude auf oder heraus, in der rechten wählt er einen "
+                     "Eintrag zum Verschieben. Den Namen einfach tippen. Was noch nicht gebaut werden kann, wartet."
+                   : "In the left list a click adds or removes a building, in the right list it picks an entry to "
+                     "move. Just type the name. What cannot be built yet waits."));
     constexpr std::array<Bilingual, 4> kWords{
-        {{"From queue", "Aufträge"}, {"Clear", "Leeren"}, {"Accept", "Annehmen"}, {"Cancel", "Abbruch"}}};
+        {{"From queue", "Aufträge"}, {"Clear", "Leeren"}, {"Accept", "Übernehmen"}, {"Cancel", "Abbruch"}}};
     draw_buttons(painter, art, buttons_, kWords, art_.language);
 }
 
@@ -800,12 +804,12 @@ void BuildTargetsScreen::draw(Surface& surface) {
                      shortened(painter, kLabel, colonies_[row].note, kScrollLeft - kStartLeft - 6));
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
-    draw_help(painter, german ? "Die Bauliste kommt hinter das, was dort schon gebaut wird. Was steht oder schon "
+    draw_help(painter, german ? "Die Bauliste kommt hinter das, was dort schon gebaut wird. Was dort schon steht oder "
                                 "bestellt ist, wird ausgelassen."
-                              : "The list goes behind what is already ordered there. What stands or is ordered already "
-                                "is left out.");
+                              : "The list goes behind what is already ordered there. What is built or ordered there "
+                                "already is left out.");
     constexpr std::array<Bilingual, 4> kWords{
-        {{"All", "Alle"}, {"None", "Keine"}, {"Put on", "Geben"}, {"Cancel", "Abbruch"}}};
+        {{"All", "Alle"}, {"None", "Keine"}, {"Assign", "Zuweisen"}, {"Cancel", "Abbruch"}}};
     draw_buttons(painter, art, buttons_, kWords, art_.language);
 }
 

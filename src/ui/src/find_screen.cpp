@@ -238,7 +238,7 @@ void FindScreen::draw(Surface& surface) {
         }
     }
     if (shown_.empty()) {
-        constexpr Bilingual kNone{"Nothing with this name is known.", "Unter diesem Namen ist nichts bekannt."};
+        constexpr Bilingual kNone{"Nothing found with this name.", "Nichts mit diesem Namen gefunden."};
         painter.text(metal_list::kLabel, {panel.at.x + kNameX, find_row_rect(0).y + 4}, kNone.in(language_));
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
