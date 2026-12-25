@@ -62,6 +62,20 @@ TEST_CASE("script room: the same result as recorded", "[scripting][room][determi
     CHECK(run_reference() == actual);
 }
 
+TEST_CASE("script room: numbers are read by the same function on every system", "[scripting][room][determinism]") {
+    Room room(Limits{});
+    const EngineResult result = room.run("numbers.lua", R"lua(
+        local function same(text, number, value)
+            if tonumber(text) ~= value or number ~= value then error(text) end
+        end
+        same('0x1p4294967296', 0x1p4294967296, math.huge)
+        same('0x1p-4294967296', 0x1p-4294967296, 0.0)
+        same('0x1.000000000000081', 0x1.000000000000081, 1.0 + 2.0 ^ -52)
+        same('0x1.7ffffffffffffffp-1074', 0x1.7ffffffffffffffp-1074, 2.0 ^ -1000 * 2.0 ^ -74))lua");
+    INFO(result.message);
+    CHECK(result.fault == Fault::none);
+}
+
 TEST_CASE("script room: no room when fractions would be calculated differently", "[scripting][room][determinism]") {
     for (const int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO}) {
         REQUIRE(std::fesetround(mode) == 0);

@@ -66,9 +66,10 @@ const char* number_fault() {
     if (std::string_view(text.data()) != "0 2 0.2 1.0000076293945312") {
         return "the C library rounds fractions differently when it writes them";
     }
-    // Exactly between two fractions, and a little more.
+    // Exactly between two fractions, a little more, and a little less.
     if (std::strtod("1.00000000000000011102230246251565404236316680908203125", nullptr) > one ||
-        std::strtod("1.00000000000000011102230246251565404236316680908203126", nullptr) <= one) {
+        std::strtod("1.00000000000000011102230246251565404236316680908203126", nullptr) <= one ||
+        std::strtod("0x1.7ffffffffffffffp-1074", nullptr) != std::numeric_limits<double>::denorm_min()) {
         return "the C library rounds fractions differently when it reads them";
     }
     return nullptr;

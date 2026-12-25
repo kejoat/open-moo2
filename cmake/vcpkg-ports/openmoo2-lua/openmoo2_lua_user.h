@@ -7,6 +7,7 @@
 
 // Before the macros below, so that they never touch the declarations of the C library.
 #include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 
 // table.sort: no random pivot for large arrays, else equal elements end up in another order from run to run.
@@ -21,6 +22,10 @@ int openmoo2_lua_nonfinite2str(char *buff, size_t size, double n);
 
 // Hex floats: without this macro Lua uses its own exact formatter instead of sprintf.
 #undef lua_number2strx
+
+// Numbers are read by the same function on every system.
+#undef lua_strx2number
+#define lua_strx2number(s, p) strtod((s), (p))
 
 // Longest text that is read as a number (lobject-number-text.patch). The longest that Lua itself writes has 411 letters.
 #define OPENMOO2_MAX_NUMBER_TEXT 500
