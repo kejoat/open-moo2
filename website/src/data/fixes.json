@@ -8471,7 +8471,7 @@
 		{
 			"id": "none.leaders.stale_marks",
 			"state": "kept",
-			"group": "other",
+			"group": "leaders",
 			"title": {
 				"en": "Marks of leaders who are gone",
 				"de": "Marken von Anführern, die nicht mehr da sind"
@@ -8509,6 +8509,15 @@
 					"date": "2026-12-19",
 					"event": "found",
 					"issue": 172
+				},
+				{
+					"date": "2026-12-24",
+					"event": "grouped",
+					"issue": 811,
+					"note": {
+						"en": "Moved into the new group for leaders and spies.",
+						"de": "In die neue Gruppe für Anführer und Spione verschoben."
+					}
 				}
 			]
 		},
@@ -9955,6 +9964,63 @@
 					"date": "2026-12-24",
 					"event": "checked",
 					"issue": 880
+				}
+			]
+		},
+		{
+			"id": "fix.leaders.spy_hunter",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "Every spy hunter finds spies",
+				"de": "Jeder Spionjäger findet Spione"
+			},
+			"sees": {
+				"en": "You hire a leader who is good against spies, and he never catches one.",
+				"de": "Du stellst einen Anführer ein, der gut gegen Spione ist, und er fängt nie einen."
+			},
+			"when": {
+				"en": "With the plain form of the skill, always. The better form works.",
+				"de": "Mit der einfachen Form der Fähigkeit immer. Die bessere Form wirkt."
+			},
+			"right": {
+				"en": "The description of the skill promises a chance in every turn for both forms, and the game holds a number for the plain one.",
+				"de": "Die Beschreibung der Fähigkeit verspricht für beide Formen eine Chance in jedem Zug, und das Spiel hat für die einfache eine Zahl."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Gives the plain form 2 % per level in every turn.",
+				"de": "Gibt der einfachen Form 2 % je Stufe in jedem Zug."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "133"
+			},
+			"issue": 811,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 811,
+					"commit": null
 				}
 			]
 		},

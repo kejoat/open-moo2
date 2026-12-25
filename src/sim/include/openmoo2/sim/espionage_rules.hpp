@@ -20,6 +20,9 @@ struct EspionageRules {
     std::array<std::int32_t, kEspTechBonuses> bonus_value{};  // ... by this much each
     std::array<std::int32_t, 8> gov_defence{};                // added to the defence value by the government
 
+    // Set per game, not read from files (rule_fixes.hpp).
+    bool fix_spy_hunter = false;         // fix.leaders.spy_hunter: the plain skill finds spies too (#811)
+
     // Reads and validates every espionage.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<EspionageRules, std::string> from_rule_file(const RuleFile& file);
 };

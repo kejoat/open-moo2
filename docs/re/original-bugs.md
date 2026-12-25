@@ -187,10 +187,10 @@ More logic quirks found by the ports (kept in Classic):
 ### Leaders, spies, diplomacy, events: reported faults (#652)
 
 Checked 2026-12-24, English 1.31, all *verified*: the original's routines or whole turns in the routine oracle, line 141 in DOSBox. n = line of the
-comparison page. The switches are proposals, none exists yet; Rec. = proposed for Classic "Recommended". The program behaves the same in both modes,
-except for 141 and 165 (it has neither the moving map nor the minefield of automatic battles).
+comparison page. Switch = the repair in the bug-fix menu (#811, [`rule-options.md`](../design/rule-options.md)), "none yet" = still to be made;
+Rec. = in Classic "Recommended". Without the switches Classic does as the original, except for 141 (its map does not move).
 
-| n | Where | Original does | Proposed switch | Rec. |
+| n | Where | Original does | Switch | Rec. |
 |---|---|---|---|---|
 | 133 | leader hunt 0x1018A3 | The plain spy hunter never catches a spy; only the improved skill does | `fix.leaders.spy_hunter` | n |
 | 134 | mind control test 0xC622A | The spy hunter guards a colony against mind control, the mind reader does not | `fix.leaders.mind_reader_guard` | n |
@@ -200,7 +200,7 @@ except for 141 and 165 (it has neither the moving map nor the minefield of autom
 | 138 | loader 0x4954A, capture 0x38312, write-back 0x4B9E1 | The captured ship keeps the leader who is still on the way: they arrive with the enemy and serve them | `fix.leaders.captured_on_the_way` | y |
 | 139 | windows after a turn 0xFE63E, rescue 0x97F8D | The hero found at a star is lost when an offer of the same turn fills the fourth place | `fix.leaders.discovery_first` | y |
 | 140 | offer roll 0x97A66 | **Refuted:** The order is fixed, but nobody has an advantage: every empire draws its leader at random | - | - |
-| 141 | opening of windows 0xC702E, map view 0x8238B | Zoomed in, the map jumps to another place when a window with a star opens, and stays there; only with the growing boxes switched on | `fix.ui.map_stays` | y |
+| 141 | opening of windows 0xC702E, map view 0x8238B | Zoomed in, the map jumps to another place when a window with a star opens, and stays there; only with the growing boxes switched on | none yet | y |
 | 142 | kinds 4, 5: contact pick 0x23B7D | The diplomatic incident and the marriage never change a relation: the other empire is always the human | `fix.events.diplomatic_events` | n |
 | 143 | relation event 0x4E3B5 | A very big change of a relation wraps round: an attack that sinks many ships of a friendly empire leaves it friendly | `fix.diplomacy.relation_overflow` | n |
 | 144 | kind 15: 0x2230A | A pirate raid gives money when the treasury is above about 65,000 BC | `fix.events.pirate_loot` | y |
