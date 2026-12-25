@@ -331,6 +331,26 @@ TEST_CASE("battle windows: a line that is too long keeps its number (needs MOO2_
     CHECK(cut("WWWWWWWWWWWWWWW", 80).ends_with("W..."));
 }
 
+TEST_CASE("battle windows: the picture tells the speed only of what can move", "[ui][tactical][wide]") {
+    const Played p(1280);
+    auto& S = p.state->combat.ships;
+    const int ship = p.state->current;
+    ui::TacticalTexts texts;
+    texts.messages = {{ui::tm::max_speed, "most"}, {ui::tm::remaining_speed, "left"}};
+    const auto shown = [&](int left, int most) {
+        S.w16(ship, sf::moves_left, left);
+        S.w16(ship, sf::speed, most);
+        return ui::battle_speed_text(
+            ui::tactical_panel(*p.state, nullptr, classic().combat, nullptr, texts, p.state->current, false, {}),
+            texts);
+    };
+    CHECK(shown(7, 12) == "7/12");
+    CHECK(shown(0, 12) == "0/12");
+    CHECK(shown(0, 0).empty());  // the original's red word stands there
+    p.state->current = 0;
+    CHECK(shown(7, 12).empty());  // a planet
+}
+
 TEST_CASE("battle windows: 640 columns are drawn the same with and without the switches", "[ui][tactical]") {
     const Played with(640), without(640, false);
     ui::Surface a, b;
