@@ -62,12 +62,17 @@ std::string settings_notice(std::span<const ConfigMistake> mistakes, const std::
         return {};
     }
     if (mistakes.size() > 1) {
-        return de ? std::format(
-                        "Die Zeilen {} in {} werden nicht verstanden. Für ihre Einstellungen gelten die "
-                        "Standardwerte.",
-                        numbers(mistakes, true), name)
-                  : std::format("Lines {} in {} are not understood. The defaults count for their settings.",
-                                numbers(mistakes, false), name);
+        const auto known = static_cast<std::size_t>(std::ranges::count(mistakes, true, &ConfigMistake::known_setting));
+        const std::string_view then =
+            known == mistakes.size()
+                ? (de ? "Für ihre Einstellungen gelten die Standardwerte." : "The defaults count for their settings.")
+            : known == 0 ? (de ? "Sie haben keine Wirkung." : "They have no effect.")
+                         : (de ? "Für die Einstellungen darunter gelten die Standardwerte, die übrigen "
+                                 "Zeilen haben keine Wirkung."
+                               : "The defaults count for the settings among them, the other lines have no "
+                                 "effect.");
+        return de ? std::format("Die Zeilen {} in {} werden nicht verstanden. {}", numbers(mistakes, true), name, then)
+                  : std::format("Lines {} in {} are not understood. {}", numbers(mistakes, false), name, then);
     }
     constexpr std::size_t kMostLetters = 80;
     const ConfigMistake& m = mistakes.front();
@@ -92,6 +97,8 @@ bool settings_notice_due(std::span<const ConfigMistake> mistakes, const std::fil
 }
 
 void settings_notice_shown(std::span<const ConfigMistake> mistakes, const std::filesystem::path& told) {
+    std::error_code ec;  // a first start may be the first to need the player's folder
+    std::filesystem::create_directories(told.parent_path(), ec);
     if (const auto problem = replace_file(told, bytes_of(mark_of(mistakes)))) {
         OPENMOO2_LOG_WARN("app", "the notice about the settings file will come again: {}",
                           file_problem_text(*problem, mark_of(mistakes).size()));
