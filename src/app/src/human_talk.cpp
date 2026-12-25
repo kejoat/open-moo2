@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -268,6 +269,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
     auto screen = std::make_unique<ui::HumanAnswerScreen>(std::move(*view), std::move(own), shown.text, pointer,
                                                           std::move(answered), exchange != nullptr);
     screen->hold(std::make_shared<AnswersInTalk>(session, other));
+    screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

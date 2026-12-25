@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
@@ -18,6 +19,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/own_scene.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -66,6 +68,10 @@ public:
     // The original looks at the mouse button once per picture of the studio (9.1 times a second): a shorter click
     // between two looks is lost, a seen one counts when the button is let go. Off (Remake): every press counts at once.
     void set_original_clicks(bool on) noexcept { original_clicks_ = on; }
+    // Pictures of the studio of the player's own (Remake, #1021); null = none.
+    void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) { own_.set_pictures(std::move(pictures)); }
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override;
+    void set_scene_hole(std::uint8_t colour) override { own_.set_hole(colour); }
     void draw(Surface& surface) override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
@@ -85,6 +91,7 @@ private:
     Press press_ = Press::none;
     NewsState state_{};
     render::Framebuffer8 picture_{kScreenSize};
+    OwnScene own_{"news"};
     std::int32_t clock_ = 0;
 };
 

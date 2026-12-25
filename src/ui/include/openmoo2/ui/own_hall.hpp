@@ -25,7 +25,8 @@
 
 namespace openmoo2::ui {
 
-// The pictures the player has, one for each shape. Only their sizes and windows are known until one is needed.
+// The pictures the player has of one scene, one for each shape. Only their sizes and windows (a hall's alone) are known
+// until one is needed.
 struct OwnHalls {
     struct Hall {
         std::string name{};  // for the log
@@ -56,6 +57,10 @@ struct HallPlace {
 // Covers the area with the picture's own proportions, cut evenly. An area much wider than the picture keeps its whole
 // height; the sides are then left (HallPainter fills them with its mirror image, which gets dark).
 [[nodiscard]] HallPlace place_hall(render::Size picture, render::Size area);
+
+// Paints the picture alone, with its mirror image, which gets dark, where the area is wider.
+void paint_own_picture(const formats::RgbImage& picture, const HallPlace& place, const SceneFrame& frame,
+                       render::Rgba32Image& out);
 
 // The windows that are seen there, in the order of the seats. The edge of the area may cut off a little: a window
 // counts while at least four fifths of it are seen (the outermost ones of a 16:9 picture on a 16:10 screen).
@@ -102,7 +107,6 @@ private:
         render::Rgba32Image picture{};
         render::Point at{};
     };
-    void paint_backdrop(const formats::RgbImage& picture, const HallPlace& place);
     [[nodiscard]] Layer make_head(const render::Sprite& head, const render::PictureWindow& window) const;
     [[nodiscard]] Layer make_figure(const HallShow::Figure& figure) const;
     void put(const render::Sprite* sprite, std::int32_t place, const std::function<Layer()>& make);

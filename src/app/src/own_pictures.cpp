@@ -8,7 +8,9 @@
 #include <exception>
 #include <format>
 #include <fstream>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/content/paths.hpp"
@@ -70,8 +72,23 @@ Expected<render::HallPlaces, std::string> hall_places(const fs::path& path, rend
     return render::parse_hall_places(std::string(bytes->begin(), bytes->end()), size);
 }
 
+// A line for the player: in the small log, which is always kept (docs/logging.md), but each only once until the program
+// ends, for scenes come again and again.
+void tell(bool fault, const std::string& line) {
+    static std::set<std::string> told;
+    if (told.size() < 1000 && told.insert(line).second) {
+        if (fault) {
+            OPENMOO2_LOG_WARN("data", "{}", line);
+        } else {
+            OPENMOO2_LOG_INFO("data", "{}", line);
+        }
+        return;
+    }
+    OPENMOO2_LOG_DEBUG("app", "{}", line);
+}
+
 void refused(const fs::path& path, const std::string& why) {
-    OPENMOO2_LOG_WARN("app", "own picture not used: {}: {}", log::path_str(path), log::untrusted(why, 300));
+    tell(true, std::format("own picture not used: {}: {}", log::path_str(path), log::untrusted(why, 300)));
 }
 
 // Why a picture cannot be used: because of what is in the file, which stays so, or because it could not be read just
@@ -167,9 +184,26 @@ KeptPictures& kept_pictures() {
     return kept;
 }
 
+// The names of the folders.
+std::string_view folder_name(OwnPicture what) {
+    switch (what) {
+        case OwnPicture::council:
+            return "council";
+        case OwnPicture::audience:
+            return "audience";
+        case OwnPicture::news:
+            return "news";
+        case OwnPicture::invaders:
+            return "invaders";
+        case OwnPicture::invaders_cave:
+            return "invaders-cave";
+    }
+    return "other";
+}
+
 }  // namespace
 
-fs::path council_pictures_folder(const fs::path& save_dir) {
+fs::path own_pictures_folder(const fs::path& save_dir, OwnPicture what) {
     if (save_dir.empty()) {
         return {};
     }
@@ -178,14 +212,14 @@ fs::path council_pictures_folder(const fs::path& save_dir) {
     if (!saves.has_filename()) {  // written with a slash at its end
         saves = saves.parent_path();
     }
-    return saves.parent_path() / "pictures" / "council";
+    return saves.parent_path() / "pictures" / folder_name(what);
 }
 
-// find_own_halls without the net below it.
-static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder) {
+// find_own_pictures without the net below it.
+static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& folder, OwnPicture what) {
     std::error_code ec;
     if (folder.empty() || !fs::is_directory(folder, ec)) {
-        OPENMOO2_LOG_DEBUG("app", "no own pictures of the council: {}", log::path_str(folder));
+        OPENMOO2_LOG_DEBUG("app", "no own pictures for '{}': {}", folder_name(what), log::path_str(folder));
         return nullptr;
     }
     std::vector<fs::path> found;
@@ -205,15 +239,15 @@ static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder
             jpegs.push_back(it->path());
         }
         if (found.size() > kMostOwnPictures) {
-            OPENMOO2_LOG_WARN("app", "own pictures: more than {} in {}, the others are left out", kMostOwnPictures,
-                              log::path_str(folder));
+            tell(true, std::format("own pictures: more than {} in {}, the others are left out", kMostOwnPictures,
+                                   log::path_str(folder)));
             found.pop_back();
             break;
         }
     }
     if (odd > 0) {
-        OPENMOO2_LOG_WARN("app", "own pictures: {} file(s) in {} have a name with invalid characters, left out", odd,
-                          log::path_str(folder));
+        tell(true, std::format("own pictures: {} file(s) in {} have a name with invalid characters, left out", odd,
+                               log::path_str(folder)));
     }
     if (!jpegs.empty()) {  // the usual mistake: say what to do
         refused(jpegs.front(), std::format("only PNG files are read; open it in a picture program and save it as PNG{}",
@@ -228,6 +262,11 @@ static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder
             refused(path, size.error());
             continue;
         }
+        if (what != OwnPicture::council) {  // no seats: the middle of the picture is the original's painting
+            out->halls.push_back({.name = content::to_utf8(path.filename()), .size = *size});
+            files.push_back(path);
+            continue;
+        }
         fs::path beside = path;
         beside.replace_extension(".txt");
         auto places = hall_places(beside, *size);
@@ -240,8 +279,10 @@ static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder
         out->halls.push_back({content::to_utf8(path.filename()), *size, std::move(places->windows), places->apart});
         files.push_back(path);
     }
-    OPENMOO2_LOG_INFO("app", "own pictures of the council: {} of {} in {} can be used", files.size(), found.size(),
-                      log::path_str(folder));
+    if (!found.empty()) {
+        tell(false, std::format("own pictures for '{}': {} of {} in {} can be used", folder_name(what), files.size(),
+                                found.size(), log::path_str(folder)));
+    }
     if (files.empty()) {
         return nullptr;
     }
@@ -259,19 +300,20 @@ static std::shared_ptr<const ui::OwnHalls> look_for_halls(const fs::path& folder
     return out;
 }
 
-std::shared_ptr<const ui::OwnHalls> find_own_halls(const fs::path& folder) {
+std::shared_ptr<const ui::OwnHalls> find_own_pictures(const fs::path& folder, OwnPicture what) {
     try {
-        return look_for_halls(folder);
+        return look_for_pictures(folder, what);
     } catch (const std::exception& e) {  // a folder whose name cannot be written, or no memory
-        OPENMOO2_LOG_WARN("app", "own pictures not used: {}", log::untrusted(e.what(), 300));
+        tell(true, std::format("own pictures not used: {}", log::untrusted(e.what(), 300)));
         return nullptr;
     }
 }
 
-std::shared_ptr<const ui::OwnHalls> own_halls(const Session& session) {
+std::shared_ptr<const ui::OwnHalls> own_pictures(const Session& session, OwnPicture what) {
     const bool remake = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
-    return remake && session.comforts.own_pictures ? find_own_halls(council_pictures_folder(session.save_dir))
-                                                   : nullptr;
+    return remake && session.comforts.own_pictures
+               ? find_own_pictures(own_pictures_folder(session.save_dir, what), what)
+               : nullptr;
 }
 
 }  // namespace openmoo2::app

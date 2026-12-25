@@ -15,6 +15,7 @@ constexpr std::string_view kArchive = "EVENTS.LBX";
 constexpr std::size_t kEntryPalette = 0, kEntryStudio = 1, kEntryPictures = 2;
 constexpr render::Point kMonitor{320, 14};
 
+constexpr std::size_t kFirstStoryColour = 184;  // from here on a story's picture may bring its own colours
 constexpr std::size_t kFont = 4;
 constexpr unsigned kOutline = 4;  // all eight directions, black
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0xF8, 0xFE, 0xFD, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
@@ -183,9 +184,25 @@ Transition NewsScreen::tick() {
     return Transition::stay();
 }
 
+// The studio at rest is its first picture; whatever moves in it covers what lies behind.
+static ScenePainting news_painting(const NewsArt& art) {
+    ScenePainting out = painting_of(art.palette, art.frames, 0, art.frames.size(), art.loop);
+    out.holes = hole_colours(out.colours, kFirstStoryColour);
+    return out;
+}
+
+// The studio in a picture of the player's own.
+TrueScene NewsScreen::true_scene(const SceneFrame& frame) {
+    return art_ && own_.fit(frame, [this] { return news_painting(*art_); }) ? own_.paint(picture_) : TrueScene{};
+}
+
 void NewsScreen::draw(Surface& surface) {
     surface.clear_clip();
-    surface.pixels() = picture_;
+    if (own_.shown()) {
+        surface.fill(own_.hole());
+    } else {
+        surface.pixels() = picture_;
+    }
     if (!art_) {
         return;
     }

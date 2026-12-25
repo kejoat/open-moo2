@@ -612,7 +612,7 @@ has its ornament once, in the middle; above and below it plain rows of the rail 
 colours of the map, so flickering light and colour changes of a painting leave them calm; they fade in and out together with the scene, as nothing bright may stay beside a
 black picture. Where less room than a rail is left (22 columns), it is cut at the outside. Until then the painting's mirror image stood there.
 
-**A picture of the player's own** (#904, a trial): the council can stand in a painting the player puts into a folder, in true colours over the whole window, 32:9 included.
+**A picture of the player's own** (#904, #1021): each of these scenes can stand in a painting the player puts into a folder, in true colours over the whole window, 32:9 included.
 It needs no wider canvas: [`own-pictures.md`](own-pictures.md).
 
 Looked at in full size at 854 and 1280 columns and not taken:

@@ -723,9 +723,41 @@ void draw_audience_room(render::Framebuffer8& out, const AudienceArt& art, const
     }
 }
 
+// The room at rest is the entrance's first picture. The ambassador is half transparent, the lamp and the light at his
+// feet are not: measured with the room's own lines in the pictures of all 13 races (docs/design/own-pictures.md).
+ScenePainting audience_painting(const AudienceArt& art) {
+    ScenePainting out;
+    Surface colours;
+    if (art.palette) {
+        colours.apply(*art.palette);
+    }
+    out.colours = colours.rgb_palette();
+    if (!art.entrance.empty()) {
+        out.still = art.entrance.front();
+    }
+    for (const render::Framebuffer8& picture : art.loop) {
+        add_moving(out.moving, out, picture);
+    }
+    out.moving.resize(static_cast<std::size_t>(kScreenSize.w) * static_cast<std::size_t>(kScreenSize.h), 0);
+    out.shine = 0.62;
+    out.solid_from = 320;
+    out.holes = hole_colours(out.colours);
+    return out;
+}
+
+TrueScene audience_scene(OwnScene& own, const SceneFrame& frame, const AudienceArt& art, const AudienceState& state) {
+    if (!own.fit(frame, [&art] { return audience_painting(art); })) {
+        return {};
+    }
+    render::Framebuffer8 room(kScreenSize);
+    draw_audience_room(room, art, state);
+    // While the room fills, and in one that stays empty, only what is there now is the original's.
+    return own.paint(room, !state.empty_room && state.frame >= static_cast<std::int32_t>(kAudienceEntranceFrames));
+}
+
 // The whole scene: room, header, menu, map picker, offered system and message.
-void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view,
-                   const AudienceState& state) {
+void draw_audience(Surface& surface, const AudienceArt& art, const sim::AudienceView& view, const AudienceState& state,
+                   std::optional<std::uint8_t> hole) {
     surface.clear_clip();
     if (art.blend_colours) {
         surface.set_blend_colours(*art.blend_colours);
@@ -737,7 +769,11 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
         std::ranges::any_of(view.star_dots, [](const auto& dot) { return dot.colour >= sim::kFirstNewPicture; })) {
         add_empire_colours(surface, kAudienceEmpires);
     }
-    draw_audience_room(surface.pixels(), art, state);
+    if (hole) {
+        surface.fill(*hole);
+    } else {
+        draw_audience_room(surface.pixels(), art, state);
+    }
     if ((state.frame < static_cast<std::int32_t>(kAudienceEntranceFrames) && !state.empty_room) || !art.fonts) {
         return;  // no texts while the room still builds up
     }
@@ -1903,7 +1939,7 @@ void AudienceScreen::track_message() {
 
 void AudienceScreen::draw(Surface& surface) {
     track_message();
-    draw_audience(surface, *art_, view_, state_);
+    draw_audience(surface, *art_, view_, state_, own_.shown() ? std::optional{own_.hole()} : std::nullopt);
 }
 
 }  // namespace openmoo2::ui
