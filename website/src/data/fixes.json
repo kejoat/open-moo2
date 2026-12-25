@@ -11448,6 +11448,76 @@
 			]
 		},
 		{
+			"id": "fix.ai.fighter_space",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Fighters take the space they need",
+				"de": "Jäger brauchen ihren Platz"
+			},
+			"sees": {
+				"en": "Hardly anything: some carriers of computer players carry more than you could put into such a ship.",
+				"de": "Kaum etwas: Manche Träger der Computergegner tragen mehr, als du in so ein Schiff einbauen könntest."
+			},
+			"when": {
+				"en": "Late in long games, when a computer player knows one of the two larger kinds of fighters. With simple battles never.",
+				"de": "Spät in langen Partien, wenn ein Computergegner eine der beiden größeren Arten von Jägern kennt. Bei einfachen Kämpfen nie."
+			},
+			"right": {
+				"en": "The same limits as for you.",
+				"de": "Dieselben Grenzen wie für dich."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The fighters take the space of the kind that was chosen, so fewer other weapons fit. These ships become weaker: at equal price they won about one battle in six against the same ships without the repair.",
+				"de": "Die Jäger nehmen den Platz der gewählten Art, daher passen weniger andere Waffen hinein. Diese Schiffe werden schwächer: Bei gleichem Preis gewannen sie etwa einen von sechs Kämpfen gegen dieselben Schiffe ohne die Reparatur."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "157"
+			},
+			"issue": 1032,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-25",
+					"event": "checked",
+					"issue": 1032,
+					"note": {
+						"en": "Measured: 512 of 3,200 battles won with the repair. In 20 test games of 150 turns no such ship was designed, in the same games over 300 turns 58 of 14,476 designs.",
+						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Reparatur gewonnen. In 20 Testpartien von 150 Runden wurde kein solches Schiff entworfen, in denselben Partien über 300 Runden 58 von 14.476 Entwürfen."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 1032,
+					"decision": "S123",
+					"commit": null,
+					"note": {
+						"en": "On in the Remake although the ships become weaker: everybody designs ships by the same rules.",
+						"de": "Im Remake an, obwohl die Schiffe schwächer werden: Alle entwerfen Schiffe nach denselben Regeln."
+					}
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.old_gift_thanks",
 			"state": "refuted",
 			"group": "events",

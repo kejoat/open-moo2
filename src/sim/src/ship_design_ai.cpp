@@ -504,9 +504,10 @@ std::int64_t ShipDesign::add_fighters(int p, RecordTable& d, int& ctr, std::int6
         put_header(d, ctr, h);
         used = fill_stack(d, ctr, n, kLimitFighters, h);
     }
-    // the original always prices the last fighter (id 0x1F) here, not the one it chose
+    // the original always prices the last fighter (id 0x1F) here, not the one it chose (fix.ai.fighter_space)
+    const int priced = r_.fix_fighter_space ? fid : 0x1F;
     OPENMOO2_LOG_TRACE("sim", "ship design AI: empire {}: {} fighters of weapon {}", p, used, fid);
-    return used * weapon_space(p, 0x1F, 1, 0x10, 1, 0);
+    return used * weapon_space(p, priced, 1, 0x10, 1, 0);
 }
 
 // The weakest bomb that is good enough against the rival, else the strongest.

@@ -31,6 +31,7 @@ inline constexpr int kDesignAiWishes = 83;
 
 // The design.* tables and the research columns the design routines read.
 struct DesignRules {
+    bool fix_fighter_space = false;         // fix.ai.fighter_space (#1032; set per game, likewise)
     bool fix_largest_class_simple = false;  // fix.design.largest_class_simple (#834; set per game, likewise)
     bool fix_miniaturization_loop = false;  // fix.design.miniaturization_loop (set per game, not read from files)
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)

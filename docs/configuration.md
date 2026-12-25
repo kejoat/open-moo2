@@ -217,6 +217,7 @@ voice_volume = 100
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.character_picks: Characters fit the race picks
 #    fix.ai.colony_worth_flags: AI rates colonies with its own traits
+#    fix.ai.fighter_space: Fighters take the space they need
 #  * fix.colony.base_needs_place: Settlement base only with a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
 #  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost
