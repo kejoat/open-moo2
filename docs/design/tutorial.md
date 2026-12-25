@@ -56,22 +56,22 @@ What the campaign file prepares:
 | 5 | - | banner | any colour | ships and stars wear it |
 | 6 | 0 | star_name | a name or ACCEPT | - |
 | 7 | 0 | look | sees where the home star is (below); home star, CLOSE | everything begins here |
-| 8 | 0 | research | the research figure, the marked project | a laboratory gives more research for the whole game |
+| 8 | 0 | research | the research figure, the marked project | a laboratory, once built, gives more research for the whole game |
 | 9 | 0 | build | COLONIES, the colony, CHANGE, freighters, OK | they carry food; the conquered planet will need some |
-| 10 | 0 | people | one worker to the scientists | research 9 becomes 14; nothing large can be built yet |
+| 10 | 0 | people | one worker to the scientists | research 9 becomes 14, building takes longer in return |
 | 11 | 0 | scout | the ship, the star next door | look before you send people |
 | 12 | 0-2 | turns_1 | TURN, twice | everybody moves at the same time |
 | 13 | 2 | settle | closes the report, PLANETS, the best planet | food, minerals, room |
 | 14 | 2-4 | turns_2 | TURN, twice | - |
 | 15 | 4 | found | YES | more people, more industry, longer reach |
-| 16 | 4 | landed | watches the landing, looks at the colony, RETURN | it looks after itself for now |
+| 16 | 4 | landed | watches the landing, looks at the colony, RETURN | it asks what to build; in an own game it gets an order here |
 | 17 | 4 | turn_3 | TURN | the longer reach: others notice you |
 | 18 | 5 | greeting | listens | contact comes from colonies near each other |
 | 19 | 5 | audience | RACES, AUDIENCE, the portrait, good bye | each request costs goodwill: only look |
 | 20 | 5 | war | DECLARE WAR, the portrait, YES | one way to a planet you cannot settle |
 | 21 | 5 | fleet | the four new ships, the target star | transports need escort; before the colony it was out of reach |
 | 22 | 5-7 | turns_4 | TURN, three times | - |
-| 23 | 7 | target | the planet | only then the colony is decided afterwards |
+| 23 | 7 | target | the planet | its two guards fight with it; the game refuses the fleet of an owner who has a colony there |
 | 24 | 7 | battle | reads two pages | whose turn it is; weapons, shield, armour, structure |
 | 25 | 7 | near | the dot on the radar, the marked cell | near shots hit more often and harder |
 | 26 | 7 | fire | the enemy | all weapons that reach fire at once |

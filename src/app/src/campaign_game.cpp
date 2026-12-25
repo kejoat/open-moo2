@@ -651,7 +651,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
             session,
             "This version of the game, or of the game data, makes another galaxy than the one the author of the "
             "campaign saw. The map cannot be played.",
-            "Diese Fassung des Spiels oder der Spieldaten macht eine andere Galaxie als die, die der Autor der "
+            "Diese Version des Spiels oder der Spieldaten macht eine andere Galaxie als die, die der Autor der "
             "Kampagne gesehen hat. Die Karte ist nicht spielbar.")};
     }
     auto out = std::make_shared<CampaignGame>();
@@ -738,7 +738,7 @@ bool campaign_forbids_saving(const Session& session) noexcept {
 
 std::string campaign_saving_text(const Session& session) {
     return campaign_words(session, "This campaign is played in one go, it cannot be saved.",
-                          "Diese Kampagne wird in einem Zug gespielt, sie lässt sich nicht speichern.");
+                          "Diese Kampagne spielst du am Stück, sie lässt sich nicht speichern.");
 }
 
 std::string campaign_leave_text(const Session& session, bool to_menu) {
