@@ -126,6 +126,7 @@ struct TacticalPanelLine {
     std::string text{};
     Look look = Look::normal;
     Look count_look = Look::normal;  // a weapon's number: "used" when nothing is left to fire
+    bool shut = false;               // switched off in every way: a line through the words says so
     friend bool operator==(const TacticalPanelLine&, const TacticalPanelLine&) = default;
 };
 // One ship as the panel shows it: name, portrait and damage bars (left: the current ship; right: the ship under the

@@ -245,6 +245,9 @@ std::string Comforts::tooltip(render::Point at) {
     if (const auto* leaders = dynamic_cast<const ui::LeadersScreen*>(top)) {
         return leaders->tooltip(at);
     }
+    if (const auto* battle = dynamic_cast<const ui::TacticalScreen*>(top)) {
+        return battle->tooltip(at);
+    }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, unit_language(session_),
                                          list->layout());

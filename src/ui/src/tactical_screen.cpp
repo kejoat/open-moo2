@@ -1592,6 +1592,57 @@ Transition TacticalScreen::click_map(render::Point at) {
     return order(fire);
 }
 
+// The tooltip of a weapon line, only with fix.combat.point_defence_off: without it the switch is the original's.
+std::string TacticalScreen::tooltip(render::Point canvas_at) const {
+    if (!run_ || !run_->options.defence_off || !waiting() || options_.shown()) {
+        return {};
+    }
+    // The list stands in the original's panel or in a tile of the wide one, where every column of a line counts.
+    const BattleTilePlan plan = tiles();
+    std::optional<render::Point> at;
+    const render::Point in_rows = in_panel_rows(canvas_at);
+    if (const BattleTileHit hit = battle_tile_at(plan, open_tabs_, run_->language, in_rows); hit.tile != nullptr) {
+        if (hit.tile->own && !hit.tab && open_tabs_.open(*hit.tile) == BattleContent::weapons) {
+            at = render::Point{kTacticalRowX1, in_rows.y};
+        }
+    } else if (!specials_ || !plan.tiles.empty()) {
+        at = TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, plan).on_panel(canvas_at);
+    }
+    if (!at || at->x < kTacticalRowX1 || at->x > kTacticalRowX2 || at->y < kTacticalRowY) {
+        return {};
+    }
+    const int row = (at->y - kTacticalRowY) / kTacticalRowH;
+    const sim::RecordTable& S = run_->state.combat.ships;
+    const int ship = run_->state.current;
+    if (row >= 8 || S.i16(ship, sim::sf::weapon(row, sim::sf::w_id)) == 0) {
+        return {};
+    }
+    // Which weapons fire at missiles and fighters by themselves (TacticalBattle::point_defence).
+    const int weapon = S.i16(ship, sim::sf::weapon(row, sim::sf::w_id));
+    const bool beam = weapon < static_cast<int>(sim::kCombatWeaponCount) && run_->combat->weapon(weapon).kind == 0;
+    constexpr int kAreaWeapon = 0x0D, kDefenceMount = 4;
+    const bool defends = weapon == sim::kWeaponMissileKiller || weapon == kAreaWeapon ||
+                         (beam && (S.u16(ship, sim::sf::weapon(row, sim::sf::w_mods)) & kDefenceMount) != 0);
+    const bool german = run_->language == Language::german;
+    switch (S.i8(ship, sim::sf::weapon(row, sim::sf::w_state))) {
+        case 1:
+            return german ? "An. Klick: eine Salve aussetzen; zweiter Klick: ganz aus."
+                          : "On. Click: hold for one volley; second click: completely off.";
+        case 0:
+            if (!defends) {
+                return german ? "Setzt eine Salve aus. Klick: aus." : "Held for one volley. Click: off.";
+            }
+            return german ? "Setzt eine Salve aus, wehrt aber Raketen und Jäger ab. Klick: ganz aus."
+                          : "Held for one volley, still fires at missiles and fighters. Click: completely off.";
+        default:
+            if (!defends) {
+                return german ? "Aus. Klick: an." : "Off. Click: on.";
+            }
+            return german ? "Aus, auch gegen Raketen und Jäger. Klick: an."
+                          : "Off, also against missiles and fighters. Click: on.";
+    }
+}
+
 // The portrait and the key C: the current ship in the middle of the view.
 Transition TacticalScreen::show_current() {
     if (!waiting()) {

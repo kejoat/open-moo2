@@ -92,6 +92,10 @@ inline constexpr int armour_bypass = 1, speed_plus5 = 2, attack_plus50 = 5, dama
 }
 
 // Weapon ids with special handling.
+// The switch of a weapon slot (sf::w_state): 1 on, 0 held for one volley, -1 off as the original has it (point defence
+// fires all the same). This one is new: off, also against missiles and fighters (fix.combat.point_defence_off). The
+// computer players use -1 as a note while they fire, never this.
+inline constexpr int kWeaponShut = -2;
 inline constexpr int kWeaponFreeze = 0x20, kWeaponMissileKiller = 0x21, kWeaponVortex = 0x25, kWeaponSlowing = 0x27;
 
 // A value cut to a signed 16 or 8 bit field, as the original's arithmetic does.

@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 168 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 169 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them.
@@ -135,6 +135,16 @@ leaves out; after a repaired result a battle goes on differently, of course.
 
 `fix.combat.screen_independent_rules` also covers the speed setting of the animations since #744: ships, stacks and launches always go in the small steps of the normal speed; at the faster
 speed the screen is told only every sixth step of a flight, every third of a launch and every second picture of a blast, so it looks as fast as before.
+
+## Two rules the owner chose for battles (#730, #737)
+
+Both on in the Remake's "Recommended", off in Classic, where the menu of the bug fixes offers them. Code: `Combat::initiative` (`CombatRules::fix_initiative_fraction`) and
+`TacticalOptions::defence_off`. Tests: `tests/sim/battle_order_fixes_test.cpp`. The Remake copied the original in both before, so neither has `remake_always`.
+
+| Id | With the fix | Computer player |
+|---|---|---|
+| `fix.combat.initiative_fraction` | the turn order is sorted by 10 x speed + beam attack instead of speed + attack / 10, truncated; equal values come in the order the original's sort leaves them. Only with ship initiative | its ships stand in the same list; nothing else uses the value, no choice of a computer player and no quick battle |
+| `fix.combat.point_defence_off` | clicks on a weapon: on (1), held for one volley (0, point defence still fires), completely off (-2, `kWeaponShut`), on. The original's "off" (-1) is not reached by a click any more | plays as before: it uses -1 as a note during its turn. "Completely off" counts only while a person steers the ship. Under AUTO, or when a computer player has taken it, the ship defends itself as in the original (all but the area weapon, which stays silent while it is off), and at the end of its turn all its weapons are on again |
 
 ## How to add an option
 
