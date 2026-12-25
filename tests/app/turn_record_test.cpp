@@ -126,6 +126,31 @@ TEST_CASE("turn record: result boxes that still wait in the last battle (#548)",
     CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"boxes 1"}).has_value());
 }
 
+// Written only while ships are to wait, so every other save stays as it was for an older program.
+TEST_CASE("turn record: ships that are still to wait in the last battle (#1154)", "[app][battle-save]") {
+    app::TurnRecord r = sample();
+    const auto written = [&r] {
+        const std::vector<std::string> lines = app::format_turn_record(r);
+        return std::ranges::count_if(lines, [](const std::string& l) { return l.starts_with("to-wait"); });
+    };
+    CHECK(written() == 0);
+    r.steps.back().moves->to_wait = {4, 11, 2};
+    const std::vector<std::string> lines = app::format_turn_record(r);
+    CHECK(std::ranges::count(lines, std::string{"to-wait 4 11 2"}) == 1);
+    const auto back = app::parse_turn_record(lines);
+    REQUIRE(back.has_value());
+    CHECK(back->steps.back().moves->to_wait == std::vector<int>{4, 11, 2});
+    CHECK(app::format_turn_record(*back) == lines);
+    r.steps.push_back({.kind = app::TurnStep::Kind::drop});  // a battle that is over has none
+    CHECK(written() == 0);
+    for (const char* bad : {"to-wait", "to-wait ", "to-wait -1", "to-wait 210", "to-wait 3 3", "to-wait 3  4",
+                            "to-wait 3 ", "to-wait x"}) {
+        INFO(bad);
+        CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"battle", bad}).has_value());
+    }
+    CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"to-wait 3"}).has_value());
+}
+
 TEST_CASE("turn record: damaged lines are refused, never a crash (#439)", "[app][battle-save]") {
     for (const std::string line : {"options x", "options 70000", "switches 1 0", "council-winner 13", "answer 1 2",
                                    "check abc", "given-up", "camera 1", "step 4", "invader-prices 1 2", "nonsense"}) {
