@@ -7083,6 +7083,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.unseen_guard",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Guards in the planets list",
+				"de": "Wächter in der Planetenliste"
+			},
+			"sees": {
+				"en": "A guarded world is listed like a free one, and the ship that is sent there is lost.",
+				"de": "Eine bewachte Welt steht wie eine freie in der Liste, und das Schiff, das dorthin fliegt, ist verloren."
+			},
+			"when": {
+				"en": "With an officer who knows the whole galaxy, at stars nobody of the empire has visited.",
+				"de": "Mit einem Offizier, der die ganze Galaxie kennt, bei Sternen, die noch niemand vom Reich besucht hat."
+			},
+			"right": {
+				"en": "Who knows the planets of a star knows its guard too.",
+				"de": "Wer die Planeten eines Sterns kennt, kennt auch seinen Wächter."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Names the guard in the list and in the question.",
+				"de": "Nennt den Wächter in der Liste und in der Frage."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V171"
+			},
+			"issue": 846,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 846
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 846
+				}
+			]
+		},
+		{
 			"id": "opt.view.cloaked_ships_stay_hidden",
 			"state": "switch",
 			"group": "screens",
