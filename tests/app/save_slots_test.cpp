@@ -247,8 +247,12 @@ TEST_CASE("saves: a damaged file is named as such and leaves the running game al
         CHECK(slot.problem.find(g.root.string()) == std::string::npos);  // the message names the file, not the path
         const auto loaded = app::load_game(g.options, g.session, slot.file);
         REQUIRE_FALSE(loaded.has_value());
+        CHECK(loaded.error() == app::damaged_save_text(g.session, slot.file));
         CHECK(loaded.error().find(slot.file.filename().string()) != std::string::npos);
     }
+    const auto gone = app::load_game(g.options, g.session, g.root / "SAVE9.omsave");
+    REQUIRE_FALSE(gone.has_value());
+    CHECK(gone.error() == "There is no file SAVE9.omsave.");
     CHECK(state_of(g.session) == before);
     CHECK(g.session.journal == std::vector<std::string>{"35001 test"});
     CHECK(g.session.pending_reports == std::vector<std::string>{"still to show"});

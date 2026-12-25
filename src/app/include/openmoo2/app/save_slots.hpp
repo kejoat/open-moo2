@@ -85,6 +85,9 @@ struct SaveSlot {
 // The sentence for a save that another program holds, or whose sidecar it holds (#1111), as above.
 [[nodiscard]] std::string held_save_text(const Session& session, const std::filesystem::path& file);
 
+// The sentence for a file that turned out to be no usable save, or is gone, as above.
+[[nodiscard]] std::string damaged_save_text(const Session& session, const std::filesystem::path& file);
+
 // What is wrong with a `damaged` slot and what helps, without the name of the file but for `held`; as above (#1057).
 [[nodiscard]] std::string unreadable_save_text(const Session& session, const SaveSlot& slot);
 
