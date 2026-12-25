@@ -9,6 +9,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
@@ -25,7 +26,9 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/message_log.hpp"
+#include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -552,6 +555,81 @@ TEST_CASE("hotseat: the Remake writes every line of a turn once, into the log it
             CHECK(lines.size() == first.size());  // whoever ended the turn last
         }
     }
+}
+
+TEST_CASE("hotseat: after a load the Remake tells no fleet as new that a human knows (#1170, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    // Fleets of human 0 at two stars of human 1, in peace: one stands there, the other one comes with this turn.
+    const auto play = given.open(given.made([](save::SaveFile& g) {
+        prepare(g);
+        g.players[0].raw[kTreaty + 1] = g.players[1].raw[kTreaty + 0] = 0;
+        add_ships(g, kWarship, star_of(g, 1), 0, 2);
+        const auto before = g.ships;
+        const std::uint16_t second = star_of(g, 1, 1);
+        add_ships(g, kWarship, second, 0, 1);
+        for (std::size_t i = 0; i < g.ships.size(); ++i) {
+            if (g.ships[i].used() && !before[i].used()) {
+                arrive(g.ships[i], second);
+            }
+        }
+    }));
+    play->sit(1);
+    play->end_turn();
+    play->sit(0);
+    // The save of a turn that is still played: human 1 is done with it.
+    REQUIRE(app::write_auto_save(play->session).empty());
+    const auto loaded = given.open(play->session.save_dir / "SAVE10.omsave");
+    loaded->sit(0);
+    std::array<std::vector<std::string>, 2> fleets;
+    std::array<std::vector<std::string>, 2> lines;
+    for (std::size_t k = 0; k < 2; ++k) {
+        Table& t = k == 0 ? *play : *loaded;
+        t.end_turn();
+        for (int n = 0; n < 40 && t.shown() != "next-player"; ++n) {
+            t.click(t.shown() == "battle-target" ? render::Point{440, 352} : render::Point{320, 300});  // no attack
+        }
+        t.sit(1);
+        lines.at(k) = lines_of_turn(t.session, t.session.log);
+        std::ranges::copy_if(lines.at(k), std::back_inserter(fleets.at(k)),
+                             [](const std::string& line) { return line.starts_with("A fleet of "); });
+    }
+    INFO(joined(lines[0]) << "| after the load: " << joined(lines[1]));
+    CHECK(lines[0] == lines[1]);
+    CHECK(fleets[0].size() == 1);  // the one that came
+}
+
+TEST_CASE("hotseat: the Remake shows a wave of the invaders once, also after a load (#1171, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    const auto t = given.open(given.made([](save::SaveFile& g) {
+        const auto put = [&g](std::size_t offset, std::uint32_t value, int bytes) {
+            for (int k = 0; k < bytes; ++k) {
+                g.tail[offset - save::kTailOffset + static_cast<std::size_t>(k)] =
+                    static_cast<std::uint8_t>(value >> (8 * k));
+            }
+        };
+        put(save::kInvaderLastAttackOffset, g.header.stardate_x10 - 1U, 4);  // a wave left in the last turn
+        put(save::kNewsShownOffset, 0, 1);
+        put(save::kReportsDoneOffset, 0, 1);
+        for (std::size_t human = 0; human < 2; ++human) {  // a window that waits: both have no research
+            g.players[human].raw[0x321] = 0;
+            g.players[human].raw[0xC4] = 3;
+        }
+    }));
+    REQUIRE(app::take_seat(t->session, 0, "wave").has_value());
+    REQUIRE(t->session.pending_invaders.has_value());
+    REQUIRE(t->session.pending_news.empty());  // no story, which would mark the turn as heard
+    // He has seen it and has nothing else to read; the choice of the research still stands there.
+    t->session.pending_invaders.reset();
+    t->session.pending_reports.clear();
+    t->session.pending_summary = false;
+    REQUIRE(app::write_auto_save(t->session).empty());
+    const auto again = given.open(t->session.save_dir / "SAVE10.omsave");
+    REQUIRE(app::take_seat(again->session, 0, "wave").has_value());
+    CHECK_FALSE(again->session.pending_invaders.has_value());
+    REQUIRE(app::take_seat(again->session, 1, "wave").has_value());
+    CHECK(again->session.pending_invaders.has_value());  // the other one still has to see it
 }
 
 TEST_CASE("hotseat: the Remake keeps the word to a fallen human in a save (#599, needs MOO2_LBX_DIR)",
