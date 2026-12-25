@@ -120,6 +120,8 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 - Going from one main screen to another closes the first as Escape does, so the way back always leads to the map.
   Screens with something unfinished (the build screen, questions, battles, the council) keep their keys; nothing can
   be left by accident.
+- In a battle a letter held with Ctrl or Alt is no key (#1199), in both modes, as in the original
+  ([`input-fields.md`](../re/input-fields.md)): nobody hands the battle to the computer with Ctrl + Z.
 - That the original opens its screens with the first letters of its buttons is remembered, not verified
   (*hypothesis*); the letters above follow the buttons' names.
 
