@@ -137,6 +137,8 @@ struct SaveList {
 // reason they return is for the log (#1084). A question may follow.
 [[nodiscard]] std::string slot_not_saved_text(const Session& session, int number);
 [[nodiscard]] std::string auto_not_saved_text(const Session& session);
+// The same for the save of every turn, which is told once until it works again (#1110).
+[[nodiscard]] std::string turn_not_saved_text(const Session& session);
 
 // The window is closed (#603): the game goes to slot 10, and when that cannot be written to a second place beside it,
 // the file kClosedSaveName. The lists show it, and "Continue" of the Remake takes it while it is newer than slot 10
@@ -165,11 +167,16 @@ bool keep_other_game(const Session& session, const std::filesystem::path& file);
 // The same for a file that is no save at all (#574), whoever writes over it: does nothing when it was kept just before.
 void keep_unknown_file(const Session& session, const std::filesystem::path& file);
 
-// Makes room for the next AUTOSAVE (comfort setting `autosave_slots`): with `slots` > 1 AUTOSAVE becomes AUTOSAVE2,
-// AUTOSAVE2 becomes AUTOSAVE3 and so on up to `slots`; the file beyond that is replaced (keep_other_game first).
-// Sidecars move along. A file
-// that cannot be moved is logged and stays, the turn goes on.
-void shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
+// The save of every turn (settings `auto_save_every_turn` and `autosave_slots`): `game` goes to AUTOSAVE of `dir`, up
+// to `slots` older ones are kept. It is written to AUTOSAVE0 first, then the older ones make room, then it takes its
+// place; so a failure costs none of them, and whenever the program ends every file is a whole game (#1110). Returns the
+// error text for the log, empty = written.
+[[nodiscard]] std::string write_turn_save(const Session& session, const std::filesystem::path& dir, int slots,
+                                          const save::SaveFile& game);
+// Its middle step: AUTOSAVE becomes AUTOSAVE2, AUTOSAVE2 becomes AUTOSAVE3 and so on, up to the first place without a
+// file; when all are taken the last one is replaced (keep_other_game first). Sidecars move along. False when a file had
+// to stay: nothing after it has moved.
+bool shift_auto_saves(const Session& session, const std::filesystem::path& dir, int slots);
 
 // The file of the quick save: in `--auto-save-dir`, else in the save folder of the session; empty without a folder.
 [[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);

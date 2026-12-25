@@ -38,6 +38,17 @@ void drop_beside(const std::filesystem::path& file) noexcept;
 // What a message says about a file of `bytes` bytes that was not written.
 [[nodiscard]] std::string file_problem_text(FileProblem problem, std::size_t bytes);
 
+// For tests only: as long as one lives, no more than `bytes` bytes fit on the disk, for everything this file writes.
+class DiskFullAfter {
+public:
+    explicit DiskFullAfter(std::uint64_t bytes) noexcept;
+    ~DiskFullAfter();
+    DiskFullAfter(const DiskFullAfter&) = delete;
+    DiskFullAfter& operator=(const DiskFullAfter&) = delete;
+    DiskFullAfter(DiskFullAfter&&) = delete;
+    DiskFullAfter& operator=(DiskFullAfter&&) = delete;
+};
+
 // The bytes of a text.
 [[nodiscard]] std::span<const std::uint8_t> bytes_of(std::string_view text) noexcept;
 
