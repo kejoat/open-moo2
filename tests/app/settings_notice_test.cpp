@@ -24,6 +24,22 @@ TEST_CASE("settings notice: every line that is not understood is known with its 
     CHECK(parse_config(format_config({})).mistakes.empty());
 }
 
+TEST_CASE("settings notice: a file full of lines that are not understood keeps the log short (#1092)",
+          "[core][config]") {
+    std::string text = "music_volume = 7\n";
+    for (int line = 0; line < 5000; ++line) {
+        text += "odd line\n";
+    }
+    const ConfigParse parsed = parse_config(text);
+    CHECK(parsed.config.comfort.music_volume == 7);
+    CHECK(parsed.mistakes.size() == 5000);
+    REQUIRE(parsed.warnings.size() == 101);
+    CHECK(parsed.warnings[99] == "line 101: 'odd line' is not 'key = value'");
+    CHECK(parsed.warnings.back() == "4900 more lines are not understood");
+    CHECK(app::settings_notice(parsed.mistakes, "openmoo2.ini", Language::english) ==
+          "Lines 2, 3, 4, 5, 6 and 4995 more in openmoo2.ini are not understood. They have no effect.");
+}
+
 TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]") {
     const std::filesystem::path file = std::filesystem::path{"somewhere"} / "openmoo2.ini";
     std::vector<ConfigMistake> m{{.line = 12, .text = "music_volume = loud", .known_setting = true}};
