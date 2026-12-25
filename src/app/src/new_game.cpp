@@ -379,6 +379,7 @@ sim::NewGameSettings last_new_game(const Session& session, bool classic) {
     out.galaxy_size = static_cast<std::uint8_t>(std::clamp(last.galaxy_size, 0, sim::kGalaxySizeCount - 1));
     out.galaxy_age = static_cast<std::uint8_t>(std::clamp(last.galaxy_age, 0, sim::kGalaxyAgeCount - 1));
     out.players = static_cast<std::uint8_t>(std::clamp(last.players, int{sim::kMinPlayers}, most));
+    out.random_players = !classic && last.random_players;
     out.tech_level = static_cast<std::uint8_t>(std::clamp(last.tech_level, 0, sim::kTechLevelCount - 1));
     out.tactical_combat = last.tactical_combat;
     out.random_events = last.random_events;
@@ -396,10 +397,13 @@ std::uint8_t classic_wish(const Session& session, std::uint8_t accepted) {
 // Keeps accepted choices for the next new game. `players`: as many empires as the player wished, which can be more than
 // the chosen galaxy holds.
 void remember_new_game(Session& session, const sim::NewGameSettings& accepted, std::uint8_t players) {
+    // Classic does not offer the random number: what was chosen in the Remake stays.
+    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
     const LastNewGame now{.difficulty = accepted.difficulty,
                           .galaxy_size = accepted.galaxy_size,
                           .galaxy_age = accepted.galaxy_age,
                           .players = players,
+                          .random_players = classic ? session.options.new_game.random_players : accepted.random_players,
                           .tech_level = accepted.tech_level,
                           .tactical_combat = accepted.tactical_combat,
                           .random_events = accepted.random_events,

@@ -242,17 +242,20 @@ TEST_CASE("menus: the options of a new game open with the choices accepted last 
         p.stack.request(ui::Transition::restart(std::move(*menu)));
         p.key('n');
         CHECK(shown() == chosen);
-        // A number of empires that only the Remake has.
+        // A number of empires that only the Remake has, and the random one (#705).
         p.session.options.new_game.players = 13;
+        p.session.options.new_game.random_players = true;
         click(kCancel);
         p.key('n');
         CHECK(shown().players == (classic ? 8 : 13));
+        CHECK(shown().random_players == !classic);
         // Classic shows eight for it and leaves it alone, until another number is chosen there.
         if (classic) {
             click(kDifficulty);
             click(kAccept);
             CHECK(p.session.options.new_game.difficulty == 2);
             CHECK(p.session.options.new_game.players == 13);
+            CHECK(p.session.options.new_game.random_players);
             auto again = app::open_main_menu(p.options, p.session);
             REQUIRE(again);
             p.stack.request(ui::Transition::restart(std::move(*again)));

@@ -45,6 +45,7 @@ struct LastNewGame {
     int galaxy_size = 1;                     // 0 .. 3
     int galaxy_age = 1;                      // 0 .. 2
     int players = 5;                         // 2 .. kMostPlayers: as many as wished, a small galaxy may hold fewer
+    bool random_players = false;             // the Remake draws the number (#705)
     int tech_level = 1;                      // 0 .. 2
     bool tactical_combat = false;
     bool random_events = true;

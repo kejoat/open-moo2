@@ -72,6 +72,7 @@ TEST_CASE("comfort settings: the save folder and the original's switches round-t
                        .galaxy_size = 3,
                        .galaxy_age = 2,
                        .players = 13,
+                       .random_players = true,
                        .tech_level = 0,
                        .tactical_combat = true,
                        .random_events = false,

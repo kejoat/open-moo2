@@ -731,6 +731,8 @@ void add_new_game_keys(std::vector<Key>& t) {
     number("new_game_players",
            "The last new game: the number of empires, yours included; more than 8 only in the Remake.", 2,
            LastNewGame::kMostPlayers, 8, &LastNewGame::players);
+    flag("new_game_random_players", "The last new game: a random number of empires; only the Remake offers it.",
+         &LastNewGame::random_players);
     number("new_game_tech_level", "The last new game: the technology at the start, from none (0) to advanced (2).", 0,
            2, 0, &LastNewGame::tech_level);
     flag("new_game_tactical_combat", "The last new game: battles fought by hand.", &LastNewGame::tactical_combat);
