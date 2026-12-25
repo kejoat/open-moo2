@@ -64,17 +64,20 @@ A picture may come from anywhere. Before it is used:
 
 | Check | Limit |
 |---|---|
-| ordinary file, size | 64 MB; the text file 16 KB |
+| ordinary file, size | 32 MB (a painting for a 4K screen has about 16); the text file 16 KB |
 | kind | PNG by its first bytes, whatever its name; chunks with their check sums; the decoder is our own (`formats::decode_png`) |
 | dimensions | from the header, before anything is unpacked: 8192 on a side, 20 million pixels |
 | unpacked data | exactly as much as the dimensions say |
 | text file | every number is whole and fits the picture, at most 32 windows of at most a third of its width and height, the size line equals the picture's size |
-| folder | the first 16 PNG files |
+| folder | the first 16 PNG files among the first 1000 entries |
 
 What fails gives the usual hall and **one line in the log** with the file and the reason. A picture that changed between the look at the folder and the
 meeting is checked again.
 
+A picture is read once: it stays in memory until the program ends (as many bytes as it has pixels, times 3; at most 64 MB for all of them, the oldest goes first), so only the
+first meeting waits for the file. A changed file is read again.
+
 ## Limits of the trial
 
-- PNG only, because the program reads nothing else. A JPEG has to be saved as PNG first; reading it would need another library.
+- PNG only, because the program reads nothing else. A JPEG has to be saved as PNG first; the program says so in its log when it finds one. Reading it would need another library.
 - One scene. The others (audience, news, invaders' room) have moving parts in their paintings.

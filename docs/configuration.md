@@ -178,7 +178,7 @@ monitor_curve = 0
 
 # --- Pictures ---
 
-# Council: a hall from your own pictures in the folder pictures/council beside the saves, if there are any.
+# Council: a hall from your own PNG pictures in the folder pictures/council beside the saves, if any.
 # Values: true or false. Default: true. Example: own_pictures = false
 # Only in the Remake.
 own_pictures = true

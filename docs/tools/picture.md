@@ -34,6 +34,8 @@ shows more of the middle of your picture between them.
 `window X Y WIDTH HEIGHT LEAN`: middle and size in pixels; LEAN in thousandths, 0 = upright, above 0 = the right end lies lower. Lines with `#` are
 comments. You may change the numbers and the order by hand.
 
+Save the file as UTF-8 and let `--out` write it. In the old Windows PowerShell `>` writes UTF-16, which the game does not read.
+
 | Field (`--json`) | Meaning |
 |---|---|
 | `picture`, `size` | the file and its size in pixels |

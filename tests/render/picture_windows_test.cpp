@@ -159,3 +159,21 @@ TEST_CASE("own pictures: thousands of altered text files give an error or window
     }
     CHECK(read > 100);  // some changes hit only a comment or a digit
 }
+
+TEST_CASE("own pictures: a text file with a UTF-8 mark is read, UTF-16 is named", "[render][own]") {
+    const render::Size size{1600, 900};
+    const std::string good = render::write_hall_places(size, {.windows = test::hall_windows(size)});
+    const auto plain = render::parse_hall_places(good, size);
+    const auto marked = render::parse_hall_places("\xEF\xBB\xBF" + good, size);
+    REQUIRE(plain);
+    REQUIRE(marked);
+    CHECK(marked->windows == plain->windows);
+    std::string wide = "\xFF\xFE";
+    for (const char c : good) {
+        wide += c;
+        wide += '\0';
+    }
+    const auto refused = render::parse_hall_places(wide, size);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().find("UTF-16") != std::string::npos);
+}

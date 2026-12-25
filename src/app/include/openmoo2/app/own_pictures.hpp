@@ -14,15 +14,19 @@
 
 namespace openmoo2::app {
 
-inline constexpr std::uintmax_t kMostPictureBytes = 64 * 1024 * 1024;  // of a file
+inline constexpr std::uintmax_t kMostPictureBytes = 32 * 1024 * 1024;  // of a file; a painting for 4K has about 16
 inline constexpr std::int64_t kMostPicturePixels = 20'000'000;         // 7680x2160 has 16.6 million
 inline constexpr std::size_t kMostOwnPictures = 16;                    // looked at in one folder
+inline constexpr std::size_t kMostFolderEntries = 1000;                // files of any kind passed on the way to them
+inline constexpr std::size_t kMostKeptBytes = 64 * 1024 * 1024;        // of pictures kept after they were read
 
 // The folder of the council's pictures; empty without a folder for saves (runs by a machine).
 [[nodiscard]] std::filesystem::path council_pictures_folder(const std::filesystem::path& save_dir);
 
 // The halls in a folder: every NAME.png with its NAME.txt (render/picture_windows.hpp). Null = there is none, which is
-// the usual case and no error. Only the sizes are read here; OwnHalls::open reads a picture.
+// the usual case and no error. Only the sizes are read here; OwnHalls::open reads a picture. The pictures read last are
+// kept until the program ends (kMostKeptBytes), so only the first meeting waits for the file; a changed file is read
+// again. Only for the thread of the window.
 [[nodiscard]] std::shared_ptr<const ui::OwnHalls> find_own_halls(const std::filesystem::path& folder);
 
 // The halls for the next meeting: null in Classic, with the setting off and without pictures.

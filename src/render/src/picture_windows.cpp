@@ -212,6 +212,12 @@ Expected<HallPlaces, std::string> parse_hall_places(std::string_view text, Size 
     if (text.size() > kLargestWindowFile) {
         return Unexpected{std::format("the file has {} bytes, at most {} are read", text.size(), kLargestWindowFile)};
     }
+    if (text.starts_with("\xFF\xFE") || text.starts_with("\xFE\xFF")) {
+        return Unexpected<std::string>{"the file is UTF-16; save it as UTF-8"};
+    }
+    if (text.starts_with("\xEF\xBB\xBF")) {  // the mark some programs write before UTF-8
+        text.remove_prefix(3);
+    }
     HallPlaces out;
     bool sized = false;
     for (int number = 1; !text.empty(); ++number) {
