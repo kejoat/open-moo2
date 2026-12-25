@@ -1265,8 +1265,8 @@ std::optional<std::string> from_utf16(std::string_view bytes, bool big_endian) {
     return out;
 }
 
-// Every line that is no UTF-8 as if it were in the old encoding of Windows (#1045). By lines: a file written by the
-// program and then changed with an old editor holds both.
+// Every line that is no UTF-8 as if it were in the old encoding of this Windows (#1045). By lines: a file written by
+// the program and then changed with an old editor holds both.
 std::string lines_as_utf8(std::string_view text) {
     std::string out;
     out.reserve(text.size() + text.size() / 8);
@@ -1293,7 +1293,8 @@ std::optional<std::string> config_text(std::string_view bytes) {
     if (text->find('\n') == std::string::npos) {
         std::ranges::replace(*text, '\r', '\n');
     }
-    return is_utf8(*text) ? text : std::optional{lines_as_utf8(*text)};
+    // Where names are bytes, a folder in such a line has these very bytes for its name.
+    return !kNamesAreText || is_utf8(*text) ? text : std::optional{lines_as_utf8(*text)};
 }
 
 std::size_t first_line_not_utf8(std::string_view bytes) {

@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "tail_values.hpp"
 
@@ -535,7 +536,7 @@ void decode_record(Span b, Ship& out) {
 }  // namespace detail
 
 Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     auto file = read_file_bytes(path, kMaxOriginalFile);
     if (!file) {
         return Unexpected{make_error(SaveErrorCode::io, name, 0, file.error().text())};
@@ -546,7 +547,7 @@ Expected<SaveFile, SaveError> read_save_file(const std::filesystem::path& path) 
 }
 
 Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& path, const SaveFile& save) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     const auto bytes = serialize_save(save, name);
     if (!bytes) {
         return Unexpected{bytes.error()};
@@ -563,7 +564,7 @@ Expected<std::uint64_t, SaveError> write_save_file(const std::filesystem::path& 
 }
 
 Expected<std::uint64_t, SaveError> write_original_save_file(const std::filesystem::path& path, const SaveFile& save) {
-    const std::string name = path.generic_string();
+    const std::string name = path_to_generic_text(path);
     const auto bytes = serialize_original_save(save, name);
     if (!bytes) {
         return Unexpected{bytes.error()};
