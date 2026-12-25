@@ -116,6 +116,7 @@ TEST_CASE("battle log: a bombing and an invasion name the attacker and lead to t
     CHECK(e.text == "Place was bombed by Blues.");
     CHECK(e.place == EventPlace::colony);
     CHECK(e.number == kColony);
+    CHECK(e.anchor == kPlanet);  // the number may be another colony's one day (#1144)
 
     b.session.log.clear();
     q = b.ask(Kind::invasion);

@@ -44,6 +44,10 @@ struct TurnEvent {
     EventPlace place = EventPlace::none;
     std::int32_t number = 0;
     std::string text{};  // UTF-8, as the windows after the turn word it
+    // What stays when the rules give `number` to another record (#1144): the planet of a colony, the star of a fleet
+    // and the empire it belongs to. -1 = not known (a line of a save of before, any other place).
+    std::int32_t anchor = -1;
+    std::int32_t owner = -1;
     friend bool operator==(const TurnEvent&, const TurnEvent&) = default;
 };
 
@@ -63,6 +67,9 @@ inline constexpr std::size_t kEventTextMax = 240;  // bytes kept of a text (a li
 [[nodiscard]] std::string event_to_line(const TurnEvent& event);
 // nullopt for a line that is not one (the reader skips it and goes on).
 [[nodiscard]] std::optional<TurnEvent> event_from_line(std::string_view line);
+// What stays of the place, a line of its own right after the message: `at <planet>` for a colony, `at <star> <empire>`
+// for a fleet; empty when there is nothing. A program of before skips it and keeps the message.
+[[nodiscard]] std::string anchor_to_line(const TurnEvent& event);
 
 class MessageLog {
 public:

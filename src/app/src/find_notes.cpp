@@ -256,9 +256,14 @@ std::vector<ui::FindEntry> find_entries(Session& session) {
 }
 
 // Goes to the place of a turn event or a find entry.
-ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const TurnEvent& event) {
-    OPENMOO2_LOG_DEBUG("app", "jump to place kind {} number {}", static_cast<int>(event.place), event.number);
-    if (const auto view = session_galaxy_view(session); !view || !event_place_known(session, *view, event)) {
+ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const TurnEvent& target) {
+    OPENMOO2_LOG_DEBUG("app", "jump to place kind {} number {}", static_cast<int>(target.place), target.number);
+    const auto view = session_galaxy_view(session);
+    if (!view) {
+        return ui::Transition::stay();
+    }
+    const TurnEvent event = place_now(session, *view, target);
+    if (!event_place_known(session, *view, event)) {
         return ui::Transition::stay();  // also a place stored in a save is checked now
     }
     if (const auto star = star_of(session, event)) {

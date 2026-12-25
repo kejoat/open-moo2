@@ -168,3 +168,93 @@ TEST_CASE("turn events: the program's own report has readable umlauts in the log
     REQUIRE(told != events.end());
     CHECK(told->text.find("Für 1 Schiff") != std::string::npos);
 }
+
+namespace {
+// Empire `owner` has the colony record `colony` on `planet` of star kHome; the record of a lost one is free.
+void settle(app::Session& s, std::uint16_t colony, std::uint16_t planet, std::uint8_t owner) {
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    next->colonies[colony].owner = owner;
+    next->colonies[colony].raw[0] = owner;
+    next->colonies[colony].planet = planet;
+    next->planets[planet].colony = owner == save::kColonyFreeOwner ? std::uint16_t{0xFFFF} : colony;
+    next->planets[planet].star = kHome;
+    s.save = std::move(next);
+}
+}  // namespace
+
+TEST_CASE("turn events: an old line leads to its own colony, never to another one with its number (#1144)",
+          "[app][log]") {
+    constexpr std::uint16_t kColony = 5, kPlanet = 9, kOtherPlanet = 12, kOtherColony = 6;
+    app::Session s = game();
+    settle(s, kColony, kPlanet, 0);
+    const auto view = app::session_galaxy_view(s);
+    REQUIRE(view.has_value());
+    TurnEvent line{
+        .kind = EventKind::colony, .turn = 1, .place = EventPlace::colony, .number = kColony, .text = "a colony"};
+    const TurnEvent of_before = line;  // as a save of before has it
+    app::anchor_place(s, line);
+    CHECK(line.anchor == kPlanet);
+    CHECK(app::place_now(s, *view, line) == line);
+
+    // The colony is lost: the line leads to the star.
+    settle(s, kColony, kPlanet, save::kColonyFreeOwner);
+    CHECK(app::place_now(s, *view, line).place == EventPlace::star);
+    CHECK(app::place_now(s, *view, line).number == kHome);
+
+    // Another colony of his gets the free number: still the star. A line of before knows no better.
+    settle(s, kColony, kOtherPlanet, 0);
+    CHECK(app::place_now(s, *view, line).place == EventPlace::star);
+    CHECK(app::place_now(s, *view, line).number == kHome);
+    CHECK(app::place_now(s, *view, of_before) == of_before);
+
+    // He settles the planet again, under another number: the line leads there.
+    settle(s, kOtherColony, kPlanet, 0);
+    CHECK(app::place_now(s, *view, line).place == EventPlace::colony);
+    CHECK(app::place_now(s, *view, line).number == kOtherColony);
+
+    // It is another empire's now; for that one at the same computer it would be his colony.
+    settle(s, kOtherColony, kPlanet, 1);
+    CHECK(app::place_now(s, *view, line).place == EventPlace::star);
+    s.viewer = 1;
+    CHECK(app::place_now(s, *view, line).place == EventPlace::colony);
+    s.viewer = 0;
+
+    // A damaged number of the planet: as a line of before.
+    line.anchor = 30000;
+    CHECK(app::place_now(s, *view, line) == line);
+}
+
+TEST_CASE("turn events: an old line leads to its own fleet, else to the star (#1144)", "[app][log]") {
+    app::Session s = game();
+    place(s, 1, 500 + kHome);  // on its way
+    app::record_turn_events(s);
+    const auto events = s.log.events();
+    const auto told = std::ranges::find(events, EventPlace::fleet, &TurnEvent::place);
+    REQUIRE(told != events.end());
+    const TurnEvent line = *told;
+    CHECK(line.number == kShip);
+    CHECK(line.anchor == kHome);
+    CHECK(line.owner == 1);
+    const auto now = [&] {
+        const auto view = app::session_galaxy_view(s);
+        REQUIRE(view.has_value());
+        return app::place_now(s, *view, line);
+    };
+    CHECK(now() == line);
+    place(s, 0, kHome);  // it has arrived
+    CHECK(now() == line);
+
+    const auto star = [&] {
+        const TurnEvent to = now();
+        return to.place == EventPlace::star && to.number == static_cast<std::int32_t>(kHome);
+    };
+    place(s, 0, kFar);  // it is at another star, or another fleet of that empire has its number
+    CHECK(star());
+    place(s, save::kShipFreeMode, kHome);  // gone
+    CHECK(star());
+    place(s, 0, kHome);  // the number is a ship's of somebody else
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    next->ships[kShip].owner = 2;
+    s.save = std::move(next);
+    CHECK(star());
+}
