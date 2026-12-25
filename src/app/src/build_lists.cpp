@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -207,12 +208,27 @@ void restore_build_waits(Session& session) {
     if (!session.sidecar) {
         return;
     }
+    // One entry for a colony, the last one: more would only put the same work on it again and again (#1064).
+    std::map<std::pair<std::uint8_t, std::uint16_t>, std::size_t> known;
+    std::size_t odd = 0;
+    std::size_t again = 0;
     for (const std::string& line : session.sidecar->build_waits) {
-        if (auto wait = parse_build_wait(line)) {
+        auto wait = parse_build_wait(line);
+        if (!wait) {
+            ++odd;
+            continue;
+        }
+        const auto [at, fresh] = known.try_emplace({wait->empire, wait->colony}, session.build_waits.size());
+        if (fresh) {
             session.build_waits.push_back(std::move(*wait));
         } else {
-            OPENMOO2_LOG_WARN("app", "waiting build items: '{}' is not understood", line);
+            session.build_waits[at->second] = std::move(*wait);
+            ++again;
         }
+    }
+    if (odd + again > 0) {
+        OPENMOO2_LOG_WARN("app", "waiting build items: {} lines not understood, {} for a colony that had one already",
+                          odd, again);
     }
 }
 
