@@ -25,6 +25,7 @@
 #include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -399,7 +400,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             CHECK(p.session.save->header.stardate_x10 == 35101);
             CHECK(p.session.own_files->declined.empty() == classic);
 
-            // A slot of another game, of which a further and later state is kept.
+            // A slot of another game, and no room for a copy of it.
             p.stack.request(p.session.game_menu());
             REQUIRE(p.top() == "game-menu");
             p.key('s');
@@ -410,11 +411,14 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             p.stack.handle(click);
             click.type = ui::InputEvent::Type::mouse_up;
             p.stack.handle(click);
-            p.stack.handle(press(ui::Key::enter));
+            {
+                const DiskFullAfter disk(1000);
+                p.stack.handle(press(ui::Key::enter));
+            }
             const auto date_there = [&] { return app::read_save_slot(dir / ("SAVE3" + suffix), 3).stardate_x10; };
-            if (classic) {
+            if (classic) {  // it writes as the original, and the box is the one about a save that failed
                 CHECK(p.top() != "confirm-box");
-                CHECK(date_there() == 35101);
+                CHECK(date_there() == 35120);
                 continue;
             }
             REQUIRE(p.top() == "confirm-box");
@@ -431,9 +435,12 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             p.stack.handle(click);
             click.type = ui::InputEvent::Type::mouse_up;
             p.stack.handle(click);
-            p.stack.handle(press(ui::Key::enter));
+            {
+                const DiskFullAfter disk(1000);
+                p.stack.handle(press(ui::Key::enter));
+            }
             REQUIRE(p.top() == "confirm-box");
-            p.key('y');
+            p.key('y');  // there is room again
             CHECK(date_there() == 35101);
             p.stack.tick();
             CHECK(p.top() != "game-menu");  // written, so the menu closes as after every save
