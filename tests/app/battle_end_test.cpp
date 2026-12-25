@@ -1,0 +1,488 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A game saved between the end of a battle and the next window (#1118): the battle is decided, its last flights are
+// still shown. Loading goes on right after it, also with a save of an older program, whose record has no checksum for
+// that moment. Made-up games, ships and pictures; the program's own screens play them.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "../new_game_input.hpp"
+#include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "battle_play.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
+#include "save_differences.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::test;
+using Order = sim::CampaignOrderKind;
+namespace fs = std::filesystem;
+
+namespace {
+
+// ---- pictures ------------------------------------------------------------------------------------------------------
+
+// An archive of equal small pictures: many frames, and a palette part from colour `first` on.
+Bytes pictures(std::size_t count, std::int16_t first) {
+    const PartSpec part{.start = first, .colours = std::vector<std::array<std::uint8_t, 3>>(32, {20, 30, 40})};
+    std::vector<Bytes> frames;
+    for (std::uint8_t f = 0; f < 24; ++f) {
+        frames.push_back(RleFrame(0).run(0, Bytes(4, static_cast<std::uint8_t>(first + f))).done());
+    }
+    return make_lbx(std::vector<Bytes>(count, make_picture(4, 1, frames, 0, 0, 0, part)));
+}
+
+// The galaxy map's folder and everything a battle's screen loads.
+fs::path battle_data(const std::string& name) {
+    constexpr std::int16_t kShipColours = 32, kBeamColours = 144;
+    const fs::path dir = make_galaxy_data(name);
+    std::vector<Bytes> fonts(16, make_palette_entry());
+    fonts[0] = make_galaxy_font_entry();
+    write_galaxy_file(dir / "FONTS.LBX", make_lbx(fonts));
+    for (const auto& [file, count] : {std::pair<const char*, std::size_t>{"COMBAT.LBX", 100},
+                                      {"CMBTPLNT.LBX", 70},
+                                      {"CMBTMISL.LBX", 200},
+                                      {"CMBTFGTR.LBX", 100},
+                                      {"CMBTSFX.LBX", 300},
+                                      {"SPHERSFX.LBX", 4},
+                                      {"BEAMS.LBX", 160},
+                                      {"WARNING.LBX", 1},
+                                      {"CONFIRM.LBX", 4},
+                                      {"TEXTBOX.LBX", 4},
+                                      {"MULTIGM.LBX", 300}}) {
+        write_galaxy_file(dir / file, pictures(count, kBeamColours));
+    }
+    write_galaxy_file(dir / "CMBTSHP.LBX", pictures(360, kShipColours));
+    write_galaxy_file(dir / "FIREPTS.LBX", make_lbx({Bytes(4 + 8 * 0x310, 0)}));
+    for (const char* messages : {"KENTEXT.LBX", "KENTEXT1.LBX"}) {  // six languages, 80 messages each
+        write_galaxy_file(dir / messages, make_lbx(std::vector<Bytes>(480, make_table(1, 200, ""))));
+    }
+    return dir;
+}
+
+// The folder of the saves: the program never writes into one that holds game data.
+fs::path save_folder(const std::string& name) {
+    const fs::path dir = unique_root(name + "-saves");
+    fs::create_directories(dir);
+    return dir;
+}
+
+// ---- games ---------------------------------------------------------------------------------------------------------
+
+// A new game in which empire 0 has a warship at a star far from everybody and empire 1 two ships that stay there; the
+// two are at war. `weapon`: what the human's ship carries. `humans`: 2 = empire 1 is played at the same computer. The
+// save is of a turn that has asked empire 0 whom to attack: loading it opens the battle.
+fs::path battle_game(const fs::path& dir, std::uint8_t weapon, int humans = 1) {
+    sim::NewGameSettings settings;
+    settings.players = 2;
+    settings.galaxy_size = 0;
+    settings.tech_level = 1;
+    settings.difficulty = 0;
+    settings.tactical_combat = true;
+    const std::vector<sim::HumanSetup> people{{.race = 5, .banner = 0}, {.race = 3, .banner = 1}};
+    auto game = save::build_new_game_save(
+        make_input(settings, 4711, plain_picks(), std::span{people}.first(static_cast<std::size_t>(humans))), "battle");
+    REQUIRE(game.has_value());
+    auto state = save::to_turn_state(*game, "battle");
+    REQUIRE(state.has_value());
+    state->hull_names = {"H0", "H1", "H2", "H3", "H4", "H5"};
+    static const sim::TurnRules rules = [] {
+        const auto file =
+            content::load_rule_set(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto all = sim::TurnRules::from_rule_file(*file);
+        REQUIRE(all.has_value());
+        return *all;
+    }();
+    // The star without ships and colonies that is farthest from the first one with a colony.
+    int star = -1, far = -1;
+    const int home = state->planets.u8(state->colonies.i16(0, 2), 2);
+    for (int k = 0; k < state->num_stars; ++k) {
+        bool empty = state->stars.mask(k, 0x38) == 0;
+        for (int i = 0; i < state->num_ships; ++i) {
+            empty = empty && !(state->ships.u8(i, 0x64) == 0 && state->ships.i16(i, 0x65) == k);
+        }
+        const int dx = state->stars.i16(k, 0x0F) - state->stars.i16(home, 0x0F);
+        const int dy = state->stars.i16(k, 0x11) - state->stars.i16(home, 0x11);
+        if (empty && dx * dx + dy * dy > far) {
+            far = dx * dx + dy * dy;
+            star = k;
+        }
+    }
+    REQUIRE(star >= 0);
+    sim::Mission m;
+    m.groups = 2;
+    m.designs.resize(2);
+    m.designs[0].hull = 2;
+    m.designs[0].armour = 4;
+    m.designs[0].shield = 3;
+    m.designs[0].drive = 3;
+    m.designs[0].weapons[0] = {.weapon = weapon, .count = 6, .arc = 16};
+    m.designs[1].hull = 1;
+    m.designs[1].armour = 2;
+    m.designs[1].drive = 2;
+    m.designs[1].weapons[0] = {.weapon = 3, .count = 2, .arc = 16};
+    sim::MissionState mission = sim::start_mission(m, {});
+    const auto order = [&](const sim::CampaignOrder& o) {
+        const std::string refusal = sim::apply_campaign_order(*state, m, mission, o, nullptr, &rules);
+        INFO(refusal);
+        REQUIRE(refusal.empty());
+    };
+    order({.kind = Order::declare_war, .who = 0, .whom = 1});
+    order({.kind = Order::create_ships,
+           .who = 1,
+           .star = star,
+           .index = 0,
+           .number = 1,
+           .amount = 2,
+           .hold = humans == 1});
+    order({.kind = Order::create_ships, .who = 0, .star = star, .index = 1, .number = 0, .amount = 1});
+    const auto error = save::apply_turn_state(*game, *state, "battle");
+    REQUIRE_FALSE(error.has_value());
+    if (humans > 1) {
+        save::set_game_mode(*game, save::GameMode::hotseat);
+        for (std::uint16_t empire = 0; empire < humans; ++empire) {
+            save::set_turn_done(*game, empire, true);
+        }
+    }
+    const fs::path path = dir / "BATTLE.omsave";
+    save::Sidecar sidecar;
+    sidecar.mode = save::SidecarMode::modern;
+    sidecar.ruleset = test::rules().ruleset;
+    sidecar.rules_hash = test::rules().rules_hash;
+    sidecar.turn = {"answer 0 1 -1"};
+    REQUIRE(save::write_remake_game(path, *game, sidecar, save::kOriginNewGame, "").empty());
+    return path;
+}
+
+std::shared_ptr<const content::GameRules> shared_rules() {
+    static const auto rules = std::make_shared<const content::GameRules>(test::rules());
+    return rules;
+}
+
+ui::TacticalScreen* battle_of(Game& g) {
+    return dynamic_cast<ui::TacticalScreen*>(g.stack.top());
+}
+
+// The save of battle_game() opened: the battle is on the screen.
+std::unique_ptr<Game> to_battle(const fs::path& save, const fs::path& data) {
+    auto g = open(save, data.string(), save::SidecarMode::modern, shared_rules(), save.parent_path());
+    g->session.in_game = true;
+    for (int n = 0; n < 2000 && g->shown() != "tactical"; ++n) {
+        if (n % 60 == 59 && g->shown() != "turn-battles") {
+            g->click({320, 300});  // two people: the notice that one attacks the other
+        }
+        g->run(1);
+    }
+    INFO("shown " << g->shown() << ", notice " << g->session.data_notice);
+    REQUIRE(g->shown() == "tactical");
+    return g;
+}
+
+// What the turn came to: the game without its name, slot and battle switches, and the message logs of all humans.
+struct After {
+    app::ReplayBytes game{};
+    std::vector<std::string> log{};
+    bool operator==(const After&) const = default;
+};
+After after(const Game& g) {
+    After out{app::replay_image(*g.session.save), app::make_sidecar(g.session).message_log};
+    std::fill_n(out.game.begin() + 0x04, 0x25, std::uint8_t{0});
+    out.game[0x43] = 0;
+    std::fill_n(out.game.begin() + save::kBattleSwitchOffset, 5, std::uint8_t{0});
+    return out;
+}
+
+// Ticks until the turn is over; the last tick of `run` is the one that ends it.
+bool to_end(Game& g, int stardate) {
+    g.until = stardate + 1;
+    for (int n = 0; n < 40000 && g.session.save->header.stardate_x10 == stardate; ++n) {
+        if (g.shown() == "notice-box" || g.shown() == "galaxy-map") {
+            return false;  // the turn was given up
+        }
+        if (auto* battle = battle_of(g); battle != nullptr && battle->box_waiting()) {
+            g.click({320, 300});
+        } else if (battle == nullptr && g.shown() != "turn-battles" && n % 60 == 59) {
+            g.click({320, 300});  // a window that only tells something, or calls somebody
+        }
+        g.run(1);
+    }
+    return g.session.save->header.stardate_x10 == stardate + 1;
+}
+
+// How the human plays his battle: with a key, or with these orders one after the other, again and again.
+struct Way {
+    std::string name;
+    char key = 0;
+    std::vector<sim::TacticalOrder> orders{};
+};
+// One tick of a battle: a ship that waits gets the next order of `way`; a box is closed. `given` counts the orders.
+void play_on(Game& g, const Way& way, std::size_t& given) {
+    constexpr std::size_t kPatience = 80;  // then the computer ends it
+    auto* battle = battle_of(g);
+    if (battle == nullptr) {
+        g.key(ui::Key::escape);  // why an order was refused
+    } else if (battle->box_waiting()) {
+        g.click({320, 300});
+    } else if (battle->waiting()) {
+        if (way.key != 0 || given >= kPatience) {
+            g.key(ui::Key::character, way.key != 0 ? way.key : 'a');
+        } else {
+            g.stack.request(battle->order(way.orders[given % way.orders.size()]));
+        }
+        ++given;
+    }
+    g.run(1);
+}
+// A battle is on the screen, or a box over it.
+bool fights(Game& g) {
+    return battle_of(g) != nullptr || g.shown().ends_with("-box");
+}
+
+std::vector<std::string> lines_of(const fs::path& save) {
+    auto read = save::read_remake_save_file(save);
+    REQUIRE(read);
+    return read->turn;
+}
+
+// The same save with other lines of the waiting turn.
+fs::path with_lines(const fs::path& from, const fs::path& to, const std::vector<std::string>& lines) {
+    auto read = save::read_remake_save_file(from);
+    REQUIRE(read);
+    read->turn = lines;
+    REQUIRE(save::write_remake_save_file(to, *read).has_value());
+    return to;
+}
+std::vector<std::string> without_check(std::vector<std::string> lines) {
+    std::erase_if(lines, [](const std::string& line) { return line.starts_with("check "); });
+    return lines;
+}
+
+}  // namespace
+
+TEST_CASE("battle end: a save made while the end of a battle is shown goes on after it (#1118)",
+          "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-battle-end");
+    const fs::path folder = save_folder("openmoo2-battle-end");
+    constexpr std::array<std::string_view, 3> kKinds{" F5", " autosave", " window closed"};
+    using Kind = sim::TacticalOrder::Kind;
+    const std::vector<Way> ways{
+        {.name = "AUTO", .key = 'a'},
+        {.name = "AUTO without pictures", .key = 'z'},
+        {.name = "DONE", .orders = {{Kind::done}}},
+        {.name = "retreat", .orders = {{Kind::retreat}, {Kind::done}}},
+        {.name = "self-destruction", .orders = {{Kind::self_destruct}, {Kind::done}}},
+        {.name = "shots", .orders = {{Kind::fire_ship, 1}, {Kind::fire_ship, 2}, {Kind::fire_ship, 3}, {Kind::done}}},
+        {.name = "boarding",
+         .orders = {{Kind::capture, 2, 5}, {Kind::raid, 3, 5}, {Kind::capture, 1, 5}, {Kind::done}}},
+    };
+    int in_flight = 0;  // saves with frames of the end still to come
+    int tried = 0;
+    for (const int humans : {1, 2}) {
+        for (const std::uint8_t weapon : {std::uint8_t{9}, std::uint8_t{14}}) {  // a beam, a missile
+            const fs::path start = battle_game(folder, weapon, humans);
+            for (const Way& way : ways) {
+                if (weapon != 14 && &way - ways.data() >= 3) {
+                    continue;  // the first three with both weapons
+                }
+                INFO(humans << " humans, weapon " << int{weapon} << ", " << way.name);
+                auto g = to_battle(start, data);
+                const int stardate = g->session.save->header.stardate_x10;
+                std::vector<fs::path> saves;
+                const auto keep = [&](std::size_t kind) {
+                    const fs::path file =
+                        folder / ("END" + std::to_string(saves.size()) + std::string{kKinds.at(kind)} + ".omsave");
+                    if (kind == 0) {
+                        REQUIRE(app::write_quick_save(g->session, file) == "");
+                    } else {
+                        const fs::path slot = folder / "SAVE10.omsave";
+                        fs::remove(slot);
+                        if (kind == 1) {
+                            REQUIRE(app::write_auto_save(g->session) == "");
+                        } else {
+                            REQUIRE(app::close_program(g->options, g->session, true) == nullptr);
+                        }
+                        fs::copy_file(slot, file, fs::copy_options::overwrite_existing);
+                    }
+                    REQUIRE_FALSE(lines_of(file).empty());
+                    saves.push_back(file);
+                };
+                const auto keep_all = [&] {
+                    for (std::size_t kind = 0; kind < kKinds.size(); ++kind) {
+                        keep(kind);
+                    }
+                };
+                g->until = stardate + 1;
+                std::size_t since = 0;
+                std::size_t given = 0;
+                for (int n = 0; n < 60000 && fights(*g); ++n) {
+                    if (const auto* battle = battle_of(*g); battle != nullptr && battle->ended()) {
+                        // Every way to save at the first moment, then one a second.
+                        if (since == 0) {
+                            keep_all();
+                            in_flight += battle->animating() ? 1 : 0;
+                        } else if (since % 60 == 0) {
+                            keep(since / 60 % kKinds.size());
+                        }
+                        ++since;
+                    }
+                    play_on(*g, way, given);
+                }
+                REQUIRE_FALSE(fights(*g));
+                if (g->shown() == "turn-battles") {
+                    keep_all();  // the battle's screen has closed, the turn has not gone on yet
+                }
+                REQUIRE(to_end(*g, stardate));
+                const After through = after(*g);
+                REQUIRE(saves.size() >= 2 * kKinds.size());
+                for (const fs::path& file : saves) {
+                    const std::vector<std::string> lines = lines_of(file);
+                    CHECK(lines.back().starts_with("check "));
+                    // As it is; those of F5 also as an older program wrote them.
+                    std::vector<fs::path> forms{file};
+                    if (file.filename().string().find(kKinds[0]) != std::string::npos) {
+                        forms.push_back(with_lines(file, folder / "OLD.omsave", without_check(lines)));
+                    }
+                    for (const fs::path& save : forms) {
+                        INFO(save.filename().string());
+                        auto back = open(save, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+                        CHECK(back->shown() == "turn-battles");
+                        CHECK(to_end(*back, stardate));
+                        CHECK(save_test::differences(after(*back).game, through.game, {}) == "");
+                        CHECK((after(*back) == through));
+                        CHECK_FALSE(back->session.turn);
+                        ++tried;
+                    }
+                }
+            }
+        }
+    }
+    CHECK(in_flight > 0);
+    CHECK(tried > 0);
+}
+
+TEST_CASE("battle end: a battle that ends otherwise is told, not taken over (#1118)", "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-battle-end-other");
+    const fs::path folder = save_folder("openmoo2-battle-end-other");
+    auto g = to_battle(battle_game(folder, 9), data);
+    const int stardate = g->session.save->header.stardate_x10;
+    std::size_t given = 0;
+    for (int n = 0; n < 60000 && !battle_of(*g)->ended(); ++n) {
+        play_on(*g, {.name = "AUTO", .key = 'a'}, given);
+    }
+    REQUIRE(battle_of(*g)->ended());
+    const fs::path file = folder / "END.omsave";
+    REQUIRE(app::write_quick_save(g->session, file) == "");
+    std::vector<std::string> lines = lines_of(file);
+    REQUIRE(lines.back().starts_with("check "));
+    lines.back().back() = lines.back().back() == '0' ? '1' : '0';
+    auto wrong = open(with_lines(file, folder / "WRONG.omsave", lines), data.string(), save::SidecarMode::modern,
+                      shared_rules(), folder);
+    const auto own = wrong->session.save;
+    wrong->run(3);
+    CHECK(wrong->shown() == "notice-box");
+    CHECK(wrong->session.save == own);
+    CHECK(wrong->session.save->header.stardate_x10 == stardate);
+}
+
+// The loaded battle is on its screen, which has not had a tick yet.
+TEST_CASE("battle end: a loaded battle can be saved before its screen has started (#1118)",
+          "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-battle-end-at-once");
+    const fs::path folder = save_folder("openmoo2-battle-end-at-once");
+    auto g = to_battle(battle_game(folder, 9), data);
+    const auto wait = [](Game& game) {
+        for (int n = 0; n < 60000 && battle_of(game) != nullptr && !battle_of(game)->waiting(); ++n) {
+            game.run(1);
+        }
+        REQUIRE(battle_of(game) != nullptr);
+        REQUIRE(battle_of(game)->waiting());
+    };
+    wait(*g);
+    g->stack.request(battle_of(*g)->order({sim::TacticalOrder::Kind::done}));
+    wait(*g);
+    const std::string state = sim::format_tactical_state(battle_of(*g)->run()->state);
+    fs::path file = folder / "MIDDLE.omsave";
+    REQUIRE(app::write_quick_save(g->session, file) == "");
+    const std::vector<std::string> lines = lines_of(file);
+    for (int k = 0; k < 3; ++k) {
+        INFO("loaded " << k << " times before");
+        g = open(file, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+        for (int n = 0; n < 20 && g->shown() == "turn-battles"; ++n) {
+            g->run(1);
+        }
+        REQUIRE(g->shown() == "tactical");
+        file = folder / ("AGAIN" + std::to_string(k) + ".omsave");
+        REQUIRE(app::write_quick_save(g->session, file) == "");
+        CHECK(lines_of(file) == lines);
+    }
+    wait(*g);
+    CHECK(sim::format_tactical_state(battle_of(*g)->run()->state) == state);
+}
+
+TEST_CASE("battle end: a full disk and a file cut in the middle cost no game (#1118)", "[app][turn][battle-save]") {
+    const fs::path data = battle_data("openmoo2-battle-end-disk");
+    const fs::path folder = save_folder("openmoo2-battle-end-disk");
+    auto g = to_battle(battle_game(folder, 14), data);
+    const int stardate = g->session.save->header.stardate_x10;
+    const fs::path file = folder / "END.omsave";
+    REQUIRE(app::write_quick_save(g->session, file) == "");  // the open battle
+    const auto bytes_of = [](const fs::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::vector<char>{std::istreambuf_iterator<char>(in), {}};
+    };
+    const auto before = bytes_of(file);
+    std::size_t given = 0;
+    for (int n = 0; n < 60000 && !battle_of(*g)->ended(); ++n) {
+        play_on(*g, {.name = "AUTO", .key = 'a'}, given);
+    }
+    REQUIRE(battle_of(*g)->ended());
+    // Nothing can be written there, as on a full disk: the player is told, the older save stays whole.
+    fs::path temporary = file;
+    temporary += ".tmp";
+    fs::create_directories(temporary / "taken");
+    CHECK_FALSE(app::write_quick_save(g->session, file).empty());
+    CHECK((bytes_of(file) == before));
+    fs::remove_all(temporary);
+    REQUIRE(app::write_quick_save(g->session, file) == "");
+    const auto whole = bytes_of(file);
+    REQUIRE(to_end(*g, stardate));
+    const After through = after(*g);
+    // The writing ended anywhere: the file is refused, and the game that runs stays as it is.
+    const fs::path cut = folder / "CUT.omsave";
+    const auto running = g->session.save;
+    for (std::size_t part = 0; part < 40; ++part) {
+        const std::size_t size = part < 39 ? whole.size() * part / 39 : whole.size() - 1;
+        INFO(size << " of " << whole.size() << " bytes");
+        std::ofstream(cut, std::ios::binary).write(whole.data(), static_cast<std::streamsize>(size));
+        CHECK_FALSE(app::load_into_session(g->options, g->session, cut).has_value());
+        CHECK(g->session.save == running);
+        CHECK_FALSE(g->session.turn);
+    }
+    // The whole one goes on, into the game that runs as well.
+    g->until = 1'000'000;
+    auto loaded = app::load_into_session(g->options, g->session, file);
+    REQUIRE(loaded);
+    g->stack.request(ui::Transition::replace(std::move(*loaded)));
+    CHECK(to_end(*g, stardate));
+    CHECK((after(*g).game == through.game));
+}
