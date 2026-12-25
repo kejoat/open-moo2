@@ -315,7 +315,9 @@ The played game runs with the combat effects on (word 0x1918f6 = 1, fast-forward
   ship becomes the current ship; slowing beams it holds or that hold it let go when the range grows above 4.
 - **Turning to the target** (`tactical_turn_to_face` 0x3fa61): with move points left the ship turns toward the target cell
   at the turn cost of section 5 per step; with too few points it turns `ceil(points / cost)` steps and its points become 0.
-  Then the grid is filled again.
+  Then the grid is filled again. The turn keeps the ship's place as pixels of the view before the turn and adds the view of now
+  at every step: when a shot at the ship moves the view, the next steps ask for defensive fire at a wrong place
+  ([`original-bugs.md`](original-bugs.md) Q9).
 - **Energy store** (0x3b332): before a ship fires at a ship within range band 7, a charged energy store (special 10,
   energy +0x45 above 0, its special slot working: byte +0xb8 + slot index = 1) discharges at the target
   ([`combat.md`](combat.md) 7b).
