@@ -584,6 +584,12 @@ turn equal in the C++ loop):
 
 Control: with the steps 4 and 7 switched off the `roles` set fails in exactly these steps (81 and 91 of its 91 turns).
 
+**Late games changed at random** (*verified (oracle)* 2026-12-25, #1038; states of recorded games from turn 50 to 300, Tactical Combat off, so every battle is calculated): 306 whole turns of six kinds: two to four people at one computer; one to five events at
+once in any state; leaders in every state (offered, on the way, waiting at a star, full houses, offers not answered); fleets of all empires over foreign stars at war; and mixtures of these with late technologies, talks, spies and falling empires, for one
+and for several people. 287 were equal in every step. The other 19 are explained: owner marks after a battle question in games of several people (7, #974), the pirates' halving (1, #944), the name of the prize ship that the test does not hand in (4), the
+unset byte of the warp beast's record (4), and spies at an empire that is gone (3; none of 55 fallen empires in recorded games has them). Besides these, 184 battle steps with a person who attacks (617 battles) were equal but for the stand-ins named below:
+eight differed, seven of them were run again as whole turns, six are equal there and one differs in the marks of #974 only.
+
 Until 2026-12-19 the recorder had a stand-in for the owner marks of the stars (0x8A4C4). Two of the 91 turns with contact therefore held a
 mark the game does not have; the next saves DOSBox wrote have the new value in both. The battle cases of step 25
 (`battle_search_ref.py`) still have stand-ins for the marks, the recalculation of an empire, the elimination and the monsters' event slots; their test leaves the five
