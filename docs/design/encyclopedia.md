@@ -24,7 +24,7 @@ technologies as a tree. It only shows: no command, no random draw, nothing in a 
 | Rules | own short texts (English, German) | upkeep surcharges |
 
 Numbers are those of the running game's rule set, so fixes and options are included. Ship values are the base values
-before miniaturisation. The own texts say only what [`docs/re`](../re) marks as verified. Names, texts and pictures of
+before miniaturisation. Buildings and ship parts cost industry, not money; a technology no research branch leads to has neither field nor cost. The own texts say only what [`docs/re`](../re) marks as verified. Names, texts and pictures of
 the game always come from the player's data; none are stored in the repository.
 
 Typing searches as in the find window ([`find-and-notes.md`](find-and-notes.md)). Links lead to related pages; Left (or

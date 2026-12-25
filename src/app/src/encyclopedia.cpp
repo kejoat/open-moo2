@@ -53,6 +53,8 @@ constexpr std::size_t kListRecord = 84, kListTitle = 80, kTableHeader = 4;
 constexpr std::size_t kAppNameBase = 83;
 constexpr std::size_t kBranchNameMessage = 64;  // BILLTEXT.LBX: + the branch 1..8, as the research box's lists
 constexpr int kKnownFromStart = 0;
+// No branch leads to this field: its technologies come only from others (docs/re/research.md section 1).
+constexpr int kUnusedField = 0x4A;
 
 // The data's text in the fonts' codes as UTF-8 for searching and sorting: the German fonts keep their own letters on
 // ASCII symbols (docs/re/formats/lbx-text.md "Letters beyond ASCII"), our own words have the Latin-1 codes.
@@ -208,7 +210,7 @@ private:
     void research_facts(BookPage& page, int app) {
         const sim::ResearchRules& r = rules_.research;
         const int field = r.app_field[static_cast<std::size_t>(app)];
-        if (field < 0 || field >= sim::kResearchFields) {
+        if (field < 0 || field >= sim::kResearchFields || field == kUnusedField) {
             page.facts.push_back({tr("Research:", "Forschung:"), tr("cannot be researched", "nicht erforschbar")});
         } else if (field == kKnownFromStart) {
             page.facts.push_back({tr("Research:", "Forschung:"), tr("known from the start", "von Beginn an bekannt")});
@@ -232,7 +234,7 @@ private:
             if (record == 0 || page.name.empty() || !record_page(page, record)) {
                 continue;
             }
-            page.facts.push_back({tr("Cost:", "Kosten:"), money(economy.building_cost[id])});
+            page.facts.push_back({tr("Cost:", "Kosten:"), industry(std::format("{}", economy.building_cost[id]))});
             page.facts.push_back(
                 {tr("Upkeep:", "Unterhalt:"), money(economy.building_upkeep[id]) + tr(" per turn", " je Spielzug")});
             const int tech = id < rules_.ai.building_tech.size() ? rules_.ai.building_tech[id] : 0;
@@ -275,6 +277,10 @@ private:
         enables(tech, at);
     }
 
+    // What a building or a part of a ship costs is industry; only buying it takes money, and more of it.
+    [[nodiscard]] std::string industry(std::string_view amount) const {
+        return std::format("{} {}", amount, tr("industry", "Industrie"));
+    }
     // Money as the player's game writes it.
     [[nodiscard]] std::string_view unit() const { return ui::money_unit(assets_.language()); }
     [[nodiscard]] std::string money(std::int32_t amount) const { return std::format("{} {}", amount, unit()); }
@@ -285,7 +291,7 @@ private:
     }
     [[nodiscard]] std::vector<ui::BookFact> hull_sizes(std::span<const std::int32_t> row) const {
         return {{tr("Space by hull:", "Platz je Rumpf:"), by_hull(row.subspan(1, 6))},
-                {tr("Cost by hull:", "Kosten:"), std::format("{} {}", by_hull(row.subspan(7, 6)), unit())}};
+                {tr("Cost by hull:", "Kosten:"), industry(by_hull(row.subspan(7, 6)))}};
     }
 
     // Weapons, specials, shields, computers, drives, armour, fuel cells and weapon modifications.
@@ -303,14 +309,13 @@ private:
             const auto& w = d.weapon[row];
             const auto kind = static_cast<std::size_t>(std::clamp<std::int32_t>(w[1], 0, 5));
             std::vector<ui::BookFact> facts{{tr("Space:", "Platz:"), std::format("{}", w[2])},
-                                            {tr("Cost:", "Kosten:"), money(w[3])}};
+                                            {tr("Cost:", "Kosten:"), industry(std::format("{}", w[3]))}};
             if (w[1] == kMissile) {  // the mount itself is free, the shots are what is paid and carried
                 const std::array<std::int32_t, 2> shots{sim::ShipDesign::ammo_add(sim::kDesignRacks.front()),
                                                         sim::ShipDesign::ammo_add(sim::kDesignRacks.back())};
                 facts = {
                     {tr("Space by shots:", "Platz je Vorrat:"), by_hull(std::array{w[2] + shots[0], w[2] + shots[1]})},
-                    {tr("Cost by shots:", "Kosten:"),
-                     std::format("{} {}", by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}), unit())}};
+                    {tr("Cost by shots:", "Kosten:"), industry(by_hull(std::array{w[3] + shots[0], w[3] + shots[1]}))}};
             }
             if (w[5] > 0) {
                 facts.push_back({tr("Highest damage:", "Höchster Schaden:"), std::format("{}", w[5])});
@@ -332,7 +337,7 @@ private:
             const std::span<const std::int32_t> s{d.computer[row].data(), d.computer[row].size()};
             part(s[0], "computer", "Computer",
                  {{tr("Attack:", "Angriff:"), std::format("+{} %", s[7])},
-                  {tr("Cost:", "Kosten:"), std::format("{} {}", by_hull(s.subspan(1, 6)), unit())}});
+                  {tr("Cost:", "Kosten:"), industry(by_hull(s.subspan(1, 6)))}});
         }
         for (std::size_t row = 0; row < sim::kDesignDrives; ++row) {
             const std::span<const std::int32_t> s{d.drive[row].data(), d.drive[row].size()};
