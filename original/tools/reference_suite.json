@@ -1273,6 +1273,17 @@
    }
   },
   {
+   "id": "ui-planets-steps",
+   "why": "the planets list with several ships and orders, and the message that leads to the map: clicks and keys against DOSBox captures (#1000, #1001, #1002, #1013)",
+   "tests": [
+    "colony boxes: the screen*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_COLONY_BOX_CASES": "refs:ui-planets/steps.txt"
+   }
+  },
+  {
    "id": "ui-planets-notice",
    "why": "screens against DOSBox captures",
    "tests": [
