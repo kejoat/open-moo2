@@ -338,6 +338,11 @@ TEST_CASE("saves: a game whose companion file is held keeps its bug fixes (#1111
     CHECK(bytes_of(g.root / "SAVE3.GAM.backup") == "of another game");
     CHECK(bytes_of(save::sidecar_path(file)) == sidecar);
     CHECK(app::read_save_slot(file, 3).state == app::SlotState::ready);
+    // The row of a list that was made meanwhile: a second click reads the file again, but only for that reason.
+    app::SaveSlot row{.number = 3, .state = app::SlotState::damaged, .file = file, .trouble = app::SaveTrouble::held};
+    CHECK(app::look_again(row).state == app::SlotState::ready);
+    row.trouble = app::SaveTrouble::damaged;
+    CHECK(app::look_again(row).state == app::SlotState::damaged);
     const auto whole = save::load_save_with_sidecar(file);
     REQUIRE((whole && whole->sidecar));
     CHECK(whole->sidecar->options.size() == 1);
