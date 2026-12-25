@@ -372,6 +372,14 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             CHECK(shown(3, 13) == shown(3, 5));  // three clicks: the smallest galaxy
         }
         CHECK(painter.wrap(body, ui::kEmpireHelp.in(lang), 528).size() <= 5);
+        // The shape of the galaxy with its longest sentence (#1083); the sixth line belongs to the empires.
+        {
+            ui::GalaxySettingsScreen shapes(nullptr, {std::string{sim::kFitWindow}}, nullptr, lang);
+            shapes.follow_window([](std::optional<std::uint8_t>) { return sim::GalaxyShape::wide_32_9; });
+            const sim::GalaxySetting& shape = *sim::galaxy_setting_of(sim::kFitWindow);
+            const std::string help{lang == Language::german ? shape.help_de : shape.help_en};
+            CHECK(painter.wrap(body, help + ' ' + shapes.shape_note(), 528).size() <= 5);
+        }
         // The titles of the help boxes (#514): at most two lines, each inside the box.
         const bool german = lang == Language::german;
         std::vector<std::string> titles;

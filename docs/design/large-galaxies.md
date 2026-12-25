@@ -76,7 +76,7 @@ shuffle of 640 x 480, the fallback area) become the larger map's. The values are
 
 ## Wide shape (implemented, #432)
 
-**Option** `opt.galaxy.wide` ("Wide galaxy", setting "Shape"): Remake only, in no preset; goes with every step above, with
+**Option** `opt.galaxy.wide` ("Galaxy for 16:9", setting "Shape"): Remake only, in no preset; goes with every step above, with
 `star_cluster` and with the other generator settings. The map becomes 6/5 as wide and 5/6 as high: the same area, stars
 and distances in the shape 1.82 : 1 (`sim::wide_galaxy`: wider than 1.5 : 1), which is that of the map area of a 16:9
 window. The placement grid is the same, only its cells change their shape. What the original derives from the map's size
@@ -102,7 +102,7 @@ The setting "Shape" gets five steps. All of them have the same area and number o
 | Fits my window | `opt.galaxy.fit_window` | one of the above | | |
 
 **Measured** with the real generator, 1000 seeds a row, every size, with 3 to 8 and with 13 empires (small: up to 8):
-- A map is always found, at most 35 tries of 50 (medium as a dense cluster, 11 empires). `most_empires` holds for every shape.
+- A map is always found, at most 32 tries of 50 (medium as a dense cluster, 11 empires). `most_empires` holds for every shape.
 - The nearest star stays, and the homes share the stars about as evenly as before. The nearest home stays within 7 % from 5 empires
   on; with 2 to 4 it can be a third farther at 32:9. A placement grid adapted to the shape gains nothing, so the grid
   stays, too.
@@ -127,11 +127,12 @@ So the number of empires decides, not the size. 16:9 plays as usual from 4 empir
 number, and the window says what it is: a long, narrow galaxy, longer ways, fewer neighbours.
 
 **"Fits my window"** is decided once, when the game is started, from the map area of the window at that moment (`MapLayout::area`, not
-the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), but 21:9
-only from 5 empires on, and 32:9 only from 8 on in a large or huge galaxy; else the next narrower one. A random number of empires
-(#705) gets 16:9 at most, or the shape would tell something about it. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
+the whole window). It takes the nearest shape by ratio (limits 1.52, 2.12 and 3.10, the geometric means), but 16:9
+only from 4 empires on, 21:9 from 5, and 32:9 from 8 in a large or huge galaxy; else the next narrower one, with 2 or 3 empires the
+original's. A random number of empires (#705) always gets the original's shape: the draw can give 2 or 3, and a shape that is the
+same whatever is drawn tells nothing. The option itself is then replaced by the shape's own (none for 1.27), so the rules, the save and the recording name the
 shape and never the window: the same seed and settings give the same map on every computer. What is remembered for the next new game
-is "fits my window". The window of the settings says which shape it is now ("fits my window: 21:9"). In no preset; Classic never.
+is "fits my window". The window of the settings says which shape it is now ("With your window as it is now: 21:9."). In no preset; Classic never.
 
 **Limits that grow**: the galaxy block accepts widths up to 4781 (huge, three times the stars, 32:9) instead of 3278, and the whole-map
 scale that goes with it.
@@ -170,7 +171,7 @@ offsets. Such an image exists only in memory: `check_original_layout` refuses it
 export to the original (`to_original_save`, `openmoo2-tool save convert`) says which table does not fit. The Remake
 save stores the tables with their slot counts (`from_original_save` cuts them at the layout's offsets); loading uses
 `to_game_save`, which accepts larger star and planet tables (at most 255 star slots). The galaxy block accepts
-larger extents (up to 3278 x 2160) and whole-map scales up to 65 only for such a game.
+larger extents (up to 4781 x 2160) and whole-map scales up to 95 only for such a game.
 
 **Map**: the map shows the whole galaxy at the larger scale with the smallest sprites, star names at scales from 25 on in the
 smallest font. Nebulae exist as pictures for the original's four scales only; at any other scale the next larger

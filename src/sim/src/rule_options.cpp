@@ -1019,11 +1019,11 @@ constexpr std::array<RuleOptionDef, 172> kRegistry{{
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
     {"opt.galaxy.fit_window", O, false, true, "Galaxy fits my window", "Galaxie passend zum Fenster",
      "1.31: every galaxy has the shape of a 4:3 screen. Option: it gets the shape next to that of your window when the "
-     "game starts: 4:3, 16:9, 21:9 (from 5 empires on) or 32:9 (from 8 on in a large or huge galaxy). The game keeps "
-     "that shape.",
+     "game starts: 16:9 from 4 empires on, 21:9 from 5, 32:9 from 8 in a large or huge galaxy; else, and with a random "
+     "number of empires, 1.31's. The game keeps that shape.",
      "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie bekommt die Form, die beim Start des Spiels "
-     "deinem Fenster am nächsten ist: 4:3, 16:9, 21:9 (ab 5 Reichen) oder 32:9 (ab 8 in einer großen oder riesigen). "
-     "Das Spiel behält diese Form."},
+     "deinem Fenster am nächsten ist: 16:9 ab 4 Reichen, 21:9 ab 5, 32:9 ab 8 in einer großen oder riesigen; sonst und "
+     "bei zufälliger Zahl der Reiche die von 1.31. Das Spiel behält diese Form."},
     {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
      "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
      "1.31: Ein Heimatsystem kann bei nur 2 Planeten enden. Option: Jedes Heimatsystem hat 5."},
@@ -1109,7 +1109,7 @@ constexpr std::array<RuleOptionDef, 172> kRegistry{{
      "map 1.8 times as wide and high. Turns take longer. Remake saves only.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: dreimal so viele (60, 108, 162, "
      "213) auf einer 1,8-mal so breiten und hohen Karte. Spielzüge dauern länger. Nur Remake-Spielstände."},
-    {"opt.galaxy.wide", O, false, true, "Wide galaxy", "Breite Galaxie",
+    {"opt.galaxy.wide", O, false, true, "Galaxy for 16:9", "Galaxie für 16:9",
      "1.31: every galaxy has the shape of a 4:3 screen. Option: it is a fifth wider and a sixth lower, so the whole "
      "map "
      "fills a wide window. Number and distances of the stars stay. Remake saves only.",

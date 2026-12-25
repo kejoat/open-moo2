@@ -173,20 +173,25 @@ TEST_CASE("many empires: how many a galaxy holds, and those it holds are made (#
     CHECK(sim::most_empires(1, cluster) == 11);
     for (std::uint8_t size = 0; size < sim::kGalaxySizes; ++size) {
         for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
-            for (int kind = 0; kind < 8; ++kind) {
+            for (int kind = 0; kind < 16; ++kind) {
                 sim::GalaxySettings s;
                 s.options.star_step = step;
-                s.options.shape = (kind & 1) != 0 ? sim::GalaxyShape::wide_16_9 : sim::GalaxyShape::original;
-                s.options.star_cluster = (kind & 2) != 0;
-                s.options.home_distance = static_cast<std::int8_t>((kind & 4) != 0 ? -1 : 0);
+                s.options.shape = static_cast<sim::GalaxyShape>(kind % 4);
+                s.options.star_cluster = (kind & 4) != 0;
+                s.options.home_distance = static_cast<std::int8_t>((kind & 8) != 0 ? -1 : 0);
                 s.size = size;
                 s.seed = 585U + static_cast<std::uint32_t>(kind);
-                s.players = static_cast<std::uint8_t>(sim::most_empires(size, s.options));
-                INFO("size " << int{size} << ", star step " << int{step} << ", kind " << kind << ", empires "
-                             << int{s.players});
-                CHECK(s.players >= sim::kMaxPlayersChoice);
-                CHECK(s.players <= sim::kMostPlayers);
-                CHECK(sim::generate_galaxy(rules().galaxy, inputs, s).has_value());
+                const std::uint8_t most = sim::most_empires(size, s.options);
+                CHECK(most >= sim::kMaxPlayersChoice);
+                CHECK(most <= sim::kMostPlayers);
+                // The new shapes (#1083) with the original's stars, where it is tightest: every number above eight.
+                const bool all = s.options.shape >= sim::GalaxyShape::wide_21_9 && step == 0 && most > 8;
+                for (std::uint8_t players = all ? std::uint8_t{9} : most; players <= most; ++players) {
+                    s.players = players;
+                    INFO("size " << int{size} << ", star step " << int{step} << ", kind " << kind << ", empires "
+                                 << int{players});
+                    CHECK(sim::generate_galaxy(rules().galaxy, inputs, s).has_value());
+                }
             }
         }
     }

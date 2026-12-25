@@ -386,7 +386,7 @@ voice_volume = 100
 #    opt.galaxy.smaller_planets: Smaller planets
 #    opt.galaxy.star_cluster: Dense star cluster
 #    opt.galaxy.triple_stars: Three times the stars
-#    opt.galaxy.wide: Wide galaxy
+#    opt.galaxy.wide: Galaxy for 16:9
 #    opt.galaxy.wide_21_9: Galaxy for 21:9
 #    opt.galaxy.wide_32_9: Galaxy for 32:9
 #    opt.newgame.post_warp_start: Post-warp start
