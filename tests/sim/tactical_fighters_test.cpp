@@ -89,9 +89,12 @@ TEST_CASE("fighters: the draws left behind are the original's", "[sim][tactical]
         INFO("weapon " << r[0] << " count " << r[1] << " at " << r[4] << ' ' << r[5]);
         CHECK(draws_of(r) == r[8]);
     }
+}
+
+TEST_CASE("fighters: the draws of 1,500 recorded attacks (needs OPENMOO2_FIGHTER_DRAWS)", "[sim][tactical][data]") {
     const std::string path = openmoo2::content::environment_variable("OPENMOO2_FIGHTER_DRAWS");
     if (path.empty()) {
-        return;
+        SKIP("OPENMOO2_FIGHTER_DRAWS is not set");
     }
     std::ifstream in(path);
     int rows = 0;
