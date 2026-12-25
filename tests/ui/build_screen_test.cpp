@@ -818,3 +818,19 @@ TEST_CASE("build screen: OK keeps the repeat marker of a bought item only where 
         }
     }
 }
+
+TEST_CASE("build screen: R and D are the keys of REFIT and DESIGN, only where the buttons are (#1036)", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    v.refit_known = true;
+    auto art = std::const_pointer_cast<ui::BuildScreenArt>(synthetic_art());
+    art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+    ui::BuildScreen screen(v, art, nullptr);
+    screen.handle(key('d'));
+    CHECK(screen.design_mode());
+    (void)screen.handle(key('r'));  // the choice of the ship ends the choice of a design
+    CHECK_FALSE(screen.design_mode());
+    ui::BuildScreen plain(view(), synthetic_art(), nullptr);  // Tactical Combat off: no buttons, no keys
+    plain.handle(key('d'));
+    CHECK_FALSE(plain.design_mode());
+}
