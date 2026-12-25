@@ -18,6 +18,9 @@ using econ::s8;
 inline constexpr int kShKind = 0x11, kShSpecials = 0x17, kShOwner = 0x63, kShMode = 0x64, kShTrip = 0x65, kShX = 0x67,
                      kShY = 0x69, kShIgnoreNebula = 0x6B, kShSpeed = 0x6C, kShLeft = 0x6D, kShOfficer = 0x74,
                      kShAiTask = 0x7F, kShBuilt = 0x61;
+// fix.leaders.navigator_at_once: this bit in +0x6B says that the rest is the bonus of the pilot the ship flies with.
+// The original writes 1 for any pilot and only asks whether the byte is 0.
+inline constexpr int kPilotCounted = 0x80;
 // Star record.
 inline constexpr int kStX = 0xF, kStY = 0x11, kStColor = 0x16, kStLane = 0x1F, kStSpecial = 0x28, kStWormhole = 0x29,
                      kStVisited = 0x33, kStArrived = 0x34, kStGuard = 0x35, kStHold = 0x36, kStColonized = 0x38,

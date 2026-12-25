@@ -151,6 +151,13 @@ void Movement::set_destination(const std::vector<int>& ships, int dest, const st
         dest = (dest + 500) & 0xFFFF;
     }
     bool refresh = false;
+    // fix.leaders.navigator_at_once keeps the pilot's bonus in the mark that a pilot is there (movement_pass).
+    int nav_mark = tr[kTrNav];
+    if (lr_.fix_navigator_at_once && nav_mark != 0) {
+        for (const int sh : ships) {
+            nav_mark = std::max(nav_mark, kPilotCounted | officer_bonus(sh));
+        }
+    }
     for (const int sh : ships) {
         if (ship_held(s_.ships, sh)) {  // nobody should order it; if somebody does, it stays
             OPENMOO2_LOG_WARN("sim", "movement: ship {} is held by the campaign, the order is dropped", sh);
@@ -162,7 +169,7 @@ void Movement::set_destination(const std::vector<int>& ships, int dest, const st
         }
         s_.ships.w16(sh, kShTrip, dest);
         s_.ships.w8(sh, kShLeft, tr[kTrEta]);
-        s_.ships.w8(sh, kShIgnoreNebula, tr[kTrNav]);
+        s_.ships.w8(sh, kShIgnoreNebula, nav_mark);
         s_.ships.w8(sh, kShSpeed, tr[kTrSpeed]);
         s_.ships.w8(sh, kShMode, mode);
     }
@@ -170,6 +177,74 @@ void Movement::set_destination(const std::vector<int>& ships, int dest, const st
         s_.effects.push_back({MovementEffectKind::ship_refresh, {}});
     }
     OPENMOO2_LOG_DEBUG("sim", "movement: {} ships ordered to star word {} (turns {})", ships.size(), dest, tr[kTrEta]);
+}
+
+// fix.leaders.navigator_at_once: a fleet under way flies with the pilot it has now. The bonus it flew with so far
+// stands in the ships (set_destination); the difference goes into its speed, and the turns left are counted again.
+void Movement::follow_pilots() {
+    auto& sh = s_.ships;
+    const EmpireLayout& lay = layout_of(s_.players);
+    std::vector<char> done(static_cast<std::size_t>(std::max(s_.num_ships, 0)), 0);
+    for (int i = 0; i < s_.num_ships; ++i) {
+        const int mode = sh.u8(i, kShMode);
+        const int owner = s8(sh.u8(i, kShOwner));
+        const int speed = sh.u8(i, kShSpeed);
+        if (done[static_cast<std::size_t>(i)] != 0 || (mode != 1 && mode != 2) || !lay.empire(owner) || speed == 0xFF) {
+            continue;
+        }
+        std::vector<int> fleet;
+        int now = 0;
+        for (int j = i; j < s_.num_ships; ++j) {
+            if (sh.u8(j, kShMode) == mode && s8(sh.u8(j, kShOwner)) == owner && sh.u8(j, kShSpeed) == speed &&
+                sh.u16(j, kShTrip) == sh.u16(i, kShTrip) && sh.u16(j, kShX) == sh.u16(i, kShX) &&
+                sh.u16(j, kShY) == sh.u16(i, kShY)) {
+                fleet.push_back(j);
+                done[static_cast<std::size_t>(j)] = 1;
+                now = std::max(now, officer_bonus(j));
+            }
+        }
+        // An order given without the switch (a game taken over) says only that there was a pilot, not how good he was:
+        // his bonus is taken as it is now, and what changes from here on counts.
+        const int mark = sh.u8(i, kShIgnoreNebula);
+        const int before = mark == 0 ? 0 : (mark & kPilotCounted) != 0 ? mark & ~kPilotCounted : std::max(now, 1);
+        const int next = std::max(speed + now - before, 1);
+        const int dest = s16(s16(sh.u16(i, kShTrip)) - (mode == 1 ? 500 : 1000));
+        for (const int j : fleet) {
+            sh.w8(j, kShSpeed, next);
+            sh.w8(j, kShIgnoreNebula, now == 0 ? 0 : kPilotCounted | now);
+        }
+        if (next == speed && (now == 0) == (mark == 0)) {
+            continue;
+        }
+        const std::optional<int> left = turns_to(i, dest);
+        for (const int j : fleet) {
+            sh.w8(j, kShLeft, left.value_or(sh.u8(j, kShLeft)));
+        }
+        OPENMOO2_LOG_DEBUG("sim", "movement: fleet of ship {} of empire {}: pilot bonus {} -> {}, speed {} -> {}", i,
+                           owner, before, now, speed, next);
+    }
+}
+
+// The turns a ship under way still needs; empty when the guard was hit.
+std::optional<int> Movement::turns_to(int ship, int dest) const {
+    const auto& sh = s_.ships;
+    const int dx = s16(s_.stars.u16(dest, kStX));
+    const int dy = s16(s_.stars.u16(dest, kStY));
+    int px = s16(sh.u16(ship, kShX));
+    int py = s16(sh.u16(ship, kShY));
+    int count = 0;
+    core::LoopGuard guard{"movement.ship_trip", kTripLimit};
+    while (px != dx || py != dy) {
+        ++count;
+        if (!guard.step()) {
+            return std::nullopt;
+        }
+        const StepResult r = step_position(s8(sh.u8(ship, kShOwner)), px, py, dest, sh.u8(ship, kShSpeed),
+                                           sh.u8(ship, kShIgnoreNebula) == 0);
+        px = s16(r.x);
+        py = s16(r.y);
+    }
+    return count;
 }
 
 // Recounts the turns left of every ship under way; false when the guard was hit.
@@ -181,23 +256,11 @@ bool Movement::recompute_etas(int skip_owner) {
             continue;
         }
         const int dest = s16(s16(sh.u16(i, kShTrip)) - (mode == 1 ? 500 : 1000));
-        const int dx = s16(s_.stars.u16(dest, kStX));
-        const int dy = s16(s_.stars.u16(dest, kStY));
-        int px = s16(sh.u16(i, kShX));
-        int py = s16(sh.u16(i, kShY));
-        int count = 0;
-        core::LoopGuard guard{"movement.ship_trip", kTripLimit};
-        while (px != dx || py != dy) {
-            ++count;
-            if (!guard.step()) {
-                return false;
-            }
-            const StepResult r =
-                step_position(s8(sh.u8(i, kShOwner)), px, py, dest, sh.u8(i, kShSpeed), sh.u8(i, kShIgnoreNebula) == 0);
-            px = s16(r.x);
-            py = s16(r.y);
+        const std::optional<int> count = turns_to(i, dest);
+        if (!count) {
+            return false;
         }
-        sh.w8(i, kShLeft, count);
+        sh.w8(i, kShLeft, *count);
     }
     return true;
 }

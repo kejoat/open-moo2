@@ -276,6 +276,7 @@ voice_volume = 100
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #    fix.leaders.mind_reader_guard: Mind readers protect a colony
 #    fix.leaders.mind_reader_level: Mind readers give what the screen says
+#    fix.leaders.navigator_at_once: A fleet follows its pilot at once
 #  * fix.leaders.navigator_text: A pilot's real speed is shown
 #    fix.leaders.spy_hunter: Every spy hunter finds spies
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
