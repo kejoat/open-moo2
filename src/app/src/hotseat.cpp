@@ -12,6 +12,7 @@
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -34,6 +35,7 @@
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "turn_box.hpp"
 #include "turn_run.hpp"
+#include "turn_windows.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -102,6 +104,7 @@ void show_view(Session& session, const SeatView& view) {
     session.pending_news.clear();
     session.pending_reports.clear();
     session.pending_summary = false;
+    session.new_ships_unread = {};
     session.pending_invaders.reset();
     session.news_events.clear();
     session.open_window.reset();
@@ -164,6 +167,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
         collect_turn_reports(session, *state);
     }
     const auto rules = session_turn_rules(session);
+    const sim::RecordTable before = state->players;
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
     if (news && !session.pending_news.empty()) {
         save::set_news_shown(next, session.viewer);
@@ -179,6 +183,9 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
         return err->message;
     }
     session.pending_summary = waiting && !save::messages_shown(next, session.viewer) && summary_opens(session, next);
+    if (waiting && (waiting_windows(session) || !save::reports_done(next, session.viewer))) {
+        hold_new_ships(session, before, state->players);
+    }
     return std::nullopt;
 }
 

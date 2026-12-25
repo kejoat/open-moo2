@@ -66,6 +66,9 @@ seed, the date and every player, colony, planet, star, ship and leader record ar
 (0x8B7A5, and again when a game is loaded): step 41 may have changed whom the player has met, and a star shows only the colonies of empires
 that were met (*verified* in the same games by the saves after a turn with first contacts; the remake does it at the end of `run_turn`).
 
+**After the last window** (the probe finds nothing more) the ships completed in the turn leave for their relocation star and the empire is calculated again with them (0xFE793, called by 0xFE86B; *verified* 2026-12-25,
+#968: [`fleets-screen.md`](fleets-screen.md) "Orders"). Until then the map behind the windows shows the command points without them.
+
 The order inside the announcements and inside the message list is the order of creation (slot number, queue order), see below.
 Both mechanisms are filled **during** the turn routine; the screens run after it, so they can draw from the generator
 (section 2, draws) and the saved state of a game written at the map already holds their effects on the slot table.

@@ -222,6 +222,14 @@ struct Session {
         std::int16_t used = 0;
     };
     CommandCount command_count{};
+    // What the ships finished in the last turn change on the map's panel. The player sees it when he is through the
+    // windows of the turn, as in the original.
+    struct NewShipsCount {
+        std::int16_t command_points = 0;
+        std::int16_t command_used = 0;
+        std::int16_t income = 0;
+    };
+    NewShipsCount new_ships_unread{};
     // The job values of the colony calculated last (sim::JobMemory, #718), for the save it belongs to: another save (a
     // load, an order taken back) starts as after a load.
     struct RememberedJobs {
@@ -351,6 +359,7 @@ struct Session {
         run = {};
         news_events.clear();
         command_count = {};
+        new_ships_unread = {};
         remembered_jobs = {};
         if (program_mode.value_or(game_mode) == save::SidecarMode::modern) {
             shown_star = -1;  // a star of another game
