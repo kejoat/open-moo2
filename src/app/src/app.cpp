@@ -4229,6 +4229,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         !(rule_option_on(session, "fix.ui.list_put_back") && rule_option_on(session, "fix.economy.job_memory"))) {
         calculate_colony(session, colony);  // the original's screen does it with every pass
     }
+    // With simple battles the original makes the design of the largest class now (sim::OpenBuildScreen, #1031).
+    // The Remake never did: a human gets the simple design there, also in a game without the switch (#1030).
+    if (session.save && session.rules && session.game_mode == save::SidecarMode::classic &&
+        session.save->header.raw.at(save::kTacticalOffOffset) != 0 &&
+        !rule_option_on(session, "fix.design.largest_class_simple")) {
+        (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::OpenBuildScreen{}});
+    }
     auto loaded = load_build_screen(session, colony, from_colonies_list);
     if (!loaded) {
         return Unexpected<std::string>{loaded.error()};

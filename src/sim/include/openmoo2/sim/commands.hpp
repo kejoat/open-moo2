@@ -291,6 +291,13 @@ struct TalkScene {
     friend bool operator==(const TalkScene&, const TalkScene&) = default;
 };
 
+// The build screen opens in a game with simple battles: no order of the player, but the original makes the design of
+// the largest ship class afresh then (0xB4041), with the routine of tactical battles and its random numbers, and puts
+// it into the sixth design slot, from which item -16 is built (#1031). Not with fix.design.largest_class_simple.
+struct OpenBuildScreen {
+    friend bool operator==(const OpenBuildScreen&, const OpenBuildScreen&) = default;
+};
+
 // ---- the right panel of the galaxy map (docs/re/galaxy-map.md "The boxes behind the panel values", issue #243)
 
 // The tax rate of the empire in percent of the industry: 0 to 50 in steps of 10.
@@ -342,7 +349,7 @@ struct Command {
                  SettleStar, FoundByShip, NameStar, SetTaxRate, ScrapFreighters, LeaderOrders, AnswerLeaderOffer,
                  SendColonists, SellBuilding, StoreDesign, ReadReport, ScrapShips, RelocateShips, EngageStar,
                  UnloadTransports, PortalAttack, TreatConquered, ChoosePicksAgain, RenameShip, AnswerEmpire, TalkScene,
-                 SendSpies>
+                 SendSpies, OpenBuildScreen>
         order{};
     // An order of the audience with another human at the same computer (game mode 1, docs/re/hotseat.md): what he
     // answered. Gifts, wars, ends of treaties and surrenders need no agreement, but he has to have been shown them.
@@ -531,6 +538,7 @@ struct MovePlan {
 //   race-picks <player> <31 pick values>
 //   design <player> <slot 0..4> <design>     design-fill <player> <slot 0..4> <design> (the program's own, #700)
 //   spy-mode <player> <empire> <0 espionage, 1 sabotage, 2 hide>
+//   build-screen <player>     (the screen opens in simple battles, #1031)
 //   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
 [[nodiscard]] std::string to_text(const Command& command);
 // Reads the text form; the error names the word and the value that do not fit.
