@@ -459,8 +459,9 @@ ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> s
             } else if (k == 15) {
                 record = value < 0 ? 458 : 457;  // the home world: poor or rich
             }
-            help.areas.push_back(area(record, empire.at.x, y, empire.at.x + 175, y + 9));
-            y += 13;
+            const std::int32_t below = std::min(9, empire.pitch - 1);  // closer lines have lower areas
+            help.areas.push_back(area(record, empire.at.x, y, empire.at.x + 175, y + below));
+            y += empire.pitch;
         }
     }
     int page = 0;
