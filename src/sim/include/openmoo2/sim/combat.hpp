@@ -160,6 +160,8 @@ struct CombatState {
 // Record i counts as an orbital base (or the planet). The original takes every record without a drive for one; with
 // fix.combat.fast_ships_without_drive a ship that an empire has built never is.
 [[nodiscard]] bool counts_as_base(const CombatState& state, int i);
+// The row of design.hull of the orbital base at the colony of the battle (0x4a884): 6, 7 or 8, -1 without a base.
+[[nodiscard]] int base_row(const CombatState& state);
 
 // Result of one beam weapon firing.
 struct BeamResult {

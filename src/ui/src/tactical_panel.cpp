@@ -3,6 +3,7 @@
 #include "openmoo2/ui/tactical_panel.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 
 #include "openmoo2/core/log.hpp"
@@ -229,22 +230,39 @@ bool bit(const sim::RecordTable& t, int i, int offset, int n) {
     return ((t.u8(i, offset + (n >> 3)) >> (n & 7)) & 1) != 0;
 }
 
-// The armour points of an undamaged ship by its hull class and armour type. The row of a base in the hull table is the
-// one that has its structure points.
-int full_armour(const sim::CombatState& combat, int ship, const sim::DesignRules& design) {
+// The armour bar (0x2cbcc): columns covered from each end, 44 = all of it, 0 = its frame's edge only, -1 = none. The
+// armour points of a whole ship come from the row of its hull class; those of a base from the row of the colony's base,
+// or the largest one for the invaders.
+int armour_covered(const sim::CombatState& combat, int ship, const sim::DesignRules& design) {
     const sim::RecordTable& S = combat.ships;
-    std::size_t hull = std::min(static_cast<std::size_t>(S.u8(ship, sf::hull_class)), design.hull.size() - 1);
-    if (sim::counts_as_base(combat, ship)) {
-        constexpr std::size_t kFirstBase = 6;
-        hull = kFirstBase;
-        while (hull + 1 < design.hull.size() && design.hull[hull][2] < S.i16(ship, sf::structure_max)) {
-            ++hull;
-        }
+    const bool base = sim::counts_as_base(combat, ship);
+    int row = S.u8(ship, sf::hull_class);
+    if (base) {
+        constexpr int kLargestBase = 8;
+        const bool invaders = sim::layout_of(combat.players).is(sim::SpecialOwner::invaders, combat.defender_player);
+        row = invaders ? kLargestBase : sim::base_row(combat);
     }
+    if (row < 0) {
+        return 0;  // a ship without a drive where no base is: 1.31 reads before the table and covers nothing
+    }
+    const int points = design.hull[std::min(static_cast<std::size_t>(row), design.hull.size() - 1)][2];
     const std::size_t type = std::min(static_cast<std::size_t>(S.u8(ship, sf::armour_type)), design.armour.size() - 1);
-    const int base = design.hull[hull][2];
-    const int full = base + design.armour[type][1] * base / 100;
-    return bit(S, ship, sf::specials, sim::sp::pierce_immune) ? full * 3 : full;
+    const int full =
+        (points + design.armour[type][1] * points / 100) * (bit(S, ship, sf::specials, sim::sp::pierce_immune) ? 3 : 1);
+    const int lost = full - S.i16(ship, sf::armour);
+    if (full <= 0 || lost == 0) {
+        return -1;
+    }
+    if (lost > 0) {
+        return std::min(lost * kBarFull / full, kBarFull) / 2;
+    }
+    if (!base) {
+        return -1;
+    }
+    // A ship without a drive with more armour than the base: 1.31 divides without a sign.
+    const auto wrapped = static_cast<std::uint32_t>(lost * kBarFull) / static_cast<std::uint32_t>(full);
+    const int columns = static_cast<std::int16_t>(wrapped & 0xFFFFU) / 2;
+    return columns < 0 ? -1 : std::min(columns, kBarHalf);
 }
 
 // A missile, torpedo or fighter stack under the pointer: what it flies at and how many there are (0x3c539).
@@ -600,11 +618,7 @@ TacticalPanelShip tactical_panel_ship(const sim::TacticalState& state, int ship,
         p.systems_lost = std::clamp(space_lost * kBarHalf / space, 2, kBarHalf);
     }
     if (design != nullptr) {
-        const int full = full_armour(state.combat, ship, *design);
-        const int lost = full - S.i16(ship, sf::armour);
-        if (lost > 0 && full > 0) {
-            p.upper_lost = std::min(lost * kBarFull / full, kBarFull) / 2;
-        }
+        p.upper_lost = armour_covered(state.combat, ship, *design);
     }
     return p;
 }

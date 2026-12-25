@@ -3,7 +3,9 @@
 // Combat: helpers, side bonuses, speed and turn effects (docs/re/combat.md sections 2, 3, 6). Each routine follows
 // the model original/tools/combat.py, which is checked against the original routine by the routine oracle.
 #include <algorithm>
+#include <array>
 #include <cstdlib>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/combat.hpp"
@@ -125,6 +127,19 @@ bool counts_as_base(const CombatState& state, int i) {
     return state.ships.u8(i, sf::drive) == 0 &&
            !(state.fast_without_drive && i != 0 && state.ships.i16(i, kCampaignShip) != -1 &&
              !layout_of(state.players).special(state.ships.u8(i, sf::original_owner)));
+}
+
+int base_row(const CombatState& state) {
+    constexpr int kBuildings = 0x136;
+    constexpr std::array<std::pair<int, int>, 3> kBases{{{40, 6}, {8, 7}, {41, 8}}};  // building, hull row
+    if (state.colony_slot >= 0 && state.colony_slot < state.colony_tab.count()) {
+        for (const auto& [building, row] : kBases) {
+            if (state.colony_tab.u8(state.colony_slot, kBuildings + building) != 0) {
+                return row;
+            }
+        }
+    }
+    return -1;
 }
 
 bool Combat::is_base(int i) const {
