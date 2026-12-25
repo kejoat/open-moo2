@@ -247,7 +247,10 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
 }
 
 Expected<Bytes, SaveError> read_save_bytes(const std::filesystem::path& path) {
-    const bool remake = is_remake_save(first_file_bytes(path, kRemakeMagic.size()));
+    // Without a first byte nobody knows which kind it is (another program may hold the file): with the larger limit the
+    // reader names the true reason.
+    const auto first = first_file_bytes(path, kRemakeMagic.size());
+    const bool remake = first.empty() || is_remake_save(first);
     auto bytes = read_file_bytes(path, remake ? kRemakeMaxFileSize : kMaxOriginalFile);
     if (!bytes) {
         OPENMOO2_LOG_DEBUG("save", "'{}' is not read: {}", log::path_str(path), bytes.error().text());
