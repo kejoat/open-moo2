@@ -81,6 +81,21 @@ Expected<sim::CommandResult, SaveError> preview_buy(const SaveFile& save, const 
     return sim::preview_buy(*state, rules, viewer, colony);
 }
 
+Expected<sim::CommandResult, SaveError> preview_buy_with(const SaveFile& save, const sim::TurnRules& rules,
+                                                         sim::PlayerId viewer, const sim::SetBuildQueue& queue,
+                                                         std::string_view name) {
+    const log::Mark mark{"[preview, nothing is changed] "};
+    auto state = to_turn_state(save, name);
+    if (!state) {
+        return Unexpected{state.error()};
+    }
+    if (sim::CommandResult ordered = sim::apply_command(*state, rules, {.player = viewer, .order = queue});
+        !ordered.ok()) {
+        return ordered;
+    }
+    return sim::preview_buy(*state, rules, viewer, queue.colony);
+}
+
 std::uint16_t next_colony_of_owner(const SaveFile& save, std::uint16_t from, bool forward) {
     const auto count = static_cast<int>(save.header.colony_slot_high_water);
     const auto& colonies = save.colonies;

@@ -529,6 +529,9 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 // reason when the colony cannot buy, else a question box that sends the BuyProduction command on YES. Returns the box
 // to push (stay when the game cannot be asked, e.g. no data is loaded; the reason is logged).
 [[nodiscard]] ui::Transition buy_flow(Session& session, std::uint16_t colony);
+// The same for a queue that is not ordered yet: YES orders it and buys its first item, everything else orders nothing
+// (#996).
+[[nodiscard]] ui::Transition buy_flow(Session& session, const sim::SetBuildQueue& queue);
 
 // The rule tables of the session's game with its rule options, for the previews of an order; needs `session.rules`.
 [[nodiscard]] std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session);

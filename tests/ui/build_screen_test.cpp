@@ -577,6 +577,75 @@ TEST_CASE("build screen: with the rule a refit taken back keeps the ship, withou
     }
 }
 
+// The price of a refit in the first place is asked for before anything is ordered (#996).
+TEST_CASE("build screen: with the rule B orders a refit with the YES only", "[ui][build][refit_back]") {
+    for (const bool yes : {false, true}) {  // no: the answer NO, or a notice such as "not enough money"
+        CAPTURE(yes);
+        sim::BuildScreenView v = view();
+        v.design_buttons = true;
+        v.refit_known = true;
+        v.refit_kept = true;
+        v.queue.fill(sim::kQueueEmpty);
+        v.refit_ships = {{.ship = 7, .name = "Old", .hull = 1}};
+        v.refit_designs[0] = {.named = true, .name = "New", .hull = 1};
+        auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+        art->refit = block(62, 19);
+        art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+        art->confirm = std::make_shared<ui::ConfirmBoxArt>();
+        int sent = 0;
+        std::vector<sim::SetBuildQueue> with_price;
+        ui::BuildScreen screen(
+            v, art,
+            [&](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+                ++sent;
+                return std::nullopt;
+            },
+            [&](std::uint16_t) {
+                FAIL_CHECK("the queue would have been ordered before the question");
+                return ui::Transition::stay();
+            });
+        screen.set_buy_with([&](const sim::SetBuildQueue& queue) {
+            with_price.push_back(queue);
+            return ui::Transition::stay();
+        });
+        screen.set_refresh([&](ui::BuildScreen& shown) {
+            sim::BuildScreenView now = v;
+            if (yes) {
+                now.queue = with_price.back().items;
+                now.bought = 40;
+                now.queue_ships = {{.code = -107, .refit = true}};
+                now.refit_ships.clear();
+            }
+            shown.bought(now, art);
+        });
+        const ui::Transition ship = press(screen, 500, 385);
+        REQUIRE(ship.kind == ui::Transition::Kind::push);
+        const ui::Transition design = ship.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+        REQUIRE(design.kind == ui::Transition::Kind::replace);
+        const render::Rect row = ui::refit_design_row_rect(0);
+        CHECK(design.next->handle(click(row.x + 5, row.y + 5)).kind == ui::Transition::Kind::pop);
+        ui::InputEvent key;
+        key.type = ui::InputEvent::Type::key_down;
+        key.key = ui::Key::character;
+        key.character = 'b';
+        CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+        CHECK(sent == 0);  // the game has heard nothing yet
+        REQUIRE(with_price.size() == 1);
+        CHECK(with_price[0].items[0] == -107);
+        CHECK(with_price[0].refits.size() == 1);
+        CHECK(screen.tick().kind == ui::Transition::Kind::stay);
+        CHECK(screen.editor().in_queue(-107));  // it still stands in the player's queue
+        CHECK(screen.editor().refit_waits(-107) == !yes);
+        CHECK(screen.view().refit_ships.empty());
+        // CANCEL: nothing to lose and nothing to send, whatever the answer was.
+        key.key = ui::Key::escape;
+        CHECK(screen.handle(key).kind == ui::Transition::Kind::stay);
+        CHECK(screen.tick().kind == ui::Transition::Kind::pop);
+        CHECK(sent == 0);
+        CHECK_FALSE(screen.editor().cancel_command().has_value());
+    }
+}
+
 TEST_CASE("build screen: a refit of an earlier visit still asks before its ship is lost", "[ui][build][refit_back]") {
     sim::BuildScreenView v = view();
     v.refit_kept = true;

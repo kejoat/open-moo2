@@ -2688,7 +2688,8 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
 namespace {
 
 // The help the Remake tells in its own words, because the original's says something else than the game does. In the
-// language of the data, like the box around it; Classic keeps the original's text.
+// language of the data, like the box around it: German, or English for every other data, because the Remake speaks no
+// third language. Classic keeps the original's text.
 void set_own_help(Session& session) {
     if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::modern || !session.rules) {
         session.assets->set_own_help({});
@@ -3904,15 +3905,19 @@ std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session) {
     return make_turn_rules(*session.rules, active_rule_options(session));
 }
 
-// The BUY button: the question with the price, or the notice why not.
-ui::Transition buy_flow(Session& session, std::uint16_t colony) {
-    OPENMOO2_LOG_SCOPE("app::buy_flow", "colony={}", colony);
+namespace {
+
+// The BUY button: the question with the price, or the notice why not. `first`: a queue that YES orders before it pays.
+ui::Transition buy_with_question(Session& session, std::uint16_t colony,
+                                 const std::optional<sim::SetBuildQueue>& first) {
+    OPENMOO2_LOG_SCOPE("app::buy_flow", "colony={} queue ordered with YES={}", colony, first.has_value());
     if (!session.save || !session.assets || !session.rules) {
         OPENMOO2_LOG_WARN("app", "buy: no save, data or rule tables are loaded");
         return ui::Transition::stay();
     }
-    auto preview = save::preview_buy(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
-                                     session.viewer, colony, session.save_name);
+    const auto rules = make_turn_rules(*session.rules, active_rule_options(session));
+    auto preview = first ? save::preview_buy_with(*session.save, *rules, session.viewer, *first, session.save_name)
+                         : save::preview_buy(*session.save, *rules, session.viewer, colony, session.save_name);
     auto notice_art = ui::load_notice_box_art(*session.assets);
     auto confirm_art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
@@ -3938,7 +3943,11 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
             auto format = (*e_strings)->at(0x10D);
             const std::string question = format_game_text(format ? std::string{*format} : std::string{},
                                                           std::array<FormatArg, 2>{r.bc, r.production});
-            auto answer = [&session, colony](bool yes) {
+            auto answer = [&session, colony, first](bool yes) {
+                if (yes && first &&
+                    !issue_command(session, sim::Command{.player = session.viewer, .order = *first}).ok()) {
+                    return;  // the preview allowed it, so this is a fault; the log has the reason
+                }
                 if (yes) {
                     (void)issue_command(
                         session, sim::Command{.player = session.viewer, .order = sim::BuyProduction{.colony = colony}});
@@ -3955,7 +3964,8 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
             break;
         case sim::CommandRefusal::not_buyable: {
             // The first queue item decides which notice the original shows.
-            const int item = colony < session.save->colonies.size()
+            const int item = first ? int{first->items.front()}
+                             : colony < session.save->colonies.size()
                                  ? static_cast<std::int16_t>(session.save->colonies[colony].raw[0x115] |
                                                              (session.save->colonies[colony].raw[0x116] << 8))
                                  : -1;
@@ -3972,6 +3982,16 @@ ui::Transition buy_flow(Session& session, std::uint16_t colony) {
     }
     OPENMOO2_LOG_INFO("app", "buy of colony {} refused ({}): notice {:#x}", colony, sim::to_string(r.refusal), number);
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*notice_art, *fonts, text(number, value)));
+}
+
+}  // namespace
+
+ui::Transition buy_flow(Session& session, std::uint16_t colony) {
+    return buy_with_question(session, colony, std::nullopt);
+}
+
+ui::Transition buy_flow(Session& session, const sim::SetBuildQueue& queue) {
+    return buy_with_question(session, queue.colony, queue);
 }
 
 // The build screen's view of a colony.
@@ -4092,6 +4112,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     auto screen = std::make_unique<ui::BuildScreen>(std::move(loaded->view), std::move(loaded->art), std::move(commit),
                                                     std::move(buy), std::move(other), std::move(design));
     *self = screen.get();
+    screen->set_buy_with([&session](const sim::SetBuildQueue& queue) { return buy_flow(session, queue); });
     screen->set_drop_endless(session.options.drop_endless_items);
     screen->set_refresh([&session, colony, from_colonies_list](ui::BuildScreen& shown) {
         auto next = load_build_screen(session, colony, from_colonies_list);

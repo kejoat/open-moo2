@@ -183,6 +183,9 @@ public:
     // BUY (the hot key 'b'): commits the queue and runs the checked buy; returns the box to show, if any. The screen
     // stays, as in the original, and shows what the refresh (set_refresh) gives it when the box is gone.
     using Buy = std::function<Transition(std::uint16_t colony)>;
+    // BUY of a refit that waits for OK (BuildScreenView::refit_kept, #996): the same question and notices, but `queue`
+    // is sent only with the YES that pays for it.
+    using BuyWith = std::function<Transition(const sim::SetBuildQueue& queue)>;
     // Reads the colony anew and calls bought() with it.
     using Refresh = std::function<void(BuildScreen&)>;
     // The hot keys '<' and '>' (docs/re/build-screen.md "Other colony"): the queue is committed like OK without the
@@ -220,6 +223,7 @@ public:
     // edited queue stays.
     void designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
+    void set_buy_with(BuyWith buy) { buy_with_ = std::move(buy); }
     // After BUY (#719): the colony as it is now; the picked line and the modes stay.
     void bought(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
     // The game has another queue for the colony now (a build list was put on it, #295): the edits start again from it.
@@ -270,6 +274,7 @@ private:
     std::shared_ptr<const BuildScreenArt> art_;
     Commit commit_;
     Buy buy_;
+    BuyWith buy_with_{};
     Refresh refresh_{};
     Switch other_colony_;
     OpenDesign open_design_;
