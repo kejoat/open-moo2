@@ -36,8 +36,9 @@ struct PlanetFactsBox {
                                                                   std::string_view name = "<save>",
                                                                   const sim::ViewOptions& options = {});
 
-// Production lost by a race on a planet of this gravity.
-[[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept;
+// Production lost by a race on a planet of this gravity. The original's list doubles it for a heavy gravity race on a
+// planet with little gravity; `fixed` gives what the economy takes.
+[[nodiscard]] int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept;
 
 // Fails like to_economy_state for a bad table count and like read_galaxy_block for a damaged galaxy block.
 [[nodiscard]] Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,

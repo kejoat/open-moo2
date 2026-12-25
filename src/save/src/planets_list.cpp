@@ -192,7 +192,10 @@ bool not_colonizing(const Ship& ship) {
 
 }  // namespace
 
-int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity) noexcept {
+int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept {
+    if (fixed && heavy_gravity_race && gravity == 0) {
+        return 25;
+    }
     const bool normal_race = !light_gravity_race && !heavy_gravity_race;
     if ((light_gravity_race && gravity == 2) || (normal_race && gravity == 2) || (heavy_gravity_race && gravity == 0)) {
         return 50;
@@ -230,7 +233,7 @@ Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::P
                                       .light_gravity = raw[kPlayerLightGravityOffset] != 0,
                                       .heavy_gravity = raw[kPlayerHeavyGravityOffset] != 0,
                                       .water_dweller = raw[kPlayerWaterDwellerOffset] != 0,
-                                      .no_climate_upkeep = raw[kPlayerTolerantOffset] != 0,
+                                      .no_climate_upkeep = raw[kPlayerTolerantOffset] != 0 && !options.planet_numbers,
                                       .food_anywhere = raw[kPlayerTechOffset + 0x1D] == kKnown,
                                       .industry_plus_one = raw[kPlayerTechOffset + 0x6C] == kKnown,
                                       .research_plus_one = raw[kPlayerTechOffset + 0x54] == kKnown};
@@ -342,7 +345,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         row.food = planet.base_food;
         row.max_population = static_cast<std::int16_t>(economy.max_population(static_cast<int>(p), viewer));
         row.minerals = static_cast<std::int16_t>(rules.mineral_industry[std::min<std::size_t>(planet.richness, 4)]);
-        row.gravity_penalty = static_cast<std::int16_t>(gravity_penalty(light_gravity, heavy_gravity, planet.gravity));
+        row.gravity_penalty = static_cast<std::int16_t>(
+            gravity_penalty(light_gravity, heavy_gravity, planet.gravity, options.planet_numbers));
         const std::uint8_t special = star.raw[kStarSpecialOffset];
         const bool special_kind = special == 4 || special == 5 || special == 6 || special == 7 || special == 10;
         if (special_kind && planet.special == special) {

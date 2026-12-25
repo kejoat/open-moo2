@@ -480,8 +480,9 @@ struct ColonyOutlook {
     std::int32_t max_population = 0;
     friend bool operator==(const ColonyOutlook&, const ColonyOutlook&) = default;
 };
-[[nodiscard]] ColonyOutlook colony_outlook(const EconomyState& state, const EconomyRules& rules, int planet,
-                                           int player);
+// `real_upkeep` (fix.ui.planet_numbers): the extra upkeep of a bad climate for a tolerant race too, which pays it.
+[[nodiscard]] ColonyOutlook colony_outlook(const EconomyState& state, const EconomyRules& rules, int planet, int player,
+                                           bool real_upkeep = false);
 
 // The most freighters the empire can scrap now: all but the five of every colonist on its way (0xFF477).
 [[nodiscard]] int freighters_to_scrap(const TurnState& state, PlayerId player);

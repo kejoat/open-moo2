@@ -152,15 +152,22 @@ const sim::PlanetsListPlanet* find(const sim::PlanetsListView& v, std::uint16_t 
 
 TEST_CASE("planets list: the gravity penalty follows the race's gravity pick", "[save][planets]") {
     // light gravity race, heavy gravity race, gravity: 0 low, 1 normal, 2 heavy
-    CHECK(save::gravity_penalty(false, false, 0) == 25);
-    CHECK(save::gravity_penalty(false, false, 1) == 0);
-    CHECK(save::gravity_penalty(false, false, 2) == 50);
-    CHECK(save::gravity_penalty(true, false, 0) == 0);
-    CHECK(save::gravity_penalty(true, false, 1) == 25);
-    CHECK(save::gravity_penalty(true, false, 2) == 50);
-    CHECK(save::gravity_penalty(false, true, 0) == 50);
-    CHECK(save::gravity_penalty(false, true, 1) == 0);
-    CHECK(save::gravity_penalty(false, true, 2) == 0);
+    CHECK(save::gravity_penalty(false, false, 0, false) == 25);
+    CHECK(save::gravity_penalty(false, false, 1, false) == 0);
+    CHECK(save::gravity_penalty(false, false, 2, false) == 50);
+    CHECK(save::gravity_penalty(true, false, 0, false) == 0);
+    CHECK(save::gravity_penalty(true, false, 1, false) == 25);
+    CHECK(save::gravity_penalty(true, false, 2, false) == 50);
+    CHECK(save::gravity_penalty(false, true, 0, false) == 50);
+    CHECK(save::gravity_penalty(false, true, 1, false) == 0);
+    CHECK(save::gravity_penalty(false, true, 2, false) == 0);
+    // The original doubles one penalty; the economy takes 25 (#850).
+    for (int gravity = 0; gravity < 3; ++gravity) {
+        CHECK(save::gravity_penalty(false, true, gravity, true) == (gravity == 0 ? 25 : 0));
+        CHECK(save::gravity_penalty(true, false, gravity, true) == save::gravity_penalty(true, false, gravity, false));
+        CHECK(save::gravity_penalty(false, false, gravity, true) ==
+              save::gravity_penalty(false, false, gravity, false));
+    }
 }
 
 TEST_CASE("planets list: only explored planets that are neither the viewer's nor an outpost are listed",

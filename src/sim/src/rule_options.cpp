@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 135> kRegistry{{
+constexpr std::array<RuleOptionDef, 136> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -657,6 +657,14 @@ constexpr std::array<RuleOptionDef, 135> kRegistry{{
      "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
      "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten.",
      true},
+    {"fix.ui.planet_numbers", F, true, true, "Numbers of a planet", "Zahlen eines Planeten",
+     "1.31: the facts of a planet cut half a unit of food off, the question before a colony writes it as .1, both "
+     "call the upkeep on bad climates free for a tolerant race, and the planets list doubles the penalty of little"
+     " gravity for a race from a heavy world. Fix: the values the game uses.",
+     "1.31: Die Angaben zu einem Planeten schneiden eine halbe Einheit Nahrung ab, die Frage vor einer Kolonie "
+     "schreibt sie als .1, beide nennen den Unterhalt bei schlechtem Klima für ein anpassungsfähiges Volk frei, "
+     "und die Planetenliste verdoppelt den Abzug geringer Schwerkraft für ein Volk von einer schweren Welt. Fix: "
+     "die Werte, mit denen das Spiel rechnet."},
     {"fix.ui.planets_both_ships", F, true, true, "Planets list with both kinds of ships",
      "Planetenliste mit beiden Schiffsarten",
      "1.31: with a colony ship and an outpost ship free at the same time the planets list lights the button for "

@@ -2221,7 +2221,8 @@ std::string colony_figures_text(Session& session, const MapBoxes& boxes, std::ui
         OPENMOO2_LOG_WARN("app", "colony figures: {}", state ? std::string{"no rule tables"} : state.error().message);
         return text;
     }
-    const sim::ColonyOutlook o = sim::colony_outlook(*state, session.rules->economy, planet, session.viewer);
+    const bool fixed = rule_option_on(session, "fix.ui.planet_numbers");
+    const sim::ColonyOutlook o = sim::colony_outlook(*state, session.rules->economy, planet, session.viewer, fixed);
     constexpr std::string_view left =
                                    "\x1A"
                                    "0",
@@ -2234,9 +2235,9 @@ std::string colony_figures_text(Session& session, const MapBoxes& boxes, std::ui
     if (o.food_half % 2 == 0) {
         line(0x65, o.food_half / 2);
     } else {
-        // The original prints the remainder of the half units, so a half shows as ".1" (docs/re/original-bugs.md).
-        text +=
-            format_game_text(boxes.e(0x64), std::array<FormatArg, 4>{left, right, o.food_half / 2, o.food_half % 2});
+        // The original prints the remainder of the half units, so a half shows as ".1" (original-bugs.md Q18).
+        const std::int32_t digit = fixed ? 5 : o.food_half % 2;
+        text += format_game_text(boxes.e(0x64), std::array<FormatArg, 4>{left, right, o.food_half / 2, digit});
     }
     line(0x6B, o.industry);
     line(0x73, o.research);

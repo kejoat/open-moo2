@@ -538,6 +538,7 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
     o.cloaked_ships_stay_hidden = on("opt.view.cloaked_ships_stay_hidden");
     o.count_seen_ships = on("fix.ui.hidden_ship_counts");
     o.name_unseen_guards = on("fix.ui.unseen_guard");
+    o.planet_numbers = on("fix.ui.planet_numbers");
     return o;
 }
 

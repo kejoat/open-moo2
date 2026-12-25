@@ -302,6 +302,7 @@ voice_volume = 100
 #  * fix.ui.no_transport_text: Message without a marked transport
 #  * fix.ui.panel_after_order: Fleet panel after an order
 #  * fix.ui.panel_place: Fleet panel place
+#  * fix.ui.planet_numbers: Numbers of a planet
 #  * fix.ui.planets_both_ships: Planets list with both kinds of ships
 #  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
