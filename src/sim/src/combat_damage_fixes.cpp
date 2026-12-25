@@ -194,6 +194,18 @@ void Combat::fighters_home(int m) {
     OPENMOO2_LOG_DEBUG("sim", "fighter stack {} ({} fighters) is back at ship {}", m, K.i16(m, mf::count), sh);
 }
 
+// 1.31 takes the present owner of the launcher for the attacker: boarding fighters whose carrier was taken do nothing.
+void Combat::stack_boards(int m, int t, int x, int y) {
+    const RecordTable& K = s_.stacks;
+    const int from = K.i16(m, mf::ship);
+    const int side = stack_side(m);
+    if (side == s_.ships.u8(from, sf::owner)) {
+        hooks.capture(from, t, s16(K.i16(m, mf::count)), x, y);
+    } else {
+        resolve_capture(from, t, s16(K.i16(m, mf::count)), x, y, side);
+    }
+}
+
 int Combat::fighters_aboard(int i, int slot) const {
     const int full = s_.ships.u8(i, sf::weapon(slot, sf::w_count)) * kPerBay;
     const auto at = fighters_aboard_.find({i, slot});
