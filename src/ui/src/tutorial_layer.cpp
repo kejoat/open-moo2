@@ -300,7 +300,7 @@ std::optional<render::Rect> TutorialLayer::place_in_boxes() const {
 // What must stay free, in the dots of the box.
 TutorialKeep TutorialLayer::keep_in_boxes() const {
     TutorialKeep keep = box_->keep;
-    for (auto* places : {&keep.box, &keep.buttons, &keep.columns}) {
+    for (auto* places : {&keep.box, &keep.rather, &keep.buttons, &keep.columns}) {
         for (render::Rect& r : *places) {
             r = boxes_.to_box(r);
         }
@@ -318,8 +318,18 @@ std::optional<TutorialLayout> TutorialLayer::free_layout() const {
         return std::nullopt;
     }
     const TutorialKeep keep = keep_in_boxes();
-    return tutorial_layout(place_in_boxes(), keep, boxes_.picture, box_->buttons.size(), turn_, sizes_,
-                           box_->close_fit ? corner_ : 0);
+    const auto within = [this](const TutorialKeep& free) {
+        return tutorial_layout(place_in_boxes(), free, boxes_.picture, box_->buttons.size(), turn_, sizes_,
+                               box_->close_fit ? corner_ : 0);
+    };
+    if (!keep.rather.empty()) {
+        TutorialKeep more = keep;
+        more.box.insert(more.box.end(), keep.rather.begin(), keep.rather.end());
+        if (auto at = within(more)) {
+            return at;
+        }
+    }
+    return within(keep);
 }
 
 std::optional<TutorialLayout> TutorialLayer::layout() const {
@@ -381,7 +391,6 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     return answer;
 }
 
-// The mark of the place pointed at, then the box with heading, text and buttons.
 namespace {
 
 // The lines of a text in a box of this width.
@@ -399,6 +408,7 @@ bool tutorial_text_fits(const MetalArt& art, std::string_view text) {
                                [&](std::int32_t width) { return lines_of(painter, text, width) <= kTutorialLines; });
 }
 
+// The mark of the place pointed at, then the box with heading, text and buttons.
 void TutorialLayer::draw(Surface& surface) {
     if (!box_ || !art_ || art_->frame.empty()) {
         return;

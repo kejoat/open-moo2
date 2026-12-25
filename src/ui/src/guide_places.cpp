@@ -238,6 +238,37 @@ void GalaxyMapScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         }
     }
     give(out, found, ask.button != GuideButton::turn);  // the plates of the bar go down as a whole
+    if (ask.button == GuideButton::turn) {
+        out.rather = own_flights();
+    }
+}
+
+// What the end of a turn moves (#532): the player's ships that have a course, their way and the star they fly to.
+std::vector<render::Rect> GalaxyMapScreen::own_flights() const {
+    constexpr std::int32_t kPoint = 8, kStar = 20, kName = 14;
+    constexpr int kPoints = 6;            // of the way between the two
+    constexpr std::size_t kMostWays = 4;  // with more of them no corner of the map would be free
+    std::vector<render::Rect> out;
+    std::size_t ways = 0;
+    for (std::size_t i = 0; i < view_.fleets.size() && ways < kMostWays; ++i) {
+        const sim::FleetSight& fleet = view_.fleets[i];
+        const std::size_t to = fleet.route_to != sim::kNoStar ? fleet.route_to : fleet.line_to;
+        const auto icon = icon_position(i);
+        if (fleet.owner != view_.viewer || to >= view_.stars.size() || !icon) {
+            continue;
+        }
+        ++ways;
+        const render::Size size = icon_size(i);
+        const render::Point from{icon->x + size.w / 2, icon->y + size.h / 2};
+        const render::Point star = viewport_.to_screen(view_.stars[to].x, view_.stars[to].y);
+        out.push_back({icon->x - kPoint, icon->y - kPoint, size.w + 2 * kPoint, size.h + 2 * kPoint});
+        for (int k = 1; k < kPoints; ++k) {
+            const render::Point at{from.x + (star.x - from.x) * k / kPoints, from.y + (star.y - from.y) * k / kPoints};
+            out.push_back({at.x - kPoint, at.y - kPoint, 2 * kPoint, 2 * kPoint});
+        }
+        out.push_back({star.x - kStar, star.y - kStar, 2 * kStar, 2 * kStar + kName});
+    }
+    return out;
 }
 
 void StarSystemPopup::guide_place(const GuideAsk& ask, GuideAnswer& out) const {

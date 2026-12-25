@@ -248,6 +248,7 @@ public:
     void tick_below(std::optional<render::Point> pointer) override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
+    [[nodiscard]] std::vector<render::Rect> own_flights() const;  // of the player's ships, in the picture
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kMapLargestCanvas; }
     // There is always more room between the stars, or more of them in sight.

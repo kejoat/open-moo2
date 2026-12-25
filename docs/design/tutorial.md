@@ -95,6 +95,9 @@ space with the nebula and a neighbour's star in it, because the home star stands
 only a strip free, the text must fit on one line (steps 13, 23, 31, 32); a test plays the tutorial in both languages and fails when a box would cover what it
 speaks of. Should there be no free place all the same (another campaign, another language), the box stands over the window and leaves only the marked place free.
 
+While TURN is marked (steps 12, 14, 17, 22) the box also leaves the player's flying ships free, their way and the star they fly to, as long as there is another place for it:
+the flight is the one thing that happens then.
+
 **When something comes in between:** a window the step says nothing about reacts as always and has no box, then the step goes on. A screen that is not on
 the way marks its own way back. NO at the colony question, or the closed choice of the target: TURN is marked, and the game asks again next turn. Every shot missed:
 DONE is marked and the next ship goes on.
@@ -134,6 +137,7 @@ Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game i
 
 - **Pace:** 2.6 seconds from bright to bright, eight steps; a new place begins lit.
 - **Calm pictures:** the mark stands still, fully lit.
+- **A button without a lit picture** (the grey ACCEPT of the rules and of the names) has the brackets always: it only gets a little brighter.
 - **Without colour:** with the signs for colour-blind players, and with calm pictures, the brackets stand round every kind of place.
 - The brackets are cut from the player's own picture at run time and fitted to the place; they are corners, never a closed frame.
 
