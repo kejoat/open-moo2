@@ -29,7 +29,8 @@ struct OwnFile {
 
 struct OwnFiles {
     std::map<std::filesystem::path, OwnFile> files{};
-    std::uint32_t full_checks = 0;  // old files taken apart to see whose game they hold
+    std::uint32_t full_checks = 0;   // old files taken apart to see whose game they hold
+    std::filesystem::path unkept{};  // holds another game of which no backup could be made, so it was not written over
 };
 
 }  // namespace openmoo2::app

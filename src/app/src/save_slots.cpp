@@ -347,7 +347,8 @@ std::string prepare_folder(const fs::path& dir) {
 }
 
 // Why a file is not written over: it holds another game, and no copy of it could be made.
-std::string not_kept_error(const fs::path& file) {
+std::string not_kept_error(const Session& session, const fs::path& file) {
+    session.own_files->unkept = file;
     return std::format("{} holds another game that cannot be kept", content::to_utf8(file.filename()));
 }
 
@@ -364,8 +365,9 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
         copy.header.raw[save::kBattleSwitchOffset + i] = session.options.battle.*kBattleSwitchFields[i].field ? 1 : 0;
     }
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
+    session.own_files->unkept.clear();
     if (!keep_other_game(session, file)) {
-        return not_kept_error(file);
+        return not_kept_error(session, file);
     }
     if (std::string err = write_game_save(session, copy, file); !err.empty()) {
         OPENMOO2_LOG_ERROR("app", "slot {} not written to {}: {}", number, log::path_str(file), err);
@@ -809,6 +811,16 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
                : std::format("the save folder cannot be reached ({}).", content::to_utf8(dir)));
     }
     const std::string name = content::to_utf8(game_save_path(session, {}, stem));
+    if (session.own_files->unkept == game_save_path(session, dir, stem)) {
+        return de ? std::format(
+                        "{}. {} enthält ein anderes Spiel, und davon ließ sich keine Kopie anlegen. Deshalb bleibt es, "
+                        "wie es ist. Speichere auf einem anderen Platz.",
+                        what, name)
+                  : std::format(
+                        "{}. {} holds another game, and no copy of it could be made, so it stays as it is. Save to "
+                        "another place.",
+                        what, name);
+    }
     if (session.game_mode != save::SidecarMode::classic &&
         save::is_original_save(first_file_bytes(game_save_path(session, dir, stem), save::kOriginalHeadSize))) {
         return std::format("{}. {}", what, original_save_text(session, name));
@@ -885,7 +897,7 @@ std::string write_closing_save(const Session& session) {
         session.language == Language::german ? "Beim Schließen gesichert" : "Saved when the window was closed");
     const fs::path file = game_save_path(session, dir, kClosedSaveName);
     if (const std::string err =
-            keep_other_game(session, file) ? write_game_save(session, copy, file) : not_kept_error(file);
+            keep_other_game(session, file) ? write_game_save(session, copy, file) : not_kept_error(session, file);
         !err.empty()) {
         OPENMOO2_LOG_ERROR("app", "the second place {} is not written either: {}", log::path_str(file), err);
         return first;
@@ -1065,7 +1077,7 @@ std::string write_turn_save(const Session& session, const fs::path& dir, int slo
             return save::load_save_with_sidecar(fresh).has_value();
         }();
         if (!(whole && take_in()) && !keep_other_game(session, fresh)) {
-            return not_kept_error(fresh);
+            return not_kept_error(session, fresh);
         }
     }
     if (std::string err = write_game_save(session, game, fresh); !err.empty()) {
@@ -1094,7 +1106,8 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     }
     save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = session.language == Language::german ? "Schnellspeicherung" : "Quick save";
-    std::string err = keep_other_game(session, path) ? write_game_save(session, copy, path) : not_kept_error(path);
+    std::string err =
+        keep_other_game(session, path) ? write_game_save(session, copy, path) : not_kept_error(session, path);
     if (err.empty()) {
         OPENMOO2_LOG_INFO("app", "quick save written: {} (stardate {})", log::path_str(path), copy.header.stardate_x10);
     } else {
