@@ -22,9 +22,9 @@
 			"issue": 698,
 			"title": "How should the map show the area of an empire?",
 			"asked": "2026-12-25",
-			"about": "The Remake can show on the galaxy map which area belongs to which empire. It is a setting that is off at first, and you only see empires you know and stars you have explored. In all three ways a place belongs to the empire that owns the nearest star, up to 4 parsecs away. The question is only how it looks.",
+			"about": "The Remake can show on the galaxy map which area belongs to which empire. It is a setting that is off at first, and you only see areas of empires you know. An area can also cover stars you have not explored yet. In all three ways a place belongs to the empire that owns the nearest star, up to 4 parsecs away. The question is only how it looks.",
 			"pictures": [
-				{ "title": "The same map in all ways", "note": "Real pictures of the running program.", "images": [
+				{ "title": "The same map in all ways", "note": "Real pictures of the running program, made anew on 25 December: the thin lines between stars are now visible in every area.", "images": [
 					{ "file": "q96-1.webp", "label": "A: border and dark shade", "alt": "Galaxy map with coloured areas and clear borders", "width": 844, "height": 484 },
 					{ "file": "q96-2.webp", "label": "B: border only", "alt": "Galaxy map with coloured lines round the areas", "width": 844, "height": 484 },
 					{ "file": "q96-3.webp", "label": "C: dark shade only", "alt": "Galaxy map with coloured areas without lines", "width": 844, "height": 484 },
