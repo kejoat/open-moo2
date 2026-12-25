@@ -245,9 +245,9 @@ private:
     }
 
     void own_ship(const Place& p, const TacticalPortrait& portrait) {
-        if (scene_.panel.left.ship < 0) {
+        if (scene_.panel.left.ship < 0) {  // none, or a hidden one: then a word says so
             plain(p);
-            strip(p);
+            scene_.panel.instead.empty() ? strip(p) : ship_heading(p, scene_.panel.instead);
             return;
         }
         window(p, [&](Surface& on) {

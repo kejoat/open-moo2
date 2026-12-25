@@ -1076,6 +1076,9 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         draw_radar(surface, art, panel, state, tick, radar_now);
     }
     if (panel.left.ship < 0) {
+        if (!panel.instead.empty()) {
+            print_centred(surface, fonts, title_style(kTitleFont), kNameX, kTitleY, panel.instead);
+        }
         return;
     }
     draw_panel_ship(surface, art, panel.left, kLeftX, kNameX, state, portrait);

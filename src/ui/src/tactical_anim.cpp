@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
+#include "openmoo2/ui/battle_windows.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/wide_tactical.hpp"
@@ -546,6 +547,9 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         std::min(surface.width() / kTacticalCell, sim::kTacticalGridW),
         std::min(kTacticalViewRows + (surface.height() - kScreenSize.h) / kTacticalCell, sim::kTacticalGridH)};
     panel.viewer = setup.viewer;
+    if (art.hide_cloaked) {
+        hide_battle_turn(panel, known, shown, setup.viewer, art.windows.language);
+    }
     // The computer's turn with a ship of a human player: the word that also stands for the missile warning is 2.
     const bool all = state.step_word == 2 && tactical_human_ship(state);
     const TacticalRadarNow radar_now{
@@ -568,6 +572,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
     // wide name would reach the plain columns the metal is made of.
     TacticalPanel middle = panel;
     middle.left = {};
+    middle.instead.clear();
     middle.tabs = false;
     draw_between_tiles(surface, *art.windows.plan, [&](Surface& on) {
         draw_tactical_panel_frame(on, *art.map);
