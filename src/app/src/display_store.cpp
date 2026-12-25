@@ -117,12 +117,17 @@ DisplayStart start_display(const Options& o) {
         return start;
     }
     start.file = dir / kDisplayFileName;
-    if (const auto text = read_file_text(start.file, kSmallFile)) {
+    const auto text = read_file_text(start.file, kSmallFile, kPatience);
+    if (text) {
         start.memory = parse_display_memory(*text);
         if (!start.memory) {
             OPENMOO2_LOG_WARN("config", "'{}' is damaged; the window starts as the first time",
                               log::path_str(start.file));
         }
+    } else if (text.error().why == ReadError::Why::unreadable) {
+        start.unread = true;
+        OPENMOO2_LOG_WARN("config", "'{}': {}; the window starts as the first time", log::path_str(start.file),
+                          text.error().text());
     }
     return start;
 }
@@ -189,7 +194,8 @@ DisplayKeeper::DisplayKeeper(const platform::Window& window, DisplayStart start)
       start_(std::move(start)),
       at_start_(window.display().memory()),
       seen_(at_start_),
-      written_(start_.memory) {}
+      // A file that could not be read is written over only when the player changes something about the window.
+      written_(start_.unread ? std::optional{worth_remembering(start_, at_start_, at_start_)} : start_.memory) {}
 
 DisplayKeeper::~DisplayKeeper() {
     seen_ = window_.display().memory();
@@ -234,10 +240,10 @@ void DisplayKeeper::save() {
         return;
     }
     if (const std::string error = replace_file(start_.file, format_display_memory(keep)); !error.empty()) {
-        OPENMOO2_LOG_WARN("config", "the window's place is not remembered: {}", error);
-    } else {
-        OPENMOO2_LOG_DEBUG("config", "window remembered in '{}'", log::path_str(start_.file));
+        OPENMOO2_LOG_WARN("config", "the window's place is not remembered yet: {}", error);
+        return;  // tried again after the next change and at the end
     }
+    OPENMOO2_LOG_DEBUG("config", "window remembered in '{}'", log::path_str(start_.file));
     written_ = std::move(keep);
 }
 

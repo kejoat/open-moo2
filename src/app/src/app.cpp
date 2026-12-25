@@ -52,6 +52,7 @@
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hall_store.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/menus.hpp"
@@ -84,7 +85,6 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
-#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/platform/audio_stream.hpp"
@@ -4324,47 +4324,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
-namespace {
-
-// The hall of fame of the session's file: a missing file (or no file) is an empty table, a broken one is logged and
-// also an empty table, so a damaged file never keeps the player from the end of the game.
-sim::HallOfFame load_hall(const Session& session) {
-    sim::HallOfFame hall;
-    if (session.hall_file.empty()) {
-        return hall;
-    }
-    const auto bytes = read_file_bytes(session.hall_file, kSmallFile);
-    if (!bytes) {
-        OPENMOO2_LOG_DEBUG("app", "no hall of fame file yet: {}: {}", log::path_str(session.hall_file),
-                           bytes.error().text());
-        return session.default_hall.value_or(hall);
-    }
-    auto parsed = sim::HallOfFame::parse(*bytes);
-    if (!parsed) {
-        OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.hall_file), parsed.error());
-        return hall;
-    }
-    return std::move(*parsed);
-}
-
-// Writes the table; a failure is logged and the program goes on.
-void save_hall(const Session& session, const sim::HallOfFame& hall) {
-    if (session.hall_file.empty()) {
-        return;
-    }
-    std::error_code ec;
-    std::filesystem::create_directories(session.hall_file.parent_path(), ec);
-    OPENMOO2_LOG_DEBUG("app", "writing the hall of fame to {}", log::path_str(session.hall_file));
-    const std::vector<std::uint8_t> bytes = hall.serialize();
-    // Through a second file: the table of before stays whole when this one cannot be written.
-    if (const auto problem = openmoo2::replace_file(session.hall_file, bytes)) {
-        OPENMOO2_LOG_WARN("app", "hall of fame: '{}': {}", log::path_str(session.hall_file),
-                          file_problem_text(*problem, bytes.size()));
-    }
-}
-
-}  // namespace
-
 // The council screen of the meeting the turn waits at; the count is computed on a copy of it.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& session,
                                                                        const sim::CouncilState& meeting,
@@ -4418,10 +4377,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
             session.default_hall->normalise();
         }
     }
-    sim::HallOfFame hall = load_hall(session);
-    show_names(session, hall);
+    LoadedHall loaded = load_hall(session.hall_file, session.default_hall);
+    if (loaded.unread) {
+        session.file_notices.add(FileNotice::Kind::hall_unread, session.hall_file);
+    }
+    show_names(session, loaded.hall);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(
-        std::move(hall), std::move(*art), [] { return ui::Transition::pop().fading(true, false); },
+        std::move(loaded.hall), std::move(*art), [] { return ui::Transition::pop().fading(true, false); },
         classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key)};
 }
 
@@ -4453,7 +4415,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
     const ui::EndPageKeys keys = classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key;
     // One round per empire of the score list: the ending clips (docs/re/videos.md "Endings"), its score screen, the
     // table. Only the invaders' home star can have several, also computer empires (docs/re/hall-of-fame.md section 1).
-    sim::HallOfFame hall = load_hall(session);
+    LoadedHall loaded = load_hall(session.hall_file, session.default_hall);
+    sim::HallOfFame& hall = loaded.hall;
+    std::vector<HallScore> entered;
     for (const sim::ScoreView& view : scores) {
         // The clips need a sound sink.
         if (end.ending && session.audio_sink != nullptr) {
@@ -4476,6 +4440,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
         entry.difficulty = static_cast<std::uint8_t>(std::clamp(view.difficulty, 0, 4));
         entry.race_name = view.race_name;
         const sim::HallOfFame::Outcome outcome = hall.insert(entry, view.cheated);
+        entered.push_back({.entry = entry, .cheated = view.cheated});
         OPENMOO2_LOG_INFO("app", "hall of fame: empire {} scored {}: {}", view.empire, entry.score,
                           outcome.inserted ? "entered" : "not entered");
         std::string message;
@@ -4496,7 +4461,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
             return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys, glow);
         });
     }
-    save_hall(session, hall);
+    if (!save_hall(session.hall_file, std::move(loaded), entered)) {
+        // Told when the pages of the end are over.
+        finish = [&session, finish = std::move(finish)] {
+            session.file_notices.add(FileNotice::Kind::hall_not_saved, session.hall_file);
+            return finish ? finish() : ui::Transition::pop();
+        };
+    }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::ScreenChain>(std::move(stages), std::move(finish))};
 }
 

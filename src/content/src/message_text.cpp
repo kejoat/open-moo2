@@ -28,6 +28,8 @@ constexpr std::array kGerman{
     Template{"write-error", "Schreibfehler in {0} nach {1} Bytes (Datenträger voll?)."},
     Template{"write-error-short", "Schreibfehler in {0} (Datenträger voll?)."},
     Template{"no-manifest", "{0} fehlt: im Datenordner {1} wurde noch nichts importiert."},
+    Template{"manifest-held",
+             "{0} lässt sich gerade nicht lesen; vielleicht hat ein anderes Programm die Datei offen."},
     Template{"bad-manifest-entry", "{0}: ein Eintrag der Importliste ist nicht lesbar: {1}"},
     Template{"bad-manifest", "{0} ist keine Importliste von OpenMOO2 (Format 1)."},
     Template{"unknown-edition",
