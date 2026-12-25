@@ -76,6 +76,20 @@ TEST_CASE("script room: numbers are read by the same function on every system", 
     CHECK(result.fault == Fault::none);
 }
 
+TEST_CASE("script room: texts of numbers have no signs that systems treat differently",
+          "[scripting][room][determinism]") {
+    Room room(Limits{});
+    const EngineResult result = room.run("texts.lua", R"lua(
+        for _, sign in ipairs{'%#g', '%#G', '%#.3g', '%-+#09.2G', '%0#g'} do
+            local ok, why = pcall(string.format, sign, 1.5)
+            if ok or not why:find("'#' is not allowed", 1, true) then error(sign .. ': ' .. tostring(why)) end
+        end
+        local text = string.format('%g %.3G %#.0f %#.1e %#x %%#g', 1.5, 1.5, 2.0, 2.0, 255)
+        if text ~= '1.5 1.5 2. 2.0e+00 0xff %#g' then error(text) end)lua");
+    INFO(result.message);
+    CHECK(result.fault == Fault::none);
+}
+
 TEST_CASE("script room: no room when fractions would be calculated differently", "[scripting][room][determinism]") {
     for (const int mode : {FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO}) {
         REQUIRE(std::fesetround(mode) == 0);
@@ -93,10 +107,26 @@ TEST_CASE("script room: no room when fractions would be calculated differently",
 
 TEST_CASE("script room: another language of the system changes nothing", "[scripting][room][determinism]") {
     const std::string before = run_reference();
+    const auto only_ascii = [] {
+        Room room(Limits{});
+        const EngineResult result = room.run("spaces.lua", R"lua(
+            for byte = 128, 255 do
+                local sign = string.char(byte)
+                if tonumber(sign .. '5') or tonumber('5' .. sign) or tonumber(sign .. '0x5p1') then error(byte) end
+            end
+            for _, space in ipairs{' ', '\t', '\n', '\v', '\f', '\r', ' \t '} do
+                if tonumber(space .. '-5.5' .. space) ~= -5.5 or tonumber(space .. '+0x1p4') ~= 16.0 then error(space) end
+                if tonumber(space) or tonumber(space .. '-') or tonumber(space .. '- 5.5') then error(space) end
+            end)lua");
+        INFO(result.message);
+        CHECK(result.fault == Fault::none);
+    };
+    only_ascii();
     // Whatever of these the system has; order and classes of letters must stay the same.
     for (const char* name : {"de_DE.UTF-8", "German_Germany.1252", "tr_TR.UTF-8"}) {
         if (std::setlocale(LC_COLLATE, name) != nullptr && std::setlocale(LC_CTYPE, name) != nullptr) {
             CHECK(run_reference() == before);
+            only_ascii();
         }
         std::setlocale(LC_ALL, "C");
         // A comma as decimal point is noticed, not calculated with.
