@@ -6601,6 +6601,61 @@
 			]
 		},
 		{
+			"id": "fix.ui.planets_send_choice",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Kind of ship in the planets list",
+				"de": "Art des Schiffs in der Planetenliste"
+			},
+			"sees": {
+				"en": "Another kind of ship flies off than the one that was chosen.",
+				"de": "Es fliegt eine andere Art Schiff los als die gewählte."
+			},
+			"when": {
+				"en": "With colony ships and outpost ships at the same time, on the second click in the planets list.",
+				"de": "Wenn Kolonieschiffe und Außenpostenschiffe zugleich da sind, beim zweiten Klick in der Planetenliste."
+			},
+			"right": {
+				"en": "Only the kind of ship the player has chosen is sent.",
+				"de": "Nur die Art von Schiff, die der Spieler gewählt hat, wird geschickt."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Keeps the choice; when no such ship is left, the player chooses again.",
+				"de": "Behält die Wahl; ist kein solches Schiff mehr da, wählt der Spieler neu."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-19",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "P208"
+			},
+			"issue": 896,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 896
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 896
+				}
+			]
+		},
+		{
 			"id": "fix.ui.queue_moves",
 			"state": "switch",
 			"group": "screens",

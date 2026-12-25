@@ -387,6 +387,7 @@ notes for its design.
 | P205 | ground fight with nobody on one side | **refuted**: a side without troops is beaten before the first round, no count goes below zero | verified (oracle, 400 fights) | same | none |
 | P206 | colonies list, stars of the small map | **refuted**: they take no click. The routine behind them (0xC47C1) would never end with fewer than ten colonies | verified (DOSBox) | same | none |
 | P207 | build queue, androids with repeat (0xE36DF, 0xBAA3B) | **refuted** for a player: when the android replaces a colonist on a full planet, item and marker are emptied, but the queue closes up by one place only: [-4, -10, 1, 2] becomes [-1, 1, 2]. Window 13 of the turn opens that colony by itself and RETURN closes the gap, so no turn is lost. Without the window (the oracle's turns) nothing is built any more | verified (DOSBox, oracle) | same | none |
+| P208 | planets list, colony ships and outpost ships | after every click on a row the kind of ship is chosen anew (0x9A07B), colony ships first: with outpost ships chosen the next click sends a colony ship, and after the last colony ship an outpost ship, without a question ([`planets-list.md`](planets-list.md) "Buttons") | verified (DOSBox) | same, the Remake too | `fix.ui.planets_send_choice` (#896) |
 
 ### 2.10 Reported faults, checked: colonies, production, research (#651, 2026-12-24)
 

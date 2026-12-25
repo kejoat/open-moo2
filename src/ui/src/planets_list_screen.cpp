@@ -770,6 +770,19 @@ void planets_list_reset_buttons(PlanetsListState& state, const sim::PlanetsListV
     }
 }
 
+void planets_list_keep_choice(PlanetsListState& state, const sim::PlanetsListView& view, std::int8_t chosen) {
+    if (state.list.order.empty() || view.hyperspace_flux || (!view.colony_ship && !view.outpost_ship)) {
+        return;  // both dark, the choice stays
+    }
+    const bool free = chosen == 0 ? view.colony_ship : chosen == 1 && view.outpost_ship;
+    state.ship_button = free ? chosen : std::int8_t{-1};
+    const auto frame = [&](bool available, std::int8_t kind) {
+        return static_cast<std::uint8_t>(!available ? 0 : state.ship_button == kind ? 2 : 1);
+    };
+    state.colony_button = frame(view.colony_ship, 0);
+    state.outpost_button = frame(view.outpost_ship, 1);
+}
+
 void planets_list_bar_frame(PlanetsListState& state) {
     with_bar(state, [](ScrollBar& bar) { bar.pass(); });
 }
@@ -1536,7 +1549,11 @@ Transition PlanetsListScreen::tick() {
         }
     }
     if (check_buttons_ && !state_.warning_open) {
+        const std::int8_t chosen = state_.ship_button;
         planets_list_reset_buttons(state_, view_);
+        if (keep_send_choice_) {
+            planets_list_keep_choice(state_, view_, chosen);
+        }
         // After a question the original looks at all ships of the chosen kind again, also at those with an order.
         state_.looked_at = state_.ship_button == 0 ? 0 : 1;
         for (sim::PlanetsListShip& ship : view_.ships) {

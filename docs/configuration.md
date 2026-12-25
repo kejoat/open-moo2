@@ -304,6 +304,7 @@ voice_volume = 100
 #  * fix.ui.panel_place: Fleet panel place
 #  * fix.ui.planet_numbers: Numbers of a planet
 #  * fix.ui.planets_both_ships: Planets list with both kinds of ships
+#  * fix.ui.planets_send_choice: Kind of ship in the planets list
 #  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
 #  * fix.ui.race_selection_custom_button: Custom race button and picture

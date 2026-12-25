@@ -800,3 +800,31 @@ TEST_CASE("planets list: a draw never moves anything, the picture follows the sc
     speed_test::check_screen_speed(
         [] { return std::make_unique<ui::PlanetsListScreen>(crowd(50), std::make_shared<ui::PlanetsListArt>()); });
 }
+
+TEST_CASE("planets list: with the repair the chosen kind of ship stays after an order (#896)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(20);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    ui::PlanetsListState s = ui::planets_list_initial_state(view);
+    // The check of the original and then the repair, as after a click on a row.
+    const auto after_order = [&](std::int8_t chosen) {
+        ui::planets_list_reset_buttons(s, view);
+        ui::planets_list_keep_choice(s, view, chosen);
+    };
+    after_order(1);  // outpost ships were chosen, one is still free
+    CHECK(s.ship_button == 1);
+    CHECK(s.colony_button == 1);
+    CHECK(s.outpost_button == 2);
+    after_order(0);
+    CHECK(s.ship_button == 0);
+    view.colony_ship = false;  // the last colony ship has its order: nothing is chosen
+    after_order(0);
+    CHECK(s.ship_button == -1);
+    CHECK(s.colony_button == 0);
+    CHECK(s.outpost_button == 1);
+    view.outpost_ship = false;
+    s.ship_button = 1;
+    after_order(1);
+    CHECK(s.ship_button == 1);  // both dark: the original's way, the choice stays
+    CHECK(s.outpost_button == 0);
+}
