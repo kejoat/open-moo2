@@ -73,21 +73,28 @@ void refused(const fs::path& path, const std::string& why) {
     OPENMOO2_LOG_WARN("app", "own picture not used: {}: {}", log::path_str(path), log::untrusted(why, 300));
 }
 
+// Why a picture cannot be used: because of what is in the file, which stays so, or because it could not be read just
+// now.
+struct Refusal {
+    std::string why;
+    bool of_content = false;
+};
+
 // Reads a picture.
-Expected<std::shared_ptr<const formats::RgbImage>, std::string> read_picture(const fs::path& path) {
+Expected<std::shared_ptr<const formats::RgbImage>, Refusal> read_picture(const fs::path& path) {
     const auto start = std::chrono::steady_clock::now();
     const auto bytes = read_file(path, kMostPictureBytes, kMostPictureBytes);
     if (!bytes) {
-        return Unexpected<std::string>{bytes.error()};
+        return Unexpected<Refusal>{Refusal{bytes.error(), false}};
     }
     // The file may have changed since its size was looked at.
     const auto size = formats::png_size(*bytes);
     if (!size || std::int64_t{size->width} * size->height > kMostPicturePixels) {
-        return Unexpected<std::string>{size ? "is too large now" : size.error()};
+        return Unexpected<Refusal>{Refusal{size ? "is too large now" : size.error(), true}};
     }
     auto picture = formats::decode_png(*bytes);
     if (!picture) {
-        return Unexpected<std::string>{picture.error()};
+        return Unexpected<Refusal>{Refusal{picture.error(), true}};
     }
     OPENMOO2_LOG_DEBUG(
         "app", "own picture {} read in {} ms", log::path_str(path),
@@ -95,8 +102,8 @@ Expected<std::shared_ptr<const formats::RgbImage>, std::string> read_picture(con
     return std::make_shared<const formats::RgbImage>(std::move(*picture));
 }
 
-// The pictures read last, the newest at the end, and also why one could not be used: neither is read again as long as
-// the file is the same.
+// The pictures read last, the newest at the end, and also what is wrong in one that cannot be used: neither is read
+// again as long as the file is the same.
 class KeptPictures {
 public:
     // Null and a line in the log when the picture cannot be used.
@@ -108,12 +115,14 @@ public:
             kept_.erase(it);
             it = kept_.end();
         }
+        bool keep = !ec;  // else there is nothing to know the file again by
         if (it == kept_.end()) {
             Kept fresh{path, now, nullptr, {}};
             if (auto picture = read_picture(path); picture) {
                 fresh.picture = std::move(*picture);
             } else {
-                fresh.why = picture.error();
+                fresh.why = picture.error().why;
+                keep = keep && picture.error().of_content;  // a copy may still run: asked again next time
             }
             kept_.push_back(std::move(fresh));
         } else {
@@ -123,8 +132,8 @@ public:
         if (!out) {
             refused(path, kept_.back().why);
         }
-        if (ec) {
-            kept_.pop_back();  // nothing to know it again by
+        if (!keep) {
+            kept_.pop_back();
         }
         std::size_t bytes = 0;
         for (const Kept& k : kept_) {
