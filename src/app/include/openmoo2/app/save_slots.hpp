@@ -140,6 +140,8 @@ struct SaveList {
 // reason they return is for the log (#1084). A question may follow.
 [[nodiscard]] std::string slot_not_saved_text(const Session& session, int number);
 [[nodiscard]] std::string auto_not_saved_text(const Session& session);
+// Why the Remake does not write over a save of the original at `name`; as above.
+[[nodiscard]] std::string original_save_text(const Session& session, const std::string& name);
 // The same for the save of every turn, which is told once until it works again (#1110).
 [[nodiscard]] std::string turn_not_saved_text(const Session& session);
 
