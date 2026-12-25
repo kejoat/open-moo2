@@ -47,6 +47,20 @@ TEST_CASE("explore: the nearest unexplored star that no one else takes", "[sim][
     CHECK(none.guarded == 0);
 }
 
+// The hyperspace flux refuses every trip for some turns.
+TEST_CASE("explore: while nobody can travel the ship waits", "[sim][explore]") {
+    auto view = row();
+    const auto flux = [](std::size_t) { return std::optional{sim::MovePlan{.refused = true}}; };
+    const auto choice = sim::choose_explore_star(view, 0, kNone, kNone, flux);
+    CHECK_FALSE(choice.star);
+    CHECK(choice.wait);
+    CHECK_FALSE(sim::choose_explore_star(view, 0, kNone, kNone, plan).wait);
+    for (sim::StarSight& star : view.stars) {
+        star.explored = true;
+    }
+    CHECK_FALSE(sim::choose_explore_star(view, 0, kNone, kNone, flux).wait);  // nothing is left to wait for
+}
+
 TEST_CASE("explore: a dangerous star is left out and counted", "[sim][explore]") {
     auto view = row();
     std::vector<bool> danger = kNone;
