@@ -54,6 +54,9 @@ struct TacticalMoves {
     TacticalCameraMemory camera{};
     // Result boxes of the last move that still wait for a click (#548); the screen keeps it. Never read by the rules.
     int open_boxes = 0;
+    // Ships that still get WAIT as they come up, after the Remake's key for all of them (#699, #1154); the screen keeps
+    // it. Never read by the rules.
+    std::vector<int> to_wait{};
     // The battle that runs, while its screen is open.
     const TacticalState* state = nullptr;
 

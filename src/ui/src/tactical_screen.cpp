@@ -884,11 +884,13 @@ std::function<void()> keep_open_boxes(TacticalRun& run, int open) {
     };
 }
 
-// How many boxes still wait, for a save (#548). Before the battle has started the number is that of the loaded save,
-// which start() still needs: a new screen hears its canvas and its pointer before that (#1091).
+// How many boxes still wait (#548) and which ships are to wait (#1154), for a save. Before the battle has started the
+// number is that of the loaded save, which start() still needs: a new screen hears its canvas and its pointer before
+// that (#1091).
 void TacticalScreen::note_boxes() {
     if (battle_ && run_ && run_->moves) {
         run_->moves->open_boxes = player_ ? player_->open_boxes() : 0;
+        run_->moves->to_wait = to_pass_;
     }
 }
 
@@ -980,6 +982,7 @@ void TacticalScreen::start() {
         battle_ = std::move(r.battle);
         rounds_ = r.rounds;
         looked_after_ = r.state.current;  // the view is the saved one
+        to_pass_ = r.moves ? r.moves->to_wait : std::vector<int>{};
         camera_->restore(r.moves ? r.moves->camera : sim::TacticalCameraMemory{});
     } else {
         battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
@@ -1390,6 +1393,7 @@ void TacticalScreen::pass_on() {
         }
         if (!battle_->others_to_act(s.combat.ships.u8(s.current, sim::sf::owner))) {
             to_pass_.clear();
+            note_boxes();
             return;
         }
         to_pass_.erase(at);

@@ -109,6 +109,7 @@ std::shared_ptr<sim::TacticalMoves> through_text(const sim::TacticalMoves& moves
     CHECK(out->list == moves.list);
     out->camera = moves.camera;
     out->open_boxes = moves.open_boxes;  // the record holds it in a line of its own
+    out->to_wait = moves.to_wait;        // this too
     return out;
 }
 
@@ -243,6 +244,35 @@ TEST_CASE("battle save: battles saved and loaded over and over end like battles 
     }
     CHECK(ended > 20);
     CHECK(stacks > 0);  // some were saved with missiles in flight
+}
+
+// The key for all ships of a side: those that have not come up yet wait after loading, too, without being asked.
+TEST_CASE("battle save: ships that are still to wait do so after loading (#1154)", "[ui][tactical][battle-save]") {
+    using WaitAll = ui::TacticalScreen::WaitAll;
+    int kept = 0;
+    for (unsigned number = 1; number < 80; number += 4) {  // the battles with ship initiative
+        INFO("battle " << number);
+        const auto screen = open_screen(battle(number), 640);
+        to_wait(*screen);
+        for (int turn = 0; turn < 12 && screen->waiting(); ++turn) {
+            INFO("turn " << turn);
+            if (screen->let_all_wait() == WaitAll::started) {
+                const sim::TacticalMoves& moves = *screen->run()->moves;
+                const std::vector<int> left = moves.to_wait;
+                const auto again = open_screen(loaded(number, moves), 640);
+                CHECK(again->run()->moves->to_wait == left);
+                to_wait(*again);
+                to_wait(*screen);
+                CHECK(sim::format_tactical_state(again->run()->state) ==
+                      sim::format_tactical_state(screen->run()->state));
+                CHECK(again->run()->moves->to_wait == moves.to_wait);
+                kept += left.empty() ? 0 : 1;
+            }
+            screen->order({Order::Kind::done});
+            to_wait(*screen);
+        }
+    }
+    CHECK(kept > 0);
 }
 
 TEST_CASE("battle save: at any moment the moves give the battle as it stands (#439)", "[ui][tactical][battle-save]") {
