@@ -249,7 +249,8 @@ int start(std::span<const std::string_view> args, Start& known) {
     ConfigCreation ordered = rearrange_file(at.file);  // a file of an older version
     std::ranges::move(ordered.done, std::back_inserter(creation.done));
     std::ranges::move(ordered.problems, std::back_inserter(creation.problems));
-    PlayerConfig config = load_config(at.file).config;  // its warnings come from run(), which reads it again
+    LoadedConfig loaded = load_config(at.file);  // its warnings come from run(), which reads it again
+    PlayerConfig config = std::move(loaded.config);
     if (!known.language && config.comfort.language_chosen) {
         known.language = config.comfort.language;
     }
@@ -278,6 +279,15 @@ int start(std::span<const std::string_view> args, Start& known) {
     };
     if (!crash::install(crash_options, &error)) {
         OPENMOO2_LOG_WARN("app", "crash handler not installed: {}", error);
+    }
+    if (!loaded.unread
+             .empty()) {  // held by another program: once more, for the mode and the folders stand in it (#1113)
+        loaded = load_config(at.file);
+        o.settings_unread = !loaded.unread.empty();
+        if (!o.settings_unread) {
+            config = std::move(loaded.config);
+            apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());
+        }
     }
     log_start(o, args, at, creation, config);
 

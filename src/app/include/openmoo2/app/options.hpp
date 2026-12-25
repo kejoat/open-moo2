@@ -95,6 +95,7 @@ struct Options {
     // (app::locate_config); empty = this run has none.
     std::string settings_file{};
     std::string settings_older{};  // one of an older place that could not be read yet (ConfigCreation::unread)
+    bool settings_unread = false;  // settings_file is there, but could not be read: mode and folders are the defaults
     std::string keep_dir{};        // the folder of the hall of fame; empty = that of settings_file
     // SDL's video driver the environment asks for (SDL_VIDEO_DRIVER); main_entry() fills it, empty = SDL chooses.
     std::string video_driver{};

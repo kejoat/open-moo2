@@ -98,13 +98,17 @@ public:
     // unknown lines and the other sections stay. Goes through a temporary file, so a crash never leaves half a file.
     // Returns the error text (file and reason), empty on success; after an error the next call tries it again.
     [[nodiscard]] std::string save(const ComfortSettings& settings, std::chrono::milliseconds patience = {});
+    // change_program_settings for this file.
+    [[nodiscard]] std::string change_program(const std::function<void(ProgramSettings&)>& change);
     // Whether something of `settings` has not got into the file yet.
-    [[nodiscard]] bool misses(const ComfortSettings& settings) const { return !file_.empty() && !(settings == known_); }
+    [[nodiscard]] bool misses(const ComfortSettings& settings) const {
+        return !file_.empty() && !(settings == known_.comfort);
+    }
 
 private:
     std::filesystem::path file_{};
     std::filesystem::path older_{};
-    ComfortSettings known_{};
+    PlayerConfig known_{};
 };
 
 // Writes `text` to `file` through a temporary file; the error text, empty on success.

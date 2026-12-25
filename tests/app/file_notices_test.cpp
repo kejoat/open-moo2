@@ -7,6 +7,7 @@
 #include <string>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -31,6 +32,15 @@ TEST_CASE("file notices: whole sentences in both languages that name the file (#
           "another program. OpenMOO2 tries it again when you leave.");
 }
 
+TEST_CASE("file notices: the window of the first import names the settings file and has room for it (#1113)",
+          "[app][files]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string text = app::settings_unread_import_text("openmoo2.ini", language);
+        CHECK(text.starts_with("openmoo2.ini "));
+        CHECK(render::plain_wrap(text, 608, 1).size() <= 4);  // the lines over the list
+    }
+}
+
 TEST_CASE("file notices: once for each kind, and none where nobody is told (#1113)", "[app][files][classic]") {
     app::Session session;
     session.file_notices.add(Kind::settings_not_saved, "a.ini");
@@ -44,6 +54,8 @@ TEST_CASE("file notices: once for each kind, and none where nobody is told (#111
     CHECK_FALSE(session.file_notices.take());
     session.file_notices.add(Kind::settings_not_saved, "a.ini");  // told already
     CHECK(session.file_notices.empty());
+    session.file_notices.add(Kind::hall_unread, "b.M2");  // the page is empty again
+    CHECK(session.file_notices.take()->kind == Kind::hall_unread);
     // Classic and runs by a machine.
     session.file_notices.add(Kind::hall_not_saved, "b.M2");
     app::show_file_notice(session, stack, false);
