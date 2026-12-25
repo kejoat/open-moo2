@@ -60,7 +60,8 @@ public:
 
     // Runs the text once without questions and commands and says which events it listens to.
     [[nodiscard]] virtual EngineResult load(std::string_view text, const Limits& limits) = 0;
-    // Runs the text and then its function for this event; the calls go to `session`.
+    // Runs the text and then its function for this event; the calls go to `session`. Throws what the game threw while
+    // it answered one of them.
     [[nodiscard]] virtual EngineResult run(std::string_view text, const EventInfo& event, ApiSession& session,
                                            const Limits& limits) = 0;
 };

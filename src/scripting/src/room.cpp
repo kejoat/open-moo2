@@ -218,6 +218,12 @@ void Room::leave(lua_State* lua) {
     std::abort();  // not reached
 }
 
+void Room::leave_with(lua_State* lua, std::exception_ptr thrown) {
+    thrown_ = std::move(thrown);
+    end(Fault::error);
+    leave(lua);
+}
+
 void Room::raise_out_of_memory(lua_State* lua) {
     Room& room = of(lua);
     room.system_refused_ = true;
@@ -375,6 +381,11 @@ EngineResult Room::protect(const Block& block) {
     Room* const outer = std::exchange(running_room, this);
     const int status = lua_pcall(lua_, 1, 0, 1);
     running_room = outer;
+    if (thrown_ != nullptr) {
+        failed_ = true;
+        lua_settop(lua_, 0);
+        std::rethrow_exception(std::exchange(thrown_, nullptr));
+    }
 
     EngineResult result{.instructions = executed_, .printed = printed_};
     if (abort_ == Fault::instructions || (status == LUA_OK && executed_ > limits_.instructions)) {
