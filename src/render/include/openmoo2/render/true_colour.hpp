@@ -5,6 +5,7 @@
 // transparency on top, and the screen's 256-colour picture as such a layer. Presentation only. No SDL.
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/render/framebuffer.hpp"
@@ -25,6 +26,16 @@ struct SourcePlace {
     double top = 0;
     double step = 1;
 };
+
+// The source pixels that make each target pixel along one side: `taps` weights (together 1) from `first` on, which may
+// begin before the picture and end behind it.
+struct Reaches {
+    std::size_t taps = 0;
+    std::vector<std::int32_t> first{};
+    std::vector<float> weights{};  // taps for each target pixel
+};
+// `count` target pixels from the source pixel `start` on, `step` source pixels each: a soft cubic curve.
+[[nodiscard]] Reaches reaches_of(std::int32_t count, double start, double step);
 
 // `size` pixels of the picture, larger or smaller, with a soft cubic curve (Mitchell and Netravali, as the films).
 // Beyond the picture's edge its last pixels go on. `dst` is resized; 3 channels give an opaque picture.

@@ -18,6 +18,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/own_scene.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::ui {
@@ -45,6 +46,11 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "invader-room"; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    // Pictures of the player's own (Remake, #1021) of the cave, with which the scene begins, and of the speaker close
+    // up; null = none.
+    void set_own_pictures(std::shared_ptr<const OwnHalls> cave, std::shared_ptr<const OwnHalls> speaker);
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override;
+    void set_scene_hole(std::uint8_t colour) override { present().set_hole(colour); }
     void draw(Surface& surface) override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
@@ -53,10 +59,15 @@ public:
 
 private:
     void draw_frame();
+    // The painting of the moment: the cave, or the speaker, who is shown again and again.
+    [[nodiscard]] bool speaks() const noexcept { return art_ && frame_ >= art_->loop; }
+    [[nodiscard]] OwnScene& present() noexcept { return speaks() ? speaker_ : cave_; }
 
     std::shared_ptr<const InvaderRoomArt> art_;
     bool animated_ = true;
     render::Framebuffer8 picture_{kScreenSize};
+    OwnScene cave_{"invaders' cave"};
+    OwnScene speaker_{"invaders' speaker"};
     std::size_t frame_ = 0;
     std::int32_t clock_ = 0;
 };

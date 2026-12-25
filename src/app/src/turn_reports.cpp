@@ -12,6 +12,7 @@
 #include "battle_questions.hpp"
 #include "event_films.hpp"
 #include "job_memory.hpp"
+#include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
@@ -397,8 +398,10 @@ ui::Transition next_invader_notice(Session& session) {
             OPENMOO2_LOG_WARN("app", "{}", art.error());
             return ui::Transition::stay();
         }
-        return ui::Transition::push(
-            std::make_unique<ui::InvaderRoomScreen>(std::move(*art), session.options.animations));
+        auto room = std::make_unique<ui::InvaderRoomScreen>(std::move(*art), session.options.animations);
+        room->set_own_pictures(own_pictures(session, OwnPicture::invaders_cave),
+                               own_pictures(session, OwnPicture::invaders));
+        return ui::Transition::push(std::move(room));
     }
     auto film = event_film(session, kWaveClip);
     if (!film) {
@@ -503,6 +506,7 @@ ui::Transition next_turn_report(Session& session) {
                 session.pending_news.clear();
                 // The map fades out, the studio shows at once; its end fades out and the map in.
                 auto news = std::make_unique<ui::NewsScreen>(std::move(*studio), session.options.animations);
+                news->set_own_pictures(own_pictures(session, OwnPicture::news));
                 news->set_original_clicks(session.program_mode.value_or(session.game_mode) ==
                                           save::SidecarMode::classic);
                 return ui::Transition::push(std::move(news)).fading(true, false);

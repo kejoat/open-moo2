@@ -136,7 +136,7 @@ Transition HumanAnswerScreen::tick() {
 
 // Draws the scene and menu.
 void HumanAnswerScreen::draw(Surface& surface) {
-    draw_audience(surface, *art_, view_, state_);
+    draw_audience(surface, *art_, view_, state_, own_.shown() ? std::optional{own_.hole()} : std::nullopt);
 }
 
 }  // namespace openmoo2::ui

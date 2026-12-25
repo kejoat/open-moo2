@@ -49,7 +49,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K18 | **Enemy ships with the better cloak stay hidden** from the pointer, SCAN and the panel of a battle while they cannot be shot at (#470) | medium | S | on | **built** (`battle_hide_cloaked`) |
 | K19 | **Names on the leaders' star map** on a wide window: own colonies and their leaders (key N) | medium | M | on | **built** (`leaders_map_names`, #469, [`widescreen.md`](widescreen.md) "The leaders screen") |
 | K20 | **Card about one leader** on a very wide window, with what every skill gives (key K) | medium | M | on | **built** (`leaders_card`, #469, same section) |
-| K22 | **A hall of the council from the player's own picture**, with a seat for every voter (#904, [`own-pictures.md`](own-pictures.md)) | low: for who has such a picture | M | on | **built, a trial** (`own_pictures`) |
+| K22 | **Scenes from the player's own pictures**: the council with a seat for every voter (#904), audience, news and the invaders' room (#1021, [`own-pictures.md`](own-pictures.md)) | low: for who has such a picture | M | on | **built, a trial** (`own_pictures`) |
 | K21 | **Save and leave in a battle** (Esc, F5, F9) | high: a long battle need not be fought in one go | M | on | **built** (`save_in_battle`, #439, [`battle-save.md`](battle-save.md)) |
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | on | **built** (`battle_wait_all`, #699, below) |
 | K22 | **The view follows the turn in a battle** | medium: ships that have drifted apart are found | S | on | **built** (`battle_follow`, #1096, below) |

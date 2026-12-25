@@ -1,8 +1,9 @@
-# Pictures of the player's own (issue #904)
+# Pictures of the player's own (issues #904, #1021)
 
-Status 2026-12-24: a trial, built for one scene, the council. Remake only; Classic never looks for such pictures.
+Status 2026-12-24: council, audience, news and the invaders' room. Remake only; Classic never looks for such pictures.
 
-A player may put his own painting of the council hall behind the meeting. It is shown in true colours with the window's own pixels, as wide as
+A player may put his own painting behind these scenes. The council, which has seats and figures of its own rules, comes first; "The other scenes" below says
+what is different there. The council's painting is shown in true colours with the window's own pixels, as wide as
 the window, and may have up to 32 round windows for the voters. Everything else is the player's data as before: the leaders' heads, the
 candidates, the texts and the menus. **The program contains and ships no such picture**, and nobody needs one: without it every pixel is as before.
 
@@ -17,6 +18,15 @@ candidates, the texts and the menus. **The program contains and ships no such pi
    be on, because the picture fills the window.
 
 The folder is read when a council meets, so a new picture shows at the next meeting.
+
+The other scenes have folders beside it, need no text file, and are switched off by the same setting:
+
+| Folder | Scene |
+|---|---|
+| `pictures/audience` | the room of an audience with another empire, one painting for all races; also the answer of a second human |
+| `pictures/news` | the news studio |
+| `pictures/invaders` | the invaders' speaker close up |
+| `pictures/invaders-cave` | their cave, with which that scene begins (less than 3 seconds) |
 
 ## Which picture, and where
 
@@ -58,6 +68,33 @@ The folder is read when a council meets, so a new picture shows at the next meet
 
 It does not use the canvas (640 to 1280 columns), so **32:9 costs no wider canvas**: only this scene is painted that wide.
 
+## The other scenes
+
+There the original draws figures and lights **onto** its painting. So the middle of the picture, as high as the picture and 4:3 wide, has to show the original's painting at the same
+place; it may be finer. Left and right of it the player paints what he likes. The picture is always as high as the painting (`ui::place_scene`), and the window's
+sides cut it evenly. A window higher than 4:3 keeps the original's painting.
+
+Code: `ui::ScenePainter` and `ui::OwnScene` (`ui/own_scene.*`). For every picture of the animation:
+
+1. The program knows from all pictures of the scene which pixels ever change by more than 8 of 255 (`ScenePainting::moving`), grows that area by 4 pixels and gives it a soft edge.
+2. Outside of it the window shows the player's picture alone.
+3. Inside it shows the original's picture of the moment, and as much of the player's picture as the original lets its painting shine through:
+
+| Scene | Moving pixels | Shines through | Why |
+|---|---|---|---|
+| audience | 21 to 27 % by race | 0.62 above row 320, below it nothing | the ambassador is half transparent, the lamp and the light at his feet are not; measured with the room's own lines in the pictures of all 13 races, 2026-12-24 (0.54 to 0.69 by rows) |
+| news | 6 % | nothing | head and arms of the reader, the screens on the wall and in the desk are solid |
+| invaders, speaker | 68 % | nothing | the creature fills the painting |
+| invaders, cave | 31 % | everything | only the light of the fire moves, so just the difference to the painting at rest is added to the picture |
+
+4. Towards the left and right edge of the painting (24 columns) the original fades into the picture, so a light that flickers does not end in a line. The news studio's wall screen that the painting's edge
+   cuts off is still at its outer end for the same reason.
+
+If the middle equals the original's painting, nothing of this can be seen; the more it differs, the more a soft outline of the old painting shows around what moves. While a
+room fills at the beginning of an audience, and in the empty room of a refusal, only what is there at that moment is the original's.
+
+Painting at rest: the first picture of the audience's entrance, the first of the studio and of the cave, the first of the speaker's loop (picture 25 of the room).
+
 ## Files from outside
 
 A picture may come from anywhere. Before it is used:
@@ -71,7 +108,7 @@ A picture may come from anywhere. Before it is used:
 | text file | every number is whole and fits the picture, at most 32 windows of at most a third of its width and height, the size line equals the picture's size |
 | folder | the first 16 PNG files among the first 1000 entries |
 
-What fails gives the usual hall and **one line in the log** with the file and the reason. A picture that changed between the look at the folder and the
+What fails gives the usual painting and **one line in the small log** (`logs/openmoo2.log`, always kept) with the file and the reason. It also says how many pictures of a folder can be used. A picture that changed between the look at the folder and the
 meeting is checked again.
 
 A picture is read once: it stays in memory until the program ends (as many bytes as it has pixels, times 3; at most 64 MB for all of them, the oldest goes first), so only the
@@ -80,4 +117,5 @@ first meeting waits for the file. A changed file is read again, and so is one th
 ## Limits of the trial
 
 - PNG only, because the program reads nothing else. A JPEG has to be saved as PNG first; the program says so in its log when it finds one. Reading it would need another library.
-- One scene. The others (audience, news, invaders' room) have moving parts in their paintings.
+- The player's part of a picture stands still.
+- The films and the main menu do not take such pictures.

@@ -33,6 +33,12 @@ public:
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
+    // Pictures of the room of the player's own (Remake, #1021); null = none.
+    void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) { own_.set_pictures(std::move(pictures)); }
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override {
+        return audience_scene(own_, frame, *art_, state_);
+    }
+    void set_scene_hole(std::uint8_t colour) override { own_.set_hole(colour); }
     void draw(Surface& surface) override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
     [[nodiscard]] bool fills_height() const noexcept override { return true; }
@@ -45,6 +51,7 @@ private:
     sim::AudienceView view_;
     std::shared_ptr<const AudienceArt> art_;
     AudienceState state_{};
+    OwnScene own_{"answer in the audience"};
     HumanAnswer answered_;
     std::shared_ptr<void> held_{};
     render::Point pointer_{};

@@ -207,7 +207,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 16 | glow | `monitor_glow` | F |
 |  | 17 | dark corners | `monitor_corners` | F |
 |  | 18 | curve | `monitor_curve` | F |
-| Pictures | 19 | scenes from the player's own pictures (#904) | `own_pictures` | - |
+| Pictures | 19 | scenes from the player's own pictures (#904, #1021) | `own_pictures` | - |
 
 19 rows, 5 headings; the size of the picture comes with #454, so 18 today.
 

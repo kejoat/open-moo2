@@ -41,6 +41,14 @@ public:
         return current_ ? current_->frame_rows() : FrameRows{};
     }
     [[nodiscard]] bool framed() const noexcept override { return current_ && current_->framed(); }
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override {
+        return current_ ? current_->true_scene(frame) : TrueScene{};
+    }
+    void set_scene_hole(std::uint8_t colour) override {
+        if (current_) {
+            current_->set_scene_hole(colour);
+        }
+    }
     [[nodiscard]] std::optional<FilmFrame> film() const override { return current_ ? current_->film() : std::nullopt; }
     [[nodiscard]] bool fills_height() const noexcept override { return current_ && current_->fills_height(); }
 

@@ -63,6 +63,7 @@ openmoo2_add_module(ui
         src/report_screen.cpp
         src/council_screen.cpp
         src/own_hall.cpp
+        src/own_scene.cpp
         src/score_screen.cpp
         src/screen_chain.cpp
         src/fleets_actions.cpp
