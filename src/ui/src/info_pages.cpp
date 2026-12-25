@@ -64,6 +64,8 @@ RaceCard race_card(const InfoPlaces& places, std::size_t slot) {
     return {{x, y, x + pitch - 9, y + step - 13}, {x + 3, y + 4}, pitch - 196, step - 183};
 }
 
+constexpr std::int32_t kTraitTop = 22;  // of the first trait on a card
+
 // The graph's axes, tick marks and year labels.
 void draw_axes(Surface& surface, const InfoArt& art, const sim::InfoView& view, const InfoState& state) {
     std::size_t tick = 0;
@@ -316,12 +318,14 @@ void draw_races_page(Surface& surface, const InfoArt& art, const sim::InfoView& 
             print_centred(surface, fonts, name, centre, at.y, heading);
             draw_empire_sign(surface, {centre - render::text_width(fonts, name, heading) / 2 - kSignBox, at.y + 7},
                              e.colour);
-            const render::FontFace& face = fonts.faces[2];
-            std::int32_t y = at.y + 22;
             if (k < art.traits.size()) {  // the loader makes one list for each empire of the view it was given
-                for (const std::string& text : art.traits[k]) {
-                    print(surface, fonts, style(2, empire_text(surface, e.colour)), {at.x, y}, text);
-                    y += face.height + face.vspace;
+                const std::vector<std::string>& traits = art.traits[k];
+                const RaceTraitPlaces places = race_trait_places(fonts, traits.size(), card.higher, state.all_traits);
+                const render::TextStyle text = style(places.font, empire_text(surface, e.colour));
+                std::int32_t y = at.y + kTraitTop;
+                for (const std::string& trait : traits) {
+                    print(surface, fonts, text, {at.x, y}, trait);
+                    y += places.pitch;
                 }
             }
         }
@@ -395,3 +399,26 @@ std::vector<std::string> trait_lines(const sim::InfoEmpire& empire, const TraitT
 }
 
 }  // namespace openmoo2::ui::info
+
+namespace openmoo2::ui {
+
+// Letters and step of a race's traits (see the header).
+RaceTraitPlaces race_trait_places(const render::FontSet& fonts, std::size_t count, std::int32_t higher, bool all) {
+    const auto pitch_of = [&](std::size_t font) { return fonts.faces[font].height + fonts.faces[font].vspace; };
+    const RaceTraitPlaces original{.font = 2, .pitch = pitch_of(2)};
+    if (!all || count < 2) {
+        return original;
+    }
+    const std::int32_t room = info::kCardHeight + higher - info::kTraitTop;
+    const auto steps = static_cast<std::int32_t>(count) - 1;
+    for (const std::size_t font : {std::size_t{2}, std::size_t{1}}) {
+        // The last line needs its letters only.
+        const std::int32_t pitch = std::min(pitch_of(font), (room - fonts.faces[font].height) / steps);
+        if (pitch >= fonts.faces[font].height) {
+            return {.font = font, .pitch = pitch};
+        }
+    }
+    return {.font = 1, .pitch = fonts.faces[1].height};  // more than a race can have
+}
+
+}  // namespace openmoo2::ui
