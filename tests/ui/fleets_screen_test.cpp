@@ -402,8 +402,8 @@ TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]
     hooks.relocation_goal = [](int, int, std::string&) { return sim::RelocationIssue::none; };
     ui::FleetsScreen screen(order_view(), screen_art(), hooks);
     const auto star = [&](std::size_t i) {
-        const render::Point f = ui::fleets_star_field(screen.view(), i);
-        ui::InputEvent e = press_at(f);
+        const render::Rect f = ui::fleets_star_field(screen.view(), i);
+        ui::InputEvent e = press_at({f.x, f.y});
         e.pos = {f.x + 2, f.y + 2};
         return e;
     };
@@ -434,8 +434,8 @@ TEST_CASE("fleets screen: after a move the place in the list of fleets is kept",
     };
     ui::FleetsScreen screen(order_view(), screen_art(), hooks);
     screen.handle(press_at(ui::kFleetsAllAt));
-    const render::Point f = ui::fleets_star_field(screen.view(), 2);
-    ui::InputEvent e = press_at(f);
+    const render::Rect f = ui::fleets_star_field(screen.view(), 2);
+    ui::InputEvent e = press_at({f.x, f.y});
     e.pos = {f.x + 2, f.y + 2};
     screen.handle(e);
     screen.tick();
@@ -480,4 +480,44 @@ TEST_CASE("fleets screen: after a rename the marks stay, after another change th
 TEST_CASE("fleets screen: a draw never moves anything, the picture follows the screen clock (#277)",
           "[ui][fleets][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::FleetsScreen>(order_view(), screen_art()); });
+}
+
+TEST_CASE("fleets screen: a star of the small map takes the pointer on 12 x 13 pixels, a fleet's icon lies over it",
+          "[ui][fleets]") {
+    // The field tables of the running original (#972): from 6 left of and 6 above the star's middle on.
+    sim::FleetsView view = order_view();
+    sim::PlanetsMapStar close = view.stars[1];
+    close.x = static_cast<std::uint16_t>(close.x + 10);  // 4 pixels beside star 1
+    view.stars.push_back(close);
+    view.star_facts.resize(view.stars.size());
+    const render::Rect field = ui::fleets_star_field(view, 1);
+    CHECK(field.w == 12);
+    CHECK(field.h == 13);
+    const render::Point middle = ui::fleets_star_at(view, 1);
+    CHECK(field.x == middle.x - 6);
+    CHECK(field.y == middle.y - 6);
+    for (const bool original : {true, false}) {
+        CAPTURE(original);
+        ui::FleetsHooks hooks;
+        hooks.original_fields = original;
+        ui::FleetsScreen screen(view, screen_art(), hooks);
+        const auto scan = [&](render::Point at) {
+            ui::InputEvent e;
+            e.type = ui::InputEvent::Type::mouse_move;
+            e.pos = at;
+            screen.handle(e);
+            return screen.state().hover_star;
+        };
+        CHECK(scan({field.x, field.y + 12}) == 1);
+        // The middle of the star beside it lies in the field of star 1: the original's table has that one first, the
+        // Remake takes the nearer one.
+        CHECK(scan({middle.x + 4, middle.y + 2}) == (original ? 1 : 3));
+        // The fleet at star 1 has its icon at the upper right of the star, inside the star's field.
+        const render::Point over{middle.x + 2, middle.y - 4};
+        REQUIRE(field.contains(over));
+        CHECK(scan(over) == -1);
+        CHECK(screen.state().hover_icon == 0);
+        CHECK(scan({field.x - 1, field.y + 12}) == -1);  // beside the field: what was scanned last stays
+        CHECK(screen.state().hover_icon == 0);
+    }
 }

@@ -326,16 +326,17 @@ std::int32_t FleetsScreen::cell_at(render::Point at) const {
     return -1;
 }
 
-// The star of the small map under a point, or -1.
+// The star of the small map under a point, or -1. The icons of the fleets lie over the stars.
 std::int32_t FleetsScreen::star_at(render::Point at) const {
-    if (kFleetsMapBox.contains(at)) {
-        for (std::size_t s = 0; s < view_.stars.size(); ++s) {
-            if (button(fleets_star_field(view_, s), 6, 6).contains(at)) {
-                return static_cast<std::int32_t>(s);
-            }
-        }
+    if (!kFleetsMapBox.contains(at) || icon_at(at) >= 0) {
+        return -1;
     }
-    return -1;
+    std::vector<render::Rect> fields;
+    fields.reserve(view_.stars.size());
+    for (std::size_t s = 0; s < view_.stars.size(); ++s) {
+        fields.push_back(fleets_star_field(view_, s));
+    }
+    return star_field_at(fields, at, hooks_.original_fields);
 }
 
 // The fleet icon of the small map under a point, or -1.

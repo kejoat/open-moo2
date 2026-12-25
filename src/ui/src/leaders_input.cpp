@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <format>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
@@ -173,16 +174,20 @@ std::int32_t LeadersScreen::post_at(render::Point at) const {
     return row < posts.size() ? posts[row] : -1;
 }
 
-// A star marker's field is 5 x 5 pixels (hypothesis); a name of the wide map stands for its star.
+// The star of the map under a point; a name of the wide map stands for its star. The icons of the fleets lie over the
+// stars.
 std::int32_t LeadersScreen::star_at(render::Point at) const {
-    if (!layout_.map().box.contains(at)) {
+    const FleetsMapLayout map = layout_.map();
+    if (!map.box.contains(at) || fleet_icon_at(view_, *art_, map, at) >= 0) {
         return -1;
     }
-    for (std::size_t i = view_.stars.size(); i-- > 0;) {
-        const render::Point star = leaders_star_at(view_, i, layout_);
-        if (render::Rect{star.x - 2, star.y - 2, 5, 5}.contains(at)) {
-            return static_cast<std::int32_t>(i);
-        }
+    std::vector<render::Rect> fields;
+    fields.reserve(view_.stars.size());
+    for (const sim::LeadersStar& star : view_.stars) {
+        fields.push_back(small_map_star_field(map, view_.map_scale, star.map.x, star.map.y));
+    }
+    if (const std::int32_t star = star_field_at(fields, at, original_); star >= 0) {
+        return star;
     }
     for (const LeadersMapLabel& label : labels_) {
         if (state_.page == 1 && label.box.contains(at)) {
@@ -530,6 +535,7 @@ void LeadersScreen::show_page(std::size_t page) {
     state_.hover_ship = -1;
     state_.hover = -1;
     state_.scanned = -1;
+    state_.scanned_icon = -1;
     if (page == 0) {
         state_.fleet_icon = view_.fleets.first_own_icon();
         state_.first_row = 0;
@@ -671,8 +677,15 @@ void LeadersScreen::track_pointer(render::Point at) {
     for (const std::int32_t star : {star_at(at), post_at(at)}) {
         if (star >= 0) {
             state_.scanned = star;
+            state_.scanned_icon = -1;
             state_.hover_ship = -1;
         }
+    }
+    // A fleet of the map: the line under it tells its ships, on both pages.
+    if (const std::int32_t icon = art_ ? fleet_icon_at(view_, *art_, layout_.map(), at) : -1; icon >= 0) {
+        state_.scanned_icon = icon;
+        state_.scanned = -1;
+        state_.hover_ship = -1;
     }
 }
 
@@ -814,7 +827,10 @@ Transition LeadersScreen::click(render::Point at) {
     } else if (rect_of(art_->next, moved(kLeaderNextAt, right, upper)).contains(at)) {
         cycle(1);
     } else if (layout_.map().box.contains(at)) {
-        if (const std::int32_t icon = fleet_icon_at(view_, *art_, layout_.map(), at); icon >= 0 && state_.page == 0) {
+        if (const std::int32_t icon = fleet_icon_at(view_, *art_, layout_.map(), at); icon >= 0) {
+            if (state_.page != 0) {
+                return Transition::stay();  // the colony page only names the fleet
+            }
             OPENMOO2_LOG_DEBUG("ui", "leaders screen: fleet icon {} chosen on the small map", icon);
             state_.fleet_icon = icon;
             state_.first_row = 0;

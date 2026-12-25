@@ -152,6 +152,9 @@ struct PlanetsListChoices {
 // The centre of a star's marker on the small map (galaxy coordinates scaled into the map box).
 [[nodiscard]] render::Point map_star_at(const sim::PlanetsListView& view, std::size_t index,
                                         const render::Rect& box = kPlanetMapBox);
+// Its mouse field, 6 x 6 pixels; the scale differs a little from the marker's, as in the original.
+[[nodiscard]] render::Rect map_star_field(const sim::PlanetsListView& view, std::size_t index,
+                                          const render::Rect& box = kPlanetMapBox);
 
 // Sets the SEND buttons and the send choice the way the original does when the screen opens and after every click on a
 // row that has a ship to send. Without a free ship both are dark and take no click, but the choice stays until the list

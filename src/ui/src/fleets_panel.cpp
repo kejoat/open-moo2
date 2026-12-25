@@ -348,16 +348,16 @@ void draw_fleets_star_line(Surface& surface, const FleetsTexts& t, const sim::Fl
 }
 
 // The line for a fleet icon: owner and ship counts.
-void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view, std::size_t icon) {
+void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::FleetsView& view, std::size_t icon,
+                           render::Rect box) {
     if (icon >= view.icons.size()) {
         return;
     }
     const sim::FleetSight& f = view.icons[icon];
-    constexpr render::Rect kBox{0x43, 0xF8, 0xC7, 0x15};
     if (f.owner >= view.race_names.size()) {
         const std::string text = upper_utf8(f.head_name);
         const render::TextStyle style = make_style(4, kMonster, std::nullopt, 4);
-        print(surface, t, style, kBox.x + 0x66 - render::text_width(*t.fonts, style, text) / 2, kBox.y + 5, text);
+        print(surface, t, style, box.x + 0x66 - render::text_width(*t.fonts, style, text) / 2, box.y + 5, text);
         return;
     }
     std::string text = upper_utf8(t.format(kHFleetOf, {std::string_view{view.race_names[f.owner]}}));
@@ -385,10 +385,10 @@ void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::Fl
     render::ParagraphStyle style;
     style.font = font;
     style.hspace = 1;
-    if (render::layout_paragraph(*t.fonts, style, text, kBox.w).height() > kBox.h) {
+    if (render::layout_paragraph(*t.fonts, style, text, box.w).height() > box.h) {
         font = 0;
     }
-    draw_paragraph_in(surface, t, font, colours, 1, text, {kBox.x, kBox.y, kBox.w, kLineHeight}, true, 4);
+    draw_paragraph_in(surface, t, font, colours, 1, text, {box.x, box.y, box.w, kLineHeight}, true, 4);
 }
 
 // The data panel of one ship.
