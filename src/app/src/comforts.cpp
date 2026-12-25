@@ -40,6 +40,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
@@ -551,10 +552,23 @@ void Comforts::open(ui::ComfortAction action) {
     stack_.push(std::move(*screen));
 }
 
+// The question of F9 or the load list of the GAME menu, also with something over them: both tell what the file of the
+// quick save held when they opened.
+bool Comforts::chooses_a_save() const {
+    const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(stack_.find("game-menu"));
+    return !load_question_.expired() || !load_now_.empty() ||
+           (menu != nullptr && menu->state().page == ui::GameMenuPage::load);
+}
+
 // Saves what closing the window here would save (write_auto_save), into a file of its own; or says why not.
 void Comforts::quick_save() {
     if (!session_.in_game) {
         message("no game to save", "There is no game to save", "Es gibt kein Spiel, das man speichern kann");
+        return;
+    }
+    if (chooses_a_save()) {
+        message("a save is being chosen", "Not while you choose what to load",
+                "Nicht, solange du auswählst, was geladen wird");
         return;
     }
     if (session_.turn && !session_.turn->kept && !session_.comforts.save_in_battle) {
@@ -617,9 +631,11 @@ void Comforts::ask_quick_load() {
     }
     const bool running = session_.save != nullptr && stack_.top()->name() != "main-menu";
     const std::string text = quick_load_question(session_, state->stardate_x10, running);
+    const auto standing = std::make_shared<int>(0);  // lives as long as the question
+    load_question_ = standing;
     stack_.push(std::make_unique<ui::ConfirmBoxScreen>(
         std::move(*art), fonts(), render::utf8_to_font_text(text),
-        [this, path](bool yes) {
+        [this, path, standing](bool yes) {
             OPENMOO2_LOG_DEBUG("app", "quick load of {}: yes={}", log::path_str(path), yes);
             if (yes) {
                 load_now_ = path;
