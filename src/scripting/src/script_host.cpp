@@ -236,7 +236,18 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
         return;
     }
 
-    running_ = true;
+    // Busy until this function is left, on every way out: a turn that the player drops while an order is carried out
+    // leaves by an exception of the program's own, which is no std::exception and goes on from here.
+    struct Busy {
+        explicit Busy(bool& flag) : flag_(flag) { flag_ = true; }
+        Busy(const Busy&) = delete;
+        Busy& operator=(const Busy&) = delete;
+        ~Busy() { flag_ = false; }
+
+    private:
+        bool& flag_;
+    };
+    const Busy busy(running_);
     ApiSession session(campaign, limits_.messages_per_turn - state_.messages,
                        limits_.commands_per_turn - state_.commands);
     EngineResult result;
@@ -249,7 +260,6 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
     state_.instructions = used + std::min(result.instructions, limits_.instructions_per_turn - used);
     printed_ += std::min(result.printed, limits.print_lines);
     if (result.fault != Fault::none) {
-        running_ = false;
         stop(result.fault, event, result.message, result.traceback);
         return;
     }
@@ -268,11 +278,9 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
             }
         }
     } catch (const std::exception& error) {
-        running_ = false;
         stop(Fault::error, event, std::format("a command could not be carried out: {}", error.what()), "");
         return;
     }
-    running_ = false;
 }
 
 void ScriptHost::stop(Fault fault, const EventInfo& event, std::string_view message, std::string_view traceback) {
