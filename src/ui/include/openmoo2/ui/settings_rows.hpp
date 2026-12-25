@@ -80,5 +80,7 @@ template <class Part>
 bool step_setting(ComfortSettings& values, const SettingRow& row, int direction);
 // The label of the listed choice closest to the value.
 [[nodiscard]] Bilingual setting_choice_label(const ComfortSettings& values, const SettingRow& row);
+// What the page writes: that label; where the choices are numbers, the number itself (the file may name others).
+[[nodiscard]] std::string setting_choice_text(const ComfortSettings& values, const SettingRow& row, Language language);
 
 }  // namespace openmoo2::ui
