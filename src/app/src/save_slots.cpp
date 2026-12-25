@@ -636,6 +636,14 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     return slot;
 }
 
+SaveSlot look_again(SaveSlot slot) {
+    if (slot.state != SlotState::damaged || slot.trouble != SaveTrouble::held) {
+        return slot;
+    }
+    OPENMOO2_LOG_DEBUG("app", "{} was held by another program: it is read again", log::path_str(slot.file));
+    return read_save_slot(slot.file, slot.number);
+}
+
 std::vector<SaveList> list_saves(const Session& session) {
     std::vector<SaveList> lists;
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;

@@ -122,6 +122,9 @@ struct SaveList {
 
 // What the file holds; never an error, `state` and `problem` tell what is wrong.
 [[nodiscard]] SaveSlot read_save_slot(const std::filesystem::path& file, int number);
+// The same slot read once more when it was held (SaveTrouble::held) as the list was made; any other stays as it is.
+// "Try again in a moment" (held_save_text) is a click on the same row.
+[[nodiscard]] SaveSlot look_again(SaveSlot slot);
 // The lists of the session, the own one first (always there); the others only when they hold a file.
 [[nodiscard]] std::vector<SaveList> list_saves(const Session& session);
 
