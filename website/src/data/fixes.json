@@ -11103,6 +11103,63 @@
 			]
 		},
 		{
+			"id": "fix.combat.minefield_winner",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Who is left after a minefield wins",
+				"de": "Wer nach dem Minenfeld übrig ist, siegt"
+			},
+			"sees": {
+				"en": "Your fleet destroys everything at a colony and is told that it has lost.",
+				"de": "Deine Flotte zerstört an einer Kolonie alles, und es heißt, sie habe verloren."
+			},
+			"when": {
+				"en": "In automatic battles, when the minefield there has sunk at least one attacker.",
+				"de": "In automatischen Kämpfen, wenn das Minenfeld dort mindestens einen Angreifer versenkt hat."
+			},
+			"right": {
+				"en": "Who is left has won, as without a minefield.",
+				"de": "Wer übrig ist, hat gewonnen, wie ohne Minenfeld."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Does not count the attackers the mines sank as defenders.",
+				"de": "Zählt die von Minen versenkten Angreifer nicht als Verteidiger."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "165"
+			},
+			"issue": 833,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 833,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",

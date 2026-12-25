@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 163> kRegistry{{
+constexpr std::array<RuleOptionDef, 164> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -245,6 +245,12 @@ constexpr std::array<RuleOptionDef, 163> kRegistry{{
      "1.31: Das Gerät, mit dem ein Schiff springt, reicht 20 Felder, bei schnelleren Schiffen aber so weit, wie das "
      "Schiff fliegen kann. Fix: 20 Felder für jedes Schiff, wie es die Hilfe des Spiels sagt; ein schnelles Schiff "
      "kann weiterhin weiter fliegen. Ändert Kämpfe."},
+    {"fix.combat.minefield_winner", F, false, true, "Who is left after a minefield wins",
+     "Wer nach dem Minenfeld übrig ist, siegt",
+     "1.31, automatic battles: attackers who lose a ship to a minefield and then destroy every defender still lose "
+     "the battle and must withdraw. Fix: they win. Colonies with a minefield fall more easily.",
+     "1.31, automatische Kämpfe: Angreifer, die ein Schiff an ein Minenfeld verlieren und dann alle Verteidiger "
+     "zerstören, verlieren trotzdem und müssen abziehen. Fix: Sie siegen. Kolonien mit Minenfeld fallen leichter."},
     {"fix.combat.missile_field_share", F, false, true, "The missile field stops half",
      "Das Raketenfeld hält die Hälfte auf",
      "1.31: the field that destroys half of all missiles stops only a third of a large salvo. Fix: it asks "
