@@ -136,6 +136,8 @@ bool ColonyAttack::owns_transports(int player) const {
     return false;
 }
 
+constexpr int kMindReader = 48;  // number of the plain skill (mask 0x10000); the better one follows it
+
 bool ColonyAttack::leader_with_skill_at(int player, int skill, int star) const {
     const auto mask = static_cast<std::uint32_t>(r_.leaders->skills[static_cast<std::size_t>(skill)][1]);
     const auto& ld = s_.leaders;
@@ -168,7 +170,10 @@ MindControlRefusal ColonyAttack::mind_control_refusal(int attacker, int colony) 
         return MindControlRefusal::no_cruiser;
     }
     const int owner = s_.colonies.i8(colony, kCoOwner);
-    if (leader_with_skill_at(owner, 0, star) || leader_with_skill_at(owner, 0, star)) {
+    // fix.leaders.mind_reader_guard: the two forms of the skill the refusal speaks of.
+    const bool readers = r_.leaders->fix_mind_reader_guard;
+    if (leader_with_skill_at(owner, readers ? kMindReader : 0, star) ||
+        leader_with_skill_at(owner, readers ? kMindReader + 1 : 0, star)) {
         return MindControlRefusal::officer;
     }
     return s_.players.u8(owner, kPyMindPick) == 0 ? MindControlRefusal::none : MindControlRefusal::owner_immune;

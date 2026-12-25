@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 144> kRegistry{{
+constexpr std::array<RuleOptionDef, 145> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -460,6 +460,14 @@ constexpr std::array<RuleOptionDef, 144> kRegistry{{
      "derselben Sitzung behält die gesenkten Kosten. Fix: Die Tabellen werden in den Einstellungen des Spiels "
      "(Sidecar oder Remake-Spielstand) gespeichert und beim Laden wiederhergestellt; ein neues Spiel beginnt mit den "
      "Regeltabellen. Keine Wirkung auf ein Spiel, das nicht geladen wird."},
+    {"fix.leaders.mind_reader_guard", F, false, true, "Mind readers protect a colony",
+     "Gedankenleser schützen eine Kolonie",
+     "1.31: a leader who hunts spies keeps a colony from being taken over by mind control, a mind reader does not, "
+     "although the message speaks of one. Fix: mind readers protect it, spy hunters do not. Changes which colonies "
+     "fall.",
+     "1.31: Ein Anführer, der Spione jagt, bewahrt eine Kolonie vor der Übernahme durch Gedankenkontrolle, ein "
+     "Gedankenleser nicht, obwohl die Meldung von einem spricht. Fix: Gedankenleser schützen sie, Spionjäger nicht. "
+     "Ändert, welche Kolonien fallen."},
     {"fix.leaders.spy_hunter", F, false, true, "Every spy hunter finds spies", "Jeder Spionjäger findet Spione",
      "1.31: only leaders with the better form of the skill against spies ever catch one. Fix: the plain form works "
      "too, with 2 % per level and turn (the better one has 3 %). More spies are lost.",

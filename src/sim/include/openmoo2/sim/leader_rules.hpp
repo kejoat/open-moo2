@@ -51,8 +51,12 @@ struct LeaderRules {
     // number of the E string with the name and the print format of the value (the leaders screen).
     RuleMatrix<kLeaderSkillCount, 6> skills{};
 
+    // Set per game, not read from files (rule_fixes.hpp).
+    bool fix_mind_reader_guard =
+        false;  // fix.leaders.mind_reader_guard: mind readers keep a colony, not spy hunters (#812)
     // Two switches of the spies' rules (EspionageRules), here only for the words that explain the skills.
     bool words_spy_hunter = false;
+
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);
 };
