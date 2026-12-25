@@ -12,6 +12,11 @@ from the player's own data at run time.
 **Marks:** *verified* = every pixel of the remake equals a capture (data-gated test
 `tests/ui/build_screen_data_test.cpp`); *static* = read in the code, not compared; *hypothesis* = a guess.
 
+**Opening with Tactical Combat off** (*static*, 0xB4041, #1031): before anything is drawn the design of the largest ship class is made afresh with the
+design routine of the computer players (0x56460; it draws random numbers) and stored in the sixth design slot (player +0x515), whether the class is known
+or not. Ship item -16 is built from that slot, so are the colony ship, transport and outpost ship after their click. `<` and `>` leave the routine and enter
+it again. OpenMOO2: `sim::OpenBuildScreen`.
+
 ## Opening and leaving
 
 CHANGE on the colony screen (`COLPUPS.LBX` 1, 62 x 22 at (519, 123)) and a click on the **queue text** of a colony row in
