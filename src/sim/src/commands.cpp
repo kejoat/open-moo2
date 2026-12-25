@@ -202,6 +202,9 @@ CommandResult check_refit(const TurnState& ts, const EconomyState& st, const Tur
     return {};
 }
 
+// The three built people (docs/re/build-queue.md).
+constexpr int kBuiltFarmer = -4, kBuiltScientist = -6;
+
 // Every item of the new queue must be one the build screen could have put there (docs/re/build-queue.md "Rules").
 CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std::vector<std::int16_t>& items,
                           const std::array<std::int16_t, kQueueSlots>& old_queue,
@@ -213,8 +216,10 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
     const auto available = [&](int q) {
         const int answer = ai.can_build(c, q);
         // building 11 may also take an own outpost's planet: there the check says 2, and the ship list offers it
-        // (0xAFF9E)
-        return was_queued(q) || answer == 1 || (q == kColonyBaseBuilding && answer == 2);
+        // (0xAFF9E). A built person in a full colony: there it says 2 as well, the screen asks, and after YES he is in
+        // the list; when he is finished he takes the place of a colonist (#1268).
+        const bool asks = q == kColonyBaseBuilding || (q <= kBuiltFarmer && q >= kBuiltScientist);
+        return was_queued(q) || answer == 1 || (asks && answer == 2);
     };
     int colony_bases = 0;
     for (std::size_t k = 0; k < items.size(); ++k) {

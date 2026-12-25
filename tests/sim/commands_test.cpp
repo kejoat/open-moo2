@@ -10,7 +10,10 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/command_summary.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -302,6 +305,68 @@ TEST_CASE("commands: buying is refused as the original refuses it", "[commands]"
               CommandRefusal::unknown_player);
         s.colonies.w8(kColony, 6, 1);
         CHECK(apply_command(s, rules, buy()).refusal == CommandRefusal::outpost);
+    }
+}
+
+// The build screen offers him, asks, and puts him into the list after YES (docs/re/build-screen.md "Androids").
+TEST_CASE("commands: a built person can be ordered in a full colony and takes a place there (#1268)", "[commands]") {
+    constexpr std::int16_t kBuiltWorker = -5;
+    constexpr int kKnowsWorker = 0x117 + 8, kPops = 0x0A, kBuiltKind = 8;
+    std::vector<std::string> every;
+    for (const RuleOptionDef& o : rule_option_registry()) {
+        every.emplace_back(o.id);
+    }
+    for (const bool remake : {false, true}) {
+        TurnRules rules = classic_rules();
+        if (remake) {
+            apply_rule_fixes(rules, every);
+        }
+        for (const int limit : {32, 42}) {
+            CAPTURE(remake, limit);
+            TurnState s = small_state();
+            s.planets.w8(0, 5, 4);  // the largest size and the best climate
+            s.planets.w8(0, 8, 9);
+            s.players.w8(kPlayer, 0x8B1, 1);  // eats nothing
+            if (limit == 42) {
+                s.players.w8(kPlayer, 0x8AC, 1);  // lives below the ground as well
+            }
+            s.players.w8(kPlayer, 0x117 + 3, 3);  // the technology and the building for more people
+            s.colonies.w8(kColony, 0x136 + 15, 1);
+            s.colonies.w8(kColony, kPops, limit);
+            for (int k = 0; k < limit; ++k) {
+                s.colonies.w32(kColony, 0x0C + 4 * k, 0x200 | (1U << 7));
+            }
+            TurnState unknown = s;
+            CHECK(apply_command(unknown, rules, queue({kBuiltWorker, -1, -1, -1, -1, -1, -1})).refusal ==
+                  CommandRefusal::item_not_available);
+            s.players.w8(kPlayer, kKnowsWorker, 3);
+            const CommandResult r = apply_command(s, rules, queue({kBuiltWorker, kQueueSpy, -1, -1, -1, -1, -1}));
+            INFO(r.message);
+            REQUIRE(r.ok());
+            CHECK(queue_of(s)[0] == kBuiltWorker);
+            // Finished: as many people as before, one of them built.
+            s.colonies.w16(kColony, 0x125, 20000);
+            EconomyState e;
+            e.players = s.players;
+            e.colonies = s.colonies;
+            e.planets = s.planets;
+            e.stars = s.stars;
+            e.ships = s.ships;
+            e.leaders = s.leaders;
+            e.num_players = s.num_players;
+            e.num_colonies = s.num_colonies;
+            e.num_ships = s.num_ships;
+            Economy econ(e, rules.economy);
+            econ.use_building_routines(true);
+            REQUIRE(econ.colony_race_max_pop(kColony, kPlayer) == limit);
+            econ.apply_colony_changes(kColony, true);
+            CHECK(e.colonies.u8(kColony, kPops) == limit);
+            int built = 0;
+            for (int k = 0; k < limit; ++k) {
+                built += (e.colonies.u32(kColony, 0x0C + 4 * k) & 0xFU) == kBuiltKind ? 1 : 0;
+            }
+            CHECK(built == 1);
+        }
     }
 }
 
