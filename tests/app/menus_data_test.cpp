@@ -20,6 +20,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -318,6 +319,124 @@ TEST_CASE("menus: held files and Continue over the main menu (#1113, #1114, need
                 p.stack.push(std::move(next.next));
                 box("older");
             }
+        }
+    }
+}
+
+// The page of the kept games, what Continue asks and what a click on another game's slot asks; Classic has none of it.
+// OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_DIR)", "[app][menus][data][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool classic : {true, false}) {
+        for (const Language language : {Language::english, Language::german}) {
+            INFO("Classic: " << classic << ", German: " << (language == Language::german));
+            const std::string end = language == Language::german ? "-de" : "-en";
+            Program p(data, classic);
+            p.session.language = language;
+            p.session.options.animations = false;
+            const fs::path dir = test::unique_root("menus-kept");
+            fs::remove_all(dir);
+            fs::create_directories(dir);
+            p.session.save_dir = dir;
+            const std::string suffix = classic ? ".GAM" : ".omsave";
+            // Another game (seed 5) and two states of this one (seed 3).
+            const auto put = [&](const std::string& name, std::uint32_t seed, int date, int hours_ago) {
+                auto game = save::parse_save(test::loadable_galaxy_save_bytes(seed), "s.gam");
+                REQUIRE(game.has_value());
+                game->header.header_u32_0 = save::kFormatVersion;
+                game->header.colony_slot_high_water = 10;
+                game->header.raw[0x102] = 2;  // difficulty
+                game->header.stardate_x10 = static_cast<std::uint16_t>(date);
+                game->header.description = "played";
+                const fs::path file = dir / (name + suffix);
+                if (classic) {
+                    REQUIRE(save::write_original_save_file(file, *game).has_value());
+                } else {
+                    save::Sidecar settings;
+                    settings.mode = save::SidecarMode::modern;
+                    REQUIRE(save::write_remake_game(file, *game, settings, save::kOriginNewGame, {}).empty());
+                }
+                fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hours_ago));
+            };
+            put("KEPT1", 3, 35200, 30);
+            put("KEPT2", 5, 35150, 20);
+            put("SAVE10", 3, 35101, 2);
+            put("SAVE3", 5, 35120, 50);
+
+            auto list = app::open_load_list(p.options, p.session, false);
+            REQUIRE(list.has_value());
+            p.stack.push(std::move(*list));
+            const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
+            REQUIRE(menu != nullptr);
+            REQUIRE(menu->state().lists.size() == (classic ? 1U : 2U));
+            if (!classic) {
+                CHECK(menu->state().lists[1].label == (language == Language::german ? "aufgehoben" : "kept"));
+                CHECK(menu->state().lists[1].rows[0].name.starts_with("KEPT2.omsave: "));  // played last
+                CHECK(menu->state().lists[1].rows[1].name.starts_with("KEPT1.omsave: "));
+                p.stack.handle(press(ui::Key::page_down));
+                REQUIRE(menu->state().list == 1);
+                ui::Surface page;
+                p.stack.draw(page);
+                dump(page, "kept-page" + end);
+            }
+            p.escape();
+            REQUIRE(p.top() == "main-menu");
+
+            // Continue. Classic takes slot 10 as the original; the Remake asks, and NO goes on with it.
+            p.stack.request(app::continue_game(p.options, p.session));
+            if (!classic) {
+                REQUIRE(p.top() == "confirm-box");
+                CHECK_FALSE(p.session.in_game);
+                ui::Surface question;
+                p.stack.draw(question);
+                dump(question, "kept-continue" + end);
+                p.escape();
+            }
+            REQUIRE(p.session.in_game);
+            CHECK(p.session.save->header.stardate_x10 == 35101);
+            CHECK(p.session.own_files->declined.empty() == classic);
+
+            // A slot of another game, of which a further and later state is kept.
+            p.stack.request(p.session.game_menu());
+            REQUIRE(p.top() == "game-menu");
+            p.key('s');
+            ui::InputEvent click;
+            click.button = ui::MouseButton::left;
+            click.pos = {200, 25 + 24 + 31 * 2 + 10};  // the third row
+            click.type = ui::InputEvent::Type::mouse_down;
+            p.stack.handle(click);
+            click.type = ui::InputEvent::Type::mouse_up;
+            p.stack.handle(click);
+            p.stack.handle(press(ui::Key::enter));
+            const auto date_there = [&] { return app::read_save_slot(dir / ("SAVE3" + suffix), 3).stardate_x10; };
+            if (classic) {
+                CHECK(p.top() != "confirm-box");
+                CHECK(date_there() == 35101);
+                continue;
+            }
+            REQUIRE(p.top() == "confirm-box");
+            ui::Surface question;
+            p.stack.draw(question);
+            dump(question, "kept-slot" + end);
+            p.stack.handle(press(ui::Key::enter));  // he has just pressed it for the name
+            REQUIRE(p.top() == "confirm-box");
+            CHECK(date_there() == 35120);
+            p.escape();
+            CHECK(p.top() == "game-menu");
+            CHECK(date_there() == 35120);
+            click.type = ui::InputEvent::Type::mouse_down;
+            p.stack.handle(click);
+            click.type = ui::InputEvent::Type::mouse_up;
+            p.stack.handle(click);
+            p.stack.handle(press(ui::Key::enter));
+            REQUIRE(p.top() == "confirm-box");
+            p.key('y');
+            CHECK(date_there() == 35101);
+            p.stack.tick();
+            CHECK(p.top() != "game-menu");  // written, so the menu closes as after every save
         }
     }
 }

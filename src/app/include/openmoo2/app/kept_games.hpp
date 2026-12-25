@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// What stands in the way of a save (#556, #1122, docs/design/kept-games.md): of each game the state played furthest and
-// the one written last stay, often the same file, for up to ten games: KEPT1, KEPT2 and so on in the folder of the
-// saves. Everybody who writes a save asks a Keeping first.
+// What stands in the way of a save (#556, #1122, docs/design/kept-games.md): it is kept as KEPT1, KEPT2 and so on in
+// the folder of the saves, for up to ten games. A kept state goes only when a later one of the same game has got at
+// least as far. Everybody who writes a save asks a Keeping first.
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/app/own_files.hpp"
@@ -23,6 +24,8 @@ struct Session;
 inline constexpr std::string_view kKeptName = "KEPT";
 // As many as a page of the load list has rows; a game has about a quarter of a megabyte.
 inline constexpr std::size_t kKeptGames = 10;
+// Of one game: dead ends, the way he plays now and what he left last. More are only looks at old saves.
+inline constexpr std::size_t kStatesOfGame = 5;
 // A game younger than this goes first when all places are taken: who tries out new races leaves many of them.
 inline constexpr int kYoungTurns = 10;
 // The end of the name of a copy behind the whole name: SAVE10.omsave.backup. Versions before #1122 kept other games so,
@@ -38,8 +41,8 @@ inline constexpr std::string_view kBackupSuffix = ".backup";
 
 // Who wants to write.
 enum class SaveWriter : std::uint8_t {
-    automatic,  // slot 10, every turn, closing, leaving
-    player,     // a slot he clicked, the quick save
+    automatic,  // slot 10, every turn, closing, leaving, the quick save: nobody is asked
+    player,     // a slot he clicked
     confirmed,  // the same after his YES: what cannot be kept goes
 };
 
@@ -62,7 +65,7 @@ private:
     bool classic_;
     GameIdentity running_;
     GameProgress now_;
-    std::vector<std::filesystem::path> superseded_{};
+    std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>> superseded_{};
 };
 
 // A copy of a file that is no save, beside it with kBackupSuffix, then `.backup-2` and so on; an older one is never
@@ -74,8 +77,9 @@ private:
 // The files of the page "kept": the kept games, then the backups of older versions; each the one played last first.
 [[nodiscard]] std::vector<std::filesystem::path> kept_files(const std::filesystem::path& dir);
 
-// The furthest state of the game in `chosen` that is further than it, among the kept games, the saves of every turn
-// and CLOSED beside it; none = there is none, or the player said NO to it and played on.
+// Of the states of the game in `chosen` that are further than it, the one written last: among the kept games, the
+// saves of every turn, slot 10 and CLOSED beside it. None = there is none, or the player said NO to one of that time or
+// a later one and played on.
 struct FurtherState {
     std::filesystem::path file{};
     GameProgress progress{};

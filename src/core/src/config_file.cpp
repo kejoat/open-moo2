@@ -248,22 +248,23 @@ Key folder_key(std::string_view name, std::string_view meaning, Field field) {
 
 // What "Continue" is not to offer again (app/kept_games.hpp). Its form is the app's; here only its letters count.
 Key declined_states_key() {
-    return {.name = "game_declined_states",
-            .meaning =
-                "The later states of your games that you did not want to continue with; Continue does not offer "
-                "them again.",
-            .values = "written by the program, or empty",
-            .example = "0123456789abcdef:0:0:35200",
-            .read =
-                [](PlayerConfig& c, std::string_view text) {
-                    constexpr std::size_t kMost = 1000;
-                    if (text.size() > kMost || text.find_first_not_of("0123456789abcdef: ") != std::string_view::npos) {
-                        return false;
-                    }
-                    c.comfort.game.declined_states = std::string{text};
-                    return true;
-                },
-            .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.declined_states}; }};
+    return {
+        .name = "game_declined_states",
+        .meaning =
+            "The later states of your games that you did not want to continue with; Continue does not offer "
+            "them again.",
+        .values = "written by the program, or empty",
+        .example = "0123456789abcdef:133795812000000000",
+        .read =
+            [](PlayerConfig& c, std::string_view text) {
+                constexpr std::size_t kMost = 1000;
+                if (text.size() > kMost || text.find_first_not_of("0123456789abcdef:- ") != std::string_view::npos) {
+                    return false;
+                }
+                c.comfort.game.declined_states = std::string{text};
+                return true;
+            },
+        .write = [](const PlayerConfig& c) { return Lines{c.comfort.game.declined_states}; }};
 }
 
 // The keys that need their own reading.

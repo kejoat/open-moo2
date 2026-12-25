@@ -287,6 +287,7 @@ int start(std::span<const std::string_view> args, Start& known) {
         if (!o.settings_unread) {
             config = std::move(loaded.config);
             apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());
+            hide_folders(args, at, config);  // those of the first look were the usual ones
         }
     }
     log_start(o, args, at, creation, config);
