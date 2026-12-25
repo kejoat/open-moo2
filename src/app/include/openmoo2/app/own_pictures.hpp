@@ -20,16 +20,20 @@ inline constexpr std::size_t kMostOwnPictures = 16;                    // looked
 inline constexpr std::size_t kMostFolderEntries = 1000;                // files of any kind passed on the way to them
 inline constexpr std::size_t kMostKeptBytes = 64 * 1024 * 1024;        // of pictures kept after they were read
 
-// The folder of the council's pictures; empty without a folder for saves (runs by a machine).
-[[nodiscard]] std::filesystem::path council_pictures_folder(const std::filesystem::path& save_dir);
+// The paintings a player can replace, each with a folder of its own.
+enum class OwnPicture : std::uint8_t { council, audience, news, invaders, invaders_cave };
 
-// The halls in a folder: every NAME.png with its NAME.txt (render/picture_windows.hpp). Null = there is none, which is
-// the usual case and no error. Only the sizes are read here; OwnHalls::open reads a picture. The pictures read last are
-// kept until the program ends (kMostKeptBytes), so only the first meeting waits for the file; a changed file is read
-// again. Only for the thread of the window.
-[[nodiscard]] std::shared_ptr<const ui::OwnHalls> find_own_halls(const std::filesystem::path& folder);
+// The folder of a painting's pictures; empty without a folder for saves (runs by a machine).
+[[nodiscard]] std::filesystem::path own_pictures_folder(const std::filesystem::path& save_dir, OwnPicture what);
 
-// The halls for the next meeting: null in Classic, with the setting off and without pictures.
-[[nodiscard]] std::shared_ptr<const ui::OwnHalls> own_halls(const Session& session);
+// The pictures in a folder: every NAME.png, for the council with its NAME.txt (render/picture_windows.hpp). Null =
+// there is none, which is the usual case and no error. Only the sizes are read here; OwnHalls::open reads a picture.
+// The pictures read last are kept until the program ends (kMostKeptBytes), so only the first scene waits for the file;
+// a changed file is read again. Only for the thread of the window.
+[[nodiscard]] std::shared_ptr<const ui::OwnHalls> find_own_pictures(const std::filesystem::path& folder,
+                                                                    OwnPicture what);
+
+// The pictures for a scene that opens now: null in Classic, with the setting off and without pictures.
+[[nodiscard]] std::shared_ptr<const ui::OwnHalls> own_pictures(const Session& session, OwnPicture what);
 
 }  // namespace openmoo2::app

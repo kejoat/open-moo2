@@ -246,6 +246,41 @@ HallPlace place_hall(render::Size picture, render::Size area) {
     return {(area.w - (picture.w * scale)) / 2, (area.h - (picture.h * scale)) / 2, scale};
 }
 
+void paint_own_picture(const formats::RgbImage& picture, const HallPlace& place, const SceneFrame& frame,
+                       render::Rgba32Image& out) {
+    const render::PixelView from{
+        .bytes = picture.rgb,
+        .size = {static_cast<std::int32_t>(picture.width), static_cast<std::int32_t>(picture.height)},
+        .channels = 3};
+    const double step = 1 / place.scale;
+    if (place.left < 1) {
+        render::resample(from, {-place.left * step, -place.top * step, step}, frame.area, out);
+        return;
+    }
+    const auto left = static_cast<std::int32_t>(std::lround(place.left));
+    const std::int32_t width = frame.area.w - (2 * left);
+    render::Rgba32Image inner;
+    render::resample(from, {(left - place.left) * step, -place.top * step, step}, {width, frame.area.h}, inner);
+    out.size = frame.area;
+    out.bytes.assign(out.pitch() * static_cast<std::size_t>(frame.area.h), 255);
+    const double reach = kMirrorReach * frame.scale;
+    for (std::int32_t x = 0; x < frame.area.w; ++x) {
+        const std::int32_t outside = std::max({left - x, x - left - width + 1, 0});  // 1 = beside the picture
+        const std::int32_t column = outside == 0 ? x - left : x < left ? outside - 1 : width - outside;
+        const double light = outside == 0 ? 1 : std::clamp(1 - ((outside - 1) / reach), 0.0, 1.0);
+        for (std::int32_t y = 0; y < frame.area.h; ++y) {
+            const auto line = static_cast<std::size_t>(y);
+            std::uint8_t* to = &out.bytes[(line * out.pitch()) + (static_cast<std::size_t>(x) * 4)];
+            for (std::size_t k = 0; k < 3; ++k) {
+                to[k] = column < 0 || column >= width || light <= 0
+                            ? std::uint8_t{0}
+                            : to_byte(light *
+                                      inner.bytes[(line * inner.pitch()) + (static_cast<std::size_t>(column) * 4) + k]);
+            }
+        }
+    }
+}
+
 std::vector<render::PictureWindow> seen_windows(const std::vector<render::PictureWindow>& windows,
                                                 const HallPlace& place, render::Size area) {
     // The part of a length from `middle - half` to `middle + half` that lies between 0 and `end`.
@@ -272,46 +307,11 @@ HallPainter::HallPainter(std::shared_ptr<const formats::RgbImage> picture, std::
                          const HallPlace& place, const SceneFrame& frame, const render::Framebuffer8& old_hall,
                          const formats::Palette& colours)
     : seats_(std::move(seats)), frame_(frame), old_hall_(old_hall), colours_(colours) {
-    paint_backdrop(*picture, place);
+    paint_own_picture(*picture, place, frame, backdrop_);
 }
 
 bool HallPainter::left_side(std::size_t seat) const noexcept {
     return seat < seats_.size() && seats_[seat].x * 2 < frame_.area.w;
-}
-
-// The picture alone, with its mirror image where the area is wider.
-void HallPainter::paint_backdrop(const formats::RgbImage& picture, const HallPlace& place) {
-    const render::PixelView from{
-        .bytes = picture.rgb,
-        .size = {static_cast<std::int32_t>(picture.width), static_cast<std::int32_t>(picture.height)},
-        .channels = 3};
-    const double step = 1 / place.scale;
-    if (place.left < 1) {
-        render::resample(from, {-place.left * step, -place.top * step, step}, frame_.area, backdrop_);
-        return;
-    }
-    const auto left = static_cast<std::int32_t>(std::lround(place.left));
-    const std::int32_t width = frame_.area.w - (2 * left);
-    render::Rgba32Image inner;
-    render::resample(from, {(left - place.left) * step, -place.top * step, step}, {width, frame_.area.h}, inner);
-    backdrop_.size = frame_.area;
-    backdrop_.bytes.assign(backdrop_.pitch() * static_cast<std::size_t>(frame_.area.h), 255);
-    const double reach = kMirrorReach * frame_.scale;
-    for (std::int32_t x = 0; x < frame_.area.w; ++x) {
-        const std::int32_t outside = std::max({left - x, x - left - width + 1, 0});  // 1 = beside the picture
-        const std::int32_t column = outside == 0 ? x - left : x < left ? outside - 1 : width - outside;
-        const double light = outside == 0 ? 1 : std::clamp(1 - ((outside - 1) / reach), 0.0, 1.0);
-        for (std::int32_t y = 0; y < frame_.area.h; ++y) {
-            const auto line = static_cast<std::size_t>(y);
-            std::uint8_t* to = &backdrop_.bytes[(line * backdrop_.pitch()) + (static_cast<std::size_t>(x) * 4)];
-            for (std::size_t k = 0; k < 3; ++k) {
-                to[k] = column < 0 || column >= width || light <= 0
-                            ? std::uint8_t{0}
-                            : to_byte(light *
-                                      inner.bytes[(line * inner.pitch()) + (static_cast<std::size_t>(column) * 4) + k]);
-            }
-        }
-    }
 }
 
 // The head in its window: half way between stretching its disc onto the window and keeping the face's proportions.

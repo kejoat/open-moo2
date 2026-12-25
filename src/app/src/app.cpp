@@ -3389,6 +3389,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
+    screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
     screen->set_escape_leaves(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
     screen->set_original_map(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     if (!session.options.animations) {
@@ -4260,7 +4261,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
         return Unexpected<std::string>{"council screen: no data folder is open"};
     }
     sim::CouncilView view = sim::council_view(meeting, rules);
-    std::shared_ptr<const ui::OwnHalls> halls = own_halls(session);
+    std::shared_ptr<const ui::OwnHalls> halls = own_pictures(session, OwnPicture::council);
     auto art = ui::load_council_art(*session.assets, view, halls != nullptr);
     if (!art) {
         return Unexpected<std::string>{art.error()};

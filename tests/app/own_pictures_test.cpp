@@ -103,16 +103,16 @@ std::vector<std::uint8_t> png_with(render::Size size, const std::vector<std::uin
 
 TEST_CASE("own pictures: the folder lies beside the saves", "[app][own]") {
     const Folders f;
-    CHECK(app::council_pictures_folder(f.saves) == f.council.lexically_normal());
-    CHECK(app::council_pictures_folder(f.saves / "") == f.council.lexically_normal());
-    CHECK(app::council_pictures_folder({}).empty());  // a run by a machine has none
+    CHECK(app::own_pictures_folder(f.saves, app::OwnPicture::council) == f.council.lexically_normal());
+    CHECK(app::own_pictures_folder(f.saves / "", app::OwnPicture::council) == f.council.lexically_normal());
+    CHECK(app::own_pictures_folder({}, app::OwnPicture::council).empty());  // a run by a machine has none
 }
 
 #ifdef _WIN32
 TEST_CASE("own pictures: a file that another program holds is asked again later", "[app][own]") {
     const Folders f;
     write_hall(f.council, "a");
-    const auto halls = app::find_own_halls(f.council);
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(halls != nullptr);
     std::FILE* held = _wfsopen((f.council / "a.png").c_str(), L"rb", _SH_DENYRW);
     REQUIRE(held != nullptr);
@@ -127,7 +127,7 @@ TEST_CASE("own pictures: a file whose name is no text is passed over, the pictur
     for (const std::wstring name : {L"\xD800x.png", L"0\xDC00.png", L"b.\xD800png"}) {
         write(f.council / fs::path(name), std::string("made up"));
     }
-    const auto halls = app::find_own_halls(f.council);
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(halls != nullptr);
     CHECK(halls->halls.size() == 1);
     CHECK(halls->open(0) != nullptr);
@@ -135,7 +135,7 @@ TEST_CASE("own pictures: a file whose name is no text is passed over, the pictur
     const fs::path odd = f.root / fs::path(std::wstring(L"\xD800"));
     fs::create_directories(odd);
     write(odd / "a.png", std::string("made up"));
-    CHECK(app::find_own_halls(odd) == nullptr);
+    CHECK(app::find_own_pictures(odd, app::OwnPicture::council) == nullptr);
 }
 #endif
 
@@ -143,22 +143,22 @@ TEST_CASE("own pictures: a JPEG is no hall, and the PNG beside it is one", "[app
     const Folders f;
     write(f.council / "a.jpg", std::string("\xFF\xD8\xFF\xE0 made up"));
     write(f.council / "b.JPEG", std::string("\xFF\xD8\xFF\xE0 made up"));
-    CHECK(app::find_own_halls(f.council) == nullptr);
+    CHECK(app::find_own_pictures(f.council, app::OwnPicture::council) == nullptr);
     write_hall(f.council, "a");
-    const auto halls = app::find_own_halls(f.council);
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(halls != nullptr);
     CHECK(halls->halls.size() == 1);
 }
 
 TEST_CASE("own pictures: every picture with its text file is a hall", "[app][own]") {
     const Folders f;
-    CHECK(app::find_own_halls(f.council) == nullptr);  // empty
-    CHECK(app::find_own_halls(f.root / "nothing") == nullptr);
-    CHECK(app::find_own_halls({}) == nullptr);
+    CHECK(app::find_own_pictures(f.council, app::OwnPicture::council) == nullptr);  // empty
+    CHECK(app::find_own_pictures(f.root / "nothing", app::OwnPicture::council) == nullptr);
+    CHECK(app::find_own_pictures({}, app::OwnPicture::council) == nullptr);
     write_hall(f.council, "a");
     write_hall(f.council, "b", {900, 300});
     write(f.council / "notes.md", std::string{"no picture"});
-    const auto halls = app::find_own_halls(f.council);
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(halls);
     REQUIRE(halls->halls.size() == 2);
     CHECK(halls->halls[0].size == kSmall);
@@ -228,10 +228,10 @@ TEST_CASE("own pictures: files that cannot be used are left out", "[app][own]") 
         fs::create_directories(f.council / "a.png");
         write(f.council / "a.txt", text);
     }
-    CHECK(app::find_own_halls(f.council) == nullptr);
+    CHECK(app::find_own_pictures(f.council, app::OwnPicture::council) == nullptr);
     // The good one beside it is still used.
     write_hall(f.council, "z");
-    const auto halls = app::find_own_halls(f.council);
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(halls);
     CHECK(halls->halls.size() == 1);
 }
@@ -242,7 +242,7 @@ TEST_CASE("own pictures: a picture cut off in its middle is refused when it is o
     std::vector<std::uint8_t> half = png(test::painted_hall(kSmall, test::hall_windows(kSmall)));
     half.resize(half.size() / 2);
     write(f.council / "a.png", half);
-    const auto halls = app::find_own_halls(f.council);  // its header is whole
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);  // its header is whole
     REQUIRE(halls);
     CHECK(halls->open(0) == nullptr);
 }
@@ -254,20 +254,20 @@ TEST_CASE("own pictures: never in Classic, never with the setting off", "[app][o
     session.save_dir = f.saves;
     session.comforts = ComfortFeatures{};
     session.game_mode = save::SidecarMode::modern;
-    CHECK(app::own_halls(session) != nullptr);  // on by default
+    CHECK(app::own_pictures(session, app::OwnPicture::council) != nullptr);  // on by default
     session.comforts.own_pictures = false;
-    CHECK(app::own_halls(session) == nullptr);
+    CHECK(app::own_pictures(session, app::OwnPicture::council) == nullptr);
     session.comforts.own_pictures = true;  // even if something switched it on
     session.game_mode = save::SidecarMode::classic;
-    CHECK(app::own_halls(session) == nullptr);
+    CHECK(app::own_pictures(session, app::OwnPicture::council) == nullptr);
     session.game_mode = save::SidecarMode::modern;
     session.program_mode = save::SidecarMode::classic;
-    CHECK(app::own_halls(session) == nullptr);
+    CHECK(app::own_pictures(session, app::OwnPicture::council) == nullptr);
     session.program_mode = save::SidecarMode::modern;
-    CHECK(app::own_halls(session) != nullptr);
+    CHECK(app::own_pictures(session, app::OwnPicture::council) != nullptr);
     CHECK_FALSE(ComfortFeatures::none().own_pictures);
     session.save_dir.clear();  // a run without a folder of its own
-    CHECK(app::own_halls(session) == nullptr);
+    CHECK(app::own_pictures(session, app::OwnPicture::council) == nullptr);
 }
 
 TEST_CASE("own pictures: damaged picture data with right check sums never gets through as another size", "[app][own]") {
@@ -342,16 +342,16 @@ TEST_CASE("own pictures: picture data in countless pieces is refused, as an enco
 TEST_CASE("own pictures: a picture is read once as long as its file is the same", "[app][own]") {
     const Folders f;
     write_hall(f.council, "a");
-    const auto first = app::find_own_halls(f.council);
+    const auto first = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(first != nullptr);
     const auto picture = first->open(0);
     REQUIRE(picture != nullptr);
-    const auto again = app::find_own_halls(f.council);  // the next meeting
+    const auto again = app::find_own_pictures(f.council, app::OwnPicture::council);  // the next meeting
     REQUIRE(again != nullptr);
     CHECK(again->open(0) == picture);
     // Another file of the same name.
     write_hall(f.council, "a", {900, 450});
-    const auto changed = app::find_own_halls(f.council);
+    const auto changed = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(changed != nullptr);
     const auto other = changed->open(0);
     REQUIRE(other != nullptr);
@@ -365,4 +365,38 @@ TEST_CASE("own pictures: a picture is read once as long as its file is the same"
     CHECK(changed->open(0) == nullptr);
     fs::remove(f.council / "a.png");
     CHECK(changed->open(0) == nullptr);
+}
+
+TEST_CASE("own pictures: every scene has its folder, and only the council needs a text file (#1021)", "[app][own]") {
+    const Folders f;
+    app::Session session;
+    session.comforts = ComfortFeatures{};
+    session.game_mode = save::SidecarMode::modern;
+    session.save_dir = f.saves;
+    for (const auto& [what, name] :
+         {std::pair{app::OwnPicture::audience, "audience"}, std::pair{app::OwnPicture::news, "news"},
+          std::pair{app::OwnPicture::invaders, "invaders"},
+          std::pair{app::OwnPicture::invaders_cave, "invaders-cave"}}) {
+        CAPTURE(name);
+        const fs::path folder = f.root / "pictures" / name;
+        CHECK(app::own_pictures_folder(f.saves, what) == folder.lexically_normal());
+        CHECK(app::own_pictures(session, what) == nullptr);
+        fs::create_directories(folder);
+        write(folder / "16x9.png", png(test::painted_hall(kSmall, {})));
+        write(folder / "broken.png", std::string("no picture"));
+        const auto found = app::own_pictures(session, what);
+        REQUIRE(found != nullptr);
+        REQUIRE(found->halls.size() == 1);
+        CHECK(found->halls[0].size == kSmall);
+        CHECK(found->halls[0].windows.empty());
+        const auto picture = found->open(0);
+        REQUIRE(picture != nullptr);
+        CHECK(picture->width == 800);
+        session.comforts.own_pictures = false;
+        CHECK(app::own_pictures(session, what) == nullptr);
+        session.comforts.own_pictures = true;
+        session.game_mode = save::SidecarMode::classic;
+        CHECK(app::own_pictures(session, what) == nullptr);
+        session.game_mode = save::SidecarMode::modern;
+    }
 }
