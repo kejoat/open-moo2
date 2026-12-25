@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdlib>
 #include <format>
 #include <set>
 #include <sstream>
@@ -759,28 +760,29 @@ std::int32_t tactical_human_side(const sim::TacticalState& state) {
 }
 
 namespace {
-// The pictures of the pointer over the map have their hot point here; the arrow (own ships) has none.
-constexpr std::int32_t kHot = 12;
 std::int32_t cell_of(std::int32_t pixel) {
     return pixel < 0 ? -1 : pixel / kTacticalCell;
 }
 }  // namespace
 
-render::Point tactical_cell(const sim::TacticalState& state, render::Point at, std::optional<render::Point> corner) {
+render::Point tactical_cell(const sim::TacticalState& state, render::Point at, std::optional<render::Point> corner,
+                            std::int32_t hot) {
     const render::Point first = corner.value_or(render::Point{state.view_x, state.view_y});
-    return {cell_of(at.x + kHot) + first.x, cell_of(at.y + kHot) + first.y};
+    return {cell_of(at.x + hot) + first.x, cell_of(at.y + hot) + first.y};
 }
 
-TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at, std::optional<render::Point> corner) {
+TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at, std::optional<render::Point> corner,
+                           std::int32_t hot) {
+    constexpr std::int32_t kStackReach = 4;  // a missile or fighter group is caught this far from its place
     using What = TacticalPick::What;
     const render::Point view = corner.value_or(render::Point{state.view_x, state.view_y});
     const sim::RecordTable& S = state.combat.ships;
     const sim::RecordTable& K = state.combat.stacks;
     TacticalPick p;
     for (int m = 0; m < sim::kTacticalStacks && m < K.count(); ++m) {
-        const std::int32_t dx = K.i16(m, sim::mf::x) - view.x * kTacticalCell - at.x;
-        const std::int32_t dy = K.i16(m, sim::mf::y) - view.y * kTacticalCell - at.y;
-        if (K.i16(m, sim::mf::weapon) > 0 && dx >= 8 && dx <= 16 && dy >= 8 && dy <= 16) {
+        const std::int32_t dx = K.i16(m, sim::mf::x) - view.x * kTacticalCell - (at.x + hot);
+        const std::int32_t dy = K.i16(m, sim::mf::y) - view.y * kTacticalCell - (at.y + hot);
+        if (K.i16(m, sim::mf::weapon) > 0 && std::abs(dx) <= kStackReach && std::abs(dy) <= kStackReach) {
             return {What::stack, m, K.i16(m, sim::mf::x) / kTacticalCell, K.i16(m, sim::mf::y) / kTacticalCell};
         }
     }
@@ -794,13 +796,13 @@ TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at, st
     if (known && state.scan + state.boarding == 0) {
         // The cell a ship flies to is its top-left one: the pointer holds a larger ship at its middle.
         const std::int32_t half = static_cast<std::int32_t>(ring_size(S.u8(state.current, sim::sf::hull_class))) * 10;
-        const int x = cell_of(at.x + kHot - half);
-        const int y = cell_of(at.y + kHot - half);
+        const int x = cell_of(at.x + hot - half);
+        const int y = cell_of(at.y + hot - half);
         if (x >= 0 && y >= 0 && value(x + view.x, y + view.y) == sim::kGridLegal) {
             return {What::move, -1, x + view.x, y + view.y};
         }
     }
-    const render::Point c = tactical_cell(state, at, view);
+    const render::Point c = tactical_cell(state, at, view, hot);
     p.x = c.x;
     p.y = c.y;
     const auto ship_at = [&](int x, int y) {
@@ -811,7 +813,7 @@ TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at, st
     if (p.index < 0 && known) {
         const int v = ship_at(cell_of(at.x) + view.x, cell_of(at.y) + view.y);
         if (v >= 0 && S.u8(v, sim::sf::owner) == S.u8(state.current, sim::sf::owner)) {
-            p.index = v;  // under the arrow
+            p.index = v;  // under the original's arrow, which has its hot point at the corner
         }
     }
     p.what = p.index >= 0 ? What::ship : What::nothing;
@@ -877,8 +879,14 @@ void TacticalScreen::canvas_changed() {
     }
 }
 
-TacticalPick TacticalScreen::pick(render::Point at) const {
-    TacticalPick p = tactical_pick(run_->state, at, camera_->corner(run_->state));
+void TacticalScreen::pointer_changed() {
+    if (run_ && !animating()) {
+        update();  // the box of the cell under the pointer
+    }
+}
+
+TacticalPick TacticalScreen::pick(render::Point at, std::int32_t from_mouse) const {
+    TacticalPick p = tactical_pick(run_->state, at, camera_->corner(run_->state), from_mouse);
     // The original tells everything about a cloaked ship (#470); the Remake keeps it hidden.
     if (p.what == TacticalPick::What::ship && run_->comforts != nullptr && run_->comforts->battle_hide_cloaked &&
         battle_ship_cloaked(run_->state, p.index, setup_.viewer)) {
@@ -946,7 +954,7 @@ void TacticalScreen::start() {
     options_.switches[TacticalSwitch::grid] = r.grid;
     if (r.animations) {
         player_ = std::make_unique<TacticalPlayer>([this](const sim::TacticalState& state) {
-            TacticalSetup next = tactical_setup_at(state, setup_.viewer, mouse_, camera_.get());
+            TacticalSetup next = tactical_setup_at(state, setup_.viewer, mouse_, camera_.get(), hot());
             apply_switches(next, state);
             return next;
         });
@@ -980,7 +988,7 @@ void TacticalScreen::start() {
 }
 
 TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer, std::optional<render::Point> mouse,
-                                const TacticalCamera* camera) {
+                                const TacticalCamera* camera, std::int32_t hot) {
     TacticalSetup next = tactical_setup_from_state(s, viewer);
     if (camera != nullptr) {
         camera->place(next, s);
@@ -998,7 +1006,7 @@ TacticalSetup tactical_setup_at(const sim::TacticalState& s, std::int32_t viewer
     if (!known || !mouse || mouse->y >= rows || s.combat.ships.u8(s.current, sim::sf::owner) != viewer) {
         return next;
     }
-    if (const TacticalPick p = tactical_pick(s, *mouse, render::Point{next.view_x, next.view_y});
+    if (const TacticalPick p = tactical_pick(s, *mouse, render::Point{next.view_x, next.view_y}, hot);
         p.what == TacticalPick::What::move) {
         next.hover_x = p.x - next.view_x;
         next.hover_y = p.y - next.view_y;
@@ -1020,7 +1028,7 @@ void TacticalScreen::update() {
             run_->moves->camera = camera_->memory();
         }
     }
-    setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt, camera_.get());
+    setup_ = tactical_setup_at(s, setup_.viewer, waiting() ? mouse_ : std::nullopt, camera_.get(), hot());
     setup_.tick = tick;
     note_boxes();
     if (player_) {
@@ -1491,15 +1499,10 @@ Transition TacticalScreen::click_map(render::Point at) {
         Transition t = board(p.index);
         if (run_->box_lights_weapons && t.next && t.next->name() == "warning-box") {
             // The box takes the plain pointer, whose hot point is its corner, and has the screen drawn once with it.
-            const TacticalPick on = pick({at.x - kHot, at.y - kHot});
-            const std::size_t cell =
-                static_cast<std::size_t>(on.x) * sim::kTacticalGridH + static_cast<std::size_t>(on.y);
-            box_target_ = TacticalTarget{.list_only = true};
-            if (on.what == What::stack) {
-                box_target_->stack = on.index;
-            } else if (on.what == What::ship && s.grid[cell] == on.index) {  // not one that only the arrow would catch
-                box_target_->ship = on.index;
-            }
+            const TacticalPick on = pick(at, 0);
+            box_target_ = TacticalTarget{.ship = on.what == What::ship ? on.index : -1,
+                                         .stack = on.what == What::stack ? on.index : -1,
+                                         .list_only = true};
             OPENMOO2_LOG_DEBUG("ui", "battle screen: under the box the list is lit for ship {} or stack {}",
                                box_target_->ship, box_target_->stack);
         }
@@ -1624,7 +1627,7 @@ bool TacticalScreen::listed_specials() const {
 // Right button: turns the ship towards the pointer's cell.
 Transition TacticalScreen::turn_towards(render::Point at) {
     const sim::TacticalState& s = run_->state;
-    render::Point cell = tactical_cell(s, at, camera_->corner(s));
+    render::Point cell = tactical_cell(s, at, camera_->corner(s), hot());
     if (camera_->larger()) {  // right of or below the map's last cell
         cell = {std::min(cell.x, sim::kTacticalGridW - 1), std::min(cell.y, sim::kTacticalGridH - 1)};
     }

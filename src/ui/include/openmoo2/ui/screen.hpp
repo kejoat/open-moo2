@@ -187,6 +187,13 @@ public:
     // The pointer cursor number (ui/pointer.hpp: 1..20, kPointerNone = none) at a screen pixel. The original's screens
     // register regions with a cursor number each (the last matching region wins); the default is the normal pointer.
     [[nodiscard]] virtual int pointer_cursor(render::Point /*at*/) const noexcept { return kPointerNormal; }
+    // By the screen stack: the system draws the pointer (the Remake's default) and not one of the original's pictures.
+    void set_system_pointer(bool on) {
+        if (on != system_pointer_) {
+            system_pointer_ = on;
+            pointer_changed();
+        }
+    }
     // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // What a key does in the original where the remake's own use of it is a convenience (Classic,
@@ -317,6 +324,9 @@ public:
 
 protected:
     virtual void canvas_changed() {}
+    // The other kind of pointer is shown from now on: another point of it may count.
+    virtual void pointer_changed() {}
+    [[nodiscard]] bool system_pointer() const noexcept { return system_pointer_; }
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
@@ -326,6 +336,7 @@ protected:
     [[nodiscard]] bool renewed_by_box() const noexcept { return renewed_; }
 
 private:
+    bool system_pointer_ = false;
     std::optional<LiveBox> box_above_{};
     bool covered_ = false;
     bool place_taken_ = false;

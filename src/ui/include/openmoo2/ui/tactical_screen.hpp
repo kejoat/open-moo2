@@ -281,7 +281,8 @@ struct TacticalRun {
 class TacticalCamera;
 [[nodiscard]] TacticalSetup tactical_setup_at(const sim::TacticalState& state, std::int32_t viewer,
                                               std::optional<render::Point> mouse,
-                                              const TacticalCamera* camera = nullptr);
+                                              const TacticalCamera* camera = nullptr,
+                                              std::int32_t hot = kBattlePointerHot);
 // The move boxes of the options panel on a canvas whose first cell is `corner`: one of the current ship's size for
 // every cell it can reach.
 [[nodiscard]] std::vector<render::ClipRect> tactical_legal_boxes(const sim::TacticalState& state, render::Point corner,
@@ -297,12 +298,15 @@ struct TacticalPick {
     int x = 0;       // map cell
     int y = 0;
 };
-// `corner`: the cell in the corner of the screen; none: the battle's own view.
+// `at`: the mouse position; `hot`: from there to the point that counts, right and down (pointer.hpp). `corner`: the
+// cell in the corner of the screen; none: the battle's own view.
 [[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at,
-                                         std::optional<render::Point> corner = std::nullopt);
+                                         std::optional<render::Point> corner = std::nullopt,
+                                         std::int32_t hot = kBattlePointerHot);
 // The map cell under the pointer (its hot point).
 [[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at,
-                                          std::optional<render::Point> corner = std::nullopt);
+                                          std::optional<render::Point> corner = std::nullopt,
+                                          std::int32_t hot = kBattlePointerHot);
 
 class TacticalPlayer;
 struct BattleWindowPlaces;
@@ -352,6 +356,7 @@ public:
 
 protected:
     void canvas_changed() override;
+    void pointer_changed() override;
 
 private:
     [[nodiscard]] bool playable() const noexcept;
@@ -382,7 +387,10 @@ private:
     Transition refused(sim::TacticalRefusal refusal, bool also_hard);  // also_hard: a second box names the hard shield
     Transition ask(int message, const sim::TacticalOrder& order, bool close_options = false);
     [[nodiscard]] TacticalTarget target() const;
-    [[nodiscard]] TacticalPick pick(render::Point at) const;
+    // The one place that knows which point of the shown pointer counts on the map.
+    [[nodiscard]] std::int32_t hot() const noexcept { return system_pointer() ? kSystemPointerHot : kBattlePointerHot; }
+    [[nodiscard]] TacticalPick pick(render::Point at) const { return pick(at, hot()); }
+    [[nodiscard]] TacticalPick pick(render::Point at, std::int32_t from_mouse) const;
     [[nodiscard]] BattleWindowPlaces windows() const;  // those of a wide panel
     // Rows the panel stands lower than in the original, and a point of the canvas in the original's rows of the panel.
     [[nodiscard]] std::int32_t down() const noexcept { return canvas_height() - kScreenSize.h; }

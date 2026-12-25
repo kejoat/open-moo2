@@ -77,7 +77,15 @@ void ScreenStack::set_canvas(render::Size canvas) {
     lay_out();
 }
 
-// Every screen gets the size of the picture it belongs to.
+void ScreenStack::set_system_pointer(bool on) {
+    if (on != system_pointer_) {
+        OPENMOO2_LOG_DEBUG("ui", "the pointer is the system's: {}", on);
+        system_pointer_ = on;
+        lay_out();
+    }
+}
+
+// Every screen gets the size of the picture it belongs to, and which pointer is shown.
 void ScreenStack::lay_out() {
     render::Size picture = kScreenSize;
     for (std::size_t i = 0; i < screens_.size(); ++i) {
@@ -86,6 +94,7 @@ void ScreenStack::lay_out() {
             picture = picture_of(s);
         }
         s.set_canvas(picture);
+        s.set_system_pointer(system_pointer_);
     }
 }
 
