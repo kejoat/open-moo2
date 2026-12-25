@@ -374,9 +374,30 @@ Transition SettingsScreen::key(const InputEvent& e) {
 }
 
 // Mouse and keys of the window.
+void SettingsScreen::resized(std::optional<render::Point> own, render::Point at) {
+    set_frame_shift(0, 0);
+    const render::Point centred = in_frame(at);
+    const bool on_page = own && layout_.panel().rect().contains(*own);
+    if (on_page) {
+        set_frame_shift(centred.x - own->x, centred.y - own->y);
+    }
+    resting_ = in_frame(at);
+    rests_elsewhere_ = on_page && (row_at(*resting_) != row_at(*own) || buttons_.at(*resting_) != buttons_.at(*own));
+    OPENMOO2_LOG_DEBUG("ui", "settings: another size, the pointer is at {},{} of the page{}", resting_->x, resting_->y,
+                       rests_elsewhere_ ? ", on another line: a click does not count" : "");
+}
+
 Transition SettingsScreen::handle(const InputEvent& e) {
     if (refresh_) {
         refresh_(values_, list_.rows);
+    }
+    if (resting_ && (e.type == InputEvent::Type::mouse_move || e.type == InputEvent::Type::mouse_down)) {
+        if (e.pos == *resting_ && (e.type == InputEvent::Type::mouse_move || rests_elsewhere_)) {
+            return Transition::stay();
+        }
+        if (e.pos != *resting_) {
+            resting_.reset();
+        }
     }
     // A key or the other mouse button may open a box, which then gets the release: the drag ends here.
     if (e.type == InputEvent::Type::key_down || (e.type == InputEvent::Type::mouse_down && volume_drag_)) {
@@ -479,6 +500,9 @@ std::vector<HeldButton> SettingsScreen::held_buttons() const {
 }
 
 ClickSound SettingsScreen::click_sound(render::Point at) const {
+    if (resting_ && rests_elsewhere_ && at == *resting_) {
+        return ClickSound::none;
+    }
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }

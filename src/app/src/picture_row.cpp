@@ -72,6 +72,16 @@ void PictureRow::refresh(const ComfortSettings& values) {
     note_.reset();
     const int chosen = values.picture_size;
     if (std::ranges::find(choices_, number_of(chosen), &ui::SettingChoice::value) != choices_.end()) {
+        if (choices_.size() == 1) {                              // a click does nothing: say why
+            const std::int32_t smaller = (tenths + 9) / 10 - 1;  // the next whole step below the automatic size
+            const std::string label = times(smaller * 10, '.');
+            note_ =
+                smaller < 1
+                    ? Text{"This window is too small for another size.",
+                           "Dieses Fenster ist zu klein für eine andere Größe."}
+                    : Text{std::format("No smaller size in this window: {} would be too small to read.", label),
+                           std::format("Keine kleinere Größe in diesem Fenster: {} wäre zu klein zum Lesen.", label)};
+        }
         return;
     }
     // Chosen in another window, or by hand in the file.
@@ -82,13 +92,16 @@ void PictureRow::refresh(const ComfortSettings& values) {
     if (shown.scale == chosen) {
         return;  // the automatic size of this window
     }
-    if (!shown.chosen) {
+    const bool fits = area.w >= render::kClassicSize.w * chosen && area.h >= render::kClassicSize.h * chosen;
+    const std::string instead = shown.chosen ? times(shown.scale * 10, '.') : std::string{};
+    if (!fits) {
         note_ = Text{std::format("{} does not fit into this window: it shows the automatic size.", label),
                      std::format("{} passt nicht in dieses Fenster: Es zeigt die automatische Größe.", label)};
     } else {
-        const std::string instead = times(shown.scale * 10, '.');
-        note_ = Text{std::format("{} would be too small to read in this window: it shows {}.", label, instead),
-                     std::format("{} wäre in diesem Fenster zu klein zum Lesen: Es zeigt {}.", label, instead)};
+        note_ = Text{std::format("{} would be too small to read in this window: it shows {}.", label,
+                                 instead.empty() ? "the automatic size" : instead),
+                     std::format("{} wäre in diesem Fenster zu klein zum Lesen: Es zeigt {}.", label,
+                                 instead.empty() ? "die automatische Größe" : instead)};
     }
 }
 

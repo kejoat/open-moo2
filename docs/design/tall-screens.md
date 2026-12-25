@@ -384,18 +384,21 @@ while the player works with the list. For the fleets the largest fleet counts, b
 ### Boxes over the map, a battle or a list
 
 A box is a fixed picture too: at a smaller size one sees no more of it, only smaller letters. So a box **keeps the automatic size**, as far as that is a whole multiple of the chosen
-one, and is never larger: at 1920x1080 (1 instead of 2) and 3840x2160 (2 instead of 4) it is the box of today in every pixel, at 3840x2160 with 3 it has the dots of the map, a
-quarter smaller. A box that follows the map would be a stamp of a sixth of the window's height in the middle of it. The same holds for the original's pointer, tooltips, short messages and the box of the tutorial.
+one, and is never larger: at 1920x1080 (1 instead of 2) and 3840x2160 (2 instead of 4) it is the box of today in every pixel. In
+all other cases whole dots do not allow that, and a box has the dots of the map: a quarter smaller at 3840x2160 and 5120x2160 with 3, a third smaller at 2560x1440, 2560x1600, 3440x1440, 5120x1440
+(2 instead of 3) and 1280x720 (1 instead of 1.5), three eighths at 1366x768 (1 instead of 1.6). Boxes of today's size there would need a second picture over the first one with dots of its own. A box that follows the map would be a stamp of a sixth of the window's height in the middle of it. The same holds for the original's pointer, tooltips, short messages and the box of the tutorial.
 
 - `ui::BoxScale`: the boxes have a picture of their own with larger dots over the finer one, in the middle of it. On it they are laid out as at the automatic size,
   also beside their star, and `draw_over` puts what they paint over the map. The setting "Larger boxes" (accessibility) works on that picture as ever.
+- **The page of the settings** is a box too, and one of its lines changes its size under the pointer. The page moves so that this line stays under it (`SettingsScreen::resized`), so clicks at one place go through
+  the sizes and change nothing else. Where it would leave the window for that (a page opened at a small size that becomes large) it stays inside, and a click counts again when the pointer has moved. The line chosen with the keys stays.
 - `Screen::in_frame` and `Screen::in_picture` lead from the pointer to the box and from the box to the map below it (stars and buttons beside an open box, the way of a fleet).
 
 ### From one size to the other
 
 Map and colony have different sizes, as the main menu and the map have had since step 9. The change comes with the change of the whole picture, so nothing is seen to jump; where the
-original fades, it is black in between. The pointer stays where the hand has it, and the new screen hears at once where that is in its own dots. A screen that is hidden meanwhile keeps its canvas:
-a list keeps its line, the map its place.
+original fades, it is black in between. The pointer stays where the hand has it, and the new screen hears where that is in its own dots, after a fade when the fade has ended. A screen that is hidden meanwhile keeps its canvas:
+a list keeps its line, the map its place. A screen that opens gets the canvas it will keep from the first moment on (`ScreenStack::Chosen::automatic`).
 
 ### How it goes with the rest
 
