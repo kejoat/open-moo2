@@ -19,6 +19,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -89,6 +90,39 @@ TEST_CASE("app: the find window holds the stars whose names the player knows, no
     }
     CHECK(found == known);
     CHECK(known.size() < view->stars.size());  // unexplored stars without a known name are left out
+}
+
+TEST_CASE("app: a click on the line of a lost colony opens its star, not the colony with its number (#1144)",
+          "[app][find][log]") {
+    constexpr std::uint16_t kColony = 5, kPlanet = 3, kOther = 4;
+    Game g;
+    setup(g, "openmoo2-log-jump", save::SidecarMode::modern);
+    auto screen = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(screen);
+    auto* map = dynamic_cast<ui::GalaxyMapScreen*>(screen->get());
+    REQUIRE(map != nullptr);
+    std::vector<std::size_t> opened;
+    map->set_star_handler([&opened](std::size_t star, render::Point) {
+        opened.push_back(star);
+        return ui::Transition::stay();
+    });
+    // The number is his colony on another planet now; the planet of the line lies at star 0, which he knows.
+    auto next = std::make_shared<save::SaveFile>(*g.session.save);
+    next->planets[kPlanet].star = 0;
+    next->planets[kPlanet].colony = 0xFFFF;
+    next->planets[kOther].star = 1;
+    next->planets[kOther].colony = kColony;
+    next->colonies[kColony].owner = static_cast<std::uint8_t>(g.session.viewer);
+    next->colonies[kColony].raw[0] = next->colonies[kColony].owner;
+    next->colonies[kColony].planet = kOther;
+    g.session.save = std::move(next);
+    const auto view = app::session_galaxy_view(g.session);
+    REQUIRE(view);
+    REQUIRE(app::event_place_known(g.session, *view, {.place = EventPlace::star, .number = 0}));
+    const ui::Transition to = app::jump_to_place(
+        g.session, *map, {.place = EventPlace::colony, .number = kColony, .text = "old", .anchor = kPlanet});
+    CHECK(to.kind == ui::Transition::Kind::stay);
+    CHECK(opened == std::vector<std::size_t>{0});
 }
 
 TEST_CASE("app: a name with an umlaut is shown and found", "[app][find][notes]") {
