@@ -859,6 +859,8 @@ TacticalScreen::TacticalScreen(TacticalSetup setup, std::shared_ptr<const Tactic
       run_(std::move(run)) {
     if (!run_) {
         given_ = setup_;
+    } else if (run_->moves) {
+        run_->moves->state = &run_->state;  // a loaded battle can be saved before its first tick
     }
 }
 
@@ -982,9 +984,6 @@ void TacticalScreen::start() {
     } else {
         battle_ = std::make_unique<sim::TacticalBattle>(r.state, *r.combat, *r.rules, r.pictures, r.options);
         battle_->on_colony_hits(r.colony_hits);
-    }
-    if (r.moves) {
-        r.moves->state = &r.state;
     }
     options_.switches[TacticalSwitch::speed] = r.state.super_fast == 1;
     options_.switches[TacticalSwitch::missile_warning] = r.state.impact_test == 1;

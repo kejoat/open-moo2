@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Plays a turn with its battles on the program's screens, straight through or saved, left and loaded at every question
-// and after every few orders (#439). For the tests with the player's data (battle_save_data_test.cpp,
-// wide_game_data_test.cpp).
+// Plays a turn with its battles on the program's screens, straight through or saved, left and loaded at every question,
+// after every few orders and while the end of a battle is still shown (#439, #1118). For the tests with the player's
+// data (battle_save_data_test.cpp, wide_game_data_test.cpp).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -170,6 +170,7 @@ struct Played {
     std::vector<std::string> log{};
     int battles = 0;
     int loads = 0;
+    int ends = 0;                 // of them while the end of a battle was shown
     std::int64_t slowest_ms = 0;  // loading
 };
 
@@ -186,8 +187,9 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
     int given = 0;
     std::size_t left_at = 1'000'000;
     bool fresh = false;  // just loaded: do something first
+    bool end_left = false;
     std::string last;
-    const auto reload = [&] {
+    const auto reload = [&](bool over = false) {  // `over`: the battle has ended, what comes next may open
         const fs::path file = folder / "QUICKSAVE.omsave";
         const std::string error = app::write_quick_save(g->session, file);
         INFO(error);
@@ -211,7 +213,7 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
         for (int n = 0; n < 60 && g->shown() == "turn-battles"; ++n) {
             g->run(1);  // a ground battle fades in
         }
-        CHECK(g->shown() == where);
+        CHECK((over || g->shown() == where));
         g->steps_ = steps;
         g->tries_ = tries;
         ++out.loads;
@@ -227,8 +229,14 @@ inline Played play(const Case& c, const std::string& data, const std::shared_ptr
             if (last != shown) {
                 ++out.battles;
                 given = 0;
+                end_left = false;
             }
             last = shown;
+            if (leave && screen.ended() && !std::exchange(end_left, true)) {
+                ++out.ends;
+                reload(true);
+                continue;
+            }
             if (!screen.waiting()) {
                 if (screen.box_waiting()) {
                     g->click({320, 300});

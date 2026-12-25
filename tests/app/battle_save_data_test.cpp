@@ -8,8 +8,9 @@
 //   clicks
 //                                              that end the turn, else the TURN button; the clicks in the battle step)
 //
-// The turn is ended on the program's screens twice: played through, and saved, left and loaded at every question and
-// after every few orders of every battle. Both games must be the same, byte for byte.
+// The turn is ended on the program's screens twice: played through, and saved, left and loaded at every question,
+// after every few orders of every battle and while its end is still shown (#1118). Both games must be the same, byte
+// for byte.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -66,6 +67,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
         CHECK(save_test::differences(left.game, through.game, {}) == "");
         CHECK(left.game == through.game);
         CHECK(left.log == through.log);
+        CHECK(left.ends >= through.battles);
         WARN(content::to_utf8(c.save.filename()) << ": " << through.battles << " battles, " << left.loads
                                                  << " loads, the slowest " << left.slowest_ms << " ms");
         battles += through.battles;
