@@ -48,6 +48,6 @@ Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In eine
 - **Bericht über ein anderes Volk:** `(-)` hinter einer Technologie heißt, dass du sie nicht hast.
 - **Schiffe:** Ein Kreuz kennzeichnet ein beschädigtes System; der verlorene Teil eines Schadensbalkens ist eine dünne Linie.
 - **Informationsschirm:** Zahlen verbinden die Säulen deiner Ausgaben mit den Zeilen darunter.
-- **Schlachten:** Formen an Schiffen, Jägern und Porträts; auf dem Radar sind die Schiffe der anderen Kreuze.
+- **Kämpfe:** Formen an Schiffen, Jägern und Porträts; auf dem Radar sind die Schiffe der anderen Kreuze.
 
 Nur das Bild ändert sich: keine Regel, kein Ergebnis und kein Spielstand.
