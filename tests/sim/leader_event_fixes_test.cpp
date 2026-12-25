@@ -756,7 +756,7 @@ TEST_CASE("computer player fixes: every race pick counts for the characters (#82
         int n = 0;
         for (std::uint32_t seed = 1; seed <= 500; ++seed) {
             std::array<std::vector<PlayerSetup>, 2> players{std::vector<PlayerSetup>(2), std::vector<PlayerSetup>(2)};
-            players[1][1].picks[pick] = static_cast<std::uint8_t>(value);
+            players[1][1].picks[pick] = static_cast<std::int8_t>(value);
             std::array<Rng, 2> rng{Rng(seed * 104729U), Rng(seed * 104729U)};
             for (std::size_t k = 0; k < 2; ++k) {
                 ai_init(rng.at(k), r, 2, players.at(k));
