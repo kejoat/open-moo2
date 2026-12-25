@@ -3071,13 +3071,21 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         return "end turn: the turn is over without coming to the place it was saved at";
     }
     const sim::TacticalSettings& left = state->tactical_settings;
-    if (const BattleSwitches now{.fast = left.speed != 0,
-                                 .moves = left.legal_boxes != 0,
-                                 .missile_warning = left.impact_warning != 0,
-                                 .shields = left.shields != 0,
-                                 .grid = left.grid != 0};
-        now != session.options.battle) {
-        session.options.battle = now;
+    // Only what was switched in a battle: a turn that goes on after loading began with the switches of the save, and a
+    // load never changes the player's.
+    const BattleSwitches now{.fast = left.speed != 0,
+                             .moves = left.legal_boxes != 0,
+                             .missile_warning = left.impact_warning != 0,
+                             .shields = left.shields != 0,
+                             .grid = left.grid != 0};
+    BattleSwitches kept = session.options.battle;
+    for (const auto& field : kBattleSwitchFields) {
+        if (now.*field.field != switches.battle.*field.field) {
+            kept.*field.field = now.*field.field;
+        }
+    }
+    if (kept != session.options.battle) {
+        session.options.battle = kept;
         if (session.remember_options) {
             session.remember_options(session.options);
         }
