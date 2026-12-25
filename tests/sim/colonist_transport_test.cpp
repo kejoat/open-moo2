@@ -278,6 +278,34 @@ TEST_CASE("colonists sent as farmers: the fields of the target count with the sw
     CHECK(plan(s, fixed, 2, kFar, kAsFarmers).pick_up.refusal == CommandRefusal::no_food_here);
 }
 
+TEST_CASE("colonists who farm already are asked for a field, too, when they are put onto the farmers (#1147)",
+          "[commands][transport]") {
+    const TurnRules none = classic_rules();
+    TurnRules fixed = classic_rules();
+    fixed.small.fix_settler_job_check = true;
+    constexpr int kFields = 0xE0;
+    constexpr int kAsFarmers = 0, kFarmers = 0;  // the first colonists of the list farm
+    TurnState s = state();
+    s.colonies.w8(kHome, kFields, 4);
+    s.colonies.w8(kFar, kFields, 0);
+    // Nothing grows there: refused with the switch. 1.31 lets them go, and they are scientists after the landing.
+    CHECK(plan(s, none, kFarmers, kFar, kAsFarmers).pick_up.ok());
+    CHECK(plan(s, fixed, kFarmers, kFar, kAsFarmers).pick_up.refusal == CommandRefusal::no_food_here);
+    // Put down on the colony's name they keep their job, as ever.
+    CHECK(plan(s, fixed, kFarmers, kFar, kKeepJob).pick_up.ok());
+    // Fields for all of them: the order is the same as without the switch, and no job changes.
+    s.colonies.w8(kFar, kFields, 9);
+    const SettlePlan before = plan(s, none, kFarmers, kFar, kAsFarmers);
+    const SettlePlan after = plan(s, fixed, kFarmers, kFar, kAsFarmers);
+    CHECK(after.pick_up.ok());
+    CHECK(after.steps.size() == before.steps.size());
+    CHECK_FALSE(after.job_changes);
+    // Fewer fields than farmers: the row is full.
+    s.colonies.w8(kFar, kFields, 1);
+    CHECK(before.steps.size() > 1);
+    CHECK(plan(s, fixed, kFarmers, kFar, kAsFarmers).pick_up.refusal == CommandRefusal::job_full);
+}
+
 TEST_CASE("orders that cannot be given at all", "[commands][transport]") {
     const TurnRules rules = classic_rules();
     TurnState s = state();
