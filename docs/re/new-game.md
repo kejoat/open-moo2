@@ -179,7 +179,8 @@ started with a custom race the picture choice has a 14th button, `PATCH13.LBX` 1
 Under the pointer it shows the race's name centred on x 197 at y 42 (font 4) and its sentence below the custom portrait; a click opens the
 custom race screen with its picks, name and picture. The original keeps the race in a file of 47 bytes (31 picks as amounts, the picture's race, 15 bytes of name), written when the
 banner is chosen (0x5A9BA). In the sentence food of half a unit less reads "0", money "1", half a unit more "+1/2", and the poor
-home is missing (static); `fix.ui.last_race_text`. Several humans get the button too (static);
+home is missing (static); `fix.ui.last_race_text`. Several humans get the button too, and it asks nobody whether the picture is taken: a second person can take
+the race of the first one, change its picks, and both play with their own picks (*verified* 2026-12-25, hot seat: both race 5, different pick bytes; only a network game refuses, 0x5C510, read; #1046);
 `fix.ui.no_last_race_button_multiplayer`. **Escape** goes back a step (custom race screen or picture choice to the race
 selection). After Escape from a sheet opened through a picture the custom button of the race selection carries the last race's
 label (0x5CAF8; seen). The remake keeps the race in a text file of its own, `last-race.txt` beside the hall of fame; its race selection has no Escape for a game
