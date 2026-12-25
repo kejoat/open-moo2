@@ -6,13 +6,16 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <filesystem>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 
@@ -48,6 +51,45 @@ TEST_CASE("leader words: every skill has a sentence in both languages", "[ui][le
     }
     CHECK(english.size() == sim::kLeaderSkillCount - 1);  // only the two without a known effect say the same
     CHECK(ui::skill_words(rules, 54, {}, Language::english).empty());
+}
+
+TEST_CASE("leader words: the two skills against spies follow the bug fixes (#811, #812, #813)",
+          "[ui][leaders][fixes]") {
+    const auto words = [](std::vector<std::string> fixes, std::uint8_t skill, std::int32_t level, Language language,
+                          bool at_post = true, std::size_t kind = 1) {
+        sim::LeaderRules rules = leader_rules();
+        sim::apply_rule_fixes(rules, fixes);
+        return ui::skill_words(rules, skill, {.kind = kind, .level = level, .at_post = at_post}, language);
+    };
+    const std::string hunter = "fix.leaders.spy_hunter";
+    const std::string guard = "fix.leaders.mind_reader_guard";
+    const std::string full = "fix.leaders.mind_reader_level";
+    constexpr std::uint8_t kPlainHunter = 0, kBetterHunter = 1, kPlainReader = 48, kBetterReader = 49;
+    const auto en = Language::english;
+    CHECK(words({}, kPlainHunter, 1, en) == "Telepaths cannot take over the colony.");
+    CHECK(words({hunter}, kPlainHunter, 1, en) == "Keeps telepaths off; 4% a turn to catch a spy.");
+    CHECK(words({guard}, kPlainHunter, 1, en) == "No effect in the game is known.");
+    CHECK(words({hunter, guard}, kPlainHunter, 1, en) == "4% chance each turn to catch a spy.");
+    CHECK(words({hunter, guard, full}, kBetterHunter, 1, en) == words({}, kBetterHunter, 1, en));
+    CHECK(words({}, kPlainReader, 0, en) == "Defends against spies from the next level on.");
+    CHECK(words({}, kPlainReader, 1, en) == "Defends against foreign spies with +2.");
+    CHECK(words({full}, kPlainReader, 0, en) == "Defends against foreign spies with +2.");
+    CHECK(words({full}, kBetterReader, 1, en) == "Defends against foreign spies with +6.");
+    CHECK(words({guard}, kPlainReader, 0, en) == "Telepaths cannot take over the colony.");
+    CHECK(words({guard, full}, kPlainReader, 0, en) == "Defends against spies (+2), keeps telepaths off the colony.");
+    // In the pool or on the way the guard does not work yet, the defence does; a ship officer has no colony to guard.
+    CHECK(words({guard, full}, kPlainReader, 0, en, false) ==
+          "Defends against spies (+2), at a colony also against telepaths.");
+    CHECK(words({guard}, kPlainReader, 0, en, false) == "Keeps telepaths off once at a colony.");
+    CHECK(words({guard, full}, kPlainReader, 0, en, false, 0) == "Defends against foreign spies with +2.");
+    CHECK(words({full}, kPlainReader, 0, en, false) == "Defends against foreign spies with +2.");
+    for (const auto& fixes : {std::vector<std::string>{}, {hunter}, {guard}, {full}, {hunter, guard, full}}) {
+        for (const std::uint8_t skill : {kPlainHunter, kBetterHunter, kPlainReader, kBetterReader}) {
+            for (const bool at_post : {false, true}) {
+                CHECK(words(fixes, skill, 1, Language::german, at_post) != words(fixes, skill, 1, en, at_post));
+            }
+        }
+    }
 }
 
 TEST_CASE("leader words: the numbers are those of the rules", "[ui][leaders]") {
@@ -99,7 +141,16 @@ TEST_CASE("leader words: every sentence fits into two lines of the card (needs M
     ui::Assets assets(files);
     const auto fonts = assets.fonts();
     REQUIRE(fonts);
-    const sim::LeaderRules rules = leader_rules();
+    sim::LeaderRules rules = leader_rules();
+    SECTION("with the bug fixes that change the words") {
+        const std::vector<std::string> fixes =
+            GENERATE(std::vector<std::string>{"fix.leaders.spy_hunter"},
+                     std::vector<std::string>{"fix.leaders.mind_reader_guard"},
+                     std::vector<std::string>{"fix.leaders.spy_hunter", "fix.leaders.mind_reader_guard",
+                                              "fix.leaders.mind_reader_level"});
+        sim::apply_rule_fixes(rules, fixes);
+    }
+    SECTION("without them") {}
     const std::int32_t width = ui::LeadersLayout::for_width(1280, true).card_box().w - 46;
     const render::TextStyle style{.font = 2, .hspace = 1};
     for (const Language language : {Language::english, Language::german}) {

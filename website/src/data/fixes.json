@@ -10081,6 +10081,63 @@
 			]
 		},
 		{
+			"id": "fix.leaders.mind_reader_level",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "Mind readers give what the screen says",
+				"de": "Gedankenleser geben, was der Schirm zeigt"
+			},
+			"sees": {
+				"en": "The leaders screen promises a mind reader's bonus against spies, but the number on the diplomacy screen rises by less, or not at all.",
+				"de": "Der Anführer-Schirm verspricht den Bonus eines Gedankenlesers gegen Spione, aber die Zahl auf dem Diplomatie-Schirm steigt um weniger oder gar nicht."
+			},
+			"when": {
+				"en": "With every mind reader you employ.",
+				"de": "Bei jedem Gedankenleser in deinen Diensten."
+			},
+			"right": {
+				"en": "The number on the leaders screen, as the leader for spying himself really gives it.",
+				"de": "Die Zahl auf dem Anführer-Schirm, so wie der Anführer für die Spionage selbst sie wirklich gibt."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "Counts the level of these leaders from one, as for the others.",
+				"de": "Zählt die Stufe dieser Anführer ab eins, wie bei den anderen."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "135"
+			},
+			"issue": 813,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 813,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",

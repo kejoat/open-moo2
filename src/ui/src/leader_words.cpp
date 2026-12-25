@@ -42,14 +42,26 @@ enum Pair : std::uint8_t {
 };
 
 // The sentence with its numbers in both languages, UTF-8.
-std::string words(std::uint8_t skill, const SkillHolder& holder, std::int32_t value, Language language) {
+std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const SkillHolder& holder, std::int32_t value,
+                  Language language) {
     const bool de = language == Language::german;
     const bool improved = skill % 2 != 0;
     const std::int32_t level = std::clamp(holder.level, 0, 5);
     switch (static_cast<Pair>(skill / 2)) {
         case spy_hunt:
-            if (!improved) {  // only the improved skill hunts; the plain one is asked for in the mind control rule
-                return de ? "Telepathen können die Kolonie nicht übernehmen" : "Telepaths cannot take over the colony";
+            if (!improved) {
+                // In the original only the improved skill hunts, and the plain one is asked for in the mind control
+                // rule; the bug fixes change both (#811, #812).
+                const bool guards = !rules.fix_mind_reader_guard;
+                if (!rules.words_spy_hunter) {
+                    return guards ? (de ? "Telepathen können die Kolonie nicht übernehmen"
+                                        : "Telepaths cannot take over the colony")
+                                  : (de ? "Im Spiel ist keine Wirkung bekannt" : "No effect in the game is known");
+                }
+                if (guards) {
+                    return de ? std::format("Hält Telepathen fern; {}% je Runde für einen Spion", value)
+                              : std::format("Keeps telepaths off; {}% a turn to catch a spy", value);
+                }
             }
             return de ? std::format("Jede Runde {}% Aussicht, einen Spion zu fassen", value)
                       : std::format("{}% chance each turn to catch a spy", value);
@@ -127,7 +139,23 @@ std::string words(std::uint8_t skill, const SkillHolder& holder, std::int32_t va
             return de ? std::format("Die eigenen Spione erhalten +{}", value)
                       : std::format("Your spies get +{}", value);
         case spy_defence: {
-            const std::int32_t defence = level * (improved ? 3 : 2);
+            const std::int32_t defence = (level + (rules.words_mind_reader_level ? 1 : 0)) * (improved ? 3 : 2);
+            if (rules.fix_mind_reader_guard && holder.kind == 1) {
+                // The colony where the leader serves is safe (#812); the defence against spies counts from the hire on.
+                if (!holder.at_post) {
+                    if (defence == 0) {
+                        return de ? "Hält bei einer Kolonie Telepathen fern" : "Keeps telepaths off once at a colony";
+                    }
+                    return de ? std::format("Wehrt Spione ab (+{}), bei einer Kolonie auch Telepathen", defence)
+                              : std::format("Defends against spies (+{}), at a colony also against telepaths", defence);
+                }
+                if (defence == 0) {
+                    return de ? "Telepathen können die Kolonie nicht übernehmen"
+                              : "Telepaths cannot take over the colony";
+                }
+                return de ? std::format("Wehrt Spione ab (+{}), hält Telepathen von der Kolonie fern", defence)
+                          : std::format("Defends against spies (+{}), keeps telepaths off the colony", defence);
+            }
             if (defence == 0) {
                 return de ? "Wehrt erst ab der nächsten Stufe Spione ab"
                           : "Defends against spies from the next level on";
@@ -155,7 +183,7 @@ bool skill_needs_post(const sim::LeaderRules& rules, std::uint8_t skill) noexcep
     }
     switch (static_cast<Pair>(skill / 2)) {
         case spy_hunt:
-            return skill % 2 == 0;
+            return skill % 2 == 0 && !rules.fix_mind_reader_guard;
         case commando:
             return true;
         case lore:        // the map shows everything from the hire on
@@ -177,7 +205,7 @@ std::string skill_words(const sim::LeaderRules& rules, std::uint8_t skill, const
     const std::int32_t divisor = std::max(row[3], 1);
     const std::int32_t value = (holder.level + 1 + divisor - 1) / divisor * row[2] / 10;
     // A whole sentence; what works at the post only says so in a second one (#525).
-    std::string text = words(skill, holder, value, language) + ".";
+    std::string text = words(rules, skill, holder, value, language) + ".";
     if (skill_needs_post(rules, skill)) {
         const bool de = language == Language::german;
         if (!holder.at_post) {

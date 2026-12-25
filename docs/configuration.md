@@ -275,6 +275,7 @@ voice_volume = 100
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
 #    fix.invaders.tables_in_save: Invaders' tables in the save
 #    fix.leaders.mind_reader_guard: Mind readers protect a colony
+#    fix.leaders.mind_reader_level: Mind readers give what the screen says
 #    fix.leaders.spy_hunter: Every spy hunter finds spies
 #    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
 #  * fix.newgame.mutation_choices: Prices when race picks are chosen again
