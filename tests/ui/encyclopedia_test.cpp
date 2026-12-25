@@ -48,6 +48,10 @@ TEST_CASE("encyclopedia: areas are sorted by name where the data has no order of
     CHECK(b->in_area(Area::rules).empty());
     CHECK(b->matches("alpha") == std::vector<std::size_t>{1, 2});
     CHECK(b->matches("am") == std::vector<std::size_t>{1, 4});
+    ui::Book spelled = *b;
+    spelled.pages[3].also = "Alphazeta";  // another spelling is found like the name (#1051)
+    CHECK(spelled.matches("alpha") == std::vector<std::size_t>{1, 2, 3});
+    CHECK(spelled.matches("zeta") == std::vector<std::size_t>{3});
     CHECK(b->page_of_record(7) == 0);
     CHECK(b->page_of_record(339) == 3);
     CHECK_FALSE(b->page_of_record(0));

@@ -44,6 +44,7 @@ struct BookPage {
     std::shared_ptr<const render::Sprite> picture{};
     std::optional<formats::PalettePart> palette{};  // the picture's own colours
     std::uint16_t record = 0;                       // the help record it shows, 0 = none
+    std::string also{};                             // UTF-8, another spelling of the name, searched too (#1051)
 };
 
 struct Book {

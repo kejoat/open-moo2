@@ -122,7 +122,9 @@ void add_fleets(Session& session, const sim::GalaxyView& view, std::vector<ui::F
         if (own) {
             entry.name = data_name(session, session.save->ships[first].name);
         } else if (fleet.owner < session.save->players.size()) {
-            entry.name = data_name(session, shown_race(session, *session.save, fleet.owner));
+            const save::Player& owner = session.save->players[fleet.owner];
+            entry.name = data_name(session, shown_race(session, owner));
+            entry.also = data_name(session, owner.race);
         } else {
             entry.name = data_name(session, fleet.head_name);
         }

@@ -105,6 +105,7 @@ public:
         std::string title{};
         std::string text{};
         std::size_t next = 0;
+        std::string data_title{};  // the title as the data have it, also with the natural names on
     };
     [[nodiscard]] Expected<HelpRecord, std::string> help_record(std::size_t record);
     // The Remake's own text for a help record (#759), asked for by everything that shows the record; nothing = the

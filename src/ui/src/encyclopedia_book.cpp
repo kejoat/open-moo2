@@ -48,12 +48,11 @@ std::vector<std::size_t> Book::in_area(BookArea area) const {
 std::vector<std::size_t> Book::matches(std::string_view query) const {
     std::vector<std::pair<std::tuple<int, std::string, int>, std::size_t>> found;
     for (std::size_t i = 0; i < pages.size(); ++i) {
-        if (!text_matches(pages[i].key, query)) {
+        if (!text_matches(pages[i].key, query) && !text_matches(pages[i].also, query)) {
             continue;
         }
-        found.push_back({{text_starts_with(pages[i].key, query) ? 0 : 1, fold_for_search(pages[i].key, false),
-                          static_cast<int>(pages[i].area)},
-                         i});
+        const bool first = text_starts_with(pages[i].key, query) || text_starts_with(pages[i].also, query);
+        found.push_back({{first ? 0 : 1, fold_for_search(pages[i].key, false), static_cast<int>(pages[i].area)}, i});
     }
     std::ranges::sort(found);
     std::vector<std::size_t> out;

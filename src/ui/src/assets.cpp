@@ -290,7 +290,8 @@ Expected<Assets::HelpRecord, std::string> Assets::help_record(std::size_t record
         return Unexpected<std::string>{raw.error()};
     }
     HelpRecord out;
-    out.title = shown_text(help_field(*raw, 0, kHelpTitleLength));
+    out.data_title = help_field(*raw, 0, kHelpTitleLength);
+    out.title = shown_text(out.data_title);
     out.text = shown_text(help_field(*raw, kHelpTextOffset, kHelpRecordSize - kHelpTextOffset));
     if (auto own = own_help(record)) {
         out.text = std::move(*own);

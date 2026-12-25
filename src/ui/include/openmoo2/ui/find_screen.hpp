@@ -34,6 +34,7 @@ struct FindEntry {
     std::string detail{};                 // where it is; searched too
     EventPlace place = EventPlace::none;  // where a click goes; none for a leader without a post
     std::int32_t number = 0;
+    std::string also{};  // another spelling of the name that is searched, not shown (#1051)
     friend bool operator==(const FindEntry&, const FindEntry&) = default;
 };
 

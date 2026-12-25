@@ -74,6 +74,25 @@ TEST_CASE("shown names: German data and the option change what is shown, never w
     CHECK(hall.entries[1].race_name == kData9);
     CHECK(session.save->players[0].race == kData9);
 
+    // A star or a ruler named like a people stays as typed, in both kinds of texts, also with a planet's number
+    // (#1051).
+    const std::string single = kNine.substr(0, 6);
+    CHECK(app::shown_text(session, single + " II: " + kData9) == kNine + " II: " + kNine);
+    auto named = std::make_shared<save::SaveFile>(*session.save);
+    named->stars.resize(2);
+    named->stars[0].name = "Sol";
+    named->stars[1].name = single;
+    session.save = named;
+    for (const bool utf8 : {true, false}) {
+        CHECK(app::shown_text(session, single + " II, Sol: " + kData9 + ".", utf8) ==
+              single + " II, Sol: " + kNine + ".");
+    }
+    named = std::make_shared<save::SaveFile>(*session.save);
+    named->stars.clear();
+    named->players[1].leader = single;
+    session.save = named;
+    CHECK(app::shown_text(session, single + " hasst die " + kData9) == single + " hasst die " + kNine);
+
     // The switch works at once.
     session.comforts.natural_names = false;
     app::use_natural_names(session);

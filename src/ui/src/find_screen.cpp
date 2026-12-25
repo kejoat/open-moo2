@@ -38,10 +38,12 @@ std::vector<std::size_t> find_matches(const std::vector<FindEntry>& entries, std
     std::vector<std::pair<std::tuple<int, int, std::string>, std::size_t>> found;
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const FindEntry& e = entries[i];
-        if (!query.empty() && !text_matches(e.name, query) && !text_matches(e.detail, query)) {
+        const bool named = text_matches(e.name, query) || text_matches(e.also, query);
+        if (!query.empty() && !named && !text_matches(e.detail, query)) {
             continue;
         }
-        const int rank = query.empty() || text_starts_with(e.name, query) ? 0 : (text_matches(e.name, query) ? 1 : 2);
+        const bool first = text_starts_with(e.name, query) || text_starts_with(e.also, query);
+        const int rank = query.empty() || first ? 0 : (named ? 1 : 2);
         found.push_back({{rank, static_cast<int>(e.kind), fold_for_search(e.name, false)}, i});
     }
     std::ranges::stable_sort(found, {}, [](const auto& f) -> const auto& { return f.first; });
