@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -247,6 +248,42 @@ TEST_CASE("remake save: a game begun with the old switch lets a foreign outpost 
     // Saved and loaded once more, both stay as they are.
     CHECK(on(after_loading(sim::saved_options(registry, by_hand)), "fix.colony.foreign_outpost_safe"));
     CHECK_FALSE(on(after_loading(sim::saved_options(registry, usual)), "fix.colony.foreign_outpost_safe"));
+}
+
+TEST_CASE("remake save: a game with as many options as a file may name can be saved again (#1064)",
+          "[save][remake][rules]") {
+    const auto registry = sim::rule_option_registry();
+    std::vector<std::string> unknown;
+    std::vector<std::string> twice(kMostRuleNames, "fix.popup.colony_ship_count");
+    for (std::size_t k = 0; k < kMostRuleNames; ++k) {
+        unknown.push_back(std::format("{}opt.unknown.n{}", k % 2 == 0 ? "" : "-", k));
+    }
+    for (const std::vector<std::string>& names : {unknown, twice}) {
+        RemakeSave game = imported();
+        game.meta.options = names;
+        const auto back = parse_remake_save(serialized(game), "many.omsave");
+        REQUIRE(back.has_value());
+        // Loaded, every switch of ours that is off switched on by the player or not, and saved again.
+        std::vector<std::string> options = remake_settings_sidecar(*back).options;
+        CHECK(std::ranges::count(options, names.front()) == 1);
+        for (const bool all_on : {false, true}) {
+            for (const sim::RuleOptionDef& d : registry) {
+                if (all_on && std::ranges::find(options, d.id) == options.end()) {
+                    options.emplace_back(d.id);
+                }
+            }
+            game.meta.options = sim::saved_options(registry, options);
+            const auto file = serialize_remake_save(game, "again.omsave");
+            REQUIRE(file.has_value());
+            CHECK(parse_remake_save(*file, "again.omsave").has_value());
+        }
+    }
+    // The few unknown names of a newer program all stay, in their order.
+    RemakeSave game = imported();
+    game.meta.options = {"opt.later.one", "-opt.later.two"};
+    const std::vector<std::string> kept = remake_settings_sidecar(game).options;
+    CHECK(std::ranges::count(kept, "opt.later.one") == 1);
+    CHECK(kept.back() == "-opt.later.two");
 }
 
 TEST_CASE("remake save: the invaders' tables travel in the GAME section and the settings sidecar (#223)",
