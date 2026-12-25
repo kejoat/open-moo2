@@ -8,7 +8,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -64,7 +66,12 @@ struct OwnFiles {
     // When the state the running game was loaded from was written. What the session finds of this game, did not write
     // itself and is not older is another way of it (kept-games.md "Two ways of one game").
     std::optional<std::filesystem::file_time_type> loaded_at{};
-    bool waited = false;     // a file was held for the whole patience: no automatic save waits again until it is free
+    // Held for the whole patience: no automatic save waits for them again until they are free.
+    std::set<std::filesystem::path> waited_for{};
+    // As the game stood after loading, to see at the end whether anything was played or ordered (nothing_played).
+    std::shared_ptr<const save::SaveFile> loaded_game{};
+    std::shared_ptr<const save::Sidecar> loaded_settings{};
+    std::filesystem::path loaded_from{};
     std::string declined{};  // the player said NO to this further state; remembered when he plays on
 };
 

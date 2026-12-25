@@ -973,6 +973,24 @@ std::string write_auto_save(const Session& session) {
                : write_second_place(session, dir, std::move(err));
 }
 
+void remember_loaded_state(Session& session, const fs::path& file) {
+    if (session.game_mode == save::SidecarMode::classic || !session.save) {
+        return;
+    }
+    OwnFiles& own = *session.own_files;
+    own.loaded_game = game_to_save(session);
+    own.loaded_settings = std::make_shared<const save::Sidecar>(make_sidecar(session, own.loaded_game.get()));
+    own.loaded_from = file;
+}
+
+bool nothing_played(const Session& session) {
+    const OwnFiles& own = *session.own_files;
+    std::error_code ec;
+    return session.game_mode != save::SidecarMode::classic && own.loaded_game && own.loaded_settings &&
+           game_to_save(session) == own.loaded_game && fs::is_regular_file(own.loaded_from, ec) &&
+           make_sidecar(session, own.loaded_game.get()) == *own.loaded_settings;
+}
+
 std::string write_closing_save(const Session& session) {
     std::string first = write_auto_save(session);
     if (first.empty() || !session.save || session.game_mode != save::SidecarMode::classic) {
@@ -1033,7 +1051,7 @@ std::string older_game_question(const Session& session, const ContinueGame& foun
               : std::format("{} There is an older save: {}, stardate {}. Load it?", why, other, date);
 }
 
-std::string further_state_question(const Session& session, const SaveSlot& slot, const FurtherState& further) {
+std::string further_state_question(const Session& session, const FurtherState& further) {
     const bool de = session.language == Language::german;
     // In a campaign the map comes first, for a later map begins with the first date again.
     const auto state = [&](const GameProgress& p) {
@@ -1056,7 +1074,6 @@ std::string further_state_question(const Session& session, const SaveSlot& slot,
                     : std::format(", played on {} {} at {}:{:02}", t->day,
                                   kMonths.at(static_cast<std::size_t>(t->month) - 1), t->hour, t->minute);
     }
-    (void)slot;
     return de ? std::format(
                     "Du warst in dieser {} schon weiter: {}{}. Dein letzter Spielstand: {}. Mit dem späteren "
                     "weiterspielen?",

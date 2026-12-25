@@ -81,35 +81,38 @@ using Dates = std::vector<int>;
 
 }  // namespace
 
-TEST_CASE("kept games: of one game the furthest state and the latest one stay, however often he looks back (#1122)",
+TEST_CASE("kept games: a state goes only when a later one has got as far, however often he looks back (#1122)",
           "[app][saves][kept]") {
-    Game g = running_game("openmoo2-kept-furthest", kRemake);
+    Game g = running_game("openmoo2-kept-looks", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
     load_state(g.session, 35200);
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, 9);
     const std::string furthest = bytes_of(ten);
-    // One old save after the other, each left again: the one before is the latest state.
-    int before = 35200;
-    for (const int date : {35100, 35050, 35020}) {
+    // One old save after the other, each left again.
+    const auto look_at = [&](int date, const Dates& kept) {
+        INFO("a look at " << date);
         load_state(g.session, date);
         REQUIRE(app::write_auto_save(g.session).empty());
         CHECK(date_of(ten) == date);
-        CHECK(kept_dates(g.root) == (before == 35200 ? Dates{35200} : Dates{before, 35200}));
-        before = date;
-    }
-    // On from there: the same way, nothing to keep. And back once more.
+        CHECK(kept_dates(g.root) == kept);
+    };
+    look_at(35100, {35200});
+    look_at(35050, {35100, 35200});
+    look_at(35030, {35050, 35100, 35200});
+    look_at(35020, {35030, 35050, 35100, 35200});
+    look_at(35010, {35020, 35030, 35050, 35100, 35200});
+    look_at(35005, {35010, 35030, 35050, 35100, 35200});  // five at most: the least far goes, not the latest
+    // On from there, the same way: nothing to keep. And back once more: 70 is later than 10, 30 and 50, and further.
     load_state(g.session, 35070);
     REQUIRE(app::write_auto_save(g.session).empty());
-    CHECK(kept_dates(g.root) == Dates{35050, 35200});
-    load_state(g.session, 35060);
-    REQUIRE(app::write_auto_save(g.session).empty());
-    REQUIRE(kept_dates(g.root) == Dates{35070, 35200});
+    CHECK(kept_dates(g.root) == Dates{35010, 35030, 35050, 35100, 35200});
+    look_at(35060, {35070, 35100, 35200});
     const auto files = app::kept_files(g.root);  // the one played last first
     CHECK(bytes_of(files.back()) == furthest);
     CHECK(fs::last_write_time(files.back()) <
           fs::file_time_type::clock::now() - std::chrono::hours(8));  // the day it was played
-    // Further than the kept one: it takes both places. On the same date the one written last.
+    // Later and further than all of them. On the same date the one written last.
     for (int round = 1; round <= 2; ++round) {
         load_state(g.session, 35210);
         auto game = std::make_shared<save::SaveFile>(*g.session.save);
@@ -128,25 +131,118 @@ TEST_CASE("kept games: the way that is played now is kept, even if an older dead
           "[app][saves][kept]") {
     Game g = running_game("openmoo2-kept-dead-end", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
-    // A lost war at 200, back to 150 on purpose, and on to 190.
-    other_game(g.session, 1001, 35200);
+    // A lost war: its last turn but one in AUTOSAVE, and slot 10 when he left at 200.
+    other_game(g.session, 1001, 35199);
+    REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
+    played(g.root / "AUTOSAVE.omsave", 31);
+    load_state(g.session, 35200);
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, 30);
+    // Back to 150 on purpose, over both places, and on to 190.
     load_state(g.session, 35150);
     REQUIRE(app::write_auto_save(g.session).empty());
+    REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
+    CHECK(kept_dates(g.root) == Dates{35200});  // 199 is behind it
+    fs::remove(g.root / "AUTOSAVE.omsave");
     load_state(g.session, 35190);
     REQUIRE(app::write_auto_save(g.session).empty());
     played(ten, 5);
-    REQUIRE(kept_dates(g.root) == Dates{35200});
-    // Somebody else plays in the same folder.
     SECTION("another game takes slot 10") {
         other_game(g.session, 1002, 35300);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root) == Dates{35190, 35200});
     }
-    SECTION("an old save of the same game is looked at") {
+    SECTION("short looks at old saves, one with a few turns played") {
+        for (const int look : {35103, 35050, 35040}) {
+            load_state(g.session, look);
+            REQUIRE(app::write_auto_save(g.session).empty());
+        }
+        CHECK(kept_dates(g.root) == Dates{35050, 35103, 35190, 35200});
+    }
+    SECTION("an evening with the quick save and the quick load") {
+        save::SaveFile old = *g.session.save;
+        old.header.stardate_x10 = 35150;
+        const fs::path three = g.root / "SAVE3.omsave";
+        REQUIRE(app::write_game_save(g.session, old, three).empty());
+        played(three, 29);
+        REQUIRE(app::load_into_session(g.options, g.session, three).has_value());
+        const auto play_on = [&](int date) {
+            auto game = std::make_shared<save::SaveFile>(*g.session.save);
+            game->header.stardate_x10 = static_cast<std::uint16_t>(date);
+            g.session.save = game;
+            REQUIRE(app::write_auto_save(g.session).empty());
+        };
+        const fs::path quick = app::quick_save_path(g.options, g.session);
+        REQUIRE(app::write_quick_save(g.session, quick).empty());
+        play_on(35152);
+        CHECK(kept_dates(g.root) == Dates{35190, 35200});
+        REQUIRE(app::load_into_session(g.options, g.session, quick).has_value());
+        play_on(35152);
+        CHECK(kept_dates(g.root) == Dates{35152, 35190, 35200});
+        // The next load finds 153 in slot 10: later than 152, and further.
+        play_on(35153);
+        load_state(g.session, 35020);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK(kept_dates(g.root) == Dates{35153, 35190, 35200});
+        // Continue offers the one written last, not the lost war.
+        const auto further = app::further_state(g.session, ten);
+        REQUIRE(further);
+        CHECK(further->progress.stardate == 35153);
+    }
+}
+
+TEST_CASE("kept games: who only looks at a save and leaves writes nothing (#1122)", "[app][saves][kept][classic]") {
+    for (const auto mode : {kRemake, kClassic}) {
+        const bool classic = mode == kClassic;
+        INFO((classic ? "classic" : "remake"));
+        Game g = running_game(classic ? "openmoo2-kept-look-c" : "openmoo2-kept-look", mode);
+        const std::string suffix = classic ? ".GAM" : ".omsave";
+        const fs::path ten = g.root / ("SAVE10" + suffix);
+        const fs::path three = g.root / ("SAVE3" + suffix);
+        REQUIRE(app::save_to_slot(g.session, 3, "old").empty());
+        played(three, 50);
         load_state(g.session, 35100);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        const std::string before = bytes_of(ten);
+        for (const bool window : {true, false}) {
+            INFO((window ? "the X of the window" : "the menu"));
+            const auto leave = [&] {
+                if (window) {
+                    CHECK(app::close_program(g.options, g.session, true) == nullptr);
+                } else {
+                    CHECK(app::leave_program(g.options, g.session).kind == ui::Transition::Kind::quit);
+                }
+            };
+            REQUIRE(app::load_into_session(g.options, g.session, three).has_value());
+            CHECK(app::nothing_played(g.session) == !classic);
+            leave();
+            CHECK((bytes_of(ten) == before) == !classic);  // Classic as the original
+            if (classic) {
+                continue;
+            }
+            CHECK(app::kept_files(g.root).empty());
+            // The file he looked at is gone: his game is nowhere else.
+            const std::string old = bytes_of(three);
+            fs::remove(three);
+            CHECK_FALSE(app::nothing_played(g.session));
+            std::ofstream(three, std::ios::binary) << old;
+            CHECK(app::nothing_played(g.session));
+            // An order, a note on the map, a turn: anything that a save holds.
+            const auto loaded = g.session.save;
+            g.session.save = std::make_shared<const save::SaveFile>(*loaded);
+            CHECK_FALSE(app::nothing_played(g.session));
+            g.session.save = loaded;
+            g.session.journal.push_back("35001 something");
+            CHECK_FALSE(app::nothing_played(g.session));
+            leave();
+            CHECK(bytes_of(ten) != before);
+            fs::remove_all(g.root);
+            REQUIRE(app::save_to_slot(g.session, 3, "old").empty());
+            played(three, 50);
+            load_state(g.session, 35100);
+            std::ofstream(ten, std::ios::binary) << before;
+        }
     }
-    REQUIRE(app::write_auto_save(g.session).empty());
-    CHECK(kept_dates(g.root) == Dates{35190, 35200});
 }
 
 TEST_CASE("kept games: a click and the quick save keep a further state, too; Classic does as the original (#1122)",
@@ -298,6 +394,31 @@ TEST_CASE("kept games: when a game was played last is told by all its saves, not
         REQUIRE(app::write_auto_save(g.session).empty());
         CHECK(is_there(35110));
         CHECK_FALSE(is_there(35111));
+    }
+    SECTION("a file that is no save any more goes first") {
+        const fs::path first = app::kept_files(g.root).front();
+        std::ofstream(first, std::ios::binary | std::ios::trunc) << "rubbish";
+        const auto lists = app::list_saves(g.session);
+        CHECK(std::ranges::any_of(lists.back().slots, [&](const app::SaveSlot& slot) {
+            return slot.file == first && slot.state == app::SlotState::damaged;
+        }));
+        const Dates whole = kept_dates(g.root);
+        other_game(g.session, 1012, 35200);
+        REQUIRE(app::write_auto_save(g.session).empty());
+        CHECK_FALSE(fs::exists(first));
+        CHECK(kept_dates(g.root).size() == whole.size());
+        CHECK(is_there(35109));
+    }
+    SECTION("a number that another program has used again meanwhile is left alone") {
+        other_game(g.session, 1012, 35200);
+        app::Keeping keeping(g.session, app::SaveWriter::automatic, *g.session.save);
+        REQUIRE(keeping.make_way(ten));
+        for (const fs::path& file : app::kept_files(g.root)) {
+            fs::last_write_time(file, fs::file_time_type::clock::now());
+        }
+        const auto before = contents(g.root);
+        keeping.written();
+        CHECK(contents(g.root) == before);
     }
     SECTION("the running game never goes") {
         other_game(g.session, 1010, 35020);
@@ -487,6 +608,57 @@ TEST_CASE("kept games: a folder at any of the names stops no saving and is left 
     }
 }
 
+TEST_CASE("kept games: a save with a time in the future counts as written now (#1122)", "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-clock", kRemake);
+    const fs::path ten = g.root / "SAVE10.omsave";
+    other_game(g.session, 1001, 35100);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    played(ten, -24 * 365);  // the clock was a year ahead
+    other_game(g.session, 1002, 35010);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    REQUIRE(kept_dates(g.root) == Dates{35100});
+    CHECK(fs::last_write_time(app::kept_files(g.root).front()) <= fs::file_time_type::clock::now());
+    // The game goes on: the later state takes its place, not that of a year from now.
+    other_game(g.session, 1001, 35120);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    other_game(g.session, 1002, 35020);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(kept_dates(g.root) == Dates{35010, 35120});
+}
+
+TEST_CASE("kept games: a save whose companion file is not settled is written over by nobody (#992, #1122)",
+          "[app][saves][kept][classic]") {
+    Game g = running_game("openmoo2-kept-settle", kClassic);
+    fs::create_directories(g.root);
+    const fs::path file = g.root / "SAVE10.GAM";
+    save::Sidecar settings;
+    settings.mode = kClassic;
+    settings.remake_version = "0.1.0";
+    settings.rules_hash = std::string(64, 'a');
+    REQUIRE(save::write_save_with_sidecar(file, synthetic_game(61, 35100), settings).empty());
+    // The program ended in the middle of the next saving: the right companion waits as `.old`, and cannot be moved.
+    const fs::path sidecar = save::sidecar_path(file);
+    fs::path waiting = sidecar;
+    waiting += ".old";
+    fs::rename(sidecar, waiting);
+    REQUIRE(save::write_save_with_sidecar(g.root / "OTHER.GAM", synthetic_game(62, 35104), settings).empty());
+    fs::rename(save::sidecar_path(g.root / "OTHER.GAM"), sidecar);
+    fs::remove(g.root / "OTHER.GAM");
+    const auto before = contents(g.root);
+    {
+        const test::HeldFile held(waiting);
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        CHECK_FALSE(app::write_auto_save(g.session).empty());
+    }
+    CHECK(contents(g.root) == before);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    const auto kept = save::load_save_with_sidecar(g.root / "KEPT1.GAM");
+    REQUIRE(kept.has_value());
+    CHECK(kept->match == save::SidecarMatch::ok);
+}
+
 TEST_CASE("kept games: a slot that another program holds is waited for by the automatic save (#1113)",
           "[app][saves][kept]") {
     Game g = running_game("openmoo2-kept-waits", kRemake);
@@ -519,7 +691,7 @@ TEST_CASE("kept games: a slot that another program holds is waited for by the au
     CHECK(app::continue_slot(g.session, app::read_save_slot(ten, app::kAutoSaveSlot)).slot.file ==
           g.root / "CLOSED.omsave");
     CHECK(g.session.own_files->second_place);
-    CHECK(g.session.own_files->waited);  // no turn stands still for it again, until it is free
+    CHECK(g.session.own_files->waited_for.contains(ten));  // no turn stands still for it again, until it is free
     // One line in the message list is enough for it, in a game for one person.
     g.session.comforts.message_log = true;
     g.session.language = Language::english;
@@ -799,15 +971,24 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
     CHECK(further->chosen.stardate == 35101);
     CHECK_FALSE(further->campaign);
     // The words.
-    const app::SaveSlot slot = app::read_save_slot(ten, app::kAutoSaveSlot);
     g.session.language = Language::english;
-    const std::string english = app::further_state_question(g.session, slot, *further);
+    const std::string english = app::further_state_question(g.session, *further);
     CHECK(english.starts_with("You were already further in this game: stardate 3520.0, played on "));
     CHECK(english.ends_with(". Your last save: stardate 3510.1. Go on with the later one?"));
     g.session.language = Language::german;
-    const std::string german = app::further_state_question(g.session, slot, *further);
+    const std::string german = app::further_state_question(g.session, *further);
     CHECK(german.starts_with("Du warst in dieser Partie schon weiter: Sternzeit 3520"));
     CHECK(german.ends_with("Mit dem späteren weiterspielen?"));
+    app::FurtherState map = *further;  // in a campaign a later map begins with the first date again
+    map.campaign = true;
+    map.progress = {.maps = 2, .attempt = 1, .stardate = 35005};
+    map.chosen = {.maps = 1, .attempt = 3, .stardate = 35090};
+    g.session.language = Language::english;
+    CHECK(app::further_state_question(g.session, map)
+              .starts_with("You were already further in this campaign: map 3, stardate 3500.5, played on "));
+    map.chosen = {.maps = 2, .attempt = 0, .stardate = 35090};
+    CHECK(app::further_state_question(g.session, map)
+              .ends_with(". Your last save: map 3, attempt 0, stardate 3509.0. Go on with the later one?"));
     // NO, and the program is closed again: the question comes once more. NO and a turn: it does not.
     g.session.own_files->declined = further->mark;
     CHECK(app::further_state(g.session, ten));
@@ -817,13 +998,14 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
     CHECK(remembered == 1);
     CHECK_FALSE(g.session.options.declined_states.empty());
     CHECK_FALSE(app::further_state(g.session, ten));
-    // Neither for a state that is less far than the declined one, wherever it lies.
+    // Neither for a state that was written before the declined one, wherever it lies and however far it is.
     save::SaveFile state = *g.session.save;
-    state.header.stardate_x10 = 35190;
+    state.header.stardate_x10 = 35220;
     REQUIRE(app::write_game_save(g.session, state, g.root / "AUTOSAVE.omsave").empty());
+    played(g.root / "AUTOSAVE.omsave", 100);
     CHECK_FALSE(app::further_state(g.session, ten));
-    // One that is further is a new question.
-    state.header.stardate_x10 = 35201;
+    // One that was written later is a new question, and it is that one, not the furthest.
+    state.header.stardate_x10 = 35190;
     REQUIRE(app::write_game_save(g.session, state, g.root / "AUTOSAVE2.omsave").empty());
     REQUIRE(app::further_state(g.session, ten));
     CHECK(app::further_state(g.session, ten)->file.filename() == "AUTOSAVE2.omsave");
@@ -837,13 +1019,12 @@ TEST_CASE("continue: a further state of the same game is offered once, and a NO 
 TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[app][saves][kept]") {
     std::string marks;
     for (int k = 0; k < 12; ++k) {
-        marks = app::with_declined(marks,
-                                   std::string(16, static_cast<char>('a' + k % 6)) + std::to_string(k) + ":0:0:35100");
+        marks = app::with_declined(marks, std::string(16, static_cast<char>('a' + k % 6)) + std::to_string(k) + ":35");
     }
     CHECK(std::ranges::count(marks, ' ') == 9);
     CHECK(marks.find(std::string(16, 'a') + "0:") == std::string::npos);  // the oldest two are gone
-    const std::string again = app::with_declined(marks, std::string(16, 'f') + "11:0:0:35200");
+    const std::string again = app::with_declined(marks, std::string(16, 'f') + "11:-36");
     CHECK(std::ranges::count(again, ' ') == 9);
-    CHECK(again.ends_with("35200"));
-    CHECK(app::with_declined("", "x:1:2:3") == "x:1:2:3");
+    CHECK(again.ends_with(":-36"));
+    CHECK(app::with_declined("", "x:1") == "x:1");
 }

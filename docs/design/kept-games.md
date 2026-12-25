@@ -6,13 +6,14 @@ place of the single `.backup` beside each slot (#556) and of the file `LATER` (#
 
 ## The rule in one sentence
 
-**Of each game the furthest and the latest state stay, for up to ten games.** When one more game comes, the one that was not played for the longest time goes.
+**A kept state goes only when a newer one of the same game has got just as far.** Up to ten games are kept; when one more comes, the one that was not
+played for the longest time goes.
 
-German, for the wiki and the load list: "Von jeder Partie bleiben der am weitesten gespielte und der letzte Stand, bis zu zehn Partien. Kommt noch eine
-dazu, geht die, die am längsten nicht gespielt wurde."
+German, for the wiki: "Ein aufgehobener Stand verschwindet erst, wenn ein neuerer derselben Partie genauso weit ist. Bis zu zehn Partien werden aufgehoben; kommt
+noch eine dazu, geht die, die am längsten nicht gespielt wurde."
 
-Often both are the same file. Why two: a player lost a war at turn 200, went back to 150 on purpose and is at 190 on a better way. The 200 is further, the 190 is
-the game he plays.
+Why not simply the furthest state: a player lost a war at turn 200, went back to 150 on purpose and is at 190 on a better way. The 200 is further, the 190 is the game he
+plays. Neither has got as far as the other *and* is newer, so both stay, and a short look at turn 100 takes neither away.
 
 ## What is kept, and when
 
@@ -20,7 +21,7 @@ Before the program writes over a save it looks at what stands there. S is the sa
 
 | S is | Remake, whoever writes (automatic save, a slot the player clicks, F5) | Classic |
 |---|---|---|
-| R, not further than what is written, and older than the state R was loaded from | nothing to keep: it is the same way | the same |
+| R, not further than what is written, and older than the state R was loaded from | nothing to keep: the new save is newer and as far | the same |
 | R, **further** than what is written, or **not older** than the state R was loaded from ("Two ways of one game" below) | kept | written over, as the original |
 | **another game** | kept | kept, as since #556 |
 | another game nobody has played yet (no name, first date: the save Classic makes with every new game, #990) | nothing to keep | the same |
@@ -31,7 +32,10 @@ Before the program writes over a save it looks at what stands there. S is the sa
 `AUTOSAVE`, `AUTOSAVE2` and so on move on; only the last one, which would go, is looked at.
 
 **Further** is the later date. In a campaign the maps behind the player count first, then the attempt at the map, then the date: a new attempt of turn 20 is
-further than the lost one of turn 50. On the same date the file written last counts. **Latest** is the state whose file was written last.
+further than the lost one of turn 50. **Newer** is the state whose file was written later; a time in the future (a clock that was wrong once) counts as now.
+
+**Leaving after a mere look writes nothing** (Remake). When nothing was played or ordered since a save was loaded and its file is still there, leaving through the menu or by
+closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded. Classic writes slot 10 as the original.
 
 **A finished game** never counts as further. That needs #1130, which has to be in the program before this rule or together with it: until then, closing the
 window while the end is shown wrote the finished game over slot 10. Of those that older versions wrote, a save tells it only after a defeat: no person's empire lives in it. Such a state is not kept, takes no place and is never offered. After a
@@ -42,14 +46,17 @@ victory or a vote of the council a save has no mark of it; it counts by its date
 The files `KEPT1`, `KEPT2` and so on in the same folder as the save, `.omsave` or `.GAM` with its companion file: a copy equal to the byte, with the time of the
 original file. The number says nothing, it is only a free place; one where a folder stands is passed over.
 
-- **The same game is kept already:** of the kept states and the one that comes, the furthest and the latest stay, the others go. Whoever looks something up in one old
-  save after the other (turn 200, then 100, then 50) still has turn 200, and the last one he left.
-- What comes is itself neither, when it is both older and less far than the kept ones: a named slot of long ago. Then the Remake asks before a click writes over
-  it, when it is another game ("When it cannot be kept" below).
+- **The same game is kept already:** of the kept states and the one that comes, those go that a newer one has caught up with. The others stay, at most **five** for each game
+  (`kStatesOfGame`); above that the least far goes, never the latest. Most games have one or two.
+- **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays four turns to 152, loads the F5 state again and plays four turns: 200, 190 and 152 are kept. As soon
+  as he has got to 153 and that state comes, 152 goes.
+- What comes is itself not kept when a newer kept state has got as far: a named slot of long ago. Then the Remake asks before a click writes over it, when it is
+  another game ("When it cannot be kept" below).
 - **Ten games are kept and an eleventh comes:** first go games in their **first ten turns**, else the game that was **not played for the longest time**, with all its
   states. That is told by the newest time of all saves of that game in the folder, not only of the kept ones; at equal times (a folder that was copied) the
   lowest date goes. Never the running game, never the one that comes in.
-- A kept file that another program holds just now counts for no game and never goes; a state that is there twice for a while does no harm.
+- A kept file that another program holds just now counts for no game and never goes; a state that is there twice for a while does no harm. A kept file that is no save any more
+  (damaged) stands on the page as damaged and is the first to go.
 
 *Why not the least played one?* It would throw away a game begun yesterday in favour of ten old ones. *Why the ten turns?* Who tries out new races leaves many games
 after one or two turns. So they take one old place at most, and from then on push out each other. *A game that was won* has no rule of its own: it goes when it
@@ -61,8 +68,8 @@ is the one not played for the longest time.
 
 Turn 120 is kept, and the player goes on another way from turn 60 to turn 80 in slot 10. Now he loads the kept state, by mistake or on purpose (a YES to *Continue*),
 and leaves: slot 10 is written with turn 120, and turn 80 is not further. So the program knows when the state was written from which the running game was loaded. **A file of
-this game that is not older, and that this run of the program did not write itself, is another way** and is kept as the latest state. Turn 120 stays as
-the furthest one. Both can always be found, and it is still one of the ten games.
+this game that is not older, and that this run of the program did not write itself, is another way** and is kept. Turn 120 stays, too, for the 80 is newer but not as far.
+Both can always be found, and it is still one of the ten games.
 
 ## Which saves are the same game
 
@@ -83,8 +90,8 @@ one that Classic and the original can go on with.
 2. It is **read back** and compared byte for byte, the companion too. In both steps the program waits up to a second for a virus scanner that has just
    opened the fresh file.
 3. Only now the player's file is written over.
-4. When that has worked, the kept files that have to go are removed (the states that are neither the furthest nor the latest, the eleventh game). If one
-   cannot be removed because another program holds it, it goes the next time.
+4. When that has worked, the kept files that have to go are removed (the states a newer one has caught up with, the eleventh game). If one cannot be removed because another program
+   holds it, it goes the next time; one that has another time than when it was looked at stays, for another program has used its number again.
 
 So at no moment there is one game less, and a kept file that is held or protected never stands in the way. An end in the middle (crash, power, full disk) after step 1
 leaves at most a companion file without a save, which is no game; its number is not used again, so it never comes to another save. After step 2 or 3 it leaves a state that is
@@ -96,7 +103,7 @@ Only a full disk or a folder without the right to write is left as a reason.
 
 **A slot the player clicks (Remake).** A click on an occupied slot asks nothing today, as in the original. In two cases it asks now, before it writes:
 - the game there cannot be kept;
-- it is another game, of which a further and a later state are kept already, so this one would go. The slot has a name somebody gave it, so it does not vanish
+- it is another game, of which a newer state that is as far or further is kept already, so this one would go. The slot has a name somebody gave it, so it does not vanish
   without a word.
 
 > "Slot 3 holds another game: [ruler], stardate 3520.0. A copy cannot be made now. If you save here, it is lost. Save here anyway?"
@@ -136,15 +143,16 @@ save today says why; closing the window goes to `CLOSED`, as today. Nothing else
 ## Continue asks
 
 *Continue* of the Remake loads the save written last. When a **further state of the same game** lies among the kept games, the saves of every turn, in slot 10 or in
-`CLOSED`, it asks first:
+`CLOSED`, it asks first. When there are several, it offers **the one written last**, not the furthest, which may be the lost war:
 
 > "You were already further in this game: stardate 3520.0, played on 24 Dec at 22:10. Your last save: stardate 3510.0. Go on with the later one?"
 >
 > "Du warst in dieser Partie schon weiter: Sternzeit 3520.0, gespielt am 24.12. um 22:10. Dein letzter Spielstand: Sternzeit 3510.0. Mit dem späteren weiterspielen?"
 
-(In a campaign: "map 3, stardate 3505.0", for a later map begins with the first date again.) YES loads the later one, NO or Escape the last save. After a NO the program asks no more for this game about anything up to that state, but it remembers that only **when he has really played
-on** (the next turn has ended). One such mark for each game, by the game and how far it was, not by the name of a file (`game_declined_states` in `[remembered]`, ten at most).
-A state that is further than the declined one is a new question. Classic asks nothing, its log says it.
+(In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again.) YES loads the later one, NO or Escape the last save. After a NO the program asks no more
+for this game about anything that was written up to the time of that state, however far it is; but it remembers that only **when he has really played on** (the next turn has ended). One
+such mark for each game: the start of a hash of the game and the time of the file, not its name (`game_declined_states` in `[remembered]`, ten at most). A further state that was written later is a new
+question. Classic asks nothing, its log says it.
 
 ## What lies in the folders today
 
@@ -173,12 +181,13 @@ Classic with and without kept games.
 
 | What | How |
 |---|---|
-| the furthest and the latest state stay | turn 200, back to 100, back to 50; on to 70, back to 60; the same date twice; a dead end at 200 and the game at 190 |
-| two ways | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file does not take the place of 80 |
-| each game has its place | two games in turn; eleven games; a new game left after one turn, ten times; the running game among the oldest; equal times; a newer save in another slot; a kept file that is held |
+| a state goes only when a newer one has caught up | turn 200, back to 100, 50, 30 and so on; on to 70, back to 60; the same date twice; a dead end at 200 with the save of every turn and the game at 190; an evening with quick save and quick load; a file with a time in the future |
+| a look writes nothing | load and leave by the menu and by the window, both modes; the file gone meanwhile; one order given |
+| two ways | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file goes behind the 80 |
+| each game has its place | two games in turn; eleven games; a new game left after one turn, ten times; the running game among the oldest; equal times; a newer save in another slot; a kept file that is held; one that is damaged; a number used again by another program |
 | the same game | two galaxies with the same names; a campaign over two maps and two attempts; the same game in both formats; a game that is over |
 | nothing is lost | full disk after each number of bytes that matters; a `KEPT` file held; the slot held and let go in the middle; a folder at every name; a companion file left over |
 | by whom | click, F5, slot 10, every turn, closing, leaving, both modes |
 | old files | backups of version #556 in both formats: listed, loaded with their companion, unchanged after twelve more games; twelve damaged files in one slot |
 | what is told | every sentence in both languages; again after ten turns; ENTER in the question; nothing new in Classic |
-| Continue | YES, NO and played on, Escape and no turn, a still further state, two games in turn |
+| Continue | YES, NO and played on, Escape and no turn, a further state written later, one written before, the lost war beside the game he plays |
