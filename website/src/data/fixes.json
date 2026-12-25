@@ -10648,6 +10648,63 @@
 			]
 		},
 		{
+			"id": "fix.events.monster_news",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Every deed of a monster is told",
+				"de": "Jede Tat eines Monsters wird gemeldet"
+			},
+			"sees": {
+				"en": "A monster empties a colony, and the news say only that it has left, or nothing at all.",
+				"de": "Ein Monster entvölkert eine Kolonie, und die Nachrichten sagen nur, es sei abgezogen, oder gar nichts."
+			},
+			"when": {
+				"en": "With most visits of a wandering monster.",
+				"de": "Bei den meisten Besuchen eines wandernden Monsters."
+			},
+			"right": {
+				"en": "One story for the attack with the name of its victim, one for its defeat or departure.",
+				"de": "Eine Geschichte für den Angriff mit dem Namen des Opfers, eine für Niederlage oder Abzug."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Tells the attack first and the departure in the next turn, and closes the event when the monster dies with its last enemy.",
+				"de": "Meldet erst den Angriff und im nächsten Zug den Abzug, und schließt das Ereignis, wenn das Monster mit seinem letzten Gegner stirbt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "148"
+			},
+			"issue": 825,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 652
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 825,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",

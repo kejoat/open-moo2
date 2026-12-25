@@ -104,7 +104,11 @@ struct EventWorld {
 // What a roaming monster did, for its event slot (0x2332C; type 10..14 = slot 19..23): it bombs the colony of planet
 // `star`, or (`star` -1) it was beaten by `player`, or went away by itself (`player` -1).
 // The event code over one world.
-void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player);
+// `owner`: with fix.events.monster_news the empire whose colony is bombed (-1 for the other deeds), else kNoMonsterFix.
+inline constexpr int kNoMonsterFix = -2;
+inline constexpr int kAttackToTell = 1;  // last value of a monster's slot: the next news tell its attack
+void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player,
+                   int owner = kNoMonsterFix);
 
 // The random events over an EventWorld.
 class Events {
@@ -148,6 +152,7 @@ public:
     [[nodiscard]] int trigger_chance();
     void domination_tally();
     void monster_event(int type, int star, int player);
+    void monster_slot(int k);
     void set_message_event(int kind, int subject, bool has_target, int target);
     void reset_slots();
     void periodic_reset();

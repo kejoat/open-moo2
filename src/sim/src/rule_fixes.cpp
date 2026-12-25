@@ -22,6 +22,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fixes = damage_fixes_from(enabled);
     rules.fix_ship_numbers = on("fix.ui.ship_numbers");
     rules.fix_captured_on_the_way = on("fix.leaders.captured_on_the_way");
+    rules.fix_monster_news = on("fix.events.monster_news");
 }  // combat rules
 
 void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) noexcept {
@@ -97,6 +98,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_supernova_no_research = on("fix.events.supernova_no_research");
     rules.events.fix_finished_events = on("fix.events.finished_stays_finished");
     rules.events.fix_flux_test = on("fix.events.flux_test");
+    rules.events.fix_monster_news = on("fix.events.monster_news");
     rules.council.no_orion = on("opt.galaxy.no_orion");
     OPENMOO2_LOG_DEBUG("sim", "rule fixes: {} fix and option ids applied to the turn rules", enabled.size());
 }
