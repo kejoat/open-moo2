@@ -676,10 +676,12 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: Will eine KI in der Forschung aufholen, vergleicht sie unpassende Zahlen, und sie schätzt die Dauer "
      "mit der Forschung des ersten Spielers. Fix: Sie vergleicht Technologiestufen und nutzt die eigene "
      "Forschung. Ändert die KI-Forschung."},
-    {"fix.research.chain_self_loop", F, true, true, "Research chain self loop", "Selbstschleife der Forschungskette",
-     "1.31: a research chain through the self-linked field (or field 0) loops for ever. Fix: the walk stops.",
-     "1.31: Eine Forschungskette über das auf sich selbst verweisende Feld (oder Feld 0) läuft endlos. Fix: Der Lauf "
-     "stoppt."},
+    {"fix.research.chain_self_loop", F, true, true, "No hang after a lucky research event",
+     "Kein Hängen nach einem Glücksfall der Forschung",
+     "1.31: when an event completes a research for somebody who has never chosen one, the game hangs at the end of the "
+     "turn. Fix: the turn goes on.",
+     "1.31: Schließt ein Ereignis eine Forschung für jemanden ab, der noch nie eine gewählt hat, hängt das Spiel am "
+     "Ende des Zuges. Fix: Der Zug geht weiter."},
     {"fix.research.first_turn_points", F, false, true, "Research of the first turn counts",
      "Forschung der ersten Runde zählt",
      "1.31: a turn without a chosen research field collects nothing. A new game asks for the field only after its "
@@ -1052,10 +1054,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "1.31: a galaxy has up to four nebulae. Option: none. Changes the galaxy of a seed.",
      "1.31: Eine Galaxie hat bis zu vier Nebel. Option: keine. Ändert die Galaxie eines Startwerts."},
     {"opt.galaxy.no_orion", O, false, true, "No Orion system", "Kein Orion-System",
-     "1.31: star 0 is always the Orion system with its guardian. Option: there is no Orion system and no guardian; "
-     "star 0 is an ordinary star. The Orion bonus of the council and the Orion score do not apply.",
-     "1.31: Stern 0 ist immer das Orion-System mit Wächter. Option: Es gibt kein Orion-System und keinen Wächter; "
-     "Stern 0 ist ein gewöhnlicher Stern. Orion-Bonus im Rat und Orion-Punkte entfallen."},
+     "1.31: every galaxy has the Orion system with its guardian. Option: it has neither. The Orion bonus in the "
+     "council and the points for Orion are gone, too.",
+     "1.31: Jede Galaxie hat das Orion-System mit seinem Wächter. Option: Beides gibt es nicht. Auch der Orion-Bonus "
+     "im Rat und die Punkte für Orion entfallen."},
     {"opt.galaxy.no_space_monsters", O, false, true, "No space monsters", "Keine Weltraummonster",
      "1.31: the difficulty gives some stars a space monster that guards a planet. Option: none are placed.",
      "1.31: Je nach Schwierigkeit bewacht ein Weltraummonster einen Planeten. Option: Es werden keine platziert."},
@@ -1117,10 +1119,10 @@ constexpr std::array<RuleOptionDef, 169> kRegistry{{
      "Option: Diese zählen für das nächste Feld, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
     {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
-     "1.31: with ship initiative on, a cloaking technology wears off (and cloaks come back) only for player 0. "
-     "Option: for every player.",
-     "1.31: Mit Schiffsinitiative lässt eine Tarntechnologie nur für Spieler 0 nach (und nur dessen Tarnung kehrt "
-     "zurück). Option: für jeden Spieler."},
+     "1.31: with ship initiative on, a cloak wears off (and comes back) only for the first player. Option: for every "
+     "player.",
+     "1.31: Mit Schiffsinitiative lässt eine Tarnung nur beim ersten Spieler nach (und kehrt nur bei ihm zurück). "
+     "Option: bei jedem Spieler."},
     {"opt.ui.refit_price_shown", O, true, true, "Refit price in the choice", "Preis des Umrüstens in der Auswahl",
      "1.31: the two windows of a refit show the price of a new ship; what the refit itself costs stands only in the "
      "build list afterwards. Changed: the choice of the design names the price of the refit.",
