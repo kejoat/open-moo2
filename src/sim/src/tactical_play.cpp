@@ -1608,7 +1608,10 @@ void TacticalBattle::bombard_planet() {
                 S.w8(i, slot_off(k, sf::w_state), 1);
                 S.w8(i, slot_off(k, sf::w_shots), S.u8(i, slot_off(k, sf::w_count)));
                 const int w = S.i16(i, slot_off(k, sf::w_id));
-                if (w > 0 && w_kind(w) != 1 && S.i16(i, slot_off(k, sf::w_ammo)) > 0) {
+                // Counting down is the reloading of the weapons of kind 2. The original takes the loads of bombs and
+                // fighters with it, which firing uses up as well (fix.combat.bombing_loads).
+                const bool counts = r_.fix_bombing_loads ? w_kind(w) == 2 : w_kind(w) != 1;
+                if (w > 0 && counts && S.i16(i, slot_off(k, sf::w_ammo)) > 0) {
                     S.w16(i, slot_off(k, sf::w_ammo), S.i16(i, slot_off(k, sf::w_ammo)) - 1);
                 }
             }

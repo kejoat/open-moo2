@@ -103,6 +103,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.colony.spy_without_room",
                                                      "fix.combat.battle_signs",
                                                      "fix.combat.black_hole_retreat",
+                                                     "fix.combat.bombing_loads",
                                                      "fix.combat.broken_cloak",
                                                      "fix.combat.broken_weapon_fires",
                                                      "fix.combat.capture_crew",
@@ -232,6 +233,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.colony.foreign_outpost_safe"));
     CHECK_FALSE(find_rule_option(reg, "fix.colony.foreign_outpost_safe")->recommended);
     CHECK(held_back("fix.colony.garrison_limit"));
+    std::erase(remake_recommended, "fix.combat.bombing_loads");
+    CHECK(held_back("fix.combat.bombing_loads"));
     std::erase(remake_recommended, "fix.events.monster_leaves_once");
     CHECK(held_back("fix.events.monster_leaves_once"));
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));

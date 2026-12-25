@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 165> kRegistry{{
+constexpr std::array<RuleOptionDef, 166> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -117,6 +117,15 @@ constexpr std::array<RuleOptionDef, 165> kRegistry{{
      "1.31: Ein Schiff in einem künstlichen Schwarzen Loch kann den Kampf noch verlassen, wenn es den Befehl vorher "
      "bekam und der Angreifer keine geladene gewöhnliche Strahlenwaffe mehr hat. Fix: Ein Schiff, das sich zu Beginn "
      "seines Zuges nicht bewegen kann, bleibt. Ändert solche Kämpfe."},
+    {"fix.combat.bombing_loads", F, false, true, "Bombing drops every bomb", "Die Bombardierung wirft jede Bombe ab",
+     "1.31, tactical battles on: a bombardment has ten rounds, but each round takes two loads, so bombs fall in five "
+     "of them and fighters never fly. The forecast shows just that. Fix: one load a round, and fighters bomb once. "
+     "Bombing gets twice as strong, for the computer players too. That is why it is not recommended for now, in "
+     "neither mode.",
+     "1.31, mit taktischen Kämpfen: Eine Bombardierung hat zehn Runden, aber jede kostet zwei Ladungen, so fallen "
+     "Bomben nur in fünf, und Jäger fliegen nie. Die Vorschau zeigt genau das. Fix: eine Ladung je Runde, und Jäger "
+     "werfen einmal Bomben. Bombardieren wird doppelt so stark, auch für die Computergegner. Darum ist es vorerst in "
+     "keinem Modus empfohlen."},
     {"fix.combat.broken_cloak", F, false, true, "A broken cloak hides no ship", "Defekte Tarnung verbirgt kein Schiff",
      "1.31: a ship stays hidden when its hiding device is destroyed, and it hides again after a shot. Fix: it "
      "is seen at once and stays so until the device is repaired. Changes battles.",
@@ -1109,9 +1118,10 @@ constexpr std::array<RuleOptionDef, 165> kRegistry{{
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 3> kHeldBack{
+constexpr std::array<std::string_view, 4> kHeldBack{
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
+    "fix.combat.bombing_loads",         // bombing gets twice as strong for everybody (#835)
     "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
 };
 
