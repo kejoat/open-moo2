@@ -102,6 +102,7 @@ geführter Kampf kann anders ausgehen.
 
 | Hilfe | Was sie tut | Am Anfang | Name in der Datei |
 | --- | --- | --- | --- |
+| Natürlichere Namen | nur mit deutschen Spieldaten: drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände, Aufzeichnungen und eine selbst getippte Rasse ändern sich nicht; die gemalten Knöpfe der Rassenwahl bleiben, und ein offenes Fenster zeigt die Namen, sobald es neu geöffnet wird | an | `natural_names` |
 | Kurzhilfen | kurze Erklärungen auf Karte, Kolonien, Kolonieliste, Meldungsprotokoll und Menüs | an | `tooltips` |
 | Enzyklopädie | H oder der Knopf unter einem Hilfefenster | an | `encyclopedia` |
 | Nach Namen suchen | J, dann einen Teil des Namens tippen | an | `find_by_name` |
@@ -113,6 +114,7 @@ geführter Kampf kann anders ausgehen.
 | Namen auf der Anführerkarte | [breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): deine Kolonien und ihre Anführer mit Namen auf der Sternenkarte; Taste N im Bildschirm der Anführer | an | `leaders_map_names` |
 | Steckbrief der Anführer | [sehr breites Fenster](/open-moo2/de/rules/leaders/#im-breiten-fenster-remake): ein Anführer ausführlich, mit der Wirkung jeder Fähigkeit; Taste K im Bildschirm der Anführer | an | `leaders_card` |
 | Mitgebrachte Technologie | [Bildschirm der Anführer](/open-moo2/de/rules/leaders/#angebote) und Anwerben: die Technologien eines Anführers im Angebot und welche du schon kennst | an | `leaders_gifts` |
+| Kampf: Bild folgt dem Zug | das Bild geht zu deinem Schiff, das an der Reihe ist, wenn es nicht gut zu sehen ist, und nur dann | an | `battle_follow` |
 | Sieben Felder im Kampf | breites Fenster: Zahlen deiner Waffen, Spezialsysteme, Besatzung, Schiffe noch am Zug sowie Systeme, Waffen und Besatzung des Ziels. Selten haben alle Platz: Was du zuletzt einschaltest, kommt zuerst dran, und seine Zeile sagt, wenn das Fenster zu schmal ist | an | `battle_numbers` und andere |
 
 ### Karte und Listen
@@ -159,7 +161,7 @@ passend zu deiner Art der [Farbenblindheit](/open-moo2/de/remake/colour-blindnes
 | Darstellung | Vollbild oder Fenster; auch F11 oder Alt + Enter | Vollbild |
 | Monitor | jeder angeschlossene Monitor | der Hauptmonitor |
 | Auflösung | automatisch (die des Monitors) oder eine kleinere; im Fenster dessen Größe | automatisch |
-| Breitbild | Scharf (ganze Pixel, breitere und höhere Bildschirme), Füllend (größer, etwas weicher), Aus (4:3) | Scharf |
+| Breitbild | Scharf (ganze Pixel, breitere und höhere Bildschirme), Füllend (größer, etwas weicher), Aus (4:3) | Füllend; Scharf, wenn du schon eine ältere Version gespielt hast |
 | Auf den Bildschirm warten | an oder aus; an, damit das Bild nicht zerreißt | an |
 | Überblendungen, Animationen | langsamer oder schneller als im Original, Überblendungen auch aus | wie im Original |
 | Filme vergrößern | an (so groß, wie das Fenster es zulässt) oder aus (Größe wie im Original) | an |
@@ -170,12 +172,13 @@ passend zu deiner Art der [Farbenblindheit](/open-moo2/de/remake/colour-blindnes
 Das Überspringen des Intros und der alte Monitor wirken auch in Classic. Dort gibt es diese Seiten nicht: Schreib sie in
 `openmoo2.ini`. Die Lautstärken stehen in seinem Spielmenü.
 
-Mit "Scharf" füllt das Remake das Fenster in Breite und Höhe, ohne Pixel zu verzerren: Auf einem höheren Monitor (etwa
-16:10) zeigen Listen mehr Zeilen und die Karte mehr Himmel, und gemalte Szenen wie der Rat oder die Nachrichten werden
-mit ihren eigenen Proportionen vergrößert.
+"Füllend" macht das Bild des Originals so hoch wie das Fenster. Mit "Scharf" füllt das Remake das Fenster in Breite und
+Höhe, ohne Pixel zu verzerren: Auf einem höheren Monitor (etwa 16:10) zeigen Listen mehr Zeilen und die Karte mehr
+Himmel, und gemalte Szenen wie der Rat oder die Nachrichten werden mit ihren eigenen Proportionen vergrößert.
 
 **Die Datei behält deine Änderungen.** Eine falsche Zeile gibt nur eine Warnung im Protokoll, und eine gelöschte Zeile
-bringt ihre Voreinstellung zurück.
+bringt ihre Voreinstellung zurück. Nur beim Bild ist es anders: Ohne die Zeile `widescreen` ist es "Scharf", wie in
+älteren Versionen.
 
 Das Spiel startet, wie du es verlassen hast: derselbe Monitor, Vollbild oder Fenster mit Größe und Platz. Nennt
 `openmoo2.ini` einen Monitor oder eine Größe, gilt das, bis du in den Einstellungen etwas anderes wählst. Eine kleinere

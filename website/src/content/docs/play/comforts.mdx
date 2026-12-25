@@ -100,6 +100,7 @@ by hand can end differently.
 
 | Comfort | What it does | At first | Name in the file |
 | --- | --- | --- | --- |
+| Natural German names | only with German game data: three peoples have names on every screen that sound more natural in German. Saved games, recordings and a race name you typed do not change; the painted buttons of the race choice stay, and an open window shows the names when it is opened again | on | `natural_names` |
 | Tooltips | short explanations on the map, colonies, the colonies list, the message log and the menus | on | `tooltips` |
 | Encyclopedia | H, or the button below a help window | on | `encyclopedia` |
 | Find by name | J, then type a part of the name | on | `find_by_name` |
@@ -111,6 +112,7 @@ by hand can end differently.
 | Names on the leaders' map | [wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): your colonies and their leaders by name on the star map; key N on the leaders screen | on | `leaders_map_names` |
 | Leader card | [very wide window](/open-moo2/rules/leaders/#on-a-wide-window-remake): one leader in full, with what every skill does; key K on the leaders screen | on | `leaders_card` |
 | Technology a leader brings | [leaders screen](/open-moo2/rules/leaders/#offers) and hire box: the technologies of a leader on offer, and which you know already | on | `leaders_gifts` |
+| Battle: view follows the turn | the view goes to your ship whose turn has come when it is not well in sight, and only then | on | `battle_follow` |
 | Seven boxes in a battle | wide window: numbers of your weapons, special systems, crew, ships still to move, and systems, weapons and crew of the target. They seldom all have room: the one you switch on last goes first, and its line says when the window is too narrow | on | `battle_numbers` and others |
 
 ### Map and lists
@@ -157,7 +159,7 @@ All off at first. The first start offers them too. The first line sets the first
 | Shown as | full screen or window; also F11 or Alt + Enter | full screen |
 | Monitor | each connected monitor | the main one |
 | Resolution | automatic (the monitor's own) or a smaller one; in a window its size | automatic |
-| Widescreen | Crisp (whole pixels, wider and higher screens), Fill (larger, a little softer), Off (4:3) | Crisp |
+| Widescreen | Crisp (whole pixels, wider and higher screens), Fill (larger, a little softer), Off (4:3) | Fill; Crisp if you have played an older version |
 | Wait for the screen | on or off; on, the picture does not tear | on |
 | Screen fades, animations | slower or faster than the original, fades also off | as the original |
 | Enlarge the films | on (as large as the window allows) or off (size of the original) | on |
@@ -168,12 +170,12 @@ All off at first. The first start offers them too. The first line sets the first
 Skipping the intro and the old monitor also work in Classic. It has no such pages: write them into `openmoo2.ini`. The
 volumes stand in its game menu.
 
-With "Crisp" the Remake fills the window in width and height without stretching pixels: on a taller monitor (such as
-16:10) lists show more rows and the map more sky, and painted scenes such as the council or the news are enlarged with
-their own proportions.
+"Fill" makes the picture of the original as high as the window. With "Crisp" the Remake fills the window in width and
+height without stretching pixels: on a taller monitor (such as 16:10) lists show more rows and the map more sky, and
+painted scenes such as the council or the news are enlarged with their own proportions.
 
 **The file keeps your changes.** A wrong line only gives a warning in the log, and deleting a line brings back its
-default.
+default. Only the picture is different: without the line `widescreen` it is "Crisp", as in older versions.
 
 The game starts as you left it: same monitor, full screen or window with its size and place. If `openmoo2.ini` names a
 monitor or a size, that counts instead, until you choose something else in the settings. A smaller resolution is
