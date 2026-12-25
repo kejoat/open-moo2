@@ -231,7 +231,7 @@ public:
     // The panel anew after the ships got orders from outside it (as `reopen`).
     Transition renew() { return hooks_.reopen ? hooks_.reopen() : Transition::stay(); }
     // Where the footer strip is, when there is one.
-    [[nodiscard]] std::optional<std::pair<PanelFooter, render::Rect>> footer() const;
+    [[nodiscard]] std::optional<std::pair<PanelFooter, render::Rect>> footer() const { return footer_for(hover_star_); }
     // The keys of #296: false when the ships take no orders or none fits.
     bool mark(FleetMark what);
     // The marked ships go to the star, as after a click on it (with the same boxes when they cannot).
@@ -247,6 +247,8 @@ private:
     [[nodiscard]] bool takes_orders() const noexcept { return view_.own() && view_.takes_orders; }
     [[nodiscard]] BoxPass pass_of(const InputEvent& event) const;
     void hover(std::optional<std::size_t> star);
+    // The strip as it is with the pointer on `star`.
+    [[nodiscard]] std::optional<std::pair<PanelFooter, render::Rect>> footer_for(std::optional<std::size_t> star) const;
     // The map below works in canvas pixels, the panel in those of its own frame.
     [[nodiscard]] std::optional<std::size_t> star_under(render::Point at) const;
     [[nodiscard]] std::optional<std::size_t> cell_at(render::Point p) const;  // the ship whose cell is at the point
