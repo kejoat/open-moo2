@@ -1055,7 +1055,7 @@ void Events::effect_of(int k) {
                     done();
                 }
             }
-            if (rnd(r_.end_chance) == 1 && b(k) != a(k)) {
+            if (rnd(r_.end_chance) == 1 && b(k) != a(k) && !(r_.fix_finished_events && st(k) == ev_done_news)) {
                 set_st(k, ev_run_news);
             }
         }
@@ -1153,7 +1153,8 @@ void Events::effect_of(int k) {
             if (a(k) < 1) {
                 done();
             }
-            if (timer(k) > r_.end_after && rnd(r_.end_chance) == 1) {
+            if (timer(k) > r_.end_after && rnd(r_.end_chance) == 1 &&
+                !(r_.fix_finished_events && st(k) == ev_done_news)) {
                 set_st(k, ev_run_news);
             }
             ev.w8(k, 2, ev.u8(k, 2) + 1);
