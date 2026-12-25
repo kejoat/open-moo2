@@ -5395,6 +5395,67 @@
 			]
 		},
 		{
+			"id": "fix.ui.planets_both_ships",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Planets list with both kinds of ships",
+				"de": "Planetenliste mit beiden Schiffsarten"
+			},
+			"sees": {
+				"en": "The button for outpost ships is lit in the planets list, but it does not react. On the small map two letters lie on each other and the line belongs to the wrong ship.",
+				"de": "In der Planetenliste leuchtet der Knopf für Außenpostenschiffe, reagiert aber nicht. Auf der kleinen Karte liegen zwei Buchstaben aufeinander, und die Linie gehört zum falschen Schiff."
+			},
+			"when": {
+				"en": "While a colony ship and an outpost ship are free at the same time. After the first question of the list the button works.",
+				"de": "Solange ein Kolonieschiff und ein Außenpostenschiff zugleich frei sind. Nach der ersten Frage der Liste geht der Knopf."
+			},
+			"right": {
+				"en": "A lit button works, and the line shows the way of the ship that would be sent.",
+				"de": "Ein leuchtender Knopf geht, und die Linie zeigt den Weg des Schiffs, das geschickt würde."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The button takes the click from the start, both letters stand side by side, and the line starts at the nearest ship of the chosen kind.",
+				"de": "Der Knopf nimmt den Klick von Anfang an, beide Buchstaben stehen nebeneinander, und die Linie beginnt beim nächsten Schiff der gewählten Art."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "B19"
+			},
+			"issue": 1000,
+			"commit": null,
+			"built": "2026-12-24",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 1000
+				},
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 1001
+				},
+				{
+					"date": "2026-12-24",
+					"event": "built",
+					"issue": 1000,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ui.panel_place",
 			"state": "switch",
 			"group": "screens",

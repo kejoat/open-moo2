@@ -3715,6 +3715,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
         return undo_send_flow(session, ship, planet);
     });
     screen->set_original_icon_fields(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    screen->set_both_kinds_faults(!rule_option_on(session, "fix.ui.planets_both_ships"));
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
     screen->set_refresh([&session, seen = session.revision]() mutable -> std::optional<ui::PlanetsListScreen::Update> {
         if (seen == session.revision || !session.save || !session.assets || !session.rules) {

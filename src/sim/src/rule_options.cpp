@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 116> kRegistry{{
+constexpr std::array<RuleOptionDef, 117> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -554,6 +554,15 @@ constexpr std::array<RuleOptionDef, 116> kRegistry{{
      "1.31: Auf der rechten Kartenseite steht das Flottenfenster dort, wo die Breite des zuvor gezeigten Fensters es "
      "hinsetzt: ab dem zweiten Öffnen 2 Pixel weiter rechts. Fix: immer der Platz des ersten.",
      true},
+    {"fix.ui.planets_both_ships", F, true, true, "Planets list with both kinds of ships",
+     "Planetenliste mit beiden Schiffsarten",
+     "1.31: with a colony ship and an outpost ship free at the same time the planets list lights the button for "
+     "outpost ships, but it takes no click until a question of the list was closed; on the small map their letters "
+     "stand on each other and the line starts at the wrong ship. Fix: button, letters and line are right.",
+     "1.31: Sind ein Kolonieschiff und ein Außenpostenschiff zugleich frei, leuchtet in der Planetenliste der Knopf "
+     "für Außenpostenschiffe, nimmt aber keinen Klick an, bis eine Frage der Liste geschlossen wurde; auf der kleinen "
+     "Karte stehen ihre Buchstaben aufeinander und die Linie beginnt beim falschen Schiff. Fix: Knopf, Buchstaben und "
+     "Linie stimmen."},
     {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
      "Kommandopunkte nach einer Landung richtig",
      "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "

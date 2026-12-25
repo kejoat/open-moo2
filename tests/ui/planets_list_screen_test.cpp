@@ -487,6 +487,78 @@ TEST_CASE("planets list: a click on a row's ship icon asks to undo the order", "
     CHECK(sent == 1);
 }
 
+namespace {
+
+// A ship of the viewer that waits at star `star` and reaches every star but `not_to`.
+sim::PlanetsListShip waiting(std::uint16_t slot, std::uint8_t kind, std::int16_t star, std::size_t not_to = 99) {
+    sim::PlanetsListShip ship;
+    ship.slot = slot;
+    ship.kind = kind;
+    ship.star = star;
+    ship.free = true;
+    ship.eta.assign(10, 3);
+    ship.blocked.assign(10, 0);
+    if (not_to < ship.eta.size()) {
+        ship.eta[not_to] = 255;
+    }
+    return ship;
+}
+
+// The same ship on its way to found a colony on `planet`.
+sim::PlanetsListShip ordered(sim::PlanetsListShip ship, std::uint16_t planet) {
+    ship.free = false;
+    ship.star = -1;
+    ship.weight = 2000;
+    ship.colonise_planet = static_cast<std::int16_t>(planet);
+    return ship;
+}
+
+// A left click at (x, y) of the row of `planet`.
+ui::InputEvent row_click(const ui::PlanetsListScreen& screen, std::uint16_t planet, std::int32_t x, std::int32_t y) {
+    std::size_t row = 0;
+    while (screen.view().planets[screen.state().list.order[row]].planet != planet) {
+        ++row;
+    }
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::mouse_down;
+    e.button = ui::MouseButton::left;
+    e.pos = {x, y + ui::kPlanetRowDelta[row]};
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("planets list: with both kinds of ships free the original's outpost button has no field (#1000)",
+          "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    view.ships = {waiting(8, 1, 1), waiting(9, 4, 1)};
+    const auto open = [&](bool faults) {
+        auto screen = std::make_unique<ui::PlanetsListScreen>(view, std::make_shared<ui::PlanetsListArt>());
+        screen->set_both_kinds_faults(faults);
+        screen->set_send_handler([](std::uint16_t, std::uint16_t, std::uint16_t) { return ui::Transition::stay(); });
+        CHECK(screen->state().outpost_button == 1);  // lit in both
+        screen->handle(key(ui::Key::character, 'o'));
+        return screen;
+    };
+    CHECK(open(false)->state().ship_button == 1);
+    const auto original = open(true);
+    CHECK(original->state().ship_button == 0);
+    CHECK(original->state().outpost_button == 1);
+    original->handle(key(ui::Key::character, 'c'));  // the colony button works
+    CHECK(original->state().ship_button == -1);
+    original->handle(key(ui::Key::character, 'c'));
+    // The fields are made again after a question of the list, whatever the answer was.
+    original->handle(row_click(*original, 3, 200, 60));
+    original->tick();
+    original->handle(key(ui::Key::character, 'o'));
+    CHECK(original->state().ship_button == 1);
+    CHECK(original->state().outpost_button == 2);
+}
+
+}
+
 TEST_CASE("planets list: a map star without listed planets opens a modal warning box", "[ui][planets]") {
     sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
     view.map_scale = 15;
