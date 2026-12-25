@@ -25,8 +25,9 @@ constexpr std::size_t kPlayerFoodPickOffset = 0x8A1;  // then industry and resea
 constexpr std::size_t kPlayerWaterDwellerOffset = 0x8AB;
 constexpr std::size_t kPlayerTolerantOffset = 0x8B6;
 constexpr std::size_t kPlayerTechOffset = 0x117;
-constexpr std::size_t kStarVisitedOffset = 0x33;    // bit n = empire n explored the star
-constexpr std::size_t kStarColonizedOffset = 0x38;  // bit n = empire n has a colony or outpost there
+constexpr std::size_t kPlayerFastShipsOffset = 0x8BC;  // the hyperspace flux does not stop its ships
+constexpr std::size_t kStarVisitedOffset = 0x33;       // bit n = empire n explored the star
+constexpr std::size_t kStarColonizedOffset = 0x38;     // bit n = empire n has a colony or outpost there
 constexpr std::size_t kColonyOutpostByte = 6;
 // The ship kind byte offset (kShipKindOffset) comes from game_state.hpp.
 constexpr std::size_t kShipOrderWordOffset = 0x1C;
@@ -237,6 +238,9 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     out.viewer = viewer;
     out.viewer_colour = me.raw[kPlayerColourOffset];
     out.map_scale = galaxy->whole_galaxy_scale;
+    out.hyperspace_flux = game->hyperspace_flux;
+    out.flies_through_flux = me.raw[kPlayerFastShipsOffset] != 0;
+    const bool held = out.hyperspace_flux && !out.flies_through_flux;  // the trip planner refuses every trip
     const MapShift shift = small_map_shift(*galaxy);
 
     // The small map's stars.
@@ -361,8 +365,8 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
         entry.blocked.assign(star_count, 0);
         for (std::size_t s = 0; s < star_count; ++s) {
             const TripPlan plan = plan_trip(save, slot, s);
-            entry.eta[s] = plan.ok ? plan.eta : kNoEta;
-            entry.blocked[s] = plan.blocked ? 1 : 0;
+            entry.eta[s] = plan.ok && !held ? plan.eta : kNoEta;
+            entry.blocked[s] = plan.blocked && !held ? 1 : 0;
         }
         out.ships.push_back(std::move(entry));
     }

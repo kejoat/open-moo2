@@ -241,6 +241,37 @@ TEST_CASE("planets list: the star map marks home stars, brown stars and black ho
     CHECK(v.map_scale == 15);
 }
 
+TEST_CASE("planets list: the hyperspace flux stops every trip but those of a race that flies through it (#1003)",
+          "[save][planets]") {
+    save::Bytes b = crafted_save();
+    const std::size_t at = save::kShipOffset;
+    std::fill_n(b.begin() + static_cast<std::ptrdiff_t>(at), save::kShipSize, std::uint8_t{0});
+    b[at] = 'S';
+    b[at + 0x11] = 1;  // a colony ship in orbit of star 0
+    b[player_at(0) + 0x8BC] = 1;
+    const sim::PlanetsListView fast_quiet = view_of(b);
+    b[player_at(0) + 0x8BC] = 0;  // the trait of ships that fly through the flux: not this race
+    const sim::PlanetsListView quiet = view_of(b);
+    REQUIRE(quiet.ships.size() == 1);
+    REQUIRE(quiet.ships[0].eta[0] != 255);
+    CHECK_FALSE(quiet.hyperspace_flux);
+    b[save::kEventOffset + 9 * 9 + 1] = 4;  // event slot 9 runs
+    const sim::PlanetsListView held = view_of(b);
+    CHECK(held.hyperspace_flux);
+    CHECK(held.ships[0].free);
+    CHECK(std::ranges::all_of(held.ships[0].eta, [](std::uint8_t turns) { return turns == 255; }));
+    b[player_at(0) + 0x8BC] = 1;
+    sim::PlanetsListView fast = view_of(b);
+    CHECK(fast.hyperspace_flux);  // the original darkens its buttons all the same
+    CHECK(fast.ships[0].eta[0] != 255);
+    CHECK(fast.ships[0].eta == fast_quiet.ships[0].eta);
+    sim::offer_fast_ships(fast);  // the Remake offers them
+    CHECK_FALSE(fast.hyperspace_flux);
+    sim::PlanetsListView slow = held;
+    sim::offer_fast_ships(slow);
+    CHECK(slow.hyperspace_flux);
+}
+
 TEST_CASE("planets list: a viewer outside the players is an error", "[save][planets]") {
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");

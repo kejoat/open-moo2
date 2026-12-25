@@ -557,6 +557,28 @@ TEST_CASE("planets list: with both kinds of ships free the original's outpost bu
     CHECK(original->state().outpost_button == 2);
 }
 
+TEST_CASE("planets list: during the hyperspace flux no ship is offered (#1003)", "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    view.ships = {waiting(8, 1, 1), waiting(9, 4, 1)};
+    view.hyperspace_flux = true;
+    ui::PlanetsListScreen screen(view, std::make_shared<ui::PlanetsListArt>());
+    int sent = 0;
+    screen.set_send_handler([&](std::uint16_t, std::uint16_t, std::uint16_t) {
+        ++sent;
+        return ui::Transition::stay();
+    });
+    for (const char button : {'c', 'o'}) {
+        screen.handle(key(ui::Key::character, button));
+        CHECK(screen.state().colony_button == 0);
+        CHECK(screen.state().outpost_button == 0);
+        CHECK(screen.state().ship_button == -1);
+    }
+    screen.handle(row_click(screen, 3, 200, 60));
+    CHECK(sent == 0);
+}
+
 }
 
 TEST_CASE("planets list: a map star without listed planets opens a modal warning box", "[ui][planets]") {
