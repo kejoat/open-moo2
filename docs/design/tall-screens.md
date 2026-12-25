@@ -383,19 +383,24 @@ while the player works with the list. For the fleets the largest fleet counts, b
 
 ### Boxes over the map, a battle or a list
 
+**Decided by the owner (Q95, S125, 2026-12-25): boxes stay as large as possible, they do not follow the map.**
+
 A box is a fixed picture too: at a smaller size one sees no more of it, only smaller letters. So a box **keeps the automatic size**, as far as that is a whole multiple of the chosen
-one, and is never larger: at 1920x1080 (1 instead of 2) and 3840x2160 (2 instead of 4) it is the box of today in every pixel, at 3840x2160 with 3 it has the dots of the map, a
-quarter smaller. A box that follows the map would be a stamp of a sixth of the window's height in the middle of it. The same holds for the original's pointer, tooltips, short messages and the box of the tutorial.
+one, and is never larger: at 1920x1080 (1 instead of 2) and 3840x2160 (2 instead of 4) it is the box of today in every pixel. In
+all other cases whole dots do not allow that, and a box has the dots of the map: a quarter smaller at 3840x2160 and 5120x2160 with 3, a third smaller at 2560x1440, 2560x1600, 3440x1440, 5120x1440
+(2 instead of 3) and 1280x720 (1 instead of 1.5), three eighths at 1366x768 (1 instead of 1.6). Boxes of today's size there would need a second picture over the first one with dots of its own. A box that follows the map would be a stamp of a sixth of the window's height in the middle of it. The same holds for the original's pointer, tooltips, short messages and the box of the tutorial.
 
 - `ui::BoxScale`: the boxes have a picture of their own with larger dots over the finer one, in the middle of it. On it they are laid out as at the automatic size,
   also beside their star, and `draw_over` puts what they paint over the map. The setting "Larger boxes" (accessibility) works on that picture as ever.
+- **The page of the settings** is a box too, and one of its lines changes its size under the pointer. The page moves so that this line stays under it (`SettingsScreen::resized`), so clicks at one place go through
+  the sizes and change nothing else. Where it would leave the window for that (a page opened at a small size that becomes large) it stays inside, and a click counts again when the pointer has moved. The line chosen with the keys stays.
 - `Screen::in_frame` and `Screen::in_picture` lead from the pointer to the box and from the box to the map below it (stars and buttons beside an open box, the way of a fleet).
 
 ### From one size to the other
 
 Map and colony have different sizes, as the main menu and the map have had since step 9. The change comes with the change of the whole picture, so nothing is seen to jump; where the
-original fades, it is black in between. The pointer stays where the hand has it, and the new screen hears at once where that is in its own dots. A screen that is hidden meanwhile keeps its canvas:
-a list keeps its line, the map its place.
+original fades, it is black in between. The pointer stays where the hand has it, and the new screen hears where that is in its own dots, after a fade when the fade has ended. A screen that is hidden meanwhile keeps its canvas:
+a list keeps its line, the map its place. A screen that opens gets the canvas it will keep from the first moment on (`ScreenStack::Chosen::automatic`).
 
 ### How it goes with the rest
 
@@ -428,8 +433,15 @@ Cancel (#902) takes it back with all the others, because it is part of the same 
 | `app::PictureRow` | the row: its choices are made anew at every drawing, since the window may change while the page is open. The first click takes the next smaller step. A step of another window is shown as it is, with a sentence on what this window shows instead |
 | `picture_size_lock` | why the row is dimmed with *Fill* and *Off*; *Defaults* on the row "Widescreen" sets back both |
 
-**Speed.** Processor time for a picture at 3840x2160 (all threads together, measured 2026-12-25 on the PC of the project): the map 1.8 ms at the automatic size, 3.2 at 3 and 7.8 at 2; a
-large battle 6.4, 4.1 and 12.9 ms. A picture may take 16 ms, so the smallest step is also the limit of what makes sense.
+**Speed.** Processor time for a picture (all threads together, measured 2026-12-25 on the PC of the project, with other work beside it):
+
+| | 3840x2160: automatic, 3, 2 | 5120x1440: automatic, 2 |
+|---|---|---|
+| the whole map of a large galaxy | 3.2, 3.8, 8.4 ms | 3.7, 6.9 ms |
+| the closest zoom with depth (#1005) | 2.3, 5.0, 10.0 ms | 4.8, 5.1 ms |
+| a large battle | 4.6, 7.3, 12.8 ms | 9.9, 10.9 ms |
+
+A picture may take 16 ms, so the smallest step is also the limit of what makes sense.
 
 **Tests.** Every kind of screen (map, battle, list, colony, leaders, 640x480, frame of pipes, box, enlarged box) in twelve windows at every step: it fills the window, and
 from window pixels to the screen's own as the program does it, the window shows there what the screen drew. A box over the map equals the box of the automatic size in every pixel of the window. From a list to the colony and back. When each

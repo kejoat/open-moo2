@@ -177,7 +177,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-111 rows on six pages: 105 settings of `openmoo2.ini` and six lines that open a window. The player's own keys stand behind "change the keys",
+113 rows on six pages: 107 settings of `openmoo2.ini` and six lines that open a window. The player's own keys stand behind "change the keys",
 20 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -319,7 +319,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 35 | weapons with numbers | `battle_numbers` | F |
 |  | 36 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
-36 rows, 7 headings.
+40 rows, 7 headings: these 36, `natural_names`, and `map_tax_rate`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 
 ### Accessibility
 

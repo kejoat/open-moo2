@@ -168,6 +168,7 @@ struct ColoniesListState {
     std::int32_t pointed_colonist = -1;  // the colonist of the selected colony under the pointer, -1 none
     bool pop_lit = false;                // the phase in which that colonist is drawn darker
     bool summary = false;                // the planet summary of the selected colony is open
+    BoxScale boxes{};                    // how it stands on the picture (#454)
     bool more_sorts = false;             // Remake at a narrow width: the bar shows the second set of sort buttons
     std::optional<CarriedColonists> carried{};
     // What lies over the list: under a question the carried colonists stay where they were put down, without the

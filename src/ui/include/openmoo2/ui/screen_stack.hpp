@@ -75,13 +75,16 @@ public:
         bool now = false;             // the canvas is one of that size; else it is the automatic one
         std::int32_t box_factor = 1;  // how many times larger the dots of boxes are than those of this canvas
         bool other_canvases = false;  // screens that show more get another canvas than the others
+        // The canvas of the automatic size, for a screen that opens over one of the chosen size and shows no more by
+        // it.
+        render::Size automatic{};
     };
     void set_canvas(render::Size canvas, Chosen chosen);
     // Whether the screen that fills the picture shows more on `canvas` than on `than` (Screen::shows_more);
     // `than_automatic`: that is the canvas of the automatic size, where a screen has its largest canvas.
     [[nodiscard]] bool shows_more(render::Size canvas, render::Size than, bool than_automatic) const;
     // How boxes stand on the picture, and what else lies over it (tooltips, the tutorial).
-    [[nodiscard]] BoxScale box_scale() const noexcept { return BoxScale::over(picture_size(), chosen_.box_factor); }
+    [[nodiscard]] BoxScale box_scale() const noexcept;
     [[nodiscard]] render::Size canvas() const noexcept { return canvas_; }
     void set_canvas_width(std::int32_t columns) { set_canvas({columns, canvas_.h}); }
     // The picture draw() makes now: the canvas, at most Screen::largest_canvas(), when the lowest visible screen is
@@ -124,6 +127,8 @@ private:
     void lay_out();
     // The size of the picture that `base`, its lowest screen, makes on the canvas.
     [[nodiscard]] render::Size picture_of(const Screen& base) const noexcept;
+    // Whether the canvas has a size the player has chosen and this screen shows more by it.
+    [[nodiscard]] bool at_chosen(const Screen& base) const noexcept;
     void tick_under_box();  // the screen below a live box goes on
     void tell_boxes();      // every screen hears which live box is right above it
     // The screen that has the button under a canvas pixel, and the button in that screen's coordinates.

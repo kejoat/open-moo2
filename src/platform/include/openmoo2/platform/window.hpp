@@ -152,6 +152,9 @@ public:
     // A press of a key for test runs, as SDL reports one: the next poll_events() has it. `key` is an SDL keycode.
     // A key of the number pad also writes its character into an open text field, as the system does.
     void press_unseen(std::uint32_t key, std::uint8_t modifiers, bool num_lock);
+    // A click with the left button for test runs, as SDL reports one, at a pixel of the window: the pointer goes there,
+    // the button goes down and up again.
+    void click_unseen(render::Point at);
     // A character for test runs, as the system hands it to an open text field; without one nothing happens.
     void type_unseen(std::uint32_t character);
 
