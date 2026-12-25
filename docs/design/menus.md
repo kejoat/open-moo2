@@ -194,7 +194,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 3 | resolution: the monitor's own or a smaller one | `resolution` | F |
 |  | 4 | use of a wide window | `widescreen` | F |
 |  | 5 | size of the picture: the chosen step of enlargement | with its task | #454 |
-|  | 6 | wait for the screen | `vsync` | - |
+|  | 6 | no tearing (VSync) | `vsync` | - |
 | Movement | 7 | speed of the fades | `fade_speed` | F |
 |  | 8 | speed of the animations | `animation_speed` | F |
 |  | 9 | animated scenes | `game_animations` | O |
@@ -254,7 +254,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 28 | build lists | `build_lists` | F |
 |  | 29 | ships explore by themselves | `scouts` | F |
 |  | 30 | take back orders | `undo_orders` | F |
-|  | 31 | endless items leave the build list | `game_drop_endless_items` | O |
+|  | 31 | endless items leave the build queue | `game_drop_endless_items` | O |
 | Recording | 32 | record the game | `replays` | F |
 |  | 33 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
 
@@ -298,7 +298,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 13 | ships per fleet | `overlay_fleet_ships` | F |
 |  | 14 | arrival of fleets | `overlay_arrivals` | F |
 |  | 15 | travel time of a fleet with an order | `overlay_order_turns` | F |
-|  | 16 | lines of new ships sent elsewhere | `game_relocation_lines` | O |
+|  | 16 | where new ships go | `game_relocation_lines` | O |
 | Lists and boxes | 17 | growth in the colonies list | `overlay_list_growth` | F |
 |  | 18 | output in the colonies list | `overlay_list_net` | F |
 |  | 19 | distances in the planets list | `overlay_distances` | F |

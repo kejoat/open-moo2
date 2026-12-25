@@ -210,20 +210,21 @@ voice_volume = 100
 # --- Rules ---
 # The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was
 # started with, in its save; the lines here only fill in the window for the next new game.
-# The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the
-# Remake every fix. without a - and each opt. with a * is recommended, in Classic each fix. with a *.
+# The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake).
+# Recommended in the Remake: every fix. but those with a -, and the opt. with a *. Recommended in Classic: the
+# fix. with a *.
 # Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.character_picks: Characters fit the race picks
-#    fix.ai.colony_worth_flags: AI rates colonies with its own traits
+#    fix.ai.colony_worth_flags: Computer players rate colonies by their own race
 #  * fix.colony.base_needs_place: Settlement base only with a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
 #  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost
 #  - fix.colony.garrison_limit: Trained troops stay in a full colony
 #    fix.colony.refit_taken_back: Cancelled refit keeps the ship
-#  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
-#  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
+#  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeats
+#  * fix.colony.settler_job_check: Settlers farm where there are fields
 #    fix.colony.spy_without_room: Spy without room
 #  * fix.combat.battle_signs: Signs in battle tell the truth
 #    fix.combat.black_hole_retreat: No retreat out of a black hole
@@ -231,11 +232,11 @@ voice_volume = 100
 #    fix.combat.broken_cloak: A broken cloak hides no ship
 #    fix.combat.broken_weapon_fires: Broken weapons do not fire
 #    fix.combat.capture_crew: Crew experience counts in a capture
-#    fix.combat.captured_carrier_fighters: Fighters of a taken ship stay loyal
+#    fix.combat.captured_carrier_fighters: Fighters of a captured ship stay loyal
 #    fix.combat.captured_retreat: A captured ship does not retreat
 #    fix.combat.damage_quirks: Combat damage slips
 #    fix.combat.defence_range_at_moment: Defensive fire at the real distance
-#    fix.combat.explosion_draws: Explosions without random draws
+#    fix.combat.explosion_draws: Combat effects use no random numbers
 #    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
 #    fix.combat.fighter_aim_point: Fighters strike alike from every side
 #    fix.combat.fighter_beam_maximum: Fighter beams keep their maximum
@@ -260,16 +261,16 @@ voice_volume = 100
 #    fix.combat.system_exact_damage: Devices break at their last point
 #    fix.combat.turn_missile_warning: Missile warning when turning
 #    fix.design.largest_class_simple: Simple battles: the largest ships too
-#  * fix.design.miniaturization_loop: Miniaturization chain loop
+#  * fix.design.miniaturization_loop: No hang while a ship is designed
 #  * fix.design.refit_condition: Refit as soon as warships can be built
 #    fix.design.refit_value: Value of a finished refit
-#    fix.design.tech_of_player_zero: AI ship design uses the right technologies
+#    fix.design.tech_of_player_zero: Computer players design with their own technologies
 #    fix.diplomacy.human_exchange_list: Humans may trade every technology
 #    fix.diplomacy.relation_overflow: Relations stop at their limits
 #  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
 #    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
 #    fix.economy.food_from_production: No production below zero for food
-#    fix.economy.job_memory: Colony output without remembered job values
+#    fix.economy.job_memory: Colonies use new values at once
 #    fix.economy.scrap_count: No ship too many scrapped for a debt
 #    fix.events.arrival_without_zoom: The map view decides no arrivals
 #    fix.events.diplomatic_events: Diplomatic events change relations
@@ -281,18 +282,18 @@ voice_volume = 100
 #  * fix.events.pirate_loot: Pirates never bring money
 #    fix.events.supernova_no_research: A star does not save itself
 #    fix.events.waste_for_all: Monsters lay every world waste
-#  * fix.fleets.chain_bounds: Fleet icon chain bounds
+#  * fix.fleets.chain_bounds: No crash of the list of fleets
 #  * fix.fleets.consumed_ship_revive: Used colony ship cannot fly on
 #  * fix.fleets.settlers_together: Colony and outpost ships do not block each other
-#    fix.galaxy.generator_quirks: Galaxy generator slips
+#    fix.galaxy.generator_quirks: Faults of the galaxy generator
 #    fix.galaxy.home_planet_minimum: Guaranteed planets in home systems
 #    fix.galaxy.lone_wormhole: No wormhole without a partner
 #    fix.galaxy.nebula_kind_repeat: Every nebula looks different
 #    fix.galaxy.nebula_mark: Nebulae where you see them
 #    fix.galaxy.neighbour_promise: A planet to settle near every home
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
-#    fix.invaders.tables_in_save: Invaders' tables in the save
-#  * fix.leaders.captured_on_the_way: No leader for a ship that was taken
+#    fix.invaders.tables_in_save: Invaders stay as strong after loading
+#  * fix.leaders.captured_on_the_way: No leader for a captured ship
 #  * fix.leaders.discovery_first: A hero found joins before an offer
 #    fix.leaders.mind_reader_guard: Mind readers protect a colony
 #    fix.leaders.mind_reader_level: Mind readers give what the screen says
@@ -304,13 +305,13 @@ voice_volume = 100
 #  * fix.popup.colony_numbers: Numbers explained on the colony screen
 #  * fix.popup.colony_ship_count: Colony ship count in the fleet tooltip
 #  * fix.popup.freighter_box: Text and keys of the freighter box
-#  * fix.research.ai_pick_nothing_finishable: AI research pick with nothing finishable
-#    fix.research.ai_quirks: AI research choice
-#  * fix.research.chain_self_loop: Research chain self loop
+#  * fix.research.ai_pick_nothing_finishable: No hang while a computer player picks research
+#    fix.research.ai_quirks: Research choice of the computer players
+#  * fix.research.chain_self_loop: No hang after a lucky research event
 #    fix.research.first_turn_points: Research of the first turn counts
 #    fix.research.repair_tech_offer: No useless repair technology
-#  * fix.specials.claimed_system_keeps_planets: Claiming a special keeps planet specials
-#    fix.turn.economy_step_first: Empire economy before colonies
+#  * fix.specials.claimed_system_keeps_planets: Planets keep their special finds
+#    fix.turn.economy_step_first: Money is booked before the colonies
 #  * fix.ui.battle_report_names: Monster names in the battle report
 #  * fix.ui.captured_label: The word captured in the ship window
 #  * fix.ui.fleet_scroll_bar: Scroll bar after a change of the fleet
@@ -318,13 +319,13 @@ voice_volume = 100
 #  * fix.ui.hidden_ship_counts: Hidden ships in the counts of a fleet
 #  * fix.ui.last_race_text: Values in the text of the last custom race
 #  * fix.ui.list_put_back: Colonists put back in the colonies list
-#  * fix.ui.load_list_month: Month in the list of saves for several
-#  * fix.ui.load_slot_number: Slot number in the refusal for several
+#  * fix.ui.load_list_month: Saves for several players with their month
+#  * fix.ui.load_slot_number: Right slot number for saves of several players
 #  * fix.ui.lone_repeat: No lone repeat in the build queue
 #  * fix.ui.message_to_colony: Message of the information screen leads to its colony
 #  * fix.ui.modem_info_button_disabled: Modem info button disabled
 #  * fix.ui.no_false_vesa_message: No false graphics-mode message
-#  * fix.ui.no_last_race_button_multiplayer: No last-race button in multiplayer
+#  * fix.ui.no_last_race_button_multiplayer: Several players: no button for the last race
 #  * fix.ui.no_transport_text: Message without a marked transport
 #  * fix.ui.panel_after_order: Fleet panel after an order
 #  * fix.ui.panel_place: Fleet panel place
@@ -333,9 +334,9 @@ voice_volume = 100
 #  * fix.ui.planets_send_choice: Kind of ship in the planets list
 #  * fix.ui.points_after_landing: Command points right after a landing
 #  * fix.ui.queue_moves: Moving a repeated item in the build queue
-#  * fix.ui.race_selection_custom_button: Custom race button and picture
+#  * fix.ui.race_selection_custom_button: Right button for a custom race
 #  * fix.ui.race_traits_all: All traits of a race in the statistics
-#  * fix.ui.redraw_bounds_checks: Redraw bounds checks
+#  * fix.ui.redraw_bounds_checks: No crashes while drawing
 #  * fix.ui.refused_boarding_list: Weapon list under a refused boarding
 #  * fix.ui.relocate_unexplored: All relocations to an unexplored star
 #  * fix.ui.repeat_cost_shown: Right cost of repeatable research
@@ -379,7 +380,7 @@ voice_volume = 100
 #    opt.galaxy.star_cluster: Dense star cluster
 #    opt.galaxy.triple_stars: Three times the stars
 #    opt.galaxy.wide: Wide galaxy
-#    opt.newgame.post_warp_start: Post-warp start
+#    opt.newgame.post_warp_start: Start with more technologies
 #    opt.research.keep_surplus: Surplus research is kept
 #    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
 #  * opt.ui.refit_price_shown: Refit price in the choice
@@ -411,14 +412,14 @@ battle_fast = false
 # Values: true or false. Default: true. Example: battle_missile_warning = false
 battle_missile_warning = true
 
-# A rough estimate of a battle from what you know: where the attack is chosen, and at the fleet panel while
-# the pointer is on a star with enemies.
+# Roughly estimates how a battle will end, from what you know: where the attack is chosen, and at the fleet
+# panel while the pointer is on a star with enemies.
 # Values: true or false. Default: false. Example: battle_forecast = true
 # Only in the Remake.
 battle_forecast = false
 
-# The better of the two cloaks: while it hides an enemy ship, the pointer does not find it or its name. A ship
-# with the ordinary cloak is found.
+# While a ship with the better cloak is hidden, the pointer finds neither the ship nor its name. A ship with
+# the ordinary cloak is found.
 # Values: true or false. Default: true. Example: battle_hide_cloaked = false
 # Only in the Remake.
 battle_hide_cloaked = true
@@ -450,8 +451,8 @@ autosave_slots = 1
 # Only in the Remake.
 quick_save = true
 
-# Esc opens the game menu and F5 saves during a battle; the save goes on exactly there. Your own keys:
-# key_quick_save.
+# Esc opens the game menu and F5 saves during a battle. After loading, the battle goes on exactly there. Your
+# own keys: key_quick_save.
 # Values: true or false. Default: true. Example: save_in_battle = false
 # Only in the Remake.
 save_in_battle = true
@@ -467,8 +468,8 @@ turn_warning = true
 # Values: true or false. Default: true. Example: game_turn_wait = false
 game_turn_wait = true
 
-# Shift + T ends turns one after the other until something wants you; any key or click stops it. Your own
-# keys: key_run_turns.
+# Shift + T ends one turn after the other until something needs your decision; any key or click stops it. Your
+# own keys: key_run_turns.
 # Values: true or false. Default: false. Example: run_turns = true
 # Only in the Remake.
 run_turns = false
@@ -679,10 +680,10 @@ game_auto_select_colony = false
 # Save, load, quit
 #key_game_menu = G, none
 
-# Next idle colony
+# Next colony without work
 #key_next_colony = Tab, none
 
-# Next idle fleet
+# Next fleet without orders
 #key_next_fleet = Shift+Tab, none
 
 # Zoom in
@@ -799,13 +800,13 @@ overlay_unexplored = false
 # Only in the Remake.
 overlay_colony_badges = false
 
-# Galaxy map: own stars where a colony shrinks, is full or grows.
+# Galaxy map: shows at your stars whether a colony shrinks, is full or grows.
 # Values: true or false. Default: false. Example: overlay_colony_state = true
 # Only in the Remake.
 overlay_colony_state = false
 
-# Galaxy map: the turns until the first colony of a star finishes what it builds; a red ! = one builds
-# nothing.
+# Galaxy map: the turns until the next colony of the star has finished what it builds. A red ! means: a colony
+# builds nothing.
 # Values: true or false. Default: false. Example: overlay_production = true
 # Only in the Remake.
 overlay_production = false
@@ -841,7 +842,7 @@ map_tax_rate = true
 # Only in the Remake.
 overlay_list_growth = false
 
-# Colonies list: what every colony has left of its food, industry and research after its own upkeep.
+# Colonies list: how much food, industry and research every colony has left after its own use.
 # Values: true or false. Default: false. Example: overlay_list_net = true
 # Only in the Remake.
 overlay_list_net = false
