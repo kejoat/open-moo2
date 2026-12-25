@@ -318,7 +318,7 @@ proposals and touch the display only, unless the row says "changes play".
 | ID | Where | Original does | Mark | Classic | Fix option (proposal) |
 |---|---|---|---|---|---|
 | V169 | star box, line and filters of the fleets screen | the number of ships of a foreign fleet comes from all ships of that empire at the place (0xA432F), also those the viewer does not see (the small ships of a fleet on its way, a ship with a damaged stealth device); a filter can leave a fleet with an empty grid | verified | same | `fix.ui.hidden_ship_counts` (#845) |
-| V171 | planets list with an officer who knows the galaxy (+0xE75) | a guarded star that was not visited is listed without the guard: a monster is only named when its ship is seen (0x7A47A) | verified | same | `fix.ui.unseen_guard` |
+| V171 | planets list with an officer who knows the galaxy (+0xE75) | a guarded star that was not visited is listed without the guard: a monster is only named when its ship is seen (0x7A47A) | verified | same | `fix.ui.unseen_guard` (#846) |
 | V172 | facts box of a planet | food per farmer is halved and cut: 1.5 reads 1 | verified | same | `fix.popup.half_food` |
 | V173 | race selection, sentence of the last custom race | half a food less reads 0, half a BC less reads 1: the first is cut, the second only tests for +1/2 (0x5BFEB); the race statistics are right | verified (played) | same (#844) | `fix.ui.last_race_text` (#848) |
 | V174 | facts box of a planet, tolerant race | says "no extra maintenance" on the three bad climates; the economy step takes the 25 or 50 percent from this race, too (one colony, same turn with and without the trait: the same maintenance) | verified | same | `fix.ui.climate_upkeep` |

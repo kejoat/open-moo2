@@ -131,10 +131,10 @@ save::Bytes crafted_save() {
 }
 
 // The planets list view of that image for one player.
-sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
+sim::PlanetsListView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0, const sim::ViewOptions& options = {}) {
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
-    auto view = save::to_planets_list_view(*file, viewer, classic_rules(), "crafted");
+    auto view = save::to_planets_list_view(*file, viewer, classic_rules(), "crafted", options);
     if (!view) {
         FAIL(view.error().message);
     }
@@ -322,4 +322,27 @@ TEST_CASE("fleets screen: a lore officer shows the owners of stars of empires no
     CHECK(colour(0, 0) == -1);
     CHECK(colour(1, 0) == 6);
     CHECK(colour(0, 1) == 6);
+}
+
+TEST_CASE("planets list: who knows the galaxy is told of a guard at an unvisited star only with the repair (#846)",
+          "[save][planets]") {
+    save::Bytes bytes = crafted_save();
+    bytes[player_at(0) + 0xE75] = 1;
+    const std::size_t ship = save::kShipOffset;
+    std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(ship), save::kShipSize, std::uint8_t{0});
+    bytes[ship] = 'M';
+    bytes[ship + 0x63] = 14;  // a monster in orbit at star 2, which nobody has visited
+    put16(bytes, ship + 0x65, 2);
+    const sim::PlanetsListView original = view_of(bytes);
+    REQUIRE(find(original, 5) != nullptr);
+    CHECK_FALSE(find(original, 5)->guarded);
+    const sim::PlanetsListView fixed = view_of(bytes, 0, sim::view_options_from({"fix.ui.unseen_guard"}));
+    REQUIRE(find(fixed, 5) != nullptr);
+    CHECK(find(fixed, 5)->guarded);
+    CHECK(find(fixed, 5)->guard_owner == 14);
+    // The restriction "no enemies" leaves such a world out; the original keeps it, it knows of no guard there.
+    CHECK(find(fixed, 5)->enemy_present);
+    CHECK_FALSE(find(original, 5)->enemy_present);
+    CHECK_FALSE(find(fixed, 0)->enemy_present);
+    CHECK_FALSE(find(fixed, 0)->guarded);
 }

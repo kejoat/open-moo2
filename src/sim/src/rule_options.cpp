@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 134> kRegistry{{
+constexpr std::array<RuleOptionDef, 135> kRegistry{{
     {"fix.ai.colony_worth_flags", F, false, true, "AI rates colonies with its own traits",
      "KI bewertet Kolonien mit eigenen Merkmalen",
      "1.31: an AI rates a colony with the food, water and gravity traits of the colonists, not its own, and picks "
@@ -746,6 +746,12 @@ constexpr std::array<RuleOptionDef, 134> kRegistry{{
      "Gouverneur, der den Truppen hilft, wird nicht genannt; der Kasten der Garnison lässt seine Punkte weg. Fix: "
      "Jeder Bonus, der zählt, steht da und ist mitgezählt.",
      true},
+    {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
+     "1.31: with an officer who knows the galaxy, the planets list shows worlds of unvisited stars without their "
+     "guard. Fix: the guard is named, and the question before sending a ship tells of him.",
+     "1.31: Mit einem Offizier, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne "
+     "ihren Wächter. Fix: Der Wächter wird genannt, und die Frage vor dem Losschicken eines Schiffs weist auf ihn "
+     "hin."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "

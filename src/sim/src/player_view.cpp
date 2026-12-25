@@ -537,6 +537,7 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
     const auto on = [&](std::string_view id) { return std::ranges::find(enabled, id) != enabled.end(); };
     o.cloaked_ships_stay_hidden = on("opt.view.cloaked_ships_stay_hidden");
     o.count_seen_ships = on("fix.ui.hidden_ship_counts");
+    o.name_unseen_guards = on("fix.ui.unseen_guard");
     return o;
 }
 

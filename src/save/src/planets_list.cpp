@@ -129,13 +129,14 @@ bool enemy_at(const Context& c, std::size_t s) {
     });
 }
 
-// The name of a monster in orbit at the star, if the viewer sees one there.
-const Ship* monster_at(const Context& c, std::size_t s) {
+// The name of a monster in orbit at the star, if the viewer sees one there. Monsters are seen only at visited stars;
+// `unseen`: whoever knows the planets of an unvisited star is told of its monster too.
+const Ship* monster_at(const Context& c, std::size_t s, bool unseen) {
     const bool seen = std::any_of(c.view.fleets.begin(), c.view.fleets.end(), [&](const sim::FleetSight& f) {
         return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
                c.view.layout.special(f.owner);
     });
-    if (!seen) {
+    if (!seen && !(unseen && c.all_seeing)) {
         return nullptr;
     }
     for (const Ship& ship : c.save.ships) {
@@ -353,12 +354,13 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
                 row.colony_colour = save.players[colony->owner].raw[kPlayerColourOffset];
                 row.colony_label = save.players[colony->owner].race;
             }
-        } else if (const Ship* monster = monster_at(ctx, planet.star)) {
+        } else if (const Ship* monster = monster_at(ctx, planet.star, options.name_unseen_guards)) {
             row.guarded = true;
             row.guard_owner = monster->owner;
             row.colony_label = monster->name;
         }
-        row.enemy_present = enemy_at(ctx, planet.star);
+        // A guard the list names is an enemy, also where the viewer has not been (fix.ui.unseen_guard).
+        row.enemy_present = enemy_at(ctx, planet.star) || (options.name_unseen_guards && row.guarded);
         row.in_range = star_in_range(ctx, planet.star);
         out.planets.push_back(std::move(row));
     }

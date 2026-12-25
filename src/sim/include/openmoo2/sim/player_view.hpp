@@ -125,6 +125,7 @@ struct ViewOptions {
     bool cloaked_ships_stay_hidden = false;
     // Repairs of what screens tell (docs/re/original-bugs.md 2.7); off = the original.
     bool count_seen_ships = false;       // fix.ui.hidden_ship_counts: a fleet's counts hold only ships the viewer sees
+    bool name_unseen_guards = false;     // fix.ui.unseen_guard: who knows the galaxy is told of every monster at a star
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 
