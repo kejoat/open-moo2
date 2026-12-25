@@ -1310,6 +1310,10 @@ TEST_CASE("saves: a save of every turn that cannot be written costs no older one
             }
             (void)app::write_turn_save(g.session, g.root, 5, game_of_turn(g, 12));
         }
+        // Outside Windows the held file has moved on under another name; the other program lets go of it there.
+        for (const fs::directory_entry& entry : fs::directory_iterator(g.root)) {
+            fs::permissions(entry.path(), fs::perms::owner_all, fs::perm_options::add);
+        }
         // Every game but the oldest is still there, each one whole.
         const std::string after = " " + turns_kept(g, 5) + " ";
         INFO("kept: " << after);
@@ -1380,14 +1384,16 @@ TEST_CASE("saves: the player hears once that the save of every turn fails, until
     CHECK(told() == 1);
     CHECK(app::turn_not_saved_text(g.session).find("AUTOSAVE.omsave") != std::string::npos);
     CHECK(app::turn_not_saved_text(g.session).find("cannot write") == std::string::npos);
+    // Each turn has its own reports: none says it again.
     REQUIRE(app::end_turn(g.session).empty());
-    CHECK(told() == 1);
+    CHECK(told() == 0);
     fs::remove_all(blocked);
     REQUIRE(app::end_turn(g.session).empty());
+    CHECK(told() == 0);
     CHECK(fs::exists(g.root / "AUTOSAVE.omsave"));
     fs::create_directories(blocked / "x");
     REQUIRE(app::end_turn(g.session).empty());
-    CHECK(told() == 2);
+    CHECK(told() == 1);
 }
 
 namespace {
