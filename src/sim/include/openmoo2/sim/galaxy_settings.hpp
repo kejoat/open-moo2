@@ -25,9 +25,9 @@ enum class GalaxyShape : std::uint8_t { original, wide_16_9, wide_21_9, wide_32_
 inline constexpr std::string_view kFitWindow = "opt.galaxy.fit_window";
 
 // The shape next to a map area of width x height pixels, for a galaxy of this size (0..3) with so many empires. The
-// longer the strip, the more homes have a single neighbour when there are few empires: 21:9 only from 5 empires on,
-// 32:9 only from 8 on in a large or huge galaxy. No number = the game draws it and tells nobody (#705): then 16:9 at
-// most, or the shape would tell.
+// longer the strip, the more homes have a single neighbour when there are few empires: 16:9 from 4 empires on, 21:9
+// from 5, 32:9 from 8 in a large or huge galaxy. No number = the game draws it and tells nobody (#705): it may be 2 or
+// 3, so it is the original's shape, whatever is drawn.
 [[nodiscard]] GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size,
                                            std::optional<std::uint8_t> empires) noexcept;
 // The same with the window as it is now, for the windows of a new game.

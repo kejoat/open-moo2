@@ -79,11 +79,11 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
      4},
     {"Shape",
      "Form",
-     "The same stars and area on a wider and lower map, so that all of it fills a wide window. Window: the shape that "
-     "suits your window when the game starts (21:9 from 5 empires on, 32:9 from 8 on in a large or huge galaxy).",
-     "Gleiche Sterne und Fläche auf einer breiteren und niedrigeren Karte. So füllt sie ein breites Fenster. Fenster: "
-     "die Form, die beim Start des Spiels zu deinem Fenster passt (21:9 ab 5 Reichen, 32:9 ab 8 in einer großen "
-     "oder riesigen Galaxie).",
+     "The same stars and area, the map gets wider and lower. Window: the shape that suits your window at the start, "
+     "16:9 from 4 empires on, 21:9 from 5, 32:9 from 8 in a large or huge galaxy, with a random number the original's.",
+     "Gleiche Sterne und Fläche, die Karte wird breiter und niedriger. Fenster: die Form, die beim Start zu deinem "
+     "Fenster passt, 16:9 ab 4 Reichen, 21:9 ab 5, 32:9 ab 8 in einer großen oder riesigen Galaxie, bei zufälliger "
+     "Zahl die des Originals.",
      {{{"", "Original", "Original"},
        {"opt.galaxy.wide", "16:9", "16:9"},
        {"opt.galaxy.wide_21_9", "21:9", "21:9"},
@@ -125,7 +125,7 @@ GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8
                              std::optional<std::uint8_t> empires) noexcept {
     const auto wider_than = [&](std::int64_t hundredths) { return std::int64_t{width} * 100 > height * hundredths; };
     constexpr std::uint8_t kLargeGalaxy = 2;
-    constexpr int kEnoughFor21 = 5, kEnoughFor32 = 8;  // not an empire
+    constexpr int kEnoughFor16 = 4, kEnoughFor21 = 5, kEnoughFor32 = 8;  // not an empire
     const int number = empires.value_or(0);
     if (wider_than(310) && size >= kLargeGalaxy && number >= kEnoughFor32) {
         return GalaxyShape::wide_32_9;
@@ -133,7 +133,7 @@ GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8
     if (wider_than(212) && number >= kEnoughFor21) {
         return GalaxyShape::wide_21_9;
     }
-    return wider_than(152) ? GalaxyShape::wide_16_9 : GalaxyShape::original;
+    return wider_than(152) && number >= kEnoughFor16 ? GalaxyShape::wide_16_9 : GalaxyShape::original;
 }
 
 std::string_view shape_option(GalaxyShape shape) noexcept {
