@@ -19,6 +19,7 @@
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
+#include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -182,7 +183,7 @@ void GalaxyMapScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         const render::Point at = viewport_.to_screen(star.x, star.y);
         if (in_sight(at)) {
             // As wide as in the star box, or as the star needs; the brackets end above the name.
-            const std::int32_t star_half = star_sprite_width(viewport_.sprite_step(), star.size) / 2;
+            const std::int32_t star_half = shown_star_side(viewport_, view_, static_cast<std::size_t>(ask.star)) / 2;
             const std::int32_t half = std::max(17, star_half + 6);
             const std::int32_t below = std::max(star_half - star.size, 6);
             give(out, TutorialMarkKind::star, {at.x - half, at.y - half + 2, 2 * half + 1, half - 2 + below});
@@ -504,8 +505,12 @@ void AudienceScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     // Only when the menu is there: before that a click ends the entrance.
     const std::vector<HeldButton> entries = held_buttons();
     if (state_.level == AudienceLevel::main && !entries.empty() && entry_count() > 0) {
-        give(out, TutorialMarkKind::planet, entry_field(entry_count() - 1));
-        const render::Rect first = entry_field(0), last = entry_field(entry_count() - 1);
+        // Round the words: the fields reach much farther to the right, and the box needs the room beside them.
+        constexpr std::int32_t kWide = 180;
+        render::Rect first = entry_field(0), last = entry_field(entry_count() - 1);
+        first.w = std::min(first.w, kWide);
+        last.w = std::min(last.w, kWide);
+        give(out, TutorialMarkKind::planet, last);
         out.keep.push_back({first.x - 10, first.y - 30, first.w + 14, last.y + last.h - first.y + 35});
     }
 }
@@ -638,8 +643,8 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         out.done = gone;
         return;
     }
-    // The pointer's hot point is a little right of and below its corner: a cell answers there.
-    constexpr std::int32_t kHot = 12;
+    // From the mouse to the point that counts (#1091): a cell answers there.
+    const std::int32_t from_mouse = hot();
     const render::Rect enemy = place_of(target);
     const render::Rect seen = render::intersect(enemy, map);
     const bool in_sight = seen.w == enemy.w && seen.h == enemy.h;
@@ -647,7 +652,8 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         out.done = in_sight;
         if (!in_sight && waiting() && !options_.shown()) {
             // A cell is one and a half pixels there.
-            const TacticalPanelPlaces panel = TacticalPanelPlaces::for_canvas({canvas_width(), canvas_height()});
+            const TacticalPanelPlaces panel =
+                TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, tiles());
             const render::Point dot = panel.on_canvas({kTacticalRadarAt.x + ships.u8(target, sim::sf::grid_x) * 3 / 2,
                                                        kTacticalRadarAt.y + ships.u8(target, sim::sf::grid_y) * 3 / 2});
             give(out, TutorialMarkKind::planet, {dot.x - 7, dot.y - 7, 16, 16});
@@ -671,7 +677,7 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
             return;
         }
         give(out, TutorialMarkKind::fleet, grown(enemy, 8));
-        out.field = {enemy.x - kHot + 1, enemy.y - kHot + 1, enemy.w - 2, enemy.h - 2};
+        out.field = {enemy.x - from_mouse + 1, enemy.y - from_mouse + 1, enemy.w - 2, enemy.h - 2};
         out.click = middle(out.field);
         return;
     }
@@ -704,7 +710,7 @@ void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (best) {
         const render::Rect cell = cell_place(best->x, best->y, size);
         give(out, TutorialMarkKind::planet, cell);
-        out.field = {cell.x - kHot + 1, cell.y - kHot + 1, cell.w - 2, cell.h - 2};
+        out.field = {cell.x - from_mouse + 1, cell.y - from_mouse + 1, cell.w - 2, cell.h - 2};
         out.click = middle(out.field);
     } else {
         // It has no way left: its turn ends, the next ship goes on.
