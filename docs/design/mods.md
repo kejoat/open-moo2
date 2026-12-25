@@ -39,8 +39,8 @@ In short:
 1. **A save does not insist on its rules.** `rules-hash` is compared only when a replay is opened. A save with other rules, an overlay or a mod loads without a
    word, plays with the program's rules, and its `mod` lines are gone after the next save. Harmless today, because no such file exists. It must change
    **before the first public version**, or that version would silently spoil saves made with mods later (step 0).
-2. **The rules are read once, at the start of the program**, for all games. A mod needs rules **per game** (step 2). All uses go through `session.rules`, so
-   this is one place, not a hundred.
+2. **The rules are read once, at the start of the program**, for all games. A mod needs rules **per game** (step 2). All uses go through `play_rules(session)`
+   and `new_game_rules(session)` ([`rule-options.md`](rule-options.md) "One way to the rules"), so this is one place, not a hundred.
 3. **An overlay replaces a whole table.** Two mods that change two different weapons would shut each other out. So a mod changes **single numbers** (section 5).
 4. **The limits of the numbers protect the memory, not the time** (#937). The galaxy generator draws again until something fits. It has a general limit of 50 million draws, so
    `galaxy.lane_join_parsecs` = 1 (stars out of each other's reach) ends with an error, but only after the program has stood still for a long time and without naming the table. Two loops had **no end at all**, because
