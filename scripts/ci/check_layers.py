@@ -6,7 +6,8 @@ Checks, for every module under src/:
   * `openmoo2::<other>` names in its CMakeLists.txt and `#include "openmoo2/<other>/..."` in its sources and headers
     must point to a strictly lower layer (the same table as cmake/OpenMOO2Options.cmake, which also fails the
     configure step for a link violation);
-  * SDL3 (`#include <SDL3/...>`, `SDL3::` in CMake) only in src/platform and in tests/platform.
+  * SDL3 (`#include <SDL3/...>`, `SDL3::` in CMake) only in src/platform and in tests/platform;
+  * the box of a failed start (`show_error_box`) is opened by main() of the game alone, never by a test (#1093).
 Run: python3 -I scripts/ci/check_layers.py [--verbose]. Exit code 1 lists every violation.
 """
 import argparse
@@ -25,6 +26,8 @@ LAYERS = {
 SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".in"}
 INCLUDE_RE = re.compile(r'#\s*include\s+"openmoo2/([a-z0-9_]+)/')
 CMAKE_DEP_RE = re.compile(r"openmoo2::([a-z0-9_]+)")
+BOX_RE = re.compile(r"\b(show_error_box|SDL_Show\w*MessageBox)\b")
+BOX_FILES = {"src/app/main.cpp", "src/platform/include/openmoo2/platform/dialogs.hpp", "src/platform/src/dialogs.cpp"}
 SDL_INCLUDE_RE = re.compile(r"#\s*include\s*[<\"]SDL3?/")
 
 
@@ -50,6 +53,8 @@ def check(root: Path) -> list[str]:
                 deps = [(m, "includes") for m in INCLUDE_RE.findall(text)]
                 if SDL_INCLUDE_RE.search(text) and module != "platform":
                     problems.append(f"{rel}: only platform may include SDL")
+                if BOX_RE.search(text) and rel not in BOX_FILES:
+                    problems.append(f"{rel}: only src/app/main.cpp may open a box of the system")
             else:
                 continue
             for other, verb in deps:
@@ -65,9 +70,14 @@ def check(root: Path) -> list[str]:
     tests = root / "tests"
     if tests.is_dir():
         for path in sorted(tests.rglob("*")):
-            if path.is_file() and path.suffix in SOURCE_SUFFIXES and path.relative_to(tests).parts[0] != "platform":
-                if SDL_INCLUDE_RE.search(path.read_text(encoding="utf-8", errors="replace")):
-                    problems.append(f"{path.relative_to(root).as_posix()}: only the platform tests may include SDL")
+            if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            rel = path.relative_to(root).as_posix()
+            if SDL_INCLUDE_RE.search(text) and path.relative_to(tests).parts[0] != "platform":
+                problems.append(f"{rel}: only the platform tests may include SDL")
+            if BOX_RE.search(text):
+                problems.append(f"{rel}: no test may open a box of the system")
     return problems
 
 

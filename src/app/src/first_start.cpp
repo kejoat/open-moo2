@@ -9,6 +9,7 @@
 #include <iostream>
 #include <thread>
 
+#include "openmoo2/app/app.hpp"
 #include "openmoo2/app/display_store.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
@@ -143,6 +144,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         data_dir = first_start_data_dir(options);
     } catch (const content::ImportError& e) {
         if (options.import_screen) {  // asked for, so it cannot be passed over
+            note_start_failure(std::format("no import screen: {}", e.what()));
             OPENMOO2_LOG_ERROR("app", "no import screen: {}", e.what());
             return FirstStart::failed;
         }
@@ -223,6 +225,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     if (!options.input_script.empty()) {
         auto loaded = load_input_script(options.input_script);
         if (!loaded) {
+            note_start_failure(loaded.error());
             OPENMOO2_LOG_ERROR("app", "{}", loaded.error());
             std::cerr << "openmoo2: " << loaded.error() << '\n';
             return FirstStart::failed;
@@ -317,6 +320,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         }
         canvas.blit(surface.pixels(), {0, 0});
         window.present(canvas, surface.rgb_palette(), p);
+        note_picture_shown();
         for (const auto& [tick, path] : options.snap_at) {
             if (tick == frame) {
                 (void)write_picture(surface, path);

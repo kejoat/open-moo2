@@ -7,6 +7,7 @@ openmoo2_add_module(app
         src/app.cpp
         src/texts_notice.cpp
         src/main_entry.cpp
+        src/start_box.cpp
         src/auto_turn.cpp
         src/battle_log.cpp
         src/battle_questions.cpp

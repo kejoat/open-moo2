@@ -50,4 +50,8 @@ private:
     std::shared_ptr<State> state_;
 };
 
+// A box of the system with an error, for a program that has no window yet (#1093); returns when it is closed. Only
+// main() of the game may call it (scripts/ci/check_layers.py): no test and no other program opens one.
+void show_error_box(const std::string& title, const std::string& text);
+
 }  // namespace openmoo2::platform

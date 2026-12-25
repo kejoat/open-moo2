@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The box of a start that failed: when and with which words (start_box.hpp).
+#include "openmoo2/app/start_box.hpp"
+
+#include <algorithm>
+#include <format>
+
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::app {
+
+bool start_box_wanted(std::span<const std::string_view> args, const Options* options, std::string_view video_driver,
+                      bool output_unseen) {
+    if (!output_unseen ||
+        std::ranges::any_of(args, [](std::string_view arg) { return arg.starts_with("--headless"); })) {
+        return false;
+    }
+    Options known = options != nullptr ? *options : Options{};
+    if (known.video_driver.empty()) {
+        known.video_driver = video_driver;
+    }
+    return !run_by_machine(known);
+}
+
+StartBox start_box(std::string_view reason, const std::filesystem::path& logs, Language language) {
+    constexpr std::size_t kMostLetters = 800;  // a box of the system does not scroll
+    const bool de = language == Language::german;
+    StartBox box{.title = "OpenMOO2", .text = de ? "OpenMOO2 kann nicht starten." : "OpenMOO2 cannot start."};
+    if (!reason.empty()) {
+        const std::string words = log::untrusted(reason, kMostLetters);
+        box.text += std::format("\n\n{}\n{}", de ? "Der Grund (auf Englisch):" : "The reason:", words);
+    }
+    if (!logs.empty()) {
+        box.text += std::format(
+            "\n\n{}\n{}", de ? "Mehr steht im Protokoll in diesem Ordner:" : "The log file in this folder says more:",
+            content::to_utf8(logs));
+    }
+    return box;
+}
+
+}  // namespace openmoo2::app
