@@ -5420,12 +5420,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
     const bool saves_on_close =
         !options.headless && !(run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty());
     bool close_asked = false;  // the X was clicked; waits for the end of a fade
-    // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
     // A folder of the saves that the player has named and that is not there: the Remake says so once at its start.
     std::string lost_folder =
         classic_mode || run_by_machine(options) || (options.save_dir.empty() && comfort.save_dir.empty())
             ? std::string{}
             : lost_save_folder_text(session.save_dir, session.language);
+    // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
     SettingsNotice settings_lines = settings_notice_at_start(options, classic_mode, std::move(settings_mistakes),
                                                              settings_file, session.hall_file.parent_path());
     // Classic in English on older English texts says so once, wherever the data was imported (#633). A run by a

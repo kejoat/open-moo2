@@ -4,6 +4,10 @@
 // of saves and leaders are the player's or the game's texts: the log gets the slot, the file and sizes only.
 #include "openmoo2/app/save_slots.hpp"
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -1190,9 +1194,28 @@ Expected<LoadedGame, std::string> load_game(const Options& options, Session& ses
     return out;
 }
 
-std::string lost_save_folder_text(const fs::path& folder, Language language) {
+// Whether a folder is there or the first save can make it: the drive is there, and outside Windows, where a stick is a
+// folder like any other, the program may write into the nearest folder that exists.
+static bool can_be_there(const fs::path& folder) {
     std::error_code ec;
-    if (folder.empty() || fs::is_directory(folder, ec) || fs::is_directory(folder.parent_path(), ec)) {
+    fs::path at = fs::absolute(folder, ec).lexically_normal();
+    while (!ec && !at.empty() && !fs::exists(at, ec)) {
+        ec.clear();  // a drive that is not there may answer with an error
+        const fs::path around = at.parent_path();
+        if (around == at) {
+            return false;
+        }
+        at = around;
+    }
+#if defined(_WIN32)
+    return !ec && !at.empty();
+#else
+    return !ec && !at.empty() && (fs::is_directory(folder, ec) || ::access(at.c_str(), W_OK) == 0);
+#endif
+}
+
+std::string lost_save_folder_text(const fs::path& folder, Language language) {
+    if (folder.empty() || can_be_there(folder)) {
         return {};
     }
     const std::string name = content::to_utf8(folder);
