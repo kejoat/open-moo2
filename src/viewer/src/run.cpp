@@ -14,6 +14,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/platform/audio_device.hpp"
 #include "openmoo2/platform/platform.hpp"
@@ -333,13 +334,14 @@ int run_compose(const ViewerOptions& o) {
             return 2;
         }
     }
-    std::ifstream in(o.compose, std::ios::binary);
-    if (!in) {
-        std::cerr << "openmoo2-viewer: cannot read the composition '" << o.compose.string() << "'\n";
+    constexpr std::uint64_t kMostText = 16ULL * 1024 * 1024;
+    const auto text = read_file_text(o.compose, kMostText);
+    if (!text) {
+        std::cerr << "openmoo2-viewer: cannot read the composition '" << o.compose.string()
+                  << "': " << text.error().text() << '\n';
         return 1;
     }
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    auto spec = parse_composition(text);
+    auto spec = parse_composition(*text);
     if (!spec) {
         std::cerr << "openmoo2-viewer: " << o.compose.string() << ": " << spec.error() << '\n';
         return 1;
@@ -365,13 +367,14 @@ int run_compose(const ViewerOptions& o) {
     if (o.compare.empty()) {
         return 0;
     }
-    std::ifstream cap(o.compare, std::ios::binary);
-    if (!cap) {
-        std::cerr << "openmoo2-viewer: cannot read the capture '" << o.compare.string() << "'\n";
+    constexpr std::uint64_t kMostPicture = 256ULL * 1024 * 1024;
+    const auto bytes = read_file_bytes(o.compare, kMostPicture);
+    if (!bytes) {
+        std::cerr << "openmoo2-viewer: cannot read the capture '" << o.compare.string() << "': " << bytes.error().text()
+                  << '\n';
         return 1;
     }
-    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(cap)), std::istreambuf_iterator<char>());
-    auto png = decode_png(bytes);
+    auto png = decode_png(*bytes);
     if (!png) {
         std::cerr << "openmoo2-viewer: " << o.compare.string() << ": " << png.error() << '\n';
         return 1;
