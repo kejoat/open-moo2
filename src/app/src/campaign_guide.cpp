@@ -664,7 +664,7 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
         return true;
     }
     const ui::Screen& top = *stack_.top();
-    if (top.takes_text()) {
+    if (top.takes_text() || std::ranges::any_of(now.answers, &ui::GuideAnswer::typing)) {
         return event.key == ui::Key::escape;
     }
     const bool menu_or_back = now.where == Now::Where::go_back || among(kWays, top.name()) ||

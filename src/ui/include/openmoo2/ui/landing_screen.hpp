@@ -128,6 +128,7 @@ public:
     }
     Transition tick() override;
     void draw(Surface& surface) override;
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] std::size_t frame() const noexcept { return frame_; }
     [[nodiscard]] const Screen* overlay() const noexcept { return overlay_.get(); }

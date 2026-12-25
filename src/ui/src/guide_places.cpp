@@ -18,6 +18,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -475,6 +476,29 @@ void AudienceScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
         give(out, TutorialMarkKind::planet, entry_field(entry_count() - 1));
         const render::Rect first = entry_field(0), last = entry_field(entry_count() - 1);
         out.keep.push_back({first.x - 10, first.y - 30, first.w + 14, last.y + last.h - first.y + 35});
+    }
+}
+
+// The question for the star's name stands on the still scene and is no screen of its own.
+void LandingScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
+    if (!overlay_) {
+        out.done = asks(ask, GuideButton::accept);  // it is not there yet: the scene waits for a click
+        return;
+    }
+    overlay_->guide_place(ask, out);
+    out.typing = overlay_->takes_text();
+    const auto moved = [this](render::Rect& r) {
+        const render::Point at = overlay_->in_picture({r.x, r.y});
+        r.x = at.x;
+        r.y = at.y;
+    };
+    moved(out.field);
+    out.click = overlay_->in_picture(out.click);
+    std::ranges::for_each(out.keep, moved);
+    if (out.mark) {
+        moved(out.mark->place);
+        std::ranges::for_each(out.mark->parts, moved);
+        out.mark->lit_at = overlay_->in_picture(out.mark->lit_at);
     }
 }
 
