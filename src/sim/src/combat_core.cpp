@@ -389,10 +389,14 @@ void Combat::set_attack_defence_all() {
     }
 }
 
-// Turn order value: speed plus a tenth of the beam attack.
+// Turn order value: speed plus a tenth of the beam attack. 1.31 rounds the tenth, so 50 and 59 count the same; with
+// fix.combat.initiative_fraction the value is ten times as large and nothing is rounded.
 int Combat::initiative(int i) const {
     if (s16(i) == -1) {
-        return -5;
+        return r_.fix_initiative_fraction ? -50 : -5;
+    }
+    if (r_.fix_initiative_fraction) {
+        return s_.ships.i16(i, sf::speed) * 10 + s_.ships.i16(i, sf::beam_attack);
     }
     return s16(s_.ships.i16(i, sf::speed) + s_.ships.i16(i, sf::beam_attack) / 10);
 }
