@@ -77,6 +77,9 @@ ui::Transition planet_facts_box(Session& session, std::size_t star, std::uint8_t
     const sim::PlanetProspects& p = facts->prospects;
     number(kPopulation, facts->max_population);
     number(kFood, p.food_x2 / 2);
+    if (p.food_x2 % 2 != 0 && rule_option_on(session, "fix.ui.planet_numbers")) {
+        rows.back().value += ".5";  // the original cuts the half off (#847)
+    }
     number(kIndustry, p.industry);
     number(kResearch, p.research);
     percent(p.maintenance, kNoUpkeep, kUpkeepMore, kUpkeepLess);
