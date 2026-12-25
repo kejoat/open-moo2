@@ -67,8 +67,8 @@ original file. The number says nothing, it is only a free place; one where a fol
   turns since their ways parted. It is counted anew after each. The one written last stays when it is worth at least four turns; less than that is what a quick load leaves.
 - **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. Most games have one or two.
 - **Ten games are kept and an eleventh comes:** first a game in its **first ten turns** makes room, else the game that was **not played for the longest time**, with all its
-  states. They become backups (`KEPT3.omsave.backup`), which the page lists last; of one name there are ten at most. That is told by the newest time of all saves of that game in the folder, not only of the kept ones; at equal times (a folder that was copied) the
-  lowest date goes. Never the running game, never the one that comes in.
+  states. They become backups (`KEPT3.omsave.backup`), which the page lists last; of one name there are ten at most. When a game was played last is told by the
+  newest time of all its saves in the folder, not only of the kept ones; at equal times (a folder that was copied) the lowest date goes. Never the running game, never the one that comes in.
 - A kept file that another program holds just now counts for no game and never goes; a state that is there twice for a while does no harm. A kept file that is no save any more
   (damaged) stands on the page as damaged and is the first to make room.
 
