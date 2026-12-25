@@ -1180,3 +1180,26 @@ TEST_CASE("options screen: another language and other stars, chosen with F10, co
     CHECK(screen.state().settings.players == 13);
     CHECK(screen.tooltip(size).empty());
 }
+
+TEST_CASE("options screen: a number of empires chosen in the Rules window shows when the page is back",
+          "[ui][newgame]") {
+    sim::NewGameSettings accepted;
+    ui::NewGameOptionsScreen screen(options_art(), [&](const sim::NewGameSettings& s) {
+        accepted = s;
+        return ui::Transition::stay();
+    });
+    const auto room = std::make_shared<sim::EmpireRoom>();
+    screen.offer_more_empires(room, {}, Language::english);
+    screen.follow([] { return std::pair{Language::english, sim::GalaxyOptions{}}; });
+    const auto before = screen.state().settings.players;
+    screen.tick();
+    CHECK(screen.state().settings.players == before);
+    room->wanted = before == 3 ? 4 : 3;
+    screen.tick();
+    CHECK(screen.state().settings.players == room->wanted);
+    CHECK_FALSE(screen.state().settings.random_players);
+    room->random = true;
+    screen.tick();
+    CHECK(screen.state().settings.random_players);
+    CHECK(screen.state().settings.players == room->most);
+}

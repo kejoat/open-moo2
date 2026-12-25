@@ -268,6 +268,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "new-game-options"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
@@ -291,7 +292,8 @@ public:
 private:
     // After another size or number: what fits, and the sentence about it.
     void settle_empires();
-    void look_again();  // asks `now_`
+    [[nodiscard]] bool number_changed() const;
+    void look_again();  // asks `now_` and whether a window over this one changed the number in `room_`
 
     std::shared_ptr<const NewGameOptionsArt> art_;
     Accept accept_;
