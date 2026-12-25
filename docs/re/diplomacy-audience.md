@@ -23,6 +23,10 @@ option `--audience N` (the empire number N, needs `--load`).
 
 ## Pictures (`DIPLOMAT.LBX`, verified)
 
+**The ambassador is mixed with the room** (*static*, measured on all frames of all 13 races of the 1.31 data, 2026-12-24, #1021): about 0.62 of the room is left in the picture above row 320 (0.54 to 0.69
+by bands of 40 rows); the lamp and the light at the feet, from row 320 on, are solid. The empty rooms are one painting, single pixels differ by at most 33 of 255 between the races. 21 to 27 % of the
+pixels ever change by more than 8 of 255.
+
 Entries 0..12 are 24 x 24 pictures of the races 0..12 whose **palette part (0 + 256 colours) is the scene's palette**: the pictures
 of the scene have no palette of their own, the audience of race `r` uses the palette part of entry `r` (found by matching the
 palette against a capture: 33 of 43,886 sampled pixels differ for the entry of the race, thousands for every other entry).

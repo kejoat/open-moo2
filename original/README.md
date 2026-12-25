@@ -663,7 +663,8 @@ turn): move of some ships, scrap (with an officer; a ship built by another empir
 engage and portal attack, relocation set and applied (in and out of range, after loading). Ship +0x5D = builder, +0x63 = owner.
 Scrap value = cost / 4 per ship, only at a star with an own colony; technologies: one random unknown one of the components, each
 further one 25 % minus 5 % per taken one, technology 0 takes part in the draw (0xEDD73, 0x72B33). Relocation star per empire =
-star record +0x54 + 2 x empire (0xFFFF = none); new ships are sent in 0xFE793 (also after a load), which clears ship +0x80. The
+star record +0x54 + 2 x empire (0xFFFF = none); new ships are sent in 0xFE793 (also after a load), which clears ship +0x80; in a turn that
+is after the last window, until then the ship is in orbit (*verified* 2026-12-25, memory read behind six windows, #1082). The
 fleet arrows (fleets and leaders screens) go by the first ship in the ship table, round the ends; the first fleet shown is the first
 own icon of the icon list. Fleet panel: it never closes after an order, keeps its place and shows, after a move, the fleet of the
 ship whose rank in the ship table equals the grid place of the first unmarked ship (an original bug); another empire's warship
@@ -847,11 +848,17 @@ For a player: a ruler without a name gets the proposed one. On the fleets screen
   first ship of each stack; inside a stack warships, colony ships, transports, outpost ships (0x5DDE0).
 - **Build screen:** with Tactical Combat on, R is REFIT and D is DESIGN (#1036).
 - **Name boxes** (#955): Backspace as the first key empties the field, blanks at both ends go, a click on the field accepts, Escape in the ruler's box goes back to the races. *Hypothesis* (the help says
-  so): CTRL + Backspace empties the field at any time.
+  so): CTRL + Backspace empties the field at any time. *Static* (0x5C799, 0x5D2BB inside 0x5A3BC, #1109): after a race of one's own that Escape leads back to the race sheet, not to the races.
 - **Skills of leaders** (#1012): the formats of the skill rows 4 and 5 (table at 0x17521D) end with a lone percent sign, which is printed as nothing, on every screen.
 - **Fleet panel:** the seven owners that are no empire have colours of their own, SHIPS.LBX 413 to 419 (#997). It stays whole when it is dragged with the right button; only the star box goes down (#986).
 - **Several people:** the last custom race can be taken by a second person too, with the same picture; both keep their own picks (#1046). The cost of a finished refit is worked out with the
   technologies of the person at the computer, not of the owner (0x6B577; *oracle*, #999).
+- **Escape before a new game** (#900, seen 2026-12-24): race sheet to race selection, race selection to the options, also for one human; picture choice to race selection only read (0x5C510).
+- **First star box** (#1034, memory and pictures): when a box opens, the orbit under the pointer (0x1919C0) is looked for once round the corner of the box drawn last (0x1919E6, 0x1919E8; 0, 0 at the start
+  of the program), so the box can name a belt that is not there until the mouse moves.
+- **Dimmed map** (#1035, palette read at 0x1B3358): a star box and a fleet panel leave their colours 192 to 255 in the palette until another screen was open, so the map behind the zoom choice has other dark tones.
+- **Audience's figure** (*static*, measured on the pictures of all 13 races, #1021): the ambassador is mixed with the room, too: about 0.62 of the room above row 320 (0.54 to 0.69), the lamp and the light at the feet
+  are solid. The empty rooms are one painting; single pixels differ by at most 33 of 255 between the races.
 - **Council's figures** (*static*, measured on the pictures of all 13 races): the candidates and the figures of the ceremony are opaque pictures with a part of the chamber mixed in, so they fit only before
   that chamber ([`council-screens.md`](../docs/re/council-screens.md) section 1).
 
@@ -922,6 +929,8 @@ touched. After a refused council ruling (0x1920E2 = 3) every empire refuses an a
 - **Statements that do something when they are heard,** in the name of the person: 0x30 to 0x33 (all treaties end), 0x39 and 0x3A (war), 0x60 and 0x6B (what is queued is handed over).
 - **Ignored empires:** their messages wait in +0x657 and are thrown away at the start of the next turn (0x5090C).
 - **Two people:** no answer of a person starts a war by itself; the words after a treaty's end are 0x99, 0x9C, 0x9E or 0xAB, after a declaration of war 0xA0.
+- **Gift mark +0x6E7** (*verified* with the original's routines and the arguments of its four calls, 2026-12-24, #831): a gift (0x53723) marks the giver in the record of the empire that gets it; the answer to a
+  proposal (0x5272D) looks into the person's own record, so a person's gift never brings the late thanks 0x89: 0 of 400 accepted proposals.
 - **Pirates, callers of 0x2346E:** only the base of a trade treaty (0x101B3C) asks it, used by the growth (0x101E77) and the signing (0x101EE3); a third user (0xDCC31) is never called (*static*, #946).
 
 For a player: ending a pact, an alliance or a tribute with an empire whose fleet is weaker than yours starts a war in 10 to 57 of 100 cases by its character, nearly twice as often when it has next to no fleet; one as strong as
@@ -1403,6 +1412,9 @@ are ported to C++ (`sim`) with `design.rules`; equal on 4,500 generated operatio
 controls) and on 124 local saves (744 stages). Research field 0x4A points to itself, so the miniaturization chain
 would loop forever if that field were marked as done, which the original's own gain never does (the chain ends for all its eight technologies, *verified (oracle)* 2026-12-24): the port stops after 1,000 steps
 and reports a fault. The one refit model in Python is `ship_design_ai.py` (#150).
+**Largest class with Tactical Combat off** (*static*, 2026-12-25, #1031): the build screen (0xB4041) makes this design afresh at every opening with the computer players' routine 0x56460, random draws
+included, into the sixth design slot (player +0x515). **Fighters of computer players' designs** (0x616A5, *verified (oracle)*, #1032): the space they take off is that of the smallest kind; with weapon 29
+89 of 110 designs were fuller than their hull allows, 117 % on average.
 
 ## Ship design screen (#175, [`docs/re/ship-design-screen.md`](../docs/re/ship-design-screen.md))
 
@@ -1576,13 +1588,17 @@ loaded weapons; a ship that was done can be chosen again; a click on a weapon ho
 one switches it off; boarding needs an adjacent ship, or with the transporter four cells and the facing shield down; a
 retreat happens at the ship's next turn. With Tactical Combat on a bombardment is ten volleys of what is in the weapon slots
 (0x42781; with it off the hull is armed with the best known weapons; loads fall by two per volley, so ten bombs last five volleys, and fighters never fire: *verified (oracle)* 2026-12-24, #652), and defence buildings it destroys stay destroyed, also when
-only the estimate was shown. The computer's side modes (0x191B4C) are never cleared between battles, so a battle can
+only the estimate was shown. **Point defence** (0x36C9C) switches every slot on by itself and puts the switches back, so a held or switched off mount fires at
+missiles and fighters all the same; only the area weapon 13 stays silent when it is off (*verified (oracle)* 2026-12-25, #737). The computer's side modes (0x191B4C) are never cleared between battles, so a battle can
 depend on the one before. The loop at 0x4B9E1 that gives the surviving ships their speed back has no limit and hangs for a ship that gets
 none; it leaves out only ships without a drive of the attacker's side (#650), so a defender's ship without a drive freezes the game (*verified* 2026-12-24, DOSBox and oracle). **Monsters and initiative** (#228, oracle 2026-12-19; [`docs/re/tactical-ai.md`](../docs/re/tactical-ai.md) 18 and 19): the break-up of
 a monster (first owner >= 10, 0xaec7b) has no blast and no draw, clears the web damage and removes the unit; the guardian (side 9)
 explodes normally. Side 11 (0x29790): after each shot of its own turn a target of sides 0..8 without marines changes sides and stays
 in the battle. Initiative (byte 0x191be9 -> word 0x175853): one list of both sides through the Watcom qsort, the web step of the first
 then the second side, a second pass only for special 34, no vortex step, the end-of-turn update only for player 0's ships. The
+value is speed + beam attack / 10, the tenth cut off towards 0: 50 and 59 count the same, -9 counts 0 (0x42E66, *verified (oracle)* 2026-12-25, #730). **The view**
+(0x455A4) goes to a ship outside the picture only while word 0x193578 is 1, the first ship of a side's turn: 12 of 12 first ships, 0 of 10 later ones (*verified (oracle)*
+2026-12-25, #1096); with ship initiative to every ship (read). The
 screen rebuild 0x2c601 is a rule routine (it fills the move grid again): a stand-in for it hid a gap in the port. The fighters' weapon
 tables (0x191242, 0x191254) are never cleared; a monster's side number reads behind them. A click on the planet selects it only
 while a colony defence stands (0x45507, static). **Beam effect at stacks** (0xa8197, verified in the running original, effects on):

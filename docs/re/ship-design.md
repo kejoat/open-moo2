@@ -189,7 +189,8 @@ Helpers (all in `labels.csv`, `ai_design_*`):
   empire 0's technologies, whatever player it is given** (a quirk kept in the model). The **rival** every step compares with is
   the first empire whose byte +0x24 is 0 (the human in normal games); its shield level (0x5f871) and drive enter the beam choice.
 - **Fighters** (0x601ac): the first of weapon ids 29, 30 whose technology (tech #83, #31) is known and of which at least one fits, else
-  weapon id 31; stacks of 20. The returned space is always priced with weapon id 31.
+  weapon id 31; stacks of 20. The returned space is always priced with weapon id 31, so designs with 29 or 30 can hold more than fits: with 29
+  89 of 110 were too full, 117 % on average (*verified (oracle)*, #1032; in 1,550 designs of recorded games neither kind occurs).
 - **Bombs** (0x608af / 0x60a5d): bomb weapons (kind 3, not flagged 0x80) sorted by tier; the first whose tier plus
   miniaturization level (at most 5) reaches `(2 x tier of kind 0x21 + 2) / 3 + tier of kind 10` is taken, else the highest. Stacks of 99, ammunition byte 10.
 - **Missiles** (0x60362 / 0x60779): missile and torpedo weapons known, sorted by tier. Those whose top damage is below the rival's

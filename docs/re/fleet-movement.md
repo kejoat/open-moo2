@@ -19,7 +19,7 @@ Units: map coordinates are integers, **30 units = 1 parsec**. A "star number" be
 | `mode` +0x64 | 0 in orbit, 1 in transit, 2 move ordered (becomes 1 at the next pass), 9 retreat (ordered back, see Retreat pass); others (5 free, 6 queued) are not moved |
 | `star_or_trip` +0x65 | star number in orbit; **500 + star** in transit; **1000 + star** for a fresh order (the pass subtracts 500 first) |
 | `x`, `y` +0x67 / +0x69 | position in map units |
-| `trip_flag` +0x6B | **"ignores nebulae"**: set by the order when the fleet has an officer with a navigation bonus (see below) |
+| `trip_flag` +0x6B | **"ignores nebulae"**: set by the order when the fleet has an officer with a navigation bonus (see below); the program only asks for 0 or not 0 |
 | `trip_speed` +0x6C | **speed of the trip in parsecs per turn** (earlier docs called it "trip turns"); 0xFF = arrives at once (gate, wormhole, jump) |
 | `trip_left` +0x6D | **turns left** until arrival (a byte: it is decremented every pass and wraps from 0 to 255) |
 | `officer` +0x74, `ai_task` +0x7F | the pass clears `ai_task` of every ship that is not moving |

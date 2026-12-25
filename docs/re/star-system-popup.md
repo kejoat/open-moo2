@@ -127,7 +127,7 @@ box + 219 to 225: the formula there).
   cleared when the box opens, then looked for once **before the new box is drawn**, so round the corner of the box drawn last (0x1919E6, 0x1919E8), which is 0, 0 at the
   start of the program. Star at (215, 173), box at (180, 148): number 2 with the corner 0, 0, none with the corner of the box itself; the corner put back to 0, 0 in memory
   brings the text back. It is looked for again when the mouse moves. So a later box can do it as well, when the box before stood at another corner; not seen with 36 stars
-  one after the other. Classic does the same (`popup_belt_by_corner`), the Remake does not.
+  one after the other. Classic does the same (`popup_belt_by_corner`), the Remake does not. *Open:* 0x1CDB40, the number of the leaders screen above, holds a constant here.
 - **Brackets (verified):** `BUFFER0` 75 (35 x 35, picture values 78, 80, 81 only) with its top-left at
   `(172 + dx - 17, 135 + dy - 17)` relative to the box (centred on the planet). The three values are recoloured: for a planet
   without colony screen colours 11, 13, 14 (the grey ramp 6.. plus value - 73; verified twice for one planet, a second

@@ -32,7 +32,7 @@ empire. Names are ours; offsets are record offsets and the arrays are indexed by
 | +0x68F, +0x69F, +0x6AF, +0x6BF | s16 each | `relation[0..3]` | four feeling components (see 2.2); +0x6BF is the "fear/threat" side |
 | +0x6CF, +0x6DF | u8 | | last refused-proposal kind, last reason code (7 = trade treaty ended, 8 = research treaty ended, or the old treaty number) |
 | +0x6D7 | **i8** | `reputation` | grows by treaty-breaking rules below; enters every answer score |
-| +0x6E7 | u8 | | "has asked for help" flag the answer routine tests |
+| +0x6E7 | u8 | | kind of the last gift from that empire: the gift routine (0x53723) writes it into the record of the empire that **gets** the gift, at the index of the giver (*verified* with the arguments of its four calls, 2026-12-24, #831); tested by the answer routine (6.9) |
 | +0x6EF / +0x6FF | s16 | `given_value` / `taken_value` | value exchanged in gifts and trades; reset by war and peace |
 | +0x70F, +0x717 | u8 | | `+0x717` = turns of the current war (stops at 250); +0x70F cleared by war and peace |
 | +0x71F | u8 | `refusals` | refusal / break counter; reset by new treaties |
@@ -343,7 +343,7 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   - 25 x partners of the AI + 100 + (strength ratio - 100) / 2 + 100 x systems the AI has seen of the human - 50 x the reverse - byte +0x7EE - reputation - trade ratio - war length + 9 + attitude, 16 bit;
   class 0 while the war is shorter than 10), 7 trade (60), 8 research (40); other numbers give nothing (class 0, out kind 0). Class 0: up to four chances of 1 in 4 for the messages 0x8B
   (+0x6DF set), 0x8C (personality 4 with +0x727), 0x8D (+0x7EE set), 0x8D + (+0x6CF), else 0x8A. Class 3: with rnd(3) = 1 and an alliance 0x88 (not for proposals 2 and 3), with rnd(4) = 1 and the human's
-  byte +0x6E7 about the AI 0x89, else 0x83 / 0x84 / 0x87 / 0x85 / 0x86 for 1 / 2 / 3 / 7 / 8. Classes 1 and 2: trade gives class 0 without a message, research class 0 with 0x8A; the others try a counter-offer (level 4, 8 for class 2; pact with
+  byte +0x6E7 about the AI 0x89 (thanks for a gift; a gift of the human does not set it, it marks the AI's record: 0 of 400 accepted proposals, #831), else 0x83 / 0x84 / 0x87 / 0x85 / 0x86 for 1 / 2 / 3 / 7 / 8. Classes 1 and 2: trade gives class 0 without a message, research class 0 with 0x8A; the others try a counter-offer (level 4, 8 for class 2; pact with
   rnd(2) = 1, alliance with rnd(4) = 1, peace always; offer assembly without systems for 1 / 2, all four parts for 3) and give reply 0xAA with the offer (out kind 3 treaty, 1 BC, 2 system, 4 tech: every
   part present is queued, the last one stays in the out kind), or class 0 with 0x8A when nothing could be built.
 - When 0x4EB06 runs: the end-of-turn routine 0x136B3 (the 40-odd steps of a turn) calls the planners 0x252A7 early and the chooser 0x4EB06 after the economy and event steps, followed by the diplomacy turn end 0x4DAB2:
@@ -368,7 +368,7 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
 - Live wishes: reached once the contact bytes are set after the contact recomputation (6.9, #125); the offer assembly and the wish outcomes besides the research treaty wish are still checked in the emulator only.
 - Per-turn recovery in a war: the human-side components after one war turn read -185 (model of the routines checked here: -190 + the rnd(5) pair of
   `relax_relations`, **verified (run)** to within that random pair).
-- What +0x6CF, +0x6E7, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.
+- What +0x6CF, +0x757..+0x777, +0x7DC..+0x7CC (AI plan fields) and +0x60C / +0x60E mean beyond the way the planners use them.
 
 ## 8. C++ port (issue #128)
 
