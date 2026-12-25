@@ -1245,6 +1245,15 @@
 					"event": "built",
 					"issue": 766,
 					"commit": null
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1180,
+					"note": {
+						"en": "A bought ship can leave the build queue because its yard is sold or destroyed. The colony then took no order any more, in all later turns. Now nothing is locked once the bought item is gone; what you paid goes to the next item.",
+						"de": "Ein gekauftes Schiff kann aus der Bauliste verschwinden, weil seine Werft verkauft oder zerstört wird. Danach nahm die Kolonie in allen späteren Runden keinen Auftrag mehr an. Jetzt ist nichts mehr gesperrt, sobald der gekaufte Auftrag weg ist; das Bezahlte bekommt der nächste Auftrag."
+					}
 				}
 			]
 		},

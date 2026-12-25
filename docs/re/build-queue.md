@@ -98,6 +98,9 @@ order (*static*, the results *verified* as marked):
 `c <= p` costs 0; `p >= c/2`: 2 (c - p); else 2 (c - c/2) plus 5 (c/2 - p) for `p >= c/10`, or 5 (c/2 - c/10) plus 10
 (c/10 - p) below that. The AI's buying uses the same routine ([`ai-colonies.md`](ai-colonies.md) section 5).
 
+A bought item that leaves the queue by itself (its yard, barracks or shield is sold or destroyed, another colony finishes the same single building) leaves the carry
+behind (*static*, 0x145EA and 0xB1E19 do not touch +0x12C): the next item gets it, and with an empty queue, trade goods or housing it stays for later turns.
+
 At the end of the turn the carry is added to the progress and cleared ([`economy.md`](economy.md) "Production")
 (*verified*: the bought spy completed in the next turn with progress 0 + 100 + 6 industry - 100 = 6 left).
 

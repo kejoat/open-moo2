@@ -209,6 +209,10 @@ public:
     [[nodiscard]] int cost_to_buy(int c, int q, int progress) const;
     // The same for the colony's first queue item and its stored progress (+0x125).
     [[nodiscard]] int cost_to_buy(int c) const;
+    // Whether the first queue item is the one BUY paid for. The colony record holds only the bought production
+    // (+0x12C), so the item is known by its price: with the progress it makes up the whole cost. False without a
+    // purchase and when the bought item has left the queue by itself: what stands first then only gets the production.
+    [[nodiscard]] bool first_item_bought(int c) const;
 
     // ---- for the AI planner (docs/re/ai-colonies.md) ----
     // Production factor in quarters (4 = no penalty) of a pop of `race` on the colony's planet.

@@ -70,7 +70,8 @@ struct TurnSmallRules {
     // fix.colony.refit_taken_back: a refit ordered and taken out again on the same visit of the build screen leaves the
     // ship as it was; the original refits it and then loses it (#996).
     bool fix_refit_taken_back = false;
-    // fix.colony.bought_item_locked: a build queue order may put nothing before the item bought this turn (#719).
+    // fix.colony.bought_item_locked: a build queue order may put nothing before the item bought this turn (#719), as
+    // long as that item is in the queue (Economy::first_item_bought, #1180).
     bool fix_bought_item_locked = false;
     // fix.fleets.settlers_together: every waiting settler ship and base counts for the right to settle, and one
     // that finds no place does not hold up the others (#767).

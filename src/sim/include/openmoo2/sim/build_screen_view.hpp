@@ -134,6 +134,9 @@ struct BuildScreenView {
     // `fix.colony.bought_item_locked`: a purchase puts down the picked first line, so nothing gets before the bought
     // item.
     bool bought_locked = false;
+    // With that rule: the item BUY paid for has left the queue by itself (its yard was sold or lost). Nothing is locked
+    // then, `bought` goes to what is built next (Economy::first_item_bought, #1180).
+    bool bought_gone = false;
     // `fix.colony.repeat_cancel_after_purchase`: the repeat marker of the item bought this turn must stay (#693).
     bool repeat_locked = false;
 
