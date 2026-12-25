@@ -302,7 +302,8 @@ TEST_CASE("script room third look: end_map is the last order that the game gets"
 }
 
 // #981: every character there is, one after the other.
-TEST_CASE("script room third look: exactly the characters that turn the writing are refused", "[scripting][room]") {
+TEST_CASE("script room third look: exactly the characters that turn the writing or are not seen are refused",
+          "[scripting][room]") {
     const auto utf8 = [](std::uint32_t code) {
         const auto byte = [](std::uint32_t value) { return static_cast<char>(static_cast<unsigned char>(value)); };
         if (code < 0x80U) {
@@ -332,10 +333,11 @@ TEST_CASE("script room third look: exactly the characters that turn the writing 
         const std::string text = "x" + utf8(code) + "y";
         // Control characters and the ends of lines of Unicode have a rule and a test of their own (#1043).
         const bool control = code < 0x20U || (code >= 0x7FU && code < 0xA0U) || code == 0x2028U || code == 0x2029U;
-        wrong += !control && check_script_text(text).empty() == turns(code) ? 1 : 0;
         // What an author or the log gets has no such character, no end of a line and no control character.
         const std::string clean = clean_text(text, 100);
         const bool plain = clean == text;
+        // A script has no use for a character that the log would not show.
+        wrong += !control && check_script_text(text).empty() != plain ? 1 : 0;
         shown += plain && (turns(code) || code < 0x20U || (code >= 0x7FU && code < 0xA0U)) ? 1 : 0;
         wrong += !plain && !clean.starts_with("x\\") ? 1 : 0;
     }
