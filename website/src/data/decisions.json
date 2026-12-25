@@ -15,32 +15,10 @@
 			],
 			"recommend": "a",
 			"why": "In 25 of 26 games it changes nothing at all, so a switch would be one more line without a visible effect."
-		},
-		{
-			"id": "Q96",
-			"when": "later",
-			"issue": 698,
-			"title": "How should the map show the area of an empire?",
-			"asked": "2026-12-25",
-			"about": "The Remake can show on the galaxy map which area belongs to which empire. It is a setting that is off at first, and you only see areas of empires you know. An area can also cover stars you have not explored yet. In all three ways a place belongs to the empire that owns the nearest star, up to 4 parsecs away. The question is only how it looks.",
-			"pictures": [
-				{ "title": "The same map in all ways", "note": "Real pictures of the running program, made anew on 25 December: the thin lines between stars are now visible in every area.", "images": [
-					{ "file": "q96-1.webp", "label": "A: border and dark shade", "alt": "Galaxy map with coloured areas and clear borders", "width": 844, "height": 484 },
-					{ "file": "q96-2.webp", "label": "B: border only", "alt": "Galaxy map with coloured lines round the areas", "width": 844, "height": 484 },
-					{ "file": "q96-3.webp", "label": "C: dark shade only", "alt": "Galaxy map with coloured areas without lines", "width": 844, "height": 484 },
-					{ "file": "q96-4.webp", "label": "Without it, as today", "alt": "Galaxy map without areas", "width": 844, "height": 484 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Border and dark shade", "means": "You see at a glance who lives where, and exactly where two empires meet." },
-				{ "key": "b", "name": "Border only", "means": "The quietest picture. With several empires you have to follow the lines to see which side is inside." },
-				{ "key": "c", "name": "Dark shade only", "means": "Soft, but where two dark areas meet, the border is hard to see." }
-			],
-			"recommend": "a",
-			"why": "It answers both questions at once: whose area it is, and where it ends."
 		}
 	],
 	"solved": [
+		{ "id": "S134", "issue": 698, "date": "2026-12-25", "title": "Six styles for the areas of the empires", "decision": "The player chooses between six styles: soft areas, hexagons, a glow round the stars, corridors between the stars of an empire, coloured dust, and a grid of sectors. The three ways of the question are replaced by them.", "effect": "Remake only, off at first. The owner sees real pictures of all six before they go in." },
 		{ "id": "S133", "issue": 1177, "date": "2026-12-25", "title": "Wuffs reads the player's own pictures", "decision": "Wuffs comes in now, for all picture formats it can read: JPEG, WebP, PNG, GIF, BMP and TGA. And before every release we look for new versions of all libraries, take them in and test them.", "effect": "We take one fixed state of its preview. The rule for releases has its own issue, 1241." },
 		{ "id": "S132", "issue": 1053, "date": "2026-12-25", "title": "Hints for keys that only the Remake has", "decision": "Battle: a quiet blue line above the buttons, and a tip that comes once while the tutorial tips are on; the tips can be reset. Galaxy map: TURN becomes RUN while Shift is held, no line and no boxes with keys. Run turns and All ships wait are off at first and stand in the gameplay settings. Ship design: no button in the bar at the top.", "effect": "Remake only. Where the button of ship design goes instead is asked again with new drawings." },
 		{ "id": "S131", "issue": 1059, "date": "2026-12-25", "title": "German texts of the program: four words", "decision": "All four as proposed (option a): Spielzug for a turn (Runde only in a battle), Fenster for a small window, Behoben for what a repair does, Bauvorlage for the player's own lists of buildings.", "effect": "Our own German texts use them everywhere from batch 142 on. The texts of the game itself do not change." },
