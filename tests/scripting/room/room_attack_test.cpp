@@ -174,7 +174,7 @@ TEST_CASE("script room: an event asks, orders and forgets", "[scripting][room]")
     }
     campaign.refuse = "not now";
     const EngineResult refused = run_event(*engine, campaign, R"lua(on('turn_end', function()
-        local ok, why = act.set_flag('a', true) assert(ok == false and why == 'not now') end))lua",
+        local ok, why = act.set_flag('a', true) assert(ok == false and why == 'the game refuses it now') end))lua",
                                            &commands);
     INFO(refused.message);
     CHECK(refused.fault == Fault::none);

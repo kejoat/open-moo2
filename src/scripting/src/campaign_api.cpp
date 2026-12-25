@@ -193,6 +193,15 @@ std::string shown(const Value& value) {
     return "nil";
 }
 
+// The arguments of a call for an error message: "'rival', 5".
+std::string shown(std::span<const Value> args) {
+    std::string out;
+    for (const Value& value : args) {
+        out += (out.empty() ? "" : ", ") + shown(value);
+    }
+    return out;
+}
+
 std::string full_name(const FunctionInfo& row) {
     return std::format("{}.{}", row.command ? "act" : "game", row.name);
 }
@@ -223,6 +232,12 @@ const FunctionInfo& info(Function function) noexcept {
     return kFunctions[static_cast<std::size_t>(function)];
 }
 
+void ApiSession::note(const FunctionInfo& row, std::string_view words) {
+    if (!std::exchange(noted_, true)) {
+        OPENMOO2_LOG_INFO("scripting", "{}: the game says: {}", full_name(row), log::untrusted(words, 300));
+    }
+}
+
 Expected<Value, std::string> ApiSession::call(Function function, std::span<const Value> args) {
     refused_.clear();
     const FunctionInfo& row = info(function);
@@ -240,9 +255,14 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
 
     if (!row.command) {
         Expected<Value, std::string> answer = access_.ask(function, args);
-        if (answer && !matches(row.result, *answer)) {
+        if (!answer) {
+            note(row, answer.error());
+            return Unexpected{std::format("{}: the game has no answer to ({})", full_name(row), shown(args))};
+        }
+        if (!matches(row.result, *answer)) {
             // A mistake of the game, not of the script: never handed on as if it were true.
-            return Unexpected{std::format("{}: the game gave no valid answer ({})", full_name(row), shown(*answer))};
+            note(row, shown(*answer));
+            return Unexpected{std::format("{}: the game gave no valid answer", full_name(row))};
         }
         return answer;
     }
@@ -261,8 +281,9 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         refused_ = "too many commands in this turn";
     } else if (function == Function::message && messages_ >= messages_left_) {
         refused_ = "too many messages in this turn";
-    } else {
-        refused_ = access_.refusal(command);
+    } else if (const std::string why = access_.refusal(command); !why.empty()) {
+        note(row, why);
+        refused_ = "the game refuses it now";
     }
     if (!refused_.empty()) {
         return Value{false};
