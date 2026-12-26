@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q111",
+			"when": "now",
+			"issue": 1284,
+			"title": "Shall random events be able to come more than once in a game of the Remake?",
+			"asked": "2026-12-26",
+			"about": "In the original every kind of random event (plague, pirates, a gift of money, a wandering monster and so on) comes at most once in a whole game. The makers had planned it otherwise: the game has a routine that makes all kinds possible again, but because of a slip it never runs. So long games grow quiet, and a race with the lucky pick gets at most eight gifts. Classic stays as it is in any case. How much harder a long game gets by it is not known yet; with a or b it is measured in test games first, and you see the numbers before it goes in.",
+			"options": [
+				{ "key": "a", "name": "Yes, 20 turns after an event is over", "means": "A switch among the gameplay rules, on in new games of the Remake. 20 turns is the step the makers had planned." },
+				{ "key": "b", "name": "The same switch, but off at first", "means": "Everybody plays as today; who wants more events switches it on." },
+				{ "key": "c", "name": "Leave it", "means": "Every kind comes once at most, and long games stay quiet." }
+			],
+			"recommend": "a",
+			"why": "It is what the makers wanted, long games stay alive, and luck is worth its price again."
+		},
+		{
 			"id": "Q110",
 			"when": "now",
 			"issue": 1237,
