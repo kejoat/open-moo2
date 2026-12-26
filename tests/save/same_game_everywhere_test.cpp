@@ -29,7 +29,10 @@ struct Mark {
     int turn;
     std::string_view digest;
 };
-constexpr std::array<Mark, 4> kMarks{{{0, ""}, {1, ""}, {20, ""}, {60, ""}}};
+constexpr std::array<Mark, 4> kMarks{{{0, "735ac0d5c38a690b17de2776240b049e05bb379ed81002224f7ed945811dfb07"},
+                                      {1, "c6d7e6824e6a98adb679ed607e2dce2f60b3e39ccf591c0650ea8cdb869b2956"},
+                                      {20, "7a3753adb567b0de3f6e4bc2b7c06093c4cb17fea5e9f0d8128642b5fda4f3a6"},
+                                      {60, "6d70ab7bae78125c11a36fb813c23907761175355ef4f7a2c4ba0622ecc2c1d0"}}};
 
 std::string digest_of(const save::SaveFile& game) {
     const auto bytes = save::serialize_save(game, "test");
