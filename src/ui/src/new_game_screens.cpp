@@ -931,11 +931,12 @@ Transition NewGameOptionsScreen::handle(const InputEvent& e) {
                                                                     empire_help(*room_, language_)));
         }
     }
-    if (e.button != MouseButton::left || e.type != InputEvent::Type::mouse_down) {
+    const bool escape = e.type == InputEvent::Type::key_down && e.key == Key::escape;  // CANCEL's key
+    if (!escape && (e.button != MouseButton::left || e.type != InputEvent::Type::mouse_down)) {
         return Transition::stay();
     }
-    if (kOptionButtonField[0].contains(e.pos)) {
-        OPENMOO2_LOG_DEBUG("ui", "new game options: cancelled");
+    if (escape || kOptionButtonField[0].contains(e.pos)) {
+        OPENMOO2_LOG_DEBUG("ui", "new game options: cancelled, by key {}", escape);
         return Transition::pop().fading(true, false);  // cancel: back to the main menu
     }
     if (kOptionButtonField[1].contains(e.pos)) {

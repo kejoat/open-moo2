@@ -115,6 +115,9 @@ choices use that range with whatever part is loaded: the part of the shown age p
   the block before accept). Cancel writes nothing. The screen opens with the values of the block, so with those accepted last, also after Escape in the race
   list or a cancel (*verified* 2026-12-24: difficulty, size and tactical combat changed, cancelled: the old values; accepted, Escape, cancel, new game: the new ones). The block
   goes into `MOX.SET`, so the choice also outlives the program (*verified*, second start). The page has no hot key for ACCEPT (A tried).
+- **Escape is CANCEL** (*verified* 2026-12-26, #1418, 1.31 English, headless): it leads to the main menu with the same fade-out of ten steps, and the changed
+  difficulty was the old one when the page opened again. The field table of the page has 16 fields; the last one (5000, 5000, no picture) has the key Escape,
+  none of the others has a key.
 - **Animation:** none (checked 2026-12-15: 5 s at every difficulty value and 40 s at one: the picture never changes; the
   earlier note of two alternating poses was not reproduced).
 - The age byte maps 0 = mineral rich, 1 = average, 2 = organic rich (verified by two reads), which the generator takes as
