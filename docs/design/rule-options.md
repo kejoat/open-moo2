@@ -598,6 +598,9 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
 - **Campaigns:** a map with random events and the preset "recommended" has the switch; an author takes it away with `"-opt.events.come_again"`. No order of a campaign starts a random event yet (`game_event` in
   [`campaign.md`](campaign.md) is planned). Such an order has to ask whether the slot is free, or it overwrites a running event.
 - Tests: `tests/sim/leader_event_fixes_test.cpp` ("events come again"). Whole games with and without it: `tests/app/events_again_count_test.cpp` (hidden, needs game data).
+- **Measured** (2026-12-26, computer players only, 5, 8 and 13 empires, two levels, with and without a lucky race): 360 pairs over 300 turns have 6.9 events a game without and 7.1 with the switch, 0.9 of them
+  second or later ones; 36 pairs over 600 turns 13.4 and 14.4, 3.8 of them again. It adds few events because the chance of one grows with the turns since the last: one in about 40 turns, whatever kinds are free, and
+  28 kinds do not run out. Bad events, lost ships, colonies and money and the time of a turn do not differ measurably; over 600 turns events cost 3.8 instead of 2.4 people a game, of about 1,050.
 
 **`opt.research.keep_surplus`** (#706; decision S87 of 2026-12-24: wanted, off at first; Remake only, in no preset): the research points beyond
 the cost of a field stay after a breakthrough and count for the next field. 1.31 sets the collected points to 0
