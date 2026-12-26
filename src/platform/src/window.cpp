@@ -214,6 +214,7 @@ struct Window::Impl {
     bool key_repeat = false;
     TextKeys text;
     bool pointer_visible = true;
+    std::int32_t wheel_rest = 0;  // 120ths of a row that make no whole row yet
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
     detail::MonitorPasses passes;
@@ -553,14 +554,19 @@ std::vector<Event> Window::poll_events() {
             case SDL_EVENT_MOUSE_WHEEL: {
                 SDL_ConvertEventToRenderCoordinates(impl_->renderer.get(), &e);
                 // A flipped wheel (natural scrolling) reports the opposite sign: undo it so "up" always means up.
-                float rows = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
-                const auto n = static_cast<std::int32_t>(std::lround(rows));
+                const float rows = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
                 Event out;
                 out.type = EventType::mouse_wheel;
                 out.pos = {static_cast<std::int32_t>(e.wheel.mouse_x), static_cast<std::int32_t>(e.wheel.mouse_y)};
-                out.wheel = n != 0 ? n : (rows > 0 ? 1 : (rows < 0 ? -1 : 0));
                 out.wheel_part = static_cast<std::int32_t>(std::lround(rows * 120.0F));
-                if (out.wheel != 0) {
+                // The small steps of a touch pad add up to rows; the other direction begins anew.
+                if ((out.wheel_part > 0) != (impl_->wheel_rest > 0)) {
+                    impl_->wheel_rest = 0;
+                }
+                impl_->wheel_rest += out.wheel_part;
+                out.wheel = impl_->wheel_rest / 120;
+                impl_->wheel_rest %= 120;
+                if (out.wheel_part != 0) {
                     events.push_back(out);
                 }
                 break;
