@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -25,6 +26,7 @@
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -239,4 +241,58 @@ TEST_CASE("full tables: whole games of computer players in the largest galaxies 
     out << "end " << (stopped.empty() ? "turns" : stopped) << std::endl;
     CHECK(stopped.find("error") == std::string::npos);
     fs::remove_all(folder);
+}
+
+// Hidden: the time of a turn of a kept game (a file of the count above), and of its longest steps, played three times
+// from the same beginning. OPENMOO2_FULL_TABLES="GAME.omsave TURNS"; the last line is the check number of the game at
+// the end, so that two programs can be compared.
+TEST_CASE("full tables: the time of the steps in a kept game (#1382)", "[.full-tables-time]") {
+    using Clock = std::chrono::steady_clock;
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    std::istringstream words(content::environment_variable("OPENMOO2_FULL_TABLES"));
+    std::string file;
+    int turns = 0;
+    if (data.empty() || !(words >> file >> turns)) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_FULL_TABLES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    for (int round = 0; round < 3; ++round) {
+        Game g;
+        g.options.data_dir = data;
+        g.options.load = file;
+        g.session.rules = rules;
+        g.session.game_mode = save::SidecarMode::modern;
+        g.session.program_mode = save::SidecarMode::modern;
+        const auto map = app::open_galaxy_map(g.options, g.session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        std::map<int, double> spent;
+        for (int turn = 0; turn < turns; ++turn) {
+            auto at_step = Clock::now();
+            const auto from = at_step;
+            sim::TurnHooks clocks;
+            clocks.before_step = [&at_step](TurnState&, int) { at_step = Clock::now(); };
+            clocks.after_step = [&at_step, &spent](TurnState&, const sim::StepRun& run) {
+                spent[run.step] += std::chrono::duration<double, std::milli>(Clock::now() - at_step).count();
+            };
+            const std::string error = app::end_turn(g.session, clocks);
+            INFO(error);
+            REQUIRE(error.empty());
+            spent[0] += std::chrono::duration<double, std::milli>(Clock::now() - from).count();
+            g.session.pending_reports.clear();
+            g.session.pending_news.clear();
+            g.session.pending_effects.clear();
+            g.session.pending_invaders.reset();
+            g.session.game_end.reset();
+        }
+        std::string line = "round " + std::to_string(round) + ", ms per turn (0 = all):";
+        for (const auto& [step, sum] : spent) {
+            if (sum / turns >= 1) {
+                line += " " + std::to_string(step) + ":" + std::to_string(static_cast<int>(sum / turns));
+            }
+        }
+        std::cout << line << "\n" << to_hex(app::replay_digest(app::replay_image(*g.session.save))) << std::endl;
+    }
 }
