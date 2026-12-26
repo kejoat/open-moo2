@@ -3858,11 +3858,22 @@ ui::Transition notice(Session& session, const std::string& text) {
 
 // Remake only (#313): the original keeps a ship that already stands at the star in orbit with "ETA 0 turns" and never
 // settles (docs/re/planets-list.md "Sending ships", verified 2026-12-20). The Remake asks at once; YES founds through
-// the command of the fleet panel's button, NO leaves the ship as it was (no order is given).
+// the command of the fleet panel's button, NO leaves the ship as it was (no order is given). When the ship may not
+// settle there now (somebody else has the star's planets first, a foreign colony), the notice of the planet choice says
+// so instead of a question whose YES would do nothing (#1260).
 ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::uint16_t planet) {
     const auto boxes = map_boxes(session);
     if (!boxes || !session.save || ship >= session.save->ships.size() || planet >= session.save->planets.size()) {
         return ui::Transition::stay();
+    }
+    const sim::Command order{.player = session.viewer,
+                             .order = sim::FoundByShip{.ship = ship, .planet = static_cast<std::int16_t>(planet)}};
+    if (const auto possible =
+            save::preview_command(*session.save, *session_turn_rules(session), order, session.save_name);
+        !possible || !possible->ok()) {
+        OPENMOO2_LOG_DEBUG("app", "settle at once: ship {} may not settle on planet {}: {}", ship, planet,
+                           possible ? possible->message : possible.error().message);
+        return notice(session, boxes->e(kECannotBuild));
     }
     const bool outpost = session.save->ships[ship].raw[0x11] == 4;
     const std::uint8_t star = session.save->planets[planet].star;
@@ -3871,15 +3882,12 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
                                               std::array<FormatArg, 1>{std::string_view{planet_name}});
     auto box = std::make_unique<ui::ConfirmBoxScreen>(boxes->confirm, boxes->fonts, text, nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));
-    box->set_follow_up([&session, ship, planet, outpost](bool yes) -> ui::Transition {
+    box->set_follow_up([&session, ship, planet, outpost, order](bool yes) -> ui::Transition {
         if (!yes) {
             return ui::Transition::stay();
         }
         OPENMOO2_LOG_DEBUG("app", "settle at once: ship {} on planet {}: yes={}", ship, planet, yes);
-        const sim::CommandResult r = issue_command(
-            session,
-            sim::Command{.player = session.viewer,
-                         .order = sim::FoundByShip{.ship = ship, .planet = static_cast<std::int16_t>(planet)}});
+        const sim::CommandResult r = issue_command(session, order);
         if (!r.ok()) {
             OPENMOO2_LOG_WARN("app", "settle at once: {}", r.message);
             return ui::Transition::stay();
