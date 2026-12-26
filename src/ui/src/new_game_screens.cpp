@@ -941,6 +941,9 @@ void NewGameOptionsScreen::step_limited(std::size_t option, int by) {
 
 // Only what is open reacts; everything else opens the box that says who has set it.
 Transition NewGameOptionsScreen::handle_limited(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down && e.key == Key::escape) {  // CANCEL's key, as in every new game (#1418)
+        return Transition::pop().fading(true, false);
+    }
     const bool wheel = e.type == InputEvent::Type::mouse_wheel;
     const bool click = e.type == InputEvent::Type::mouse_down;
     if (!wheel && !click) {
