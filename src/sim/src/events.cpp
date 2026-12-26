@@ -314,7 +314,7 @@ int Events::pick_star_colonized() {
 
 int Events::ships_in_orbit(int star) const {
     int tot = 0;
-    for (int i = 0; i < kShipSlotCount; ++i) {
+    for (int i = 0; i < w_.ships.count(); ++i) {
         if (w_.ships.u16(i, shStar) == (star & 0xFFFF) && w_.ships.u8(i, shMode) == 0) {
             tot += w_.ships.u8(i, shCount) + 1;
         }

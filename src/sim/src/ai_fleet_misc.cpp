@@ -1115,7 +1115,7 @@ int AiFleets::create_ship(int owner, const std::array<std::uint8_t, 0x63>& desig
     auto& s = st();
     auto& sh = s.ships;
     int slot = -1;
-    for (int i = 0; i < kFleetShipSlots; ++i) {
+    for (int i = 0; i < sh.count(); ++i) {
         if (layout_of(s.players).is(SpecialOwner::invaders, sh.u8(i, kShOwner)) &&  // the owner of a free slot
             (sh.u8(i, kShMode) == kModeFree || s.num_ships <= i)) {
             slot = i;

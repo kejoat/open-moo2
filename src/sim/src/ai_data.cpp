@@ -65,7 +65,7 @@ bool Ai::star_in_range(int sa, int sb, int range) const {
 void Ai::data_pass(int num_stars, int black_hole_radius) {
     const EmpireLayout& lay = layout_of(s_.players);
     data_ = AiData{};
-    data_.size_for(s_.stars.count(), s_.planets.count(), lay.slots);
+    data_.size_for(s_.stars.count(), s_.planets.count(), lay.slots, s_.colonies.count());
     num_stars_ = num_stars;
     AiData& a = data_;
     const AiRows rows = a.rows;

@@ -67,13 +67,13 @@ int Economy::create_ship(int player, int design_slot, int colony, bool count_nam
     auto& ships = s_.ships;
     const int star = s_.planets.u8(planet_of(colony), 2);
     int i = 0;
-    while (i < kShipSlotCount) {
+    while (i < ships.count()) {
         if (ships.i8(i, kShipOwner) == player && (ships.u8(i, kShipMode) == kShipModeFree || s_.num_ships <= i)) {
             break;
         }
         ++i;
     }
-    if (i >= kShipSlotCount) {
+    if (i >= ships.count()) {
         OPENMOO2_LOG_DEBUG("sim", "colony {} of empire {}: no free ship slot for design {}", colony, player,
                            design_slot);
         return -1;

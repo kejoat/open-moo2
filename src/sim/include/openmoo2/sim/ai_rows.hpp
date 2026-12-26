@@ -11,8 +11,11 @@
 
 namespace openmoo2::sim {
 
-inline constexpr int kAiTurns = 10;                // the tables by arrival turn know the turns 0..9
-inline constexpr std::size_t kRefitBlock = 0xBBA;  // bytes per empire of the refit list
+inline constexpr int kAiTurns = 10;  // the tables by arrival turn know the turns 0..9
+// Bytes per empire of the refit list: the number of ships, then six bytes for each ship of the table (0xBBA with 500).
+[[nodiscard]] constexpr std::size_t refit_block(int ship_slots) noexcept {
+    return 2 + 6 * static_cast<std::size_t>(ship_slots);
+}
 
 // The rows of one set of tables; `slots` comes from the game's layout.
 struct AiRows {

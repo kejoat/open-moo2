@@ -251,7 +251,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
                     static_cast<std::int32_t>(sd.cost_of_design(owner, sd.slot_copy(owner, k)));
             }
         }
-        for (int s = 0; v.design_buttons && s < st.num_ships && s < kShipSlotCount; ++s) {
+        for (int s = 0; v.design_buttons && s < st.num_ships && s < st.ships.count(); ++s) {
             if (st.ships.i8(s, 0x63) != owner || st.ships.u8(s, 0x64) >= 3 || st.ships.i16(s, 0x65) != v.star ||
                 st.ships.u8(s, 0x11) != 0) {
                 continue;
@@ -293,7 +293,7 @@ Expected<BuildScreenView, std::string> build_screen_view(TurnState& state, const
     }
     for (const std::int16_t q : v.queue) {
         const int s = -(q + 100);
-        if (q > -100 || s >= kShipSlotCount) {
+        if (q > -100 || s >= st.ships.count()) {
             continue;
         }
         QueueShip qs;
