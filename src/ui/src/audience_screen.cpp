@@ -1073,10 +1073,9 @@ void AudienceScreen::send_and_show(const sim::Command& command, bool ends) {
         if (auto view = handlers_.refresh()) {
             // The exchange lines stay as the audience has them until a command builds them again.
             view->offers.exchange = result.exchange_lines ? *result.exchange_lines : view_.offers.exchange;
-            if (result.exchange_line_gone) {
-                std::erase_if(view->offers.exchange,
-                              [&](const auto& line) { return line.first == *result.exchange_line_gone; });
-            }
+            std::erase_if(view->offers.exchange, [&](const auto& line) {
+                return std::ranges::find(result.exchange_lines_gone, line.first) != result.exchange_lines_gone.end();
+            });
             if (view->entry_count == sim::kAudienceEntries) {  // (the restricted menu has no exchange)
                 constexpr auto kExchange = static_cast<std::size_t>(sim::AudienceEntry::exchange_tech);
                 constexpr auto kDemand = static_cast<std::size_t>(sim::AudienceEntry::demand);  // off only in a war

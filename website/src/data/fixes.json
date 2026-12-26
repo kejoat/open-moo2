@@ -11913,8 +11913,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The line leaves the list as soon as the empire has given you the technology.",
-				"de": "Die Zeile verschwindet aus der Liste, sobald das Reich dir die Technologie gegeben hat."
+				"en": "The line leaves the list as soon as the empire has given you the technology. If a second one came with it, that line goes, too.",
+				"de": "Die Zeile verschwindet aus der Liste, sobald das Reich dir die Technologie gegeben hat. Kam eine zweite mit, verschwindet auch deren Zeile."
 			},
 			"play": "only_then",
 			"default": {
