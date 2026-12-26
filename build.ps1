@@ -48,6 +48,7 @@ if (-not $env:CI) {
 # working tree's local\. Build output stays per worktree.
 function Get-LocalDir {
     if ($env:OPENMOO2_LOCAL_DIR) { return [IO.Path]::GetFullPath($env:OPENMOO2_LOCAL_DIR) }
+    $ErrorActionPreference = 'Continue'  # in this function only: Windows PowerShell 5.1 stops at the error text of git otherwise
     $common = & git -C $Repo rev-parse --path-format=absolute --git-common-dir 2>$null
     if ($LASTEXITCODE -eq 0 -and $common) {
         $main = Split-Path -Parent ([string]$common).Trim()
@@ -111,7 +112,8 @@ try {
     $dir = if ($BuildDir) { [IO.Path]::GetFullPath([IO.Path]::Combine($Repo, $BuildDir)) } else { Join-Path $Repo "local\build\$Preset" }
     Write-Verbose "build dir: $dir"
     if ($Action -eq 'clean') {
-        Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+        # A file in use stops the script here, so that "removed" is only said when it is true
+        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
         Write-Host "removed $dir"
         return
     }
