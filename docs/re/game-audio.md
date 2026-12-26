@@ -99,7 +99,7 @@ installs hold the same 68 entries.
 
 | Screen | 40 (button) | 41 (field) | none | Ours |
 |---|---|---|---|---|
-| Galaxy map | TURN, both zoom buttons, the six buttons of the bottom bar | GAME, the five value boxes; stars and fleets | the rest of the map | equal (#1419) |
+| Galaxy map | TURN, both zoom buttons, the six buttons of the bottom bar | GAME, the five value boxes; stars and fleets | the rest of the map | equal, also beside an open star box or fleet panel (#1419) |
 | Colonies list | the scroll arrows, RETURN | the seven sort buttons | every cell of the rows, the scroll bar | 41 everywhere |
 | Planets list | the scroll arrows, RETURN | the three sort buttons, the five filters, the button for a colony ship, the rows, the stars of the small map | the scroll bar | 41 everywhere |
 | Fleets | the arrows of the map, ALL, LEADERS, RETURN | relocation, the filters, ships, stars (SCRAP was not lit) | the rest | has its own `click_sound`, not compared field by field |
@@ -107,7 +107,11 @@ installs hold the same 68 entries.
 | Races (no empire known yet) | RETURN | - | the rest | 41 everywhere |
 | Information (reference) | RETURN | the five choices at the left | the lines of the lists | 41 everywhere |
 | Colony | RETURN, LEADERS, CHANGE, BUY | the switch of the auto build | colonists, buildings, planets, the lists at the left, the rest | 41 everywhere |
+| Fleet panel | ALL, CLOSE and the button for settling | ships | the title, the rest of the panel | 41 everywhere |
 | Star box (an unexplored system) | CLOSE | one small field low in the box, not identified | the title, the rest of the box | 41 everywhere |
+
+With a star box or the fleet panel open the map keeps its own fields beside the box, with the same sounds: TURN, zoom and the bottom bar 40 (COLONIES also clicked, with both boxes), a star 41 and empty
+space silent (both clicked beside the star box; *verified* 2026-12-26). The sound of a star or a fleet comes from the map's own code (0x82D69, 0x82C9E), since the map is one field without a sound.
 
 The sound comes when the button is let go (the field counts on release); ours comes when it goes down.
 
