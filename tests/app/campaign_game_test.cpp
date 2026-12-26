@@ -426,7 +426,25 @@ TEST_CASE("campaign game: a map that is not the author's is not played", "[app][
             CHECK(campaign::has_fingerprint(other, print) == (kind == campaign::FingerprintKind::first));
         }
     }
-    CHECK_FALSE(campaign::is_fingerprint("3-" + std::string(64, 'a')));
+    CHECK(campaign::is_fingerprint("3-" + std::string(64, 'a')));
+    CHECK_FALSE(campaign::is_fingerprint("4-" + std::string(64, 'a')));
+    // The kind without the home planets (#994): a home may be another planet's, every other body counts.
+    const std::string print = campaign::map_fingerprint(*state, campaign::FingerprintKind::without_homes);
+    CHECK(print.starts_with("3-"));
+    constexpr int kHome = 0x29, kPlanetSize = 5;
+    std::vector<int> homes;
+    for (int p = 0; p < state->num_players; ++p) {
+        homes.push_back(state->players.u16(p, kHome));
+    }
+    int stranger = 0;
+    while (std::ranges::count(homes, stranger) != 0) {
+        ++stranger;
+    }
+    for (const int planet : {homes.front(), stranger}) {
+        sim::TurnState other = *state;
+        other.planets.w8(planet, kPlanetSize, other.planets.u8(planet, kPlanetSize) ^ 1);
+        CHECK(campaign::has_fingerprint(other, print) == (planet == homes.front()));
+    }
     CHECK_FALSE(campaign::is_fingerprint(std::string(64, 'g')));
 }
 

@@ -4,6 +4,7 @@
 // The peoples' names on the screen (#1051): the names of records and finished texts of the running game as the option
 // "natural German names" shows them. What is stored (saves, recordings, the message log, waiting windows) keeps the
 // names of the data; it goes through here on its way to the screen. Without the option everything stays as it is.
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -32,6 +33,9 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string shown_race(const Session& session, const save::Player& player);
 // The same by empire number; empty when there is no such empire.
 [[nodiscard]] std::string shown_race(const Session& session, const save::SaveFile& game, int empire);
+// What is stored for the name on the custom race screen: the data's own name when it is still the one the screen offers
+// for the picture, else what the player typed.
+[[nodiscard]] std::string stored_race(Session& session, const std::string& name, std::uint8_t picture);
 // A finished text that was stored with the names of the data. UTF-8 or the game's codes (`utf8` false).
 [[nodiscard]] std::string shown_text(const Session& session, std::string_view text, bool utf8 = true);
 

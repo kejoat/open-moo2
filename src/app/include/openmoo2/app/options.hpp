@@ -68,6 +68,7 @@ struct Options {
     // opens the list; --campaign-dir DIR is where the list looks (default: `campaigns` in the player's folder).
     std::string campaign{};
     std::string campaign_level{};
+    std::string campaign_choices{};  // --campaign-choices "race=9,size=1": the answers at the start, no windows (#994)
     std::string campaign_dir{};
     bool campaigns = false;
     // Headless tests of a guide (#532): --guide-play TICKS presses the first button of its box by itself after so many

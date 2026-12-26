@@ -12,13 +12,13 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "campaign_start.hpp"
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
-#include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
@@ -30,8 +30,6 @@
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
-#include "openmoo2/ui/new_game_screens.hpp"
-#include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 
 namespace openmoo2::app {
@@ -50,19 +48,6 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
-ui::Transition to_main_menu(Session& session) {
-    session.campaign.reset();
-    session.campaign_start.reset();
-    return session.main_menu ? session.main_menu() : ui::Transition::pop();
-}
-
-// A sentence of the program in a box, then the main menu.
-ui::Transition stop_with(Session& session, const std::string& text) {
-    OPENMOO2_LOG_WARN("app", "campaign: {}", text);
-    return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}},
-                               [&session] { return to_main_menu(session); });
-}
-
 // The next station of a run: a map begins, an ending is told. For the callbacks after a map.
 ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Package>& package,
                      const campaign::Run& run) {
@@ -70,7 +55,7 @@ ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Pac
         return ui::Transition::stay();
     }
     auto next = session.enter_station(package, run);
-    return next ? std::move(*next) : stop_with(session, next.error());
+    return next ? std::move(*next) : stop_campaign_with(session, next.error());
 }
 
 // Briefing over the new map, then the name of the home star, as every new game asks it.
@@ -88,22 +73,12 @@ void arm_briefing(Session& session, ui::Screen& map, std::vector<sim::MissionNew
     });
 }
 
-// A text of the campaign for a field of the game: in its characters, cut to `longest`.
-std::string field_text(const Session& session, const campaign::Package& package, const std::string& key,
-                       std::size_t longest) {
-    if (key.empty()) {
-        return {};
-    }
-    return render::utf8_to_font_text(package.texts.find(key, session.language == Language::german ? "de" : "en"))
-        .substr(0, longest);
-}
-
 // The rules of a map; the ships have their names in the player's language.
 sim::Mission rules_of_map(const Session& session, const campaign::Package& package, const campaign::Map& map,
                           campaign::Level level) {
     sim::Mission out = campaign::make_mission(package.campaign, map, level);
     for (std::size_t i = 0; i < out.designs.size() && i < map.designs.size(); ++i) {
-        out.designs[i].name = field_text(session, package, map.designs[i].name, sim::kDesignNameMax);
+        out.designs[i].name = campaign_field_text(session, package, map.designs[i].name, sim::kDesignNameMax);
     }
     return out;
 }
@@ -206,40 +181,13 @@ bool name_places(const Session& session, const campaign::Package& package, const
         if (p.name.empty()) {
             continue;
         }
-        const std::string name = field_text(session, package, p.name, sim::kStarNameMax);
+        const std::string name = campaign_field_text(session, package, p.name, sim::kStarNameMax);
         for (std::size_t k = 0; k <= sim::kStarNameMax; ++k) {  // the field with its end
             game.stars.w8(p.star, static_cast<int>(k), k < name.size() ? static_cast<unsigned char>(name[k]) : 0);
         }
         named = true;
     }
     return named;
-}
-
-// The settings of the generator for a map.
-sim::NewGameSettings settings_of(const Session& session, const campaign::Package& package, const campaign::Map& map,
-                                 campaign::Level level, int banner) {
-    const campaign::Campaign& c = package.campaign;
-    sim::NewGameSettings out;
-    out.difficulty = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(level)]);
-    out.galaxy_size = static_cast<std::uint8_t>(map.size);
-    out.galaxy_age = static_cast<std::uint8_t>(map.age);
-    out.players = static_cast<std::uint8_t>(map.empires.size());
-    out.tech_level = static_cast<std::uint8_t>(map.tech_level);
-    out.tactical_combat = map.tactical_combat;
-    out.random_events = map.random_events;
-    out.antarans = map.invaders;
-    if (map.seed) {  // the author's own map: the levels 3 and 4 of the game would draw another one
-        out.drawn_for = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(campaign::Level::normal)]);
-    }
-    for (const campaign::Empire& e : map.empires) {
-        if (!e.human) {
-            out.given.push_back({.race = e.race,
-                                 .banner = e.banner == banner ? -1 : e.banner,  // the player took it
-                                 .personality = e.personality,
-                                 .ruler = field_text(session, package, e.ruler, campaign::kRulerLetters)});
-        }
-    }
-    return out;
 }
 
 // The orders of the campaign in the journal of the game, beside the player's.
@@ -252,7 +200,7 @@ void note_orders(Session& session, std::int64_t stardate, const sim::MissionStep
 // Generates the map of the run's station and puts the briefing on it.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
                                                 const std::shared_ptr<const campaign::Package>& package,
-                                                const campaign::Run& run, const std::string& ruler, int banner) {
+                                                const campaign::Run& run, const CampaignSeat& seat) {
     const campaign::Campaign& c = package->campaign;
     const campaign::Station& station = *c.station(run.station);
     Options own = options;
@@ -262,11 +210,15 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     }
     session.new_game_rule_options = campaign::options_for(c, station.map);
     sim::MissionStep first;
-    const NewGameChoices human{
-        .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(banner)};
-    auto map = start_new_game(
-        own, session, settings_of(session, *package, station.map, run.level, banner), std::span{&human, 1},
-        [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, first); });
+    const NewGameChoices human{.race = static_cast<std::uint8_t>(c.race),
+                               .ruler_name = seat.ruler,
+                               .banner = static_cast<std::uint8_t>(seat.banner),
+                               .custom_picks = c.own_picks,
+                               .custom_name = seat.race_name};
+    auto map =
+        start_new_game(own, session, campaign_map_settings(session, *package, station.map, run.level, seat.banner),
+                       std::span{&human, 1},
+                       [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, first); });
     if (!map) {
         return Unexpected<std::string>{map.error()};
     }
@@ -278,122 +230,20 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
 
-// The name the ruler gets without a question: the author's, else one of the race's list.
-Expected<std::string, std::string> ruler_name(const Session& session, const campaign::Package& package,
-                                              std::uint32_t seed) {
-    const campaign::Campaign& c = package.campaign;
-    if (!c.ruler.empty()) {
-        return field_text(session, package, c.ruler, campaign::kRulerLetters);
-    }
-    auto data = content::load_new_game_data(*session.files);
-    if (!data) {
-        return Unexpected<std::string>{data.error()};
-    }
-    const std::size_t at =
-        static_cast<std::size_t>(c.race) * content::kRulerNamesPerRace + (seed >> 7U) % content::kRulerNamesPerRace;
-    return at < data->ruler_names.size() ? data->ruler_names[at] : std::string{};
-}
-
-// Enters the station the run stands at. `ruler` = the name of the player's ruler, `banner` = the colour.
+// Enters the station the run stands at; the campaign is settled (campaign/start.hpp).
 Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
                                                     const std::shared_ptr<const campaign::Package>& package,
-                                                    const campaign::Run& run, const std::string& ruler, int banner) {
+                                                    const campaign::Run& run, const CampaignSeat& seat) {
     const campaign::Station* station = package->campaign.station(run.station);
     if (station == nullptr) {
         return Unexpected<std::string>{std::format("the campaign has no station {}", run.station)};
     }
     if (station->kind == campaign::StationKind::map) {
-        return start_map(options, session, package, run, ruler, banner);
+        return start_map(options, session, package, run, seat);
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
     return show_campaign_boxes(session, ending_boxes(session, *package, run),
-                               [&session] { return to_main_menu(session); });
-}
-
-// The races, the name and the banner before the first map of a campaign. Escape goes back by one, as in a new game.
-struct CampaignSeat {
-    Session& session;  // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
-    std::uint8_t race = 0;
-    std::string ruler{};  // the proposed name
-    std::function<ui::Transition(const std::string& name, std::uint8_t banner)> start{};
-
-    static ui::Transition stay(const std::string& error) {
-        OPENMOO2_LOG_WARN("app", "campaign: {}", error);
-        return ui::Transition::stay();
-    }
-    // The race of the campaign, lit; from here Escape leads to the options below. `back` = come here by Escape.
-    [[nodiscard]] ui::Transition races(bool back) const {
-        auto pictures = ui::load_race_select_art(*session.assets, session.rules.race());
-        if (!pictures) {
-            return stay(pictures.error());
-        }
-        auto screen = std::make_unique<ui::RaceSelectScreen>(std::move(*pictures),
-                                                             [seat = *this](std::uint8_t) { return seat.names(); });
-        screen->set_highlight(race);
-        screen->set_seat({}, [] { return ui::Transition::pop().fading(true, true); });
-        if (back) {
-            return ui::Transition::replace(std::move(screen));
-        }
-        screen->hide_portrait_until_tick();
-        return ui::Transition::replace(std::move(screen)).fading(true, true);
-    }
-    [[nodiscard]] ui::Transition names() const {
-        auto pictures = ui::load_ruler_name_art(*session.assets, race);
-        if (!pictures) {
-            return stay(pictures.error());
-        }
-        auto screen = std::make_unique<ui::RulerNameScreen>(
-            std::move(*pictures), ruler, [seat = *this](const std::string& name) { return seat.banners(name); });
-        screen->set_cancel([seat = *this] { return seat.races(true); });
-        return ui::Transition::replace(std::move(screen));
-    }
-    [[nodiscard]] ui::Transition banners(const std::string& name) const {
-        auto pictures = ui::load_banner_art(*session.assets, race);
-        if (!pictures) {
-            return stay(pictures.error());
-        }
-        auto screen = std::make_unique<ui::BannerScreen>(
-            std::move(*pictures), [begin = start, name](std::uint8_t banner) { return begin(name, banner); });
-        screen->set_seat({}, [seat = *this] { return seat.names(); });
-        return ui::Transition::replace(std::move(screen));
-    }
-};
-
-// The screens of a new game before the first map: everything is set as the campaign wants it, the player confirms and
-// takes a name and a banner. What the campaign needs for its map stays what its author wrote.
-Expected<ui::Transition, std::string> open_new_game_screens(const Options& options, Session& session,
-                                                            const std::shared_ptr<const campaign::Package>& package,
-                                                            const campaign::Run& run, const std::string& ruler) {
-    const campaign::Campaign& c = package->campaign;
-    const campaign::Station& first = *c.station(run.station);
-    auto art = ui::load_new_game_options_art(*session.assets);
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    const auto start = [&options, &session, package, run](const std::string& name, std::uint8_t banner) {
-        auto entered = enter_station(options, session, package, run, name, banner);
-        return entered ? std::move(*entered) : stop_with(session, entered.error());
-    };
-    const CampaignSeat seat{
-        .session = session, .race = static_cast<std::uint8_t>(c.race), .ruler = ruler, .start = start};
-    const auto races = [seat](const std::vector<std::string>&) { return seat.races(false); };
-    const std::vector<std::string> chosen = campaign::options_for(c, first.map);
-    const auto rules = [&session, chosen, races](const sim::NewGameSettings&) -> ui::Transition {
-        auto console = ui::load_console_art(*session.assets);
-        return console ? ui::Transition::push(
-                             std::make_unique<ui::RulesScreen>(std::move(*console), sim::rule_option_registry(),
-                                                               sim::RuleMode::remake, chosen, races, session.language))
-                       : CampaignSeat::stay(console.error());
-    };
-    auto screen = std::make_unique<ui::NewGameOptionsScreen>(std::move(*art), rules);
-    screen->set_settings(settings_of(session, *package, first.map, run.level, -1));
-    session.campaign_start = std::make_shared<const CampaignStart>(CampaignStart{.package = package, .run = run});
-    auto menu = open_main_menu(options, session);  // what CANCEL goes back to
-    if (!menu) {
-        return Unexpected<std::string>{menu.error()};
-    }
-    OPENMOO2_LOG_INFO("app", "campaign {}: begins with the screens of a new game", c.id);
-    return ui::Transition::restart(std::move(*menu), std::move(screen)).fading(true, false);
+                               [&session] { return leave_campaign(session); });
 }
 
 // The result of the map, then the next station; after a defeat without one the player may try again.
@@ -423,7 +273,7 @@ ui::Transition map_result(Session& session) {
             nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
         question->set_beside_game();
         question->set_follow_up([&session, game, next](bool yes) {
-            return yes ? enter(session, game->package, next) : to_main_menu(session);
+            return yes ? enter(session, game->package, next) : leave_campaign(session);
         });
         return ui::Transition::push(std::move(question));
     });
@@ -462,7 +312,8 @@ Listed look_at(const Session& session, const std::filesystem::path& folder) {
     if (!package) {
         const auto mistake =
             std::ranges::find_if(package.error(), [](const campaign::Problem& p) { return !p.warning; });
-        out.row.summary = mistake == package.error().end() ? std::string{} : mistake->sentence();
+        out.row.summary =
+            mistake == package.error().end() ? std::string{} : mistake->sentence(session.language == Language::german);
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder),
                           log::untrusted(campaign::sentences_of(package.error()), 4000));
         return out;
@@ -479,7 +330,9 @@ Listed look_at(const Session& session, const std::filesystem::path& folder) {
                .about = std::format("{}, {} {}", c.authors.front().name, campaign_words(session, "version", "Version"),
                                     c.version),
                .summary = c.summary.empty() ? std::string{} : (*package)->texts.find(c.summary, language),
-               .playable = true};
+               .playable = true,
+               .levels = c.open.levels,
+               .level_later = c.open.at(campaign::StartOption::game_level).asked()};
     out.package = std::move(*package);
     return out;
 }
@@ -502,9 +355,69 @@ std::string open_data(const Options& options, Session& session) {
     return menu ? std::string{} : menu.error();
 }
 
+// What the windows end with: the first station.
+BeginCampaign beginning(const Options& options, Session& session) {
+    return [&options, &session](const std::shared_ptr<const campaign::Package>& package, const campaign::Run& run,
+                                const CampaignSeat& seat) {
+        auto entered = enter_station(options, session, package, run, seat);
+        return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+    };
+}
+
 constexpr std::string_view kRemakeOnly = "campaigns are a part of the Remake; Classic is the original game";
 
 }  // namespace
+
+// ---- for the windows before the first map ----
+
+ui::Transition leave_campaign(Session& session) {
+    session.campaign.reset();
+    session.campaign_start.reset();
+    return session.main_menu ? session.main_menu() : ui::Transition::pop();
+}
+
+ui::Transition stop_campaign_with(Session& session, const std::string& text) {
+    OPENMOO2_LOG_WARN("app", "campaign: {}", text);
+    return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}},
+                               [&session] { return leave_campaign(session); });
+}
+
+std::string campaign_field_text(const Session& session, const campaign::Package& package, const std::string& key,
+                                std::size_t longest) {
+    if (key.empty()) {
+        return {};
+    }
+    return render::utf8_to_font_text(package.texts.find(key, session.language == Language::german ? "de" : "en"))
+        .substr(0, longest);
+}
+
+sim::NewGameSettings campaign_map_settings(const Session& session, const campaign::Package& package,
+                                           const campaign::Map& map, campaign::Level level, int banner) {
+    const campaign::Campaign& c = package.campaign;
+    sim::NewGameSettings out;
+    out.difficulty = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(level)]);
+    out.galaxy_size = static_cast<std::uint8_t>(map.size);
+    out.galaxy_age = static_cast<std::uint8_t>(map.age);
+    out.players = static_cast<std::uint8_t>(map.empires.size());
+    out.tech_level = static_cast<std::uint8_t>(map.tech_level);
+    out.tactical_combat = map.tactical_combat;
+    out.random_events = map.random_events;
+    out.antarans = map.invaders;
+    if (map.seed) {  // the author's own map: the levels 3 and 4 of the game would draw another one
+        out.drawn_for = static_cast<std::uint8_t>(c.game_levels[static_cast<std::size_t>(campaign::Level::normal)]);
+    }
+    // A colour that only a game of more than eight empires has becomes one of the eight on a smaller map.
+    const int own = banner < 0 ? banner : banner % sim::banner_count(out.players);
+    for (const campaign::Empire& e : map.empires) {
+        if (!e.human) {
+            out.given.push_back({.race = e.race,
+                                 .banner = e.banner == own ? -1 : e.banner,  // the player took it
+                                 .personality = e.personality,
+                                 .ruler = campaign_field_text(session, package, e.ruler, campaign::kRulerLetters)});
+        }
+    }
+    return out;
+}
 
 // ---- starting ----
 
@@ -564,7 +477,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         std::move(*art), std::move(rows), std::move(nothing), session.language,
         [&options, &session, packages](std::size_t index, std::size_t level) -> ui::Transition {
             auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
-            return started ? std::move(*started) : stop_with(session, started.error());
+            return started ? std::move(*started) : stop_campaign_with(session, started.error());
         })};
 }
 
@@ -581,32 +494,20 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
         return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
     }
     session.campaign_start.reset();
-    const campaign::Run run = campaign::start_run(*package, level, options.seed.value_or(clock_seed()));
-    const campaign::Station* first = package->campaign.station(run.station);
-    // A map with a seed of its own is the same every time, the name of its ruler too.
-    const bool map_first = first != nullptr && first->kind == campaign::StationKind::map;
-    auto name = ruler_name(session, *package, map_first ? campaign::map_seed(run, *first) : run.seed);
-    if (!name) {
-        return Unexpected<std::string>{name.error()};
+    const std::uint32_t seed = options.seed.value_or(clock_seed());
+    const campaign::Campaign& c = package->campaign;
+    if (!options.campaign_choices.empty()) {
+        auto choices = campaign::parse_choices(c, options.campaign_choices);
+        return choices ? begin_campaign_with(options, session, std::move(package), level, seed, std::move(*choices),
+                                             beginning(options, session))
+                       : Expected<ui::Transition, std::string>{
+                             Unexpected<std::string>{std::format("--campaign-choices: {}", choices.error())}};
     }
-    if (package->campaign.new_game_screens && map_first) {
-        return open_new_game_screens(options, session, package, run, *name);
+    if (!c.open.levels[static_cast<std::size_t>(level)] && !c.open.at(campaign::StartOption::game_level).asked()) {
+        return Unexpected<std::string>{campaign_words(session, "This campaign does not have this difficulty.",
+                                                      "Diese Kampagne hat diesen Schwierigkeitsgrad nicht.")};
     }
-    if (!package->campaign.ask_ruler) {
-        return enter_station(options, session, package, run, *name, package->campaign.banner);
-    }
-    auto art = ui::load_ruler_name_art(*session.assets, static_cast<std::uint8_t>(package->campaign.race));
-    if (!art) {
-        return Unexpected<std::string>{art.error()};
-    }
-    auto question = std::make_unique<ui::RulerNameScreen>(
-        std::move(*art), std::move(*name),
-        [&options, &session, package, run](const std::string& ruler) -> ui::Transition {
-            auto entered = enter_station(options, session, package, run, ruler, package->campaign.banner);
-            return entered ? std::move(*entered) : stop_with(session, entered.error());
-        });
-    question->set_cancel([&session] { return to_main_menu(session); });  // Escape: no campaign begins
-    return ui::Transition::restart(std::move(question));
+    return open_campaign_windows(options, session, std::move(package), level, seed, beginning(options, session));
 }
 
 // Reads the folder and starts what is in it; `name` is what an error calls it.
@@ -644,20 +545,20 @@ std::filesystem::path tutorial_folder(const Options& options) {
 
 ui::Transition open_tutorial(const Options& options, Session& session) {
     auto started = start_folder(options, session, tutorial_folder(options), "tutorial");
-    return started ? std::move(*started) : stop_with(session, started.error());
+    return started ? std::move(*started) : stop_campaign_with(session, started.error());
 }
 
 void install_campaigns(const Options& options, Session& session) {
-    // Later stations keep the ruler of the map before.
+    // Later stations keep the ruler, the banner and the name of the race of the map before.
     session.enter_station = [&options, &session](const std::shared_ptr<const campaign::Package>& package,
                                                  const campaign::Run& run) {
-        const std::string ruler =
-            session.save && !session.save->players.empty() ? session.save->players.front().leader : std::string{};
-        constexpr std::size_t kBanner = 0x26;
-        const int banner = session.save && !session.save->players.empty()
-                               ? static_cast<int>(session.save->players.front().raw[kBanner])
-                               : package->campaign.banner;
-        return enter_station(options, session, package, run, ruler, banner);
+        CampaignSeat seat{.banner = package->campaign.banner};
+        if (session.save && !session.save->players.empty()) {
+            constexpr std::size_t kBanner = 0x26;
+            const save::Player& player = session.save->players.front();
+            seat = {.ruler = player.leader, .banner = static_cast<int>(player.raw[kBanner]), .race_name = player.race};
+        }
+        return enter_station(options, session, package, run, seat);
     };
 }
 
@@ -674,7 +575,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     }
     // The author's places are star numbers: another galaxy would put the goals somewhere else.
     const std::string fingerprint = campaign::map_fingerprint(*state);
-    OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}", station.id, fingerprint);
+    OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}, without the home planets {}", station.id, fingerprint,
+                      campaign::map_fingerprint(*state, campaign::FingerprintKind::without_homes));
     if (!station.map.fingerprint.empty() && !campaign::has_fingerprint(*state, station.map.fingerprint)) {
         if (session.rules && session.rules.identity().own) {
             return Unexpected<std::string>{
@@ -683,6 +585,16 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
                                "campaign needs, so the map cannot be played. Start the game without them.",
                                "Du spielst mit eigenen Regeltabellen. Damit entsteht eine andere Galaxie, als diese "
                                "Kampagne sie braucht, und die Karte ist nicht spielbar. Starte das Spiel ohne sie.")};
+        }
+        if (campaign::fingerprint_kind(station.map.fingerprint) == campaign::FingerprintKind::without_homes) {
+            return Unexpected<std::string>{campaign_words(
+                session,
+                "With this race another galaxy comes out than this campaign needs, so the map cannot be "
+                "played. Please choose another race. If it is the same with every race, your version of "
+                "the game or of the game data is the reason.",
+                "Mit diesem Volk entsteht eine andere Galaxie, als diese Kampagne sie braucht, und die "
+                "Karte ist nicht spielbar. Bitte wähle ein anderes Volk. Ist es mit jedem Volk so, liegt "
+                "es an deiner Version des Spiels oder der Spieldaten.")};
         }
         return Unexpected<std::string>{
             campaign_words(session,
@@ -838,6 +750,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (!run || !state) {
         return damaged(!run ? run.error() : state.error());
     }
+    // The answers of the start make the campaign that is played (campaign/start.hpp).
+    if (const std::string error = campaign::check_choices((*package)->campaign, run->choices); !error.empty()) {
+        return damaged(error);
+    }
+    if (run->choices.at(campaign::StartOption::players) == campaign::kByLot) {
+        return damaged("the number of empires was never drawn");
+    }
+    *package = campaign::settled(*package, *run);
     const campaign::Campaign& c = (*package)->campaign;
     const campaign::Station* station = c.station(run->station);
     if (run->sha256 != (*package)->sha256 || station == nullptr || station->kind != campaign::StationKind::map ||
