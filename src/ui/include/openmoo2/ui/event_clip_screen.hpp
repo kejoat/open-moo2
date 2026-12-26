@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // A film of an event in a framed window over the screen below (docs/re/videos.md "Event clips", issue #225): the
-// original's way to show a small clip during the game. A key or the left button ends it.
+// original's way to show a small clip during the game. A key or either button ends it.
 #include <memory>
 
 #include "openmoo2/core/expected.hpp"
@@ -24,6 +24,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "event-clip"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
+    // The original asks for the button itself, there is no field that would sound.
+    [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
