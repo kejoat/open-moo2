@@ -362,6 +362,36 @@ TEST_CASE("options screen: accept hands over the settings, cancel closes the scr
     CHECK(screen.handle(click_down({160, 400})).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("options screen: Escape is CANCEL, no other key does anything (#1418)", "[ui][newgame]") {
+    bool accepted = false;
+    ui::NewGameOptionsScreen screen(options_art(), [&](const sim::NewGameSettings&) {
+        accepted = true;
+        return ui::Transition::quit();
+    });
+    const sim::NewGameSettings before = screen.state().settings;
+    ui::InputEvent e;
+    e.type = ui::InputEvent::Type::key_down;
+    for (const ui::Key k : {ui::Key::enter, ui::Key::space, ui::Key::tab, ui::Key::down, ui::Key::backspace}) {
+        e.key = k;
+        CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+    }
+    e.key = ui::Key::character;
+    for (const char c : {'a', 'c'}) {  // the page has no letters
+        e.character = c;
+        CHECK(screen.handle(e).kind == ui::Transition::Kind::stay);
+    }
+    e = {};
+    e.type = ui::InputEvent::Type::key_down;
+    e.key = ui::Key::escape;
+    const ui::Transition t = screen.handle(e);
+    CHECK(t.kind == ui::Transition::Kind::pop);
+    CHECK(t.fade_out);  // as CANCEL
+    CHECK_FALSE(t.fade_in);
+    CHECK_FALSE(accepted);
+    CHECK(screen.state().settings.difficulty == before.difficulty);
+    CHECK(screen.state().settings.players == before.players);
+}
+
 TEST_CASE("options screen: fields and held pictures as in the original", "[ui][newgame]") {
     const auto art = options_art();
     ui::NewGameOptionsScreen screen(art, nullptr);
