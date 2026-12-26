@@ -46,6 +46,8 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   before anybody saves there, makes the backup of another game's save or moves the automatic saves on; a move (`move_save_with_sidecar`) keeps the same order. When it cannot be put back, the slot is not saved to, so it is never written over.
 - **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings and mods
   are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
+- **Tests:** `tests/save/sidecar_test.cpp` and the libFuzzer target `fuzz_sidecar` (seeds from
+  `tests/fuzz/make_sidecar_seeds.py`): whatever the parser accepts can be written and reads back to the same values.
 
 ## Writing the economy state back
 
