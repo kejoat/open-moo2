@@ -419,3 +419,28 @@ TEST_CASE("rules screen: a line tells what is new since the player's own choice 
     german.handle(key(ui::Key::enter));
     CHECK(accepted == std::vector<std::string>{"fix.area.b"});
 }
+
+TEST_CASE("rules screen: after a page of scrolling Space switches an option in sight (#1387)", "[ui][rules]") {
+    LongFixture f;
+    f.screen->handle(key(ui::Key::end));
+    CHECK_FALSE(f.screen->state().cursor);  // no mark before, none after
+    f.screen->handle(key(ui::Key::home));
+    f.screen->handle(key(ui::Key::down));
+    REQUIRE(f.screen->state().cursor == 0);
+    f.screen->handle(key(ui::Key::end));
+    const std::size_t shown = f.screen->line_at(0)->row;
+    REQUIRE(shown > 0);
+    CHECK(f.screen->state().cursor == shown);
+    f.screen->handle(key(ui::Key::space));
+    CHECK(f.screen->state().enabled == std::vector<std::string>{std::string{f.reg[shown].id}});
+    // The scroll bar pulled back to the top.
+    for (int n = 0; n < 30; ++n) {
+        f.screen->handle(key(ui::Key::down));
+    }
+    const render::Rect track = f.screen->scroller().track();
+    f.screen->handle(mouse(ui::InputEvent::Type::mouse_down, {track.x + 5, track.y + track.h - 2}));
+    f.screen->handle(mouse(ui::InputEvent::Type::mouse_move, {track.x + 5, track.y}));
+    f.screen->handle(mouse(ui::InputEvent::Type::mouse_up, {track.x + 5, track.y}));
+    REQUIRE(f.screen->scroller().first() == 0);
+    CHECK(f.screen->state().cursor == f.screen->line_at(ui::kRulesLinesVisible - 1)->row);
+}

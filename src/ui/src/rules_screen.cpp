@@ -518,6 +518,21 @@ void RulesScreen::move_cursor(std::int32_t step) {
     }
 }
 
+// The list was scrolled under the mark: it goes to the nearest option in sight.
+void RulesScreen::cursor_in_sight() {
+    std::optional<std::size_t> nearest;
+    for (std::size_t v = 0; state_.cursor && v < scroller_.visible(); ++v) {
+        const RulesLine* line = line_at(v);
+        if (line != nullptr && !line->heading && (!nearest || line->row <= *state_.cursor)) {
+            nearest = line->row;
+        }
+    }
+    if (nearest && nearest != state_.cursor) {
+        state_.cursor = nearest;
+        state_.note.clear();
+    }
+}
+
 // Keys: Esc back, Enter accept, g galaxy, arrows, Space, Tab, paging.
 Transition RulesScreen::key(const InputEvent& e) {
     const auto page = static_cast<std::int32_t>(scroller_.visible()) - 1;
@@ -548,15 +563,19 @@ Transition RulesScreen::key(const InputEvent& e) {
             break;
         case Key::page_up:
             scroller_.scroll_by(-page);
+            cursor_in_sight();
             break;
         case Key::page_down:
             scroller_.scroll_by(page);
+            cursor_in_sight();
             break;
         case Key::home:
             scroller_.scroll_to(0);
+            cursor_in_sight();
             break;
         case Key::end:
             scroller_.scroll_to(lines_.size());
+            cursor_in_sight();
             break;
         default:
             break;
@@ -620,6 +639,7 @@ Transition RulesScreen::handle(const InputEvent& e) {
         if (e.type == InputEvent::Type::mouse_wheel) {
             point_at(e.pos);  // another option is under the pointer now
         }
+        cursor_in_sight();
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_move) {

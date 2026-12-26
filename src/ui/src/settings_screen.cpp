@@ -288,6 +288,18 @@ void SettingsScreen::move_focus(int direction) {
     }
 }
 
+// The list was scrolled under the mark: it goes to the nearest row in sight.
+void SettingsScreen::focus_in_sight() {
+    std::optional<std::size_t> nearest;
+    for (std::size_t v = 0; focus_ && v < layout_.visible(); ++v) {
+        const SettingsLine* line = line_at(v);
+        if (line != nullptr && !line->heading && (!nearest || line->row <= *focus_)) {
+            nearest = line->row;
+        }
+    }
+    focus_ = nearest ? nearest : focus_;
+}
+
 // A row that does something on a click.
 Transition SettingsScreen::act(std::size_t row) {
     if (!action_) {
@@ -357,15 +369,19 @@ Transition SettingsScreen::key(const InputEvent& e) {
             break;
         case Key::page_up:
             scroller_.scroll_by(-page);
+            focus_in_sight();
             break;
         case Key::page_down:
             scroller_.scroll_by(page);
+            focus_in_sight();
             break;
         case Key::home:
             scroller_.scroll_to(0);
+            focus_in_sight();
             break;
         case Key::end:
             scroller_.scroll_to(lines_.size());
+            focus_in_sight();
             break;
         default:
             break;
@@ -428,6 +444,7 @@ Transition SettingsScreen::handle(const InputEvent& e) {
         if (e.type == InputEvent::Type::mouse_wheel) {
             focus_ = row_at(e.pos);  // another row is under the pointer now
         }
+        focus_in_sight();
         return Transition::stay();
     }
     // Over a row.
