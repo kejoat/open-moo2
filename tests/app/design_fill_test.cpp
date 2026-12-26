@@ -422,4 +422,8 @@ TEST_CASE("fill designs: the player is told what was added and why space is left
     CHECK(dear.german.find("in 20 Spielzügen nur 160") != std::string::npos);
     CHECK(words(0, 0, false, false).english == "Nothing more fits into this ship");
     CHECK(words(0, 0, true, true).german.starts_with("Nichts dazu"));
+    const auto rows = [](bool room) { return app::ship_fill_words({.rows_full = true}, 620, 600, room); };
+    CHECK(rows(true).english == "All weapon rows are taken: use the plus buttons");
+    CHECK(rows(true).german.starts_with("Alle Waffenzeilen"));
+    CHECK(rows(false).english == "Nothing more fits into this ship");  // the plus buttons are dull, too
 }

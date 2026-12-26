@@ -400,8 +400,46 @@ TEST_CASE("fill a ship: what the player chose stays, in its place and its number
     }
     REQUIRE(full.weapon_at(kDesignPartSlots - 1) == kSmallBomb);
     const auto stacks = full.spec().weapons;
-    CHECK(fill_ship(full, kRich).weapons == 0);
+    const ShipFill rows = fill_ship(full, kRich);
+    CHECK(rows.weapons == 0);
+    CHECK(rows.rows_full);
     CHECK(full.spec().weapons == stacks);
+}
+
+// The review of #1053: the systems came before the plain weapon that would have fitted, and took its room.
+TEST_CASE("fill a ship: with little room left it still gets a weapon before a system (#1053)", "[sim][design_fill]") {
+    int tight = 0;
+    for (const int tier : {4, 8, 12, 15}) {
+        const DesignState s = empire(tier);
+        for (int hull = 0; hull < 4; ++hull) {
+            for (int parts = 1; parts <= 4; ++parts) {
+                // The player's own systems leave less and less room.
+                DesignEditor ship = ship_on(s, hull);
+                int slot = 0;
+                for (const DesignSpecialOption& o : ship.special_options(0)) {
+                    DesignEditor trial = ship;
+                    if (slot < parts && o.special != 0 && o.space > 0 &&
+                        trial.pick_special(slot, o.special) == DesignPick::done && trial.view().can_build) {
+                        ship = trial;
+                        ++slot;
+                    }
+                }
+                if (!ship.any_weapon_fits()) {
+                    continue;
+                }
+                INFO("tier " << tier << ", hull " << hull << ", own systems " << slot);
+                ++tight;
+                for (const int most : {0, kRich}) {
+                    DesignEditor filled = ship;
+                    const ShipFill done = fill_ship(filled, most);
+                    INFO("may cost " << most << ": " << design_to_text(filled.spec()));
+                    CHECK((done.weapons > 0 || (done.money && done.systems == 0)));
+                    CHECK(filled.view().can_build);
+                }
+            }
+        }
+    }
+    CHECK(tight > 20);
 }
 
 TEST_CASE("fill a ship: it costs no more than it may, but a dear hull gets weapons too (#1053)", "[sim][design_fill]") {

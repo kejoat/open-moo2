@@ -1029,3 +1029,52 @@ TEST_CASE("build screen: with Shift the button for designs fills the free ones (
     CHECK_FALSE(simple.press_fill());
     CHECK(filled == 2);
 }
+
+// The free designs are filled while a refit waits for OK: it stays the refit that was ordered, by way of #1258.
+TEST_CASE("build screen: filling the free designs changes no ship that waits in the list (#1053, #1258)",
+          "[ui][build][design_fill]") {
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    v.refit_known = true;
+    v.queue.fill(sim::kQueueEmpty);
+    v.free_ship_records = 10;
+    v.ships = {{-50, false}};
+    v.refit_ships = {{.ship = 7, .name = "Old", .hull = 1, .price = {25, -1, -1, -1, -1}}};
+    v.refit_designs[0] = {.named = true, .name = "A", .hull = 1};
+    v.refit_designs[0].record[0] = 'A';
+    v.refit_designs[0].record[0x10] = 1;
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->refit = block(62, 19);
+    art->refit_popups = std::make_shared<ui::RefitPopupArt>();
+    std::optional<sim::SetBuildQueue> sent;
+    ui::BuildScreen screen(v, art, [&](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
+        sent = order;
+        return std::nullopt;
+    });
+    // Filling puts a ship of another hull class into the slot, as a new technology does.
+    sim::BuildScreenView filled = v;
+    filled.refit_designs[0] = {.named = true, .name = "B", .hull = 2};
+    filled.refit_designs[0].record[0] = 'B';
+    filled.refit_designs[0].record[0x10] = 2;
+    screen.set_designs_reader([&] { screen.designs_changed(filled, art); });
+    screen.set_fill([&] { screen.show_designs(); });
+
+    const render::Point ship_row = screen.layout().ships(1).at(0);
+    (void)screen.handle(click(ship_row.x + 5, ship_row.y + 5));  // a new ship of the design
+    const ui::Transition ship = press(screen, 500, 385);
+    REQUIRE(ship.kind == ui::Transition::Kind::push);
+    const ui::Transition popup = ship.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+    REQUIRE(popup.kind == ui::Transition::Kind::replace);
+    const render::Rect row = ui::refit_design_row_rect(0);
+    CHECK(popup.next->handle(click(row.x + 5, row.y + 5)).kind == ui::Transition::Kind::pop);
+
+    CHECK(screen.press_fill());
+    CHECK(screen.view().refit_designs[0].name == "B");
+    (void)press(screen, 570, 455);  // OK
+    REQUIRE(sent);
+    REQUIRE(sent->refits.size() == 1);
+    REQUIRE(sent->refits[0].kept);
+    CHECK((*sent->refits[0].kept)[0] == 'A');
+    REQUIRE(sent->kept.size() == 1);
+    CHECK(sent->kept[0].design[0] == 'A');
+}

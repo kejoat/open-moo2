@@ -141,6 +141,7 @@ private:
     render::Size picture_{640, 480};        // of the last drawn picture: the map's panel sits at its right border
     const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
     bool guided_ = false;
+    int since_input_ = 0;  // ticks without a key or a click: a tip waits for a pause
     std::function<void()> tip_told_{};
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};

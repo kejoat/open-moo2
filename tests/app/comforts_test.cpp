@@ -13,12 +13,14 @@
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
+#include "../ui/wait_battle.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/key_help_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -364,4 +366,136 @@ TEST_CASE("app: the turn is only questioned with the switch on", "[app][comforts
     g.session.turn_confirmed = true;  // YES was pressed: never asked twice, and only this once
     CHECK_FALSE(app::ask_before_turn(g.session, *galaxy).has_value());
     CHECK_FALSE(g.session.turn_confirmed);
+}
+
+// The tip about the key for all ships (#1053): once, after the third ship that waited alone, when the player pauses.
+TEST_CASE("app: the tip of a battle comes once and is not closed by the key that brought it (#1053)",
+          "[app][comforts][tactical]") {
+    // A battle over the map, with everything the tip needs.
+    struct Fight {
+        Game g;
+        ComfortSettings settings;
+        ui::ScreenStack stack;
+        std::unique_ptr<app::Comforts> comforts;
+        ui::TacticalScreen* battle = nullptr;
+        int told = 0;
+
+        explicit Fight(const std::string& name) {
+            setup(g, name);
+            const auto spot = test::RleFrame(0).run(0, {3}).done();
+            const auto button = test::make_picture(1, 1, {spot, spot});
+            const auto part = test::square_picture(1, 3);
+            test::write_galaxy_file(fs::path(g.options.data_dir) / "TEXTBOX.LBX",
+                                    test::make_lbx({part, part, part, button}));
+            auto map = app::open_galaxy_map(g.options, g.session);
+            REQUIRE(map.has_value());
+            g.session.language = Language::english;
+            settings.comforts.battle_wait_all = true;
+            stack.push(std::move(*map));
+            test::WaitBattle played;
+            battle = played.screen.get();
+            stack.push(std::move(played.screen));
+            comforts = std::make_unique<app::Comforts>(g.options, g.session, stack, settings);
+            comforts->on_tip_told([this] {
+                ++told;
+                settings.tip_wait_all_told = true;
+            });
+        }
+        // The clock of the program.
+        void pause(int ticks) {
+            for (int n = 0; n < ticks; ++n) {
+                comforts->look(false, false);
+                stack.tick();
+                comforts->tick();
+            }
+        }
+        [[nodiscard]] bool tip_open() { return stack.top()->name() == "notice-box"; }
+        // WAIT for so many ships, one after the other as fast as they come up.
+        void wait_ships(int ships) {
+            ui::InputEvent wait;
+            wait.key = ui::Key::character;
+            wait.character = 'w';
+            for (int n = 0; n < 5000 && battle->single_waits() < ships && !battle->ended(); ++n) {
+                if (battle->waiting()) {
+                    REQUIRE_FALSE(tip_open());  // the next key would close it unread
+                    if (!comforts->key(wait)) {
+                        stack.handle(wait);
+                    }
+                }
+                pause(1);
+            }
+            REQUIRE(battle->single_waits() == ships);
+        }
+        void until_waiting() {
+            for (int n = 0; n < 5000 && !battle->waiting(); ++n) {
+                pause(1);
+            }
+            REQUIRE(battle->waiting());
+        }
+    };
+    constexpr int kLong = 200;
+    {
+        Fight f("openmoo2-tip");
+        f.wait_ships(2);
+        f.until_waiting();
+        f.pause(kLong);
+        CHECK_FALSE(f.tip_open());
+        f.wait_ships(5);  // fast, past the third: no window that flashes up and is gone
+        f.until_waiting();
+        CHECK(f.told == 0);
+        f.pause(kLong);
+        CHECK(f.tip_open());
+        CHECK(f.told == 1);
+        ui::InputEvent close;
+        close.key = ui::Key::escape;
+        f.stack.handle(close);
+        f.pause(kLong);
+        CHECK_FALSE(f.tip_open());  // never again
+        CHECK(f.told == 1);
+    }
+    // What keeps it away.
+    const auto stays_away = [&](const std::string& what, const auto& change) {
+        INFO(what);
+        Fight f("openmoo2-tip-" + what);
+        f.wait_ships(3);
+        f.until_waiting();
+        change(f);
+        f.pause(kLong);
+        CHECK_FALSE(f.tip_open());
+        CHECK(f.told == 0);
+    };
+    stays_away("switch", [](Fight& f) { f.settings.comforts.tips = false; });
+    stays_away("feature", [](Fight& f) { f.settings.comforts.battle_wait_all = false; });
+    stays_away("classic", [](Fight& f) { f.settings = effective_comfort_settings(f.settings, true); });
+    stays_away("told", [](Fight& f) { f.settings.tip_wait_all_told = true; });
+    stays_away("no-key", [](Fight& f) {
+        for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
+            if (kKeyActions[i].id == "battle_wait_all") {
+                f.settings.keys.keys[i] = {KeyChord{}, KeyChord{}};
+            }
+        }
+    });
+    stays_away("options", [](Fight& f) {
+        ui::InputEvent options;
+        options.key = ui::Key::character;
+        options.character = 'o';
+        f.stack.handle(options);
+    });
+    // Under the guide of a campaign, and under another window.
+    for (const bool guided : {true, false}) {
+        INFO("guided " << guided);
+        Fight f(guided ? "openmoo2-tip-guided" : "openmoo2-tip-window");
+        f.wait_ships(3);
+        f.until_waiting();
+        if (!guided) {
+            f.stack.push(std::make_unique<ui::KeyHelpScreen>(nullptr, nullptr, ComfortFeatures{}, Language::english));
+        }
+        for (int n = 0; n < kLong; ++n) {
+            f.comforts->look(false, guided);
+            f.stack.tick();
+            f.comforts->tick();
+        }
+        CHECK_FALSE(f.tip_open());
+        CHECK(f.told == 0);
+    }
 }
