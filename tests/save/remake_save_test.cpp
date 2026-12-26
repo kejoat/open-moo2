@@ -170,6 +170,42 @@ TEST_CASE("remake save: the settings that became rules are counted (#940)", "[sa
     CHECK(again->meta.moved_settings == 1);
 }
 
+TEST_CASE("remake save: the lines of a newer sidecar stay when the Remake takes the game over (#1220)",
+          "[save][remake][sidecar]") {
+    Sidecar beside = settings();
+    beside.format_version = kSidecarFormatVersion + 1;
+    // The second has the name of a key of META; the last two are nothing a Remake save can hold.
+    beside.unknown = {{"later-thing", "a b  c"},
+                      {"mod", "no hash"},
+                      {"later-empty", ""},
+                      {"later-long", std::string(100'000, 'x')},
+                      {"later-latin", "\xE4"}};
+    const KeptParts::Keys expected = {
+        {std::string{kSidecarLineKey}, std::format("{} later-thing a b  c", beside.format_version)},
+        {std::string{kSidecarLineKey}, std::format("{} mod no hash", beside.format_version)},
+        {std::string{kSidecarLineKey}, std::format("{} later-empty ", beside.format_version)}};
+    // Saved, loaded and saved again: always there, and once.
+    for (int round = 0; round < 3; ++round) {
+        CAPTURE(round);
+        const auto saved = from_original_save(original_save(), beside, kOriginOriginal131, "", "s.gam");
+        REQUIRE(saved.has_value());
+        const auto back = parse_remake_save(serialized(*saved), "r.omsave");
+        REQUIRE(back.has_value());
+        CHECK(back->meta.unknown == expected);
+        CHECK(back->meta.mods.empty());
+        beside = remake_settings_sidecar(*back);
+        CHECK(beside.unknown.empty());
+    }
+    // As many as anybody likes: the game can always be saved.
+    beside = settings();
+    beside.unknown.assign(3000, {"later", std::string(1000, 'y')});
+    const auto many = from_original_save(original_save(), beside, kOriginOriginal131, "", "s.gam");
+    REQUIRE(many.has_value());
+    CHECK(many->meta.unknown.size() > 200);
+    CHECK(many->meta.unknown.size() < 300);
+    CHECK_FALSE(serialized(*many).empty());
+}
+
 TEST_CASE("remake save: an original save imports, round-trips and exports byte for byte", "[save][remake]") {
     const SaveFile s = original_save();
     const Bytes orig = original_bytes(s);

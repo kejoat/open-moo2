@@ -162,7 +162,9 @@ read from there.
 - **Nothing is lost by saving again** (#936): unknown keys of `META`, `GAME` and `RAND` and unknown ancillary sections go with the game in the session
   (`save::KeptParts`) into every save it writes. Only when the game itself would not fit into the file any more are they left out, with a warning in the
   log: a game has to stay savable, whatever a stranger's file brought. The sidecar of a Classic save keeps the lines of a newer version in the same way, and
-  its version number with them.
+  its version number with them. When the Remake takes such a game over, these lines go into `META` as `sidecar-line <version> <key> <value>` (#1220): this
+  program does not use them, a newer one finds them there. A line longer than a save's line may be, or that is no UTF-8 text, and what is above 256 KiB together
+  is left out with a warning in the log.
 
 ## Other rules (#936)
 

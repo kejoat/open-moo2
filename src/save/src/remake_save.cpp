@@ -1493,6 +1493,27 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     return out;
 }
 
+// The lines of a newer sidecar go into META as they are, each with the version of its file (#1220): this program keeps
+// them there, and a newer one finds them. A line the save cannot hold is left out: the game has to stay savable.
+static void keep_sidecar_lines(const Sidecar& settings, RemakeMeta& meta, std::string_view name) {
+    std::size_t room = kRemakeMaxTextSection / 4;
+    std::size_t lost = 0;
+    for (const auto& [key, value] : settings.unknown) {
+        std::string line = std::format("{} {} {}", settings.format_version, key, value);
+        if (!is_text_value(line) || line.size() > room) {
+            ++lost;
+            continue;
+        }
+        room -= line.size();
+        meta.unknown.emplace_back(kSidecarLineKey, std::move(line));
+    }
+    if (lost != 0) {
+        OPENMOO2_LOG_WARN("save",
+                          "{}: {} of {} lines of a newer sidecar do not fit into a Remake save and are left out",
+                          log::untrusted(name), lost, settings.unknown.size());
+    }
+}
+
 Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const std::optional<Sidecar>& settings,
                                                      std::string_view origin, std::string_view origin_sha256,
                                                      std::string_view name) {
@@ -1543,6 +1564,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
             out.rand_unknown = settings->kept->rand;
             out.unknown_sections = settings->kept->sections;
         }
+        keep_sidecar_lines(*settings, out.meta, name);
     }
     out.meta.origin = origin;
     out.meta.origin_sha256 = origin_sha256;
