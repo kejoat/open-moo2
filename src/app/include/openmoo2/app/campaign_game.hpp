@@ -54,10 +54,12 @@ struct CampaignStart {
 // The list of the campaigns. Error: Classic, or no game data.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options,
                                                                                     Session& session);
-// Starts a campaign at its first station; the transition restarts the screens with it.
+// Starts a campaign at its first station; the transition restarts the screens with it. `answers` = what its windows
+// would ask (--campaign-choices); empty = the windows ask.
 [[nodiscard]] Expected<ui::Transition, std::string> start_campaign(const Options& options, Session& session,
                                                                    std::shared_ptr<const campaign::Package> package,
-                                                                   campaign::Level level);
+                                                                   campaign::Level level,
+                                                                   std::string_view answers = {});
 // --campaign PATH: reads the folder and starts it; the error names every mistake in the files.
 [[nodiscard]] Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session);
 // The folder of the tutorial that comes with the program (or stands in --campaign-dir), empty = there is none; and its

@@ -21,6 +21,9 @@ Every option is written in one of these ways:
 
 A window in which nothing is open is left out. With `"screens": "new_game"` in `player` all of them are shown.
 
+**A value of the first map that is not the same for every race** (or every other answer) cannot be shown before the race is chosen. The page of the options then says "Depends on your
+other choices" instead of "Set by the campaign".
+
 ## 2. Where the options stand
 
 ```json
@@ -44,6 +47,12 @@ A window in which nothing is open is left out. With `"screens": "new_game"` in `
 | `choices.tech_level` | 0 before the warp drive, 1 average, 2 advanced |
 | `choices.tactical_combat`, `random_events`, `invaders` | `true`, `false` |
 
+**What you leave open must fit together, whatever the player takes:**
+
+- Two rules that exclude each other (fewer and more planets) are a mistake as soon as `open` is there. Take one away with a minus: `"options": ["-opt..."]`.
+- The empires of every map must have room with every rule that may be open. If ten empires need `opt.galaxy.half_more_stars`, do not open the number of stars.
+- "Fits my window" cannot stand in `open` by itself. With `"ask"` it is open too, unless a map has stars of its own; it becomes a shape by its name, the same for all maps of the run.
+
 **A map takes the answer** with `"as_chosen"`. What it does not take stays as you write it there:
 
 ```json
@@ -65,7 +74,7 @@ A window in which nothing is open is left out. With `"screens": "new_game"` in `
 }
 ```
 
-`picks` is what it may cost, `give_back` what its weak sides may give back (10 each when left out, 50 at most). `closed` takes picks away:
+`picks` is what it may cost, `give_back` what its weak sides may give back (10 each when left out, 50 at most). Both hold for the whole race, also for what the race of the picture brings along. `closed` takes picks away:
 
 | `pick` | What it is | `options` |
 |---|---|---|
@@ -94,7 +103,9 @@ the race of its picture.
 | a page of the briefing or of the ending | `{ "when": {...}, "text": "home.shelter" }` |
 | a goal, a defeat or an event | `"only_if": {...}` beside its `when` |
 
-**Every race needs a way to an ending**, and a required goal on every map it comes to. The reader walks through the campaign once for each race and names the station where one is stuck.
+**Every race needs a way to an ending**, and something that wins every map it comes to: a required goal, an event or a goal with `end_map`, or the usual victory. The reader walks through the
+campaign once for each race and names the station where one is stuck, and a required goal that is there for a race but can never come true for it (a `when` that asks for another race). What hangs on
+picks or on another answer it cannot know: then it only warns.
 
 ## 5. Maps with stars of their own
 
@@ -104,12 +115,14 @@ A map with `"seed": 4711` is the galaxy you have seen, and your goals name its s
 
 1. Start the map once with each race: `openmoo2 --campaign FOLDER --campaign-choices "race=5"`.
 2. The log has a line `campaign map ...: fingerprint 2-..., without the home planets 3-...`. The part from `3-` on must be the same for all of them. If not, take another seed.
-3. Write that one into the map: `"fingerprint": "3-..."`. The program then notices it when somebody's galaxy is another one.
+   These lines are there for **every** map with a seed that the race can reach, also for the later ones: the program makes them all once when the campaign begins.
+3. Write that one into the map: `"fingerprint": "3-..."`. The program then notices it when somebody's galaxy is another one, and says so before the first map, not after a victory.
 
 ## 6. Without the windows
 
 `--campaign-choices` answers what the windows would ask, for trying things out: `"race=9,size=1,players=4,tactical_combat=false"`. Also `players=lot`, `game_level=3`, `rule=+opt.galaxy.no_wormholes`,
-and for an own race `race=own,picture=4,picks=...` with the 31 numbers a save of such a campaign shows. What you leave out is as the windows begin.
+and for an own race `race=own,picture=4,picks=...` with the 31 numbers a save of such a campaign shows. What you leave out is as the windows begin. The answers count for this one start. What the windows would not let you choose is refused with a sentence: a level or a value
+the campaign does not have, more empires than the first galaxy holds, an own race that costs or gives back too much, two rules that exclude each other. A step of a galaxy setting takes the place of the one before.
 
 ## 7. Limits
 

@@ -437,7 +437,8 @@ bool has_fixed_stars(const Campaign& campaign) noexcept {
 
 bool rule_is_open(const Campaign& campaign, std::string_view id) noexcept {
     if (campaign.open.open_rules_all) {
-        return !(has_fixed_stars(campaign) && changes_galaxy(id));
+        // "Fits my window" is no option of the generator, but it becomes a shape, and that one is.
+        return !(has_fixed_stars(campaign) && (id == sim::kFitWindow || changes_galaxy(id)));
     }
     // The ways of one rule, or the steps of one setting of the galaxy, belong together.
     const sim::RuleChoice* const choice = sim::rule_choice_of(id);
@@ -520,8 +521,16 @@ std::string check_choices(const Campaign& campaign, const Choices& choices) {
             }
         }
     }
+    const auto registry = sim::rule_option_registry();
     for (const auto* list : {&choices.rules_on, &choices.rules_off}) {
         for (const std::string& id : *list) {
+            // One that a later program no longer offers is no damage: it is left out, as in every save.
+            if (sim::classic_only(id) || sim::find_rule_option(registry, id) == nullptr) {
+                continue;
+            }
+            if (id == sim::kFitWindow) {
+                return std::format("the rule option {} depends on the window: name a shape instead", id);
+            }
             if (!rule_is_open(campaign, id)) {
                 return std::format("the rule option {} is set by the campaign", log::untrusted(id, 80));
             }
@@ -530,12 +539,55 @@ std::string check_choices(const Campaign& campaign, const Choices& choices) {
     return {};
 }
 
+std::string check_run(const Package& package, const Run& run) {
+    if (run.sha256 != package.sha256 || run.variables.size() != package.campaign.variables.size()) {
+        return "the run does not belong to the files";
+    }
+    if (std::string error = check_choices(package.campaign, run.choices); !error.empty()) {
+        return error;
+    }
+    return run.choices.at(StartOption::players) == kByLot ? "the number of empires was never drawn" : std::string{};
+}
+
+namespace {
+// Why no window would give these changes of the rules; empty = one would.
+std::string check_new_rules(const Campaign& campaign, const Choices& choices) {
+    const auto registry = sim::rule_option_registry();
+    for (const auto* list : {&choices.rules_on, &choices.rules_off}) {
+        for (const std::string& id : *list) {
+            const sim::RuleOptionDef* const def = sim::find_rule_option(registry, id);
+            if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
+                return std::format("there is no rule option {} to choose", log::untrusted(id, 80));
+            }
+        }
+    }
+    if (choices.rules_on.empty()) {
+        return {};
+    }
+    // Two that exclude each other.
+    const auto rules = sim::validate_rule_options(registry, sim::RuleMode::remake, chosen_rules(campaign, choices));
+    return rules ? std::string{} : rules.error();
+}
+}  // namespace
+
+std::string check_new_run(const Package& package, const Run& run) {
+    if (std::string error = check_run(package, run); !error.empty()) {
+        return error;
+    }
+    // The way of a save: written and read again it must be the same run.
+    const auto back = parse_run(run_lines(run));
+    if (!back || !(*back == run)) {
+        return std::format("the run could not be saved: {}", back ? "its lines say something else" : back.error());
+    }
+    return check_new_rules(package.campaign, run.choices);
+}
+
 std::vector<std::string> chosen_rules(const Campaign& campaign, const Choices& choices) {
     std::vector<std::string> out = campaign.rule_options;
     const auto registry = sim::rule_option_registry();
     for (const std::string& id : choices.rules_on) {
         // One that a later version of the program no longer has is left out, as in every save.
-        if (sim::find_rule_option(registry, id) != nullptr) {
+        if (sim::find_rule_option(registry, id) != nullptr && !sim::classic_only(id)) {
             out.push_back(id);
         }
     }
@@ -563,23 +615,66 @@ int fewest_players(const Campaign& campaign) noexcept {
     return values.empty() ? int{sim::kMinPlayers} : out;
 }
 
-std::vector<int> players_that_fit(const Campaign& campaign, int size, const sim::GalaxyOptions& galaxy) {
-    const int most = sim::most_empires(static_cast<std::uint8_t>(size), galaxy);
-    std::vector<int> out = campaign.open.at(StartOption::players).values;
-    std::erase_if(out, [&](int n) { return n > most; });
+int room_at_start(const Campaign& campaign, const Choices& choices, Level level) {
+    const Campaign now = settled(campaign, choices, level);
+    const Station* const written = campaign.station(now.start);
+    const Station* const first = now.station(now.start);
+    if (written == nullptr || first == nullptr || written->map.others != kOthersAsChosen) {
+        return sim::kMostPlayers;
+    }
+    return sim::most_empires(static_cast<std::uint8_t>(first->map.size),
+                             sim::galaxy_options_from(options_for(now, first->map)));
+}
+
+Level level_of(const Choices& choices, Level list) noexcept {
+    const int chosen = choices.at(StartOption::game_level);
+    return chosen < 0 ? list : chosen < 2 ? Level::easy : chosen > 2 ? Level::hard : Level::normal;
+}
+
+std::array<bool, kStartOptions> set_by_the_way(const Campaign& campaign) {
+    std::array<std::vector<int>, kStartOptions> seen{};
+    const Open& races = campaign.open.at(StartOption::race);
+    for (const int race : races.said() ? races.values : std::vector<int>{campaign.race}) {
+        for (const std::string& id : first_stations(campaign, {.race = race})) {
+            const Station* const s = campaign.station(id);
+            if (s == nullptr || s->kind != StationKind::map) {
+                continue;
+            }
+            const Map& m = s->map;
+            const auto note = [&](StartOption option, bool as_chosen, int own) {
+                std::vector<int>& values = seen[static_cast<std::size_t>(option)];
+                const int value = as_chosen ? value_of(campaign, Choices{}, option) : own;
+                if (!contains(values, value)) {
+                    values.push_back(value);
+                }
+            };
+            const auto field = [&](StartOption option, int own) {
+                note(option, m.as_chosen[static_cast<std::size_t>(option)], own);
+            };
+            field(StartOption::size, m.size);
+            field(StartOption::age, m.age);
+            field(StartOption::tech_level, m.tech_level);
+            field(StartOption::tactical_combat, m.tactical_combat ? 1 : 0);
+            field(StartOption::random_events, m.random_events ? 1 : 0);
+            field(StartOption::invaders, m.invaders ? 1 : 0);
+            note(StartOption::players, m.others == kOthersAsChosen,
+                 std::max(static_cast<int>(m.empires.size()), m.others));
+        }
+    }
+    std::array<bool, kStartOptions> out{};
+    for (std::size_t i = 0; i < kStartOptions; ++i) {
+        out[i] = seen[i].size() > 1 && !campaign.open.options[i].asked();
+    }
     return out;
 }
 
-void draw_by_lot(const Campaign& campaign, Choices& choices, std::uint32_t seed) {
+void draw_by_lot(const Campaign& campaign, Choices& choices, Level level, std::uint32_t seed) {
     const Open& open = campaign.open.at(StartOption::players);
     if (!open.drawn && choices.at(StartOption::players) != kByLot) {
         return;
     }
-    // Among those the first galaxy has room for; the size may be the map's own.
-    const int size = value_of(campaign, choices, StartOption::size);
-    std::vector<int> numbers = players_that_fit(campaign, size < 0 ? sim::kGalaxySizeCount - 1 : size,
-                                                sim::galaxy_options_from(chosen_rules(campaign, choices)));
-    std::erase(numbers, kByLot);
+    std::vector<int> numbers = open.values;
+    std::erase_if(numbers, [most = room_at_start(campaign, choices, level)](int n) { return n == kByLot || n > most; });
     if (numbers.empty()) {
         numbers = {fewest_players(campaign)};
     }
@@ -659,7 +754,7 @@ bool read_choice(std::string_view name, std::string_view value, Choices& choices
         const bool letters = !value.empty() && std::ranges::all_of(value, [](char c) {
             return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
         });
-        if (!letters || choices.rules_on.size() + choices.rules_off.size() >= kMaxOpenRules ||
+        if (!letters || choices.rules_on.size() + choices.rules_off.size() >= kMaxChosenRules ||
             has(choices.rules_on, value) || has(choices.rules_off, value)) {
             return false;
         }
@@ -675,7 +770,7 @@ bool read_choice(std::string_view name, std::string_view value, Choices& choices
     return true;
 }
 
-Expected<Choices, std::string> parse_choices(const Campaign& campaign, std::string_view text) {
+Expected<Choices, std::string> parse_choices(const Campaign& campaign, std::string_view text, Level level) {
     Choices given;
     while (!text.empty()) {
         const std::size_t end = std::min(text.find(','), text.size());
@@ -714,10 +809,36 @@ Expected<Choices, std::string> parse_choices(const Campaign& campaign, std::stri
     out.picks = given.picks ? given.picks : out.picks;
     out.rules_on = std::move(given.rules_on);
     out.rules_off = std::move(given.rules_off);
+    // The steps of a setting and the ways of a rule take each other's place, as a click does it in the window.
+    for (const std::string& id : campaign.rule_options) {
+        const bool replaced =
+            std::ranges::any_of(out.rules_on, [&](const std::string& on) { return sim::exclude_each_other(on, id); });
+        if (replaced && !has(out.rules_off, id) && !has(out.rules_on, id)) {
+            out.rules_off.push_back(id);
+        }
+    }
     std::ranges::sort(out.rules_on);
     std::ranges::sort(out.rules_off);
     if (std::string error = check_choices(campaign, out); !error.empty()) {
         return Unexpected{std::move(error)};
+    }
+    if (std::string error = check_new_rules(campaign, out); !error.empty()) {
+        return Unexpected{std::move(error)};
+    }
+    if (given.picks && !out.own_race()) {
+        return Unexpected{std::string{"picks are only chosen for an own race"}};
+    }
+    // More empires than the first map holds: what was named is refused, what the window begins with gives way as there.
+    const int number = out.at(StartOption::players), most = room_at_start(campaign, out, level_of(out, level));
+    if (number > most) {
+        if (given.at(StartOption::players) >= 0) {
+            return Unexpected{std::format("{} empires do not fit into the first galaxy, it holds {}", number, most)};
+        }
+        int best = fewest_players(campaign);
+        for (const int n : campaign.open.at(StartOption::players).values) {
+            best = n <= most ? std::max(best, n) : best;
+        }
+        out.set(StartOption::players, best);
     }
     return out;
 }
@@ -752,6 +873,21 @@ Truth truth_of(const Campaign& campaign, const Condition& condition, const Known
 
 Truth truth_of(const Campaign& campaign, const std::vector<Condition>& all, const KnownAnswers& known) {
     return all.empty() ? Truth::yes : together(campaign, all, known, false);
+}
+
+std::vector<std::string> first_stations(const Campaign& campaign, const KnownAnswers& known) {
+    std::vector<std::string> out;
+    for (const Link& way : campaign.start_ways) {
+        const Truth fits = truth_of(campaign, way.when, known);
+        if (fits != Truth::no) {
+            out.push_back(way.to);
+        }
+        if (fits == Truth::yes) {
+            return out;
+        }
+    }
+    out.push_back(campaign.start);
+    return out;
 }
 
 }  // namespace openmoo2::campaign
