@@ -214,7 +214,8 @@ struct Window::Impl {
     bool key_repeat = false;
     TextKeys text;
     bool pointer_visible = true;
-    std::int32_t wheel_rest = 0;  // 120ths of a row that make no whole row yet
+    bool minimised_unseen = false;  // a test run says that the window is minimised
+    std::int32_t wheel_rest = 0;    // 120ths of a row that make no whole row yet
     bool vsync = true;
     // The look of an old monitor (#307). Declared after the renderer: its parts go first.
     detail::MonitorPasses passes;
@@ -383,6 +384,13 @@ void Window::renew(Renewal what) {
 }
 
 void Window::show(const std::function<void()>& draw) {
+    if (impl_->minimised_unseen || (SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_MINIMIZED) != 0) {
+        // Nobody sees it, and a minimised window does not wait for the screen on every system: the program would run
+        // as fast as it can.
+        impl_->film.reset();  // the picture that comes back is taken anew
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        return;
+    }
     draw_with_tries(
         [&] {
             if (std::exchange(impl_->driver_reset, false)) {
@@ -407,6 +415,10 @@ void Window::upload(SDL_Texture* texture, const render::Rgba32Image& picture, co
 
 void Window::fail_uploads_unseen(int count) {
     impl_->failing_uploads = count;
+}
+
+void Window::minimise_unseen(bool on) {
+    impl_->minimised_unseen = on;
 }
 
 void Window::set_vsync(bool on) {
@@ -581,6 +593,11 @@ std::vector<Event> Window::poll_events() {
                 break;
             case SDL_EVENT_RENDER_DEVICE_LOST:
                 OPENMOO2_LOG_WARN("platform", "the graphics driver is gone: the next picture takes another renderer");
+                break;
+            case SDL_EVENT_AUDIO_DEVICE_ADDED:
+                if (!e.adevice.recording) {
+                    events.push_back({.type = EventType::sound_device});
+                }
                 break;
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 OPENMOO2_LOG_DEBUG("platform", "window resized, output {}x{} pixels", output_size().w, output_size().h);
@@ -816,10 +833,12 @@ void Window::present_film(const render::Rgba32Image* picture, render::Rect place
     impl_->watch_frame_time();
     const render::Size out = output_size();
     if (picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0) {
-        SDL_Renderer* renderer = impl_->renderer.get();
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderClear(renderer);
-        finish_frame();
+        show([this] {
+            SDL_Renderer* renderer = impl_->renderer.get();
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+            finish_frame();
+        });
         return;
     }
     show([&] { draw_film(*picture, place, out, fresh); });

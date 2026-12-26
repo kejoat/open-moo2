@@ -116,6 +116,31 @@ TEST_CASE("only a failed drawing is tried again", "[platform]") {
     CHECK(draws == 1);
 }
 
+TEST_CASE("a minimised window draws nothing, leaves the processor alone and comes back with the picture of now (#1271)",
+          "[platform][film]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false, .unseen = true});
+    const render::Presentation p{.logical = {64, 48}, .dest = {0, 0, 640, 480}, .scale = 10};
+    const render::Rgba32Image before = flat({64, 48}, 200);
+    const render::Rgba32Image after = flat({64, 48}, 90);
+    const render::Rect place{0, 0, 640, 480};
+    REQUIRE(middle_red(window, [&] { window.present_film(&before, place, true); }) == 200);
+    window.minimise_unseen(true);
+    bool drawn = false;
+    window.grab_next_frame([&drawn](const render::Rgba32Image&) { drawn = true; });
+    const auto from = std::chrono::steady_clock::now();
+    for (int i = 0; i < 10; ++i) {
+        window.present(before, p);
+        window.present_film(nullptr, {}, true);  // the black end of a film
+        window.present_film(&after, place, i == 0);
+    }
+    CHECK(std::chrono::steady_clock::now() - from >= std::chrono::milliseconds(250));
+    CHECK_FALSE(drawn);
+    window.minimise_unseen(false);
+    // The scene has not changed since, so nothing says that it is new.
+    CHECK(middle_red(window, [&] { window.present_film(&after, place, false); }) == 90);
+}
+
 TEST_CASE("the window goes on after a reset of the graphics driver, also in a film", "[platform][film]") {
     platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
     platform::Window window({.title = "test", .size = {640, 480}, .vsync = false, .unseen = true});
