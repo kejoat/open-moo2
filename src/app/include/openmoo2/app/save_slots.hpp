@@ -193,12 +193,9 @@ struct ContinueGame {
 [[nodiscard]] ContinueGame continue_slot(const Session& session, SaveSlot slot);
 // That question, UTF-8.
 [[nodiscard]] std::string older_game_question(const Session& session, const ContinueGame& found);
-// The Remake: the game saved after an error, when no save of `found` is newer. The player is asked, for the error may
-// come again; nothing = none, or it cannot be loaded.
-[[nodiscard]] std::optional<SaveSlot> newer_error_save(const Session& session, const ContinueGame& found);
-// That question, UTF-8.
-[[nodiscard]] std::string error_save_question(const Session& session, const SaveSlot& after_error,
-                                              const ContinueGame& found);
+// The question about what was written after the save Continue would load by itself (newer_states), UTF-8.
+[[nodiscard]] std::string newer_state_question(const Session& session, const NewerState& newer,
+                                               const std::filesystem::path& chosen);
 // The question whether to go on with a further state of the game that Continue would load (kept_games.hpp), UTF-8.
 [[nodiscard]] std::string further_state_question(const Session& session, const FurtherState& further);
 

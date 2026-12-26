@@ -19,10 +19,12 @@
 #include <utility>
 
 #include "../held_file.hpp"
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/start_box.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "running_game.hpp"
@@ -208,6 +210,24 @@ TEST_CASE("an error ends the program: a save that fails, too, is told and the fi
     CHECK(app::after_error().game == After::none);
 }
 
+TEST_CASE("an error ends the program: a campaign that forbids saving gets no promise (#1179)", "[app][saves]") {
+    Game g = running_game("openmoo2-error-campaign", save::SidecarMode::modern);
+    campaign::Package package;
+    package.campaign.saving = campaign::Saving::never;
+    auto running = std::make_shared<app::CampaignGame>();
+    running->package = std::make_shared<const campaign::Package>(std::move(package));
+    g.session.campaign = running;
+    REQUIRE(app::campaign_forbids_saving(g.session));
+    (void)fails(g, Part::picture);
+    CHECK_FALSE(fs::exists(g.root));
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string text = app::start_box(app::StartFault::running, "x", {}, language, app::after_error()).text;
+        INFO(text);
+        CHECK(text.find(language == Language::german ? "letzte" : "last saved") == std::string::npos);
+        CHECK(text.find(language == Language::german ? "Kampagne" : "campaign") != std::string::npos);
+    }
+}
+
 TEST_CASE("an error ends the program: another game in the file is kept, the same one is written over (#1179)",
           "[app][saves]") {
     Game g = running_game("openmoo2-error-kept", save::SidecarMode::modern);
@@ -265,46 +285,80 @@ TEST_CASE("an error ends the program: the main loop saves the game, and the erro
     CHECK_FALSE(fs::exists(g.root / (classic ? "SAVE10.GAM" : "SAVE10.omsave")));
 }
 
-TEST_CASE("Continue asks before it opens a game that was saved after an error (#1179)", "[app][saves]") {
+TEST_CASE("Continue: whatever was written last is found, and nothing else is asked about (#1179)",
+          "[app][saves][kept]") {
+    using Kind = app::NewerState::Kind;
+    Game g = running_game("openmoo2-error-continue", save::SidecarMode::modern);
+    const fs::path ten = g.root / "SAVE10.omsave";
+    const auto put = [&](const std::string& name, int date, const std::vector<std::string>& orders, int minutes_ago) {
+        const auto journal = std::exchange(g.session.journal, orders);
+        save::SaveFile game = *g.session.save;
+        game.header.stardate_x10 = static_cast<std::uint16_t>(date);
+        const std::string error = app::write_game_save(g.session, game, g.root / name);
+        INFO(error);
+        REQUIRE(error.empty());
+        g.session.journal = journal;
+        fs::last_write_time(g.root / name, fs::file_time_type::clock::now() - std::chrono::minutes(minutes_ago));
+    };
+    // The kind and the file; empty = nothing newer.
+    const auto newest = [&](const fs::path& chosen) {
+        const app::NewerStates found = app::newer_states(g.session, chosen);
+        return found.newest ? std::to_string(static_cast<int>(found.newest->kind)) + " " +
+                                  found.newest->state.file.filename().string()
+                            : std::string{};
+    };
+    const auto is = [](Kind kind, const std::string& file) {
+        return std::to_string(static_cast<int>(kind)) + " " + file;
+    };
+    fs::create_directories(g.root);
+    const std::vector<std::string> way{"35005 a", "35010 b"};
+    put("SAVE10.omsave", 35012, way, 60);
+    CHECK(newest(ten).empty());
+    // On the way to slot 10, though written later; and the save of the same TURN.
+    put("SAVE3.omsave", 35007, {"35005 a"}, 20);
+    put("AUTOSAVE.omsave", 35012, way, 59);
+    CHECK(newest(ten).empty());
+    // One more order on the same date is something new.
+    put("AUTOSAVE.omsave", 35012, {"35005 a", "35010 b", "35012 c"}, 40);
+    CHECK(newest(ten) == is(Kind::same_game, "AUTOSAVE.omsave"));
+    put("RESCUED.omsave", 35012, way, 30);  // saved after an error it is always asked about
+    CHECK(newest(ten) == is(Kind::after_error, "RESCUED.omsave"));
+    put("AUTOSAVE.omsave", 35014, {"35005 a", "35010 b", "35012 c"}, 10);
+    CHECK(newest(ten) == is(Kind::further, "AUTOSAVE.omsave"));
+    put("QUICKSAVE.omsave", 35009, {"35005 x"}, 5);  // back, and on another way
+    CHECK(newest(ten) == is(Kind::same_game, "QUICKSAVE.omsave"));
+    CHECK(newest({}) == is(Kind::alone, "AUTOSAVE.omsave"));  // of what is not slot 10 only the program's own ones
+    // The last one cannot be loaded: it is named, and the next one is offered.
+    std::ofstream(g.root / "AUTOSAVE2.omsave", std::ios::binary) << "half a save";
+    CHECK(app::newer_states(g.session, ten).unreadable.filename() == "AUTOSAVE2.omsave");
+    CHECK(newest(ten) == is(Kind::same_game, "QUICKSAVE.omsave"));
+    fs::remove(g.root / "AUTOSAVE2.omsave");
+    // NO, and played on: nothing written up to then comes again.
+    const app::NewerStates found = app::newer_states(g.session, ten);
+    REQUIRE(found.newest);
+    g.session.options.declined_states = app::with_declined({}, found.newest->state.mark);
+    CHECK(newest(ten).empty());
+    CHECK_FALSE(app::further_state(g.session, ten));
+    // Slot 10 is the newest: the rescued game counts only when it is further.
+    g.session.options.declined_states.clear();
+    put("SAVE10.omsave", 35011, {"35005 y"}, 1);
+    CHECK(newest(ten).empty());
+    fs::remove(g.root / "AUTOSAVE.omsave");
+    REQUIRE(app::further_state(g.session, ten));
+    CHECK(app::further_state(g.session, ten)->file.filename() == "RESCUED.omsave");
+}
+
+TEST_CASE("Continue: slot 10 alone is damaged, a save of every turn is there (#1179)", "[app][saves]") {
     for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
         const bool classic = mode == save::SidecarMode::classic;
         INFO((classic ? "classic" : "remake"));
-        Game g = running_game(classic ? "openmoo2-error-continue-c" : "openmoo2-error-continue", mode);
-        const fs::path ten = g.root / ("SAVE10" + suffix_of(g));
-        const fs::path rescued = g.root / ("RESCUED" + suffix_of(g));
-        const auto found = [&] { return app::continue_slot(g.session, app::read_save_slot(ten, app::kAutoSaveSlot)); };
-        // It alone.
-        change_game(g, 35012);
-        REQUIRE(app::write_error_save(g.session).empty());
-        CHECK(app::main_menu_saves(g.session).can_continue == !classic);  // the original knows slot 10 only
-        CHECK(app::main_menu_saves(g.session).can_load);
-        const auto alone = app::newer_error_save(g.session, found());
-        REQUIRE(alone.has_value() == !classic);
-        if (alone) {
-            CHECK(app::error_save_question(g.session, *alone, found()) ==
-                  "An error ended OpenMOO2. The game was saved then: stardate 3501.2. The error may come back. Go on "
-                  "with this game?");
-        }
-        // Beside an older automatic save, which NO opens.
-        change_game(g, 35008);
+        Game g = running_game(classic ? "openmoo2-error-damaged-c" : "openmoo2-error-damaged", mode);
+        const std::string suffix = suffix_of(g);
         REQUIRE(app::write_auto_save(g.session).empty());
-        fs::last_write_time(rescued, fs::last_write_time(ten) + std::chrono::hours(1));
-        const auto beside = app::newer_error_save(g.session, found());
-        CHECK(beside.has_value() == !classic);
-        CHECK(found().slot.file == ten);
-        if (beside) {
-            g.session.language = Language::german;
-            CHECK(app::error_save_question(g.session, *beside, found()).ends_with("Sternzeit 3500.8."));
-            g.session.language = Language::english;
-        }
-        // The player has played on: no question any more.
-        fs::last_write_time(rescued, fs::last_write_time(ten) - std::chrono::hours(1));
-        CHECK_FALSE(app::newer_error_save(g.session, found()).has_value());
-        CHECK(app::main_menu_saves(g.session).can_continue);
-        // A damaged one is no offer.
-        fs::remove_all(rescued);
-        std::ofstream(rescued, std::ios::binary) << "half a save";
-        fs::last_write_time(rescued, fs::last_write_time(ten) + std::chrono::hours(1));
-        CHECK_FALSE(app::newer_error_save(g.session, found()).has_value());
+        REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
+        std::ofstream(g.root / ("SAVE10" + suffix), std::ios::binary) << "half a save";
+        CHECK(app::main_menu_saves(g.session).can_continue == !classic);  // the original knows slot 10 only
+        fs::remove(g.root / ("AUTOSAVE" + suffix));
+        CHECK_FALSE(app::main_menu_saves(g.session).can_continue);
     }
 }
