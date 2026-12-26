@@ -83,6 +83,21 @@ void PicksAgainScreen::warn(std::size_t message) {
     warning_step_ = 1;
 }
 
+MarkFields PicksAgainScreen::mark_fields() const {
+    MarkFields out;
+    if (introduction_ || !warning_.empty()) {
+        return out;
+    }
+    for (const CustomOption& o : custom_options()) {
+        if (o.kind != CustomOptionKind::government) {  // it stays as it is
+            out.places.push_back(custom_option_field(o));
+        }
+    }
+    const render::Size size = art_->sheet->buttons[1]->size;
+    out.places.push_back({kCustomAcceptAt.x, kCustomAcceptAt.y, size.w, size.h});
+    return out;
+}
+
 // The introduction or a warning first; then picks and the accept button.
 Transition PicksAgainScreen::handle(const InputEvent& event) {
     if (introduction_) {

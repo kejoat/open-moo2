@@ -275,6 +275,8 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
+    // Every option with its picture and plate, the switches, CANCEL and ACCEPT; it begins on ACCEPT.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
@@ -402,6 +404,8 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
+    // The races that are free.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
@@ -683,6 +687,8 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
+    // The banners that are free.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
@@ -820,6 +826,8 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter && !state_.editing_name ? KeyUse::click : KeyUse::own;
     }
+    // Every line of the sheet, the name, CLEAR and ACCEPT; none while a warning is open.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }

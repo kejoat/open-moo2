@@ -194,6 +194,9 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return slider_.has_value() || name_field().contains(press);
     }
+    // The lists of LOAD and SAVE: every slot, the two buttons, the arrows between several lists. The first page
+    // has keys of its own (remake_key).
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void other_opens() override {
