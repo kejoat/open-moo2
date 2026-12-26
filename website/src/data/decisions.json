@@ -1,23 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q109",
-			"when": "now",
-			"issue": 1177,
-			"title": "May we send the two reports to the makers of the picture library?",
-			"asked": "2026-12-26",
-			"about": "Your note asked whether they have a git where it can be reported under your account. Yes: the library is developed in the open on GitHub (google/wuffs), and your GitHub account can report there. Two short, friendly reports are written and tested. One of the two finds is better told in private first; GitHub has a form for that in their project, and only they see it. The other one is an ordinary public issue. Neither is known there yet. The reports name no game, no private folder and no mail address; they say that an AI tool helped, which the maintainer welcomes. You asked for a preview: both full texts stand on your info page, ready to paste. They are not shown here, because this page is public and the first report shall reach only the makers. Our own program is safe already.",
-			"options": [
-				{ "key": "a", "name": "Send both under my GitHub account", "means": "The private report first, then the public issue. If the makers ask something back, you see it on your info page before anybody answers." },
-				{ "key": "b", "name": "I send them myself", "means": "You copy the two texts from the file into the forms. Nobody else writes there under your name." },
-				{ "key": "c", "name": "Do not send anything", "means": "Our program stays safe. Others who use the library keep the weak places until somebody else finds them." }
-			],
-			"recommend": "a",
-			"why": "It helps everybody who uses the library. It should not wait long, because our own public notes already describe one of the finds."
-		}
 	],
 	"solved": [
+		{ "id": "S156", "issue": 1177, "date": "2026-12-26", "title": "Two faults in the picture library: told to its makers", "decision": "Yes, both reports go out under the owner's GitHub account.", "effect": "The makers of the library know about both weak places. Our own program is safe already; a repair there lets us drop our own way around them later." },
 		{ "id": "S155", "issue": 1430, "date": "2026-12-26", "title": "Wide galaxies: fixed shapes with more stars", "decision": "Only 16:9, 21:9 and 32:9 beside the original shape, none that follows the window. A wider galaxy gets more stars, so the typical way between systems stays the same.", "effect": "Wide galaxies feel like the original and are larger games. Whoever wants the original map and number of stars picks the original shape." },
 		{ "id": "S154", "issue": 23, "date": "2026-12-26", "title": "Network play, campaign editor and mods may be built", "decision": "Work on them may begin now, with low priority.", "effect": "They are built step by step by their plans, after repairs and Classic." },
 		{ "id": "S153", "issue": 1237, "date": "2026-12-26", "title": "Technology tree: what an empire can never get", "decision": "Such technologies get a sign of their own: grey with a stroke, not for your empire.", "effect": "The technology tree of the Remake stays complete and tells the truth about what an empire cannot research itself." },
