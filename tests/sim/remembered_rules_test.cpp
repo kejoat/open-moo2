@@ -236,7 +236,8 @@ TEST_CASE("remembered rules: a running game keeps what the Remake always did (#1
     // A save that says nothing: both are on. One that switched them off says so.
     CHECK(read_saved_options(registry, {}) == Ids{"fix.area.b", "fix.area.c"});
     CHECK(read_saved_options(registry, {"fix.area.a"}) == Ids{"fix.area.a", "fix.area.b", "fix.area.c"});
-    CHECK(saved_options(registry, {"fix.area.b"}) == Ids{"fix.area.b", "-fix.area.c"});
+    // It names every recommended one that is off (#1094).
+    CHECK(saved_options(registry, {"fix.area.b"}) == Ids{"fix.area.b", "-fix.area.a", "-fix.area.c"});
     for (const Ids& on : {Ids{}, Ids{"fix.area.a"}, Ids{"fix.area.b"}, Ids{"fix.area.a", "fix.area.b", "fix.area.c"}}) {
         CHECK(read_saved_options(registry, saved_options(registry, on)) == on);
     }
