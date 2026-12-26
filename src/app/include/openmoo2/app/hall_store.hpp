@@ -39,8 +39,12 @@ inline constexpr std::string_view kClassicHallName = "HOF.M2";
 inline constexpr std::string_view kRemakeHallName = "HOF-REMAKE.M2";
 [[nodiscard]] std::filesystem::path hall_file_in(const std::filesystem::path& folder, bool classic);
 
-// Classic, a table that no game has touched yet: writes `hall` as it stands when there is no file. The Remake's file is
-// made first; when that fails nothing is written, or the ten made-up entries would come into the Remake's table.
+// Whether the original fills the table when somebody looks at it: there is no file, or a damaged one. Not when another
+// program holds it.
+[[nodiscard]] bool wants_first_hall(const std::filesystem::path& file);
+// Classic: writes that table as it stands when wants_first_hall says so; a damaged one is kept beside it. The Remake's
+// file is made first; when that fails nothing is written, or the ten made-up entries would come into the Remake's
+// table.
 void write_first_hall(const std::filesystem::path& file, const sim::HallOfFame& hall);
 
 // A missing file gives `when_missing` (Classic's filled table) or an empty one, a damaged one an empty table and a line

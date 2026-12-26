@@ -77,11 +77,16 @@ struct OldCopy {
 class DiskFullAfter {
 public:
     explicit DiskFullAfter(std::uint64_t bytes) noexcept;
+    // The same for the files of this name only.
+    DiskFullAfter(std::uint64_t bytes, std::filesystem::path only);
     ~DiskFullAfter();
     DiskFullAfter(const DiskFullAfter&) = delete;
     DiskFullAfter& operator=(const DiskFullAfter&) = delete;
     DiskFullAfter(DiskFullAfter&&) = delete;
     DiskFullAfter& operator=(DiskFullAfter&&) = delete;
+
+private:
+    std::filesystem::path only_{};
 };
 
 // For tests only: as long as one lives, take_place calls `next` before each further try instead of waiting; false = its
