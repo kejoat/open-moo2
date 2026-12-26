@@ -127,6 +127,12 @@ struct TrueScene {
 // a button, and none where nothing can be clicked.
 enum class ClickSound : std::uint8_t { none, field, button };
 
+// Whether the screen with this name plays a film, a large one or the small one of an event: no window of the program
+// opens over it.
+[[nodiscard]] constexpr bool is_film(std::string_view screen_name) noexcept {
+    return screen_name == "video" || screen_name == "event-clip";
+}
+
 // A button of the original with a pressed picture (docs/re/input-fields.md): while the left mouse button is held on
 // `field` the screen stack draws `picture` at `at`, and the click counts when the mouse button is let go. Coordinates
 // as in Screen::handle(). Without a picture (none in the player's data) only the way of clicking changes.

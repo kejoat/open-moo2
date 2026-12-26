@@ -169,11 +169,9 @@ std::optional<MusicPlan> plan_music(MusicCue cue, int theme, const std::function
     return std::nullopt;
 }
 
-// Stands in for the map while a turn runs, between its battles, questions and councils.
-constexpr std::string_view kBetweenBattles = "turn-battles";
-
 std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
-    constexpr std::array<std::string_view, 20> kBackground{"main-menu",
+    // "turn-battles" stands in for the map while a turn runs; "hand-over" can be the first screen of a loaded game.
+    constexpr std::array<std::string_view, 21> kBackground{"main-menu",
                                                            "new-game-options",
                                                            "race-select",
                                                            "ruler-name",
@@ -192,7 +190,8 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
                                                            "races",
                                                            "report",
                                                            "next-player",
-                                                           kBetweenBattles};
+                                                           "turn-battles",
+                                                           "hand-over"};
     for (const std::string_view n : kBackground) {
         if (n == name) {
             return MusicCue::background;
@@ -303,16 +302,8 @@ void GameAudio::request_music(MusicCue cue, int theme) {
     }
 }
 
-// A council whose members vote one after the other keeps its music between two of them.
-std::optional<MusicCue> GameAudio::wish_of(std::string_view screen_name) const noexcept {
-    if (screen_name == kBetweenBattles && requested_ == MusicCue::council) {
-        return std::nullopt;
-    }
-    return cue_for_screen(screen_name);
-}
-
 void GameAudio::pass_screen(std::string_view screen_name, int theme) {
-    if (const auto cue = wish_of(screen_name)) {
+    if (const auto cue = cue_for_screen(screen_name)) {
         passed_ = Wish{*cue, theme};
         left_ = left_ || *cue != requested_;
     }
@@ -320,7 +311,7 @@ void GameAudio::pass_screen(std::string_view screen_name, int theme) {
 
 // The screen's cue; a box right after a film gets the background music.
 void GameAudio::follow_screen(std::string_view screen_name, int theme) {
-    std::optional<MusicCue> cue = wish_of(screen_name);
+    std::optional<MusicCue> cue = cue_for_screen(screen_name);
     const bool left = std::exchange(left_, false);
     if (const auto passed = std::exchange(passed_, std::nullopt)) {
         if (!cue && passed->cue != MusicCue::silence) {

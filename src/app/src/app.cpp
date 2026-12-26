@@ -5894,7 +5894,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         // The rules of a loaded game are not those it was played with (#936).
-        if (!session.rules_notice[0].empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+        if (!session.rules_notice[0].empty() && !stack.empty() && !stack.fading() &&
+            !ui::is_film(stack.top()->name())) {
             const std::string text = render::utf8_to_font_text(
                 std::exchange(session.rules_notice, {}).at(static_cast<std::size_t>(session.language)));
             if (auto box = note_box(session, text); box.next) {
@@ -5902,7 +5903,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         // Colonists for whom a colony of the loaded game had no place are gone (#1183).
-        if (!session.surplus_gone.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+        if (!session.surplus_gone.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             if (const std::string text = surplus_text(session); !text.empty()) {
                 if (auto box = note_box(session, text); box.next) {
                     stack.push(std::move(box.next));
@@ -5910,7 +5911,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         show_settings_notice(session, stack, settings_lines);
-        if (!lost_folder.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+        if (!lost_folder.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::string words = render::utf8_to_font_text(std::exchange(lost_folder, {}));
             if (auto told = note_box(session, words); told.next) {
                 stack.push(std::move(told.next));
@@ -5921,7 +5922,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
         // The notice about older English texts waits for the start videos.
-        if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {
+        if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::filesystem::path dir = std::exchange(texts_notice_dir, {});
             if (auto text = game_start_texts_notice(dir, true, session.language)) {
                 if (auto box = note_box(session, render::utf8_to_font_text(*text)); box.next) {
