@@ -18,6 +18,7 @@
   "note.build_first": "Something that is never finished stands above the freighters. Press YES to remove it.",
   "step.build.1": "Your planet builds nothing yet. Press COLONIES below, the list of your colonies.",
   "note.job": "Now click into the row of research. It goes up from 9 to 14 points; a microscope stands for ten. In return, building takes longer. The farmers stay: they make just enough food.",
+  "note.people_map": "Next you give your people other work. Press COLONIES below, the list of your colonies.",
   "step.people.1": "Everybody works in one of three rows: food, industry, research. Click the marked worker; he then hangs on the pointer.",
   "note.scout_ship": "This is your scout. Click it: only a chosen ship can fly.",
   "note.send_scout": "Click the marked star; it is the nearest one. The flight takes two turns.",

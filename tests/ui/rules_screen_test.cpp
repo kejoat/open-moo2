@@ -293,6 +293,10 @@ TEST_CASE("rules screen: the right button asks for help on an option and goes ba
     CHECK(right(ui::rules_preset_rect(2, RuleMode::classic)).kind == ui::Transition::Kind::push);
     CHECK(screen.state().enabled.empty());  // asking changes nothing
     CHECK(right({300, 462, 4, 4}).kind == ui::Transition::Kind::pop);
+    // What the guide of a campaign asks before it lets such a click through (#1405).
+    CHECK(screen.left_by_right_click({301, 463}));
+    const render::Rect line = ui::rules_line_rect(1);
+    CHECK_FALSE(screen.left_by_right_click({line.x + line.w / 2, line.y + line.h / 2}));
 }
 
 TEST_CASE("rules screen: a wheel event never toggles a row or leaves the window", "[ui][rules]") {

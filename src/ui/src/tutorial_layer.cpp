@@ -3,6 +3,7 @@
 #include "openmoo2/ui/tutorial_layer.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <span>
 #include <utility>
 
@@ -344,6 +345,33 @@ std::optional<TutorialLayout> TutorialLayer::layout() const {
         marks.box.push_back(in_boxes(more));
     }
     return tutorial_layout(place_in_boxes(), marks, boxes_.picture, box_->buttons.size(), turn_, sizes_, corner_);
+}
+
+// Keeps the second half of a double click from what has come to its place.
+bool TutorialLayer::second_click(const InputEvent& event) {
+    constexpr std::int64_t kSecondClick = 30;  // ticks, as in ScreenStack
+    constexpr std::int32_t kSamePlace = 12;    // pixels of the picture
+    if (event.button != MouseButton::left) {
+        return false;
+    }
+    if (event.type == InputEvent::Type::mouse_up) {
+        return std::exchange(swallowed_, false);
+    }
+    if (event.type != InputEvent::Type::mouse_down) {
+        return false;
+    }
+    const auto at = layout();
+    const bool on_box = at && at->box.contains(boxes_.to_box(event.pos));
+    if (last_press_ && clock_ - last_press_->tick < kSecondClick && (on_box || last_press_->on_box) &&
+        std::abs(event.pos.x - last_press_->at.x) <= kSamePlace &&
+        std::abs(event.pos.y - last_press_->at.y) <= kSamePlace) {
+        OPENMOO2_LOG_DEBUG("ui", "tutorial: second click at {},{} ignored", event.pos.x, event.pos.y);
+        swallowed_ = true;
+        return true;
+    }
+    last_press_ = Press{.tick = clock_, .at = event.pos, .on_box = on_box};
+    swallowed_ = false;
+    return false;
 }
 
 // Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.

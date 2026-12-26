@@ -217,6 +217,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
+    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
     void set_refit_design(OpenRefitDesign open) { open_refit_design_ = std::move(open); }

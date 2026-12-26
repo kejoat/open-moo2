@@ -639,7 +639,7 @@ Transition RulesScreen::handle(const InputEvent& e) {
         return click(e.pos);
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right) {
         // On an option: its help box. Anywhere else: back, as in the original's screens.
-        if (preset_at(e.pos) || page_at(e.pos) || row_at(e.pos)) {
+        if (!left_by_right_click(e.pos)) {
             point_at(e.pos);
             return help_at(e.pos);
         }

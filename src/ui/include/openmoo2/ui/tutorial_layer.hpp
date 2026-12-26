@@ -109,6 +109,7 @@ public:
     // One step of the screen clock: the mark goes on and off.
     void tick() noexcept {
         ++ticks_;
+        ++clock_;
         lit_ = lit_ > 0 ? lit_ - 1 : 0;
     }
     // Places are pixels of the picture `screen`; the box itself, and a mark in a box, have the dots of `boxes` (#454).
@@ -126,6 +127,10 @@ public:
     // True when there is no free place, so that the box covers a part of what it should keep free.
     [[nodiscard]] bool crowded() const { return box_ && !free_layout(); }
 
+    // To be asked first, with every mouse event, also while no box is shown. True for the second half of a double click
+    // that began on the box, or on something else where the box stands by now: it was not meant for what is there now
+    // (SKIP STEP comes to the place of NEXT, #1406), so nobody gets it.
+    bool second_click(const InputEvent& event);
     // Mouse events. A click on a button answers with it, a click on the box's body moves the box.
     Answer handle(const InputEvent& event);
     void draw(Surface& surface);
@@ -140,7 +145,16 @@ private:
     std::shared_ptr<const MetalArt> art_{};
     std::shared_ptr<const TutorialMarkArt> marks_{};
     std::uint32_t ticks_ = 0;  // since the mark came to its place
-    std::int32_t lit_ = 0;     // so long the words of the box are bright
+    std::int64_t clock_ = 0;   // since the program started
+    // The last press of the left button that counted: when, where, and whether it was on the box.
+    struct Press {
+        std::int64_t tick = 0;
+        render::Point at{};
+        bool on_box = false;
+    };
+    std::optional<Press> last_press_{};
+    bool swallowed_ = false;  // a second press: its release goes the same way
+    std::int32_t lit_ = 0;    // so long the words of the box are bright
     std::optional<TutorialBox> box_{};
     BoxScale boxes_{};
     std::size_t turn_ = 0;

@@ -242,6 +242,9 @@ public:
     // A button that opens nothing but lets time pass lies here (the map's TURN, under the RETURN of the screens): in
     // the Remake a second click right after a screen closed does not reach it (ScreenStack).
     [[nodiscard]] virtual bool ends_turn_at(render::Point /*at*/) const { return false; }
+    // A right click here leaves the screen in place of explaining something: the guide of a campaign lets no such click
+    // through (#1405). Coordinates as in handle().
+    [[nodiscard]] virtual bool left_by_right_click(render::Point /*at*/) const { return false; }
     // The press at `press` began a drag of the screen's own (a bar, colonists, the panned map): in the Remake a button
     // under the pointer at its end is not clicked. The original clicks it (docs/re/input-fields.md).
     [[nodiscard]] virtual bool drag_from(render::Point /*press*/) const { return false; }
