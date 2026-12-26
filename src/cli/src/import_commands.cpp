@@ -232,6 +232,17 @@ CommandResult detect_command(const CommandContext& ctx) {
     }
 }
 
+// The folders of all but the one source: they may supply texts, repairs and patches.
+std::vector<std::filesystem::path> all_but(const std::vector<c::Candidate>& candidates, const c::Candidate& one) {
+    std::vector<std::filesystem::path> out;
+    for (const c::Candidate& other : candidates) {
+        if (&other != &one) {
+            out.push_back(other.root);
+        }
+    }
+    return out;
+}
+
 // The `import run` command.
 CommandResult run_command(const CommandContext& ctx) {
     Options o;
@@ -257,75 +268,63 @@ CommandResult run_command(const CommandContext& ctx) {
             }
         }
         const c::EditionTable& table = c::builtin_edition_table();
-        std::optional<c::ImportError> last_error;
-        for (const c::Candidate& cand : candidates) {
-            c::ImportOptions io;
-            io.source = cand.root;
-            io.data_dir = o.data_dir.value_or(std::filesystem::path{});
-            io.dry_run = o.dry_run;
-            io.allow_unknown = o.allow_unknown;
-            io.progress = progress_printer(ctx);
-            io.scratch_dir = o.scratch_dir.value_or(std::filesystem::path{});
-            for (const c::Candidate& other : candidates) {
-                if (&other != &cand) {
-                    io.text_sources.push_back(other.root);
-                }
-            }
-            try {
-                const c::ImportResult r = c::import_data(io, table);
-                Fields f;
-                f.emplace_back("source", r.source_label);
-                // With a patch named first another source is the game, or the import that was there already.
-                const c::SourceKind kind = r.from_earlier_import   ? c::SourceKind::imported
-                                           : r.source == cand.root ? cand.kind
-                                                                   : given_candidate(r.source).kind;
-                f.emplace_back("source_kind", std::string(c::to_string(kind)));
-                add_detection(f, "", r.detection, table);
-                f.emplace_back("data_dir", c::to_utf8(r.data_dir));
-                f.emplace_back("dry_run", r.dry_run ? "yes" : "no");
-                f.emplace_back("copied", std::to_string(r.copied));
-                f.emplace_back("skipped", std::to_string(r.skipped));
-                f.emplace_back("removed", std::to_string(r.removed));
-                f.emplace_back("bytes_copied", std::to_string(r.bytes_copied));
-                f.emplace_back("manifest", r.dry_run ? "" : c::to_utf8(r.manifest_path));
-                f.emplace_back("patched_from", r.patched_from);
-                f.emplace_back("patch_source", r.patch_source);
-                f.emplace_back("patch_files", join(r.patch_files));
-                f.emplace_back("english_texts", r.english_texts);
-                f.emplace_back("english_texts_note", r.english_texts_note);
-                f.emplace_back("text_files_replaced", join(r.text_files_replaced));
-                f.emplace_back("damaged_replaced", join(r.damaged_replaced));
-                f.emplace_back("text_source", r.text_source);
-                f.emplace_back("english_texts_source", r.english_texts_source);
-                f.emplace_back("german_texts", r.german_texts);
-                f.emplace_back("german_texts_source", r.german_texts_source);
-                f.emplace_back("classic_texts_warning", r.classic_texts_warning ? "yes" : "no");
-                // The message about 1.30 English texts after a real import (dry runs only report the state). Not marked
-                // as shown: the game says it once itself when it starts in English (#633).
-                std::string warning;
-                if (!r.dry_run) {
-                    warning = c::peek_classic_texts_warning(r.data_dir, c::ui_language_from_environment())
-                                  .value_or(std::string{});
-                }
-                f.emplace_back("classic_warning", warning);
-                std::string notes;
-                for (const std::string& n : r.notes) {
-                    notes += (notes.empty() ? "" : " | ") + n;
-                }
-                f.emplace_back("notes", notes);
-                return {.data = std::move(f)};
-            } catch (const c::ImportError& e) {
-                // Automatic discovery: try the next installation when this one is not usable.
-                const bool unusable = e.code() == "unknown-edition" || e.code() == "no-game-data" ||
-                                      e.code() == "source-not-found" || e.code() == "damaged-files";
-                if (!o.sources.empty() || !unusable) {
-                    throw;
-                }
-                OPENMOO2_LOG_WARN("cli", "skipping '{}': {}", c::to_utf8(cand.root), e.what());
-                last_error = e;
-            }
+        c::ImportOptions io;
+        io.data_dir = o.data_dir.value_or(std::filesystem::path{});
+        io.dry_run = o.dry_run;
+        io.allow_unknown = o.allow_unknown;
+        io.progress = progress_printer(ctx);
+        io.scratch_dir = o.scratch_dir.value_or(std::filesystem::path{});
+        FoundImport done;
+        if (o.sources.empty()) {
+            done = import_first_usable(candidates, io, table);
+        } else {
+            done.from = candidates.front();
+            io.source = done.from.root;
+            io.text_sources = all_but(candidates, candidates.front());
+            done.result = c::import_data(io, table);
         }
-        throw *last_error;
+        const c::ImportResult& r = done.result;
+        Fields f;
+        f.emplace_back("source", r.source_label);
+        // With a patch named first another source is the game, or the import that was there already.
+        const c::SourceKind kind = r.from_earlier_import        ? c::SourceKind::imported
+                                   : r.source == done.from.root ? done.from.kind
+                                                                : given_candidate(r.source).kind;
+        f.emplace_back("source_kind", std::string(c::to_string(kind)));
+        add_detection(f, "", r.detection, table);
+        f.emplace_back("data_dir", c::to_utf8(r.data_dir));
+        f.emplace_back("dry_run", r.dry_run ? "yes" : "no");
+        f.emplace_back("copied", std::to_string(r.copied));
+        f.emplace_back("skipped", std::to_string(r.skipped));
+        f.emplace_back("removed", std::to_string(r.removed));
+        f.emplace_back("bytes_copied", std::to_string(r.bytes_copied));
+        f.emplace_back("manifest", r.dry_run ? "" : c::to_utf8(r.manifest_path));
+        f.emplace_back("patched_from", r.patched_from);
+        f.emplace_back("patch_source", r.patch_source);
+        f.emplace_back("patch_files", join(r.patch_files));
+        f.emplace_back("english_texts", r.english_texts);
+        f.emplace_back("english_texts_note", r.english_texts_note);
+        f.emplace_back("text_files_replaced", join(r.text_files_replaced));
+        f.emplace_back("damaged_replaced", join(r.damaged_replaced));
+        f.emplace_back("text_source", r.text_source);
+        f.emplace_back("english_texts_source", r.english_texts_source);
+        f.emplace_back("german_texts", r.german_texts);
+        f.emplace_back("german_texts_source", r.german_texts_source);
+        f.emplace_back("classic_texts_warning", r.classic_texts_warning ? "yes" : "no");
+        // The message about 1.30 English texts after a real import (dry runs only report the state). Not marked
+        // as shown: the game says it once itself when it starts in English (#633).
+        std::string warning;
+        if (!r.dry_run) {
+            warning =
+                c::peek_classic_texts_warning(r.data_dir, c::ui_language_from_environment()).value_or(std::string{});
+        }
+        f.emplace_back("classic_warning", warning);
+        std::string notes;
+        for (const std::string& n : r.notes) {
+            notes += (notes.empty() ? "" : " | ") + n;
+        }
+        f.emplace_back("notes", notes);
+        return {.data = std::move(f)};
     } catch (const c::ImportError& e) {
         return from_error(e);
     }
@@ -370,6 +369,41 @@ CommandResult verify_command(const CommandContext& ctx) {
 }
 
 }  // namespace
+
+// See the header.
+FoundImport import_first_usable(const std::vector<c::Candidate>& found, const c::ImportOptions& options,
+                                const c::EditionTable& table) {
+    std::optional<c::ImportError> last_error;
+    for (const c::Candidate& cand : found) {
+        c::ImportOptions io = options;
+        io.source = cand.root;
+        io.text_sources = all_but(found, cand);
+        bool reading = true;  // the source is looked at, nothing is written yet
+        try {
+            c::PrepareOptions prepare;
+            prepare.scratch_dir = io.scratch_dir;
+            prepare.progress = io.progress;
+            prepare.on_file = io.on_file;
+            const c::PreparedSource prepared = c::prepare_source(cand.root, prepare);
+            const c::Detection detection = c::detect(prepared.root, table, io.progress, io.on_file);
+            io.prepared = &prepared;
+            io.detection = &detection;
+            reading = false;
+            return {.result = c::import_data(io, table), .from = cand};
+        } catch (const c::ImportError& e) {
+            // The code of a file that cannot be read also stands for a full disk; the key tells them apart.
+            const bool unreadable =
+                reading && (e.key() == "open-read" || e.key() == "read-error" || e.key() == "size-unknown");
+            if (!unreadable && e.code() != "unknown-edition" && e.code() != "no-game-data" &&
+                e.code() != "source-not-found" && e.code() != "damaged-files") {
+                throw;
+            }
+            OPENMOO2_LOG_WARN("cli", "skipping '{}': {}", c::to_utf8(cand.root), e.what());
+            last_error = e;
+        }
+    }
+    throw *last_error;
+}
 
 // Adds the import commands.
 void register_import_commands(Tool& tool) {

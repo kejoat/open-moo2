@@ -160,7 +160,8 @@ another install) as a further `--source`; the importer takes exactly those files
 sound archive and its hash is a known one of the table), notes it in `notes` and lists the names in
 `damaged_replaced`. Damaged files the edition does not use (extra files) are left out with a note. `--allow-unknown`
 imports the damaged files as they are (with a note); without `--source` a damaged installation is skipped like an
-unknown one and the next one is tried.
+unknown one and the next one is tried; so is one with a file that cannot be read (held by another program, no right to
+read it, #1336).
 
 ## Older data (1.1, 1.2, 1.30) (#39)
 
@@ -232,7 +233,7 @@ Success: `{"ok": true, "data": {...}}`, all values strings. Failure: `{"ok": fal
 `run`: `source` (folder, or the image with its volume name), `source_kind` (`folder`, `disc-image`, `gog`, `steam`, `imported` when a patch was laid over the game imported earlier), the edition fields as above (no prefix; the edition's English text level is `edition_english_texts`), `data_dir`, `dry_run`, `copied` (with
 `--dry-run`: would be copied), `skipped` (already correct), `removed` (files of an earlier import the source no longer
 has), `bytes_copied`, `manifest` (path, empty for a dry run), `patched_from`, `patch_source`, `patch_files` (empty when no patch was laid over an older copy), `english_texts`, `english_texts_note`, `text_files_replaced`, `damaged_replaced`, `text_source`, `english_texts_source`, `german_texts` (`1.31`/`1.30`, empty without German files), `german_texts_source`, `classic_texts_warning`, `classic_warning`, `notes` (` | ` separated). Without `--source` the discovered installations are tried
-in order (GOG, Steam) until one imports.
+in order (GOG, Steam) until one imports. A failure while files are written (a full disk) ends the command.
 
 `verify`: `data_dir`, `edition`, `edition_label`, `languages`, `files`, `ok`, `missing`, `different`. Fails with
 `verify-failed` naming the files.
