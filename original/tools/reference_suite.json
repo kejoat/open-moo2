@@ -1354,6 +1354,28 @@
    }
   },
   {
+   "id": "hotseat-system-question",
+   "why": "two people talk: who asks about an offered system, with and without the repair (#1384)",
+   "tests": [
+    "hotseat: the one who offers a system asks*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_TALK_SAVE": "refs:ui-hotseat/files/peace.GAM"
+   }
+  },
+  {
+   "id": "hotseat-system-question-de",
+   "why": "the same with the German data (#1384)",
+   "tests": [
+    "hotseat: the one who offers a system asks*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de",
+    "OPENMOO2_HOTSEAT_TALK_SAVE": "refs:ui-hotseat/files/peace.GAM"
+   }
+  },
+  {
    "id": "hotseat-remake",
    "why": "the Remake shows no human anything of another one while turns change and battles ask (#291)",
    "tests": [

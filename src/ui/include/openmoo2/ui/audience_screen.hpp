@@ -176,6 +176,10 @@ struct AudienceSystem {
     std::vector<std::string> planets{};  // "size, climate" of his colonies
     bool home = false;                   // his capital is one of them: brighter lines
     std::string heading{}, accept{}, reject{}, question{};  // JIMTEXT 75, 79, 80, 78
+    // fix.ui.system_question_side: the scene of the one who offers it, and the colour of his name. Unset = the
+    // original, which leaves the picture the first human had (#1384).
+    std::shared_ptr<const AudienceArt> asks{};
+    std::uint8_t asks_colour = 0;
 };
 
 struct AudienceState {
@@ -275,11 +279,17 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     // Pictures of the room of the player's own (Remake, #1021); null = none.
-    void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) { own_.set_pictures(std::move(pictures)); }
-    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override {
-        return audience_scene(own_, frame, *art_, state_);
+    void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) {
+        asks_own_.set_pictures(pictures);
+        own_.set_pictures(std::move(pictures));
     }
-    void set_scene_hole(std::uint8_t colour) override { own_.set_hole(colour); }
+    [[nodiscard]] TrueScene true_scene(const SceneFrame& frame) override {
+        return audience_scene(own_shown(), frame, art_shown(), state_);
+    }
+    void set_scene_hole(std::uint8_t colour) override {
+        own_.set_hole(colour);
+        asks_own_.set_hole(colour);
+    }
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
@@ -292,6 +302,8 @@ public:
 
     [[nodiscard]] const AudienceState& state() const noexcept { return state_; }
     [[nodiscard]] const AudienceArt& art() const noexcept { return *art_; }
+    // The scene on the screen: while the other human is asked about a system it can be the asker's (#1384).
+    [[nodiscard]] const AudienceArt& art_shown() const noexcept { return other_scene() ? *state_.system->asks : *art_; }
     [[nodiscard]] const sim::AudienceView& view() const noexcept { return view_; }
     void set_handlers(AudienceHandlers handlers) { handlers_ = std::move(handlers); }
     // The settings' animations are off: the menu is there at once and nothing moves.
@@ -322,6 +334,8 @@ private:
     void restart_scene();
     void note_mood(int number);
     void sides_changed();
+    [[nodiscard]] bool other_scene() const noexcept { return state_.system && state_.system->asks; }
+    [[nodiscard]] OwnScene& own_shown() noexcept { return other_scene() ? asks_own_ : own_; }
     void finish_better(std::int32_t value);
     void decline_better();
     void ask_system(const sim::Command& proposal);
@@ -367,6 +381,7 @@ private:
     std::int32_t ticks_ = 0;         // the clock fraction since the last picture, in thousandths of an 18.2 Hz tick
     AudienceHandlers handlers_{};
     OwnScene own_{"audience"};
+    OwnScene asks_own_{"audience"};         // the same for the scene of `AudienceSystem::asks`
     std::unique_ptr<Screen> other_side_{};  // opens over the scene after this event: the other human answers
     bool escape_leaves_ = true;
     bool original_map_ = false;
