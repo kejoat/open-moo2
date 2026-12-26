@@ -34,10 +34,12 @@ struct RememberedRules {
                                               const std::vector<std::string>& remembered);
 
 // The options of a Remake game as its save keeps them: the enabled ids, and with a minus before them the switches that
-// are off although the Remake always did so before they existed (RuleOptionDef::remake_always). An older program keeps
-// such an entry and reads nothing from it.
+// are off although the Remake always did so before they existed (RuleOptionDef::remake_always) or recommends them. An
+// older program keeps such an entry and reads nothing from it. `newer` (newer_options) is left out: the next load has
+// to find it unknown again (#1094).
 [[nodiscard]] std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
-                                                     const std::vector<std::string>& enabled);
+                                                     const std::vector<std::string>& enabled,
+                                                     const std::vector<std::string>& newer = {});
 
 // Reads them back: the enabled ids, and with their minus those that the registry does not know, which a newer program
 // has off (they go back into the save). A switch of that kind that the save does not know is on: the game goes on as it
@@ -47,5 +49,11 @@ struct RememberedRules {
 // A name counts once, and of unknown ones only the first 512 stay: a save has room for 1024 (#1064).
 [[nodiscard]] std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> registry,
                                                           const std::vector<std::string>& saved);
+
+// The recommended switches that came after the program that wrote these names, sorted: they are off, and the player was
+// never asked. A list from before #1094 does not name what it leaves out; there it is what its newest name does not
+// know, and nothing when the player has begun with "None" and ticked his switches himself.
+[[nodiscard]] std::vector<std::string> newer_options(std::span<const RuleOptionDef> registry,
+                                                     const std::vector<std::string>& saved);
 
 }  // namespace openmoo2::sim
