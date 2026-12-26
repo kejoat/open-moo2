@@ -71,14 +71,14 @@
 			"issue": 1387,
 			"title": "Shall the Remake be playable with the keyboard alone?",
 			"asked": "2026-12-26",
-			"about": "A careful reading looked at every screen of the Remake without a mouse. Many keys work already, but at some places nobody gets on without a mouse: the choice of the next research field, the choice of the next person at one computer, choosing race picks again, setting up a new game, and choosing a saved game. Moving fleets and giving most orders of the day have no key either. Nobody promised this so far. Classic stays as it is in any case, because the original has no keys at some of these places either.",
+			"about": "A careful reading looked at every screen of the Remake without a mouse. Many keys work already, but at some places nobody gets on without a mouse: the choice of the next research field, the choice of the next person at one computer, choosing race picks again, setting up a new game, and choosing a saved game. Moving fleets and giving most orders of the day have no key either. Nobody promised this so far. Classic stays as it is in any case, because the original has no keys at some of these places either. New since your note of 2026-12-26 about controllers and playing on the couch: yes, it fits together. The plan is one common way for all windows: arrows go from field to field, Enter presses, Escape goes back. A controller needs exactly these steps, so its stick and buttons can use the same way later (issue #308). What is still missing is your choice how far it shall go.",
 			"options": [
 				{ "key": "a", "name": "Close the dead ends first", "means": "Arrow keys and Enter work in the windows that stop the game today: research, next person, race picks, new game, list of saved games. The rest still needs a mouse." },
-				{ "key": "b", "name": "Everything with the keyboard", "means": "Like a, and step by step also fleets, stars, colonies and the other orders. More work, in several batches." },
+				{ "key": "b", "name": "Everything with the keyboard", "means": "Like a, and step by step also fleets, stars, colonies and the other orders. After that a controller can be added without building the windows again. More work, in several batches." },
 				{ "key": "c", "name": "Leave it as it is", "means": "The Remake needs a mouse. Only plain faults of keys are repaired." }
 			],
-			"recommend": "a",
-			"why": "It is little work, helps everybody who plays with many keys, and people who cannot use a mouse well get much further. Later b can still follow."
+			"recommend": "b",
+			"why": "Only with b can the whole game be played with a controller later. It begins with the steps of a, so nothing is lost if you stop there."
 		},
 		{
 			"id": "Q104",
