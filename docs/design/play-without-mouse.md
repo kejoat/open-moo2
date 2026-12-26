@@ -69,7 +69,7 @@ same picture. `tests/ui/field_mark_test.cpp` has the common way.
 | Step | Windows | State |
 |---|---|---|
 | 1 to 4 | the common way; research (advisor and box, the lists of its columns); next person at the computer; box of the tutorial | built (#1412) |
-| 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | next |
+| 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | built (#1420) |
 | 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | |
 | 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command) | |
 | 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows |

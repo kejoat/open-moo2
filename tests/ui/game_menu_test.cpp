@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "key_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -627,4 +628,62 @@ TEST_CASE("game menu: no help box opens while the left button drags a slider (#9
     stack.handle(e);
     stack.handle(right);
     CHECK(boxes == 1);
+}
+
+TEST_CASE("game menu: a saved game is chosen, named and loaded with keys alone in the Remake (#1420)",
+          "[ui][game-menu][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Log log;
+        ui::GameMenuState start = still();
+        start.fresh_names = true;
+        auto made = std::make_unique<ui::GameMenuScreen>(blank_art(false), start, actions(log, 3));
+        const auto& state = made->state();
+        test::KeyWalk walk(std::move(made), classic);
+        walk.letter('l');
+        if (classic) {
+            walk.press({Key::down, Key::tab, Key::enter, Key::space});
+            CHECK(log.calls.empty());
+            continue;
+        }
+        walk.press({Key::down});  // on the slot used last
+        CHECK(walk.stack.top()->marked() == 0);
+        walk.press({Key::down, Key::down, Key::enter});
+        CHECK(log.last() == "bad 0 2");
+        // The two halves of the switch between the lists; Page Down does the same.
+        walk.choose(ui::kSaveRows + 3);
+        CHECK(state.list == 1);
+        walk.press({Key::page_down});
+        CHECK(state.list == 2);
+        walk.choose(ui::kSaveRows + 2);
+        CHECK(state.list == 1);
+        walk.choose(ui::kSaveRows + 1);  // CANCEL
+        CHECK(state.page == ui::GameMenuPage::main);
+        // SAVE into the fifth slot with a name.
+        walk.letter('s');
+        walk.choose(4);
+        REQUIRE(state.edit);
+        CHECK(state.edit->row == 4);
+        walk.letter('a');
+        walk.press({Key::space});
+        walk.letter('b');
+        CHECK(state.edit->text == "a b");
+        walk.press({Key::enter});
+        CHECK(log.last() == "save 4 'a b'");
+        CHECK(walk.stack.finished());
+    }
+}
+
+TEST_CASE("game menu: the mark waits until the panel stands (#1420)", "[ui][game-menu][mark]") {
+    Log log;
+    ui::GameMenuScreen screen(blank_art(true), {}, actions(log));
+    CHECK(screen.mark_fields().places.size() == ui::kSaveRows + 2);  // the load list of the main menu
+    CHECK(screen.mark_fields().first == 0);
+    ui::GameMenuState moving;
+    moving.options.animations = true;
+    moving.page = ui::GameMenuPage::load;
+    const ui::GameMenuScreen slides(blank_art(false), moving, actions(log));
+    REQUIRE(slides.state().slide);
+    CHECK(slides.mark_fields().places.empty());
 }

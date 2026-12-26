@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -1303,5 +1304,195 @@ TEST_CASE("name fields: Ctrl and Backspace empty the field, at any time (#1398)"
         CHECK(name.empty());
         field.backspace(name, true);  // nothing left
         CHECK(name.empty());
+    }
+}
+
+TEST_CASE("options screen: every choice and ACCEPT with keys alone, Classic knows none (#1420)",
+          "[ui][newgame][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::optional<sim::NewGameSettings> accepted;
+        auto made = std::make_unique<ui::NewGameOptionsScreen>(options_art(), [&](const sim::NewGameSettings& s) {
+            accepted = s;
+            return ui::Transition::stay();
+        });
+        const auto& now = made->state().settings;
+        const sim::NewGameSettings before = now;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        if (classic) {
+            walk.press({Key::down, Key::enter, Key::space, Key::tab, Key::enter});
+            CHECK_FALSE(accepted);
+            CHECK(now.difficulty == before.difficulty);
+            CHECK(now.tactical_combat == before.tactical_combat);
+            continue;
+        }
+        for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+            const auto kind = static_cast<sim::OptionKind>(k);
+            const auto was = sim::option_index(now, kind);
+            walk.choose(k);
+            CHECK(sim::option_index(now, kind) != was);
+        }
+        walk.choose(sim::kOptionKinds);
+        CHECK(now.tactical_combat != before.tactical_combat);
+        CHECK(now.random_events == before.random_events);
+        walk.choose(sim::kOptionKinds + 1);
+        CHECK(now.random_events != before.random_events);
+        walk.choose(sim::kOptionKinds + 2);
+        CHECK(now.antarans != before.antarans);
+        CHECK_FALSE(accepted);
+        walk.choose(sim::kOptionKinds + 4);
+        REQUIRE(accepted);
+        CHECK(accepted->antarans == now.antarans);
+        walk.choose(sim::kOptionKinds + 3);  // CANCEL
+        CHECK((walk.stack.finished() || walk.stack.fading()));
+    }
+}
+
+TEST_CASE("options screen: the mark begins on ACCEPT (#1420)", "[ui][newgame][mark]") {
+    int accepted = 0;
+    openmoo2::test::KeyWalk walk(
+        std::make_unique<ui::NewGameOptionsScreen>(options_art(), [&](const sim::NewGameSettings&) {
+            ++accepted;
+            return ui::Transition::stay();
+        }));
+    walk.press({ui::Key::down, ui::Key::enter});
+    CHECK(accepted == 1);
+}
+
+TEST_CASE("race selection: a free race with keys alone, taken ones are passed over (#1420)", "[ui][newgame][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<int> chosen;
+        auto made = std::make_unique<ui::RaceSelectScreen>(race_art(), [&](std::uint8_t race) {
+            chosen.push_back(race);
+            return ui::Transition::stay();
+        });
+        const auto& state = made->state();
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        walk.press({Key::down});
+        if (classic) {
+            walk.press({Key::enter, Key::down, Key::space});
+            CHECK(chosen.empty());
+            continue;
+        }
+        CHECK(state.highlight == ui::kDefaultRaceHighlight);  // where the light is anyway
+        walk.press({Key::enter});
+        CHECK(chosen == std::vector<int>{static_cast<int>(ui::kDefaultRaceHighlight)});
+        const std::size_t places = walk.stack.top()->mark_fields().places.size();
+        CHECK(places == ui::kRaceButtons);
+        chosen.clear();
+        for (std::size_t p = 0; p < places; ++p) {
+            walk.choose(p);
+            CHECK(state.highlight == p);  // its portrait and words
+        }
+        CHECK(chosen == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13});
+    }
+}
+
+TEST_CASE("banner screen: only the free banners, with keys alone (#1420)", "[ui][newgame][mark]") {
+    auto art = std::make_shared<ui::BannerArt>();
+    art->banners.assign(sim::kBannerCount, block(84, 94));
+    std::vector<int> chosen;
+    auto made = std::make_unique<ui::BannerScreen>(art, [&](std::uint8_t colour) {
+        chosen.push_back(colour);
+        return ui::Transition::stay();
+    });
+    ui::BannersTaken taken{};
+    taken[0] = taken[5] = true;
+    made->set_seat(taken, {});
+    openmoo2::test::KeyWalk walk(std::move(made));
+    for (std::size_t p = 0; p < sim::kBannerCount - 2; ++p) {
+        walk.choose(p);
+    }
+    CHECK(chosen == std::vector<int>{1, 2, 3, 4, 6, 7});
+}
+
+TEST_CASE("custom race: picks, the name and ACCEPT with keys alone (#1420)", "[ui][newgame][mark]") {
+    using ui::Key;
+    std::string named;
+    int accepted = 0;
+    auto made = std::make_unique<ui::CustomRaceScreen>(custom_art(), sim::CustomRace{},
+                                                       [&](const auto&, const std::string& name) {
+                                                           ++accepted;
+                                                           named = name;
+                                                           return ui::Transition::stay();
+                                                       });
+    const auto& state = made->state();
+    openmoo2::test::KeyWalk walk(std::move(made));
+    const auto place_of = [](std::size_t ability) {
+        std::size_t n = 0;
+        for (const ui::CustomOption& o : ui::custom_options()) {
+            if (o.kind == ui::CustomOptionKind::ability && o.index == ability) {
+                break;
+            }
+            ++n;
+        }
+        return n;
+    };
+    walk.choose(place_of(2));
+    CHECK(state.race.ability[2]);
+    walk.choose(place_of(2));
+    CHECK_FALSE(state.race.ability[2]);
+    walk.choose(place_of(2));
+    walk.choose(place_of(3));
+    walk.choose(place_of(4));
+    REQUIRE(state.warning == "limit");
+    CHECK_FALSE(walk.stack.marked_place());
+    walk.press({Key::enter});  // closes the box and presses nothing
+    CHECK(state.warning.empty());
+    CHECK_FALSE(state.race.ability[4]);
+    CHECK(walk.stack.top()->marked() == place_of(4));
+    // The name: pressed, typed, left with Enter; letters mean C and A again.
+    const std::size_t name = ui::custom_options().size();
+    walk.choose(name);
+    REQUIRE(state.editing_name);
+    walk.letter('c');
+    walk.press({Key::space});
+    walk.letter('a');
+    CHECK(state.name == "c a");
+    walk.press({Key::enter});
+    CHECK_FALSE(state.editing_name);
+    CHECK(state.race.ability[2]);
+    walk.choose(name + 1);  // CLEAR
+    CHECK_FALSE(state.race.ability[2]);
+    walk.choose(name + 2);
+    CHECK((accepted == 1 || state.warning == "picks"));
+    if (accepted == 1) {
+        CHECK(named == "c a");
+    }
+}
+
+TEST_CASE("picks again: chosen and accepted with keys alone in the Remake (#1420)", "[ui][newgame][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::PicksAgainArt>();
+        art->sheet = custom_art();
+        art->notice = std::make_shared<ui::NoticeBoxArt>();
+        int accepted = 0;
+        auto made = std::make_unique<ui::PicksAgainScreen>(art, sim::CustomRace{}, [&](const auto&) {
+            ++accepted;
+            return ui::Transition::stay();
+        });
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        CHECK(screen.mark_fields().places.empty());  // the introduction
+        walk.press({Key::escape});
+        const std::size_t places = screen.mark_fields().places.size();
+        CHECK(places == ui::custom_options().size() - 4 + 1);
+        if (classic) {
+            walk.press({Key::down, Key::tab, Key::enter, Key::space});
+            CHECK(accepted == 0);
+            continue;
+        }
+        // The first ability with a price: 27 lines of the groups stand before the abilities.
+        walk.choose(27 + 9);
+        CHECK(screen.state().race().ability[9]);
+        walk.choose(27 + 9);
+        CHECK_FALSE(screen.state().race().ability[9]);
+        walk.choose(places - 1);
+        CHECK((accepted == 1 || !screen.warning().empty()));
     }
 }

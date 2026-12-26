@@ -185,6 +185,23 @@ std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) co
     return std::nullopt;
 }
 
+MarkFields MultiplayerSetupScreen::mark_fields() const {
+    MarkFields out;
+    const auto add = [&out](const render::Sprite& picture, render::Point at) {
+        out.places.push_back({at.x, at.y, picture.size.w, picture.size.h});
+    };
+    for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
+        add(*art_->modes[m][0], kModeAt[m]);
+    }
+    out.first = static_cast<std::size_t>(mode_);
+    for (std::size_t b = 0; b < kMultiplayerButtons; ++b) {
+        if (multiplayer_button_enabled(mode_, static_cast<MultiplayerButton>(b))) {
+            add(*art_->buttons[b][0], kSetupButtonAt[b]);
+        }
+    }
+    return out;
+}
+
 // A button's action, if it is enabled in this mode.
 Transition MultiplayerSetupScreen::press(MultiplayerButton button) {
     if (!multiplayer_button_enabled(mode_, button) || !action_) {
@@ -415,6 +432,15 @@ std::optional<std::size_t> HotseatSetupScreen::button_at(render::Point p) const 
         }
     }
     return std::nullopt;
+}
+
+MarkFields HotseatSetupScreen::mark_fields() const {
+    MarkFields out;
+    for (std::size_t b = 0; b < art_->buttons.size(); ++b) {
+        const render::Size size = art_->buttons[b][0]->size;
+        out.places.push_back({kHotseatButtonAt[b].x, kHotseatButtonAt[b].y, size.w, size.h});
+    }
+    return out;
 }
 
 // Escape cancels; buttons act on release.
