@@ -338,6 +338,9 @@ public:
     void set_relocation_lines(const bool* lines) { relocation_lines_ = lines; }
     // New figures after an order changed a colony (the growth and production marks).
     void set_star_colonies(std::vector<sim::StarColonies> colonies) { overlays_.data.colonies = std::move(colonies); }
+    [[nodiscard]] const std::vector<sim::StarColonies>& star_colonies() const noexcept {
+        return overlays_.data.colonies;
+    }
 
     // A screen that opens over the map once, at the first tick (the new game's home star name prompt).
     using StartPrompt = std::function<Transition(GalaxyMapScreen&)>;

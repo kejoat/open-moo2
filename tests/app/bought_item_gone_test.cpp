@@ -11,10 +11,15 @@
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -130,4 +135,42 @@ TEST_CASE("bought item gone: what waits for such a colony comes in at the start 
     CHECK(first_item(s) == kFactory);
     CHECK(s.save->colonies[0].queue[1] == sim::kQueueTradeGoods);
     CHECK(s.build_waits.empty());
+}
+
+// The mark of the overlay "production" asked without the rules of the game and said 1 turn (#1388).
+TEST_CASE("bought item gone: the map says as many turns for the next item as the colonies list", "[app][overlays]") {
+    for (const bool rule : {true, false}) {
+        CAPTURE(rule);
+        app::Session s = loaded_game();
+        if (!rule) {
+            s.sidecar->options.clear();
+        }
+        auto changed = std::make_shared<save::SaveFile>(*s.save);
+        save::Colony& colony = changed->colonies[0];
+        colony.queue[0] = kFactory;
+        for (const auto& [at, value] : {std::pair{0x115, kFactory}, {0x116, 0}, {0x12C, 5}, {0x12D, 0}, {0xE9, 6}}) {
+            colony.raw[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(value);  // 5 left over, 6 industry
+        }
+        s.save = changed;
+        const auto list =
+            save::to_colonies_list_view(*s.save, 0, play_rules(s)->economy, "stuck.gam", app::session_view_options(s));
+        REQUIRE(list.has_value());
+        REQUIRE(list->rows.size() == 1);
+        CHECK((list->rows[0].turns > 1) == rule);
+
+        auto view = app::session_galaxy_view(s);
+        REQUIRE(view.has_value());
+        ui::ScreenStack stack;
+        auto map = std::make_unique<ui::GalaxyMapScreen>(std::move(*view), ui::MapViewport::whole_galaxy(15, 1),
+                                                         std::shared_ptr<const ui::GalaxyMapArt>{});
+        const ui::GalaxyMapScreen& shown = *map;
+        stack.push(std::move(map));
+        ComfortSettings settings;
+        settings.overlays.production = true;
+        const app::Options options;
+        app::Comforts comforts(options, s, stack, settings);
+        comforts.tick();
+        REQUIRE_FALSE(shown.star_colonies().empty());
+        CHECK(shown.star_colonies()[0].turns == list->rows[0].turns);
+    }
 }
