@@ -4544,17 +4544,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
         return Unexpected<std::string>{art.error()};
     }
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
-    if (needs_default_hall(session)) {
-        // Written at once as the original does, highest score first; it is shown sorted, as after a load (#1313).
+    // The original fills a missing or damaged table at the look and writes it at once, highest score first; it is shown
+    // sorted, as after a load (#1313). It stays as it was made for a write that failed: the next look tries again.
+    if (classic && !session.default_hall && wants_first_hall(session.hall_file)) {
         const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
         sim::Rng rng{static_cast<std::uint32_t>(now)};
         session.default_hall = make_default_hall(session, rng);
-        if (session.default_hall) {
-            write_first_hall(session.hall_file, *session.default_hall);
-            session.default_hall->normalise();
-        }
     }
-    LoadedHall loaded = load_hall(session.hall_file, session.default_hall);
+    std::optional<sim::HallOfFame> shown = session.default_hall;
+    if (classic && shown) {
+        write_first_hall(session.hall_file, *shown);
+        shown->normalise();
+    }
+    LoadedHall loaded = load_hall(session.hall_file, shown);
     if (loaded.unread) {
         session.file_notices.add(FileNotice::Kind::hall_unread, loaded.held);
     }
@@ -4640,10 +4642,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
             return std::make_unique<ui::HallScreen>(hall, art, std::function<ui::Transition()>{}, keys, glow);
         });
     }
+    // The Remake's first score waits for the HOF.M2 it is copied from: then that is the file somebody holds.
+    const std::filesystem::path in_the_way = loaded.unread ? loaded.held : session.hall_file;
     if (!save_hall(session.hall_file, std::move(loaded), entered)) {
         // Told when the pages of the end are over.
-        finish = [&session, finish = std::move(finish)] {
-            session.file_notices.add(FileNotice::Kind::hall_not_saved, session.hall_file);
+        finish = [&session, in_the_way, finish = std::move(finish)] {
+            session.file_notices.add(FileNotice::Kind::hall_not_saved, in_the_way);
             return finish ? finish() : ui::Transition::pop();
         };
     }

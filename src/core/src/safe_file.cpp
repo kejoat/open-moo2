@@ -37,6 +37,7 @@ namespace {
 // The room DiskFullAfter leaves; the largest number = nobody asks.
 constexpr std::uint64_t kEnough = UINT64_MAX;
 std::atomic<std::uint64_t> room{kEnough};
+std::atomic<const std::filesystem::path*> room_only_for{nullptr};  // null = for every file
 
 // What InsteadOfWaiting puts in the place of the wait; null = nobody.
 std::atomic<const std::function<bool()>*> instead_of_waiting{nullptr};
@@ -66,10 +67,13 @@ bool wait_for_next_try(std::chrono::steady_clock::time_point until) {
 }
 #endif
 
-// How many of `wanted` bytes still fit.
-std::size_t fitting(std::size_t wanted) noexcept {
+// How many of the `wanted` bytes for `file` still fit.
+std::size_t fitting(const std::filesystem::path& file, std::size_t wanted) {
     const std::uint64_t left = room.load();
     if (left == kEnough) {
+        return wanted;
+    }
+    if (const std::filesystem::path* const only = room_only_for.load(); only != nullptr && file.filename() != *only) {
         return wanted;
     }
     const std::uint64_t fits = std::min<std::uint64_t>(left, wanted);
@@ -81,6 +85,42 @@ std::filesystem::path beside(const std::filesystem::path& file) {
     std::filesystem::path out = file;
     out += ".tmp";
     return out;
+}
+
+// A name beside the file that no other program and no other call uses.
+std::filesystem::path beside_of_our_own(const std::filesystem::path& file) {
+    static std::atomic<unsigned> calls{0};
+#if defined(_WIN32)
+    const auto process = static_cast<std::uint64_t>(::GetCurrentProcessId());
+#else
+    const auto process = static_cast<std::uint64_t>(::getpid());
+#endif
+    std::filesystem::path out = file;
+    out += std::format(".{}-{}.tmp", process, calls.fetch_add(1));
+    return out;
+}
+
+// Writes the content for `file` into `temp`, whole and on the disk. False = nothing is left of it.
+bool write_whole(const std::filesystem::path& temp, const std::filesystem::path& file,
+                 std::span<const std::uint8_t> bytes) {
+    // What stands there is never written into: it can be a second name of the file itself (take_free_name).
+    std::error_code ec;
+    std::filesystem::remove(temp, ec);
+    if (std::filesystem::exists(std::filesystem::symlink_status(temp, ec))) {
+        OPENMOO2_LOG_DEBUG("core", "'{}' stands in the way", log::path_str(temp));
+        return false;
+    }
+    const std::size_t fits = fitting(file, bytes.size());
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+              static_cast<std::streamsize>(fits));
+    out.close();
+    if (!out || fits < bytes.size() || !flush_to_disk(temp)) {
+        OPENMOO2_LOG_DEBUG("core", "'{}': {} bytes could not be written", log::path_str(temp), bytes.size());
+        std::filesystem::remove(temp, ec);
+        return false;
+    }
+    return true;
 }
 
 #if !defined(_WIN32)
@@ -121,18 +161,7 @@ bool flush_to_disk(const std::filesystem::path& file) {
 }
 
 std::optional<FileProblem> write_beside(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
-    const std::filesystem::path temp = beside(file);
-    const std::size_t fits = fitting(bytes.size());
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out.write(reinterpret_cast<const char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-              static_cast<std::streamsize>(fits));
-    out.close();
-    if (!out || fits < bytes.size() || !flush_to_disk(temp)) {
-        OPENMOO2_LOG_DEBUG("core", "'{}': {} bytes could not be written", log::path_str(temp), bytes.size());
-        drop_beside(file);
-        return FileProblem::write;
-    }
-    return std::nullopt;
+    return write_whole(beside(file), file, bytes) ? std::nullopt : std::optional{FileProblem::write};
 }
 
 std::optional<FileProblem> take_place(const std::filesystem::path& file,
@@ -175,11 +204,13 @@ std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::
 
 namespace {
 
-// Gives the finished file beside `file` its name when nobody has it. False = not done; `ec` empty: the name is taken.
-bool take_free_name(const std::filesystem::path& file, std::error_code& ec) {
+// Gives the finished `temp` the name of `file` when nobody has it. False = not done; `ec` empty: the name is taken.
+// Elsewhere than on Windows `temp` can be left as a second name of the file when the program is killed in between.
+// Nobody writes into it: its name is of this call alone.
+bool take_free_name(const std::filesystem::path& temp, const std::filesystem::path& file, std::error_code& ec) {
     ec.clear();
 #if defined(_WIN32)
-    if (::MoveFileExW(beside(file).c_str(), file.c_str(), MOVEFILE_WRITE_THROUGH) != 0) {
+    if (::MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_WRITE_THROUGH) != 0) {
         return true;
     }
     const DWORD fault = ::GetLastError();
@@ -190,8 +221,9 @@ bool take_free_name(const std::filesystem::path& file, std::error_code& ec) {
     return false;
 #else
     // A second name for the same file is refused when the name exists; a rename would take the place of the other file.
-    if (::link(beside(file).c_str(), file.c_str()) == 0) {
-        drop_beside(file);
+    if (::link(temp.c_str(), file.c_str()) == 0) {
+        std::error_code ignore;
+        std::filesystem::remove(temp, ignore);
         return true;
     }
     const int fault = errno;
@@ -200,7 +232,7 @@ bool take_free_name(const std::filesystem::path& file, std::error_code& ec) {
         return false;
     }
     if (fault == EPERM || fault == EOPNOTSUPP || fault == ENOTSUP || fault == ENOSYS || fault == EMLINK) {
-        std::filesystem::rename(beside(file), file, ec);  // a disk without second names (FAT)
+        std::filesystem::rename(temp, file, ec);  // a disk without second names (FAT)
         return !ec;
     }
     ec = std::error_code(fault, std::generic_category());
@@ -216,18 +248,20 @@ std::optional<FileProblem> create_file(const std::filesystem::path& file, std::s
     if (std::filesystem::exists(std::filesystem::symlink_status(file, ec))) {
         return std::nullopt;
     }
-    if (const auto problem = write_beside(file, bytes)) {
-        return problem;
+    const std::filesystem::path temp = beside_of_our_own(file);
+    if (!write_whole(temp, file, bytes)) {
+        return FileProblem::write;
     }
-    bool made = take_free_name(file, ec);
+    bool made = take_free_name(temp, file, ec);
 #if defined(_WIN32)
     const auto until = std::chrono::steady_clock::now() + patience;
     while (!made && ec && wait_for_next_try(until)) {  // a virus scanner has the file just written open
-        made = take_free_name(file, ec);
+        made = take_free_name(temp, file, ec);
     }
 #endif
     if (!made) {
-        drop_beside(file);
+        std::error_code ignore;
+        std::filesystem::remove(temp, ignore);
     }
     if (ec) {
         OPENMOO2_LOG_DEBUG("core", "'{}' could not be made: {}", log::path_str(file), ec.message());
@@ -299,8 +333,13 @@ std::string file_problem_text(FileProblem problem, std::size_t bytes) {
 DiskFullAfter::DiskFullAfter(std::uint64_t bytes) noexcept {
     room.store(bytes);
 }
+DiskFullAfter::DiskFullAfter(std::uint64_t bytes, std::filesystem::path only) : only_(std::move(only)) {
+    room_only_for.store(&only_);
+    room.store(bytes);
+}
 DiskFullAfter::~DiskFullAfter() {
     room.store(kEnough);
+    room_only_for.store(nullptr);
 }
 
 InsteadOfWaiting::InsteadOfWaiting(std::function<bool()> next) : next_(std::move(next)) {
