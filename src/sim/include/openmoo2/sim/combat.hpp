@@ -242,6 +242,10 @@ struct RaidReport {
 [[nodiscard]] inline std::pair<int, int> no_offset(int /*picture*/) {
     return {0, 0};
 }
+// The whole damage reaches the planet, and nothing is said about it.
+[[nodiscard]] inline std::pair<int, int> whole_damage(int dmg, int /*mods*/, int /*wflags*/) {
+    return {dmg, 0};
+}
 
 // Routines outside the combat rules.
 struct CombatHooks {
@@ -251,10 +255,8 @@ struct CombatHooks {
     std::function<int(int)> best_armour = [](int) { return 1; };    // best known armour (1..6)
     std::function<int(int, int)> range_to_ship = [](int, int) { return 0; };
     std::function<int(int, int)> range_to_missile = [](int, int) { return 0; };
-    std::function<int(int, int)> bearing = [](int, int) { return 0; };  // (target, attacker) in degrees
-    std::function<std::pair<int, int>(int, int, int)> planet_damage = [](int dmg, int, int) {
-        return std::pair<int, int>{dmg, 0};
-    };  // -> (damage, result flags)
+    std::function<int(int, int)> bearing = [](int, int) { return 0; };               // (target, attacker) in degrees
+    std::function<std::pair<int, int>(int, int, int)> planet_damage = whole_damage;  // -> (damage, result flags)
     std::function<int(int, int, int)> missile_defence;      // (weapon, owner, mods), default: the rule (see Combat)
     std::function<int(int, int, int, int)> missile_damage;  // (stack, dmg, mods, wflags), default rule
     std::function<int(int)> target_alive = [](int) { return 1; };
