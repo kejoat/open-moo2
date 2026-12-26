@@ -1,0 +1,8 @@
+local mt = {__index = function(t, k) return k .. k end, __close = function() act.add('n', 1) end, __call = function(self, n) return n // 2 % 7 end}
+on('goal_reached', function(e)
+  local x <close> = setmetatable({}, mt)
+  goto next
+  ::next::
+  for i = 1, 10 do if x(i) > 2 then x[i] = nil else x[i] = string.format('%5.2f %q %s', i / 3, x.a, e.goal) end end
+  xpcall(function() local s = 'x' while true do s = s .. s end end, function(m) return m end)
+end) -- \xE8\xB3\x87 \xE2\x9D\xA4\xEF\xB8\x8F
