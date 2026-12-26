@@ -283,6 +283,43 @@ TEST_CASE("tutorial box: a question takes every click", "[ui][tutorial]") {
     CHECK(layer.handle(mouse(ui::InputEvent::Type::mouse_wheel, {620, 20})).taken);
 }
 
+TEST_CASE("tutorial box: the second half of a double click counts for nothing (#1406)", "[ui][tutorial]") {
+    using Type = ui::InputEvent::Type;
+    const ui::TutorialBox box{.title = "T", .text = "text", .buttons = {"a", "b"}};
+    ui::TutorialLayer layer;
+    layer.show(box, {640, 480});
+    const render::Rect first = layer.layout().value().buttons.front();
+    const render::Point on{first.x + 20, first.y + 8}, beside{620, 20};
+    const auto wait = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            layer.tick();
+        }
+    };
+    // Whether a click at this place is kept from everybody.
+    const auto kept = [&](render::Point at) {
+        const bool down = layer.second_click(mouse(Type::mouse_down, at));
+        CHECK(layer.second_click(mouse(Type::mouse_up, at)) == down);
+        return down;
+    };
+    CHECK_FALSE(kept(on));
+    wait(8);
+    CHECK(kept({on.x + 3, on.y - 2}));  // the hand moves a little
+    layer.hide();
+    CHECK(kept(on));  // the box has gone: what lies there now does not get it either
+    wait(30);
+    CHECK_FALSE(kept(on));  // and no box
+    wait(8);
+    CHECK_FALSE(kept(on));  // two clicks on the game are the game's
+    layer.show(box, {640, 480});
+    CHECK(kept(on));  // the box has come under the pointer
+    wait(40);
+    CHECK_FALSE(kept(on));
+    CHECK_FALSE(kept(beside));  // quick, but somewhere else
+    ui::InputEvent right = mouse(Type::mouse_down, beside);
+    right.button = ui::MouseButton::right;
+    CHECK_FALSE(layer.second_click(right));
+}
+
 TEST_CASE("tutorial box: hidden or without pictures it leaves the picture alone", "[ui][tutorial]") {
     ui::Surface surface;
     surface.pixels().fill_rect({0, 0, 640, 480}, 7);

@@ -66,6 +66,9 @@ bool TutorialOffer::key(const ui::InputEvent& event) {
 }
 
 bool TutorialOffer::mouse(const ui::InputEvent& event) {
+    if (layer_.second_click(event)) {  // what comes after the answer has buttons there, too
+        return true;
+    }
     const ui::TutorialLayer::Answer got = layer_.handle(event);
     if (got.button && layer_.shown()) {
         answer(*got.button == 0);

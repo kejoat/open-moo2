@@ -168,7 +168,7 @@
             "id": "people",
             "pages": [{"text": "step.people.1"}],
             "way": [
-              { "on": "galaxy-map", "mark": "button", "button": "colonies" },
+              { "on": "galaxy-map", "mark": "button", "button": "colonies", "text": "note.people_map" },
               { "on": "colonies-list", "mark": "line", "place": "home", "text": "note.open_home" },
               { "on": "colony", "mark": "colonist", "job": "worker" },
               { "on": "colony", "mark": "job", "job": "scientist", "text": "note.job" }
