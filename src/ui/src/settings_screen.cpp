@@ -298,8 +298,14 @@ void SettingsScreen::move_focus(int direction) {
     if (list_.rows.empty()) {
         return;
     }
+    int seen = 0;  // without a mark Down begins at the first row in sight
+    for (std::size_t v = layout_.visible(); v-- > 0;) {
+        const SettingsLine* line = line_at(v);
+        seen = line != nullptr && !line->heading ? static_cast<int>(line->row) : seen;
+    }
     const auto last = static_cast<int>(list_.rows.size()) - 1;
-    const int next = focus_ ? std::clamp(static_cast<int>(*focus_) + direction, 0, last) : (direction > 0 ? 0 : last);
+    const int next =
+        focus_ ? std::clamp(static_cast<int>(*focus_) + direction, 0, last) : (direction > 0 ? seen : last);
     focus_ = static_cast<std::size_t>(next);
     for (std::size_t i = 0; i < lines_.size(); ++i) {
         if (!lines_[i].heading && lines_[i].row == *focus_) {

@@ -878,6 +878,13 @@ TEST_CASE("settings: after a page of scrolling Space changes a row in sight (#13
     Fixture f;
     f.screen.handle(key(ui::Key::page_down));
     CHECK_FALSE(f.screen.focus());  // no mark before, none after
+    // Down goes on from what is in sight, not from the top (#1391).
+    const std::size_t scrolled = f.screen.scroller().first();
+    REQUIRE(scrolled > 1);
+    f.screen.handle(key(ui::Key::down));
+    CHECK(f.screen.focus().value_or(0) > 0);
+    CHECK(f.screen.scroller().first() + 1 >= scrolled);  // at most the heading above it comes into sight
+    CHECK(in_sight(f.screen));
     f.screen.handle(key(ui::Key::home));
     f.screen.handle(key(ui::Key::down));
     REQUIRE(f.screen.focus() == 0);

@@ -480,6 +480,13 @@ TEST_CASE("rules screen: after a page of scrolling Space switches an option in s
     LongFixture f;
     f.screen->handle(key(ui::Key::end));
     CHECK_FALSE(f.screen->state().cursor);  // no mark before, none after
+    // Down goes on from what is in sight, not from the top (#1391).
+    const std::size_t scrolled = f.screen->scroller().first();
+    REQUIRE(scrolled > 1);
+    const std::size_t top = f.screen->line_at(0)->row;
+    f.screen->handle(key(ui::Key::down));
+    CHECK(f.screen->state().cursor == top);
+    CHECK(f.screen->scroller().first() == scrolled);
     f.screen->handle(key(ui::Key::home));
     f.screen->handle(key(ui::Key::down));
     REQUIRE(f.screen->state().cursor == 0);
