@@ -248,7 +248,7 @@ std::vector<SettingRow> make_rows() {
             v.widescreen = static_cast<Widescreen>(std::clamp(mode, 0, static_cast<int>(Widescreen::fill)));
         },
         kWidescreenChoices});
-    // The picture size (app/picture_row.hpp) is dimmed while this one is not "Crisp", so "Defaults" sets both here.
+    // The picture size (app/picture_row.hpp) is dimmed while this one is off, so "Defaults" sets both here.
     rows.back().reset = [](ComfortSettings& v) {
         v.widescreen = default_comfort_settings().widescreen;
         v.picture_size = 0;
