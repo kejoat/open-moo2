@@ -106,9 +106,14 @@ std::optional<std::filesystem::path> sibling(const std::filesystem::path& path, 
 }
 
 // The last component of a name as written in a cue sheet ("C:\x\game.bin", "sub/game.bin" -> "game.bin"): a sheet
-// must not be able to point anywhere but next to itself.
+// must not be able to point anywhere but next to itself. On Windows "C:game.bin" names a drive too (#1333).
 std::string base_name(std::string_view name) {
-    const std::size_t cut = name.find_last_of("/\\");
+#if defined(_WIN32)
+    constexpr std::string_view kCuts = "/\\:";
+#else
+    constexpr std::string_view kCuts = "/\\";
+#endif
+    const std::size_t cut = name.find_last_of(kCuts);
     return std::string(cut == std::string_view::npos ? name : name.substr(cut + 1));
 }
 
@@ -380,7 +385,7 @@ DiscResult<CueTrack> parse_cue(std::string_view text, std::string_view where) {
             if (!type.empty() && upper(type) != "BINARY") {
                 return fail(DiscErrorCode::unsupported_format,
                             std::format("{}: line {}: FILE type '{}' is not supported (only BINARY images)", where,
-                                        line_no, type));
+                                        line_no, to_valid_utf8(type)));
             }
             current_file = std::move(name);
             have_file = true;
@@ -409,7 +414,7 @@ DiscResult<CueTrack> parse_cue(std::string_view text, std::string_view where) {
                 return fail(DiscErrorCode::unsupported_format,
                             std::format("{}: line {}: track mode '{}' is not supported (MODE1/2048, MODE1/2352 and "
                                         "MODE2/2352 are)",
-                                        where, line_no, mode));
+                                        where, line_no, to_valid_utf8(mode)));
             }
             found.file = current_file;
             in_data_track = true;
@@ -421,7 +426,7 @@ DiscResult<CueTrack> parse_cue(std::string_view text, std::string_view where) {
                 !parse_msf(trim(rest.substr(cut)), frames)) {
                 return fail(DiscErrorCode::bad_cue,
                             std::format("{}: line {}: unreadable INDEX '{}' (expected 'INDEX nn mm:ss:ff')", where,
-                                        line_no, rest));
+                                        line_no, to_valid_utf8(rest)));
             }
             if (number == 1) {
                 found.index01_frames = frames;
