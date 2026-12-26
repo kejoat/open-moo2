@@ -46,6 +46,8 @@ public:
     }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "arrival-report"; }
+    // The original's field has no sound (docs/re/game-audio.md).
+    [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.

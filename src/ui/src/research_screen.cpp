@@ -361,11 +361,12 @@ ResearchBoxScreen::ResearchBoxScreen(std::shared_ptr<const ResearchBoxArt> art, 
     OPENMOO2_LOG_DEBUG("ui", "research screen: opened, advisor {}", advisor());
 }
 
+// The original's headers, arrows and CANCEL are buttons; the fields of research and what closes a list have no sound.
 ClickSound ResearchBoxScreen::click_sound(render::Point at) const {
     const bool button = state_.list ? research_list_up_rect(mode(), state_.list->slot).contains(at) ||
                                           research_list_down_rect(mode(), state_.list->slot).contains(at)
-                                    : !advisor() && kResearchCancelRect.contains(at);
-    return button ? ClickSound::button : ClickSound::field;
+                                    : header_at(at).has_value() || (!advisor() && kResearchCancelRect.contains(at));
+    return button ? ClickSound::button : ClickSound::none;
 }
 
 std::optional<std::size_t> ResearchBoxScreen::header_at(render::Point at) const noexcept {

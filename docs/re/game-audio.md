@@ -38,7 +38,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 | Tactical combat | random 4-6 | yes | background again on leaving | **verified** 2026-12-24 (one battle played from the same save twice: once track 4, once 6; background when it ended) |
 | Ship design screen | 8 | yes | background | **verified** 2026-12-24 |
 | Ground combat (an invasion) | 10 | yes | background | **verified** 2026-12-24 (two invasions); all sounds stop when it opens and when it closes; `cue_for_screen("ground-combat")` (#229) |
-| Technology / science screen (tech chosen, tech stolen or captured); the advisor dialog that asks for new research, not the research box over the map (#253) | HD 17 (117) | no | random background when it closes | **verified** 2026-12-24 for the advisor dialog and a finished field (follow-up -2); stolen and captured ones *static* |
+| Technology / science screen (tech chosen, tech stolen or captured); the advisor dialog that asks for new research, not the research box over the map (#253) | HD 17 (117) | no | random background when it closes | **verified** 2026-12-24 for the advisor dialog and a finished field (follow-up -2), 2026-12-26 for a theft; captured ones *static*. The scene and the advisor dialog after it ask **once**: read until the jingle has ended, the dialog opens with the background music (2026-12-26). Every further scene (a theft, then a finished field) asks for the background when the one before closes and then for the jingle again |
 | News broadcast of an event | HD 18 (118) | yes | background after | **verified** 2026-12-24 (two broadcasts) |
 | Galactic council screen | HD 19 (119) | yes | background after | **verified** 2026-12-24 (one meeting; the background after it *static*) |
 | Antaran room screen | HD 20 (120) | yes | background after | **verified** 2026-12-24 in the running game (one visit) and with the original's own routine in the emulator (0x14AAC: track 120, looped, at 0x14AE9; background at 0x14BC9) |
@@ -66,9 +66,9 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 
 | Entry | Role | Mark |
 |---|---|---|
-| 41 | fields without a picture: the items of the main menu, choices and switches of the options, planets, stars and fleets on the map, the value boxes of the map, the answers of questions | *verified* 2026-12-24 |
-| 40 | buttons with a picture: ACCEPT and CANCEL of the options, TURN, the buttons over a beaten colony | *verified* 2026-12-24 |
-| none | Escape, a click that only closes a box or turns a page (news, turn summary, science room), the volume bars while they move | *verified* 2026-12-24 |
+| 41 | fields without a picture: the items of the main menu, choices and switches of the options, planets, stars and fleets on the map, the value boxes of the map, the answers of questions; any click that closes a notice (reports of the spies), a help box, the warning that names an attacker, the combat report and the list after a bombing | *verified* 2026-12-24, the boxes 2026-12-26 |
+| 40 | buttons with a picture: ACCEPT and CANCEL of the options, TURN, the buttons over a beaten colony, the headers of the research box and of the advisor dialog | *verified* 2026-12-24, the headers 2026-12-26 |
+| none | Escape; the news, the science room, the whole turn summary (rows, arrows, CLOSE), the box of a leader's new level, the report of an arrival; the fields of research (box and advisor dialog) and a click beside the open list there; the empty space of the map; the volume bars while they move | *verified* 2026-12-24, all but the first two and the bars 2026-12-26 |
 | 33 | the sample when the sound bar of the GAME menu is let go | *verified* 2026-12-24 |
 | 51 | **only in network games:** a new turn has come (0xFC65F), a battle of the player begins or its result opens (0xE859D, 0xEA3A0, 0xEA4B1); besides that a cheat of the colony screen (0xC013E). Not played in a game at one computer: not at the end of a turn, with one, two or three humans, nor when a battle report or a colony screen opens (*verified* 2026-12-24: every call recorded). The Remake plays it at the end of a turn, Classic does not | the network places *static* (all five calls of the program) |
 | 53, 54 | the opening of the main menu: 53 while the monitor moves in, 54 when it stops or is skipped ([`new-game.md`](new-game.md)) | *verified* 2026-12-24 |
@@ -113,9 +113,10 @@ source exists.
 - `--mute`, headless runs and the tests' `OPENMOO2_MUTE` use silent sinks; the music clock is simulated from the
   screen ticks so that a one-shot track still ends and its follow-up starts. Every decision is logged at info level
   (`audio` module: `music: cue ... -> track N`, `effect: ... (entry N)`), which is what headless checks read.
-- Screens choose the music by their name (`audio::cue_for_screen`); popups keep the current music; the diplomacy screen
+- Screens choose the music by their name (`audio::cue_for_screen`); popups keep the current music. A screen that is in front only until its next clock tick counts too
+  (`app::tick_screens`, `GameAudio::pass_screen`): the window that opens right after a battle, a landing, a talk or the invaders' room has the background music, as in the original. The diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
-  field click (entry 41); ending a turn plays entry 51 in the Remake only.
-- Classic and Remake alike. Not done yet: per-field sounds (only the default click), the combat effects of
+  field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields); ending a turn plays entry 51 in the Remake only.
+- Classic and Remake alike. Not done yet: the sounds of single fields on the map and other screens without an own `click_sound` (always the default click), the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).

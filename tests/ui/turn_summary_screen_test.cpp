@@ -65,6 +65,7 @@ TEST_CASE("turn summary: a row opens its subject, the arrows turn pages, a click
     // Without pictures every row counts as one line: 15 rows of 18 pixels fill a page.
     ui::TurnSummaryScreen screen(std::make_shared<const ui::TurnSummaryArt>(), std::vector<std::string>(20, "row"),
                                  open);
+    CHECK(screen.click_sound({320, 240}) == ui::ClickSound::none);  // recorded in the original (#1402)
     openmoo2::test::walk_held(screen);
     CHECK(screen.pages() == 2);
     CHECK(screen.chosen() == 0);
