@@ -602,6 +602,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     }
     const save::SaveFile& s = loaded->save;
     slot.remake = loaded->format == save::SaveFormat::remake;
+    slot.mods = loaded->sidecar && !loaded->sidecar->rule_changes.empty();
     slot.name = s.header.description;
     if (const auto seats = save::living_seats(s); (seats.empty() ? 0 : seats.front().empire) < s.players.size()) {
         const save::Player& player = s.players[seats.empty() ? 0 : seats.front().empire];

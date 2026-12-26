@@ -17,7 +17,7 @@ keeps the original's menus pixel for pixel (`tests/ui/remake_menus_data_test.cpp
 | Controls | Steuerung | keys and mouse |
 | Interface | Anzeige | language, information on map and lists, windows, messages |
 | Accessibility | Barrierefrei | colours, larger boxes, calm pictures |
-| Mods | Mods | nothing yet (#158): dimmed (S75); in the game menu and in the main menu, not on the options screen (S79) |
+| Mods | Mods | the window Mods ([`mods.md`](mods.md) section 4); in the game menu and in the main menu, not on the options screen (S79) |
 
 The German words are the owner's (S85) and the same everywhere: in the game menu, on the options screen and as titles of the pages. The button says "Barrierefrei", the page has the noun as its title.
 
@@ -41,14 +41,14 @@ tutorial), and its eight letters fill the button like the words around it.
 - Made from the panel at run time: rows 34 to 123 (two rows of sockets) twice more at 163 and 253; between them 39
   plain rows: 124 to 136, 286 to 297 and 296 to 283 upside down, which meet where they fit best. No new drawing.
 - A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in our lettering (below).
-  Held: orange, two rows lower. Dimmed (Mods): the original's own dimmed buttons of this menu.
+  Held: orange, two rows lower. Dimmed (SAVE of a game that cannot be saved): the original's own dimmed buttons of this menu.
 - Save and Load open the original's own pages, unchanged. A page of the settings stands in the place of the menu.
 - **Classic, or pictures of another size (a mod):** the original's first page.
 
 ## Main menu (#539, S79, S81, S85)
 
-- **Three new entries:** Campaign between New Game and several players (S85; what it opens: #532 and [`campaign.md`](campaign.md)); Options and, dimmed, Mods
-  between several players and the hall of fame. Pointer and right button say that mods come later. Nine rows in all.
+- **Three new entries:** Campaign between New Game and several players (S85; what it opens: #532 and [`campaign.md`](campaign.md)); Options and Mods
+  between several players and the hall of fame. Pointer and right button say what they are for. Nine rows in all.
 - **There is room for all three** at 640, 854 and 1280 columns: the monitor then stands in rows 107 to 375 of 480, over the station and the stars, clear of
   the logo, the version number (row 436) and the frame's corners. A tenth
   row would touch the collars of the frame's pipes (rows 92 and 389).
@@ -134,7 +134,7 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 - **Dimmed, with the reason in place of the explanation:** the rules in a running game; "Watch the game again" without a game; the five switches of a
   battle's own options while a turn runs (the battle changes them itself). A click on a dimmed line changes nothing.
 - F1 on a page says what the keys do. The file is written on Accept, or when the program is closed with the page open (#787).
-- **Mods** has no page until there are mods (S75).
+- **Mods** is no page of the settings but a window of its own ([`mods.md`](mods.md) section 4).
 - When the menus cannot be made (pictures of another size, a mod), F10 and the original's settings page lead to a small dialog with the six names
   (`open_settings_menu`).
 
@@ -164,7 +164,7 @@ A rule option needs none of this: it appears in the Rules window by itself. No s
 |---|---|
 | everywhere | arrows move from button to button, Enter presses, Escape goes back one step, F1 lists the keys |
 | game menu | S, L, N, Q as in the original; G Graphics, U Sound, P Gameplay, C Controls, I Interface, A Accessibility, M Mods, R or Escape back; O (the old settings page) opens Gameplay |
-| main menu | as in the original, O for the options, A for the campaigns, both also while the monitor still moves in; Mods gets its key with mod support |
+| main menu | as in the original, O for the options, A for the campaigns, both also while the monitor still moves in; D for Mods (M is the original's key for several players) |
 | a page of the settings | A, D, C (German U, S, A): Accept, Default, Cancel, the first letters of the words shown; Enter is Accept, Escape and F10 are Cancel; arrows, Space, Page Up and Down, Home, End as before |
 | options screen | the same letters as in the game menu, without M; Escape is Cancel |
 | F10 | main menu and the steps of a new game: options screen. In a game: the game menu, over any screen; away from the map its first four buttons are dimmed. Pressed again it closes |

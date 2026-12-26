@@ -433,3 +433,18 @@ TEST_CASE("keys while somebody types: the field's, but for the list of keys and 
     CHECK(whose(platform::keys::tab) == TypingKey::field);
     CHECK(whose(f(5)) == TypingKey::nobody);
 }
+
+TEST_CASE("options: mods belong to the Remake (#158)", "[app][options][mods]") {
+    const auto ok = parse({"--mod", "a.ommod", "--mod", "folder", "--mods-dir", "all"});
+    CHECK(ok.error.empty());
+    CHECK(ok.options.mods == std::vector<std::string>{"a.ommod", "folder"});
+    CHECK(ok.options.mods_dir == "all");
+    CHECK(parse({"--no-mods"}).options.no_mods);
+    CHECK_FALSE(parse({"--mod"}).error.empty());
+    CHECK_FALSE(parse({"--mods-dir"}).error.empty());
+    CHECK_FALSE(parse({"--no-mods", "--mod", "a.ommod"}).error.empty());
+    // Classic refuses both; --no-mods is what it does anyway.
+    CHECK_FALSE(parse({"--classic", "--mod", "a.ommod"}).error.empty());
+    CHECK_FALSE(parse({"--classic", "--mods-dir", "all"}).error.empty());
+    CHECK(parse({"--classic", "--no-mods"}).error.empty());
+}
