@@ -127,7 +127,7 @@ TEST_CASE("turn events: a turn without a window tells of foreign fleets, too", "
     CHECK(fleet_lines(s).size() == 1);
     CHECK(app::collect_turn_events(s).fleets_now.size() == 1);  // else the next turn takes it for a new one
     place(s, 0, kHome);
-    CHECK(fleet_lines(s) == std::vector<std::string>{"A fleet of Blues is at Home."});
+    CHECK(fleet_lines(s) == std::vector<std::string>{"Blues: a fleet is at Home."});
 }
 
 TEST_CASE("turn events: the line about a sabotage leads to the colony where it happened", "[app][log]") {

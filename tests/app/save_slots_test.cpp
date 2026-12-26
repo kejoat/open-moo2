@@ -905,9 +905,10 @@ TEST_CASE("the end of a game changes no save, also when the window is closed the
         fs::create_directories(slot / "in-the-way");
         CHECK(app::close_program(g.options, g.session, true) == nullptr);
         CHECK_FALSE(fs::exists(g.root / ("CLOSED" + suffix)));
-        // The next game is saved again.
+        // The next game is saved again, once something was played in it: a mere look writes nothing (#1122).
         fs::remove_all(slot);
         REQUIRE(app::load_game(g.options, g.session, content::from_utf8(g.options.load)).has_value());
+        become_another_game(g.session);
         CHECK(app::close_program(g.options, g.session, true) == nullptr);
         CHECK(app::read_save_slot(slot, app::kAutoSaveSlot).stardate_x10 == 35001);
     }

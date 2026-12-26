@@ -581,7 +581,7 @@ TEST_CASE("hotseat: the Remake tells no known fleet as new after a load (#1170, 
     const auto loaded = given.open(play->session.save_dir / "SAVE10.omsave");
     loaded->sit(0);
     // Computer empires may send fleets in this turn as well: only those of human 0 are counted.
-    const std::string stands = "A fleet of " + play->session.save->players[0].race + " is at ";
+    const std::string stands = play->session.save->players[0].race + ": a fleet is at ";
     std::array<std::vector<std::string>, 2> lines;
     for (std::size_t k = 0; k < 2; ++k) {
         Table& t = k == 0 ? *play : *loaded;
