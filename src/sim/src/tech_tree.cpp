@@ -13,9 +13,10 @@ namespace {
 
 // Offsets inside the player record (docs/re/research.md section 1).
 constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1D1, kOffTargetField = 0x321,
-              kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
-constexpr int kSelectable = 1, kKnown = 3;
+              kOffTargetApp = 0x322, kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5;
+constexpr int kNotOffered = 0, kSelectable = 1, kKnown = 3;
 constexpr int kFieldDone = 3;
+constexpr int kGovernmentField = 6;  // its technologies are the next forms of the four governments
 
 }  // namespace
 
@@ -27,6 +28,13 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
     const int target_field = byte(kOffTargetField);
     const int target_app = byte(kOffTargetApp);
     const bool every = byte(kOffFreeResearch) == 1 || is_special_research_field(target_field);
+    // A technology the empire is not offered. When the race cannot choose, most of these are only hidden, and nobody
+    // may learn from the tree which one the lot has taken: there only what is sure for every such race is told.
+    const bool hides = byte(kOffRandomResearch) != 0;
+    const auto never = [&](int field, int app, int have) {
+        return own && have == kNotOffered &&
+               (!hides || field == kGovernmentField || left_out_of_game(state->options, rules, app));
+    };
     std::array<std::vector<TreeStep>, kResearchColumns> out{};
     for (std::size_t place = 0; place < out.size(); ++place) {
         const auto column = static_cast<std::size_t>(std::clamp(rules.column_order[place], 1, kResearchColumns) - 1);
@@ -54,6 +62,8 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
                     entry.state = TreeAppState::known;
                 } else if (step.finished) {
                     entry.state = TreeAppState::passed_over;
+                } else if (!step.repeatable && never(field, app, have)) {
+                    entry.state = TreeAppState::never;
                 }
                 step.apps.push_back(entry);
             }
