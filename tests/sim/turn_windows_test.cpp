@@ -415,12 +415,12 @@ TEST_CASE("turn windows: the command's text form", "[sim][reports]") {
     const auto back = parse_command(to_text(c));
     REQUIRE(back);
     CHECK(*back == c);
-    for (const auto kind : {ReadReport::Kind::leader, ReadReport::Kind::spies}) {
+    for (const auto kind : {ReadReport::Kind::leader, ReadReport::Kind::spies, ReadReport::Kind::no_room}) {
         const auto same = parse_command(to_text(read(kind, 7)));
         REQUIRE(same);
         CHECK(*same == read(kind, 7));
     }
-    CHECK(!parse_command("read 0 6 0"));
+    CHECK(!parse_command("read 0 7 0"));
     CHECK(!parse_command("read 0"));
 }
 

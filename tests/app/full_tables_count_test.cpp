@@ -4,9 +4,9 @@
 // colonies and ships get. Owner's PC only:
 //   MOO2_LBX_DIR=<data folder> OPENMOO2_FULL_TABLES="EMPIRES SIZE DIFFICULTY TECH TACTICAL SEED TURNS FILE [OPTION...]"
 //   openmoo2_tests "[.full-tables]"
-// The recommended rules of the Remake and every OPTION; one with a minus before it is off.
-// Appends to FILE one line per turn (the header names the columns) and every 25 turns the share of each empire; every
-// 100 turns the game is kept beside FILE for the measurement of a turn's time.
+// The recommended rules of the Remake and every OPTION; one with a minus before it is off, ships=N sets the ship
+// records. Appends to FILE one line per turn (the header names the columns) and every 25 turns the share of each
+// empire; every 100 turns the game is kept beside FILE for the measurement of a turn's time.
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -149,8 +149,11 @@ TEST_CASE("full tables: whole games of computer players in the largest galaxies 
     app::open_assets(g.session);
     g.session.new_game_rule_options = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
                                                           sim::default_preset(sim::RuleMode::remake));
+    std::size_t ships = 0;  // ships=N: so many ship records in a game with more room; 0 = as the rule makes them
     for (std::string option; words >> option;) {
-        if (option[0] == '-') {
+        if (option.starts_with("ships=")) {
+            ships = std::stoul(option.substr(6));
+        } else if (option[0] == '-') {
             std::erase(g.session.new_game_rule_options, option.substr(1));
         } else {
             g.session.new_game_rule_options.push_back(option);
@@ -168,6 +171,11 @@ TEST_CASE("full tables: whole games of computer players in the largest galaxies 
     REQUIRE(map);
     save::SaveFile first = *g.session.save;
     first.players[0].raw[save::kSeatControlOffset] = 0;  // the computer plays the human's empire too
+    if (ships != 0) {
+        REQUIRE(first.ship_count < ships);
+        REQUIRE(ships < first.ships.size());
+        first.ships.resize(ships);
+    }
     g.session.save = std::make_shared<const save::SaveFile>(std::move(first));
 
     out << "game " << what << '\n'

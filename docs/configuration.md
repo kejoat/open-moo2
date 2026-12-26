@@ -468,6 +468,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.star_cluster: Dense star cluster
 ##    opt.galaxy.triple_stars: Three times the stars
 ##    opt.newgame.post_warp_start: Start with more technologies
+##  * opt.newgame.room_for_ships: Room for more ships in large games
 ##    opt.research.dearer_late_fields: Dearer late technologies
 ##    opt.research.keep_surplus: Surplus research is kept
 ##    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
