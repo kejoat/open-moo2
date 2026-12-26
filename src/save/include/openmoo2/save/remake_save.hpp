@@ -174,6 +174,7 @@ struct RemakeReadOptions {
                                                                   RemakeReadOptions options = {});
 // Validates like the parser (a value that would not parse back is an error) and writes the canonical file (sections in
 // the writer's order, unknown sections after the known ones, the SHA-256 at the end). Always the newest version.
+// A line of the message log or of the notes that is no text is left out and named in the log: it costs no save (#1264).
 [[nodiscard]] Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save,
                                                                  std::string_view name = "<memory>");
 
