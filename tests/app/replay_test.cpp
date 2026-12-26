@@ -341,6 +341,35 @@ TEST_CASE("replay: with the switch off a recording that the save brought goes on
     }
 }
 
+TEST_CASE("replay: an order longer than a recording takes is recorded as what it left (#1332)", "[app][replay]") {
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    app::Session s;
+    s.rules = load_rules();
+    s.save = std::make_shared<const save::SaveFile>(std::move(*parsed));
+    s.comforts = ComfortFeatures{};
+    s.game_mode = save::SidecarMode::modern;
+    s.replay.load(s, {});
+    REQUIRE(s.replay.recording());
+    sim::SetBuildQueue queue;
+    for (std::uint16_t ship = 0; ship < 25; ++ship) {
+        sim::DesignRecordBytes bytes{};
+        queue.refits.push_back({.ship = ship, .design = std::nullopt, .kept = bytes});
+    }
+    const sim::Command order{.player = 0, .order = queue};
+    REQUIRE(sim::to_text(order).size() > sim::kMostOrderText);
+    // The game goes on as after an order: the save is another one, then the recorder hears of the order.
+    save::SaveFile next = *s.save;
+    next.players[0].treasury_bc += 5;
+    s.save = std::make_shared<const save::SaveFile>(std::move(next));
+    s.replay.ordered(s, order);
+    const auto kept = app::parse_replay(s.replay.encode(s, *s.save));
+    REQUIRE(kept.has_value());  // an order of that length would be called damage
+    REQUIRE(kept->record.entries.size() == 1);
+    CHECK(kept->record.entries.front().kind != app::ReplayEntry::Kind::order);
+    CHECK(kept->end == app::replay_digest(app::replay_image(*s.save)));
+}
+
 TEST_CASE("message log: only the player's own number cuts what a save brought (#989)", "[app][log]") {
     app::Session s;
     s.comforts = ComfortFeatures{};

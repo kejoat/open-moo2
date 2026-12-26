@@ -102,6 +102,50 @@ TEST_CASE("save limits: a game with the longest orders can be saved in both mode
     }
 }
 
+// Refits that are taken out of the list again stay in the order, with a design each (#1332).
+TEST_CASE("save limits: an order longer than a line goes on in the next ones", "[save][remake-save][limits]") {
+    sim::DesignRecordBytes bytes{};
+    bytes.fill(0xFF);
+    sim::SetBuildQueue queue{.colony = 249};
+    for (std::uint16_t ship = 0; ship < 60; ++ship) {
+        queue.refits.push_back({.ship = ship, .design = std::nullopt, .kept = bytes});
+    }
+    const std::string text = sim::to_text({.player = 0, .order = queue});
+    REQUIRE(text.size() > 2 * kSidecarCommandMax);
+    const std::vector<std::string> lines = journal_lines(35010, text);
+    REQUIRE(lines.size() >= 3);
+    // Joined again they are the order; every line begins with its date and none is too long.
+    std::string joined;
+    for (std::size_t k = 0; k < lines.size(); ++k) {
+        CHECK(lines[k].size() <= kSidecarCommandMax);
+        const std::string head = k == 0 ? "35010 " : "35010 + ";
+        REQUIRE(lines[k].starts_with(head));
+        joined += (k == 0 ? "" : " ") + lines[k].substr(head.size());
+    }
+    CHECK(joined == text);
+    // Orders of a usual length stay one line, up to the last letter that fits.
+    CHECK(journal_lines(35010, "tax 0 20") == std::vector<std::string>{"35010 tax 0 20"});
+    const std::string full(kSidecarCommandMax - 6, 'x');
+    CHECK(journal_lines(35010, full) == std::vector<std::string>{"35010 " + full});
+    CHECK(journal_lines(35010, full + "y") == std::vector<std::string>{"35010 " + full, "35010 + y"});
+
+    const fs::path dir = test::unique_root("save-limits-order");
+    fs::create_directories(dir);
+    const SaveFile game = a_game();
+    Sidecar remake = settings(SidecarMode::modern);
+    remake.journal = lines;
+    CHECK(write_remake_game(dir / "a.omsave", game, remake, kOriginNewGame, "").empty());
+    Sidecar classic = settings(SidecarMode::classic);
+    classic.journal = lines;
+    CHECK(write_save_with_sidecar(dir / "A.GAM", game, classic).empty());
+    for (const char* name : {"a.omsave", "A.GAM"}) {
+        const auto back = load_save_with_sidecar(dir / name);
+        REQUIRE(back.has_value());
+        REQUIRE(back->sidecar.has_value());
+        CHECK(back->sidecar->journal == lines);
+    }
+}
+
 TEST_CASE("save limits: a very long game can be saved, its journal loses the oldest orders",
           "[save][remake-save][limits]") {
     const fs::path dir = test::unique_root("save-limits-long");

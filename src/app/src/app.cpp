@@ -20,6 +20,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1784,7 +1785,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
             static_cast<std::int16_t>(state->players.i16(session.viewer, kCommandUsed) - used_before);
         session.new_ships_unread.leaving = new_ships_leaving(session.viewer, ships_before, state->ships);
     }
-    session.journal.push_back(std::format("{} {}", state->stardate, text));
+    std::ranges::move(save::journal_lines(state->stardate, text), std::back_inserter(session.journal));
     session.undo.ordered(command, state->rng.seed() != generator);
     if (!rules->small.fix_job_memory) {
         session.replay.jobs(session, jobs_before, fresh_jobs, state->economy_shell.job_memory);

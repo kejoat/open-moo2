@@ -112,6 +112,22 @@ std::string_view to_string(SidecarErrorCode code) noexcept {
     return "?";
 }
 
+// See the header. A word without a blank in reach is cut where the line is full; no order has one.
+std::vector<std::string> journal_lines(std::int64_t stardate, std::string_view text) {
+    std::vector<std::string> out;
+    std::string line = std::format("{} ", stardate);
+    while (line.size() + text.size() > kSidecarCommandMax) {
+        const std::size_t room = kSidecarCommandMax - line.size();
+        const std::size_t blank = text.rfind(' ', room);
+        const bool word = blank == std::string_view::npos || blank == 0;
+        out.push_back(line + std::string{text.substr(0, word ? room : blank)});
+        text.remove_prefix(word ? room : blank + 1);
+        line = std::format("{} + ", stardate);
+    }
+    out.push_back(line + std::string{text});
+    return out;
+}
+
 Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string_view name) {
     Sidecar sc;
     bool have_header = false;

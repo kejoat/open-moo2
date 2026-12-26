@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <iterator>
 #include <set>
 #include <system_error>
 #include <utility>
@@ -22,6 +23,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -239,7 +241,7 @@ sim::NewGameSettings settings_of(const Session& session, const campaign::Package
 // The orders of the campaign in the journal of the game, beside the player's.
 void note_orders(Session& session, std::int64_t stardate, const sim::MissionStep& step) {
     for (const std::string& order : step.journal) {
-        session.journal.push_back(std::format("{} {}", stardate, order));
+        std::ranges::move(save::journal_lines(stardate, order), std::back_inserter(session.journal));
     }
 }
 
