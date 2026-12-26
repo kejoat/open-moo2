@@ -461,6 +461,10 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             // The entry says what the turn ran with, also in a game that took the setting over on the way (#940).
             set_ship_initiative(*shadow_.sidecar, shadow_.options.ship_initiative);
             shadow_.council_winner = entry.council_winner;
+            // The turn draws for the player who sat there, not for the empire that is looked at (#1120).
+            if (const auto block = save::read_galaxy_block(*shadow_.save, "replay")) {
+                shadow_.viewer = block->current_player;
+            }
             if (const std::string error = end_turn(shadow_); !error.empty()) {
                 OPENMOO2_LOG_WARN("app", "replay: {}", error);
                 if (stops_the_game(shadow_, error)) {
