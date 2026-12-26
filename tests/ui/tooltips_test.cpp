@@ -46,7 +46,7 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
               "Treasury: 200 BC\n-4 BC a turn");
         CHECK(ui::map_panel_tooltip({x, 150}, {width, 480}, e, Language::english, 0) == "Command points: 5 of 7 used");
         CHECK(ui::map_panel_tooltip({x, 230}, {width, 480}, e, Language::german, 1) == "Nahrung: +3 pro Spielzug");
-        CHECK(ui::map_panel_tooltip({x, 300}, {width, 480}, e, Language::german, 1) == "Frachtschiffe: 10 von 13 frei");
+        CHECK(ui::map_panel_tooltip({x, 300}, {width, 480}, e, Language::german, 1) == "Frachter: 10 von 13 frei");
         CHECK(
             ui::map_panel_tooltip({x, 380}, {width, 480}, e, Language::english, 0).starts_with("Research: 44 points"));
         CHECK(ui::map_panel_tooltip({x, 30}, {width, 480}, e, Language::english, 0).empty());   // the stardate
