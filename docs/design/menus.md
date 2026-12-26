@@ -174,7 +174,7 @@ The letters are the same in both languages.
 ## Every setting
 
 114 rows on six pages: 107 settings of `openmoo2.ini`, six lines that open a window and one that shows the tips again. The player's own keys stand behind "change the keys",
-20 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
+24 keys stay in the file (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
 Before: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
@@ -343,7 +343,8 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
 | `build_list` | the player's lists, changed with their own window |
-| `game_last_slot`, `game_declined_states`, `new_game_*`, `last_rules_classic`, `tutorial_offered` | the program's memory |
+| `game_last_slot`, `game_declined_states`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered`, `tutorial_step` | the program's memory |
+| `ship_initiative` | a rule of each game in the Remake (#940), in the row "rule changes" |
 
 The rule options themselves (147 fixes, 44 changes, two of them ways of one rule, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
