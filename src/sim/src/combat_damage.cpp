@@ -12,6 +12,7 @@ namespace openmoo2::sim {
 namespace {
 // Internal-system kinds chosen for a hit.
 constexpr int kStructure = 0, kShield = 2, kWeapon = 3, kDrive = 5, kArmour = 7, kComputer = 8, kSpecial = 9;
+constexpr int kMissed = -1000;  // a roll below every threshold
 }  // namespace
 
 // ---- beam to-hit and damage (0x39406, 0x39434, 0x394f7) ------------------------------------------------------------
@@ -99,7 +100,22 @@ BeamAim Combat::beam_aim(int a, int t, int weapon, int mods, int at_missile) con
     aim.low = s16(lo);
     aim.high = static_cast<int>(hi);
     aim.threshold = s16(std::min(40 - to_hit, 95));
+    aim.least_throw = least_throw(aim.diff, to_hit, aim.flags);
     return aim;
+}
+
+// 1.31 lets the whole advantage over the defence make up for the distance, and its threshold ends at 95: 94 points more
+// hit at every distance. With the rule, what is above a sure hit near by counts half against the distance. The chance
+// is never above the original's, so only throws that hit there become misses here; the others keep their roll, and with
+// it the damage they do in the original.
+int Combat::least_throw(int diff, int to_hit, int flags) const noexcept {
+    constexpr int kAlwaysHits = 0x400;
+    if (!r_.distance_counts_more || (flags & kAlwaysHits) != 0) {
+        return 1;
+    }
+    const int near_by = 61 + diff;  // percent
+    const int chance = std::min(near_by, 100) + std::max(near_by - 100, 0) / 2 + to_hit;
+    return 101 - std::clamp(chance, 5, 100);
 }
 
 // The original tests the ship record with the target's number even for a missile target. Behind the last ship the
@@ -111,6 +127,9 @@ bool Combat::dodges_beams(int t, int at_missile) const {
 
 // The last five throws always count as 100; one weapon always rolls 100.
 int Combat::beam_roll(const BeamAim& aim, int thrown) noexcept {
+    if (thrown < aim.least_throw) {
+        return kMissed;
+    }
     if ((aim.flags & 0x400) != 0 || s16(thrown) > 95) {
         return 100;
     }
@@ -140,7 +159,7 @@ BeamResult Combat::beam_fire(int a, int t, int weapon, int mods, int at_missile)
     for (int shot = 0; shot < aim.shots && go; ++shot) {
         int roll = beam_roll(aim, rnd(100));
         if (dodges_beams(t, at_missile) && rnd(100) <= 30) {
-            roll = -1000;
+            roll = kMissed;
         }
         if (s16(roll) < aim.threshold) {
             continue;

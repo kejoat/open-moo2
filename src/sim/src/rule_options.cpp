@@ -1000,6 +1000,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Schiff "
      "des Angreifers verloren und das des Verteidigers ist frei. Option: Das Schiff des Verteidigers geht verloren und "
      "das des Angreifers ist frei."},
+    {"opt.combat.distance_counts_more", O, false, true, "Distance has more impact", "Entfernung zählt mehr",
+     "1.31: a beam attack far above the defence hits at every distance. Option: what is above a sure hit counts only "
+     "half against the distance, so from far away strong ships miss, too. Close by nothing changes. For everybody. "
+     "Computed battles know no distance.",
+     "1.31: Ein Strahlenangriff weit über der Abwehr trifft auf jede Entfernung. Option: Was über einem sicheren "
+     "Treffer "
+     "liegt, zählt nur halb gegen die Entfernung; aus der Ferne schießen also auch starke Schiffe daneben. In der Nähe "
+     "ändert sich nichts. Gilt für alle. Berechnete Kämpfe kennen keine Entfernung."},
     {"opt.combat.officers_help_fighters", O, false, true, "Officers strengthen fighters", "Offiziere stärken die Jäger",
      "1.31: an officer who raises the damage of the fleet's weapons does nothing for its fighters. Option: their beams "
      "and bombs get the same bonus, as long as his ship is in the battle. For everybody. Computed battles have no "
