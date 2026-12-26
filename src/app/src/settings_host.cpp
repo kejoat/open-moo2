@@ -9,6 +9,7 @@
 #include <iterator>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
@@ -458,6 +459,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
     } else {
         window->set_use(ui::RulesUse::settings);
         window->offer_galaxy_settings();
+        window->follow_dimensions(dimensions_of(session));
         window->set_newer(remembered_choice(session, sim::RuleMode::remake).newer);
     }
     window->show_page(page);

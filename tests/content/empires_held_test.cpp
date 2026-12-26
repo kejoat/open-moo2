@@ -27,8 +27,8 @@ namespace {
 
 constexpr std::uint32_t kSeeds = 1000;
 // The maps: as they are, wide, the stars on the next smaller map, homes closer together, and mixtures.
-constexpr std::array<const char*, 8> kKinds{"normal",          "wide",  "cluster", "closer", "cluster, wide",
-                                            "cluster, closer", "least", "most"};
+constexpr std::array<const char*, 9> kKinds{"normal",          "wide",  "cluster", "closer",     "cluster, wide",
+                                            "cluster, closer", "least", "most",    "least, wide"};
 
 // A kind of galaxy and a number of empires, and what 1000 seeds gave.
 struct Row {
@@ -125,10 +125,10 @@ TEST_CASE("empires held: 1000 galaxies per size, stars, shape and number of empi
                     row.kind = kKinds[kind];
                     row.options.star_step = step;
                     row.options.shape =
-                        kind == 1 || kind == 4 ? sim::GalaxyShape::wide_16_9 : sim::GalaxyShape::original;
+                        kind == 1 || kind == 4 || kind == 8 ? sim::GalaxyShape::wide_16_9 : sim::GalaxyShape::original;
                     row.options.star_cluster = kind == 2 || kind == 4 || kind == 5;
                     row.options.home_distance = static_cast<std::int8_t>(kind == 3 || kind == 5 ? -1 : 0);
-                    if (kind == 6) {  // every other setting at its first step, then at its last
+                    if (kind == 6 || kind == 8) {  // every other setting at its first step, then at its last
                         row.options.planets = row.options.planet_size = row.options.minerals = -1;
                         row.options.climate = row.options.specials = -1;
                         row.options.no_space_monsters = true;

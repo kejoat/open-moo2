@@ -3,8 +3,11 @@
 // The window of the generator's settings (#169) and how the Rules window opens it; no game data.
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -64,18 +67,17 @@ TEST_CASE("galaxy settings screen: clicks choose one step per setting", "[ui][ru
     CHECK(f.done);
 }
 
-TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape five (#435, #1083)", "[ui][rules]") {
+TEST_CASE("galaxy settings screen: the number of stars has four steps, the shape too (#435, #1430)", "[ui][rules]") {
     Fixture f({"opt.galaxy.double_stars"});  // chosen when it was the only step
     CHECK(sim::galaxy_setting_step(sim::galaxy_settings()[8], f.screen.enabled()) == 2);
     f.screen.handle(click(ui::galaxy_step_rect(8, 3)));
     CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.triple_stars"});
     f.screen.handle(click(ui::galaxy_step_rect(8, 1)));
     f.screen.handle(click(ui::galaxy_step_rect(9, 1)));
-    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide"});
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.shape_16_9"});
     f.screen.handle(click(ui::galaxy_step_rect(9, 3)));
-    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.wide_32_9"});
-    f.screen.handle(click(ui::galaxy_step_rect(9, 4)));
-    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.fit_window", "opt.galaxy.half_more_stars"});
+    CHECK(f.screen.enabled() == std::vector<std::string>{"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"});
+    CHECK(sim::galaxy_settings()[9].count == 4);  // "Window" is gone
     // No step reaches into the next one or out of the frame, and the rows end above the help text.
     for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
         for (std::size_t k = 0; k + 1 < sim::galaxy_settings()[s].count; ++k) {
@@ -242,48 +244,65 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
     CHECK(none->most == 8);
 }
 
-TEST_CASE("galaxy settings screen: says which shape fits the window, and what 32:9 is like (#1083)", "[ui][rules]") {
-    Fixture f({"opt.galaxy.fit_window"});
-    CHECK(f.screen.shape_note().empty());  // the settings page: no game is being started
-    sim::GalaxyShape now = sim::GalaxyShape::wide_21_9;
-    f.screen.follow_window([&now](std::optional<std::uint8_t>) { return now; });
-    CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
-    now = sim::GalaxyShape::wide_32_9;  // the player made the window wider
-    CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9. 32:9 is a long, narrow galaxy"));
-    f.screen.set_step(9, 3);
-    CHECK(f.screen.shape_note().starts_with("32:9 is a long, narrow galaxy"));
-    f.screen.set_step(9, 2);
-    CHECK(f.screen.shape_note().empty());
+namespace {
+
+// The sizes as the program's own tables give them.
+sim::DimensionsOf dimensions() {
+    const auto rules = content::load_galaxy_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    return [table = *rules](std::uint8_t size, const sim::GalaxyOptions& options) {
+        return sim::galaxy_dimensions(table, size, options);
+    };
 }
 
-TEST_CASE("galaxy settings screen: the shape for the window follows the number of empires (#1083)", "[ui][rules]") {
-    Fixture f({"opt.galaxy.fit_window"});
-    f.screen.follow_window(
-        [](std::optional<std::uint8_t> empires) { return sim::shape_for_window(1572, 400, 3, empires); });
-    sim::EmpireRoom room;
-    room.wanted = 8;
-    f.screen.offer_empires(room, 3, [](const sim::EmpireRoom&) {});
-    CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9."));
-    const auto press_arrow = [&f](std::size_t arrow) {
-        f.screen.handle(click(ui::galaxy_arrow_rect(arrow)));
-        f.screen.handle(click(ui::galaxy_arrow_rect(arrow), ui::InputEvent::Type::mouse_up));
-    };
-    press_arrow(0);  // seven
-    REQUIRE(f.screen.empires()->players() == 7);
-    CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
-    press_arrow(1);
-    CHECK(f.screen.shape_note().starts_with("With your window as it is now: 32:9."));
-    for (int i = 0; i < 3; ++i) {
-        press_arrow(0);
+}  // namespace
+
+TEST_CASE("galaxy settings screen: the number of stars is the one of the galaxy that is made (#1430)", "[ui][rules]") {
+    Fixture f({"opt.galaxy.shape_32_9"});
+    CHECK(f.screen.stars_words().empty());  // nobody said how large a galaxy is
+    CHECK(f.screen.full_note().empty());
+    f.screen.follow_dimensions(dimensions());
+    CHECK(f.screen.stars_words() == "61 / 110 / 165 / 217 stars");  // the settings: no size is chosen
+    CHECK(f.screen.full_note().empty());
+    f.screen.offer_empires(sim::EmpireRoom{}, 3, [](const sim::EmpireRoom&) {});
+    CHECK(f.screen.stars_words() == "217 stars");
+    f.screen.set_step(9, 0);
+    CHECK(f.screen.stars_words() == "71 stars");
+    f.screen.set_step(9, 1);
+    CHECK(f.screen.stars_words() == "102 stars");
+    f.screen.set_step(9, 2);
+    CHECK(f.screen.stars_words() == "139 stars");
+    f.screen.set_step(8, 1);
+    CHECK(f.screen.stars_words() == "208 stars");
+    CHECK(f.screen.full_note().empty());
+    f.screen.set_step(8, 2);
+    CHECK(f.screen.stars_words() == "254 of 278 stars");
+    CHECK(f.screen.full_note() ==
+          "A galaxy holds at most 254 stars. So this one has 254 instead of 278 and is smaller; the distances stay.");
+}
+
+TEST_CASE("galaxy settings screen: says what 32:9 is like (#1083)", "[ui][rules]") {
+    Fixture f({"opt.galaxy.shape_21_9"});
+    CHECK(f.screen.shape_note().empty());
+    f.screen.set_step(9, 3);
+    CHECK(f.screen.shape_note().starts_with("32:9 is a long galaxy"));
+}
+
+TEST_CASE("rules screen: the wide galaxy of before stands only in a game that has it (#1430)", "[ui][rules]") {
+    const auto reg = sim::rule_option_registry();
+    for (const bool has : {false, true}) {
+        std::vector<std::string> enabled;
+        if (has) {
+            enabled.emplace_back("opt.galaxy.wide_32_9");
+        }
+        ui::RulesScreen screen(nullptr, reg, sim::RuleMode::remake, enabled,
+                               [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+        screen.show_page(ui::RulesPage::changes);
+        const auto listed = [&screen](std::string_view id) {
+            return std::ranges::count(screen.page_rows(), id, [](const sim::RuleOptionDef* d) { return d->id; });
+        };
+        CHECK(listed("opt.galaxy.wide_32_9") == (has ? 1 : 0));
+        CHECK(listed("opt.galaxy.wide") == 0);
+        CHECK(listed("opt.galaxy.shape_32_9") == 1);
     }
-    REQUIRE(f.screen.empires()->players() == 5);
-    CHECK(f.screen.shape_note() == "With your window as it is now: 21:9.");
-    press_arrow(0);
-    CHECK(f.screen.shape_note() == "With your window as it is now: 16:9.");
-    press_arrow(0);
-    CHECK(f.screen.shape_note() == "With your window as it is now: Original.");  // three
-    press_arrow(0);
-    press_arrow(0);
-    REQUIRE(f.screen.empires()->random);  // nobody shall read the number from the shape
-    CHECK(f.screen.shape_note() == "With your window as it is now: Original.");
 }

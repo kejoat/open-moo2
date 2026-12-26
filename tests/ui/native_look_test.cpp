@@ -409,11 +409,17 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
         CHECK(painter.wrap(body, ui::kEmpireHelp.in(lang), 528).size() <= 5);
         // The shape of the galaxy with its longest sentence (#1083); the sixth line belongs to the empires.
         {
-            ui::GalaxySettingsScreen shapes(nullptr, {std::string{sim::kFitWindow}}, nullptr, lang);
-            shapes.follow_window([](std::optional<std::uint8_t>) { return sim::GalaxyShape::wide_32_9; });
-            const sim::GalaxySetting& shape = *sim::galaxy_setting_of(sim::kFitWindow);
+            ui::GalaxySettingsScreen shapes(nullptr, {"opt.galaxy.shape_32_9"}, nullptr, lang);
+            shapes.follow_dimensions([](std::uint8_t, const sim::GalaxyOptions&) {
+                sim::GalaxyDimensions d;
+                d.stars = 254;
+                d.stars_wanted = 652;
+                return d;
+            });
+            shapes.offer_empires(sim::EmpireRoom{}, 3, [](const sim::EmpireRoom&) {});
+            const sim::GalaxySetting& shape = *sim::galaxy_setting_of("opt.galaxy.shape_32_9");
             const std::string help{lang == Language::german ? shape.help_de : shape.help_en};
-            CHECK(painter.wrap(body, help + ' ' + shapes.shape_note(), 528).size() <= 5);
+            CHECK(painter.wrap(body, help + ' ' + shapes.shape_note() + ' ' + shapes.full_note(), 528).size() <= 5);
         }
         // The titles of the help boxes (#514): at most two lines, each inside the box.
         const bool german = lang == Language::german;

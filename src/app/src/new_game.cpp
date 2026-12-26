@@ -151,15 +151,6 @@ std::string refuse_tables(Session& session, const std::string& error) {
     return error;
 }
 
-// The shape "fits my window" means now: that of the map's own area, not of the whole window (#1083). No number of
-// empires = a random one, which the shape must not tell.
-sim::GalaxyShape shape_of_window(const Session& session, std::uint8_t galaxy_size,
-                                 std::optional<std::uint8_t> empires) {
-    const render::Size canvas = session.map_canvas ? session.map_canvas() : render::Size{640, 480};
-    const render::ClipRect area = ui::MapLayout::for_canvas(canvas).area();
-    return sim::shape_for_window(area.x2 - area.x1 + 1, area.y2 - area.y1 + 1, galaxy_size, empires);
-}
-
 // The seed of a game without --seed.
 std::uint32_t clock_seed() {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
@@ -562,13 +553,18 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     window->set_newer(std::move(remembered.newer));
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
-    window->follow_window([&session, size = accepted.galaxy_size](std::optional<std::uint8_t> number) {
-        return shape_of_window(session, size, number);
-    });
+    window->follow_dimensions(dimensions_of(session));
     return ui::Transition::push(std::move(window));
 }
 
 }  // namespace
+
+// How large a galaxy of a size (0..3) with these options is, by the tables of the session.
+sim::DimensionsOf dimensions_of(const Session& session) {
+    return [rules = new_game_rules(session)](std::uint8_t size, const sim::GalaxyOptions& options) {
+        return rules ? sim::galaxy_dimensions(rules->galaxy, size, options) : sim::GalaxyDimensions{};
+    };
+}
 
 // The next human of a hot seat chooses a race.
 ui::Transition choose_next_human(const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans) {
@@ -658,14 +654,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed);
     gs.secret_players = secret;
-    // "Fits my window" ends here: the rules, the save and the recording name the shape, so the same seed and settings
-    // give the same map on every computer.
-    if (const sim::GalaxyShape shape =
-            shape_of_window(session, settings.galaxy_size, secret ? std::nullopt : std::optional{settings.players});
-        sim::settle_shape(session.new_game_rule_options, shape)) {
-        OPENMOO2_LOG_INFO("app", "new game: the galaxy fits the window, shape {}", sim::shape_name(shape));
-    }
-    rules = new_game_rules(session);  // with the settled shape
     gs.options = rules->galaxy_options;
     auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
@@ -936,8 +924,6 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
         OPENMOO2_LOG_WARN("app", "{}", valid.error());
         return false;
     }
-    // Its galaxy is there already, in the original's shape: "fits my window" is never in the rules of a game (#1083).
-    sim::settle_shape(*valid, sim::GalaxyShape::original);
     if (!session.sidecar) {
         session.sidecar = save::Sidecar{};
         session.sidecar->mode = save::SidecarMode::modern;

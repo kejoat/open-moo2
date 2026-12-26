@@ -839,9 +839,7 @@ TEST_CASE("galaxy settings: the ids of the steps map to the generator options", 
             sim::set_galaxy_setting(enabled, s, step);
             CHECK(sim::galaxy_setting_step(s, enabled) == step);
             CHECK(enabled.size() == (step == s.original() ? 0U : 1U));
-            // "Fits my window" is no shape by itself: the start of a game puts one in its place (#1083).
-            CHECK(sim::galaxy_options_from(enabled).any() ==
-                  (step != s.original() && s.steps[step].id != sim::kFitWindow));
+            CHECK(sim::galaxy_options_from(enabled).any() == (step != s.original()));
         }
     }
 }
@@ -883,45 +881,25 @@ TEST_CASE("galaxy settings: the extremes together keep a valid galaxy", "[galaxy
     }
 }
 
-TEST_CASE("galaxy shapes: the window's map area gives the nearest one, once (#1083)", "[galaxy][options][wide]") {
-    using sim::GalaxyShape;
-    struct Window {
-        std::int32_t width;  // the map area, in pixels of the canvas
-        std::int32_t height;
-        GalaxyShape many;  // from 8 empires on in a large or huge galaxy
-        GalaxyShape some;  // from 5 empires on
-        GalaxyShape four;  // with 4
-    };  // with 2 or 3, or a number the game keeps secret: always the original's
-    constexpr auto kNormal = GalaxyShape::original, k16 = GalaxyShape::wide_16_9, k21 = GalaxyShape::wide_21_9;
-    const std::vector<Window> windows{
-        {506, 400, kNormal, kNormal, kNormal},          // 640x480
-        {826, 460, k16, k16, k16},                      // 1920x1080
-        {826, 520, k16, k16, k16},                      // 1920x1200
-        {1014, 400, k21, k21, k16},                     // 3440x1440
-        {2426, 640, GalaxyShape::wide_32_9, k21, k16},  // 5120x1440 at picture size 2
-        {1142, 400, k21, k21, k16},                     // 5120x1440 at the automatic size
-    };
-    for (const Window& w : windows) {
-        for (std::uint8_t size = 0; size < 4; ++size) {
-            INFO(w.width << "x" << w.height << ", size " << int{size});
-            for (std::uint8_t empires = 2; empires <= sim::kMostPlayers; ++empires) {
-                INFO("empires " << int{empires});
-                const GalaxyShape wanted = empires >= 8 && size >= 2 ? w.many
-                                           : empires >= 5            ? w.some
-                                           : empires == 4            ? w.four
-                                                                     : kNormal;
-                CHECK(sim::shape_for_window(w.width, w.height, size, empires) == wanted);
-            }
-            CHECK(sim::shape_for_window(w.width, w.height, size, std::nullopt) == kNormal);
-        }
+TEST_CASE("galaxy shapes: a choice kept from before becomes a shape of today (#1430)", "[galaxy][options][wide]") {
+    REQUIRE(sim::galaxy_settings()[9].count == 4);  // the original's, 16:9, 21:9, 32:9 and no "Window"
+    using Ids = std::vector<std::string>;
+    const std::vector<std::pair<std::string, std::string>> before{{"opt.galaxy.wide", "opt.galaxy.shape_16_9"},
+                                                                  {"opt.galaxy.wide_21_9", "opt.galaxy.shape_21_9"},
+                                                                  {"opt.galaxy.wide_32_9", "opt.galaxy.shape_32_9"},
+                                                                  {"opt.galaxy.fit_window", "opt.galaxy.shape_16_9"}};
+    for (const auto& [old, now] : before) {
+        Ids kept{"fix.galaxy.nebula_mark", old, "opt.newgame.post_warp_start"};
+        CHECK(sim::renew_shapes(kept));
+        CHECK(kept == Ids{"fix.galaxy.nebula_mark", now, "opt.newgame.post_warp_start"});
+        CHECK_FALSE(sim::renew_shapes(kept));
     }
-    std::vector<std::string> rules{"fix.galaxy.nebula_mark", std::string{sim::kFitWindow},
-                                   "opt.newgame.post_warp_start"};
-    CHECK(sim::settle_shape(rules, GalaxyShape::wide_21_9));
-    CHECK(rules ==
-          std::vector<std::string>{"fix.galaxy.nebula_mark", "opt.galaxy.wide_21_9", "opt.newgame.post_warp_start"});
-    CHECK_FALSE(sim::settle_shape(rules, GalaxyShape::wide_32_9));  // only once
-    std::vector<std::string> normal{std::string{sim::kFitWindow}};
-    CHECK(sim::settle_shape(normal, GalaxyShape::original));
-    CHECK(normal.empty());
+    // A window that shows a shape of before names its step, and every step takes its place.
+    Ids shown{"opt.galaxy.wide_21_9"};
+    const sim::GalaxySetting& shape = sim::galaxy_settings()[9];
+    CHECK(sim::galaxy_setting_step(shape, shown) == 2);
+    sim::set_galaxy_setting(shown, shape, 3);
+    CHECK(shown == Ids{"opt.galaxy.shape_32_9"});
+    // Several at once, which only a file can say: the widest, as always.
+    CHECK(sim::galaxy_options_from({"opt.galaxy.wide", "opt.galaxy.wide_32_9"}).shape == sim::GalaxyShape::wide_32_9);
 }

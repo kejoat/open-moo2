@@ -66,8 +66,11 @@ struct GalaxyOptions {
     bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
     bool star_cluster = false;           // the stars of the size on the map of the next smaller size (#239)
-    // The same area, wider and lower (#432, #1083).
+    // As high and wider, with as many more stars (#432, #1083, #1430).
     GalaxyShape shape = GalaxyShape::original;
+    // The wide shapes as they were made until 2026-12-26: the same stars and area, wider and lower. Only campaigns and
+    // games of that time ask for it (sim::earlier_shape).
+    bool shape_same_stars = false;
     // More stars on a map that grows with them (#163, #435): 0 as 1.31, 1 = one and a half times, 2 = twice, 3 = three
     // times the stars.
     std::uint8_t star_step = 0;
@@ -123,17 +126,19 @@ inline constexpr std::uint8_t kStarSteps = 4;  // the steps of GalaxyOptions::st
 // with `star_step`, more stars on a map 1.2, 1.4 or 1.8 times as wide and high; with `star_cluster` the map is the one
 // of the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this
 // for the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With a wide
-// `shape` the map is 6/5, 7/5 or 7/4 as wide and as much lower: the same area, so the same distances between
-// neighbours. Positions are placed at the row's own map scale (`scale`, so stars keep the original's spacing in
-// pixels); the whole map is shown at `whole_scale`. The star table gets `star_slots` records (the stars plus the free
-// map point record, at least the original's 72) and the planet table five per star slot.
+// `shape` the map is as high and 1.44, 1.96 or 3.06 times as wide, with as many more stars and columns of the grid, so
+// neighbours stand as far apart. When that gives more than kMostStars, the galaxy has these and gets smaller on both
+// sides, so that the distances stay. Positions are placed at the row's own map scale (`scale`, so stars keep the
+// original's spacing in pixels); the whole map is shown at `whole_scale`. The star table gets `star_slots` records (the
+// stars plus the free map point record, at least the original's 72) and the planet table five per star slot.
 struct GalaxyDimensions {
     int stars = 0;
-    int cols = 0;  // placement grid
+    int stars_wanted = 0;  // what the settings ask for; more than `stars` when the galaxy cannot hold them
+    int cols = 0;          // placement grid
     int rows = 0;
     int extent_x = 0;  // galaxy units, 30 per parsec
     int extent_y = 0;
-    int even_x = 0;  // the extent before the wide shape: the distances between homes and monsters come from it
+    int even_x = 0;  // the same area in the original's shape: the distances between homes and monsters come from it
     int even_y = 0;
     int scale = 0;        // map scale of the placement (tenths: pixels = units * 10 / scale)
     int whole_scale = 0;  // map scale that shows the whole galaxy at 640 columns (= scale for the original's sizes)
@@ -146,6 +151,8 @@ struct GalaxyDimensions {
 };
 [[nodiscard]] GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size,
                                                  const GalaxyOptions& options);
+// The same with the tables of a game, for the windows before one.
+using DimensionsOf = std::function<GalaxyDimensions(std::uint8_t size, const GalaxyOptions& options)>;
 
 // The most empires a galaxy holds, 8 to 13 (#585, docs/design/more-empires.md "What step 8 built"): a table made by
 // measurement, not a rule. Up to 8 are never refused, as in the original, which makes maps until their homes have room.

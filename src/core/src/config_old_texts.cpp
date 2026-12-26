@@ -192,6 +192,11 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "#    fix.events.arrival_without_zoom: The map view decides no arrivals",
     // Until 2026-12-25 (#1083): the name of an option in the list of the rules.
     "#    opt.galaxy.wide: Wide galaxy",
+    // Until 2026-12-26 (#1430): the wide galaxies with the original's number of stars.
+    "#    opt.galaxy.fit_window: Galaxy fits my window",
+    "#    opt.galaxy.wide: Galaxy for 16:9",
+    "#    opt.galaxy.wide_21_9: Galaxy for 21:9",
+    "#    opt.galaxy.wide_32_9: Galaxy for 32:9",
     // Until 2026-12-25 (#1068): the first tour.
     "# A short guided game, one step at a time; switching it on starts at the first step.",
     "# Values: true or false. Default: false. Example: tutorial = true",
