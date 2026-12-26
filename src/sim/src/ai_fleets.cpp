@@ -56,7 +56,8 @@ void AiFleetData::size_for(int star_slots, int planet_slots, int empire_slots, i
     const auto e = static_cast<std::size_t>(empire_slots);
     const auto n = static_cast<std::size_t>(ship_slots);
     strength_neb.assign(2 * rows.at(ships, 0), 0);
-    bomb.assign(n * 8, 0);
+    constexpr std::size_t kBombBytes = 4 * 2;  // against the shields 0 to 3, two bytes each
+    bomb.assign(n * kBombBytes, 0);
     ship_list.assign(n * 2, 0);
     refit_gain.assign(n * 4, 0);
     colony_worth.assign(2 * rows.at(planets, 0), 0);
