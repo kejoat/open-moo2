@@ -101,7 +101,7 @@ KeptSidecar kept_sidecar(const std::filesystem::path& path, std::span<const std:
 // follows them in every sidecar (serialize_sidecar) is not, so nobody can know.
 bool may_name_rules(std::string_view text) {
     const auto has_line = [text](std::string_view key) { return text.find(std::format("\n{} ", key)) != text.npos; };
-    return has_line("option") || has_line("overlay") || !has_line("rules-hash");
+    return has_line("option") || has_line("overlay") || has_line("rule") || !has_line("rules-hash");
 }
 
 // Leaves at `.old` of `path` what belongs to the save at `from`: a copy of its sidecar, whatever it holds, or the line

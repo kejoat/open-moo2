@@ -42,8 +42,8 @@ std::string_view trim(std::string_view s) {
     return s;
 }
 
-bool is_name(std::string_view s) {
-    return !s.empty() && s.size() <= 64 && std::ranges::all_of(s, [](char c) {
+bool is_name(std::string_view s, std::size_t longest = 64) {
+    return !s.empty() && s.size() <= longest && std::ranges::all_of(s, [](char c) {
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
     });
 }
@@ -88,6 +88,23 @@ bool is_invader_prices(std::string_view value) noexcept {
         i = sp + 1;
     }
     return count == kInvaderPricesNumbers;
+}
+
+std::optional<RemakeMod> parse_mod_line(std::string_view value) {
+    const std::size_t a = value.find(' ');
+    const std::size_t b = a == std::string_view::npos ? a : value.find(' ', a + 1);
+    if (b == std::string_view::npos) {
+        return std::nullopt;
+    }
+    RemakeMod mod{.id = std::string{value.substr(0, a)},
+                  .version = std::string{value.substr(a + 1, b - a - 1)},
+                  .sha256 = std::string{value.substr(b + 1)}};
+    constexpr std::size_t kLongestId = 80;  // as package::kLongestId
+    return is_name(mod.id, kLongestId) && is_name(mod.version) && is_hash(mod.sha256) ? std::optional{std::move(mod)}
+                                                                                      : std::nullopt;
+}
+std::string mod_line(const RemakeMod& mod) {
+    return std::format("{} {} {}", mod.id, mod.version, mod.sha256);
 }
 
 std::string_view to_string(SidecarErrorCode code) noexcept {
@@ -140,6 +157,7 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
     bool have_moved = false;
     std::uint32_t line_no = 0;
     std::size_t pos = 0;
+    std::vector<std::string> rules;
     // "key value" lines; the first must be the magic with the format version.
     while (pos <= text.size()) {
         const std::size_t eol = std::min(text.find('\n', pos), text.size());
@@ -160,7 +178,7 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                                        std::format("expected \"{} <version>\", found \"{}\"", kMagic, line))};
             }
             sc.format_version = version;
-            sc.from_newer = version > kSidecarFormatVersion;
+            sc.from_newer = version > kSidecarRulesVersion;
             have_header = true;
             continue;
         }
@@ -222,6 +240,17 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                 return bad("invalid SHA-256 (need 64 lower-case hex digits)");
             }
             (key == "rules-hash" ? sc.rules_hash : sc.save_sha256) = std::string{value};
+        } else if (key == "mod") {
+            const auto mod = parse_mod_line(value);
+            if (!mod || sc.mods.size() == kMostRuleNames) {
+                return bad("not \"<id> <version> <sha256>\", or too many of them:");
+            }
+            sc.mods.push_back(*mod);
+        } else if (key == "rule") {
+            if (rules.size() == kMostRuleChanges) {
+                return bad("too many changed numbers:");
+            }
+            rules.emplace_back(value);
         } else if (key == "invader-prices") {
             if (auto e = single(have_invaders)) {
                 return Unexpected{*e};
@@ -267,6 +296,14 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
                 fail(SidecarErrorCode::missing_key, name, 0, std::format("required key {} is missing", key))};
         }
     }
+    if (const std::string fault = rule_changes_fault(rules);
+        !fault.empty() || (!rules.empty() && sc.mode == SidecarMode::classic) || (rules.empty() && !sc.mods.empty())) {
+        return Unexpected{fail(SidecarErrorCode::inconsistent, name, 0,
+                               !fault.empty()  ? fault
+                               : rules.empty() ? "mods are named, but none of their numbers"
+                                               : "a classic save has no changed numbers of the rules")};
+    }
+    sc.rule_changes = RuleChangeLines{std::move(rules)};
     // Classic: the base rule set, no overlays, and only bug-fix options (ADR 0006: Classic has the bug-fix menu).
     const bool only_fixes = std::ranges::all_of(sc.options, [](const std::string& o) { return o.starts_with("fix."); });
     if (sc.mode == SidecarMode::classic && (!sc.overlays.empty() || !only_fixes || sc.ruleset != kClassicRulesetId)) {
@@ -282,7 +319,9 @@ Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string
 }
 
 Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, std::string_view name) {
-    std::string out = std::format("{} {}\n", kMagic, sidecar.format_version);
+    std::string out = std::format(
+        "{} {}\n", kMagic,
+        sidecar.rule_changes.empty() ? sidecar.format_version : std::max(sidecar.format_version, kSidecarRulesVersion));
     const auto line = [&](std::string_view key, std::string_view value) { out += std::format("{} {}\n", key, value); };
     line("remake", sidecar.remake_version);
     line("mode", sidecar.mode == SidecarMode::classic ? "classic" : "modern");
@@ -295,6 +334,12 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
     }
     if (sidecar.moved_settings != 0) {
         line("moved-settings", std::to_string(sidecar.moved_settings));
+    }
+    for (const RemakeMod& mod : sidecar.mods) {
+        line("mod", mod_line(mod));
+    }
+    for (const std::string& r : sidecar.rule_changes.lines()) {
+        line("rule", r);
     }
     line("rules-hash", sidecar.rules_hash);
     line("save-sha256", sidecar.save_sha256);

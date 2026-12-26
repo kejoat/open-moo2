@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Notes the limits while the rule tables are read (rule_limits.hpp).
+#include "openmoo2/sim/rule_limits.hpp"
+
+#include <algorithm>
+
+#include "rule_read.hpp"
+
+namespace openmoo2::sim {
+namespace {
+thread_local RuleLimits* noted = nullptr;
+}  // namespace
+
+RuleLimitsNote::RuleLimitsNote(RuleLimits& into) noexcept : before_(noted) {
+    noted = &into;
+}
+RuleLimitsNote::~RuleLimitsNote() {
+    noted = before_;
+}
+
+void rule_read::note_limit(std::string_view name, std::uint32_t rows, std::uint32_t cols, std::int32_t lo,
+                           std::int32_t hi) {
+    if (noted == nullptr) {
+        return;
+    }
+    const auto [at, fresh] =
+        noted->try_emplace(std::string{name}, RuleLimit{.rows = rows, .cols = cols, .lowest = lo, .highest = hi});
+    if (!fresh) {
+        at->second.lowest = std::max(at->second.lowest, lo);
+        at->second.highest = std::min(at->second.highest, hi);
+    }
+}
+
+}  // namespace openmoo2::sim

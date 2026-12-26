@@ -118,16 +118,32 @@ Expected<sim::GalaxyRules, std::string> load_galaxy_rules(const std::filesystem:
 
 Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root, std::string_view base,
                                                  const std::vector<std::string>& overlays) {
-    auto set = load_rule_set(root, base, overlays);
-    if (!set) {
-        return Unexpected{set.error()};
+    auto read = load_rule_set(root, base, overlays);
+    if (!read) {
+        return Unexpected{read.error()};
     }
+    auto out = game_rules_of(std::move(*read));
+    if (out) {
+        out->ruleset = std::string{base};
+        out->own = !overlays.empty() || !shipped_rule_set(root, base);
+        OPENMOO2_LOG_DEBUG("content", "game rules: set '{}', {} overlays, own={}", log::untrusted(base),
+                           overlays.size(), out->own);
+    }
+    return out;
+}
+
+sim::RuleLimits rule_limits(const RuleFile& numbers) {
+    sim::RuleLimits out;
+    const sim::RuleLimitsNote note(out);
+    (void)game_rules_of(numbers);
+    return out;
+}
+
+Expected<GameRules, std::string> game_rules_of(RuleFile numbers) {
+    const auto set = std::make_shared<const RuleFile>(std::move(numbers));
     GameRules out;
-    out.ruleset = std::string{base};
+    out.numbers = set;
     out.rules_hash = rule_set_hash(*set);
-    out.own = !overlays.empty() || !shipped_rule_set(root, base);
-    OPENMOO2_LOG_DEBUG("content", "game rules: set '{}', {} overlays, own={}", log::untrusted(base), overlays.size(),
-                       out.own);
     // One rule struct per part of the simulation; the first that fails ends the load with its message.
     auto galaxy = sim::GalaxyRules::from_rule_file(*set);
     if (!galaxy) {
