@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 178 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 179 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): eleven entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. The one that
@@ -149,11 +149,44 @@ Both on in the Remake's "Recommended", off in Classic, where the menu of the bug
 | `fix.combat.initiative_fraction` | the turn order is sorted by 10 x speed + beam attack instead of speed + attack / 10, truncated; equal values come in the order the original's sort leaves them. Only with ship initiative | its ships stand in the same list; nothing else uses the value, no choice of a computer player and no quick battle |
 | `fix.combat.point_defence_off` | clicks on a weapon: on (1), held for one volley (0, point defence still fires), completely off (-2, `kWeaponShut`), on. The original's "off" (-1) is not reached by a click any more | plays as before: it uses -1 as a note during its turn. "Completely off" counts only while a person steers the ship. Under AUTO, or when a computer player has taken it, the ship defends itself as in the original (all but the area weapon, which stays silent while it is off), and at the end of its turn all its weapons are on again |
 
-## Three choices of the owner for battles (#739, #756, #760)
+## Four choices of the owner for battles (#731, #739, #756, #760)
 
-Off at first, so every game goes on as it was. The `opt.*` rules are Remake only, Classic refuses them; `fix.invaders.home_fighters` (S136) is offered in both modes and held back from every
+Off at first, so every game goes on as it was. The three `opt.*` rules are Remake only, Classic refuses them; `fix.invaders.home_fighters` (S136) is offered in both modes and held back from every
 "Recommended". Tests: `tests/sim/battle_rules_test.cpp`, `tests/sim/tactical_home_test.cpp`, each also without the switch. The automatic battle (Tactical Combat off, and the battle forecast made of
-it) has neither fighters nor black holes that close in: there none of the three does anything.
+it) has neither distances nor fighters nor black holes that close in: there none of the four does anything.
+
+**`opt.combat.distance_counts_more`** (S141). 1.31: chance = 61 + D - P percent, where D = attack - defence and P = the penalty of the range band, but the threshold ends at 95, so a D of 94 and more hits at
+every distance. With the rule: chance = min(100, 61 + D) + max(0, D - 39) / 2 - P, between 5 and 100.
+
+| D | near by | 10 to 12 squares | from 22 squares |
+|---|---|---|---|
+| 60 | 100, with the rule 100 | 90, 80 | 66, 25 |
+| 100 | 100, 100 | 100, 100 | 100, 45 |
+| 150 | 100, 100 | 100, 100 | 100, 70 |
+
+- **One throw as before, and its damage as before.** The rule only turns the lowest throws of 1.31 into misses (`Combat::least_throw`); its chance is never above that of 1.31, so a throw that hits with it also hits
+  without it and keeps its roll, and the roll decides the damage. The hits that are left are the better ones, so their mean damage is a little higher. Without a distance to overcome (P not above 0) nothing changes.
+- **What counts:** every beam, also at missiles, at the planet and at bases. A heavy mount halves the band as before, a defence mount doubles it and has its +25 against the penalty, the special that divides the
+  penalty by 3 and the weapons that double it keep that. **Not concerned:** the weapon that always hits, missiles, torpedoes, fighters, bombs, special weapons and the released energy, which know no such penalty.
+- **Computer players** reckon with it in the one estimate that all their decisions use (`expected_beam_damage`: target, range to keep, retreat, defensive fire), and the chance on the screen comes from the shot itself (`shot_forecast`).
+- **Measured** (2026-12-26, 300 battles in each row and way, both sides played by the computer, fleets of 4 to 12 ships of equal price made by its design routine, sides swapped, the same random numbers):
+
+  | Fleets | Technology | Won, without and with | Rounds | Beams that hit | From 22 squares |
+  |---|---|---|---|---|---|
+  | beams against beams, equal | early | 121, 126 | 13.7, 13.6 | 47 %, 46 % | 17 %, 12 % |
+  | | middle | 143, 140 | 20.3, 20.3 | 52 %, 52 % | 52 %, 35 % |
+  | | all | 157, 145 | 15.4, 15.3 | 44 %, 44 % | 71 %, 50 % |
+  | beams against missiles, equal | early | 161, 165 | 12.9, 12.9 | 44 %, 44 % | 14 %, 10 % |
+  | | middle | 139, 134 | 9.0, 9.1 | 49 %, 47 % | 38 %, 26 % |
+  | | all | 186, 186 | 14.7, 14.8 | 51 %, 50 % | 51 %, 43 % |
+  | beams with the best crew against beams | early | 291, 290 | 6.6, 6.8 | 55 %, 48 % | 38 %, 19 % |
+  | | middle | 268, 269 | 13.1, 13.2 | 59 %, 58 % | 52 %, 38 % |
+  | | all | 253, 249 | 10.3, 10.5 | 61 %, 59 % | 63 %, 49 % |
+  | beams with the best crew against missiles | early | 293, 291 | 6.4, 6.7 | 66 %, 57 % | 56 %, 28 % |
+  | | middle | 257, 251 | 5.7, 5.8 | 71 %, 65 % | 59 %, 41 % |
+  | | all | 247, 242 | 11.2, 11.6 | 78 %, 76 % | 73 %, 57 % |
+
+  "Won" = battles the first fleet won; "beams that hit" = mean chance of all beams fired in the battle, both sides. So the rule bites far away and for the stronger attack, as wanted, but it hardly decides who wins: most differences are within chance (300 even battles give about 17 more or fewer). Beams do not become too weak against missiles, battles do not get longer, and the computer players come as close as before instead of missing from afar: no softer number is proposed.
 
 **`opt.combat.black_holes_all_lost` and `opt.combat.black_holes_defender_lost`** (S140) are two ways of one rule (`RuleChoice` in `rule_options.hpp`): they exclude each other, the rules window shows one line, and a click
 takes the next way. No option on = the original's way. It is only about two ships that hold **each other** and are due (third count) in the same
@@ -195,7 +228,7 @@ The computer launches them (tested). Read when a battle is set up, so it works w
 
 In the four closest cases together the attacker won 364 of 800 battles without and 315 with it (46 and 39 of 100). With 8 to 30 attackers and a plain crew nearly every battle was lost both ways (0 to 40 of 200 won).
 
-**Running games (#1094):** all three are read inside a battle only and leave nothing behind in the tables of the game, so a change between two turns counts from the next battle on: harmless. The two ways of the black holes have to be changed together.
+**Running games (#1094):** all four are read inside a battle only and leave nothing behind in the tables of the game, so a change between two turns counts from the next battle on: harmless. The two ways of the black holes have to be changed together.
 
 ## How to add an option
 

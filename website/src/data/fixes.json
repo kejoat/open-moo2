@@ -9898,12 +9898,15 @@
 			]
 		},
 		{
-			"id": "none.combat.range_strong_attack",
-			"state": "kept",
+			"id": "opt.combat.distance_counts_more",
+			"former": [
+				"none.combat.range_strong_attack"
+			],
+			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Range hardly matters for strong attackers",
-				"de": "Entfernung zählt für starke Angreifer kaum"
+				"en": "Distance has more impact",
+				"de": "Entfernung zählt mehr"
 			},
 			"sees": {
 				"en": "Every shot hits at any distance when the attack is far above the defence.",
@@ -9918,11 +9921,15 @@
 				"de": "Nicht klar: Es kann als Lohn für einen starken Angriff gemeint sein."
 			},
 			"basis": "judgement",
-			"reason": {
-				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
-				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			"repair": {
+				"en": "What an attack has above a sure hit close by counts only half against the distance. Close by nothing changes, 5 of 100 shots always hit, and a shot that hits does the same damage as before. Weapons that always hit, missiles and fighters are not concerned.",
+				"de": "Was ein Angriff über einem sicheren Treffer aus der Nähe hat, zählt nur halb gegen die Entfernung. In der Nähe ändert sich nichts, 5 von 100 Schüssen treffen immer, und ein Schuss, der trifft, macht denselben Schaden wie bisher. Waffen, die immer treffen, Raketen und Jäger sind nicht betroffen."
 			},
 			"play": "yes",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -9933,6 +9940,8 @@
 				"ref": "M66"
 			},
 			"issue": 731,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-24",
@@ -9948,6 +9957,21 @@
 						"en": "It stays as in the original for now; a change is kept as an idea for later.",
 						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "decided",
+					"issue": 731,
+					"decision": "S141",
+					"note": {
+						"en": "It becomes a gameplay rule of the Remake, off at first. This replaces the decision to leave it.",
+						"de": "Es wird eine Spielregel des Remakes, am Anfang aus. Das ersetzt die Entscheidung, es so zu lassen."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 731
 				}
 			]
 		},

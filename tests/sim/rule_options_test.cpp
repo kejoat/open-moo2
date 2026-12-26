@@ -287,9 +287,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(kShipInitiativeRule == "opt.combat.ship_initiative");
     CHECK_FALSE(find_rule_option(reg, kShipInitiativeRule)->recommended);
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {std::string{kShipInitiativeRule}}));
-    // Black holes, officers and fighters (#756, #760): Remake only, off by default.
-    for (const char* id : {"opt.combat.black_holes_all_lost", "opt.combat.black_holes_defender_lost",
-                           "opt.combat.officers_help_fighters"}) {
+    // Distance, black holes, officers and fighters (#731, #756, #760): Remake only, off by default.
+    for (const char* id : {"opt.combat.distance_counts_more", "opt.combat.black_holes_all_lost",
+                           "opt.combat.black_holes_defender_lost", "opt.combat.officers_help_fighters"}) {
         CAPTURE(id);
         CHECK(validate_rule_options(reg, RuleMode::remake, {id}));
         CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {id}));

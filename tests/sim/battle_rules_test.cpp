@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The gameplay rules for battles that the owner decided (docs/design/rule-options.md): ships that hold
+// The gameplay rules for battles that the owner decided (docs/design/rule-options.md): distance (#731), ships that hold
 // each other in black holes (#756), officers and fighters (#760). Invented battles; each test also shows the battle
 // without the rule, which is the original's.
 #include <algorithm>
@@ -26,6 +26,7 @@ using Access = TacticalTestAccess;
 
 namespace {
 
+constexpr const char* kDistance = "opt.combat.distance_counts_more";
 constexpr const char* kAllLost = "opt.combat.black_holes_all_lost";
 constexpr const char* kDefenderLost = "opt.combat.black_holes_defender_lost";
 constexpr const char* kOfficers = "opt.combat.officers_help_fighters";
@@ -159,6 +160,109 @@ struct Space {
 using Ships = std::vector<int>;
 
 }  // namespace
+
+// ---- distance (#731) -----------------------------------------------------------------------------------------------
+TEST_CASE("distance: the chance to hit without and with the rule", "[tactical][battle-rules]") {
+    CombatRules rules = classic().combat;
+    CombatState state;
+    const Combat original(state, rules);
+    for (const int diff : {-200, 0, 60, 300}) {
+        CHECK(original.least_throw(diff, -85, 0) == 1);  // nothing is taken away
+    }
+    CombatRules changed = rules;
+    changed.distance_counts_more = true;
+    const Combat far(state, changed);
+    const auto chance = [&far](int diff, int penalty) { return 101 - far.least_throw(diff, -penalty, 0); };
+    // Close by strong attacks hit surely, as in the original; the farther away, the less the surplus helps.
+    CHECK(chance(60, 0) == 100);
+    CHECK(chance(60, 30) == 80);
+    CHECK(chance(60, 85) == 25);
+    CHECK(chance(100, 30) == 100);
+    CHECK(chance(100, 85) == 45);
+    CHECK(chance(150, 85) == 70);
+    CHECK(chance(400, 85) == 100);
+    CHECK(chance(0, 30) == 31);
+    CHECK(chance(-100, 85) == 5);                 // five of a hundred always hit
+    CHECK(far.least_throw(60, -85, 0x400) == 1);  // the weapon that always hits
+    // Never above the original's chance: a throw that hits with the rule hits without it, so its damage is the same.
+    for (int diff = -150; diff <= 300; ++diff) {
+        for (const int to_hit : {25, 0, -10, -30, -55, -85, -170}) {
+            const int threshold = std::min(40 - to_hit, 95);
+            const BeamAim aim{.diff = diff, .threshold = threshold};
+            const int first = far.least_throw(diff, to_hit, 0);
+            CAPTURE(diff, to_hit, first);
+            CHECK(Combat::beam_roll(aim, first) >= threshold);
+            if (to_hit >= 0) {  // no distance to overcome: the same throws hit
+                CHECK((first == 1 || Combat::beam_roll(aim, first - 1) < threshold));
+            }
+        }
+    }
+}
+
+TEST_CASE("distance: shots, the numbers on the screen and the computer's estimate follow the rule",
+          "[tactical][battle-rules]") {
+    constexpr int kShots = 4000;
+    constexpr int kBeam = 3;
+    std::array<int, 2> far_chance{};
+    for (const bool with : {false, true}) {
+        for (const int apart : {1, 20, 26}) {
+            Space s(with ? kDistance : "", 2);
+            RecordTable& S = s.ships();
+            S.w8(2, sf::grid_x, S.u8(1, sf::grid_x) + apart);
+            S.w16(1, sf::beam_attack, 80);
+            S.w16(2, sf::beam_defence, 0);
+            const ShotForecast told = s.battle->shot_forecast(1, kBeam, 0, 2, false);
+            int hits = 0;
+            for (int k = 0; k < kShots; ++k) {
+                hits += s.combat().beam_fire(1, 2, kBeam, 0, 0).total > 0 ? 1 : 0;
+                S.w16(2, sf::structure_damage, 0);
+            }
+            CAPTURE(with, apart, told.chance, hits);
+            CHECK(hits * 100 >= (told.chance - 3) * kShots);
+            CHECK(hits * 100 <= (told.chance + 3) * kShots);
+            if (apart == 1) {
+                CHECK(told.chance == 100);
+            }
+            if (apart == 26) {
+                far_chance.at(with ? 1 : 0) = told.chance;
+            }
+            // 100 times the damage of a shot, summed over all throws: what the computer players reckon with.
+            const BeamAim aim = s.combat().beam_aim(1, 2, kBeam, 0, 0);
+            int sum = 0;
+            for (int thrown = 1; thrown <= 100; ++thrown) {
+                const int roll = Combat::beam_roll(aim, thrown);
+                sum += roll >= aim.threshold ? Combat::beam_damage(aim, roll) : 0;
+            }
+            CHECK(TacticalBattle::actual_expected_damage(aim.low, aim.high, aim.threshold, aim.diff, 0,
+                                                         aim.least_throw) == sum);
+        }
+    }
+    CHECK(far_chance.at(0) == 86);
+    CHECK(far_chance.at(1) == 35);
+}
+
+TEST_CASE("distance: point defence follows the rule, a volley takes the same random numbers",
+          "[tactical][battle-rules]") {
+    for (const int mods : {0, 2, 4, 0x80}) {
+        CAPTURE(mods);
+        std::array<std::uint32_t, 2> seed{};
+        std::array<int, 2> least{};
+        for (const bool with : {false, true}) {
+            Space s(with ? kDistance : "", 2);
+            s.ships().w8(2, sf::grid_x, s.ships().u8(1, sf::grid_x) + 20);
+            s.ships().w16(1, sf::beam_attack, 100);
+            s.ships().w16(2, sf::beam_defence, 200);  // hits are rare: they draw numbers of their own
+            s.file.state.combat.rng.set_seed(4711);
+            const auto at = static_cast<std::size_t>(with ? 1 : 0);
+            least.at(at) = s.combat().beam_aim(1, 2, 3, mods, 0).least_throw;
+            (void)s.combat().beam_fire(1, 2, 3, mods, 0);
+            seed.at(at) = s.file.state.combat.rng.seed();
+        }
+        CHECK(least.at(0) == 1);
+        CHECK(least.at(1) > 1);
+        CHECK(seed.at(0) == seed.at(1));
+    }
+}
 
 // ---- ships that hold each other in black holes (#756) --------------------------------------------------------------
 TEST_CASE("black holes: two ships that hold each other, three ways", "[tactical][battle-rules]") {

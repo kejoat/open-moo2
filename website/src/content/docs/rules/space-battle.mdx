@@ -172,10 +172,19 @@ at first: F10, page "Gameplay", "Battle: all ships wait".
 They stand in the [rules window](/open-moo2/remake/modes/#the-rules-window) of a new game on the page "Rule changes" and are off at first. They count for the computer players, too.
 
 - **Ships on AUTO may retreat** from a hopeless battle.
+- **Distance has more impact.** Normally an attack far above the defence hits at every distance. With this rule only half of what is above a sure hit counts against the distance. Close by nothing changes.
+
+  | Attack above defence by | 10 to 12 cells | 22 cells and more |
+  | --- | --- | --- |
+  | 60 | 80 % instead of 90 % | 25 % instead of 66 % |
+  | 100 | 100 % as before | 45 % instead of 100 % |
+  | 150 | 100 % as before | 70 % instead of 100 % |
+
+  In our test battles between equal computer fleets this rarely changed who won; it counts most for a fleet that shoots much better than its enemy and stays far away.
 - **Two ships in each other's black hole.** When two ships hold each other and both would be destroyed in the same round, the attacker's ship is lost and the defender's is free. You can choose that both are lost, or the defender's.
 - **Officers strengthen fighters.** An officer who raises the damage of your weapons then helps the fighters of your fleet, too, as long as his ship is in the battle.
 
-In computed battles these rules do nothing: there are no fighters, and nothing is caught in a black hole.
+In computed battles these rules do nothing: there are no distances and no fighters, and nothing is caught in a black hole.
 
 What follows a won battle at a colony: [Bombs and ground battle](/open-moo2/rules/ground-battle/).
 

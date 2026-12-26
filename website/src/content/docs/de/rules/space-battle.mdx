@@ -178,10 +178,19 @@ ist am Anfang aus: F10, Seite "Spiel", "Kampf: alle Schiffe warten".
 Sie stehen im [Fenster der Regeln](/open-moo2/de/remake/modes/#das-fenster-der-regeln) eines neuen Spiels auf der Seite "Änderungen" und sind am Anfang aus. Sie gelten auch für die Computergegner.
 
 - **Schiffe auf AUTO dürfen fliehen,** wenn ein Kampf aussichtslos ist.
+- **Entfernung zählt mehr.** Sonst trifft ein Angriff, der weit über der Abwehr liegt, auf jede Entfernung. Mit dieser Regel zählt nur die Hälfte von dem, was über einem sicheren Treffer liegt, gegen die Entfernung. In der Nähe ändert sich nichts.
+
+  | Angriff über der Abwehr um | 10 bis 12 Felder | ab 22 Feldern |
+  | --- | --- | --- |
+  | 60 | 80 % statt 90 % | 25 % statt 66 % |
+  | 100 | 100 % wie bisher | 45 % statt 100 % |
+  | 150 | 100 % wie bisher | 70 % statt 100 % |
+
+  In unseren Testkämpfen zwischen gleich starken Computerflotten änderte das selten den Sieger; am meisten zählt es für eine Flotte, die viel besser schießt als der Gegner und auf Abstand bleibt.
 - **Zwei Schiffe im schwarzen Loch des anderen.** Halten zwei Schiffe einander fest und würden beide in derselben Runde zerstört, geht das Schiff des Angreifers verloren und das des Verteidigers ist frei. Du kannst wählen, dass beide verloren gehen oder das des Verteidigers.
 - **Offiziere stärken die Jäger.** Ein Offizier, der den Schaden deiner Waffen erhöht, hilft dann auch den Jägern deiner Flotte, solange sein Schiff im Kampf ist.
 
-In berechneten Kämpfen bewirken diese Regeln nichts: Dort gibt es keine Jäger, und nichts wird in einem schwarzen Loch gefangen.
+In berechneten Kämpfen bewirken diese Regeln nichts: Dort gibt es keine Entfernungen und keine Jäger, und nichts wird in einem schwarzen Loch gefangen.
 
 Was nach einem gewonnenen Kampf an einer Kolonie kommt: [Bomben und Bodenkampf](/open-moo2/de/rules/ground-battle/).
 
