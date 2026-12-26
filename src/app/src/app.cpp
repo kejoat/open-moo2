@@ -4414,13 +4414,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     }
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
     if (needs_default_hall(session)) {
-        // Written at once, highest score first; what is shown is sorted as after a load (docs/re/hall-of-fame.md
-        // section 4).
+        // Only for the eye: the file is written with the first score. The original writes it here already (#1313).
         const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
         sim::Rng rng{static_cast<std::uint32_t>(now)};
         session.default_hall = make_default_hall(session, rng);
         if (session.default_hall) {
-            save_hall(session, *session.default_hall);
             session.default_hall->normalise();
         }
     }
