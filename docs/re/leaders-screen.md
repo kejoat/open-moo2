@@ -195,7 +195,8 @@ screen's map ([`fleets-screen.md`](fleets-screen.md) "Lines"), over the stars an
 - **Hover:** the pointer on a star marker's field scans the star (12 x 13 pixels, from the centre - 6 to + 5 and - 6 to + 6; *verified* 2026-12-24, field table and pointer; `ui::small_map_star_field`): the box above and a **line
   under the map**, centred at x 466, top 418, fitted font (start 3, spacing 2, width < 203, min 1). The line is the star's name; for a
   star where the viewer has a colony **and a colony leader** the leader's text of the star line ("name (leader)" or H 0x92 / 0x93);
-  for a star the viewer knows nothing about (not visited, not all-seeing, no contact with an empire that has a colony there; the
+  for a star the viewer knows nothing about (not visited; the viewer does not see everything, that is neither the lore flag
+  +0xE75 nor the race pick byte +0x8BA is set, `empire_sees_all`, read from the program 2026-12-26; no contact with an empire that has a colony there; the
   remake models contact by the viewer's own colonies) H 0x94. *Verified* (one star, the name; the text variants are static).
   **Colours:** the text uses the colour ramp of the star's holder (the recomputed mark, empire colour 0..7): slot 0 = ramp start + 1,
   every other slot = ramp start + 5 (the same ramp starts as the popup's tooltips: 73, 98, 110, 32, 62, 148, 45, 85) *verified*

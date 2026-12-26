@@ -20,6 +20,7 @@
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -31,7 +32,6 @@ constexpr int kEliminated = 0x24;
 constexpr int kTreasury = 0x32;
 constexpr int kAppState = 0x117;  // u8 per application: 3 = known
 constexpr int kKnown = 3;
-constexpr int kAllSeeing = 0x8BA, kGalacticLore = 0xE75;
 constexpr int kMarinePick = 0x8BD;
 constexpr int kShDrive = 0x13, kShComputer = 0x15, kShArmour = 0x16, kShWeapons = 0x1C, kShBuilder = 0x5D,
               kShCost = 0x5E, kShNew = 0x80;
@@ -487,8 +487,7 @@ RelocationIssue star_issue(const TurnState& ts, PlayerId player, int star, int* 
     if (ts.stars.u8(star, mov::kStColor) == mov::kBlackHoleClass) {
         return RelocationIssue::black_hole;
     }
-    if (!star_bit(ts, star, mov::kStVisited, static_cast<int>(player)) && ts.players.u8(player, kAllSeeing) == 0 &&
-        ts.players.u8(player, kGalacticLore) == 0) {
+    if (!star_bit(ts, star, mov::kStVisited, static_cast<int>(player)) && !empire_sees_all(ts.players.record(player))) {
         return RelocationIssue::unexplored;
     }
     if (const int who = guardian_at(ts, star); who >= 0) {

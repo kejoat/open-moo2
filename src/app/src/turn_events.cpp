@@ -29,6 +29,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/picks_again.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
@@ -381,7 +382,7 @@ bool event_place_known(const Session& session, const sim::GalaxyView& view, cons
                 return false;
             }
             const auto& me = session.save->players[session.viewer].raw;
-            return sim::empire_u8(me, save::kPlayerContactOffset, n) != 0 || me[save::kPlayerGalacticLoreOffset] != 0 ||
+            return sim::empire_u8(me, save::kPlayerContactOffset, n) != 0 || sim::empire_sees_all(me) ||
                    session.save->players[n].raw[save::kPlayerEliminatedOffset] != 0;
         }
         default:
