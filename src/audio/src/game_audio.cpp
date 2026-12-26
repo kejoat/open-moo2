@@ -310,6 +310,16 @@ void GameAudio::follow_screen(std::string_view screen_name, int theme) {
     }
 }
 
+void GameAudio::device_came() {
+    if (music_ == 0 || track_ != 0 || requested_ == MusicCue::silence) {
+        return;
+    }
+    OPENMOO2_LOG_INFO("audio", "a sound device came: the music is tried again");
+    const MusicCue wanted = requested_;
+    requested_ = MusicCue::silence;  // forces the cue to be applied again
+    request_music(wanted, theme_);
+}
+
 // Plays one effect unless effects are off.
 void GameAudio::effect(Effect e, int pitch) {
     if (effects_ == 0) {
