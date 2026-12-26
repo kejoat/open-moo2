@@ -136,6 +136,7 @@ private:
     bool pressed_ = false;     // the left button went down where it may
     bool blocked_ = false;     // it went down where nothing reacts: so does its release
     bool tell_goals_ = false;  // the guide is over and the map goes on: its goals come over the map
+    bool pointed_ = false;     // the map marks a star or fleet for the guide
     bool gave_up_ = false;     // the player has heard that this step cannot be done any more
     std::int64_t ticks_ = 0;   // since the program started
     std::string told_{};       // the text the log told last
