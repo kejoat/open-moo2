@@ -207,27 +207,29 @@ public:
 #endif
     }
 
-    void write(std::string_view text) noexcept {
+    // False when the system takes no more (a full disk).
+    bool write(std::string_view text) noexcept {
         while (!text.empty()) {
 #if defined(_WIN32)
             DWORD written = 0;
             const auto chunk = static_cast<DWORD>(std::min<std::size_t>(text.size(), 1U << 20U));
             if (handle_ == INVALID_HANDLE_VALUE || WriteFile(handle_, text.data(), chunk, &written, nullptr) == 0 ||
                 written == 0) {
-                return;
+                return false;
             }
 #else
             if (fd_ < 0) {
-                return;
+                return false;
             }
             const ssize_t result = ::write(fd_, text.data(), text.size());
             if (result <= 0) {
-                return;
+                return false;
             }
             const auto written = static_cast<std::size_t>(result);
 #endif
             text.remove_prefix(written);
         }
+        return true;
     }
 
     void close() noexcept {
@@ -246,7 +248,7 @@ public:
 
     [[nodiscard]] RawOut out() noexcept {
         return {.context = this, .function = [](void* self, std::string_view text) noexcept {
-                    static_cast<RawFile*>(self)->write(text);
+                    static_cast<void>(static_cast<RawFile*>(self)->write(text));
                 }};
     }
 
@@ -393,11 +395,15 @@ std::string shown_file(const std::string& file) {
     return std::string{whole ? log::detail::source_file_name(below) : below};
 }
 
-// Report sections; `exception` is the EXCEPTION_POINTERS* on Windows (minidump), else nullptr.
-void write_body(const RawOut& out, std::string_view reason, std::string_view report_name, void* exception) noexcept {
+constexpr std::string_view kFirstLines = "OpenMOO2 crash report\n===================\n";
+
+// Report sections after the first lines; `exception` is the EXCEPTION_POINTERS* on Windows (minidump), else nullptr.
+// `dump`: with a minidump, where the options and the system have one.
+void write_body(const RawOut& out, std::string_view reason, std::string_view report_name, void* exception,
+                bool dump) noexcept {
     Text line;
     NumberBuffer num{};
-    out("OpenMOO2 crash report\n===================\nversion:  ");
+    out("version:  ");
     out(version_string());
     out(" build ");
     out(build_number());
@@ -499,6 +505,8 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
     out("\n== Minidump ==\n");
     if (!state().options.minidump) {
         out("(disabled)\n");
+    } else if (!dump) {
+        out("(none: the program has caught the error)\n");
     } else {
         FixedString<NativeChar, kMaxPath> dump_path;
         dump_path.append(state().folder().native.view());
@@ -535,6 +543,7 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
 #else
     static_cast<void>(exception);
     static_cast<void>(report_name);
+    static_cast<void>(dump);
 #endif
     out("\n== End of report ==\n");
 }
@@ -548,7 +557,16 @@ void make_folder(const NativeChar* path) noexcept {
 #endif
 }
 
-// Creates crash-<stamp>[-n].txt in a folder; `name_out` receives the file name without extension.
+void remove_file(const NativeChar* path) noexcept {
+#if defined(_WIN32)
+    DeleteFileW(path);
+#else
+    static_cast<void>(::unlink(path));
+#endif
+}
+
+// Creates crash-<stamp>[-n].txt with its first lines in a folder; `name_out` receives the file name without extension.
+// A disk without room for them counts as a folder that takes no report.
 bool create_report(RawFile& file, const Folder& folder, FixedString<char, 64>& name_out) noexcept {
     const UtcTime now = utc_now();
     for (unsigned attempt = 0; attempt < 100; ++attempt) {
@@ -565,14 +583,19 @@ bool create_report(RawFile& file, const Folder& folder, FixedString<char, 64>& n
         path.append_ascii(name_out.view());
         path.append_ascii(".txt");
         if (file.create_new(path.c_str())) {
-            return true;
+            if (file.write(kFirstLines)) {
+                return true;
+            }
+            file.close();
+            remove_file(path.c_str());
+            return false;
         }
     }
     return false;
 }
 
 // Writes the report into the report folder, else into the spare one. Returns false if no file could be created.
-bool write_report_file(std::string_view reason, void* exception, FixedString<char, 64>& name_out) noexcept {
+bool write_report_file(std::string_view reason, void* exception, bool dump, FixedString<char, 64>& name_out) noexcept {
     State& st = state();
     if (!st.installed) {
         write_stderr("openmoo2: crash before openmoo2::crash::install(); no report written. Reason: ");
@@ -597,7 +620,7 @@ bool write_report_file(std::string_view reason, void* exception, FixedString<cha
         }
         st.used = 1;
     }
-    write_body(file.out(), reason, name_out.view(), exception);
+    write_body(file.out(), reason, name_out.view(), exception, dump);
     file.close();
     return true;
 }
@@ -608,7 +631,7 @@ void report_crash(std::string_view reason, void* exception) noexcept {
         return;  // nested fault inside the handler: fall through to the default action
     }
     FixedString<char, 64> name;
-    if (write_report_file(reason, exception, name)) {
+    if (write_report_file(reason, exception, true, name)) {
         write_stderr("openmoo2: crashed (");
         write_stderr(reason);
         write_stderr("); report written to ");
@@ -867,7 +890,7 @@ std::filesystem::path write_report(std::string_view reason) {
     }
     log::flush();
     FixedString<char, 64> name;
-    const bool ok = write_report_file(reason, nullptr, name);
+    const bool ok = write_report_file(reason, nullptr, false, name);
     end_report();
     if (!ok) {
         OPENMOO2_LOG_ERROR("core", "crash report not written to '{}', reason: {}", log::path_str(report_dir()),

@@ -7,6 +7,8 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -216,4 +218,67 @@ TEST_CASE("start box: an error that ends a running game is told too, never witho
     CHECK(shown.empty());
     CHECK(app::picture_shown());
     CHECK_FALSE(std::filesystem::is_empty(root / "log" / "crash"));
+}
+
+TEST_CASE("start box: what to send along is named, and only that (#1400)", "[app][start]") {
+    const std::filesystem::path logs = std::filesystem::path{"Games"} / "logs";
+    const std::filesystem::path report = std::filesystem::path{"Temp"} / "crash-1.txt";
+    const auto text = [](const std::filesystem::path& folder, const std::filesystem::path& file, Language language) {
+        return app::start_box(app::StartFault::running, "x", folder, language, {}, file).text;
+    };
+    // The report lies elsewhere than the log: its own path stands there, with or without a log.
+    for (const std::filesystem::path& folder : {logs, std::filesystem::path{}}) {
+        const std::string en = text(folder, report, Language::english);
+        CHECK(en.find("send the file with the report.") != std::string::npos);
+        CHECK(en.find("The report about the error:\n" + content::to_utf8(report)) != std::string::npos);
+        CHECK(
+            text(folder, report, Language::german).find("Der Bericht über den Fehler:\n" + content::to_utf8(report)) !=
+            std::string::npos);
+    }
+    // No report: the log files, by their ending, because a .dmp may lie there. Neither: no word of a folder.
+    CHECK(text(logs, {}, Language::english).find("log files (.log) of the folder below.") != std::string::npos);
+    CHECK(text(logs, {}, Language::german).find("Logdateien (.log) aus dem Ordner unten mit.") != std::string::npos);
+    CHECK(text({}, {}, Language::english).ends_with("please report it."));
+    CHECK(text({}, {}, Language::german).ends_with("dann melde ihn bitte."));
+}
+
+TEST_CASE("start box: an error is known also when its report fails (#1400)", "[app][start]") {
+    app::begin_start();
+    app::StartFailure before;
+    app::take_error(before, std::runtime_error("first"), [](const std::string&) { return std::filesystem::path{"r"}; });
+    CHECK(before.fault == app::StartFault::start);
+    CHECK(before.reason == "unhandled error: first");
+    CHECK(before.report == std::filesystem::path{"r"});
+    app::note_picture_shown();
+    app::StartFailure failure;
+    app::take_error(failure, std::bad_alloc{},
+                    [](const std::string&) -> std::filesystem::path { throw std::bad_alloc{}; });
+    CHECK(failure.fault == app::StartFault::running);
+    CHECK(failure.reason.starts_with("unhandled error: "));
+    CHECK(failure.report.empty());
+    app::begin_start();
+}
+
+TEST_CASE("start box: a wrong file on the command line is no broken installation (#1400)", "[app][start]") {
+    const std::filesystem::path root = test::unique_root("start-box-files");
+    app::Options options;
+    options.headless = true;
+    options.mute = true;
+    options.skip_intro = true;
+    options.frames = 1;
+    options.window_size = {640, 480};
+    options.rules_dir = OPENMOO2_SOURCE_DIR "/data/rules";
+    const std::string gone = content::to_utf8(root / "gone.GAM");
+    for (const auto file : std::array{&app::Options::load, &app::Options::tactical, &app::Options::campaign}) {
+        app::Options wrong = options;
+        wrong.*file = gone;
+        CHECK(app::run(wrong) == 1);
+        CHECK_FALSE(app::start_failure().empty());
+        CHECK(app::start_failed_by_options());
+    }
+    app::Options no_rules = options;  // this one is
+    no_rules.load = gone;
+    no_rules.rules_dir = gone;
+    CHECK(app::run(no_rules) == 1);
+    CHECK_FALSE(app::start_failed_by_options());
 }

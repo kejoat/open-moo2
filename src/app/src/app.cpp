@@ -291,15 +291,20 @@ bool g_console_shows_errors = false;
 // Whether a window has shown a picture, and the last error before that.
 bool g_picture_shown = false;
 std::string g_start_failure;
+bool g_start_failed_by_options = false;
 
 // An error the user must see exactly once: the log line (console and file) when the console shows errors, else
-// stderr.
-void report_error(const std::string& text) {
-    note_start_failure(text);
+// stderr. `by_options`: the command line asked for it.
+void report_error(const std::string& text, bool by_options = false) {
+    note_start_failure(text, by_options);
     OPENMOO2_LOG_ERROR("app", "{}", text);
     if (!g_console_shows_errors) {
         std::cerr << "openmoo2: " << log::printable(text) << '\n';
     }
+}
+
+void report_option_error(const std::string& text) {
+    report_error(text, true);
 }
 
 // A key's name for the log; of a character key the character itself.
@@ -4683,16 +4688,21 @@ bool picture_shown() noexcept {
 std::string start_failure() {
     return g_start_failure;
 }
+bool start_failed_by_options() noexcept {
+    return g_start_failed_by_options;
+}
 void begin_start() noexcept {
     g_picture_shown = false;
     g_start_failure.clear();
+    g_start_failed_by_options = false;
 }
 void note_picture_shown() noexcept {
     g_picture_shown = true;
 }
-void note_start_failure(const std::string& text) {
+void note_start_failure(const std::string& text, bool by_options) {
     if (!g_picture_shown) {
         g_start_failure = text;
+        g_start_failed_by_options = by_options;
     }
 }
 
@@ -4913,7 +4923,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // --tactical FILE: the tactical combat screen of a battle set-up (read-only, docs/re/tactical-combat-screen.md)
         auto tactical = open_tactical_screen(options, session);
         if (!tactical) {
-            report_error(tactical.error());
+            report_option_error(tactical.error());
             return 1;
         }
         base = std::move(*tactical);
@@ -4922,7 +4932,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.save_to = content::from_utf8(options.save_to);
         auto started = start_campaign_folder(options, session);
         if (!started) {
-            report_error(started.error());
+            report_option_error(started.error());
             return 1;
         }
         base = std::move(started->next);
@@ -4936,7 +4946,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (options.campaigns) {
                 auto list = open_campaign_list(options, session);
                 if (!list) {
-                    report_error(list.error());
+                    report_option_error(list.error());
                     return 1;
                 }
                 colony = std::move(*list);  // over the menu
@@ -4957,7 +4967,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         auto screen = open_galaxy_map(options, session);
         if (!screen) {
-            report_error(screen.error());
+            report_option_error(screen.error());
             return 1;
         }
         base = std::move(*screen);
@@ -4970,11 +4980,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             // --order TEXT: player commands before the first frame (headless tests), as if given on the screens.
             auto command = sim::parse_command(order);
             if (!command) {
-                report_error(std::format("--order \"{}\": {}", order, command.error()));
+                report_option_error(std::format("--order \"{}\": {}", order, command.error()));
                 return 1;
             }
             if (const sim::CommandResult r = issue_command(session, *command); !r.ok()) {
-                report_error(std::format("--order \"{}\": {} ({})", order, r.message, sim::to_string(r.refusal)));
+                report_option_error(
+                    std::format("--order \"{}\": {} ({})", order, r.message, sim::to_string(r.refusal)));
                 return 1;
             }
             session.undo.observe(session);
@@ -4987,7 +4998,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             for (std::int64_t t = 0; t < options.turns; ++t) {
                 OPENMOO2_LOG_DEBUG("app", "--turns: turn {} of {}", t + 1, options.turns);
                 if (const std::string err = end_turn(session, nobody); !err.empty()) {
-                    report_error(err);
+                    report_option_error(err);
                     return 1;
                 }
                 if (campaign_map_ended(session)) {
@@ -4996,7 +5007,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             auto after = build_galaxy_map(session, options.load);
             if (!after) {
-                report_error(after.error());
+                report_option_error(after.error());
                 return 1;
             }
             base = std::move(*after);
@@ -5011,7 +5022,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.colony >= 0) {
             auto colony_screen = open_colony_screen(session, static_cast<std::uint16_t>(options.colony));
             if (!colony_screen) {
-                report_error(colony_screen.error());
+                report_option_error(colony_screen.error());
                 return 1;
             }
             colony = std::move(*colony_screen);
@@ -5019,7 +5030,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.colonies) {
             auto list = open_colonies_list(session);
             if (!list) {
-                report_error(list.error());
+                report_option_error(list.error());
                 return 1;
             }
             colony = std::move(*list);  // shown instead of --colony's screen when both are given
@@ -5027,7 +5038,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.research) {
             auto research_screen = open_research_screen(session);
             if (!research_screen) {
-                report_error(research_screen.error());
+                report_option_error(research_screen.error());
                 return 1;
             }
             research = std::move(*research_screen);
@@ -5035,7 +5046,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.planets) {
             auto list = open_planets_list(session);
             if (!list) {
-                report_error(list.error());
+                report_option_error(list.error());
                 return 1;
             }
             colony = std::move(*list);  // shown instead of the colonies list when both are given
@@ -5043,7 +5054,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.diplomacy) {
             auto diplomacy_screen = open_diplomacy_screen(session);
             if (!diplomacy_screen) {
-                report_error(diplomacy_screen.error());
+                report_option_error(diplomacy_screen.error());
                 return 1;
             }
             colony = std::move(*diplomacy_screen);
@@ -5060,14 +5071,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                  return row.empire == empire && row.contact && !row.eliminated;
                              });
             if (!met) {
-                report_error(std::format("--report and --audience: empire {} is not one you have met", empire));
+                report_option_error(std::format("--report and --audience: empire {} is not one you have met", empire));
                 return 1;
             }
         }
         if (options.report >= 0) {
             auto report = open_report_screen(session, static_cast<std::size_t>(options.report));
             if (!report) {
-                report_error(report.error());
+                report_option_error(report.error());
                 return 1;
             }
             colony = std::move(*report);  // shown instead of the diplomacy screen
@@ -5075,7 +5086,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.info >= 0) {
             auto info = open_info_screen(session, options.info);
             if (!info) {
-                report_error(info.error());
+                report_option_error(info.error());
                 return 1;
             }
             colony = std::move(*info);
@@ -5083,7 +5094,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.audience >= 0) {
             auto scene = open_audience_screen(session, static_cast<std::size_t>(options.audience));
             if (!scene) {
-                report_error(scene.error());
+                report_option_error(scene.error());
                 return 1;
             }
             colony = std::move(*scene);  // shown instead of the diplomacy screen
@@ -5091,7 +5102,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.leaders) {
             auto leaders_screen = open_leaders_screen(session);
             if (!leaders_screen) {
-                report_error(leaders_screen.error());
+                report_option_error(leaders_screen.error());
                 return 1;
             }
             colony = std::move(*leaders_screen);
@@ -5099,7 +5110,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.ship_design) {
             auto design_screen = open_ship_design_screen(session, options.design_slot);
             if (!design_screen) {
-                report_error(design_screen.error());
+                report_option_error(design_screen.error());
                 return 1;
             }
             colony = std::move(*design_screen);
@@ -5107,7 +5118,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.fleets) {
             auto fleets_screen = open_fleets_screen(session);
             if (!fleets_screen) {
-                report_error(fleets_screen.error());
+                report_option_error(fleets_screen.error());
                 return 1;
             }
             colony = std::move(*fleets_screen);  // shown instead of the other lists when several are given

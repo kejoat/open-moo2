@@ -6,6 +6,7 @@
 // would read the reason there. The text and the decision stand here; the box itself is opened by the function main()
 // hands over, so no test can ever open one.
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <span>
@@ -44,8 +45,23 @@ enum class StartFault : std::uint8_t {
 };
 
 // The box. `reason` is a sentence of the program or of the system, in English; empty = only the log knows. `logs`: the
-// folder of the log file, empty = there is none. `game`: what became of the running game (`running` only).
+// folder of the log file, empty = there is none. `game`: what became of the running game (`running` only). `report`:
+// the file of the crash report, empty = none was written.
 [[nodiscard]] StartBox start_box(StartFault fault, std::string_view reason, const std::filesystem::path& logs,
-                                 Language language, const AfterError& game = {});
+                                 Language language, const AfterError& game = {},
+                                 const std::filesystem::path& report = {});
+
+// What the box needs to know of a start that failed.
+struct StartFailure {
+    StartFault fault = StartFault::start;
+    std::string reason{};            // why it ended before the first picture, or with an error later
+    std::filesystem::path logs{};    // the folder of the log file, once there is one
+    std::filesystem::path report{};  // the crash report of a caught error
+};
+
+// Notes an error that has left run(). `write_report` logs it, writes the report and returns its file. What happened is
+// noted first and nothing leaves this function: when memory is gone, the report may fail as well, the box still comes.
+void take_error(StartFailure& failure, const std::exception& error,
+                const std::function<std::filesystem::path(const std::string&)>& write_report) noexcept;
 
 }  // namespace openmoo2::app
