@@ -36,6 +36,12 @@ public:
     static void blast(TacticalBattle& tb, int i, int kind, int units) {
         tb.sphere_fx(i, tb.ships().u8(i, sf::grid_x) * 20, tb.ships().u8(i, sf::grid_y) * 20, kind, units);
     }
+    // The black holes of the side counted first (0) or second (1) in a round.
+    static void black_holes(TacticalBattle& tb, int phase) { tb.black_holes(phase); }
+    // What the computer expects of `units` of a stack weapon at ship t.
+    static int expected_stack(TacticalBattle& tb, int t, int weapon, int units, int owner) {
+        return tb.expected_stack_damage(t, weapon, units, 0, owner);
+    }
     static int retreat_blocked(TacticalBattle& tb, int side) { return tb.dissipator_present(side); }
     static void bombard(TacticalBattle& tb) { tb.bombard_planet(); }
     // The stack the computer would shoot at with ship i, -1 none.
