@@ -18,9 +18,10 @@ namespace {
 
 // Defaults that were changed for new players only. S37 (turn_warning, tooltips) is not among them, by S126: who never
 // changed those two gets the new default. The other way round it would be two lines more: {"turn_warning", "false"} and
-// {"tooltips", "false"}. The same for "Run turns" and "All ships wait" (S132), which the owner is asked about (Q103):
-// {"run_turns", "true"} and {"battle_wait_all", "true"}, and the test about these two keys.
-constexpr std::array<OldDefault, 1> kForNewPlayersOnly{{{"widescreen", "crisp"}}};  // S122, #1055
+// {"tooltips", "false"}.
+constexpr std::array<OldDefault, 3> kForNewPlayersOnly{{{"widescreen", "crisp"},  // S122, #1055
+                                                        {"run_turns", "true"},    // off since S132, S146
+                                                        {"battle_wait_all", "true"}}};
 
 // settings.ini (before #318) names no default. These differ from today's; a test reads such a file.
 constexpr std::string_view kSettingsIniHead = "# OpenMOO2 comfort settings";

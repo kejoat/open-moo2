@@ -64,12 +64,13 @@ What the command line says is never written into the file.
 ## Good to know
 
 - **A file of an older version** is written anew once, at the first start. There every setting stood without a `#`. A line with the default of
-  the version that wrote it (its explanation names it) gets the `#` and today's default; every other value is yours and stays. One
-  default is for new players only: who has a file already keeps `widescreen = crisp`. Your notes, your build lists and lines the program does not
+  the version that wrote it (its explanation names it) gets the `#` and today's default; every other value is yours and stays. Three
+  defaults are for new players only: who has a file already keeps `widescreen = crisp`, `run_turns = true` and `battle_wait_all = true`. Your notes, your build lists and lines the program does not
   know stay: a note goes with the setting below it, an unknown line with the setting above it, sections of your own stand at the end.
 - **A note of yours with `##`** becomes one with `# ##`, so it stays. Words you write into an explanation of the program can go at any
   start: it writes its explanations anew.
-- **A file without any explanation counts as one of an older version**, so its picture is `widescreen = crisp` when it does not say otherwise.
+- **A file without any explanation counts as one of an older version**, so its picture is `widescreen = crisp`, and the keys for
+  "Run turns" and "All ships wait" are on, when it does not say otherwise.
   Leave the first line of the file in it when you tidy it up.
 - **The old file** stays beside the new one as `openmoo2-old.ini`. No copy is ever written over: the next one is `openmoo2-old-2.ini`, then
   `-old-3` and so on. You can delete them.
