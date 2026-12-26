@@ -47,6 +47,7 @@ std::shared_ptr<ui::NewsArt> two_stories() {
 
 TEST_CASE("news: a click goes through an opening line and a story per event", "[ui][news][settings-switches]") {
     ui::NewsScreen screen(two_stories(), true);
+    CHECK(screen.click_sound({320, 240}) == ui::ClickSound::none);  // recorded in the original (#1402)
     CHECK_FALSE(screen.state().bare);
     for (std::size_t page = 1; page < 4; ++page) {
         CHECK(screen.handle(click()).kind == ui::Transition::Kind::stay);
