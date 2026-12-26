@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-"""Tests of check_no_game_data.py: pictures, sounds and fonts (#64), names of files with passwords or keys (#1372)."""
+"""Tests of check_no_game_data.py: pictures, sounds and fonts (#64), names of files with passwords or keys (#1372), files that stay local."""
 import subprocess
 import sys
 import tempfile
@@ -109,6 +109,24 @@ class SecretNamesTest(unittest.TestCase):
         self.commit("other.md")
         self.git("merge", "-q", "--no-ff", "-m", "merge", "side")
         self.assertIn(f"{self.names[-1]}: in commit ", self.guard()[1])
+
+
+class LocalFilesTest(unittest.TestCase):
+    # paths .gitignore names; `git add -f` gets past .gitignore, the guard must not let them through
+    LOCAL = ("ORIGIN.md", "CLAUDE.md", "STATUS.md", ".mcp.json", ".ignore", "local/x.txt", ".claude/x.md", "a/SAVE1.GAM")
+
+    def test_files_that_stay_local_fail(self):
+        for path in self.LOCAL:
+            self.assertIsNotNone(guard.check_path(path), path)
+
+    def test_gitignore_names_the_same(self):
+        root = Path(__file__).resolve().parents[2]
+        out = subprocess.run(["git", "check-ignore", "--no-index", "--stdin"], input="\n".join(self.LOCAL).encode(), cwd=root,
+                             capture_output=True).stdout.decode()
+        self.assertEqual(set(self.LOCAL) - set(out.split("\n")), set())
+
+    def test_similar_names_are_allowed(self):
+        self.assertIsNone(guard.check_path("docs/re/ORIGIN.md"))  # .gitignore names only the one in the root
 
 
 if __name__ == "__main__":
