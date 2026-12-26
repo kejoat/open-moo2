@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# Does the program compile on macOS? (ADR 0010, issue #1371.) Nothing more: no test is run, no package is made, nothing is
+# kept. It is no part of CI (ci.yml): it may fail without holding anything up. It runs once a week and when started by hand
+# (Actions > macOS > Run workflow).
+# Costs: `macos-26` is a standard GitHub-hosted runner, free of charge in public repositories. Never take a larger runner
+# here (labels with -large or -xlarge): those are billed for public repositories, too. No cache and no artifact, so no
+# storage either.
+name: macOS
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 1 * * 0" # Sundays; GitHub counts in UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: macOS (compile only)
+    # Only here, and only while the repository is public: in a private one these minutes would be billed.
+    if: github.repository == 'kejoat/open-moo2' && !github.event.repository.private
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      VCPKG_DISABLE_METRICS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Versions of the tools
+        run: |
+          sw_vers
+          clang++ --version
+          cmake --version
+          ninja --version
+      - name: Configure (macos-clang-debug)
+        run: ./build.sh configure macos-clang-debug
+      - name: Compile everything, the test program included, and go on after an error so that one run shows them all
+        run: cmake --build local/build/macos-clang-debug -- -k 0
