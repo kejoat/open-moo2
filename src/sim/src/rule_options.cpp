@@ -499,6 +499,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Angriffe und Niederlagen wandernder Monster fehlen oft in den Nachrichten, manche nennen kein Reich, und "
      "ein Monster, das zusammen mit dem letzten Verteidiger stirbt, kommt nie wieder. Behoben: jeder Angriff mit dem "
      "Namen des Reiches, jede Niederlage und jeder Abzug. Für das Ende der Hydra gibt es einen eigenen Schalter."},
+    {"fix.events.no_research_field", F, false, true, "No research event without research",
+     "Kein Forschungsereignis ohne Forschung",
+     "1.31: a random event can finish or damage your research although you have not chosen a field yet. The news then "
+     "name no real field, and points saved up are lost. Fix: these two events only come to somebody who has a field.",
+     "1.31: Ein Zufallsereignis kann deine Forschung abschließen oder beschädigen, obwohl du noch kein Gebiet gewählt "
+     "hast. Die Nachrichten nennen dann kein richtiges Gebiet, und gesammelte Punkte sind verloren. Behoben: Diese "
+     "beiden Ereignisse treffen nur, wer ein Gebiet erforscht."},
     {"fix.events.pirate_loot", F, true, true, "Pirates never bring money", "Piraten bringen kein Geld",
      "1.31: with more than about 65,000 BC the loot of a pirate raid is worked out wrong, and you can even gain money "
      "by it. Fix: always 30 to 50 % of the money, as with less.",

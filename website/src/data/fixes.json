@@ -11245,6 +11245,62 @@
 			]
 		},
 		{
+			"id": "fix.events.no_research_field",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "No research event without research",
+				"de": "Kein Forschungsereignis ohne Forschung"
+			},
+			"sees": {
+				"en": "The news say that your scientists have finished a field or lost their work, but the name of the field makes no sense. The points you had saved up are gone.",
+				"de": "Die Nachrichten melden, deine Forscher hätten ein Gebiet abgeschlossen oder ihre Arbeit verloren, aber der Name des Gebiets ergibt keinen Sinn. Die gesammelten Punkte sind weg."
+			},
+			"when": {
+				"en": "When one of two random events hits somebody who has not chosen a research field. Without the repair for lucky research events the original even hangs.",
+				"de": "Wenn eines von zwei Zufallsereignissen jemanden trifft, der kein Forschungsgebiet gewählt hat. Ohne die Korrektur für Glücksfälle der Forschung hängt das Original dann sogar."
+			},
+			"right": {
+				"en": "Without research there is nothing to finish and nothing to lose, as with other events that find no target.",
+				"de": "Ohne Forschung gibt es nichts abzuschließen und nichts zu verlieren, wie bei anderen Ereignissen, die kein Ziel finden."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The two events only come to somebody who has a research field; another event is drawn instead.",
+				"de": "Die beiden Ereignisse treffen nur jemanden mit einem Forschungsgebiet; stattdessen wird ein anderes Ereignis gezogen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R140"
+			},
+			"issue": 1285,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1285
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1285,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.events.supernova_no_research",
 			"state": "switch",
 			"group": "events",
