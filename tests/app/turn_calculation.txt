@@ -145,6 +145,7 @@ recommended fix.ui.system_question_side
 recommended fix.ui.troop_numbers
 recommended fix.ui.unseen_guard
 recommended opt.combat.special_destroys_with_initiative
+recommended opt.events.come_again
 recommended opt.ui.refit_price_shown
 none -fix.ai.character_picks
 none -fix.ai.colony_worth_flags

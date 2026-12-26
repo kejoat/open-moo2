@@ -8984,12 +8984,15 @@
 			]
 		},
 		{
-			"id": "none.events.once_a_game",
-			"state": "open",
+			"id": "opt.events.come_again",
+			"former": [
+				"none.events.once_a_game"
+			],
+			"state": "switch",
 			"group": "events",
 			"title": {
-				"en": "Every random event comes only once",
-				"de": "Jedes Zufallsereignis kommt nur einmal"
+				"en": "Events can come again",
+				"de": "Ereignisse kommen wieder"
 			},
 			"sees": {
 				"en": "The longer a game lasts, the fewer random events come. A lucky race gets at most eight gifts in a whole game.",
@@ -9004,11 +9007,15 @@
 				"de": "Das Spiel hat eine Routine, die nach einigen Spielzügen alle Arten wieder möglich macht. Sie kann nie laufen, weil eine abgeschaltete Art als noch nicht benutzt zählt."
 			},
 			"basis": "program",
-			"reason": {
-				"en": "A repair would change every long game, so it is decided first. Until then both modes play as the original does.",
-				"de": "Eine Korrektur würde jede lange Partie ändern, deshalb wird erst darüber entschieden. Bis dahin spielen beide Modi wie das Original."
+			"repair": {
+				"en": "A kind can come again 20 turns after it is over, a kind of monster only when none of it is left. Remake only, because it changes every long game.",
+				"de": "Eine Art kann 20 Spielzüge nach ihrem Ende wiederkommen, eine Monsterart nur, wenn keines davon mehr da ist. Nur im Remake, weil es jede lange Partie ändert."
 			},
 			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "none"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -9019,11 +9026,29 @@
 				"ref": "R141"
 			},
 			"issue": 1284,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-25",
 					"event": "found",
 					"issue": 1284
+				},
+				{
+					"date": "2026-12-26",
+					"event": "decided",
+					"issue": 1284,
+					"decision": "S151",
+					"note": {
+						"en": "A kind can come again 20 turns after it is over; a gameplay rule, on in new games of the Remake.",
+						"de": "Eine Art kann 20 Spielzüge nach ihrem Ende wiederkommen; eine Spielregel, in neuen Partien des Remakes an."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1284,
+					"commit": null
 				}
 			]
 		},

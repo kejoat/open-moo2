@@ -35,6 +35,12 @@ enum EventState : std::uint8_t {
     ev_new_news = 6
 };
 
+// opt.events.come_again (#1284): so many turns after an event is over its kind can come again. The slot counts in its
+// timer, which nothing reads in a slot that is over: kWaitBase + the turns left. No timer of a running event gets
+// there, so a slot closed by any other routine, or in a game from before the switch, is seen as new and starts to wait.
+inline constexpr int kComeAgainAfter = 20;
+inline constexpr int kWaitBase = 100;
+
 // Side effects of the event code that are not changes of the tables. `v` holds the values named below.
 enum class EventEffectKind : std::uint8_t {
     tech_choices,       // victim, count, tech ids...
@@ -167,6 +173,9 @@ private:
     void fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                    const std::array<int, 3>& fleet);
     void effect_of(int k);
+    void free_slot(int k);
+    void count_waiting(const std::array<bool, kEventKinds>& told);
+    [[nodiscard]] bool monster_about(int k) const;
     std::vector<std::uint8_t> apply_damage(int which, int colony);
     void quake_step(int k);
     void recalc(int colony) { push(EventEffectKind::recalc, {colony}); }

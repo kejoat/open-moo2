@@ -336,6 +336,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"opt.combat.special_destroys_with_initiative",
      "With ship initiative special weapons destroy their target, too, not only hold it.",
      "Mit Schiffsinitiative zerstören Spezialwaffen ihr Ziel auch, statt es nur zu halten."},
+    {"opt.events.come_again", "A kind of random event can come again 20 turns after it is over.",
+     "Eine Art von Zufallsereignis kann 20 Spielzüge nach ihrem Ende wiederkommen."},
     {"opt.galaxy.closer_homes", "The empires start closer together and meet sooner.",
      "Die Reiche beginnen näher beieinander und treffen sich früher."},
     {"opt.galaxy.double_stars", "The galaxy has twice as many stars on a larger map.",

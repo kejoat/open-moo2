@@ -108,6 +108,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.events.monster_news",
          [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
         {"fix.events.no_research_field", [](const TurnRules& r) { return r.events.fix_no_research_field; }},
+        {"opt.events.come_again", [](const TurnRules& r) { return r.events.come_again; }},
         {"fix.events.monster_leaves_once", [](const TurnRules& r) { return r.movement.fix_monster_leaves_once; }},
         {"fix.events.waste_for_all", [](const TurnRules& r) { return r.combat.fix_waste_for_all; }}};
     const auto none = with({});
@@ -669,6 +670,150 @@ TEST_CASE("event fixes: no event about research for an empire without a field (#
     }
     CHECK(hit(*on, true) == hit(*off, true));  // nobody with a field notices the switch
     CHECK(hit(*on, true)[3] > 0);
+}
+
+namespace {
+
+// What happened to each kind of event in a game that only draws events and lets them run.
+struct Seen {
+    std::map<int, std::vector<int>> began{};  // kind -> turns in which it was drawn
+    std::map<int, std::vector<int>> ended{};  // kind -> turns whose news say that it is over
+};
+Seen play_events(const TurnRules& r, std::uint32_t seed, int turns) {
+    Seen out;
+    const auto world = galaxy(seed, 0);
+    EventWorld& w = *world;
+    for (int t = 1; t <= turns; ++t) {
+        w.stardate = 35000 + t;
+        Events(w, r.events).determine_event();
+        for (int k = 0; k < 29; ++k) {
+            if (w.events.u8(k, kState) == ev_new) {  // the step below makes another state of it
+                out.began[k].push_back(t);
+            }
+        }
+        Events(w, r.events).turn_effects();
+        for (int k = 0; k < 29; ++k) {
+            if (w.events.u8(k, kState) == ev_done_news) {
+                out.ended[k].push_back(t);
+            }
+        }
+        w.effects.clear();
+    }
+    return out;
+}
+
+// Turns until the kind's slot is free, -1 = not within 100 turns.
+int turns_until_free(EventWorld& w, const TurnRules& r, int kind) {
+    for (int t = 1; t <= 100; ++t) {
+        Events(w, r.events).turn_effects();
+        if (w.events.u8(kind, kState) == ev_free) {
+            return t;
+        }
+    }
+    return -1;
+}
+
+}  // namespace
+
+TEST_CASE("events come again: a kind comes back 20 turns after its end, never earlier (#1284)", "[sim][fixes]") {
+    const auto off = with({});
+    const auto on = with({"opt.events.come_again"});
+    int again = 0;
+    int shortest = 1000;
+    for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+        for (const auto& [kind, turns] : play_events(*off, seed * 104729U, 600).began) {
+            INFO("without the switch: kind " << kind << ", seed " << seed);
+            CHECK(turns.size() == 1);
+        }
+        const Seen seen = play_events(*on, seed * 104729U, 600);
+        for (const auto& [kind, turns] : seen.began) {
+            for (std::size_t i = 1; i < turns.size(); ++i) {
+                INFO("kind " << kind << ", seed " << seed << ", again in turn " << turns[i]);
+                // Monsters go without a word here: nobody fights them, and no ship carries them.
+                int over = 0;
+                if (seen.ended.contains(kind)) {
+                    for (const int end : seen.ended.at(kind)) {
+                        over = end < turns[i] ? end : over;
+                    }
+                }
+                over = std::max(over, turns[i - 1]);
+                CHECK(turns[i] - over >= kComeAgainAfter);
+                shortest = std::min(shortest, turns[i] - over);
+                ++again;
+            }
+        }
+    }
+    CHECK(again > 100);
+    CHECK(shortest <= kComeAgainAfter + 3);
+}
+
+TEST_CASE("events come again: which slots are freed, and when (#1284)", "[sim][fixes]") {
+    const auto on = with({"opt.events.come_again"});
+    const auto off = with({});
+    const auto world = galaxy(1, 300);
+    EventWorld& w = *world;
+    SECTION("the news of the end in turn T: free after the events of turn T + 19, so it can be drawn in T + 20") {
+        w.events.w8(6, kState, ev_done_news);
+        CHECK(turns_until_free(w, *on, 6) == kComeAgainAfter - 1);
+        CHECK(w.events.u8(6, 0) == 0xFF);
+        CHECK(w.events.i16(6, kTarget) == -1);
+    }
+    SECTION("a game from before the switch: whatever its closed slots hold, they start to wait") {
+        for (const int timer : {0, 5, 0x14, 22, 0xFF}) {
+            CAPTURE(timer);
+            w.events.w8(16, kState, ev_done);
+            w.events.w8(16, kTimer, timer);
+            CHECK(turns_until_free(w, *on, 16) == kComeAgainAfter);
+            w.events.w8(16, kState, ev_done);
+            CHECK(turns_until_free(w, *off, 16) == -1);
+        }
+    }
+    SECTION("switched off while a kind waits it stays closed, switched on again it goes on") {
+        w.events.w8(6, kState, ev_done);
+        for (int t = 0; t < 5; ++t) {
+            Events(w, on->events).turn_effects();
+        }
+        CHECK(turns_until_free(w, *off, 6) == -1);
+        CHECK(turns_until_free(w, *on, 6) == kComeAgainAfter - 5);
+    }
+    SECTION("an event that still runs keeps its kind, and the slots that are no random events stay") {
+        w.events.w8(14, 0, 0);
+        w.events.w8(14, kState, ev_running);  // pirates whom nobody fights
+        w.events.w16(14, kTarget, 0);
+        w.events.w16(14, kValue, 50);
+        w.events.w16(14, kRest, 50);
+        for (const int k : {27, 29, 30, 31, 32}) {
+            w.events.w8(k, kState, ev_done);
+            w.events.w16(k, kValue, 2);
+        }
+        CHECK(turns_until_free(w, *on, 14) == -1);
+        for (const int k : {27, 29, 30, 31, 32}) {
+            CAPTURE(k);
+            CHECK(w.events.u8(k, kState) == ev_done);
+            CHECK(w.events.i16(k, kValue) == 2);
+        }
+    }
+    SECTION("a kind of monster waits until none of it wanders about any more") {
+        constexpr int kSlot = 21, kShipOwnerByte = 0x63, kShipModeByte = 0x64, kWanders = 0x14, kNoShip = 5;
+        w.num_ships = 2;
+        const int owner = layout_of(w.players).code(SpecialOwner::monster_1) + kSlot - 19;
+        for (int s = 0; s < 2; ++s) {  // the first one flies, the second one guards a planet
+            w.ships.w8(s, kShipOwnerByte, owner);
+            w.ships.w8(s, kShipModeByte, s == 0 ? 1 : 0);
+            w.ships.w8(s, kWanders, s == 0 ? 1 : 0);
+        }
+        w.events.w8(kSlot, kState, ev_done);
+        CHECK(turns_until_free(w, *on, kSlot) == -1);
+        w.ships.w8(0, kShipModeByte, kNoShip);
+        CHECK(turns_until_free(w, *on, kSlot) == kComeAgainAfter);
+        // Gone without a word: the slot still says that it runs.
+        w.events.w8(kSlot, kState, ev_running);
+        w.events.w8(kSlot, kTimer, 0xFF);
+        CHECK(turns_until_free(w, *on, kSlot) == kComeAgainAfter);
+        w.events.w8(kSlot, kState, ev_running);
+        w.events.w8(kSlot, kTimer, 0xFF);
+        CHECK(turns_until_free(w, *off, kSlot) == -1);
+    }
 }
 
 TEST_CASE("event fixes: an insult never makes friends, a marriage no enemies, and each counts once (#819)",
