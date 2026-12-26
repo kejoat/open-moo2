@@ -8,6 +8,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
+#include "settings_effects.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
@@ -56,9 +57,11 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
             OPENMOO2_LOG_WARN("app", "leader offer: {}", real.error().message);
         }
     }
-    return ui::Transition::push(std::make_unique<ui::LeaderOfferScreen>(*art, view.row, view.kind,
-                                                                        ui::LeaderOfferMode::after_turn, view.treasury,
-                                                                        std::move(gifts), std::move(answer)));
+    const render::Size picture = (*art)->box ? (*art)->box->size : render::Size{};
+    return open_at_star(session, star_of_leader_offer(session), picture,
+                        ui::Transition::push(std::make_unique<ui::LeaderOfferScreen>(
+                            *art, view.row, view.kind, ui::LeaderOfferMode::after_turn, view.treasury, std::move(gifts),
+                            std::move(answer))));
 }
 
 }  // namespace openmoo2::app

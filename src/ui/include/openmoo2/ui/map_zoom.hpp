@@ -38,6 +38,8 @@ struct MapZoomView {
                                       std::int32_t steps) noexcept;
 // A right click at `pointer`: that point comes to the middle, as far as the galaxy reaches.
 [[nodiscard]] MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapExtent& extent) noexcept;
+// A window of a star opens: the galaxy point `at` comes to the middle at once, as far as the galaxy reaches (0x8238B).
+[[nodiscard]] MapZoomView centred_at(const MapZoomView& view, render::Point at, const MapExtent& extent) noexcept;
 
 // Draws the choice over the finished map: everything in the window but the inside of `frame` at half brightness, and
 // the frame's moving pattern (`phase` counts its steps). `left`: the colours the original still has in its palette from
