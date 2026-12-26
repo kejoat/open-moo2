@@ -8966,6 +8966,50 @@
 			]
 		},
 		{
+			"id": "none.events.once_a_game",
+			"state": "open",
+			"group": "events",
+			"title": {
+				"en": "Every random event comes only once",
+				"de": "Jedes Zufallsereignis kommt nur einmal"
+			},
+			"sees": {
+				"en": "The longer a game lasts, the fewer random events come. A lucky race gets at most eight gifts in a whole game.",
+				"de": "Je länger eine Partie dauert, desto weniger Zufallsereignisse kommen. Ein Volk mit viel Glück bekommt in einer ganzen Partie höchstens acht Geschenke."
+			},
+			"when": {
+				"en": "In every game with random events: a kind that has come once does not come again.",
+				"de": "In jeder Partie mit Zufallsereignissen: Eine Art, die einmal kam, kommt nicht wieder."
+			},
+			"right": {
+				"en": "The game has a routine that makes all kinds possible again after some turns. It can never run, because one kind that is switched off counts as not used yet.",
+				"de": "Das Spiel hat eine Routine, die nach einigen Spielzügen alle Arten wieder möglich macht. Sie kann nie laufen, weil eine abgeschaltete Art als noch nicht benutzt zählt."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "A repair would change every long game, so it is decided first. Until then both modes play as the original does.",
+				"de": "Eine Korrektur würde jede lange Partie ändern, deshalb wird erst darüber entschieden. Bis dahin spielen beide Modi wie das Original."
+			},
+			"play": "yes",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R141"
+			},
+			"issue": 1284,
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1284
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.retaliation_message",
 			"state": "kept",
 			"group": "other",
