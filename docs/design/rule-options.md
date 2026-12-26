@@ -277,7 +277,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | Id | 1.31 behaviour (Classic None) | With the fix | Mark of the 1.31 behaviour |
 |---|---|---|---|
 | `fix.research.chain_self_loop` | the chain walk through the self-linked field never ends; the port's loop guard reports an error (`advance_chain` false) | the walk ends where it stands (true) | static (original-bugs L1) |
-| `fix.research.ai_pick_nothing_finishable` | the AI target pick widens its limit for ever when no candidate has a weight; the guard gives `nullopt` | the AI picks nothing (the result of "no weights", -1) | static (L2) |
+| `fix.research.ai_pick_nothing_finishable` | the AI target pick widens its limit for ever when no candidate has a weight; the guard gives `nullopt` | the AI picks nothing (the result of "no weights", -1): it has no target field and looks again next turn (#1267) | static (L2) |
 | `fix.design.miniaturization_loop` | a field chain that comes back to itself is walked until the guard stops it (1000 steps, `faults` + 1) | the chain ends at the first repeated field, each field counts once, no fault | static (L4) |
 | `fix.specials.claimed_system_keeps_planets` | the turn after a ship claims a system special, the reset also wipes the planet specials of that system | only the claim marker is reset, planet specials stay | verified (B1, 2026-12-16 synthetic state; original-bugs 2.3) |
 | `fix.colony.repeat_cancel_after_purchase` | a build queue order may drop the repeat marker of slot 1 although slot 0 was bought this turn (money stays as production) | such an order is refused as `bought_item_locked`, nothing changes; keeping the marker is fine | static (original-bugs B3; `fixes-140b23.md` item 4) |

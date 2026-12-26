@@ -1949,6 +1949,15 @@
 					"event": "built",
 					"issue": 194,
 					"commit": "ed973359"
+				},
+				{
+					"date": "2026-12-26",
+					"event": "changed",
+					"issue": 1267,
+					"note": {
+						"en": "A computer player that finds nothing looks again in the next turn. Before, OpenMOO2 took it for one that knows everything.",
+						"de": "Ein Computergegner, der nichts findet, sucht im nächsten Spielzug wieder. Vorher hielt OpenMOO2 ihn für einen, der alles weiß."
+					}
 				}
 			]
 		},

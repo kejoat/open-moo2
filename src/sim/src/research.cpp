@@ -923,6 +923,14 @@ std::optional<bool> Research::ai_select_target(int p) {
     if (!pick) {
         return std::nullopt;
     }
+    if (*pick < 0 && r_.fix_ai_pick_nothing_finishable) {
+        // Nothing can be finished now: no target, as between two fields, and the empire looks again next turn. The
+        // numbers below would say for ever that it knows everything (#1267).
+        set_u8(p, kOffTargetApp, 0);
+        set_u8(p, kOffTarget, 0);
+        OPENMOO2_LOG_DEBUG("sim", "computer empire {} finds nothing to research in this turn", p);
+        return true;
+    }
     const int app = *pick & 0xFF;
     set_u8(p, kOffTargetApp, app);
     set_u8(p, kOffTarget, app < kResearchApps ? r_.app_field[static_cast<std::size_t>(app)] & 0xFF : 0xFF);
