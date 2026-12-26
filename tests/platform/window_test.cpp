@@ -12,6 +12,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/render/test_pattern.hpp"
+#include "openmoo2/ui/key_map.hpp"
 
 using namespace openmoo2;
 
@@ -202,6 +203,38 @@ TEST_CASE("the number pad: digits with Num Lock, cursor keys without, as SDL rep
         CHECK(got.type != platform::EventType::key_down);
     }
     CHECK(window.display().full_screen());
+}
+
+TEST_CASE("the keys < and > reach the colony screens from every keyboard (#1387)", "[platform][keys]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    (void)window.poll_events();
+    // One press as SDL hands it over, as the key the screens get.
+    const auto press = [&](SDL_Keycode key, SDL_Scancode place, SDL_Keymod mod) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.key = key;
+        e.key.scancode = place;
+        e.key.mod = mod;
+        REQUIRE(SDL_PushEvent(&e));
+        for (const platform::Event& got : window.poll_events()) {
+            if (got.type == platform::EventType::key_down) {
+                return app::key_event(got.key, got.modifiers, got.sign);
+            }
+        }
+        FAIL_CHECK("no key arrived");
+        return ui::InputEvent{};
+    };
+    const auto on_colony = [](const ui::InputEvent& e) { return ui::with_sign("colony", e, false).character; };
+    // The American keyboard: the comma and the point with Shift.
+    CHECK(on_colony(press(SDLK_COMMA, SDL_SCANCODE_COMMA, SDL_KMOD_LSHIFT)) == '<');
+    CHECK(on_colony(press(SDLK_PERIOD, SDL_SCANCODE_PERIOD, SDL_KMOD_RSHIFT | SDL_KMOD_NUM)) == '>');
+    CHECK(on_colony(press(SDLK_COMMA, SDL_SCANCODE_COMMA, SDL_KMOD_NONE)) == ',');
+    // The German one: a key of its own, > with Shift.
+    CHECK(on_colony(press(SDLK_LESS, SDL_SCANCODE_UNKNOWN, SDL_KMOD_NONE)) == '<');
+    CHECK(on_colony(press(SDLK_LESS, SDL_SCANCODE_UNKNOWN, SDL_KMOD_LSHIFT)) == '>');
+    CHECK(platform::written_sign(',', ';', true) == 0);  // the comma with Shift of a German keyboard
+    CHECK(platform::written_sign('<', '>', true) == '>');
 }
 
 TEST_CASE("a character counts once: as text while a field is open, else as a key (#874)", "[platform][keys]") {

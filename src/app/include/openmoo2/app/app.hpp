@@ -98,8 +98,8 @@ void place_screen(const render::Framebuffer8& screen, render::Framebuffer8& canv
 // Draws the skeleton's test scene into `canvas` (the test picture, placed as by place_screen with kPatternFiller bars).
 void draw_scene(render::Framebuffer8& canvas);
 
-// Platform key (SDL keycode + kMod* bits) to a screen key; unnamed keys give Key::other.
-[[nodiscard]] ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept;
+// Platform key (SDL keycode + kMod* bits) to a screen key; unnamed keys give Key::other. `sign`: Event::sign.
+[[nodiscard]] ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers, std::uint32_t sign = 0) noexcept;
 
 // What a text field takes (#874).
 enum class FieldText : std::uint8_t {

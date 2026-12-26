@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The keys of the number pad as the keys they stand for (docs/design/key-bindings.md "The number pad").
+// The keys of the number pad as the keys they stand for (docs/design/key-bindings.md "The number pad"), and the keys
+// "<" and ">".
 #include <array>
 
 #include "openmoo2/platform/window.hpp"
@@ -36,6 +37,13 @@ PadKey pad_key(std::uint32_t key, bool num_lock, bool shift) noexcept {
         return numbers ? PadKey{.key = '.'} : PadKey{.key = keys::del, .extra = true};
     }
     return {.key = key};
+}
+
+std::uint32_t written_sign(std::uint32_t key, std::uint32_t written, bool shift) noexcept {
+    if (written == 0 && key == '<') {  // the key of its own, as German keyboards have it
+        return shift ? '>' : '<';
+    }
+    return written == '<' || written == '>' ? written : 0;
 }
 
 }  // namespace openmoo2::platform
