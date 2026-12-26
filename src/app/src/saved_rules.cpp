@@ -64,6 +64,11 @@ std::string needed(const save::Sidecar& sc, bool german) {
 
 }  // namespace
 
+bool written_by_newer(const save::Sidecar& sidecar) {
+    const Version own = version();
+    return numbers(sidecar.remake_version) > std::array{own.major, own.minor, own.patch};
+}
+
 SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& rules, Language language,
                              bool classic) {
     if (!loaded.sidecar) {
@@ -93,7 +98,7 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& 
     }
     const bool other = rules && !sc.rules_hash.empty() && sc.rules_hash != rules.identity().rules_hash;
     const Version own = version();
-    const bool newer = numbers(sc.remake_version) > std::array{own.major, own.minor, own.patch};
+    const bool newer = written_by_newer(sc);
     if (!other && strange.empty()) {
         return {};
     }

@@ -121,14 +121,14 @@ Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& pat
     return out;
 }
 
-Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(PackageFiles files) {
+Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(PackageFiles files, FilesFrom from) {
     std::vector<Problem> problems;
     const std::string* main = files.find(kMain);
     if (main == nullptr) {
         problems.push_back({.file = std::string{kMain}, .text = "the file is missing"});
         return Unexpected{std::move(problems)};
     }
-    ReadResult read = read_campaign(*main, kMain);
+    ReadResult read = read_campaign(*main, kMain, from);
     problems = std::move(read.problems);
     auto out = std::make_shared<Package>();
     for (const auto& [name, text] : files.files) {
@@ -151,7 +151,7 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
     if (read.campaign) {
         out->campaign = std::move(*read.campaign);
         out->texts.set_default_language(out->campaign.default_language);
-        check_texts(out->campaign, out->texts, problems);
+        check_texts(out->campaign, out->texts, problems, from);
     }
     if (std::ranges::any_of(problems, [](const Problem& p) { return !p.warning; })) {
         return Unexpected{std::move(problems)};

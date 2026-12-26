@@ -31,4 +31,8 @@ struct SavedRules {
 [[nodiscard]] SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& rules, Language language,
                                            bool classic);
 
+// Whether a program with a higher version number than this one wrote the game: a part of it that cannot be read is no
+// damage then (#1411).
+[[nodiscard]] bool written_by_newer(const save::Sidecar& sidecar);
+
 }  // namespace openmoo2::app
