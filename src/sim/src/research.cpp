@@ -38,11 +38,7 @@ int Research::field_cost(int player, int field) const {
     if (f <= 0 || f >= kResearchFields) {
         return 0;
     }
-    std::int64_t c = r_.field_cost[static_cast<std::size_t>(f)];
-    if (f >= kFirstRepeatField) {
-        c += static_cast<std::int64_t>(u8(player, 0x1D1 + f)) * r_.hyper_step;
-    }
-    return s32(c);
+    return s32(r_.cost_of(f, f >= kFirstRepeatField ? u8(player, 0x1D1 + f) : 0));
 }
 
 // Percent above the cost, 1..100 once the cost is passed.
@@ -115,7 +111,7 @@ int Research::known_cost(int player) const {
     for (int f = kFirstRepeatField; f < 0x53; ++f) {
         const int c = u8(player, 0x1D1 + f);
         if (c > 0) {
-            total += r_.field_cost[static_cast<std::size_t>(f)] + static_cast<std::int64_t>(c - 1) * r_.hyper_step;
+            total += r_.cost_of(f, c - 1);
         }
     }
     return s32(total);

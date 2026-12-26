@@ -483,6 +483,24 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
 - The event that steals research points can take from what is kept, as from all collected points.
 - Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
 
+**`opt.research.dearer_late_fields`** (#1016; decision S139 of 2026-12-25: off at first; Remake only, in no preset): every level of a repeatable field
+costs 10,000 points more, the number the original's window shows and does not ask for (`fix.ui.repeat_cost_shown`). Off at first because late games get longer.
+
+| Level | 1.31 | with the rule |
+|---|---|---|
+| 1 | 15,000 | 25,000 |
+| 2 | 25,000 | 35,000 |
+| 3 | 35,000 | 45,000 |
+| n | 5,000 + 10,000 x n | 15,000 + 10,000 x n |
+
+- **One place:** `ResearchRules::cost_of`. The turn step with its chance, the expected turns (also those of the computer players), the window, the list of a branch, the tree and
+  the curve of the history ask there. With the rule the window shows this number whether `fix.ui.repeat_cost_shown` is on or not.
+- **Who:** every empire. A computer player picks a repeatable field by a draw that does not look at the cost, as in 1.31, so its choice stays the same.
+- **With `opt.research.keep_surplus`** the rest counts against the dearer level.
+- **Running games (#1094):** the cost is asked anew every turn and stored nowhere, so a change is harmless: collected points stay, the next level costs the new number. The curve of
+  the history counts the levels already reached at the new cost from then on.
+- Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_dearer_test.cpp`.
+
 `opt.combat.ship_initiative` (#940) is the original's setting of the same name as a rule of the game: both sides of a tactical battle act
 in one turn, in falling initiative. Off by default as in the original, in no preset, Remake only; Classic reads the player's setting. How
 older games and players take it over: [`settings.md`](settings.md) "A setting becomes a rule of the game".

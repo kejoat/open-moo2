@@ -70,6 +70,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
   **no other modifier in this routine**: no galaxy size, difficulty, race pick or leader factor (the leader skill that cheapens
   something is elsewhere). Cost ladder: 50, 80, 150, 250, 400, 650, 900, 1150, 1500, 2000, 2750, 3500, 4500, 6000, 7500, 10000,
   15000 (rule table).
+  The Remake's rule option `opt.research.dearer_late_fields` asks 10000 more for every level of a repeatable field.
 - `chance(acc', cost)` in percent: 0 when `acc' <= cost` (or cost <= 0), else `(acc' - cost) * 100 / cost` (32-bit multiply, C
   division truncating), **capped at 100, raised to at least 1**. A field is therefore **never completed in the turn the points
   merely reach the cost**; completion is random once the points exceed the cost, with the percent of excess as the chance.
