@@ -172,6 +172,13 @@ struct SaveList {
 // (continue_slot). Returns why neither could be written, empty = one is.
 inline constexpr std::string_view kClosedSaveName = "CLOSED";
 [[nodiscard]] std::string write_closing_save(const Session& session);
+
+// An error has ended the program (#1179, last_save.hpp): the game goes to a file of its own beside the slots, so no
+// other save is touched. What stands there already is kept as everywhere (kept_games.hpp).
+inline constexpr std::string_view kErrorSaveName = "RESCUED";
+[[nodiscard]] std::filesystem::path error_save_path(const Session& session);  // empty = there is no folder
+// Returns why it could not be written, empty = it is.
+[[nodiscard]] std::string write_error_save(const Session& session);
 // The Remake: whether the game stands as it was loaded, and its file is still there. Then leaving writes nothing: a
 // look at an old save takes the place of none.
 [[nodiscard]] bool nothing_played(const Session& session);
@@ -186,6 +193,12 @@ struct ContinueGame {
 [[nodiscard]] ContinueGame continue_slot(const Session& session, SaveSlot slot);
 // That question, UTF-8.
 [[nodiscard]] std::string older_game_question(const Session& session, const ContinueGame& found);
+// The Remake: the game saved after an error, when no save of `found` is newer. The player is asked, for the error may
+// come again; nothing = none, or it cannot be loaded.
+[[nodiscard]] std::optional<SaveSlot> newer_error_save(const Session& session, const ContinueGame& found);
+// That question, UTF-8.
+[[nodiscard]] std::string error_save_question(const Session& session, const SaveSlot& after_error,
+                                              const ContinueGame& found);
 // The question whether to go on with a further state of the game that Continue would load (kept_games.hpp), UTF-8.
 [[nodiscard]] std::string further_state_question(const Session& session, const FurtherState& further);
 

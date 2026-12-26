@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,6 +23,7 @@
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/last_save.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -381,6 +383,53 @@ TEST_CASE("battle end: a save made while the end of a battle is shown goes on af
     }
     CHECK(in_flight > 0);
     CHECK(tried > 0);
+}
+
+// The turn waits on its own thread while the game is saved, and goes away afterwards, as at the end of the program.
+TEST_CASE("an error in a battle: the game before the turn is saved, nothing of the half turn (#1179)",
+          "[app][turn][battle-save][saves]") {
+    const fs::path data = battle_data("openmoo2-battle-error");
+    for (const int humans : {1, 2}) {
+        INFO(humans << " humans");
+        const fs::path folder = save_folder("openmoo2-battle-error" + std::to_string(humans));
+        const fs::path start = battle_game(folder, 9, humans);
+        auto g = to_battle(start, data);
+        const app::ReplayBytes before = after(*g).game;
+        std::size_t given = 0;
+        bool waits = false;
+        const auto loop = [&] {
+            app::LastSave net(g->session, app::write_error_save);
+            for (int n = 0; n < 60000 && given < 2; ++n) {
+                net.game_is_whole();
+                play_on(*g, {.name = "DONE", .orders = {{sim::TacticalOrder::Kind::done}}}, given);
+            }
+            waits = g->session.turn && g->session.turn->waits;
+            throw std::runtime_error("made up");
+        };
+        CHECK_THROWS_AS(loop(), std::runtime_error);
+        REQUIRE(given == 2);
+        REQUIRE(waits);
+        CHECK(app::after_error().game == app::AfterError::Game::saved);
+        g.reset();
+        const fs::path file = folder / "RESCUED.omsave";
+        CHECK(lines_of(file).empty());
+        const auto saved = save::read_remake_save_file(file);
+        REQUIRE(saved);
+        // Of a turn that did not happen no line stands in the message log.
+        for (const std::string& line : saved->message_log) {
+            INFO(line);
+            CHECK((line.starts_with('@') || std::stoi(line) <= static_cast<int>(saved->stardate_x10) - 35000));
+        }
+        auto back = open(file, data.string(), save::SidecarMode::modern, shared_rules(), folder);
+        CHECK_FALSE(back->session.turn);
+        CHECK(back->session.save->header.stardate_x10 == saved->stardate_x10);
+        if (humans == 1) {
+            CHECK(save_test::differences(after(*back).game, before, {}) == "");
+        } else {  // everybody was done: one of them can go on, or the turn would run at once with the same error
+            back->run(5);
+            CHECK_FALSE(back->session.turn);
+        }
+    }
 }
 
 TEST_CASE("battle end: a battle that ends otherwise is told, not taken over (#1118)", "[app][turn][battle-save]") {
