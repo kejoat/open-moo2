@@ -119,8 +119,12 @@ std::string wide_names(const Session& session, const campaign::Package& package)
     render::TextStyle style;
     style.font = kNameFont;
     std::vector<campaign::Problem> out;
+    std::set<std::string_view> seen;
     for (const campaign::Station& s : package.campaign.stations) {
         for (const campaign::Place& p : s.map.places) {
+            if (out.size() >= campaign::kMaxProblems || !seen.insert(p.name).second) {
+                continue;
+            }
             for (const std::string& language : package.campaign.languages) {
                 if (p.name.empty() || !package.texts.has(p.name, language)) {
                     continue;
@@ -155,7 +159,7 @@ std::string long_pages(const Session& session, const campaign::Package& package)
     std::vector<campaign::Problem> out;
     std::set<std::string> seen;
     const auto measure = [&](const std::string& key, const std::string& station) {
-        if (key.empty() || !seen.insert(key).second) {
+        if (key.empty() || out.size() >= campaign::kMaxProblems || !seen.insert(key).second) {
             return;
         }
         for (const std::string& language : package.campaign.languages) {

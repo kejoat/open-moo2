@@ -76,11 +76,15 @@ campaign::NameSource names_of(const Session& session) {
         }
         return data_name(session, name);
     };
-    names.star = [&session](int n) -> std::string {
-        const auto list =
-            session.files ? content::load_star_names(*session.files) : Unexpected<std::string>{std::string{"no data"}};
+    // The list is read for the first star that is named, then kept as long as these names.
+    names.star = [&session, kept = std::make_shared<std::vector<std::string>>()](int n) -> std::string {
+        if (kept->empty() && session.files) {
+            if (auto list = content::load_star_names(*session.files)) {
+                *kept = std::move(*list);
+            }
+        }
         const auto at = static_cast<std::size_t>(std::max(n, 0));
-        return list && at < list->size() ? data_name(session, (*list)[at]) : std::string{};
+        return at < kept->size() ? data_name(session, (*kept)[at]) : std::string{};
     };
     if (session.save) {
         const save::SaveFile& game = *session.save;
@@ -128,14 +132,16 @@ struct Words {
     campaign::TextContext context{};
 };
 
-// Whether a goal counts something of the player's own, or of nobody (a counter of the story).
-bool about_player(const CampaignGame& game, std::size_t index) {
-    const campaign::Map& map = game.station().map;
-    const campaign::Condition& when = map.goals[index].when;
-    const bool group = when.kind == sim::ConditionKind::group_alive || when.kind == sim::ConditionKind::group_at;
+// Whether a condition looks only at the player's own empire, or at nobody (a counter of the story).
+bool about_player(const campaign::Map& map, const campaign::Condition& when, int human) {
+    if (!std::ranges::all_of(when.parts, [&](const campaign::Condition& p) { return about_player(map, p, human); })) {
+        return false;
+    }
+    const bool group = when.kind == sim::ConditionKind::group_alive || when.kind == sim::ConditionKind::group_lost ||
+                       when.kind == sim::ConditionKind::group_at;
     const campaign::Effect* made = group ? campaign::group_maker(map, when.ref) : nullptr;
     const std::string& who = made != nullptr ? made->who : when.who;
-    return who.empty() || campaign::empire_number(map, who) == game.mission.human;
+    return who.empty() || campaign::empire_number(map, who) == human;
 }
 
 // How far a goal is: "now 1 of 2", "2 of 5 turns in a row", "reached".
@@ -152,14 +158,14 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
     }
     std::string out;
     // What another empire has is not the player's to know: of its goals only the sentence is shown.
-    const bool own = about_player(game, index);
+    const bool own = about_player(game.station().map, game.station().map.goals[index].when, game.mission.human);
     if (now != nullptr && own && sim::counts_up(goal.when.kind) && goal.when.kind != sim::ConditionKind::turn_reached &&
         goal.when.amount > 1) {
         const std::int64_t value =
             std::max<std::int64_t>(sim::condition_value(*now, game.mission, game.state, goal.when), 0);
         out = std::format("{} {} {} {}", words("now", "jetzt"), value, words("of", "von"), goal.when.amount);
     }
-    if (goal.hold_turns > 1 && progress.held > 0) {
+    if (own && goal.hold_turns > 1 && progress.held > 0) {
         out += std::format("{}{} {} {} {}", out.empty() ? "" : ", ", progress.held, words("of", "von"), goal.hold_turns,
                            words("turns", "Spielzügen"));
     }
@@ -240,8 +246,7 @@ std::string usual_defeat(const Session& session, const CampaignGame& game) {
         // One that was shown stands in the list as missed.
         if (map.goals[i].required && game.state.goals[i].state == sim::GoalState::failed &&
             !game.state.goals[i].shown) {
-            return say("A goal for the victory was not reached in time",
-                       "Ein Ziel für den Sieg wurde nicht rechtzeitig erreicht");
+            return say("A goal for the victory was missed", "Ein Ziel für den Sieg wurde verfehlt");
         }
     }
     for (std::size_t p = 0; game.mission.usual_victory_wins && p < players.size(); ++p) {
@@ -423,7 +428,8 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     if (package.campaign.saving == campaign::Saving::never) {
         return out;
     }
-    // The title of an earlier map may name its places: the author's names for them, for its game is gone.
+    // The title of an earlier map may name its places and empires, whose game is gone: the author's name of the place
+    // and the name of the race, else the id.
     const auto title_of = [&](const campaign::Station& map) {
         if (map.id == run.results.back().station) {
             return words.say(map.title);
@@ -431,8 +437,22 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
         campaign::Run then = run;
         then.station = map.id;
         Words earlier{session, package, then, run.variables};
-        earlier.names.place_star = nullptr;
-        earlier.names.empire = nullptr;
+        earlier.names.place_star = [&](int star) -> std::string {
+            const auto place = std::ranges::find(map.map.places, star, &campaign::Place::star);
+            return place == map.map.places.end() ? std::string{}
+                   : place->name.empty()         ? place->id
+                                                 : package.texts.find(place->name, language_of(session));
+        };
+        earlier.names.empire = [&](int number) -> std::string {
+            for (const campaign::Empire& e : map.map.empires) {
+                if (campaign::empire_number(map.map, e.id) == number) {
+                    const int race = e.human ? package.campaign.race : e.race;
+                    const std::string name = race >= 0 ? earlier.names.race(race) : std::string{};
+                    return name.empty() ? e.id : name;
+                }
+            }
+            return {};
+        };
         return earlier.say(map.title);
     };
     const campaign::Score score = campaign::score_of(run, station.ending);

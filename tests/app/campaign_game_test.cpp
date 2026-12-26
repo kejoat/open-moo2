@@ -684,3 +684,93 @@ TEST_CASE("campaign game: another galaxy by rule tables of one's own is said so 
     g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
     CHECK(contains(refused(), "rule tables of your own"));
 }
+
+TEST_CASE("campaign game: how long another empire holds a goal is not told (#1206)", "[app][campaign]") {
+    const std::string own = R"({ "is": "treasury", "who": "player", "at_least": 500 })";
+    const std::string rival = R"({ "is": "treasury", "who": "rival", "at_least": 500 })";
+    const auto shown = [&](const std::string& when) {
+        Game g = running_game("campaign-held", save::SidecarMode::modern);
+        put_campaign(g.session, test::with(patient(), "\"when\": " + own, "\"hold_turns\": 5, \"when\": " + when));
+        auto game = std::make_shared<app::CampaignGame>(*g.session.campaign);
+        REQUIRE(game->state.goals.size() == 2);
+        game->state.goals[1].held = 2;
+        g.session.campaign = game;
+        return contains(app::goal_boxes(g.session, *g.session.campaign).front().text, "2 of 5");
+    };
+    CHECK(shown(own));
+    CHECK_FALSE(shown(rival));
+    // Also when the other empire is only a part of the condition.
+    CHECK(shown("{ \"all\": [" + own + ", " + own + "] }"));
+    CHECK_FALSE(shown("{ \"all\": [" + own + ", " + rival + "] }"));
+    CHECK_FALSE(shown("{ \"not\": " + rival + " }"));
+}
+
+TEST_CASE("campaign game: a save whose campaign ends a map at its start is still loaded (#1215)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-start-end", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    // A second map, not yet reached, whose start ends it.
+    const std::string later =
+        R"({ "id": "later", "kind": "map", "title": "title", "galaxy": { "source": "generated", "seed": 8, "size": 0 }, )"
+        R"("empires": [{ "id": "me", "control": "human" }, { "id": "other", "control": "computer" }], )"
+        R"("at_start": [{ "do": "end_map", "outcome": "won" }], )"
+        R"("goals": [{ "id": "one", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }], )"
+        R"("links": [{ "on": "won", "to": "good" }] },)";
+    std::string json = test::with(patient(), "{ \"id\": \"good\", \"kind\": \"ending\"",
+                                  later + "{ \"id\": \"good\", \"kind\": \"ending\"");
+    json = test::with(json, "{ \"on\": \"won\", \"to\": \"good\" }, { \"on\": \"lost\"",
+                      "{ \"on\": \"won\", \"to\": \"later\" }, { \"on\": \"lost\"");
+    put_campaign(g.session, json);
+    REQUIRE(app::end_turn(g.session).empty());
+    REQUIRE(app::save_to_slot(g.session, 3, "middle").empty());
+    const auto map =
+        app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"));
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    REQUIRE(g.session.campaign);
+    CHECK(g.session.campaign->run.station == "first");
+}
+
+TEST_CASE("campaign game: the last page names the places and empires of an earlier map (#1207)", "[app][campaign]") {
+    Game g = running_game("campaign-old-title", save::SidecarMode::modern);
+    const std::string second =
+        R"({ "id": "second", "kind": "map", "title": "title", "galaxy": { "source": "generated", "seed": 8, "size": 0 }, )"
+        R"("empires": [{ "id": "me", "control": "human" }, { "id": "other", "control": "computer" }], )"
+        R"("goals": [{ "id": "one", "need": "required", "when": { "is": "turn_reached", "turn": 5 } }], )"
+        R"("links": [{ "on": "won", "to": "good" }] },)";
+    std::string json =
+        test::with(test::with(patient(), "[\"en\", \"de\"]", "[\"en\"]"), "{ \"id\": \"good\", \"kind\": \"ending\"",
+                   second + "{ \"id\": \"good\", \"kind\": \"ending\"");
+    json = test::with(json, "{ \"on\": \"won\", \"to\": \"good\" }, { \"on\": \"lost\"",
+                      "{ \"on\": \"won\", \"to\": \"second\" }, { \"on\": \"lost\"");
+    json = test::with(json, "{ \"id\": \"gate\", \"star\": 3 }",
+                      "{ \"id\": \"gate\", \"star\": 3 }, { \"id\": \"old\", \"star\": 4, \"name\": \"old.name\" }");
+    campaign::PackageFiles files = test::small_files(json);
+    files.files[1].second = test::with(files.files[1].second, "\"first.title\": \"First\"",
+                                       "\"first.title\": \"{empire:rival} at {place:gate}, {place:old}\", "
+                                       "\"old.name\": \"Oldstar\"");
+    const auto package = campaign::open_package(files);
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 5);
+    run.results = {{.station = "first", .result = "won"}, {.station = "second", .result = "won"}};
+    run.station = "good";
+    const std::string text = app::ending_boxes(g.session, **package, run).back().text;
+    INFO(text);
+    CHECK(contains(text, "- rival at gate, Oldstar: "));
+}
+
+TEST_CASE("campaign game: a hidden goal that is missed is no matter of time (#1212)", "[app][campaign]") {
+    Game g = running_game("campaign-hidden-missed", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    auto lost = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    lost->state.goals[0].shown = false;
+    lost->state.goals[0].state = sim::GoalState::failed;
+    g.session.campaign = lost;
+    const std::string text =
+        app::result_boxes(g.session, *g.session.campaign, {.station = "first", .result = "lost", .turns = 4})
+            .front()
+            .text;
+    INFO(text);
+    CHECK(contains(text, "- Defeat: A goal for the victory was missed"));
+}

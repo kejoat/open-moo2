@@ -176,7 +176,7 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 1. Once before turn 1 (`at_start`, then the events of step 4) and once after each whole turn, in place of the game's own
    end. Goals and failures are first judged at the end of turn 1: `hold_turns` counts turn ends, and no map is over
    before it began. So an event whose effects end the map (also by a goal it reaches) waits for the end of turn 1,
-   and `at_start` with such an effect is a mistake (#1215).
+   and the checks warn of `at_start` with such an effect (#1215).
 2. Never after a single order: a goal reached by a click counts at the end of the turn. The goals window may show it as
    "reached at the end of this turn".
 3. Update counters and the "held N turns" counts from the state.
@@ -519,7 +519,7 @@ can.
 - **A goal ended by an event** (`end_goal` with `reached`) has its effects like any other, right after the event's own order.
 - **What the checks tell:** at most 50 mistakes and 50 warnings, each counted for itself. A file in `text/` whose language is not in
   `languages` is not used (warning). A placeholder that names a place or an empire its own map does not have, or no variable, is a warning,
-  also `{place:first/gate}`, which the game cannot fill yet; an ending knows the places and empires of the map before it. A number behind
+  also `{place:first/gate}`, which the game cannot fill yet; an ending knows the places and empires that every map leading to it has. A number behind
   the end of its list (`{race:13}`) is a warning too and stays as it is. So are two rule options that exclude each other.
 - **A map with a fixed seed is the same on every level** (#958): the game draws stronger races and more monsters on its two highest
   levels, which makes another galaxy from the same seed. So races and galaxy are drawn for the level `normal` stands for, and the

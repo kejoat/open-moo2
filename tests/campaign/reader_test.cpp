@@ -2,7 +2,10 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Reading a campaign (#620): the model, every kind of mistake with its sentence, the texts and the packed files.
 #include <algorithm>
+#include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <filesystem>
+#include <format>
 #include <string>
 #include <utility>
 #include <vector>
@@ -724,11 +727,13 @@ TEST_CASE("campaign: what loses a map is written as a fact, not as a task (#1205
     }
 }
 
-TEST_CASE("campaign: at_start cannot end the map (#1215)", "[campaign]") {
+TEST_CASE("campaign: at_start that ends the map is told, the campaign still opens (#1215)", "[campaign]") {
     const auto told = [](std::string_view start, std::string_view then) {
         std::string json = with(small_campaign(), "\"goals\": [", std::string{start} + "\"goals\": [");
         json = with(json, "\"at_least\": 500 } }", "\"at_least\": 500 }" + std::string{then} + " }");
-        return sentences_of(read_campaign(json).problems);
+        const ReadResult read = read_campaign(json);
+        CHECK(read.campaign);
+        return sentences_of(read.problems);
     };
     const std::string end = R"({ "do": "end_map", "outcome": "won" })";
     CHECK(contains(told("\"at_start\": [" + end + "], ", ""), "before it has begun"));
@@ -736,4 +741,126 @@ TEST_CASE("campaign: at_start cannot end the map (#1215)", "[campaign]") {
     const std::string reach = R"("at_start": [{ "do": "end_goal", "goal": "rich", "state": "reached" }], )";
     CHECK(contains(told(reach, ", \"then\": [" + end + "]"), "before it has begun"));
     CHECK(told(reach, "").empty());
+}
+
+namespace {
+// Seconds the call takes.
+template <class F>
+double seconds_of(F&& f) {
+    const auto start = std::chrono::steady_clock::now();
+    f();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+}  // namespace
+
+TEST_CASE("campaign: goals that reach each other are looked at once (#1215)", "[campaign]") {
+    constexpr int kGoals = 12, kEach = 6;
+    std::string goals;
+    for (int g = 0; g < kGoals; ++g) {
+        std::string then;
+        for (int k = 1; k <= kEach; ++k) {
+            then += std::format(R"({}{{ "do": "end_goal", "goal": "g{}", "state": "reached" }})", k > 1 ? ", " : "",
+                                (g + k) % kGoals);
+        }
+        goals += std::format(R"({}{{ "id": "g{}", "need": "required", "when": {{ "is": "turn_reached", "turn": 5 }}, )"
+                             R"("then": [{}] }})",
+                             g > 0 ? ", " : "", g, then);
+    }
+    std::string json = small_campaign();
+    const std::size_t from = json.find("\"goals\": ["), to = json.find("\"failures\"");
+    REQUIRE(to > from);
+    json.replace(
+        from, to - from,
+        R"("at_start": [{ "do": "end_goal", "goal": "g0", "state": "reached" }], "goals": [)" + goals + "],\n");
+    ReadResult read;
+    CHECK(seconds_of([&] { read = read_campaign(json); }) < 5.0);
+    INFO(sentences_of(read.problems));
+    CHECK(read.campaign);
+    CHECK(read.problems.empty());  // none of them ends the map
+}
+
+TEST_CASE("campaign: a text is read once, however many stations show it", "[campaign]") {
+    const std::string piece = GENERATE("{}", "{ruler}", "{place:gate}");
+    constexpr int kEndings = 197, kTexts = 30, kLanguages = 30;
+    std::string pages, texts;
+    std::string text;
+    while (text.size() + piece.size() <= kMaxTextLength) {
+        text += piece;
+    }
+    for (int t = 0; t < kTexts; ++t) {
+        pages += std::format("{}{{ \"text\": \"t{}\" }}", t > 0 ? ", " : "", t);
+        texts += std::format(", \"t{}\": \"{}\"", t, text);
+    }
+    std::string endings;
+    for (int e = 0; e < kEndings; ++e) {
+        endings += std::format(
+            "{{ \"id\": \"e{}\", \"kind\": \"ending\", \"title\": \"title\", \"result\": \"victory\", "
+            "\"epilogue\": [{}] }},\n",
+            e, pages);
+    }
+    std::string languages = "\"en\"";
+    PackageFiles files = small_files();
+    files.files[1].second = with(files.files[1].second, " }", texts + " }");
+    for (int l = 1; l < kLanguages; ++l) {
+        const std::string name{static_cast<char>('a' + l % 26), static_cast<char>('p' + l / 26)};
+        languages += ", \"" + name + "\"";
+        files.files.emplace_back("text/" + name + ".json", files.files[1].second);
+    }
+    files.files[0].second =
+        with(with(small_campaign(), "[\"en\", \"de\"]", "[" + languages + "]"),
+             "{ \"id\": \"good\", \"kind\": \"ending\"", endings + "{ \"id\": \"good\", \"kind\": \"ending\"");
+    std::string told;
+    bool opened = false;
+    CHECK(seconds_of([&] {
+              const auto package = open_package(std::move(files));
+              opened = package.has_value();
+              told = package ? std::string{} : sentences_of(package.error());
+          }) < 15.0);
+    INFO(piece << "\n" << told);
+    CHECK(opened);
+}
+
+TEST_CASE("campaign: an ending of two maps knows only what both of them have (#1207)", "[campaign]") {
+    // The second map has the empire of the first one, but not its place.
+    const std::string second =
+        "{ \"id\": \"second\", \"kind\": \"map\", \"title\": \"title\", "
+        "\"galaxy\": { \"source\": \"generated\", \"seed\": 8, \"size\": 0 }, "
+        "\"empires\": [{ \"id\": \"me\", \"control\": \"human\" }, { \"id\": \"rival\", \"control\": \"computer\" }], "
+        "\"goals\": [{ \"id\": \"one\", \"need\": \"required\", \"when\": { \"is\": \"turn_reached\", \"turn\": 5 } "
+        "}], "
+        "\"links\": [{ \"on\": \"won\", \"to\": \"good\" }, { \"on\": \"lost\", \"to\": \"bad\" }] },\n";
+    std::string json =
+        with(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"), "{ \"id\": \"good\", \"kind\": \"ending\"",
+             second + "{ \"id\": \"good\", \"kind\": \"ending\"");
+    json = with(json, "\"points\": 50", "\"points\": 50, \"epilogue\": [{ \"text\": \"end.text\" }]");
+    json = with(json, "{ \"on\": \"lost\", \"to\": \"bad\" }", "{ \"on\": \"lost\", \"to\": \"second\" }");
+    PackageFiles files = small_files(json);
+    files.files[1].second = with(files.files[1].second, " }", ", \"end.text\": \"{place:gate} {empire:rival}\" }");
+    const auto package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    const std::string text = sentences_of((*package)->warnings);
+    INFO(text);
+    CHECK(contains(text, "station good: the text end.text has the unknown placeholder {place:gate}"));
+    CHECK((*package)->warnings.size() == 1);
+}
+
+TEST_CASE("campaign: too many ship groups are refused in one sentence", "[campaign]") {
+    std::string effects;
+    for (std::size_t g = 0; g < kMaxGroups + 1; ++g) {
+        effects +=
+            std::format(R"({}{{ "id": "t{}", "when": {{ "is": "turn_reached", "turn": 3 }}, "then": [{{ "do": )"
+                        R"("create_ships", "who": "rival", "place": "gate", "design": "guard", "group": "g{}" }}] }})",
+                        g > 0 ? ", " : "", g, g);
+    }
+    std::string json = small_campaign();
+    const std::size_t from = json.find("\"triggers\": ["), to = json.find("\"medals\"");
+    REQUIRE(to > from);
+    json.replace(from, to - from,
+                 R"("designs": [{ "id": "guard", "name": "hello", "hull": 1, "picture": 2, "drive": 0, "armour": 2, )"
+                 R"("shield": 1, "computer": 0 }], "triggers": [)" +
+                     effects + "],\n");
+    const std::string text = sentences_of(read_campaign(json).problems);
+    INFO(text);
+    CHECK(contains(text, "more than 64 groups of ships"));
 }

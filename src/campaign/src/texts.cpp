@@ -7,7 +7,9 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <map>
 #include <optional>
+#include <set>
 #include <utility>
 
 #include "checks.hpp"
@@ -67,8 +69,10 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     constexpr std::size_t kLongest = 60;
     while (!text.empty()) {
         const std::size_t open = text.find('{');
-        const std::size_t close = open == std::string_view::npos ? open : text.find('}', open);
-        if (close == std::string_view::npos || close - open > kLongest) {
+        // Looked for only as far as a placeholder may be long.
+        const std::size_t length = open == std::string_view::npos ? open : text.substr(open, kLongest + 1).find('}');
+        const std::size_t close = length == std::string_view::npos ? length : open + length;
+        if (close == std::string_view::npos) {
             const std::size_t upto = open == std::string_view::npos ? text.size() : open + 1;
             plain(text.substr(0, upto));
             text.remove_prefix(upto);
@@ -80,24 +84,83 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
-// Whether {place:x}, {empire:x} or {counter:x} names something the text cannot know at this station: a map knows its
-// own places and empires, an ending those of the map before it. `station` = null for a text of the whole campaign.
-bool leads_nowhere(const Campaign& campaign, const Station* station, const Placeholder& p) {
-    if (p.kind == "counter") {
-        return std::ranges::find(campaign.variables, p.value, &Variable::id) == campaign.variables.end();
+// The places and empires a text can name at a station: a map knows its own, an ending those that every map before it
+// has.
+struct Known {
+    std::set<std::string_view> places{}, empires{};
+    [[nodiscard]] bool has(const Placeholder& p) const {
+        return (p.kind == "place" ? places : empires).contains(p.value);
     }
-    if (p.kind != "place" && p.kind != "empire") {
-        return false;
+};
+Known known_on(const Map& map) {
+    Known out;
+    for (const Place& p : map.places) {
+        out.places.insert(p.id);
     }
-    const auto has = [&](const Station& s) {
-        return p.kind == "place" ? place_star(s.map, p.value) >= 0 : empire_number(s.map, p.value) >= 0;
-    };
-    if (station == nullptr || station->kind == StationKind::map) {
-        return station == nullptr || !has(*station);
+    for (const Empire& e : map.empires) {
+        out.empires.insert(e.id);
     }
-    return std::ranges::none_of(campaign.stations, [&](const Station& s) {
-        return has(s) && std::ranges::find(s.map.links, station->id, &Link::to) != s.map.links.end();
-    });
+    return out;
+}
+// For every station by its id. An ending no map leads to knows nothing.
+std::map<std::string_view, Known> known_names(const Campaign& campaign) {
+    std::map<std::string_view, Known> out;
+    std::set<std::string_view> entered;  // endings that have the names of one map already
+    for (const Station& s : campaign.stations) {
+        if (s.kind == StationKind::map) {
+            out[s.id] = known_on(s.map);
+        }
+    }
+    for (const Station& s : campaign.stations) {
+        for (const Link& link : s.map.links) {
+            const Station* to = campaign.station(link.to);
+            if (to == nullptr || to->kind != StationKind::ending) {
+                continue;
+            }
+            Known& names = out[to->id];
+            const Known& here = out[s.id];
+            if (entered.insert(to->id).second) {
+                names = here;
+                continue;
+            }
+            std::erase_if(names.places, [&](std::string_view id) { return !here.places.contains(id); });
+            std::erase_if(names.empires, [&](std::string_view id) { return !here.empires.contains(id); });
+        }
+    }
+    return out;
+}
+
+// The placeholders of one text key, each once with the languages that have it: those that are wrong everywhere, and
+// those that name a place or an empire, which depends on the station.
+struct KeyNames {
+    std::map<std::string, std::vector<std::string>, std::less<>> wrong{}, names{};
+};
+KeyNames names_in(const Campaign& campaign, const Texts& texts, const std::string& key) {
+    KeyNames out;
+    for (const std::string& language : campaign.languages) {
+        if (!texts.has(key, language)) {
+            continue;
+        }
+        each_placeholder(
+            texts.find(key, language), [](std::string_view) {},
+            [&](std::string_view inside) {
+                const Placeholder p = split(inside);
+                const bool named = p.kind == "place" || p.kind == "empire";
+                const bool right = is_known(p) && (p.kind != "counter" ||
+                                                   std::ranges::find(campaign.variables, p.value, &Variable::id) !=
+                                                       campaign.variables.end());
+                if (right && !named) {
+                    return;
+                }
+                auto& list = right ? out.names : out.wrong;
+                const auto at = list.find(inside);
+                auto& languages = at == list.end() ? list[std::string{inside}] : at->second;
+                if (languages.empty() || languages.back() != language) {
+                    languages.push_back(language);
+                }
+            });
+    }
+    return out;
 }
 
 // The value of a known placeholder, nothing when it cannot be told here.
@@ -256,9 +319,13 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             problems.push_back(std::move(p));
         }
     };
-    // The names of places go into the stars of the map.
+    // The names of places go into the stars of the map. A name that stands at many places is measured once.
+    std::set<std::string_view> names;
     for (const Station& s : campaign.stations) {
         for (const Place& p : s.map.places) {
+            if (!names.insert(p.name).second) {
+                continue;
+            }
             for (const std::string& language : campaign.languages) {
                 if (p.name.empty() || !texts.has(p.name, language)) {
                     continue;  // missing texts are told below
@@ -275,7 +342,11 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         }
     }
     // The names of ships and rulers are cut to what their fields hold.
+    std::set<std::pair<std::string_view, std::size_t>> measured;
     const auto long_name = [&](const std::string& key, std::size_t longest, std::string_view station) {
+        if (!measured.insert({key, longest}).second) {
+            return;
+        }
         for (const std::string& language : campaign.languages) {
             const std::size_t letters = texts.has(key, language) ? utf8_length(texts.find(key, language)) : 0;
             if (letters > longest) {
@@ -310,37 +381,46 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             }
         }
     }
-    // The placeholders, for every station that shows the text.
-    const auto placeholders = [&](const TextUse& use, const Station* station) {
-        for (const std::string& language : campaign.languages) {
-            if (!texts.has(use.key, language)) {
-                continue;
-            }
-            std::vector<std::string> unknown;
-            each_placeholder(
-                texts.find(use.key, language), [](std::string_view) {},
-                [&](std::string_view inside) {
-                    if (const Placeholder p = split(inside); !is_known(p) || leads_nowhere(campaign, station, p)) {
-                        unknown.emplace_back(inside);
-                    }
-                });
-            for (const std::string& name : unknown) {
-                problem({.warning = true,
-                         .file = std::format("text/{}.json", language),
-                         .station = use.station,
-                         .text = std::format("the text {} has the unknown placeholder {{{}}}", use.key,
-                                             log::untrusted(name, 60))});
-            }
+    // The placeholders. Every text is read once, however many stations show it.
+    const auto tell = [&](const std::string& key, const std::string& station, const std::string& name,
+                          const std::vector<std::string>& languages) {
+        for (const std::string& language : languages) {
+            problem(
+                {.warning = true,
+                 .file = std::format("text/{}.json", language),
+                 .station = station,
+                 .text = std::format("the text {} has the unknown placeholder {{{}}}", key, log::untrusted(name, 60))});
         }
     };
+    std::map<std::string, KeyNames> read;
     for (const TextUse& use : used_texts(campaign)) {
-        if (use.station.empty()) {
-            placeholders(use, nullptr);
+        if (!room_for(problems, true)) {
+            return;
+        }
+        const KeyNames& found = read[use.key] = names_in(campaign, texts, use.key);
+        for (const auto& [name, languages] : found.wrong) {
+            tell(use.key, use.station, name, languages);
+        }
+        for (const auto& [name, languages] : found.names) {
+            if (use.station.empty()) {  // a text of the whole campaign stands on no map
+                tell(use.key, use.station, name, languages);
+            }
         }
     }
+    const std::map<std::string_view, Known> known = known_names(campaign);
+    const Known nothing{};
     for (const Station& s : campaign.stations) {
+        const auto at = known.find(s.id);
+        const Known& here = at == known.end() ? nothing : at->second;
         for (const TextUse& use : station_texts(s)) {
-            placeholders(use, &s);
+            if (!room_for(problems, true)) {
+                return;
+            }
+            for (const auto& [name, languages] : read[use.key].names) {
+                if (!here.has(split(name))) {
+                    tell(use.key, s.id, name, languages);
+                }
+            }
         }
     }
 }
