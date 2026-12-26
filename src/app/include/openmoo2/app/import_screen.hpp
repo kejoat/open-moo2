@@ -30,6 +30,7 @@ struct ImportScreenHost {
     // the game with nothing changed, and after a successful import the only way on is `start_game` (a restart).
     std::function<ui::Transition()> leave{};
     std::string warning{};  // takes the place of the first sentences, UTF-8
+    bool game_saved = false;  // opened again: the running game was saved before, and the page after the import says so
     // Accessibility (#297), offered on the first start: with `keep_access` set, the page after the import shows the
     // switches (starting at `access`) and hands every change over.
     AccessSettings access{};
@@ -114,6 +115,7 @@ private:
     // Line 0 goes to the next kind of colour blindness, the others flip a switch.
     void flip_access(std::size_t line);
     [[nodiscard]] std::string detail_text() const;
+    [[nodiscard]] std::string restart_text() const;
     // The patches for entry `index`, as the last snapshot has them.
     [[nodiscard]] EntryUpgrade upgrade_of(std::size_t index) const;
 

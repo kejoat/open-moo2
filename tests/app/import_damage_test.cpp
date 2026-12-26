@@ -3,6 +3,7 @@
 // Tests of damaged copies, the importer's sentences in German, stopping a check and the single extraction of a disc
 // image
 // (#292). Synthetic copies and a made-up edition table; nothing needs the player's game data.
+#include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -262,6 +263,54 @@ TEST_CASE("damage: the flow shows the copy as broken, takes the good file from t
     CHECK(app::describe_result(s, Language::german).find("A05.LBX") != std::string::npos);
 }
 
+TEST_CASE("damage: a stop while the second source is read is a stop, no damage (#1309)", "[content][damage]") {
+    const fs::path root = fx::scratch("damage-stop");
+    const c::EditionTable table = big_table();
+    make_big(root / "cut");
+    write_cut(root / "cut" / "A05.LBX");
+    std::vector<openmoo2::test::DiscFile> on_disc;
+    for (int i = 1; i <= 20; ++i) {
+        on_disc.push_back({big_name(i), openmoo2::test::bytes_of(big_content(i))});
+    }
+    openmoo2::test::write_bytes(root / "good.iso", openmoo2::test::build_iso(on_disc));
+    c::ImportOptions io;
+    io.source = root / "cut";
+    io.text_sources = {root / "good.iso"};
+    io.data_dir = root / "data";
+    io.scratch_dir = root / "scratch";
+    c::ImportOptions stopped = io;
+    stopped.progress = [](std::string_view stage, std::size_t, std::size_t) {
+        if (stage == "extract") {
+            throw c::ImportError("cancelled", "stopped", "cancelled");
+        }
+    };
+    CHECK(import_error(stopped, table).code() == "cancelled");
+    CHECK(c::import_data(io, table).damaged_replaced == std::vector<std::string>{"A05.LBX"});
+}
+
+TEST_CASE("missing: a copy without a few files is ready, and the screen and the result say what is missing (#1305)",
+          "[content][app][damage]") {
+    const fs::path root = fx::scratch("missing-few");
+    const c::EditionTable table = big_table();
+    make_big(root / "game");
+    fs::remove(root / "game" / "A05.LBX");
+    const c::SourceCheck check = c::check_source({c::SourceKind::folder, root / "game", "test"}, table);
+    REQUIRE(check.importable());
+    REQUIRE(check.detection.match == c::Match::close);
+    CHECK(app::describe_entry(check, Language::english).find("Missing files: 1 (A05.LBX)") != std::string::npos);
+    CHECK(app::describe_entry(check, Language::german).find("Fehlende Dateien: 1 (A05.LBX)") != std::string::npos);
+    const auto noted = [](const c::ImportResult& r) {
+        return std::ranges::count(r.note_messages, std::string{"note-files-missing"}, &c::Message::key);
+    };
+    c::ImportOptions io;
+    io.source = root / "game";
+    io.data_dir = root / "data";
+    CHECK(noted(c::import_data(io, table)) == 1);
+    make_big(root / "whole");
+    io.source = root / "whole";
+    CHECK(noted(c::import_data(io, table)) == 0);
+}
+
 TEST_CASE("german: every sentence the importer writes has a German form with its values", "[content][german]") {
     // key, values -> the German text holds every value and no unfilled "{n}".
     struct Case {
@@ -276,6 +325,7 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"case-clash", {"P1", "P2"}},
         {"no-lbx-in", {"P1"}},
         {"cannot-write", {"P1"}},
+        {"cannot-remove", {"P1", "why"}},
         {"cannot-rename", {"P1", "P2", "why"}},
         {"cannot-create", {"P1"}},
         {"write-error", {"P1", "77"}},
@@ -310,6 +360,7 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"note-pre131-eg", {"cd-1.30", "54", "0", "A.LBX, B.LBX"}},
         {"note-damaged-taken", {"A.LBX", "P1", "P2"}},
         {"note-damaged-skipped", {"A.LBX"}},
+        {"note-files-missing", {"5", "A.LBX, B.LBX"}},
         {"note-damaged-kept", {"A.LBX"}},
         {"note-patched", {"old edition", "the patch", "27"}},
         {"note-patched-other-texts", {}},

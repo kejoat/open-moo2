@@ -51,7 +51,9 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
    it means. While a copy is being looked at, a bar and the name of the file in work show the progress and **Stop
    checking** (Esc) drops that check; the window never freezes.
 2. Not found, or you have another one? **Folder...** (the folder of an installed game), **Disc image...** (ISO, BIN/CUE,
-   IMG/CCD, MDS/MDF, or an official patch archive) and **Disc drive** add it to the list; the system's file dialogs open.
+   IMG/CCD, MDS/MDF, or an official patch archive) and **Disc drive** add it to the list; the system's file dialogs open
+   (on Linux they need xdg-desktop-portal or zenity; without them name the copy at the start:
+   `--import-screen --import-source PATH`).
    The program only reads what you give it. A disc image is read once, through a temporary folder (about 330 MB for the
    retail CD) that stays until the import is done (or the copy is removed from the list) and is removed then.
    *Damaged* means that a data file is cut off or not an archive (a broken download or copy), which is something else

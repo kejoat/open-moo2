@@ -351,6 +351,27 @@ Expected<LbxFile, LbxError> read_lbx_file(const std::filesystem::path& path) {
     return parse_lbx_file(data, name);
 }
 
+namespace {
+
+// The bytes a Smacker film has by its own header: the 104 of the header, five per frame (size and kind), the trees and
+// the frames (docs/re/formats/smacker.md). `head` may end before the table of the sizes does: then what is certain.
+std::uint64_t film_size(Span head) noexcept {
+    constexpr std::size_t kFilmHeader = 104, kFrames = 12, kTrees = 52;
+    if (head.size() < kFilmHeader) {
+        return kFilmHeader;
+    }
+    const std::uint64_t frames = u32_at(head, kFrames);
+    std::uint64_t need = kFilmHeader + 5 * frames + u32_at(head, kTrees);
+    if (kFilmHeader + 4 * frames <= head.size()) {
+        for (std::size_t i = 0; i < frames; ++i) {
+            need += u32_at(head, kFilmHeader + 4 * i) & ~3U;  // the low two bits are marks
+        }
+    }
+    return need;
+}
+
+}  // namespace
+
 Expected<LbxFileKind, LbxError> check_lbx_layout(const std::filesystem::path& path) {
     const std::string name = path_to_generic_text(path);
     std::ifstream in(path, std::ios::binary | std::ios::ate);
@@ -376,6 +397,10 @@ Expected<LbxFileKind, LbxError> check_lbx_layout(const std::filesystem::path& pa
         if (size < 16) {
             return Unexpected{make_error(LbxErrorCode::truncated_video, name, 0,
                                          std::format("Smacker header needs 16 bytes, file has {}", size))};
+        }
+        if (const std::uint64_t need = film_size(head); need > size) {
+            return Unexpected{make_error(LbxErrorCode::offset_beyond_file, name, size,
+                                         std::format("the film needs {} bytes, the file has {}", need, size))};
         }
         return LbxFileKind::video;
     }

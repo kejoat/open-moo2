@@ -52,11 +52,15 @@ picture and rules, and before the import there is none; the Classic flag only de
   what is given in the list and what is still open: it decides the button *Patch 1.31...*, the state word and the
   sentence. The game imported earlier is put into the list (`SourceKind::imported`) while a patch could still help; it
   can be imported only together with one. No text names an address of the patch; a test looks for one.
+- **The same place again** (#1306): a copy that is added a second time takes the place of its old entry when the check
+  finds something else than before (repaired, another disc in the drive); otherwise the notice says that it is listed.
+- **No file dialog** (Linux without xdg-desktop-portal and zenity, #1307): `FlowNotice::dialog_failed` names the way
+  through the start options.
 - **All or nothing over an earlier import** (#584): new files wait in `import-new`; `exchange_data` moves them when all
   are checked, `finish_staged_import` (called at the start of the program) ends an exchange that was broken off.
 - **Damaged is not different** (#292): `formats::check_lbx_layout` reads the header and the offset table of every
-  archive (a few KB per file) and compares the table's last offset with the real size: cut off, truncated table, not an
-  archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`
+  archive (a few KB per file) and compares the table's last offset with the real size, for a film the length that its
+  header and its table of frames give (#1308): cut off, truncated table, not an archive, unreadable = *damaged*; a file with an unknown hash and a sound structure stays *different*. `Detection::damaged`
   lists the damaged files the best edition needs; `SourceCheck::importable()` is false for such a copy, `damaged()` true.
   `ImportFlow` marks it as repairable when other entries of the list hold a good, known file for every damaged one
   (`EntryRepair`); the importer then takes those files (`ImportResult::damaged_replaced`) and refuses with
@@ -65,14 +69,14 @@ picture and rules, and before the import there is none; the Classic flag only de
   English text (`content::Message`); `content/message_text.*` turns them into German (`localized_text`), the screen asks
   for that. A key it does not know gives the English text. English stays the text the tool prints.
 - **Full disk**: before a file is copied the importer asks the file system for the free space (or
-  `ImportOptions::simulated_free_bytes` in tests) and stops with `not-enough-space` (numbers in the message) instead of
-  writing half a file; a write error removes the `.part` file.
+  `ImportOptions::simulated_free_bytes` in tests) and stops with `not-enough-space` (what this file and all after it
+  need, and what is free) instead of writing half a file; a write error removes the `.part` file.
 - **Opened again from the settings** (`app/reimport.*`): the settings table has a row kind `action`
   ("Other copy of the game..."); `SettingsScreen::set_action_handler` hands the click to the app, which asks (a
   `ConfirmBoxScreen`), writes the auto-save of a running game, and pushes `ReimportScreen` (an `ImportScreen` plus its
   `ImportFlow` and the system dialogs) over the stack in the same window. `ImportScreenHost::leave` marks that mode:
-  Cancel/Esc pops back with nothing changed, the page after a successful import has only "Restart the game", which
-  ends `run_once`; `run()` starts it again with the new data (and without `--import-screen`). The importer replaces
+  Cancel/Esc pops back with nothing changed, the page after a successful import says that the running
+  game was saved only when it was (`ImportScreenHost::game_saved`, #1303) and has only "Restart the game", which ends `run_once`; `run()` starts it again with the new data (and without `--import-screen`). The importer replaces
   files of the data folder while the old game is still on the screen, so the game does not go on after an import.
 - **The player's copy is only read** (the importer opens sources read-only; the tests compare hashes before and after).
 
