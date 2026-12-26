@@ -59,7 +59,8 @@ so their lines are written when the window opens (`app/src/battle_log.*`), all o
   not a place to go to; the line leads to the star.
 - The turn number of a battle line is the date after the turn end, as on every other line of it (the battle step runs
   before the date goes on). Lines of saves written before keep their number.
-- A place is only set when the reader knows it (see "Places").
+- The line keeps its star without asking whether the reader knows it: the turn still runs, and in the game of before it a star
+  his ships have just come to is unexplored. It is asked when he opens the log and at the click (#1347).
 - **Hot seat**: the line goes only to the humans who took part, each with the words for his side, into the log in his own
   drawer (or the session's, when he sits at the computer). An attack is told to the attacked human only.
 - The questions themselves (attack or not, bomb or invade) leave no line.
@@ -69,8 +70,9 @@ so their lines are written when the window opens (`app/src/battle_log.*`), all o
 A message has a place only when the player knows it at that moment: a star when it is explored or its name shows on the
 map (also through the lore officer or an all-seeing empire), a colony when it is his own (a fleet and an empire are shown by
 the screens that open for them, which show only what he sees). A story of the news about another empire's unexplored star
-therefore has no place (`event_place_known`). It is checked when the message is recorded **and again at every click**, so a
-place stored in an older save is checked as well.
+therefore has no place (`event_place_known`). It is checked when the message is recorded (a battle's line: not then), **when the log is
+opened and again at every click**, so a place stored in an older save is checked as well. The window shows where a line leads now
+(`reachable_place`): a line without a way has no `>` and offers no click (#1351).
 
 What stays when a number is used again (#1144): the rules give the number of a lost colony or of a ship that is gone to the
 next one. A message about a colony therefore also keeps its planet, one about a fleet its star and its empire
@@ -81,7 +83,8 @@ next one. A message about a colony therefore also keeps its planet, one about a 
   star.
 
 A line of a save written before has only the number and leads where it led before: nothing in the save says whether the number
-is still the same colony's. Such lines go out of the log with the time.
+is still the same colony's. Only a fleet's line whose number is one of the viewer's own ships has no place: the log tells of
+fleets of others. Such lines go out of the log with the time.
 
 ## The message log (#293)
 
@@ -92,7 +95,7 @@ the turn summary are made for him) the events of **his** reports go into **his**
 computer; when the next one sits down the session's log is replaced by his, nothing of the human before stays. Running
 turns stays off with several humans.
 
-Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M, Escape or a click beside closes it.
+Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M (or the player's own key for it, #1353), Escape or a click beside closes it.
 It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
 
 - Newest first: turn (`T12`, German `Z12`), a small coloured letter for the kind, centred on its line, the text, a `>`
@@ -104,7 +107,8 @@ It is built from the original's own parts like the settings dialog ([`native-loo
   shows everything. The choice is kept while the program runs. The two rows leave 15 messages visible.
 - **Click** on a message with a place goes there (only a place the player knows, see "Places" below): the star (the star box over the map), the colony (its screen), the fleet
   (its panel) or the empire (the races screen). The log closes for it. A message without a place only shows its text.
-- Wheel, scroll bar, Up / Down / Page Up / Page Down / Home / End scroll; Enter or Space goes to the place of the marked
+- Wheel, scroll bar, Up / Down / Page Up / Page Down / Home / End scroll and take the mark along, so the marked
+  message is always one that is seen; Enter or Space goes to the place of the marked
   message.
 - It is a popup of 640x480, so on a wide canvas (up to 1280 columns) it stands in the middle as the settings dialog does.
 - The number of kept messages is limited (`log_keep`, 50 to 2000, default 500; the settings offer 100 to 2000): the oldest

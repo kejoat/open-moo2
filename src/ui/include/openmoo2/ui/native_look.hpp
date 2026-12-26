@@ -154,6 +154,8 @@ public:
     void scroll_by(std::int32_t rows) noexcept;
     void scroll_to(std::size_t first) noexcept;
     void show(std::size_t row) noexcept;  // scrolls just so far that `row` is visible
+    // `row`, or the visible row next to it: what a list marks after it was scrolled under the mark.
+    [[nodiscard]] std::size_t nearest_seen(std::size_t row) const noexcept;
     // True when the event belonged to the bar (or was the wheel).
     bool handle(const InputEvent& event) noexcept;
     void let_go() noexcept {  // ends a drag whose release goes to another screen

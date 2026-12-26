@@ -93,7 +93,10 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
         for (const sim::LeaderRow& row : leaders->rows[kind]) {
             ui::FindEntry entry{.kind = ui::FindKind::leader, .name = data_name(session, row.name)};
             std::string where = data_name(session, row.place);
-            if (row.status == 1 && row.place_index >= 0) {
+            if (row.status == 1 && !row.refit_at.empty()) {
+                // A ship in a refit belongs to no fleet of the map: the leaders screen opens, which says where it is.
+                where += std::format(", {} {}", tr(session, "refit at", "Umbau bei"), data_name(session, row.refit_at));
+            } else if (row.status == 1 && row.place_index >= 0) {
                 entry.place = kind == 1 ? EventPlace::star : EventPlace::fleet;
                 entry.number = row.place_index;
                 if (kind == 1) {
@@ -300,7 +303,7 @@ ui::Transition open_find(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     auto pick = [&session, &map](const ui::FindEntry& e) -> ui::Transition {
-        if (e.place == EventPlace::none) {  // a leader without a post
+        if (e.place == EventPlace::none) {  // a leader without a post, or whose ship is in a refit
             auto screen = open_leaders_screen(session);
             return screen ? ui::Transition::push(std::move(*screen)) : ui::Transition::stay();
         }

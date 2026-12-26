@@ -12,6 +12,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -90,10 +91,8 @@ TEST_CASE("battle log: an attack on the player leaves a line that leads to the s
     CHECK(e.text == "You are attacked at Place by Blues.");
     CHECK(e.kind == EventKind::fleet);
     CHECK(e.turn == 13);  // the date after this turn end, as every other line of it
-    const auto view = app::session_galaxy_view(b.session);
-    REQUIRE(view.has_value());
-    const bool known = app::event_place_known(b.session, *view, {EventKind::fleet, 13, EventPlace::star, kStar, {}});
-    CHECK(e.place == (known ? EventPlace::star : EventPlace::none));
+    CHECK(e.place == EventPlace::star);
+    CHECK(e.number == kStar);
 
     b.session.log.clear();
     b.session.language = Language::german;
@@ -103,7 +102,18 @@ TEST_CASE("battle log: an attack on the player leaves a line that leads to the s
     b.session.log.clear();
     q.attacker = 10;
     b.log(q);
-    CHECK(Battle::only(b.session.log).text == "Du wirst bei Place von Monster angegriffen.");
+    CHECK(Battle::only(b.session.log).text == "Du wirst bei Place von Monstern angegriffen.");
+    b.session.log.clear();
+    q = b.ask(Kind::bombed);
+    q.attacker = 10;
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text == "Place wurde von Monstern bombardiert.");
+    b.session.log.clear();
+    q = b.ask(Kind::report);
+    q.summary.attacker = 0;
+    q.summary.defender = 10;
+    b.log(q);
+    CHECK(Battle::only(b.session.log).text.starts_with("Kampf bei Place: Reds gegen Monster,"));
 }
 
 TEST_CASE("battle log: a bombing and an invasion name the attacker and lead to the colony while it is his",
@@ -237,4 +247,36 @@ TEST_CASE("battle log: a human's bombing is one line for him and for the bombed 
     record[0x42] = 1;
     app::log_human_bombing(b.session, q, *b.save, "Place");
     CHECK(Battle::only(b.session.log).place != EventPlace::colony);
+}
+
+TEST_CASE("battle log: the first battle at a star leads there once the turn is over (#1347)", "[app][log]") {
+    Battle b;
+    // Before the turn he has not been there: the session holds that game while the battles are fought.
+    const auto explored = [&b](std::uint8_t empires) {
+        auto next = std::make_shared<save::SaveFile>(*b.save);
+        next->stars[kStar].raw[save::kStarExploredOffset] = empires;
+        for (save::Player& p : next->players) {
+            p.raw[save::kPlayerAllSeeingOffset] = 0;
+            p.raw[save::kPlayerGalacticLoreOffset] = 0;
+        }
+        b.session.save = std::move(next);
+    };
+    const auto shown = [&b](const TurnEvent& line) {
+        const auto view = app::session_galaxy_view(b.session);
+        REQUIRE(view.has_value());
+        return app::reachable_place(b.session, *view, line).place;
+    };
+    explored(0);
+    app::BattleQuestion q = b.ask(Kind::report);
+    q.summary.attacker = 0;
+    q.summary.defender = 10;
+    q.summary.star = kStar;
+    q.summary.colony = -1;
+    b.log(q);
+    const TurnEvent line = Battle::only(b.session.log);
+    CHECK(shown(line) == EventPlace::none);  // nobody has been there: no way is offered
+    explored(1);                             // the turn is over: his ships were there
+    CHECK(shown(line) == EventPlace::star);
+    b.session.viewer = 1;  // another human at the same computer has not been there
+    CHECK(shown(line) == EventPlace::none);
 }

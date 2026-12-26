@@ -44,6 +44,13 @@ constexpr TextLook kHeading{.font = 2,
                             .shade_outline = formats::Vga6{8, 8, 9},
                             .hspace = 1};
 constexpr TextLook kLit{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
+// The row the keyboard stands on.
+constexpr TextLook kMarked{.font = 2,
+                           .shade = {20, 14, 0},
+                           .body = {63, 58, 30},
+                           .outline = 4,
+                           .shade_outline = formats::Vga6{20, 14, 0},
+                           .hspace = 1};
 
 // The words of the four "by itself" settings of a list.
 constexpr std::array<Bilingual, kBuildListStartCount> kStarts{{{"no new colony", "keine neue Kolonie"},
@@ -137,6 +144,31 @@ void draw_buttons(NativePainter& painter, const MetalArt& art, const ButtonRow& 
 // No click sound for a dim button.
 ClickSound button_sound(const ButtonRow& buttons, std::size_t index) {
     return buttons.enabled(index) ? ClickSound::button : ClickSound::none;
+}
+
+// The row an arrow or paging key leads to from `row` in a list of `total`, of which `visible` are shown.
+std::size_t row_after(Key key, std::size_t row, std::size_t total, std::size_t visible) {
+    const std::size_t last = total > 0 ? total - 1 : 0;
+    switch (key) {
+        case Key::up:
+            return row - std::min<std::size_t>(row, 1);
+        case Key::down:
+            return std::min(row + 1, last);
+        case Key::page_up:
+            return row - std::min(row, visible - 1);
+        case Key::page_down:
+            return std::min(row + visible - 1, last);
+        case Key::home:
+            return 0;
+        case Key::end:
+            return last;
+        default:
+            return row;
+    }
+}
+bool moves_row(Key key) {
+    return key == Key::up || key == Key::down || key == Key::page_up || key == Key::page_down || key == Key::home ||
+           key == Key::end;
 }
 
 // A left click; `leaves` also counts a click beside the panel.
@@ -361,6 +393,7 @@ Transition BuildListsScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (scroller_.handle(e)) {
+        hover_ = e.type == InputEvent::Type::mouse_wheel ? row_at(e.pos) : std::nullopt;  // another row is there now
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_move) {
@@ -489,6 +522,7 @@ void BuildListEditScreen::items_changed() {
     list_.items = tidy_build_items(list_.items);
     item_scroller_.set_total(list_.items.size());
     picked_.reset();
+    item_focus_ = std::min(item_focus_, list_.items.empty() ? 0 : list_.items.size() - 1);
     buttons_.enable(0, !queue_.empty() && queue_ != list_.items);
     buttons_.enable(1, !list_.items.empty());
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
@@ -500,7 +534,7 @@ void BuildListEditScreen::toggle(std::int16_t code) {
     OPENMOO2_LOG_DEBUG("ui", "build list editor: item {} toggled", code);
     if (it != list_.items.end()) {
         list_.items.erase(it);
-    } else if (picked_) {
+    } else if (picked_ && !endless_item(code)) {  // an endless one is always the last, and the newest one wins
         list_.items.insert(list_.items.begin() + static_cast<std::ptrdiff_t>(*picked_), code);
     } else {
         list_.items.push_back(code);
@@ -548,9 +582,35 @@ Transition BuildListEditScreen::press(std::size_t button) {
     return Transition::stay();
 }
 
-// Typing the name; Escape cancels, Enter accepts.
+// The keyboard on one of the two lists: the arrows move the mark, Space does what a click on the row does.
+void BuildListEditScreen::step(const InputEvent& e) {
+    const bool left = part_ == Part::all;
+    const std::size_t total = left ? all_.size() : list_.items.size();
+    std::size_t& focus = left ? all_focus_ : item_focus_;
+    if (moves_row(e.key)) {
+        focus = row_after(e.key, focus, total, kBuildEditRows);
+    } else if (focus < total) {
+        if (left) {
+            toggle(all_[focus]);
+        } else {
+            click_item(focus);
+        }
+    }
+    (left ? all_scroller_ : item_scroller_).show(focus);
+}
+
+// Typing the name; Tab goes on to the two lists and back; Escape cancels, Enter accepts.
 Transition BuildListEditScreen::type(const InputEvent& e) {
+    if (part_ != Part::name && (moves_row(e.key) || e.key == Key::space)) {
+        step(e);
+        return Transition::stay();
+    }
     switch (e.key) {
+        case Key::tab:
+            part_ = static_cast<Part>((static_cast<int>(part_) + (e.shift ? 2 : 1)) % 3);
+            all_focus_ = all_scroller_.nearest_seen(all_focus_);  // the wheel may have moved the lists
+            item_focus_ = item_scroller_.nearest_seen(item_focus_);
+            return Transition::stay();
         case Key::escape:
             return Transition::pop();
         case Key::enter:
@@ -640,12 +700,14 @@ void BuildListEditScreen::draw(Surface& surface) {
             const render::Rect r = build_edit_all_rect(v);
             const bool on = std::ranges::find(list_.items, all_[i]) != list_.items.end();
             painter.lamp(art.switches[on ? 1 : 0], {r.x + 2, r.y + 3});
-            painter.text(kLabel, {r.x + kLampText, r.y + kTextDown},
-                         shortened(painter, kLabel, item_name(art_, all_[i]), r.w - kLampText - 2));
+            const TextLook& look = part_ == Part::all && all_focus_ == i ? kMarked : kLabel;
+            painter.text(look, {r.x + kLampText, r.y + kTextDown},
+                         shortened(painter, look, item_name(art_, all_[i]), r.w - kLampText - 2));
         }
         if (const std::size_t i = item_scroller_.first() + v; i < list_.items.size()) {
             const render::Rect r = build_edit_item_rect(v);
-            const TextLook& look = picked_ == i ? kLit : kLabel;
+            const bool marked = part_ == Part::items && item_focus_ == i;
+            const TextLook& look = picked_ == i ? kLit : marked ? kMarked : kLabel;
             painter.text(look, {right + 14, r.y + kTextDown}, std::format("{}", i + 1), TextPlace::right);
             painter.text(look, {right + 22, r.y + kTextDown},
                          shortened(painter, look, item_name(art_, list_.items[i]), r.w - 30));
@@ -657,9 +719,9 @@ void BuildListEditScreen::draw(Surface& surface) {
               picked_ ? (german ? "Klick auf einen anderen Eintrag: dorthin. Noch ein Klick auf denselben: weg damit."
                                 : "Click another entry to move it there. Click the same one again to take it out.")
                       : (german ? "Klick links nimmt ein Gebäude auf oder heraus, Klick rechts nimmt einen Eintrag zum "
-                                  "Verschieben. Den Namen einfach tippen. Was noch nicht gebaut werden kann, wartet."
+                                  "Verschieben. Den Namen einfach tippen. Mit Tasten: Tab, Pfeile, Leertaste."
                                 : "Click on the left to add or remove a building, on the right to move an entry. Just "
-                                  "type the name. What cannot be built yet waits."));
+                                  "type the name. With keys: Tab, arrows, Space."));
     constexpr std::array<Bilingual, 4> kWords{
         {{"From queue", "Aufträge"}, {"Clear", "Leeren"}, {"Accept", "Annehmen"}, {"Cancel", "Abbruch"}}};
     draw_buttons(painter, art, buttons_, kWords, art_.language);
@@ -729,21 +791,33 @@ Transition BuildTargetsScreen::press(std::size_t button) {
     return buttons_.enabled(2) && done_ ? done_(chosen()) : Transition::stay();
 }
 
+// Escape leaves, Enter puts the list on, a and n mark all and none, the arrows mark a row and Space switches it.
+Transition BuildTargetsScreen::key(const InputEvent& e) {
+    if (e.key == Key::escape) {
+        return Transition::pop();
+    }
+    if (e.key == Key::enter) {
+        return press(2);
+    }
+    if (e.key == Key::character && (e.character == 'a' || e.character == 'n')) {
+        choose_all(e.character == 'a');
+    } else if (moves_row(e.key) && !colonies_.empty()) {
+        // The first arrow only marks a row that is seen.
+        const bool first = !focus_ && (e.key == Key::up || e.key == Key::down);
+        const std::size_t from = scroller_.nearest_seen(focus_.value_or(0));
+        focus_ = first ? from : row_after(e.key, from, colonies_.size(), kBuildTargetRows);
+        scroller_.show(*focus_);
+    } else if (e.key == Key::space && focus_ && *focus_ < colonies_.size()) {
+        scroller_.show(*focus_);
+        choose(*focus_, !on_[*focus_]);
+    }
+    return Transition::stay();
+}
+
 // Keys, buttons, scrolling and clicks on rows.
 Transition BuildTargetsScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
-        if (e.key == Key::escape) {
-            return Transition::pop();
-        }
-        if (e.key == Key::enter) {
-            return press(2);
-        }
-        if (e.key == Key::character && (e.character == 'a' || e.character == 'n')) {
-            choose_all(e.character == 'a');
-        } else if (e.key == Key::up || e.key == Key::down) {
-            scroller_.scroll_by(e.key == Key::up ? -1 : 1);
-        }
-        return Transition::stay();
+        return key(e);
     }
     const bool held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
@@ -794,16 +868,17 @@ void BuildTargetsScreen::draw(Surface& surface) {
         }
         const render::Rect r = build_lists_row_rect(v);
         painter.lamp(art.switches[on_[row] ? 1 : 0], {r.x + 2, r.y + 3});
-        painter.text(kLabel, {r.x + kLampText, r.y + kTextDown},
-                     shortened(painter, kLabel, colonies_[row].name, kStartLeft - kTextLeft - kLampText - 2));
-        painter.text(kLabel, {start, r.y + kTextDown},
-                     shortened(painter, kLabel, colonies_[row].note, kScrollLeft - kStartLeft - 6));
+        const TextLook& look = focus_ == row ? kMarked : kLabel;
+        painter.text(look, {r.x + kLampText, r.y + kTextDown},
+                     shortened(painter, look, colonies_[row].name, kStartLeft - kTextLeft - kLampText - 2));
+        painter.text(look, {start, r.y + kTextDown},
+                     shortened(painter, look, colonies_[row].note, kScrollLeft - kStartLeft - 6));
     }
     draw_scroll_bar(surface, art.scroll, scroller_);
     draw_help(painter, german ? "Die Bauliste kommt hinter das, was dort schon gebaut wird. Was steht oder schon "
-                                "bestellt ist, wird ausgelassen."
+                                "bestellt ist, wird ausgelassen. Pfeile und Leertaste wählen eine Kolonie."
                               : "The list goes behind what is already ordered there. What stands or is ordered already "
-                                "is left out.");
+                                "is left out. Arrows and Space choose a colony.");
     constexpr std::array<Bilingual, 4> kWords{
         {{"All", "Alle"}, {"None", "Keine"}, {"Put on", "Geben"}, {"Cancel", "Abbruch"}}};
     draw_buttons(painter, art, buttons_, kWords, art_.language);

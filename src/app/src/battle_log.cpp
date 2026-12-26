@@ -91,14 +91,16 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
     const bool german = session.language == Language::german;
     const auto tr = [&](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
     const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
-    const auto side = [&](int p) {
+    const auto side = [&](int p, bool after_von = false) {  // German: "von Monstern", but "gegen Monster"
         if (layout.empire(p)) {
             const auto k = static_cast<std::size_t>(p);
             return k < game.players.size() ? data_name(session, game.players[k].race) : std::string{};
         }
-        return layout.is(sim::SpecialOwner::invaders, p) ? tr("invaders", "Invasoren") : tr("monsters", "Monster");
+        return layout.is(sim::SpecialOwner::invaders, p) ? tr("invaders", "Invasoren")
+                                                         : tr("monsters", after_von ? "Monstern" : "Monster");
     };
-    const std::string attacker = side(q.kind == Kind::report ? q.summary.attacker : q.attacker);
+    const std::string attacker = side(q.kind == Kind::report ? q.summary.attacker : q.attacker,
+                                      q.kind == Kind::attacked || q.kind == Kind::bombed);
     if (q.kind == Kind::attacked) {
         return german ? std::format("Du wirst bei {} von {} angegriffen.", place, attacker)
                       : std::format("You are attacked at {} by {}.", place, attacker);
@@ -134,8 +136,10 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
                                 lost_a, lost_d);
 }
 
-// The place a click goes to for the reader: his colony, as long as it is his, else the star when he knows it.
-void set_place(Session& session, const BattleQuestion& q, int reader, TurnEvent& event) {
+// The place a click goes to for the reader: his colony, as long as it is his, else the star. Whether he knows the star
+// is asked when he looks at the log (reachable_place): the session still holds the game before the turn, in which a
+// star his ships have just come to is unexplored.
+void set_place(const BattleQuestion& q, int reader, TurnEvent& event) {
     const BattlePlace at = battle_place_of(q);
     // An attack may still cost him the colony, so its line leads to the star; a colony the bombs destroyed is gone.
     const bool gone = q.kind == Kind::bombed && q.record[kBombDestroyed] != 0;
@@ -145,14 +149,10 @@ void set_place(Session& session, const BattleQuestion& q, int reader, TurnEvent&
         event.anchor = q.tables->colonies.i16(at.colony, kColonyPlanet);  // stays when the number does not (#1144)
         return;
     }
-    const std::uint16_t viewer = std::exchange(session.viewer, static_cast<std::uint16_t>(reader));
-    const auto view = session_galaxy_view(session);
-    if (at.star >= 0 && view &&
-        event_place_known(session, *view, {EventKind::fleet, event.turn, EventPlace::star, at.star, {}})) {
+    if (at.star >= 0) {
         event.place = EventPlace::star;
         event.number = at.star;
     }
-    session.viewer = viewer;
 }
 
 // The log of one human of a hot seat: the session's while he sits at the computer, else the one in his drawer.
@@ -198,7 +198,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
                         .number = 0,
                         .text = sentence(session, q, game, data_name(session, place), reader)};
         std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
-        set_place(session, q, reader, event);
+        set_place(q, reader, event);
         // A colony bombed again in the same turn is told once.
         const auto told = [&event](const TurnEvent& e) { return e.turn == event.turn && e.text == event.text; };
         if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {

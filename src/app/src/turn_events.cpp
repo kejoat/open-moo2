@@ -76,6 +76,12 @@ std::string race_name(const Session& s, int empire) {
     return std::string{tr(s, "monsters", "Monster")};
 }
 
+// As the word stands after the German "von".
+std::string race_after_von(const Session& s, int empire) {
+    const bool monsters = empire < 0 || static_cast<std::size_t>(empire) >= s.save->players.size();
+    return monsters ? std::string{tr(s, "monsters", "Monstern")} : race_name(s, empire);
+}
+
 // A format of the player's own E or R strings with its names; empty when the data has none.
 std::string e_text(const Session& s, std::size_t n, std::span<const FormatArg> args) {
     if (!s.assets) {
@@ -222,7 +228,7 @@ void add_foreign_fleets(Session& session, Sink& sink) {
                      fmt(fleet.under_way
                              ? tr(session, "A fleet of {} is on its way to {}.", "Eine Flotte von {} fliegt zu {}.")
                              : tr(session, "A fleet of {} is at {}.", "Eine Flotte von {} steht bei {}."),
-                         race_name(session, fleet.owner), star_name(session, fleet.star)),
+                         race_after_von(session, fleet.owner), star_name(session, fleet.star)),
                      StopCause::fleet);
         }
     }
@@ -383,6 +389,26 @@ TurnEvent place_now(const Session& session, const sim::GalaxyView& view, TurnEve
     event.anchor = -1;
     event.owner = -1;
     return event;
+}
+
+// The place as the log shows it: none when a click would lead nowhere.
+TurnEvent reachable_place(const Session& session, const sim::GalaxyView& view, const TurnEvent& event) {
+    TurnEvent now = place_now(session, view, event);
+    bool there = event_place_known(session, view, now);
+    if (there && now.place == EventPlace::fleet) {
+        const auto slot = static_cast<std::size_t>(now.number);
+        // The log tells of fleets of others only: a line of an older save whose number is his own ship is not about it.
+        there = session.save && now.number >= 0 && slot < session.save->ships.size() &&
+                session.save->ships[slot].owner != session.viewer &&
+                save::fleet_of_slot(*session.save, view, static_cast<std::uint16_t>(slot)).has_value();
+    }
+    if (!there) {
+        now.place = EventPlace::none;
+        now.number = 0;
+        now.anchor = -1;
+        now.owner = -1;
+    }
+    return now;
 }
 
 // How many messages the log keeps: as many as the player chose; with the log switched off nothing that is there goes.

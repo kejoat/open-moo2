@@ -503,6 +503,11 @@ void ListScroller::show(std::size_t row) noexcept {
     }
 }
 
+std::size_t ListScroller::nearest_seen(std::size_t row) const noexcept {
+    const std::size_t end = std::min(first_ + visible_, total_);
+    return std::clamp(row, first_, end > first_ ? end - 1 : first_);
+}
+
 render::Rect ListScroller::arrow(std::size_t index) const noexcept {
     return {bar_.x, index == 0 ? bar_.y : bar_.y + bar_.h - kScrollArrowHeight, bar_.w, kScrollArrowHeight};
 }

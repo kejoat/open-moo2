@@ -173,6 +173,9 @@ Transition FindScreen::handle(const InputEvent& e) {
         return Transition::stay();
     }
     if (scroller_.handle(e)) {
+        // Enter goes to the marked entry, so it is always one that is seen.
+        const auto under = e.type == InputEvent::Type::mouse_wheel ? row_at(e.pos) : std::nullopt;
+        focus_ = under.value_or(scroller_.nearest_seen(focus_));
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_move) {

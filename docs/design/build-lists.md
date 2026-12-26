@@ -7,7 +7,7 @@ random draw. The original's queue keeps its seven places.
 
 ## For the player
 
-**Q** on a colony, its build screen or the colonies list opens the window of the lists.
+**Q** on a colony, its build screen or the colonies list opens the window of the lists; Q, or the player's own key for it, closes it.
 
 | Button | Effect |
 |---|---|
@@ -19,10 +19,14 @@ random draw. The original's queue keeps its seven places.
 - **Editor:** a click on the left adds a building (or takes it out again), a click on the right picks an entry up, the next
   click puts it there, a second click on the same entry removes it. FROM QUEUE takes what the colony has ordered and what
   waits there, without ships.
+- **With the keyboard alone** (#1352): in the editor Tab goes from the name to the buildings, to the list and back, the arrows
+  and paging keys mark a row, Space does what a click on it does; letters always go into the name. Where the colonies are
+  chosen the arrows mark one and Space switches it, A marks all, N none.
 - **A list holds** each building once and at the end trade goods or housing, if wanted. Ships and spies are not in lists:
   designs change and belong to one game.
 - **Put on a colony** the list goes behind what is ordered already, but before trade goods, housing and a repeated item,
-  which would never end. What stands or is ordered already is left out.
+  which would never end. What stands or is ordered already is left out, also a building that a bigger one has replaced
+  (`kBuildingsReplaced`, the same table as the simulation's check, #1350).
 - **The list's trade goods or housing** takes the place of the other one at the end of the queue (every new colony
   starts with trade goods), and the window's note says so. Only when the list is put on or the colony is new, never when
   waiting items come in later: an order given by hand since then stays. A repeated item is never replaced.
