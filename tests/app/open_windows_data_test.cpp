@@ -649,11 +649,11 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             CHECK(g->session.save == before);  // nothing founded, the ship still waits
             if (way == Way::classic) {
                 CHECK(g->session.no_room_told.stars.empty());
-                CHECK(g->shown() != "report");
+                CHECK(g->shown() != "notice-box");
                 fs::remove_all(folder);
                 continue;
             }
-            CHECK(g->shown() == "report");
+            CHECK(g->shown() == "notice-box");
             CHECK(g->session.no_room_told.stars.contains(static_cast<std::uint8_t>(to.star)));
             bool summary = false;
             for (int n = 0; n < 40 && g->shown() != "turn-box"; ++n) {
