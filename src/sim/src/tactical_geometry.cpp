@@ -53,6 +53,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.captured_retreat = on("fix.combat.captured_retreat");
     o.stay_without_shots = on("fix.combat.ship_without_shots");
     o.turn_warning = on("fix.combat.turn_missile_warning");
+    o.home_fighters = on("fix.invaders.home_fighters");
     return o;
 }
 

@@ -78,7 +78,7 @@ BattleFight fight_there() {
 }
 
 // Sets up that battle with the given ships per side.
-TacticalSetup set_up(int difficulty, const std::array<int, 9>& ships) {
+TacticalSetup set_up(int difficulty, const std::array<int, 9>& ships, const std::vector<std::string>& switches = {}) {
     TacticalCampaign tc;
     tc.combat = &rules().combat;
     tc.tactical = &rules().tactical;
@@ -87,6 +87,7 @@ TacticalSetup set_up(int difficulty, const std::array<int, 9>& ships) {
     tc.num_stars = kStars;
     tc.num_players = 2;
     tc.home_ships = ships;
+    tc.options = tactical_options_from(switches);
     EconomyState s = world();
     s.difficulty = difficulty;
     return tactical_setup(s, fight_there(), tc, TacticalCampaignEnv{});
@@ -165,6 +166,65 @@ TEST_CASE("extra star: the defenders get a better special at the harder levels",
     CHECK(specials(hard, find(hard, 4, false)) == specials(easy, find(easy, 4, false)));  // another one instead
     CHECK(specials(hard, find(hard, 0, false)) == specials(easy, find(easy, 0, false)) + 1);
     CHECK(specials(hard, find(hard, 4, true)) == specials(easy, find(easy, 4, true)));  // the fortress stays the same
+}
+
+// #739: in 1.31 the defenders have no fighters, although the middle class has them when it attacks.
+TEST_CASE("extra star: with the repair the defenders carry the fighters of the attack ships (#739)",
+          "[sim][tactical]") {
+    constexpr int kFighterKind = 4;
+    const auto fighters = [](const TacticalSetup& t, int i) {
+        std::vector<std::array<int, 4>> out;  // slot, weapon, units, loaded
+        for (int k = 0; k < 8; ++k) {
+            const int w = t.state.combat.ships.i16(i, sf::weapon(k, sf::w_id));
+            if (w > 0 && rules().combat.weapon(w).kind == kFighterKind) {
+                out.push_back({k, w, t.state.combat.ships.u8(i, sf::weapon(k, sf::w_count)),
+                               t.state.combat.ships.i16(i, sf::weapon(k, sf::w_ammo))});
+            }
+        }
+        return out;
+    };
+    const std::array<int, 9> ships{1, 1, 1, 1, 1};
+    const TacticalSetup off = set_up(2, ships);
+    // The switch that saves the invaders' prices and limits works beside it.
+    const TacticalSetup on = set_up(2, ships, {"fix.invaders.home_fighters", "fix.invaders.tables_in_save"});
+    REQUIRE(on.state.combat.count == off.state.combat.count);
+    for (int hull = 0; hull < 5; ++hull) {
+        for (const bool fortress : {false, true}) {
+            if (fortress && hull != 4) {
+                continue;
+            }
+            CAPTURE(hull, fortress);
+            const int i = find(on, hull, fortress);
+            REQUIRE(i > 0);
+            REQUIRE(find(off, hull, fortress) == i);
+            CHECK(fighters(off, i).empty());
+            CHECK(fighters(on, i) ==
+                  (hull == 2 ? std::vector<std::array<int, 4>>{{4, 0x1F, 3, 1}} : std::vector<std::array<int, 4>>{}));
+            for (int k = 0; k < 4; ++k) {  // what the ship had stays
+                CHECK(on.state.combat.ships.i16(i, sf::weapon(k, sf::w_id)) ==
+                      off.state.combat.ships.i16(i, sf::weapon(k, sf::w_id)));
+            }
+        }
+    }
+    // Any other choice of switches leaves the battle as it is, byte for byte.
+    const TacticalSetup other = set_up(2, ships, {"fix.invaders.tables_in_save"});
+    CHECK(other.state.combat.ships.bytes() == off.state.combat.ships.bytes());
+    // The computer player launches them.
+    TacticalSetup played = set_up(2, {0, 0, 2}, {"fix.invaders.home_fighters"});
+    RecordTable& S = played.state.combat.ships;
+    for (int i = 1; i < played.state.combat.count; ++i) {
+        if (S.u8(i, sf::owner) == 0) {  // the attacker holds out for a while
+            S.w16(i, sf::structure_max, 30000);
+        }
+    }
+    int launched = 0;
+    TacticalBattle battle(played.state, rules().combat, rules().tactical, {}, tactical_options_from({}));
+    battle.on_event([&launched](const TacticalEvent& e, const TacticalState& now) {
+        launched +=
+            e.kind == TacticalEvent::Kind::launch && e.weapon == 0x1F && now.combat.ships.u8(e.ship, sf::owner) == 8;
+    });
+    (void)battle.play(10);
+    CHECK(launched > 0);
 }
 
 TEST_CASE("extra star: the auto-resolve battle loads the fleet and the fortress", "[sim][battles]") {

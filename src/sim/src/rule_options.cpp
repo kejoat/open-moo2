@@ -567,6 +567,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
      "kleineren in alle Richtungen. Behoben: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. "
      "Ändert solche Kämpfe."},
+    {"fix.invaders.home_fighters", F, false, true, "Fighters at the invaders' home",
+     "Jäger in der Heimat der Invasoren",
+     "1.31: the invaders' medium ships carry fighters when they attack, but none when they defend their home. Fix: "
+     "they "
+     "carry the same fighters there, besides their bombs. The last battle gets harder: in our close test battles the "
+     "attacker won 39 of 100 instead of 46.",
+     "1.31: Die mittleren Schiffe der Invasoren tragen beim Angriff Jäger, bei der Verteidigung ihrer Heimat aber "
+     "keine. Behoben: Sie tragen dort dieselben Jäger, zusätzlich zu ihren Bomben. Der letzte Kampf wird schwerer: In "
+     "unseren knappen Testkämpfen gewann der Angreifer 39 von 100 statt 46."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders stay as strong after loading",
      "Invasoren bleiben nach dem Laden gleich stark",
      "1.31: after loading, the invaders pay full prices again and rebuild small ships they had given up. A new game in "
@@ -1172,11 +1181,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 4> kHeldBack{
+constexpr std::array<std::string_view, 5> kHeldBack{
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
     "fix.combat.bombing_loads",         // bombing gets twice as strong for everybody (#835)
     "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
+    "fix.invaders.home_fighters",       // the last battle gets harder: the owner's decision (#739)
 };
 
 // The rules with more than two ways.
