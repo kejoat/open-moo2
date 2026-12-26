@@ -1291,6 +1291,17 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK((s.stars.u8(0, 0x34) & 1) != 0);  // the star report is a window of its own (turn_windows_test.cpp)
         CHECK(!next_colonise_question(s, kPlayer));
     }
+    SECTION("YES without a colony record for the empire founds nothing, and the ship asks again (#1382)") {
+        for (int c = 0; c < s.colonies.count(); ++c) {
+            s.colonies.w8(c, 1, 0xFF);
+        }
+        const auto r = apply_command(s, rules, answer(true));
+        CHECK(r.refusal == CommandRefusal::no_free_colony);
+        CHECK(to_string(r.refusal) == "no-free-colony");
+        CHECK(s.planets.u16(0, 0) == 0xFFFF);
+        CHECK(s.ships.u8(ship, 0x64) == 0);
+        CHECK(next_colonise_question(s, kPlayer));
+    }
     SECTION("YES with an outpost ship founds a bare outpost record") {
         s.ships.w8(ship, 0x11, 4);
         REQUIRE(next_colonise_question(s, kPlayer).value().outpost);

@@ -528,3 +528,153 @@ TEST_CASE("open windows: a window open while the program is closed comes back (#
     }
     CHECK(games > 0);
 }
+
+// The colony table of the game is full, or everything free is kept for others (#1382): YES to the question of a ship
+// founds nothing. The player reads why, the ship waits, the windows of the turn go on, and the next turn asks again.
+TEST_CASE("open windows: settlers without a free colony record are told so and the turn goes on (#1382)",
+          "[app][reports][open-windows][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    constexpr int kFree = -1, kPlanetKind = 4, kPlanet = 3, kController = 0x37, kDeclined = 0x35;
+    struct Place {
+        int star = kFree, planet = kFree;
+    };
+    // A star with a free planet of the kind a colony wants.
+    const auto place = [&](const sim::TurnState& ts) {
+        Place out;
+        for (int p = 0; p < ts.num_planets && out.planet == kFree; ++p) {
+            if (ts.planets.i16(p, 0) == kFree && ts.planets.u8(p, kPlanetKind) == kPlanet) {
+                out = {ts.planets.u8(p, 2), p};
+            }
+        }
+        return out;
+    };
+    int games = 0;
+    for (const fs::path& path : case_saves(file)) {
+        if (games == 2) {
+            break;
+        }
+        // As the ship's order names its planet; with a choice of the planet; with a record left; in Classic.
+        enum class Way : std::uint8_t { ordered, chosen, room, classic };
+        for (const Way way : {Way::ordered, Way::chosen, Way::room, Way::classic}) {
+            INFO(path.filename().string() << " way " << static_cast<int>(way));
+            const fs::path folder = test::unique_root("openmoo2-no-room");
+            fs::create_directories(folder);
+            auto g = open(path, data, rules, folder);
+            auto next = *g->session.save;
+            auto state = save::to_turn_state(next, "no room");
+            REQUIRE(state);
+            const Place to = place(*state);
+            const int viewer = g->session.viewer;
+            const int ship = state->num_ships;
+            if (app::hotseat_game(g->session) || to.planet == kFree || state->stardate == 35000 ||
+                ship >= state->ships.count()) {
+                fs::remove_all(folder);
+                break;
+            }
+            games += way == Way::ordered ? 1 : 0;
+            state->num_ships = ship + 1;
+            for (int k = 0; k < state->ships.record_size(); ++k) {
+                state->ships.w8(ship, k, 0);
+            }
+            state->ships.w8(ship, 0x11, 1);  // a colony ship in orbit
+            state->ships.w8(ship, 0x63, viewer);
+            state->ships.w16(ship, 0x65, to.star);
+            state->ships.w16(ship, 0x74, 0xFFFF);
+            state->ships.w16(ship, 0x1C, way == Way::chosen ? 0xFFFF : to.planet);
+            state->ships.w8(ship, 0x24, way == Way::chosen ? 0 : 1);
+            state->stars.w8(to.star, kController, viewer);
+            state->stars.set_mask(to.star, kDeclined, 0);
+            state->colonise_done.fill(0);
+            state->reports_done = 0;
+            for (int c = 0; c < state->colonies.count(); ++c) {
+                if (state->colonies.i16(c, 2) == kFree || c >= state->num_colonies) {
+                    state->colonies.w8(c, 1, way == Way::room ? viewer : 0xFF);
+                }
+            }
+            REQUIRE_FALSE(save::apply_turn_state(next, *state));
+            g->session.save = std::make_shared<const save::SaveFile>(std::move(next));
+            g->session.pending_summary = true;
+            g->session.game_mode = way == Way::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+            auto map = app::build_galaxy_map(g->session, "no room");
+            REQUIRE(map);
+            app::arm_research_prompt(g->session, **map);
+            g->stack.request(ui::Transition::restart(std::move(*map)));
+            // The windows before the question are closed, the question gets its YES.
+            const auto before = g->session.save;
+            bool asked = false;
+            for (int n = 0; n < 40 && !asked && next_window(*g); ++n) {
+                asked = g->shown() == (way == Way::chosen ? "planet-choice" : "confirm-box");
+                if (!asked) {
+                    close_window(*g);
+                }
+            }
+            REQUIRE(asked);
+            if (way == Way::chosen) {
+                // The planet is taken by its picture; where it lies depends on the system, so the box is searched.
+                for (int y = 60; y < 420 && g->shown() == "planet-choice"; y += 6) {
+                    for (int x = 60; x < 580 && g->shown() == "planet-choice"; x += 6) {
+                        const std::string at = std::to_string(x) + " " + std::to_string(y);
+                        g->give("press " + at);
+                        g->give("release " + at);
+                        g->run(2);
+                        if (g->shown() == "notice-box") {
+                            g->give("key escape");
+                            g->run(2);
+                        }
+                    }
+                }
+                REQUIRE(g->shown() == "confirm-box");
+            }
+            g->give("key y");
+            REQUIRE(next_window(*g));
+            const int colony = [&] {
+                const auto now = save::to_turn_state(*g->session.save, "no room");
+                REQUIRE(now);
+                return static_cast<int>(now->planets.i16(to.planet, 0));
+            }();
+            if (way == Way::room) {
+                CHECK(colony >= 0);
+                CHECK(g->shown() == "landing");
+                CHECK(g->session.no_room_told.stars.empty());
+                fs::remove_all(folder);
+                continue;
+            }
+            CHECK(g->session.save == before);  // nothing founded, the ship still waits
+            if (way == Way::classic) {
+                CHECK(g->session.no_room_told.stars.empty());
+                CHECK(g->shown() != "report");
+                fs::remove_all(folder);
+                continue;
+            }
+            CHECK(g->shown() == "report");
+            CHECK(g->session.no_room_told.stars.contains(static_cast<std::uint8_t>(to.star)));
+            bool summary = false;
+            for (int n = 0; n < 40 && g->shown() != "turn-box"; ++n) {
+                CHECK(g->shown() != "planet-choice");  // the same star does not ask twice
+                CHECK(g->shown() != "confirm-box");
+                summary = summary || g->shown() == "turn-summary";
+                close_window(*g);
+                if (!next_window(*g)) {
+                    break;
+                }
+            }
+            CHECK(summary);
+            // Another turn asks again.
+            auto later = *g->session.save;
+            auto then = save::to_turn_state(later, "no room");
+            REQUIRE(then);
+            ++then->stardate;
+            then->reports_done = 0;
+            CHECK(sim::next_colonise_question(*then, static_cast<sim::PlayerId>(viewer)).has_value());
+            fs::remove_all(folder);
+        }
+    }
+    CHECK(games > 0);
+}

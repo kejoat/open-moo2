@@ -415,6 +415,7 @@ enum class CommandRefusal : std::uint8_t {
     bad_design,          // a ship design the design screen would not have allowed (named in the message)
     bad_picks,           // race picks the screen of technology #62 does not offer
     bad_spies,           // no spies named, more than there are, more than fit at the other place, or no way to go
+    no_free_colony,      // the colony table of the game has no free record left for this empire (#1382)
 };
 [[nodiscard]] std::string_view to_string(CommandRefusal refusal) noexcept;
 
