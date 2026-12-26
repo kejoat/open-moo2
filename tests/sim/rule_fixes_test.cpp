@@ -158,6 +158,23 @@ TEST_CASE("rule fixes: the AI research pick with nothing finishable picks nothin
         if (fix) {
             REQUIRE(pick.has_value());
             CHECK(*pick == -1);  // the same "nothing to pick" result as when no tech has a weight
+            // The empire has no target then and looks again; it is not taken for one that knows everything (#1267).
+            constexpr int kTarget = 0x321, kTargetApp = 0x322, kKnowsAll = 0x59D;
+            s.players.w8(0, kFieldState, 3);  // "no field" counts as done
+            const std::uint32_t seed = s.rng.seed();
+            for (int turn = 0; turn < 2; ++turn) {
+                REQUIRE(r.ai_select_target(0).has_value());
+                CHECK(s.players.u8(0, kTarget) == 0);
+                CHECK(s.players.u8(0, kTargetApp) == 0);
+                CHECK(s.players.u8(0, kKnowsAll) == 0);
+            }
+            CHECK(s.rng.seed() == seed);
+            for (const int special : {0x16, 0x17, 0x1C, 0x1D, 0x37, 0x39}) {
+                s.players.w8(0, kFieldState + special, 3);  // now every field counts
+            }
+            REQUIRE(r.ai_select_target(0).has_value());
+            CHECK(s.players.u8(0, kTarget) == field);
+            CHECK(s.players.u8(0, kTargetApp) == app);
         } else {
             CHECK_FALSE(pick.has_value());  // the guard's error (the original hangs here)
         }
