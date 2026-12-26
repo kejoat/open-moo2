@@ -85,7 +85,10 @@ recommended fix.leaders.mind_reader_guard
 recommended fix.leaders.mind_reader_level
 recommended fix.leaders.navigator_at_once
 recommended fix.leaders.navigator_text
+recommended fix.leaders.no_offers_to_fallen
+recommended fix.leaders.only_serving
 recommended fix.leaders.spy_hunter
+recommended fix.leaders.traveller_survives
 recommended fix.newgame.advanced_start_lists
 recommended fix.newgame.mutation_choices
 recommended fix.popup.colony_numbers

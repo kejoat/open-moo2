@@ -73,6 +73,9 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
     rules.fix_navigator_at_once = on("fix.leaders.navigator_at_once");
     rules.fix_discovery_first = on("fix.leaders.discovery_first");
     rules.fix_gone_stays_gone = on("fix.leaders.gone_stays_gone");
+    rules.fix_only_serving = on("fix.leaders.only_serving");
+    rules.fix_no_offers_to_fallen = on("fix.leaders.no_offers_to_fallen");
+    rules.fix_traveller_survives = on("fix.leaders.traveller_survives");
 }
 
 void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept {
@@ -105,6 +108,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.economy.fix_garrison_limit = on("fix.colony.garrison_limit");
     rules.economy.fix_lost_refit_officer = on("fix.colony.lost_refit_officer");
     rules.economy.fix_gone_stays_gone = on("fix.leaders.gone_stays_gone");
+    rules.economy.fix_only_serving = on("fix.leaders.only_serving");
     rules.small.fix_points_after_landing = on("fix.ui.points_after_landing");
     rules.economy.fix_food_from_production = on("fix.economy.food_from_production");
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
@@ -128,6 +132,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_supernova_no_research = on("fix.events.supernova_no_research");
     rules.events.fix_finished_events = on("fix.events.finished_stays_finished");
     rules.events.fix_flux_test = on("fix.events.flux_test");
+    rules.events.fix_traveller_survives = on("fix.leaders.traveller_survives");
     rules.events.fix_monster_news = on("fix.events.monster_news");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
     rules.small.fix_guardian_technologies = on("fix.ui.guardian_technologies");

@@ -492,7 +492,7 @@ TEST_CASE("hotseat: only Classic opens the planets list and the leaders as they 
         run_step(stack, "k:5");  // the restriction to planets in range goes off
         run_step(stack, "k:esc");
         run_step(stack, "click:350,447");
-        // The hero who waits at a star names the first empire: only Classic lists him, as the original (#595).
+        // In this prepared save a hero who waits at a star names the first empire: only Classic lists him (#595).
         const auto* first = dynamic_cast<const ui::LeadersScreen*>(stack.top());
         REQUIRE(first != nullptr);
         const auto& listed = first->view().rows[1];

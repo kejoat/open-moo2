@@ -193,6 +193,8 @@ void play(const fs::path& game, const std::string& data, const fs::path& dir, Wa
     if (!classic) {
         auto rules =
             sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+        // It draws fewer random numbers (#1425): the games would take another course and never come to the fault.
+        REQUIRE(std::erase(rules, "fix.leaders.no_offers_to_fallen") == 1);
         if (way == Way::without) {
             REQUIRE(std::erase(rules, "fix.leaders.gone_stays_gone") == 1);
         }

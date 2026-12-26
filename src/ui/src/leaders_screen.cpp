@@ -233,7 +233,7 @@ void draw_panel_text(Surface& surface, const LeadersArt& art, const sim::LeaderR
             status = format_h(art.texts, kHForHire, 30 - row.timer);
             status_colours = kRed;
             break;
-        default:  // 5: the hero who waits at a star; the original lists him for the first empire and says nothing
+        default:  // 5: a hero who waits at a star; the original lists him when a save names an empire there
             break;
     }
     if (!status.empty()) {

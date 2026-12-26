@@ -645,11 +645,33 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "the number that counts. Display only.",
      "1.31: Ab der dritten Stufe zeigt der Bildschirm der Anführer für einen Navigator mehr Tempo, als seine Flotte "
      "wirklich bekommt. Behoben: die Zahl, die zählt. Nur Anzeige."},
+    {"fix.leaders.no_offers_to_fallen", F, false, true, "Beaten empires get no offers of leaders",
+     "Keine Angebote an besiegte Reiche",
+     "1.31: leaders go on offering themselves to empires that are beaten. Each waits there for up to 30 turns, and "
+     "one who offers himself to a beaten person is lost for good, so leaders become rare. Fix: they offer themselves "
+     "only to empires in the game.",
+     "1.31: Anführer bieten sich weiter Reichen an, die besiegt sind. Jeder wartet dort bis zu 30 Spielzüge, und wer "
+     "sich einem besiegten Mitspieler anbietet, ist für immer verloren, so werden Anführer selten. Behoben: Sie bieten "
+     "sich nur Reichen an, die noch im Spiel sind."},
+    {"fix.leaders.only_serving", F, false, true, "A debt dismisses only leaders in service",
+     "Schulden entlassen nur, wer im Dienst ist",
+     "1.31: a debt also dismisses dead leaders, who then come back, and leaders who only wait for an answer. Whoever "
+     "gained a level with a computer player reports it when you hire them. Fix: only leaders in service go, and a "
+     "new one brings no old news.",
+     "1.31: Schulden entlassen auch tote Anführer, die dann wiederkommen, und solche, die nur auf Antwort warten. "
+     "Wer bei einem Computerspieler aufgestiegen ist, meldet das nach dem Anheuern bei dir. Behoben: Nur wer im "
+     "Dienst ist, geht, und ein Neuer bringt keine alte Meldung mit."},
     {"fix.leaders.spy_hunter", F, false, true, "Every spy hunter finds spies", "Jeder Spionjäger findet Spione",
      "1.31: only leaders with the better form of the skill against spies ever catch one. Fix: the plain form works "
      "too, with 2 % per level and turn (the better one has 3 %). More spies are lost.",
      "1.31: Nur Anführer mit der besseren Form der Fähigkeit gegen Spione fangen je einen. Behoben: Auch die einfache "
      "Form wirkt, mit 2 % je Stufe und Spielzug (die bessere hat 3 %). Es gehen mehr Spione verloren."},
+    {"fix.leaders.traveller_survives", F, false, true, "An officer on his way survives an event",
+     "Wer noch unterwegs ist, überlebt ein Ereignis",
+     "1.31: when an event destroys a ship, the officer who is still on his way to it dies too, although he was not "
+     "on board. In a battle he survives. Fix: he comes back and waits for a new post.",
+     "1.31: Zerstört ein Ereignis ein Schiff, stirbt auch der Offizier, der noch auf dem Weg dorthin ist, obwohl er "
+     "nicht an Bord war. In einem Kampf überlebt er. Behoben: Er kommt zurück und wartet auf einen neuen Posten."},
     {"fix.newgame.advanced_start_lists", F, false, true, "Fair colonies for an advanced start",
      "Gerechte Kolonien beim fortgeschrittenen Start",
      "1.31: an advanced start can skip good planets near a home, and when one empire finds no further planet the "

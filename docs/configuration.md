@@ -363,7 +363,10 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.leaders.mind_reader_level: Mind readers give what the screen says
 ##    fix.leaders.navigator_at_once: A fleet follows its pilot at once
 ##  * fix.leaders.navigator_text: A pilot's real speed is shown
+##    fix.leaders.no_offers_to_fallen: Beaten empires get no offers of leaders
+##    fix.leaders.only_serving: A debt dismisses only leaders in service
 ##    fix.leaders.spy_hunter: Every spy hunter finds spies
+##    fix.leaders.traveller_survives: An officer on his way survives an event
 ##    fix.newgame.advanced_start_lists: Fair colonies for an advanced start
 ##  * fix.newgame.mutation_choices: Prices when race picks are chosen again
 ##  * fix.popup.colony_numbers: Numbers explained on the colony screen
