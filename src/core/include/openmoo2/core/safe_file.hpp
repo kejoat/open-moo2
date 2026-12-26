@@ -48,6 +48,12 @@ void drop_beside(const std::filesystem::path& file) noexcept;
                                                       std::span<const std::uint8_t> bytes,
                                                       std::chrono::milliseconds patience = kPatience);
 
+// Makes a file that is not there yet, whole or not at all. One that is there stays as it is, also when another program
+// has made it in the same moment: that is no problem either, so read the file afterwards.
+[[nodiscard]] std::optional<FileProblem> create_file(const std::filesystem::path& file,
+                                                     std::span<const std::uint8_t> bytes,
+                                                     std::chrono::milliseconds patience = kPatience);
+
 // Keeps `bytes`, what `file` holds now, beside it as `<name>-old<ending>`, then `-old-2` and so on. A copy that has
 // these very bytes already is enough. The error text when none can be kept.
 struct OldCopy {

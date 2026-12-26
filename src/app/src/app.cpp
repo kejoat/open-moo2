@@ -4545,17 +4545,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     }
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
     if (needs_default_hall(session)) {
-        // Only for the eye: the file is written with the first score. The original writes it here already (#1313).
+        // Written at once as the original does, highest score first; it is shown sorted, as after a load (#1313).
         const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
         sim::Rng rng{static_cast<std::uint32_t>(now)};
         session.default_hall = make_default_hall(session, rng);
         if (session.default_hall) {
+            write_first_hall(session.hall_file, *session.default_hall);
             session.default_hall->normalise();
         }
     }
     LoadedHall loaded = load_hall(session.hall_file, session.default_hall);
     if (loaded.unread) {
-        session.file_notices.add(FileNotice::Kind::hall_unread, session.hall_file);
+        session.file_notices.add(FileNotice::Kind::hall_unread, loaded.held);
     }
     show_names(session, loaded.hall);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(
@@ -4852,7 +4853,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // The hall of fame stays in the user's folder, also when the configuration file is next to the program.
         const std::filesystem::path keep =
             cli_options.keep_dir.empty() ? settings_file.parent_path() : content::from_utf8(cli_options.keep_dir);
-        session.hall_file = keep / "HOF.M2";
+        session.hall_file = hall_file_in(keep, options.presentation == Presentation::classic);
         session.last_race_file = keep / "last-race.txt";
         session.edition_cache = keep / "edition-check.cache";
     }
