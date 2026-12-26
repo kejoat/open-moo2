@@ -1,6 +1,48 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q101",
+			"when": "now",
+			"issue": 1262,
+			"title": "Which pictures shall the front page on GitHub show?",
+			"asked": "2026-12-26",
+			"about": "The picture on the front page of the project on GitHub is old. Planned are one large picture at the top and three small ones in a row below it: a battle, a colony and one more. All candidates are screenshots of the running program. Choose a set, or write the numbers you want into the note, for example: 1b, 2b, 3a, 4b.",
+			"points": [
+				{ "title": "Top picture", "rows": [{"label": "1a", "text": "very wide; shows the wide window best"}, {"label": "1b", "text": "ordinary wide screen; larger letters, takes more height on the page"}] },
+				{ "title": "Battle", "rows": [{"label": "2a", "text": "two fleets in a red nebula, a beam in flight"}, {"label": "2b", "text": "a space dragon against a fleet; lively, but the right half is empty"}, {"label": "2c", "text": "two fleets in dark space; the plainest"}] },
+				{ "title": "Colony", "rows": [{"label": "3a", "text": "the largest city, on green land"}, {"label": "3b", "text": "a smaller city at a lake in evening light"}, {"label": "3c", "text": "evening light, no portrait"}] },
+				{ "title": "Third small picture", "rows": [{"label": "4a", "text": "the council at your vote; the hall is not wide, a frame stands at both sides"}, {"label": "4b", "text": "a ground battle; fills the width, but the soldiers are small"}, {"label": "4c", "text": "relations with seven empires; many faces, little action"}] }
+			],
+			"pictures": [
+				{ "title": "1: top picture", "note": "The same game and turn, two shapes of the window.", "images": [
+					{ "file": "q101-1.webp", "label": "1a", "alt": "Very wide galaxy map with fleets, routes and nebulae", "width": 2560, "height": 1080 },
+					{ "file": "q101-2.webp", "label": "1b", "alt": "The same galaxy map in 16:9", "width": 1920, "height": 1080 }
+				] },
+				{ "title": "2: battle", "note": "Battles played by the program with the button AUTO.", "images": [
+					{ "file": "q101-3.webp", "label": "2a", "alt": "Two fleets in a red nebula, one fires a beam", "width": 1920, "height": 1080 },
+					{ "file": "q101-4.webp", "label": "2b", "alt": "A space dragon against a fleet", "width": 1920, "height": 1080 },
+					{ "file": "q101-5.webp", "label": "2c", "alt": "Two fleets in dark space, a yellow burst", "width": 1920, "height": 1080 }
+				] },
+				{ "title": "3: colony", "note": "Three colonies late in a game.", "images": [
+					{ "file": "q101-6.webp", "label": "3a", "alt": "Large city on green land", "width": 1708, "height": 960 },
+					{ "file": "q101-7.webp", "label": "3b", "alt": "City at a lake in evening light", "width": 1708, "height": 960 },
+					{ "file": "q101-8.webp", "label": "3c", "alt": "City in evening light without a portrait", "width": 1708, "height": 960 }
+				] },
+				{ "title": "4: third small picture", "note": "Three different scenes.", "images": [
+					{ "file": "q101-9.webp", "label": "4a", "alt": "The council hall with the question for your vote", "width": 1708, "height": 960 },
+					{ "file": "q101-10.webp", "label": "4b", "alt": "Ground battle with an explosion", "width": 1708, "height": 960 },
+					{ "file": "q101-11.webp", "label": "4c", "alt": "Relations with seven empires", "width": 1708, "height": 960 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "1a, 2a, 3a, 4a", "means": "Very wide map at the top; nebula battle, large city and council below." },
+				{ "key": "b", "name": "1b, 2b, 3b, 4b", "means": "Ordinary wide map at the top; dragon, city at the lake and ground battle below." },
+				{ "key": "c", "name": "My own mix", "means": "Write the four numbers into the note." }
+			],
+			"recommend": "a",
+			"why": "The very wide map shows at once what is new. The nebula battle shows both fleets, and the council is the strongest of the last three pictures."
+		}
 	],
 	"solved": [
 		{ "id": "S142", "issue": 1053, "date": "2026-12-25", "title": "Filling in ship design", "decision": "In ship design FILL only fills the ship one is looking at, with sensible weapons and systems for its free space and cost. All free designs are filled from the build screen: while Shift is held, DESIGN becomes FILL, and a small light blue line names it when the pointer rests there.", "effect": "Remake only. The button stands left of CLEAR; in small windows the first line of the weapon and system windows does the same." },

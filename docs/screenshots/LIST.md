@@ -31,3 +31,14 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q101-1.webp | 1: top picture: 1a, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-2.webp | 1: top picture: 1b, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-3.webp | 2: battle: 2a, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-4.webp | 2: battle: 2b, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-5.webp | 2: battle: 2c, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-6.webp | 3: colony: 3a, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-7.webp | 3: colony: 3b, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-8.webp | 3: colony: 3c, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-9.webp | 4: third small picture: 4a, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-10.webp | 4: third small picture: 4b, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q101-11.webp | 4: third small picture: 4c, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
