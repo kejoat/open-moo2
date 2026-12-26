@@ -258,6 +258,8 @@ public:
     };
     // 0x26D19: the exchange lists of `x` with `y` (draws once, in the ratio).
     [[nodiscard]] std::vector<SwapEntry> swap_lists(int x, int y);
+    // Whether an empire can get a technology at all; one it knows already it cannot (`Research::may_get`).
+    [[nodiscard]] bool may_get(int p, int app) const { return tech_.may_get(p, app); }
     // 0x2755F: the reply `message` of AI `ai` to `human` (one of the refusals 0x8A..0x98 or 0xAE) becomes 0xAF and the
     // pair's grudge counter is set when the AI is already angry (counter below -3).
     void grumpy_reply(int ai, int human, I& message);

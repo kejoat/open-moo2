@@ -4,7 +4,7 @@ r"""What a person does in an audience, by the original's own routines in the rou
 tests/sim/commands_diplomacy_parity_test.cpp (issue #1038, docs/re/diplomacy-actions.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\audience_ref.py OUTDIR SAVE.GAM [...]
-        [--count N] [--seed K] [--only KIND[,KIND...]] [--people] [--no-war] [--demanded] [--exe FILE]
+        [--count N] [--seed K] [--only KIND[,KIND...]] [--people] [--no-war] [--demanded] [--outgrown] [--exe FILE]
 
 Kinds: propose, break, war, demand, gift, exchange, surrender (the entries of the audience), answer (yes or no to an empire
 that asks something after a turn) and hear (a statement without a question). Every case takes one of the saves, changes the
@@ -13,6 +13,7 @@ and writes the tables before and after it. Menus, pictures, texts, sounds and wa
 the original itself offers as usable. --people: the partner is a second person at the same computer who answers at once.
 --no-war: nobody is at war and the two have a pact and treaties (the end of a treaty, #1067).
 --demanded: the person knows the technology of the exchange line already, as after a demand in the same audience (#1227).
+--outgrown: he knows a better one of its kind, so that the line is worth nothing to him by now (#1227).
 
 OUTDIR/cNNN.txt are the case files (25 cases each, for OPENMOO2_DIPLOMACY_ORDER_CASES), beside them the saves and tables. The
 names in the ship designs are left out of the comparison: the emulator has neutral texts. Local data only, never commit the
@@ -56,6 +57,7 @@ F_ENTRANCE, F_SHOW, F_INPUT, F_FIELD = 0x17C07, 0x19919, 0x1171AB, 0x11438B
 F_PROPOSE, F_BREAK, F_WAR, F_DEMAND, F_GIFT, F_EXCHANGE, F_SURRENDER = (0x17D5B, 0x180D4, 0x179F4, 0x18B79, 0x194C5,
                                                                         0x1CB4D, 0x1D0F8)
 F_EMPIRE_COMES, F_LISTS, F_MENU_FLAGS, F_MAY_HAND_OVER, F_MAY_SURRENDER = 0x1AFA6, 0x26D19, 0x17847, 0xE4A09, 0xE4CD2
+F_VALUE = 0xFC845                           # what a technology is worth to an empire
 F_DEMAND_ANSWER = (0x539D9, 0x1B5B8)        # of a computer empire, of a person; ECX = what is demanded
 G_MESSAGE, G_LAST_MESSAGE, G_PARTNER, G_SEAT, G_STARS = 0x192A40, 0x192A36, 0x192A66, 0x19199C, 0x19199A
 G_LINES, G_TAKE, G_GIVE = 0x192A4C, 0x1922DC, 0x1923B0
@@ -311,6 +313,23 @@ def entry(r: Audience, rng: random.Random, kind: str, h: int, a: int, people: bo
     return text
 
 
+def outgrow(r: Audience, rng: random.Random, h: int, a: int) -> int:
+    """Gives the person a technology of the empire that makes one of the lines worthless to him; returns that line."""
+    mine, his = r.known(h), r.known(a)
+    at, lines = r.st.addr("player", h) + 0x117, list(range(s16(r.o.r16(G_LINES))))
+    better = [t for t in range(1, 204) if his[t] == KNOWN != mine[t]]
+    rng.shuffle(lines)
+    rng.shuffle(better)
+    for t in better:
+        r.o.w8(at + t, KNOWN)
+        for i in lines:
+            line = r.o.r8(G_TAKE + i)
+            if line != t and r.o.call(F_VALUE, eax=h, edx=line).eax == 0:
+                return i
+        r.o.w8(at + t, mine[t])
+    raise Skip
+
+
 def ask(b: bytes, rng: random.Random, h: int, a: int, m: int, r: Audience) -> bytes:
     """The state in which the empire has queued message m: the third empire, the goods and the treaties that go with it."""
     b = bytearray(b)
@@ -382,6 +401,7 @@ def main() -> int:
     ap.add_argument("--only", default=",".join(KINDS), help="kinds of cases, with commas")
     ap.add_argument("--people", action="store_true", help="the partner is a second person at the same computer")
     ap.add_argument("--no-war", action="store_true", help="no wars, the two have a pact and treaties")
+    ap.add_argument("--outgrown", action="store_true", help="the person knows a better technology of the kind of the line")
     ap.add_argument("--demanded", action="store_true", help="the person has the technology of the exchange line already")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -414,6 +434,8 @@ def main() -> int:
             elif kind == "exchange":
                 o.call(F_LISTS, eax=h, edx=who, ebx=G_LINES, ecx=G_TAKE, stack=(G_GIVE,), max_insn=MAX_INSN)
                 runner.line = among(rng, s16(o.r16(G_LINES))) if a.demanded else None
+                if a.outgrown:
+                    runner.line = outgrow(runner, rng, h, who)
                 if a.demanded:
                     o.w8(runner.st.addr("player", h) + 0x117 + o.r8(G_TAKE + runner.line), KNOWN)
             old, state = runner.tables(), o.r32(RNG_STATE)

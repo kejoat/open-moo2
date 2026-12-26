@@ -819,13 +819,24 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                 case 4:
                     dip.set_tribute(other, h, o.kind == 3 ? 1 : 2);
                     break;
-                case 6:
+                case 6: {
+                    const auto knows = [&](int app) {
+                        return ts.diplomacy.core.players.u8(h, dip::kAppState + app) == 3;
+                    };
+                    std::vector<std::uint16_t> brought;  // what he does not know yet
+                    for (int app = 0; app < kResearchApps; ++app) {
+                        if (!knows(app)) {
+                            brought.push_back(static_cast<std::uint16_t>(app));
+                        }
+                    }
                     dip.gain_tech(h, third);
                     loan.gained(rules, dip);
                     if (rules.diplomacy.fix_exchange_demanded_tech) {
-                        out.exchange_line_gone = static_cast<std::uint16_t>(third);
+                        std::erase_if(brought, [&](int app) { return !knows(app); });
+                        out.exchange_lines_gone = std::move(brought);
                     }
                     break;
+                }
                 case 8:
                     dip.start_leave_timer(other, h);
                     break;
@@ -991,9 +1002,10 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
         const auto knows = [&](int empire) {
             return o.take < kResearchApps && ts.diplomacy.core.players.u8(empire, dip::kAppState + o.take) == 3;
         };
-        const bool twice = !rules.diplomacy.fix_exchange_demanded_tech && !is_human_record(ts, other) && o.give != 0 &&
-                           knows(h) && knows(other);
-        if (!twice && std::ranges::none_of(takes, [&](const auto& e) { return e.first == static_cast<int>(o.take); })) {
+        // The line can be older than a demand: 0x1CB4D does not ask what the technology is worth by now.
+        const bool line = !is_human_record(ts, other) && o.give != 0 && knows(other) &&
+                          (dip.may_get(h, o.take) || (!rules.diplomacy.fix_exchange_demanded_tech && knows(h)));
+        if (!line && std::ranges::none_of(takes, [&](const auto& e) { return e.first == static_cast<int>(o.take); })) {
             return refuse(CommandRefusal::not_possible,
                           std::format("technology {} is not one empire {} may get from empire {}", o.take, h, other));
         }
