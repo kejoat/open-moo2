@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The tool for the authors of mods: the same reader and the same limits as the game (openmoo2::mods).
+#include "openmoo2/cli/mod_commands.hpp"
+
+#include <algorithm>
+#include <format>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "cli_common.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"  // raw rules: the tool lists the tables themselves
+#include "openmoo2/core/rule_changes.hpp"
+#include "openmoo2/core/safe_file.hpp"
+#include "openmoo2/formats/zip.hpp"
+#include "openmoo2/mods/mod.hpp"
+#include "openmoo2/mods/order.hpp"
+#include "openmoo2/package/archive.hpp"
+
+namespace openmoo2::cli {
+namespace {
+
+using namespace common;
+
+constexpr OptionSpec kRulesOption{"--rules", true};
+
+using Tables = content::GameRules;  // raw rules: a mod changes the tables themselves, no game is played here
+
+// The program's own rule tables, or those of --rules.
+Expected<Tables, CommandResult> tables(const Args& args) {
+    const auto root = content::find_rule_root(content::executable_dir(), content::from_utf8(args.value("--rules")));
+    if (!root) {
+        return Unexpected{
+            CommandResult{.code = ExitCode::unavailable, .error_code = "rules-not-found", .message = root.error()}};
+    }
+    auto rules = content::load_game_rules(*root);  // raw rules: see Tables
+    if (!rules) {
+        return Unexpected{failure("bad-rules", rules.error())};
+    }
+    return std::move(*rules);
+}
+
+std::string problems_json(const std::vector<package::Problem>& problems) {
+    std::string out;
+    for (const package::Problem& p : problems) {
+        out += std::format("{}{{\"warning\": {}, \"file\": {}, \"line\": {}, \"text\": {}}}", out.empty() ? "" : ", ",
+                           p.warning ? "true" : "false", json_quote(p.file), p.line, json_quote(p.text.en));
+    }
+    return "[" + out + "]";
+}
+
+// A mod that was read, with the tables it was read against.
+struct Checked {
+    Tables rules{};
+    std::shared_ptr<const package::Archive> archive{};
+    mods::ReadMod read{};
+};
+Expected<Checked, CommandResult> check(const Args& args) {
+    auto rules = tables(args);
+    if (!rules) {
+        return Unexpected{rules.error()};
+    }
+    Checked out{.rules = std::move(*rules)};
+    const fs::path path = content::from_utf8(args.positional[0]);
+    std::error_code ec;
+    if (!fs::exists(path, ec)) {
+        return Unexpected{failure("file-not-found", std::format("{}: no such file or folder", args.positional[0]))};
+    }
+    const sim::RuleLimits limits = content::rule_limits(*out.rules.numbers);
+    auto archive = package::Archive::open(mods::mod_format(), path);
+    if (!archive) {
+        out.read.problems.push_back(archive.error());
+        return out;
+    }
+    out.archive = std::move(*archive);
+    out.read = mods::read_mod(*out.archive, *out.rules.numbers, limits);
+    if (out.read.mod) {
+        // Each number is allowed; whether all of them together are, the readers of the tables say.
+        const auto changed = mods::apply_mods(*out.rules.numbers, {out.read.mod}, {0}, limits);
+        if (const auto all = content::game_rules_of(changed.numbers); !all) {
+            const std::string en = std::format("these numbers do not go together: {}", all.error());
+            const std::string de = std::format("diese Zahlen passen nicht zusammen: {}", all.error());
+            out.read.problems.push_back({.text = {en, de}});
+        }
+    }
+    return out;
+}
+
+// The failure with every mistake and warning, one to a line.
+CommandResult refused(const Checked& checked, std::string_view name) {
+    std::string all;
+    for (const package::Problem& p : checked.read.problems) {
+        all += std::format("\n  {}{}", p.warning ? "note: " : "", p.sentence(Language::english));
+    }
+    return failure("bad-mod", std::format("{}: this mod cannot be used{}", name, all));
+}
+
+// The `mod check` command.
+CommandResult run_check(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {kRulesOption};
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    if (args.positional.size() != 1) {
+        return usage_error("expected one mod: mod check FILE.ommod or mod check FOLDER");
+    }
+    const auto checked = check(args);
+    if (!checked) {
+        return checked.error();
+    }
+    if (package::has_mistake(checked->read.problems)) {
+        return refused(*checked, args.positional[0]);
+    }
+    const mods::Mod& mod = *checked->read.mod;
+    const sim::RuleLimits limits = content::rule_limits(*checked->rules.numbers);
+    CommandResult r;
+    r.data = {{"id", mod.head.id},
+              {"version", mod.head.version.text()},
+              {"title", mod.title("en")},
+              {"numbers", std::to_string(mod.numbers.size())},
+              {"tables", std::to_string(mod.tables)},
+              {"sha256", mod.sha256.empty() ? "- (a folder has none)" : mod.sha256},
+              {"content_sha256", mod.content}};
+    std::string numbers;
+    for (const mods::Number& n : mod.numbers) {
+        const std::string place = mods::place_name(n.table, limits.at(n.table), n.row, n.col);
+        const std::int32_t before = checked->rules.numbers->find(n.table)->at(n.row, n.col);
+        r.text += std::format("  {}: {} instead of {}\n", place, n.value, before);
+        numbers += std::format("{}{{\"name\": {}, \"value\": {}, \"before\": {}}}", numbers.empty() ? "" : ", ",
+                               json_quote(place), n.value, before);
+    }
+    for (const package::Problem& p : checked->read.problems) {
+        r.text += std::format("note: {}\n", p.sentence(Language::english));
+    }
+    r.json_data = std::format(
+        "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
+        "\"warnings\": {}}}",
+        json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
+        json_quote(mod.sha256), json_quote(mod.content), numbers, problems_json(checked->read.problems));
+    return r;
+}
+
+// The `mod pack` command: an author's folder as one file, once it is without a mistake.
+CommandResult run_pack(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {kRulesOption, {"--force", false}};
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    const std::string_view ending = mods::mod_format().ending;
+    if (args.positional.size() != 2 || !args.positional[1].ends_with(ending)) {
+        return usage_error(std::format("expected a folder and a file: mod pack FOLDER NAME{}", ending));
+    }
+    const auto checked = check(args);
+    if (!checked) {
+        return checked.error();
+    }
+    if (package::has_mistake(checked->read.problems)) {
+        return refused(*checked, args.positional[0]);
+    }
+    if (!checked->read.mod->sha256.empty()) {
+        return usage_error("the first name must be the folder of a mod, not a file");
+    }
+    const fs::path out = content::from_utf8(args.positional[1]);
+    std::error_code ec;
+    if (fs::exists(out, ec) && !args.has("--force")) {
+        return failure("output-exists", std::format("{} exists already (--force replaces it)", args.positional[1]));
+    }
+    std::vector<std::string> texts;
+    std::vector<formats::ZipFile> files;
+    texts.reserve(checked->archive->files().size());
+    for (const package::PackedFile& f : checked->archive->files()) {
+        auto text = checked->archive->read(f.name);
+        if (!text) {
+            return failure("bad-mod", text.error().sentence(Language::english));
+        }
+        texts.push_back(std::move(*text));
+        files.push_back({.name = f.name, .bytes = bytes_of(texts.back())});
+    }
+    const std::vector<std::uint8_t> bytes = formats::write_stored_zip(files);
+    // What was written is read like any stranger's file before it is called a mod.
+    const auto again = package::Archive::read_bytes(mods::mod_format(), bytes, args.positional[1]);
+    if (!again) {
+        return failure("bad-mod", again.error().sentence(Language::english));
+    }
+    if (const auto problem = replace_file(out, bytes)) {
+        return failure("io", std::format("{}: {}", args.positional[1], file_problem_text(*problem, bytes.size())));
+    }
+    CommandResult r;
+    r.data = {{"file", content::to_utf8(out.filename())},
+              {"files", std::to_string(files.size())},
+              {"bytes", std::to_string(bytes.size())},
+              {"sha256", (*again)->sha256()}};
+    return r;
+}
+
+// The `mod rules` command: every number a mod can change.
+CommandResult run_rules(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {kRulesOption};
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    if (args.positional.size() > 1) {
+        return usage_error("expected at most one beginning of a name: mod rules [economy.]");
+    }
+    const auto rules = tables(args);
+    if (!rules) {
+        return rules.error();
+    }
+    const std::string_view begins = args.positional.empty() ? std::string_view{} : args.positional[0];
+    CommandResult r;
+    std::string json;
+    std::size_t shown = 0;
+    for (const auto& [name, limit] : content::rule_limits(*rules->numbers)) {
+        if (!name.starts_with(begins)) {
+            continue;
+        }
+        ++shown;
+        const RuleTable& table = *rules->numbers->find(name);
+        std::string values;
+        r.text += std::format("{} ({} to {})\n", name, limit.lowest, limit.highest);
+        for (std::uint32_t row = 0; row < limit.rows; ++row) {
+            r.text += std::format("  {}:", mods::place_name(name, limit, row, 0));
+            for (std::uint32_t col = 0; col < limit.cols; ++col) {
+                r.text += std::format(" {}", table.at(row, col));
+                values += std::format("{}{}", values.empty() ? "" : ", ", table.at(row, col));
+            }
+            r.text += '\n';
+        }
+        json += std::format(
+            "{}{{\"name\": {}, \"rows\": {}, \"columns\": {}, \"lowest\": {}, \"highest\": {}, \"values\": [{}]}}",
+            json.empty() ? "" : ", ", json_quote(name), limit.rows, limit.cols, limit.lowest, limit.highest, values);
+    }
+    if (shown == 0) {
+        return failure("no-such-rule", std::format("no rule begins with '{}'", begins));
+    }
+    r.data = {{"tables", std::to_string(shown)}};
+    r.json_data = std::format("{{\"tables\": [{}]}}", json);
+    return r;
+}
+
+}  // namespace
+
+// Adds the commands for mods.
+void register_mod_commands(Tool& tool) {
+    tool.add({.area = "mod",
+              .action = "check",
+              .summary = "whether the game can use a mod, what it changes, and every mistake with file and line",
+              .usage = "FILE|FOLDER [--rules DIR]",
+              .examples = "  openmoo2-tool mod check busy-yards\n  openmoo2-tool --json mod check busy-yards.ommod\n"
+                          "The same reader and limits as the game's. The mod is only read, never modified.\n",
+              .run = run_check});
+    tool.add({.area = "mod",
+              .action = "pack",
+              .summary = "the folder of a mod as one .ommod file, once it is without a mistake",
+              .usage = "FOLDER FILE.ommod [--force] [--rules DIR]",
+              .examples = "  openmoo2-tool mod pack busy-yards busy-yards.ommod\n"
+                          "The same folder always gives the same file and the same check number.\n",
+              .run = run_pack});
+    tool.add({.area = "mod",
+              .action = "rules",
+              .summary = "every number of the rules a mod can change: name, lowest and highest value, value now",
+              .usage = "[BEGINNING] [--rules DIR]",
+              .examples = "  openmoo2-tool mod rules\n  openmoo2-tool mod rules economy.building\n"
+                          "A line shows a row of the table, named by its first number; what rows and columns mean is\n"
+                          "written above each table in data/rules/classic-1.31.\n",
+              .run = run_rules});
+}
+
+}  // namespace openmoo2::cli
