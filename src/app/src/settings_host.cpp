@@ -55,13 +55,13 @@ std::string preset_word(const ShownRules& rules, Language language) {
     return std::string{ui::rules_preset_title(preset).in(language)};
 }
 
-// "3 of 31": switched on and available.
+// "3 of 31": switched on and available, as the rules window counts them; the ways of one rule exclude each other.
 std::string count_words(const ShownRules& rules, sim::RuleOptionKind kind, Language language) {
     std::size_t on = 0;
     std::size_t all = 0;
     for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
         if (def.kind == kind && sim::selectable_in(def, rules.mode)) {
-            ++all;
+            all += sim::has_rule_line(def) ? 1U : 0U;
             on += std::ranges::binary_search(rules.on, def.id) ? 1U : 0U;
         }
     }
