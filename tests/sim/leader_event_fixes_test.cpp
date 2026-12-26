@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "event_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/battles.hpp"
@@ -689,6 +690,7 @@ Seen play_events(const TurnRules& r, std::uint32_t seed, int turns) {
     Seen out;
     const auto world = galaxy(seed, 0);
     EventWorld& w = *world;
+    sim::test::set_fixed_event_hooks(w, 1);  // an earthquake that breaks nothing would free its slot at once
     for (int t = 1; t <= turns; ++t) {
         w.stardate = 35000 + t;
         Events(w, r.events).determine_event();
@@ -785,7 +787,7 @@ TEST_CASE("events come again: which slots are freed, and when (#1284)", "[sim][f
     SECTION("an event that still runs keeps its kind, and the slots that are no random events stay") {
         w.events.w8(14, 0, 0);
         w.events.w8(14, kState, ev_running);  // pirates whom nobody fights
-        w.events.w16(14, kTarget, 0);
+        w.events.w16(14, kTarget, 1);  // the empty ship records of this world name star 0
         w.events.w16(14, kValue, 50);
         w.events.w16(14, kRest, 50);
         for (const int k : {27, 29, 30, 31, 32}) {
