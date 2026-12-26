@@ -133,6 +133,12 @@ std::int32_t box_factor(render::Size area, const Options& options, Widescreen se
     return shown > 0 ? std::max(today / shown, 1) : 1;
 }
 
+bool scene_changes_scale(render::Size area, const Options& options, Widescreen setting, int picture_size) noexcept {
+    return uses_wide_stage(options, setting) &&
+           render::compute_presentation(area, run_scaling(options, setting, true)) !=
+               render::compute_presentation(area, run_scaling(options, setting, false, picture_size));
+}
+
 bool PointerNews::tell(ui::ScreenStack& stack, render::Point at) {
     if (!wanted_ || stack.fading()) {
         return false;
