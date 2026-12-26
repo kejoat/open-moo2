@@ -27,6 +27,7 @@ struct FleetPanelView {
     bool takes_orders = true;      // the ships can be marked and sent (sim::ship_takes_orders of the first ship)
     std::uint8_t transit_eta = 0;  // turns left of the first ship while it is in transit or ordered (modes 1, 2)
     std::uint16_t transit_star = kNoStar;   // the destination star then (trip number 500 or 1000 + star)
+    bool goal_hidden = false;               // ships of another person who can still send them elsewhere (#1265)
     bool to_extra_star = false;             // the destination is the invaders' home beyond the map
     std::vector<FleetsShip> ships{};        // grid order (hull class, picture; colony ships last)
     std::vector<std::string> hull_names{};  // by hull class, from the player's data; the program fills them
