@@ -8,6 +8,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/key_bindings.hpp"
@@ -41,13 +43,18 @@ public:
     [[nodiscard]] const KeyBindings& bindings() const noexcept { return bindings_; }
     // The cell that waits for a key: (action, slot).
     [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> waiting() const noexcept { return waiting_; }
-    // The text under the list: what to do, the other actions of a key used twice, or a refused key.
+    // The marked cell: under the pointer or chosen with the arrows.
+    [[nodiscard]] std::optional<std::pair<std::size_t, std::size_t>> focus() const noexcept { return focus_; }
+    [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
+    // The text under the list: what to do, what else a key used twice does, or a refused key.
     [[nodiscard]] std::string note() const;
 
 private:
     void choose(const KeyChord& chord);
     void reset_action(std::size_t action);
+    [[nodiscard]] std::vector<std::string_view> rivals(std::size_t action, std::size_t slot) const;
     void changed();
+    void focus_in_sight();
     Transition key(const InputEvent& event);
     Transition press(PageButton button);
     Transition cancel();
