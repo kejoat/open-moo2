@@ -401,7 +401,7 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     REQUIRE(written.has_value());
     CHECK(written->meta.origin == save::kOriginOriginal131);
     CHECK(written->meta.origin_sha256 == session.origin_sha256);
-    CHECK(written->meta.options == always);
+    CHECK(written->meta.options == sim::saved_options(registry, always));
     CHECK(save::read_save_file(f.save_path).has_value());
 
     // A Remake save over the original's file is refused.
