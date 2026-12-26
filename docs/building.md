@@ -167,7 +167,8 @@ bash packaging/linux/build-appimage.sh local/build/linux-gcc-release local/packa
 CI builds both only when started by hand: *Actions > Packages > Run workflow* with `build_packages` ticked (off by default;
 `.github/workflows/package.yml`). The run smoke-tests them (silent install, version, notices, portable install,
 uninstall, a headless start that must not open the import screen) and keeps them as artifacts of the run for a few days.
-Nothing is published, no tag, no release: releases happen only on the owner's word. The icons come from
+Nothing is published, no tag, no release: releases happen only on the owner's word
+([`release.md`](release.md), with the check for new versions of all libraries). The icons come from
 `packaging/make_icons.py` (an own design, committed). Usage for players: [`installation.md`](installation.md).
 
 ## Continuous integration

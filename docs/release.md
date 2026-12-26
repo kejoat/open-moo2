@@ -1,0 +1,75 @@
+# Release
+
+The steps from `main` to a release, in this order. Nothing is published, tagged or announced without the word of the
+owner. What has to be true for version 1.0 stands in the
+[release checklist](roadmap/parity-1.0.md#3-release-checklist-c7); how the packages are built stands in
+[`building.md`](building.md#release-packages). A step for publishing (tag, release page, download page) follows when the
+first release is decided; today no workflow does it.
+
+## 1. Libraries of others (rule of the owner, #1241)
+
+Before **every** release we look for new versions of all libraries and tools of others, take them in and test them.
+
+### Look
+
+```powershell
+py -3 -I scripts/check_libraries.py              # --markdown for an issue, --offline lists only what we use
+```
+
+The script only reports. It asks the public version lists of vcpkg, GitHub, npm, PyPI, Node.js and the Python versions
+of the server; a request holds the address of the list and the general program name `version-check`, nothing about us.
+Its test (`scripts/ci/test_check_libraries.py`) works without the net.
+
+| Where our version stands | What it holds |
+|---|---|
+| `vcpkg.json`, `builtin-baseline` | the libraries of the program and everything they bring along on Windows and Linux |
+| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own |
+| `PINS` in the script, group `KEPT` | files of others kept in the repository (none today) |
+| `website/package-lock.json` | the website's own packages; what those bring along is not listed |
+| `.github/workflows/`, `packaging/`, `scripts/*.ps1` | actions, download addresses, Python, Node.js, clang-format |
+| `original/tools/` | tools for the research; no part of the program |
+
+A new library needs its line in `UPSTREAM` or `PINS`; the script or its test says so when it is missing. The compilers,
+CMake and the system packages of Linux come from the build machine and are not listed.
+
+| State | Meaning |
+|---|---|
+| `newer` | there is a newer version, in vcpkg or at the project itself |
+| `look` | the two cannot be compared, or vcpkg holds a preview that the project has not released yet |
+| `not read` | a list did not answer; the exit code is 2 and the report has a gap: run it again |
+
+### Read
+
+For every line that is not `current`: the project's own list of changes and its page of security notices (on GitHub
+*Security > Advisories*). Note for each: does the notice concern our version, our systems (64 bit Windows and Linux) and
+a function we use. Look at the notices of the lines that are `current` too: a fault can be known before its repair is out.
+
+### Decide
+
+1. Security repairs that concern us come first, also between releases.
+2. Small versions of everything else are taken in together.
+3. A new main version, a preview or a change of the compiler or formatter is a decision of its own with an issue. Previews
+   are not used for a release. Fixed on purpose: clang-format 21 (another version formats the whole code anew) and the
+   Ghidra tools, which fit only one version of Ghidra.
+4. A completely **new** library needs the owner's yes first.
+
+### Take in and test
+
+A batch of its own, nothing else in it, one commit for each group (vcpkg, website, server, packaging):
+
+- vcpkg: a new `builtin-baseline`. If one library must stay behind, an entry in `overrides` with the reason in its issue.
+- Website: change `package.json`, build the lock file anew, `npm run check`, `npm run build`, and look at the pages.
+- Downloads: change address **and** hash together. Actions: the full commit, with the exact version as comment.
+- `THIRD_PARTY_NOTICES.md` in the same commit: versions, new or changed licences, known notices. The script compares the
+  names and the versions that stand there.
+
+Then all tests: every system, the memory check with sanitizers, the comparisons with the original, and both packages once
+(started by hand). If something breaks, the old version stays and the reason stands in an issue.
+
+## 2. Everything else
+
+- [ ] The [release checklist](roadmap/parity-1.0.md#3-release-checklist-c7); `py -3 -I scripts/parity_status.py` counts it.
+- [ ] `main` is green on the server, and the packages were built from exactly this commit and tried once on a clean
+      Windows and a clean Linux.
+- [ ] The version in `project(VERSION)` of `CMakeLists.txt` is the new one.
+- [ ] The owner says "release".
