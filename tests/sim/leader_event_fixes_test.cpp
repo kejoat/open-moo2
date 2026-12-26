@@ -781,7 +781,7 @@ TEST_CASE("events come again: which slots are freed, and when (#1284)", "[sim][f
     SECTION("an event that still runs keeps its kind, and the slots that are no random events stay") {
         w.events.w8(14, 0, 0);
         w.events.w8(14, kState, ev_running);  // pirates whom nobody fights
-        w.events.w16(14, kTarget, 1);  // the empty ship records of this world name star 0
+        w.events.w16(14, kTarget, 1);         // the empty ship records of this world name star 0
         w.events.w16(14, kValue, 50);
         w.events.w16(14, kRest, 50);
         for (const int k : {27, 29, 30, 31, 32}) {
