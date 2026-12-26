@@ -22,6 +22,8 @@ param(
     [ValidateSet('windows-debug', 'windows-release', 'windows-checked', 'windows-debug-fast', 'windows-asan')][string]$Preset = 'windows-debug',
     # Separate build folder, relative to the repo root or absolute (default local\build\<preset>)
     [string]$BuildDir,
+    # Only this target of the build, with what it needs (cmake --build --target); default: everything
+    [string]$Target,
     # Only the tests whose name matches this regular expression (ctest -R)
     [string]$TestRegex
 )
@@ -133,7 +135,11 @@ try {
     if ($Action -in 'build', 'test' -and -not (Test-Path (Join-Path $dir 'CMakeCache.txt'))) {
         throw "'$dir' is not configured yet: run '.\build.ps1 configure' (or no action, which configures first) with the same -Preset/-BuildDir"
     }
-    if ($Action -in 'all', 'build') { Invoke-Step cmake @('--build', $dir) }
+    if ($Action -in 'all', 'build') {
+        $buildArgs = @('--build', $dir)
+        if ($Target) { $buildArgs += '--target', $Target }
+        Invoke-Step cmake $buildArgs
+    }
     if ($Action -in 'all', 'test') {
         $ctestArgs = @('--test-dir', $dir, '--output-on-failure', '--no-tests=error')
         if ($TestRegex) { $ctestArgs += '-R', $TestRegex }
