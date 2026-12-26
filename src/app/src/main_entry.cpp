@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/after_error.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/crash_info.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -359,7 +360,7 @@ int main_entry(std::span<const std::string_view> args, const StartBoxHost& host)
         start_box_wanted(args, known.options ? &*known.options : nullptr, asked_video_driver(), host.output_unseen)) {
         const Language system =
             content::ui_language_from_environment() == content::UiLanguage::de ? Language::german : Language::english;
-        host.show(start_box(known.fault, known.failure, known.logs, known.language.value_or(system)));
+        host.show(start_box(known.fault, known.failure, known.logs, known.language.value_or(system), after_error()));
     }
     return code;
 }

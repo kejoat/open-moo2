@@ -597,14 +597,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
 // Which of "continue" and "load" the main menu offers.
 MainMenuSaves main_menu_saves(const Session& session) {
     const std::vector<SaveList> lists = list_saves(session);
-    const SaveSlot slot = continue_slot(session, lists.front().slots[kAutoSaveSlot - 1]).slot;
-    return {.can_continue = slot.state == SlotState::ready || told_to_wait(session, slot),
+    const ContinueGame found = continue_slot(session, lists.front().slots[kAutoSaveSlot - 1]);
+    return {.can_continue = found.slot.state == SlotState::ready || told_to_wait(session, found.slot) ||
+                            newer_error_save(session, found).has_value(),
             .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
 }
 
-// The main menu's "continue": the auto-save.
-ui::Transition continue_game(const Options& options, Session& session) {
-    const ContinueGame found = continue_slot(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
+// Continue with what the program has saved by itself; `found`: of continue_slot().
+static ui::Transition continue_found(const Options& options, Session& session, const ContinueGame& found) {
     const SaveSlot& slot = found.slot;
     if (told_to_wait(session, slot)) {
         OPENMOO2_LOG_WARN("app", "continue: {}", slot.problem);
@@ -641,6 +641,33 @@ ui::Transition continue_game(const Options& options, Session& session) {
         }
     }
     return into_game(load_slot(options, session, slot, true));
+}
+
+// The main menu's "continue": the auto-save, or after an error the player's choice.
+ui::Transition continue_game(const Options& options, Session& session) {
+    ContinueGame found = continue_slot(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
+    const std::optional<SaveSlot> after_error = newer_error_save(session, found);
+    if (!after_error) {
+        return continue_found(options, session, found);
+    }
+    OPENMOO2_LOG_INFO("app", "continue: the player is asked about {}, saved after an error",
+                      log::path_str(after_error->file));
+    const bool other = found.slot.state == SlotState::ready;
+    const std::string text = render::utf8_to_font_text(error_save_question(session, *after_error, found));
+    std::function<ui::Transition()> no;  // unset = the box closes
+    if (other) {
+        no = [&options, &session, found = std::move(found)] {
+            ui::Transition next = continue_found(options, session, found);
+            // A further question or a notice takes the place of this one.
+            return next.kind == ui::Transition::Kind::push ? ui::Transition::replace(std::move(next.next))
+                                                           : std::move(next);
+        };
+    }
+    auto box = question_box(
+        session, text,
+        [&options, &session, slot = *after_error] { return into_game(load_slot(options, session, slot, false)); },
+        std::move(no));
+    return box ? ui::Transition::push(std::move(box)) : ui::Transition::stay();
 }
 
 }  // namespace openmoo2::app

@@ -32,6 +32,7 @@ the data was imported from.
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
 | `KEPT1`, `KEPT2` .. | the program itself, before it writes over another game or a further state of the running one ([`kept-games.md`](kept-games.md)) |
 | `CLOSED` | closing the window, and in the Remake every automatic save for slot 10, only when `SAVE10` cannot be written ("Closing the window" below) |
+| `RESCUED` | the program itself when an error ends it during a game ("An error ends the program" below) |
 
 Classic writes `.GAM` (an original save plus its sidecar), the Remake `.omsave`; both load in both modes, except a game for more than 8
 empires ([`more-empires.md`](more-empires.md)): Classic refuses it and says so. A file of a later program is named as such, not as damaged. Every file is written completely under
@@ -129,6 +130,30 @@ Then only step 1 is left, and the log says when it failed. The same for test run
 to the main menu: slot 10 and `CLOSED` stay as they are, nobody is asked, and *Continue* offers the game from before its last turn. The original changes
 no save at the end either ([`../re/hall-of-fame.md`](../re/hall-of-fame.md)). A game of several people goes on, and is saved, as long as one of them is left. When
 the pictures of the end cannot be read, the player is back on the map and his game is saved as before.
+
+### An error ends the program (#1179)
+
+An error nobody catches in the main loop (a fault of the program, a graphics driver that does not come back) ends the program. Before that the game goes to a
+file of its own, `RESCUED` (`app/last_save.hpp`), in both modes. **No other save is touched**: such an error usually comes from the game itself and comes
+again, and a game that cannot be shown must not take the place of the last good one. What stands in `RESCUED` already is kept as everywhere
+([`kept-games.md`](kept-games.md)).
+
+**Which state:** the game as it was when the last picture was begun.
+
+| The error comes | Saved is |
+|---|---|
+| while drawing, with the sound, in the graphics driver | the game with the last order |
+| after an order in the same round | the game before that order |
+| in a battle, at a question or anywhere else in a turn, also right after its end | the game before TURN, without the turn: it works on a copy, and its record may hold half a move. With several people at one computer one of them has to end his turn again, else loading would run it at once |
+| nothing was played since the game was loaded (Remake) | nothing: its file has it. A file from the middle of a battle has not: then the game before that turn is saved, for the battle may bring the error again |
+| in the main menu, at the end of a game, in the round in which another game was loaded or begun, in a campaign that forbids saving, in a test run | nothing |
+
+**It cannot hang:** the thread of a turn only waits at that moment, and a file or a folder that another program holds is waited for a few seconds at most.
+An error while saving is only logged; the first one goes on to `main_entry`, which writes it to the log. A crash (`std::terminate`, a wrong memory access)
+saves nothing, for the memory cannot be trusted then.
+
+**Continue in the Remake asks** while no automatic save is newer (`newer_error_save`), for the error may come again: YES opens the rescued game, NO the last
+automatic save. The load list shows the file under "Saved after an error". Classic shows it there too and continues with slot 10 alone, as the original.
 
 ## What the player sees
 

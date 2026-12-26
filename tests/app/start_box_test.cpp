@@ -115,6 +115,29 @@ TEST_CASE("start box: the reason and the folder of the log, in both languages (#
     CHECK(app::start_box(app::StartFault::start, std::string(100000, 'x'), logs, Language::english).text.size() < 1200);
 }
 
+TEST_CASE("start box: after an error in a running game it says what became of the game (#1179)", "[app][start]") {
+    using Game = app::AfterError::Game;
+    const auto text = [](app::StartFault fault, Language language, const app::AfterError& game) {
+        return app::start_box(fault, "x", {}, language, game).text;
+    };
+    const auto running = app::StartFault::running;
+    const std::string none = text(running, Language::english, {});
+    CHECK(none.starts_with("OpenMOO2 had to stop because of an error.\n\nThe reason:"));
+    const app::AfterError saved{.game = Game::saved, .file = std::filesystem::path{"saves"} / "RESCUED.omsave"};
+    CHECK(text(running, Language::english, saved)
+              .starts_with("OpenMOO2 had to stop because of an error.\n\nYour game was saved first, in the file "
+                           "RESCUED.omsave. The load list shows it.\n\nThe reason:"));
+    CHECK(text(running, Language::german, saved).find("in der Datei RESCUED.omsave.") != std::string::npos);
+    CHECK(text(app::StartFault::start, Language::english, saved).find("RESCUED") == std::string::npos);
+    for (const Language language : {Language::english, Language::german}) {
+        CHECK(text(running, language, {.game = Game::unchanged, .file = "SAVE3.GAM"}).find("SAVE3.GAM") !=
+              std::string::npos);
+        const std::string lost = text(running, language, {.game = Game::lost, .file = {}, .why = "disk full"});
+        CHECK(lost.size() > text(running, language, {}).size());
+        CHECK(lost.find("disk full") == std::string::npos);  // that is for the log
+    }
+}
+
 TEST_CASE("start box: main_entry hands it over once, and never without a window (#1093)", "[app][start]") {
     std::vector<app::StartBox> shown;
     const auto host = [&shown](bool unseen) {
