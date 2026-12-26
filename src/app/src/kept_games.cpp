@@ -134,7 +134,8 @@ int kept_number(const fs::path& file) {
     const std::string name = content::to_upper_ascii(content::to_utf8(file.stem()));
     const std::string ending = content::to_upper_ascii(content::to_utf8(file.extension()));
     int number = 0;
-    if (!name.starts_with(kKeptName) || (ending != content::to_upper_ascii(save::kRemakeSuffix) && ending != ".GAM")) {
+    if (!name.starts_with(kKeptName) ||
+        (ending != content::to_upper_ascii(save::kRemakeSuffix) && ending != kOriginalSuffix)) {
         return 0;
     }
     const std::string_view digits = std::string_view{name}.substr(kKeptName.size());
@@ -279,18 +280,19 @@ Loss loss_beside(const SavedState& s, const SavedState& other) {
 // least is lost beside the others and the running game, counted anew after each; the one written last only when it is
 // worth less than four turns, as after a quick load.
 std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> states, const SavedState* running) {
-    std::ranges::sort(states, std::ranges::greater{},
-                      [](const SavedState* s) { return std::pair{s->played, s->progress}; });
-    std::vector<const SavedState*> out;  // the one written last first; of equal ones that one stays
-    for (std::size_t i = 0; i < states.size(); ++i) {
-        bool passed = false;
-        for (std::size_t j = 0; j < states.size() && !passed; ++j) {
-            passed = i != j && on_the_way(*states[i], *states[j]) && (j < i || !on_the_way(*states[j], *states[i]));
-        }
-        if (!passed) {
-            out.push_back(states[i]);
+    // The furthest first, so a state goes only for one that stays itself: whatever times and orders say in a circle, no
+    // way is left without its end. Of equal ones the one written last stays.
+    std::ranges::sort(states, std::ranges::greater{}, [](const SavedState* s) {
+        return std::tuple{s->progress, s->whole ? s->orders.size() : std::size_t{0}, s->played};
+    });
+    std::vector<const SavedState*> out;
+    for (const SavedState* s : states) {
+        if (std::ranges::none_of(out, [s](const SavedState* stays) { return on_the_way(*s, *stays); })) {
+            out.push_back(s);
         }
     }
+    std::ranges::sort(out, std::ranges::greater{},  // the one written last first
+                      [](const SavedState* s) { return std::pair{s->played, s->progress}; });
     const auto loss = [&](const SavedState* s) {
         Loss least{.maps = std::numeric_limits<std::int64_t>::max()};
         for (const SavedState* other : out) {

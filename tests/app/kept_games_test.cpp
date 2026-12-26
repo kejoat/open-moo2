@@ -174,7 +174,7 @@ TEST_CASE("kept games: the way that is played now is kept, even if an older dead
     Game g = running_game("openmoo2-kept-dead-end", kRemake);
     const fs::path ten = g.root / "SAVE10.omsave";
     // A lost war: its last turn but one in AUTOSAVE, and slot 10 when he left at 200.
-    other_game(g.session, 1001, 35199);
+    load_state(g.session, 35199);
     REQUIRE(app::write_turn_save(g.session, g.root, 1, *g.session.save).empty());
     load_state(g.session, 35200);
     REQUIRE(app::write_auto_save(g.session).empty());
@@ -480,6 +480,70 @@ TEST_CASE("kept games: two ways of one game, both can always be found (#1122)", 
         put(ten, 35095, 2);
         REQUIRE(app::write_auto_save(g.session).empty());
         CHECK(kept_dates(g.root) == Dates{35091, 35095});
+    }
+}
+
+TEST_CASE("kept games: when times and orders say it in a circle, one of the states stays (#1122)",
+          "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-circle", kRemake);
+    fs::create_directories(g.root);
+    // All of one date: many orders, saved first; none that can be compared, saved later; few orders, saved last.
+    const fs::path many = g.root / "KEPT1.omsave";
+    const fs::path unknown = g.root / "KEPT2.omsave";
+    const fs::path few = g.root / "SAVE10.omsave";
+    put_state(g.session, many, 35100, "a");
+    save::SaveFile game = *g.session.save;
+    game.header.stardate_x10 = 35100;
+    save::Sidecar settings;
+    settings.mode = kRemake;
+    settings.journal.assign(300, "35001 " + std::string(4000, 'x'));  // longer than a save holds: cut
+    REQUIRE(save::write_remake_game(unknown, game, settings, save::kOriginNewGame, {}).empty());
+    g.session.journal = orders_of("a", 35100);
+    g.session.journal.pop_back();
+    REQUIRE(app::write_game_save(g.session, game, few).empty());
+    played(many, 6);
+    played(unknown, 5);
+    played(few, 4);
+    const std::string furthest = bytes_of(many);
+    load_state(g.session, 35040, "a10b");
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(date_of(few) == 35040);
+    CHECK(bytes_of(many) == furthest);  // the way with the most orders is the end of it
+    CHECK(kept_dates(g.root) == Dates{35100, 35100});
+}
+
+TEST_CASE("kept games: two programs that save into one folder at the same moments (#1122)", "[app][saves][kept]") {
+    Game a = running_game("openmoo2-kept-both-a", kRemake);
+    Game b = running_game("openmoo2-kept-both-b", kRemake);
+    other_game(b.session, 1001, 35001);
+    b.session.save_dir = a.root;
+    fs::create_directories(a.root);
+    constexpr int kTurns = 25;
+    // Each thread is a program with its own game; what one has written is another content for the other.
+    const auto play = [](app::Session& session, int& faults) {
+        for (int turn = 1; turn <= kTurns; ++turn) {
+            auto game = std::make_shared<save::SaveFile>(*session.save);
+            game->header.stardate_x10 = static_cast<std::uint16_t>(35001 + turn);
+            session.save = game;
+            faults += app::write_auto_save(session).empty() ? 0 : 1;
+        }
+    };
+    int faults_a = 0;
+    int faults_b = 0;
+    std::thread other([&] { play(b.session, faults_b); });
+    play(a.session, faults_a);
+    other.join();
+    CHECK(faults_a == 0);
+    CHECK(faults_b == 0);
+    // The last turn of both games is there: one in slot 10, one kept.
+    std::vector<fs::path> files = app::kept_files(a.root);
+    files.push_back(a.root / "SAVE10.omsave");
+    for (const app::Session* session : {&a.session, &b.session}) {
+        CHECK(std::ranges::any_of(files, [session](const fs::path& file) {
+            const auto save = save::load_save_with_sidecar(file);
+            return save && save->save.stars[0].x == session->save->stars[0].x &&
+                   save->save.header.stardate_x10 == 35001 + kTurns;
+        }));
     }
 }
 
