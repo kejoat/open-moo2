@@ -135,7 +135,9 @@ the power trend (partner against target) minus 25 more when the target is no hum
 minus twice the partner's reputation of the target; 3, 5, 8 minus 50; 4 minus 150; 6 minus 100 x the value of the technology for the
 human / its best finished field cost; 7 minus the share of the partner's population at the star in 1000ths (at most 300). The
 `tech_gap` is the percent by which the other's best finished field (`best_field_cost`, the dearest finished field's cost / 25) is above one's own.
-Then the ladder, by the human's treaty with the partner:
+**The score is cut to 16 bits before the ladder** (*verified*, oracle 2026-12-26, #1226): a technology price above 32768 turns it
+round, so a demand for a very valuable technology can be accepted by an empire that answers a cheaper one with war
+(original-bugs Q24, `fix.diplomacy.demand_dear_tech`). Then the ladder, by the human's treaty with the partner:
 
 | | pact or alliance | other |
 |---|---|---|
@@ -146,8 +148,8 @@ Then the ladder, by the human's treaty with the partner:
 | 0 and above | accepted (0xA9) | accepted (0xA9) when above 0 |
 
 (first number: pact or alliance, second: no pact). 29 live cases (below) match the whole player table. **Verified:** kinds 0..6, every reply class, both ladders, and kind 8
-refused twice (an AI ship put in orbit at a star of the human); **not covered:** 7 live (see "Hand-over of a system"), 8 accepted, the war
-ladder reached from a demand for a technology.
+refused twice (an AI ship put in orbit at a star of the human), the war ladder reached from a demand for a technology (oracle,
+2026-12-26); **not covered:** 7 live (see "Hand-over of a system"), 8 accepted.
 
 **Technology gain (kinds 6 of the demand, the gift, the exchange and the counter-offer for a technology, *verified*):** the original's
 `player_gain_tech` (0xE4204) recalculates at once what a new technology changes: the empire's ship design lists and the empires' drive and

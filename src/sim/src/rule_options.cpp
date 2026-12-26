@@ -409,6 +409,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: In einigen Schritten entwerfen Computergegner ihre Schiffe nach den Technologien des ersten Spielers. "
      "Behoben: nach ihren eigenen, oder nach denen des Rivalen, wo es um ihn geht. Computergegner bauen dadurch andere "
      "Schiffe."},
+    {"fix.diplomacy.demand_dear_tech", F, false, true, "No dear technology for a mere demand",
+     "Wertvolle Technologie nicht auf bloße Forderung",
+     "1.31: demand a very valuable technology from a computer player and he may hand it over although he hates you, "
+     "because the number for its value is too large and jumps to its other end. A cheaper one means war. Fix: the "
+     "number stops at its limit, so he refuses the valuable one, too.",
+     "1.31: Forderst du von einem Computergegner eine sehr wertvolle Technologie, gibt er sie dir vielleicht, obwohl "
+     "er dich hasst, denn die Zahl für ihren Wert ist zu groß und springt ans andere Ende. Bei einer billigeren ist "
+     "Krieg. Behoben: Die Zahl bleibt an ihrer Grenze stehen, und er verweigert auch die wertvolle."},
     {"fix.diplomacy.human_exchange_list", F, false, true, "Humans may trade every technology",
      "Tausch unter Mitspielern vollständig",
      "1.31: the lists for gifts and exchanges between two humans leave out what a computer player would have no use "

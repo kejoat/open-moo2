@@ -149,7 +149,9 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
     for (int k = 0; k < 5; ++k) {
         refusal_penalty(h, a);
     }
-    const I s = s16(score);
+    // The price of a very valuable technology is beyond 16 bits: the original cuts it, and a no turns into a yes
+    // (#1226).
+    const I s = r_.fix_demand_dear_tech ? std::clamp<I>(score, -32768, 32767) : s16(score);
     bool accepted = false;
     const bool pact = u8(h, kTreaty, a) == 1 || u8(h, kTreaty, a) == 2;
     const auto bad_mood = [&]() {  // refusal counters up, the human's attitude about the AI -10 (mirrored)
