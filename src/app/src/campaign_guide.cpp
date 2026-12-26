@@ -393,8 +393,8 @@ void CampaignGuide::tick() {
     // An enlarged box would leave no room for the guide's own, and its places would lie elsewhere.
     stack_.set_plain_boxes(ui::access_look().large_boxes && running() && !stack_.empty() &&
                            look().where == Now::Where::on_way);
-    // While only the marked place reacts, the keys belong to the box.
-    stack_.allow_mark(!running() || stack_.finished() || stack_.empty() || !shut(look()));
+    // The keys belong to the box while only the marked place reacts, and while the frame stands on it.
+    stack_.allow_mark(!running() || stack_.finished() || stack_.empty() || !(shut(look()) || layer_.frame_shown()));
     if (tell_goals_ && !stack_.finished() && !stack_.empty() && !stack_.fading() &&
         stack_.top()->name() == "galaxy-map") {
         tell_goals_ = false;
@@ -662,7 +662,20 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
     }
     const Now now = look();
     if (!shut(now)) {
-        return false;
+        // Nothing is locked: the box has its keys only while its frame is shown, and Escape gives them to the window.
+        if (!layer_.frame_shown() || stack_.top()->takes_text()) {
+            return false;
+        }
+        if (event.key == ui::Key::escape) {
+            layer_.drop_frame();
+            stack_.allow_mark(true);
+            return true;
+        }
+        const ui::TutorialLayer::Answer got = layer_.key(event);
+        if (got.button) {
+            press(*got.button);
+        }
+        return got.taken;
     }
     if (event.key == ui::Key::function) {
         return true;

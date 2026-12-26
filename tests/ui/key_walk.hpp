@@ -31,6 +31,11 @@ struct KeyWalk {
         e.character = c;
         stack.handle(e);
     }
+    void wait(int ticks) {
+        for (int n = 0; n < ticks; ++n) {
+            stack.tick();
+        }
+    }
     // Shows the mark and takes it to a place with Tab.
     void go_to(std::size_t place) {
         const std::size_t count = stack.top()->mark_fields().places.size();
@@ -46,9 +51,7 @@ struct KeyWalk {
     // Presses the place, whatever came before.
     void choose(std::size_t place) {
         go_to(place);
-        for (int n = 0; n < ui::kMarkRestTicks; ++n) {
-            stack.tick();
-        }
+        wait(ui::kMarkRestTicks);
         press({ui::Key::enter});
     }
 };

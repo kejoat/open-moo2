@@ -191,8 +191,9 @@ private:
     std::size_t picked_ = 0;
     bool pick_armed_ = false;  // the button went down on a line; letting it go picks
     bool half_tick_ = false;
-    std::int32_t list_close_ticks_ = 0;  // > 0: the list shows RETURN pressed and closes
-    bool list_outside_ = false;          // the mouse button went down on nothing
+    std::int32_t list_close_ticks_ = 0;       // > 0: the list shows RETURN pressed and closes
+    bool list_outside_ = false;               // the mouse button went down on nothing
+    std::optional<std::size_t> head_mark_{};  // where the mark stood when the list opened (field_mark.hpp)
     PickHandler pick_{};
     const OverlaySettings* overlays_ = nullptr;
     ResearchTurns turns_{};
