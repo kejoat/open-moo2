@@ -128,8 +128,8 @@ With switch 3 on, the star box and the fleet panel (not the help boxes) start as
 steps in which the far corner runs to the box's place and the size goes up by a tenth each, then the frame around the box's place, then the box. The
 frame is 3 pixels thick, its colours 14, 16 .. 28 wander up and down at random ("crackle"); the draws come from the game's generator, which is put
 back afterwards, so the game does not change. All eleven steps of a star box and of a fleet panel are equal pixel for pixel (2026-12-20, #235; recorded
-while they ran, 234 pictures of 53 openings). The whole growth takes about 0.15 to 0.2 s: one step per screen refresh. A box that
-comes back after an order does not grow again in the remake (*hypothesis* for the original). While the frame grows the map shows only the frame's picture of the TURN button (three pixels at (544, 443); done in the remake, #235).
+while they ran, 234 pictures of 53 openings). The whole growth takes about 0.15 to 0.2 s: one step per screen refresh. The fleet panel does not
+grow again after an order: it changes in its place, from one picture to the next (*verified* 2026-12-26, recorded). A star box that is replaced by a click on another star goes away and the new one grows (seen in the same recording). While the frame grows the map shows only the frame's picture of the TURN button (three pixels at (544, 443); done in the remake, #235).
 
 ### Animations (*verified* 2026-12-19 unless marked)
 

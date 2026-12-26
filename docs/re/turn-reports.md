@@ -189,7 +189,7 @@ line's `rnd(4)`; every announcement draws the intro line's `rnd(4)`. They happen
 the recordings as "after step 51" ([`turn-sequence.md`](turn-sequence.md) section 3).
 **Side effects:** the builder edits the slots (monster kinds above) and, at the end of the announcements, a routine
 (0x201F9) clears the slot table every 20 stardates when no slot is free.
-**Sound:** the news music (`STREAM.LBX`, three tracks, one at random) starts when the screens open (hypothesis).
+**Sound:** the news have one piece of music of their own (118); it starts when the studio opens and the background music comes back afterwards (*verified* 2026-12-24, [`game-audio.md`](game-audio.md)).
 
 ## 3. Invader wave (0xFE552)
 
