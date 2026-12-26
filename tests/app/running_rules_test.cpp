@@ -491,27 +491,31 @@ void watch(const app::Session& s, Proof& proof) {
     }
 }
 
-// `other` and back again in the middle of the game, `turns` turns after each. `really` = false: only the first half,
-// and nothing is changed.
+// What is played: with the changes, or the same game without them, up to the second one or to its end.
+enum class Way : std::uint8_t { changed, plain_half, plain };
+
+// `other` and back again in the middle of the game, `turns` turns after each.
 Proof prove(app::Session& s, const Ids& other, int turns, const std::string& data, const fs::path& dir,
-            bool really = true) {
+            Way way = Way::changed) {
     Proof proof;
     const Ids own = s.sidecar->options;
     s.save_dir = dir;
     play(s, 2, proof);
     for (const Ids* rules : {&other, &own}) {
         if (proof.fault.empty() && !s.game_end) {
-            change(s, *rules, data, dir, proof, really);
+            change(s, *rules, data, dir, proof, way == Way::changed);
         }
         play(s, turns - 1, proof);
         if (rules == &other) {
             proof.halfway = bytes_now(s);
-            if (!really) {
+            if (way == Way::plain_half) {
                 return proof;
             }
         }
     }
-    watch(s, proof);
+    if (way == Way::changed) {
+        watch(s, proof);
+    }
     return proof;
 }
 
@@ -644,27 +648,34 @@ TEST_CASE("running rules: every open switch in the middle of the player's games 
             }
             const fs::path& from = files[(k * 11 + tried * 29) % files.size()];
             const fs::path dir = work / std::format("case-{}", k);
-            // The same game twice: with the change, and without.
-            std::array<std::optional<Proof>, 2> seen{};
-            for (std::size_t way = 0; way < seen.size(); ++way) {
+            const auto played = [&, tactical = tried % 2 == 0](Way way) -> std::optional<Proof> {
                 fs::remove_all(dir);
                 fs::create_directories(dir);
                 const fs::path game = dir / "GAME.GAM";
                 auto file = save::read_save_file(from);
                 REQUIRE(file.has_value());
-                if (tried % 2 == 0) {
+                if (tactical) {
                     file->header.raw[save::kTacticalOffOffset] = 0;
                     all_at_war(*file);
                 }
                 REQUIRE(save::write_original_save_file(game, *file).has_value());
                 const auto s = loaded_if(game, data, tables());
                 if (s == nullptr || s->turn || app::hotseat_game(*s) || !app::store_import_rules(*s, recommended())) {
-                    break;
+                    return std::nullopt;
                 }
-                seen[way] = prove(*s, rules, 25, data, dir, way == 0);
-                if (seen[way]->turns < kEnoughTurns && way == 0) {
-                    break;
+                return prove(*s, rules, 25, data, dir, way);
+            };
+            // The same game twice: with the change, and without.
+            std::array<std::optional<Proof>, 2> seen{played(Way::changed), std::nullopt};
+            if (seen[0] && !seen[0]->fault.empty()) {
+                if (const auto plain = played(Way::plain); plain && plain->fault == seen[0]->fault) {
+                    std::cout << std::format("also without a change|{}|{}|{}\n", name, from.filename().string(),
+                                             plain->fault)
+                              << std::flush;
+                    continue;  // the change has nothing to do with it
                 }
+            } else if (seen[0] && seen[0]->turns >= kEnoughTurns) {
+                seen[1] = played(Way::plain_half);
             }
             fs::remove_all(dir);
             if (!seen[0] || (seen[0]->turns < kEnoughTurns && seen[0]->fault.empty())) {
