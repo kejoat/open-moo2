@@ -32,6 +32,7 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "save_differences.hpp"
 
@@ -476,7 +477,7 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
     auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(loaded);
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
-    constexpr int kFree = -1, kPlanetKind = 4, kPlanet = 3, kController = 0x37, kDeclined = 0x35;
+    constexpr int kFree = -1, kPlanetKind = 4, kPlanet = 3, kController = 0x37, kDeclined = 0x35, kExplored = 0x33;
     struct Place {
         int star = kFree, planet = kFree;
     };
@@ -525,6 +526,7 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             state->ships.w16(ship, 0x1C, way == Way::chosen ? 0xFFFF : to.planet);
             state->ships.w8(ship, 0x24, way == Way::chosen ? 0 : 1);
             state->stars.w8(to.star, kController, viewer);
+            state->stars.add_to_mask(to.star, kExplored, static_cast<int>(sim::layout_of(state->players).bit(viewer)));
             state->stars.set_mask(to.star, kDeclined, 0);
             state->colonise_done.fill(0);
             state->reports_done = 0;
@@ -552,9 +554,16 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             }
             REQUIRE(asked);
             if (way == Way::chosen) {
-                // The planet is taken by its picture; where it lies depends on the system, so the box is searched.
-                for (int y = 60; y < 420 && g->shown() == "planet-choice"; y += 6) {
-                    for (int x = 60; x < 580 && g->shown() == "planet-choice"; x += 6) {
+                // The planet is taken by its picture; where it lies depends on the system, so the box is searched, all
+                // but its button CLOSE.
+                ui::GuideAnswer close;
+                g->stack.top()->guide_place({.part = ui::GuidePart::button, .button = ui::GuideButton::back}, close);
+                REQUIRE(close.field.w > 0);
+                for (int y = 60; y < 420 && g->shown() == "planet-choice"; y += 4) {
+                    for (int x = 60; x < 580 && g->shown() == "planet-choice"; x += 4) {
+                        if (close.field.contains({x, y})) {
+                            continue;
+                        }
                         const std::string at = std::to_string(x) + " " + std::to_string(y);
                         g->give("press " + at);
                         g->give("release " + at);
@@ -568,7 +577,7 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
                 REQUIRE(g->shown() == "confirm-box");
             }
             g->give("key y");
-            REQUIRE(next_window(*g));
+            CHECK(next_window(*g) == (way != Way::classic));  // Classic: no word and no further window, as before
             const int colony = [&] {
                 const auto now = save::to_turn_state(*g->session.save, "no room");
                 REQUIRE(now);
@@ -584,7 +593,7 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             CHECK(g->session.save == before);  // nothing founded, the ship still waits
             if (way == Way::classic) {
                 CHECK(g->session.no_room_told.stars.empty());
-                CHECK(g->shown() != "notice-box");
+                CHECK(g->shown() == "galaxy-map");
                 fs::remove_all(folder);
                 continue;
             }
