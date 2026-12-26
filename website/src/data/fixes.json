@@ -11298,6 +11298,184 @@
 			]
 		},
 		{
+			"id": "fix.leaders.only_serving",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "A debt dismisses only leaders in service",
+				"de": "Schulden entlassen nur, wer im Dienst ist"
+			},
+			"sees": {
+				"en": "The report says that a leader was dismissed for lack of money who died long ago. He can be hired again, one rank higher. Leaders who wait for an answer vanish. And a leader you have just hired \"has reached a new level\".",
+				"de": "Der Bericht meldet die Entlassung eines Anführers aus Geldmangel, der längst tot ist. Er lässt sich wieder anheuern, einen Rang höher. Anführer, die auf Antwort warten, verschwinden. Und ein eben angeheuerter Anführer meldet eine neue Stufe."
+			},
+			"when": {
+				"en": "An empire is in debt, and selling ships and buildings is not enough. The new level: he gained it with a computer player, whose debt dismissed him.",
+				"de": "Ein Reich hat Schulden, und der Verkauf von Schiffen und Gebäuden genügt nicht. Die neue Stufe: Er hat sie bei einem Computerspieler erreicht, dessen Schulden ihn entlassen haben."
+			},
+			"right": {
+				"en": "A debt dismisses leaders to save their upkeep. The dead and those only on offer cost nothing.",
+				"de": "Schulden entlassen Anführer, um ihren Unterhalt zu sparen. Tote und bloß angebotene kosten nichts."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Only leaders in service are dismissed, and whoever joins an empire starts without an old message.",
+				"de": "Entlassen wird nur, wer im Dienst ist, und wer zu einem Reich kommt, bringt keine alte Meldung mit."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R142",
+				"note": "The running game from a prepared save, and whole turns of its own routines from a recorded game. The window after the hire is put together from the release (played), the hire (routines) and the window (captures); the whole way was not played."
+			},
+			"issue": 1423,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1423
+				},
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1424
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1423,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.leaders.no_offers_to_fallen",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "Beaten empires get no offers of leaders",
+				"de": "Keine Angebote an besiegte Reiche"
+			},
+			"sees": {
+				"en": "In long games fewer and fewer leaders offer themselves.",
+				"de": "In langen Spielen bieten sich immer weniger Anführer an."
+			},
+			"when": {
+				"en": "One or more empires are beaten. The effect is larger when a person played the beaten empire.",
+				"de": "Ein oder mehrere Reiche sind besiegt. Es wirkt stärker, wenn ein Mensch das besiegte Reich gespielt hat."
+			},
+			"right": {
+				"en": "An empire that is out of the game can hire nobody, so nobody should wait for it.",
+				"de": "Ein Reich, das nicht mehr im Spiel ist, kann niemanden anheuern, also soll auch niemand darauf warten."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Leaders offer themselves only to empires in the game; those who wait for a beaten person are free again.",
+				"de": "Anführer bieten sich nur Reichen im Spiel an; wer auf einen besiegten Mitspieler wartet, ist wieder frei."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R143",
+				"note": "Whole games of the original's own routines, and a save the running original wrote in the turn a person was beaten (2026-12-24)."
+			},
+			"issue": 1425,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1425
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1425,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.leaders.traveller_survives",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "An officer on his way survives an event",
+				"de": "Wer noch unterwegs ist, überlebt ein Ereignis"
+			},
+			"sees": {
+				"en": "An officer dies with a ship he has not reached yet.",
+				"de": "Ein Offizier stirbt mit einem Schiff, das er noch gar nicht erreicht hat."
+			},
+			"when": {
+				"en": "An event destroys the ship, or the event that takes a ship in flight every turn takes it, while he is still on his way to it.",
+				"de": "Ein Ereignis zerstört das Schiff, oder das Ereignis, das jeden Spielzug ein fliegendes Schiff verschwinden lässt, trifft es, während er noch auf dem Weg dorthin ist."
+			},
+			"right": {
+				"en": "One of the two events asks whether he is still on his way, only too late. In a battle he survives.",
+				"de": "Eines der beiden Ereignisse fragt, ob er noch unterwegs ist, nur zu spät. In einem Kampf überlebt er."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "He comes back and waits for a new post.",
+				"de": "Er kommt zurück und wartet auf einen neuen Posten."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R144",
+				"note": "Both events, calculated by the original's own routines with an officer three turns away."
+			},
+			"issue": 1426,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1426
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1426,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.leaders.discovery_first",
 			"state": "switch",
 			"group": "leaders",

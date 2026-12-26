@@ -347,6 +347,9 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             if (s_.leaders.i8(lid, kLdEmployer) != p || s16(econ_.officer_upkeep(p, lid)) <= 0) {
                 continue;
             }
+            if (er_.fix_only_serving && !leader_serves(s_.leaders, lid)) {
+                continue;  // the original never asks: a dead one comes back, one on offer is sent away
+            }
             if (hooks.release_leader) {
                 hooks.release_leader(lid);
                 OPENMOO2_LOG_DEBUG("sim", "deficit: empire {} dismisses leader {}", p, lid);

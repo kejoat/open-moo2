@@ -26,7 +26,8 @@ constexpr int lExp = 0x24, lSpecial = 0x2A, lGift = 0x2E, lHireValue = 0x32, lAs
 constexpr int stNone = 0xFF, stDead = 0xFE, stIdle = 0, stAssigned = 1, stLimbo = 2, stOffered = 4, stMarooned = 5;
 // Player record.
 constexpr int oGovernment = 0x89F, oPickBig = 0x8B3, oPickSmall = 0x8B2, oPickFamous = 0x8BD, oPendingOffer = 0x5A1,
-              oLastHire = 0xE6A, oHiredFlag = 0xE75, oControl = 0x28, oNoResearchFlag = 0x59D, oTreasury = 0x32;
+              oLastHire = 0xE6A, oHiredFlag = 0xE75, oControl = 0x28, oOut = 0x24, oNoResearchFlag = 0x59D,
+              oTreasury = 0x32;
 // Star and ship records.
 constexpr int sSpecial = 0x28, sLeader = 0x42, shOwner = 0x63, shLeader = 0x74;
 // Kinds: 0 = ship officer, 1 = colony leader. Status 3 has no name here.
@@ -163,7 +164,23 @@ int Leaders::offer_make(int player) {
     return lid;
 }
 
+// Offers to an empire that is out of the game: whoever waited for an answer nobody can give is free again. Those on its
+// list go when their time is over, as always.
+void Leaders::take_offers_back(int player) {
+    for (int lid = 0; lid < kLeaders; ++lid) {
+        if (employer(lid) == player && status(lid) == stNone) {
+            OPENMOO2_LOG_DEBUG("sim", "leader {} waited for the fallen empire {} and is free again", lid, player);
+            s_.leaders.w8(lid, lEmployer, 0xFF);
+        }
+    }
+    s_.players.w8(player, oPendingOffer, 0xFF);
+}
+
 void Leaders::offer_roll(int player) {
+    if (r_.fix_no_offers_to_fallen && s_.players.u8(player, oOut) != 0) {
+        take_offers_back(player);
+        return;
+    }
     const int chance = offer_chance(player);
     const int total = count_kind(player, 0) + count_kind(player, 1);
     OPENMOO2_LOG_TRACE("sim", "empire {}: leader offer chance {}, {} leaders", player, chance, total);
@@ -381,6 +398,9 @@ void Leaders::commit(int lid, int player, bool hire) {
     s_.leaders.w8(lid, lTimer, 0);
     s_.leaders.w8(lid, lEmployer, player);
     s_.leaders.w8(lid, lStatus, hire ? stIdle : stOffered);
+    if (r_.fix_only_serving) {
+        s_.leaders.w8(lid, lLevelChanged, 0);  // a level gained in the service of somebody else is no news here
+    }
     if (hire) {
         gift_techs(player, lid);
     }

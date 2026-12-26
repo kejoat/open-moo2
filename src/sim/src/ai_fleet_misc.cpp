@@ -1355,8 +1355,10 @@ int AiFleets::lose_ship_in_flight(int empire) {
     flight_loss_.fate = 1;
     if (officer != -1) {
         constexpr int kLeaderShip = 0x35, kLeaderTravel = 0x37, kLeaderState = 0x39, kPlLeaderRescue = 0x1CA;
+        // The original asks for the travel time after the pool has cleared it, so nobody ever counts as on the way.
+        const bool on_the_way = lr_.fix_traveller_survives && s.leaders.i8(officer, kLeaderTravel) > 0;
         officer_to_pool(officer);
-        if (s.leaders.i8(officer, kLeaderTravel) <= 0) {
+        if (!on_the_way && s.leaders.i8(officer, kLeaderTravel) <= 0) {
             bool fleet = false;
             int heir = -1;
             if (s.players.u8(empire, kPlLeaderRescue) == 3) {
