@@ -35,7 +35,9 @@ struct Game {
 
 void setup(Game& g, const std::string& name, save::SidecarMode mode) {
     const auto data = test::make_galaxy_data(name + "-data");
-    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    save::Bytes bytes = test::loadable_galaxy_save_bytes();
+    bytes[0x102] = 1;  // a difficulty there is, or the list of the leaders refuses the save
+    auto parsed = save::parse_save(bytes, "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
     for (save::Colony& c : parsed->colonies) {
@@ -180,6 +182,10 @@ TEST_CASE(
         next->ships[kShip].owner = static_cast<std::uint8_t>(g.session.viewer);
         next->ships[kShip].mode = static_cast<std::uint8_t>(mode);
         next->ships[kShip].star_or_trip = kStar;
+        next->ships[kShip].raw[0x64] = static_cast<std::uint8_t>(mode);  // the leaders list reads the record
+        next->ships[kShip].raw[0x65] = kStar;
+        next->ships[kShip].raw[0x66] = 0;
+        next->stars[kStar].name = "Dock";
         const std::size_t first = save::kLeaderOffset - save::kStarGapOffset;
         for (std::size_t r = 0; r < 67; ++r) {
             next->star_gap[first + r * kRecordSize + 0x3A] = 0xFF;  // nobody's
