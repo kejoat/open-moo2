@@ -650,6 +650,29 @@ TurnState poor_and_rich(int feeling) {
 
 }  // namespace
 
+TEST_CASE("diplomacy commands: nobody can be asked for a war or a peace that the campaign does not let happen (#1225)",
+          "[commands][diplomacy][campaign]") {
+    const TurnRules rules = classic_rules();
+    for (const auto& [kind, treaty] : {std::pair{0, 0}, std::pair{1, 5}, std::pair{2, 2}}) {
+        for (const bool kept : {false, true}) {
+            CAPTURE(kind, kept);
+            TurnState s = diplomacy_state();
+            for (const auto& [a, b] : {std::pair{kAi, kThird}, std::pair{kThird, kAi}}) {
+                s.players.w8(a, dip::kContact + b, 1);
+                s.players.w8(a, dip::kTreaty + b, treaty);
+            }
+            if (kept) {
+                lock_treaty(s.players, kAi, kThird, 0x7FFFFFFFU);
+            }
+            const auto offers = audience_offers(s, rules.diplomacy, rules.research, kHuman, kAi);
+            CHECK(offers.demand_empires[static_cast<std::size_t>(kind)].empty() == kept);
+            const CommandResult r = apply_command(
+                s, rules, cmd(Demand{.other = kAi, .kind = static_cast<std::uint8_t>(kind), .target = kThird}));
+            CHECK(r.ok() == !kept);
+        }
+    }
+}
+
 TEST_CASE("diplomacy commands: a dear technology is not given to whom the empire hates, with the repair (#1226)",
           "[commands][diplomacy][fixes]") {
     // The value grows with the difficulty: from 1 on the price of some technologies does not even fit 32 bits.
