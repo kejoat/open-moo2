@@ -612,9 +612,14 @@ void RulesScreen::move_cursor(std::int32_t step) {
     if (rows_.empty()) {
         return;
     }
+    std::int32_t seen = 0;  // without a mark Down begins at the first rule in sight
+    for (std::size_t v = scroller_.visible(); v-- > 0;) {
+        const RulesLine* line = line_at(v);
+        seen = line != nullptr && !line->heading ? static_cast<std::int32_t>(line->row) : seen;
+    }
     const auto last = static_cast<std::int32_t>(rows_.size()) - 1;
-    const std::int32_t next =
-        state_.cursor ? std::clamp(static_cast<std::int32_t>(*state_.cursor) + step, 0, last) : (step > 0 ? 0 : last);
+    const std::int32_t next = state_.cursor ? std::clamp(static_cast<std::int32_t>(*state_.cursor) + step, 0, last)
+                                            : (step > 0 ? seen : last);
     state_.cursor = static_cast<std::size_t>(next);
     state_.at_preset.reset();
     state_.at_page.reset();
