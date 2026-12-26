@@ -960,10 +960,14 @@ TEST_CASE("a script closes the window as the player does: the game goes to slot 
     SECTION("saved in the folder of the run, and it loads") {
         // At once: the made-up save has the mark that ends the turn by itself at the first tick.
         CHECK(run_script(g, "at 0 close\nat 9 key escape\n", classic, g.root.string()) == 0);
+        if (!classic) {  // a mere look writes nothing in the Remake (#1122); after the turn the game is saved
+            CHECK_FALSE(fs::exists(g.root / file));
+            CHECK(run_script(g, "at 5 close\nat 9 key escape\n", classic, g.root.string()) == 0);
+        }
         const app::SaveSlot slot = app::read_save_slot(g.root / file, app::kAutoSaveSlot);
         CHECK(slot.state == app::SlotState::ready);
         CHECK(slot.name == "(Auto Save)");
-        CHECK(slot.stardate_x10 == 35001);
+        CHECK(slot.stardate_x10 == (classic ? 35001 : 35002));
     }
     SECTION("--auto-save-dir takes slot 10") {
         const fs::path other = g.root.parent_path() / "auto";
@@ -1500,7 +1504,8 @@ TEST_CASE("saves: a file another program put in between is kept (#580)", "[app][
     }
     const std::string put = bytes_of(slot);
     REQUIRE(app::write_auto_save(g.session).empty());
-    CHECK(backups_in(g.root).at(classic ? "KEPT1.GAM" : "KEPT1.omsave") == put);
+    const auto kept = backups_in(g.root);  // program B has kept the game of A before, too
+    CHECK(std::ranges::any_of(kept, [&put](const auto& file) { return file.second == put; }));
     CHECK(bytes_of(slot) != put);
 }
 
