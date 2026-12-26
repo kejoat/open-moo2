@@ -41,6 +41,9 @@ struct ResearchRules {
     bool fix_ai_quirks = false;                   // fix.research.ai_quirks
     // fix.research.first_turn_points: the research of a turn without a chosen field is kept (#778).
     bool fix_first_turn_points = false;
+    // fix.research.repair_tech_offer: a race whose ships repair themselves gets no hidden repair technology either; the
+    // start of the game is advanced_start.cpp (#781, #1238).
+    bool fix_repair_tech_offer = false;
     // fix.ui.repeat_cost_shown: a repeatable field shows the cost it really has (#779).
     bool fix_repeat_cost_shown = false;
     // fix.ui.research_turns: the estimate counts the turn that passes the cost once (#780).

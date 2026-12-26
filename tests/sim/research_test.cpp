@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Research system (issue #121): rule tables and the C++ port against the generated cases of the model.
+#include <array>
+#include <numeric>
 #include <string>
 
 #include "research_support.hpp"
@@ -8,6 +10,43 @@
 using namespace openmoo2;
 using namespace openmoo2::sim;
 using namespace openmoo2::sim::test;
+
+TEST_CASE("research: a race whose ships repair themselves is never shown the same as a hidden technology (#1238)",
+          "[research][fixes]") {
+    constexpr int kApps = 0x117, kSelfRepair = 0x8B0, kRandomResearch = 0x8B4, kRepairApp = 4;
+    ResearchRules rules = classic_research_rules();
+    const int field = rules.app_field[kRepairApp];
+    // How often each technology of the field shows in 300 tries with other random numbers.
+    const auto shown = [&](bool fix, bool trait) {
+        rules.fix_repair_tech_offer = fix;
+        std::array<int, kResearchApps> out{};
+        for (std::uint32_t seed = 1; seed <= 300; ++seed) {
+            ResearchState s;
+            s.num_players = 1;
+            s.options.invader_attacks = 1;
+            s.rng.set_seed(seed * 7919U);
+            s.players.w8(0, kRandomResearch, 1);
+            s.players.w8(0, kSelfRepair, trait ? 1 : 0);
+            Research(s, rules).reveal_app(0, field);
+            for (const int app : rules.field_apps[static_cast<std::size_t>(field)]) {
+                if (app > 0) {
+                    out[static_cast<std::size_t>(app)] += s.players.u8(0, kApps + app);
+                }
+            }
+        }
+        return out;
+    };
+    const auto total = [](const auto& counts) { return std::accumulate(counts.begin(), counts.end(), 0); };
+    for (const bool fix : {false, true}) {
+        for (const bool trait : {false, true}) {
+            CAPTURE(fix, trait);
+            const auto counts = shown(fix, trait);
+            CHECK(total(counts) == 300);  // the field always has another one to show
+            CHECK((counts[kRepairApp] == 0) == (fix && trait));
+        }
+    }
+    CHECK(shown(true, false) == shown(false, false));  // nobody else notices the switch
+}
 
 namespace openmoo2::sim::test {
 

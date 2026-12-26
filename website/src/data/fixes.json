@@ -2251,8 +2251,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Leaves the technology out when a new game begins, for the computer players too.",
-				"de": "Lässt die Technologie beim Beginn eines neuen Spiels weg, auch bei den Computergegnern."
+				"en": "Leaves the technology out when a new game begins, for the computer players too. A race that cannot choose its technologies is not shown it later either.",
+				"de": "Lässt die Technologie beim Beginn eines neuen Spiels weg, auch bei den Computergegnern. Einem Volk, das seine Technologien nicht wählen kann, wird sie auch später nicht gezeigt."
 			},
 			"play": "yes",
 			"default": {
@@ -2283,6 +2283,16 @@
 					"event": "built",
 					"issue": 781,
 					"commit": null
+				},
+				{
+					"date": "2026-12-26",
+					"event": "changed",
+					"issue": 1238,
+					"commit": null,
+					"note": {
+						"en": "A race without a choice could still get it by lot, when the shown technology of a field came to it from somebody else.",
+						"de": "Ein Volk ohne Wahl konnte sie noch durch Los bekommen, wenn ihm die gezeigte Technologie eines Gebiets von jemand anderem zufiel."
+					}
 				}
 			]
 		},
