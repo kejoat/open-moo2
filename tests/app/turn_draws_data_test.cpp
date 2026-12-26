@@ -28,7 +28,8 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
-#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/leaders_screen.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 
@@ -126,4 +127,58 @@ TEST_CASE("a turn and its windows draw what the original draws", "[app][reports]
         ++checked;
     }
     CHECK(checked > 0);
+}
+
+// OPENMOO2_LEADER_BOX_SAVE: a game of an empire without a capitol, with a colony leader on offer in the first panel.
+TEST_CASE("leaders screen: Classic draws at every opening of the box, the Remake never (#1399)",
+          "[app][leaders][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string save = content::environment_variable("OPENMOO2_LEADER_BOX_SAVE");
+    if (dir.empty() || save.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_LEADER_BOX_SAVE is not set");
+    }
+    auto rules = content::load_game_rules(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "data" / "rules");
+    REQUIRE(rules);
+    const auto shared_rules = std::make_shared<const content::GameRules>(std::move(*rules));
+    for (const save::SidecarMode mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        CAPTURE(classic);
+        app::Options options;
+        options.load = save;
+        options.data_dir = dir;
+        app::Session session;
+        session.rules = shared_rules;
+        session.game_mode = mode;
+        session.program_mode = mode;
+        const auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        const std::uint32_t before = session.save->header.rng_seed;
+        auto opened = app::open_leaders_screen(session, std::nullopt);
+        REQUIRE(opened);
+        ui::ScreenStack stack;
+        stack.push(std::move(*opened));
+        const auto send = [&stack](ui::InputEvent::Type type, render::Point at, ui::Key pressed = ui::Key::other,
+                                   char letter = 0) {
+            stack.handle(
+                {.type = type, .key = pressed, .character = letter, .pos = at, .button = ui::MouseButton::left});
+            for (int k = 0; k < 90; ++k) {
+                stack.tick();
+            }
+        };
+        std::vector<sim::LeaderAction> done;
+        for (int n = 0; n < 2; ++n) {  // twice asked, twice rejected
+            send(ui::InputEvent::Type::mouse_down, {150, 90});
+            send(ui::InputEvent::Type::mouse_up, {150, 90});
+            REQUIRE(stack.top()->name() != "leaders");
+            send(ui::InputEvent::Type::key_down, {}, ui::Key::character, 'r');
+            REQUIRE(stack.top()->name() == "leaders");
+        }
+        for (const sim::LeaderStep& step : dynamic_cast<const ui::LeadersScreen&>(*stack.top()).steps()) {
+            done.push_back(step.action);
+        }
+        CHECK(done == std::vector<sim::LeaderAction>(classic ? 2 : 0, sim::LeaderAction::ask));
+        stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::escape});
+        CHECK((session.save->header.rng_seed != before) == classic);
+    }
 }

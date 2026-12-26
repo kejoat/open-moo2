@@ -369,6 +369,30 @@ TEST_CASE("leader orders: the answer to an offer after the turn", "[leaders][com
     }
     CHECK(homeless.rng.seed() == expected.seed());
 
+    // The same box on the leaders screen draws at every opening, whatever the answer; Classic says so (#1399).
+    TurnState asked = s;
+    asked.num_colonies = 4;
+    for (const int c : {0, 2, 3}) {
+        asked.colonies.w8(c, 0, 0);
+    }
+    TurnState seated = asked;
+    seated.colonies.w8(3, 0x13F, 1);
+    TurnState plain = asked;
+    Rng after = asked.rng;
+    REQUIRE(apply_command(asked, rules, orders({{LeaderAction::ask, kOffer}, {LeaderAction::ask, kOffer}})).ok());
+    for (const std::uint32_t n : {1U, 2U, 3U, 1U, 2U, 3U}) {
+        (void)after.rnd(n);
+    }
+    CHECK(asked.rng.seed() == after.seed());
+    CHECK(asked.leaders.u8(kOffer, 0x39) == 4);  // looking hires nobody
+    REQUIRE(apply_command(seated, rules, orders({{LeaderAction::ask, kOffer}})).ok());
+    CHECK(seated.rng.seed() == plain.rng.seed());
+    // The Remake sends no such step: a hire alone draws nothing, as its recordings have it.
+    const std::uint32_t before = plain.rng.seed();
+    REQUIRE(apply_command(plain, rules, orders({{LeaderAction::hire, kOffer}})).ok());
+    CHECK(plain.rng.seed() == before);
+    CHECK(apply_command(s, rules, orders({{LeaderAction::ask, kOfficer}})).refusal == CommandRefusal::not_possible);
+
     TurnState poor = s;
     poor.players.w32(0, 0x32, 0);
     CHECK(apply_command(poor, rules, {.player = 0, .order = AnswerLeaderOffer{.accept = true}}).refusal ==
@@ -406,9 +430,12 @@ TEST_CASE("leader orders: a hero who takes the last place sends the waiting offe
 }
 
 TEST_CASE("leader orders: the text form round-trips and names what does not fit", "[leaders][commands]") {
-    const Command c =
-        orders({{LeaderAction::hire, 12}, {LeaderAction::pool, 3}, assign(10, 7), {LeaderAction::dismiss, 4}});
-    CHECK(to_text(c) == "leaders 0 hire 12 pool 3 assign 10 7 dismiss 4");
+    const Command c = orders({{LeaderAction::hire, 12},
+                              {LeaderAction::pool, 3},
+                              assign(10, 7),
+                              {LeaderAction::dismiss, 4},
+                              {LeaderAction::ask, 12}});
+    CHECK(to_text(c) == "leaders 0 hire 12 pool 3 assign 10 7 dismiss 4 ask 12");
     const Command offer{.player = 1, .order = AnswerLeaderOffer{.accept = true}};
     CHECK(to_text(offer) == "leader-offer 1 1");
     // A game can have 13 empires.
