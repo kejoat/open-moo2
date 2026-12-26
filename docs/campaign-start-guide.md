@@ -1,0 +1,123 @@
+# For makers of campaigns: what the player chooses at the start
+
+A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
+stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
+[`three-ways`](design/campaign-format/three-ways/campaign.json).
+
+**Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
+English or German; the program goes on only when there is none.
+
+## 1. Fixed, a few, free
+
+Every option is written in one of these ways:
+
+| You write | The player |
+|---|---|
+| `"size": 1` | cannot change it; it says "Set by the campaign" |
+| `"size": [1, 2]` | chooses between these; the first one is where the window begins |
+| `"players": { "from": 3, "to": 6, "begins_with": 4 }` | chooses a number, or "?" for one by lot |
+| `"players": { "from": 3, "to": 6, "drawn": true }` | cannot choose: the number is drawn, and nobody is told |
+| `"size": "ask"` | is as free as in a normal new game |
+
+A window in which nothing is open is left out. With `"screens": "new_game"` in `player` all of them are shown.
+
+## 2. Where the options stand
+
+```json
+"player": { "race": [2, 4, 9, "own"], "ruler": "ask", "banner": "ask" },
+"difficulty": { "levels": ["easy", "normal"] },
+"rules": { "preset": "recommended", "open": ["opt.galaxy.no_wormholes"] },
+"choices": { "size": [0, 1], "players": { "from": 3, "to": 5 }, "tactical_combat": "ask" }
+```
+
+| Field | Values |
+|---|---|
+| `player.race` | 0 to 12, `"own"` for a race of the player's own |
+| `player.ruler` | the key of a text, `"ask"`, or nothing: one of the names of the race |
+| `player.banner` | 0 to 7 |
+| `difficulty.levels` | which of `easy`, `normal`, `hard` the list offers |
+| `difficulty.game_levels` | which of the game's five levels each of them is, or `"ask"`: the player takes one of the five himself |
+| `rules.open` | the ids of the rules the player may switch ([`design/rule-options.md`](design/rule-options.md)), or `"ask"` for all. One step of a setting of the galaxy opens its other steps, too |
+| `choices.size` | 0 small to 3 huge |
+| `choices.age` | 0 rich in minerals, 1 average, 2 rich in life |
+| `choices.players` | 2 to 13, the player included |
+| `choices.tech_level` | 0 before the warp drive, 1 average, 2 advanced |
+| `choices.tactical_combat`, `random_events`, `invaders` | `true`, `false` |
+
+**A map takes the answer** with `"as_chosen"`. What it does not take stays as you write it there:
+
+```json
+"galaxy": { "source": "generated", "seed": "random", "size": "as_chosen", "age": 1 },
+"game": { "tactical_combat": "as_chosen" },
+"empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer", "race": 9, "instead": 4 }],
+"others": "as_chosen"
+```
+
+- **`others`** adds empires without a name until there are as many as chosen, or as many as you write: `"others": 5`. No goal can speak of them.
+- **`instead`** is what the rival is when the player has taken his race. The reader says where you need it.
+
+## 3. A race of the player's own
+
+```json
+"player": {
+  "race": ["own", 2],
+  "own_race": { "picks": 6, "give_back": 4, "closed": [{ "pick": 17 }, { "pick": 3, "options": [3] }], "pictures": [1, 4, 6] }
+}
+```
+
+`picks` is what it may cost, `give_back` what its weak sides may give back (10 each when left out, 50 at most). `closed` takes picks away:
+
+| `pick` | What it is | `options` |
+|---|---|---|
+| 0 | the government | 0 to 3, as they stand in the window from the top |
+| 1 to 9 | the groups: growth, food, industry, research, money, defence and attack of ships, ground troops, spies | 1 to 3, from the top; without `options` the whole group |
+| 10 to 14 | the abilities, from the top | none |
+| 15 | the home | 1 rich, -1 poor |
+| 16 to 30 | the abilities behind the two homes | none |
+
+## 4. Another way for each race
+
+Two conditions ask for what was chosen. They may stand wherever a condition stands, also inside `all`, `any` and `not`.
+
+```json
+{ "is": "chosen", "option": "race", "one_of": [2, 5] }
+{ "is": "race_pick", "pick": 4, "options": [2, 3] }
+```
+
+The first one also asks for `banner`, `game_level`, `size`, `age`, `players`, `tech_level`, `tactical_combat`, `random_events` and `invaders`. A race of the player's own is `"own"`, not
+the race of its picture.
+
+| You want | You write |
+|---|---|
+| another beginning | `"start": [{ "when": {...}, "to": "shelter" }, { "to": "market" }]`; the last one has no `when` |
+| another way after a map | `"links": [{ "on": "won", "when": {...}, "to": "b" }, { "on": "won", "to": "a" }]` |
+| a page of the briefing or of the ending | `{ "when": {...}, "text": "home.shelter" }` |
+| a goal, a defeat or an event | `"only_if": {...}` beside its `when` |
+
+**Every race needs a way to an ending**, and a required goal on every map it comes to. The reader walks through the campaign once for each race and names the station where one is stuck.
+
+## 5. Maps with stars of their own
+
+A map with `"seed": 4711` is the galaxy you have seen, and your goals name its stars. So its size, age, technology level and number of empires cannot be open, nor a rule that changes the galaxy.
+
+**The race can be open,** but three of the thirteen, the ones with a rich home, without a need for food or living in water, may move other stars and planets, too. So:
+
+1. Start the map once with each race: `openmoo2 --campaign FOLDER --campaign-choices "race=5"`.
+2. The log has a line `campaign map ...: fingerprint 2-..., without the home planets 3-...`. The part from `3-` on must be the same for all of them. If not, take another seed.
+3. Write that one into the map: `"fingerprint": "3-..."`. The program then notices it when somebody's galaxy is another one.
+
+## 6. Without the windows
+
+`--campaign-choices` answers what the windows would ask, for trying things out: `"race=9,size=1,players=4,tactical_combat=false"`. Also `players=lot`, `game_level=3`, `rule=+opt.galaxy.no_wormholes`,
+and for an own race `race=own,picture=4,picks=...` with the 31 numbers a save of such a campaign shows. What you leave out is as the windows begin.
+
+## 7. Limits
+
+| | At most |
+|---|---|
+| values of a list, ways of `start` | 14 |
+| ids in `rules.open` | 200 |
+| empires on a map | 13; the smallest galaxy holds 8 unless its rules give it more stars |
+| conditions inside conditions | 4 levels |
+
+A flag or a counter cannot be asked for in `start`, `links`, pages and `only_if` yet, and neither can what happens on a map: these are decided when the campaign begins.
