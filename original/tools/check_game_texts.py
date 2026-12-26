@@ -17,6 +17,9 @@ else is a plain text and every line is checked (#474). --text / --diff force one
 that does not end within --wait seconds (a call without a pipe or file) and --diff with something else are setup errors,
 never a pass (#541).
 
+In a diff the files below packaging/licenses/ are left out: licence texts of other projects, word for word, whose authors
+may share a name with a leader of the game (#1356). Nothing of ours belongs there.
+
 --install DIR   directory with the .LBX files of one install (repeatable); default: every `1.31-*` and `1.40b*`
                 folder of `<repo>/original/install` (repo found via the repo root of this file, the git common
                 dir of a worktree, or the environment variable MOO2_REPO_ROOT)
@@ -54,6 +57,7 @@ ESTRING_ARCHIVES = ("ESTRINGS", "ESTRFREN", "ESTRGERM", "ESTRITAL", "ESTRPOLI", 
 RACE_NAMES = range(645, 660)  # race names (and the race 13/guardian names) inside the UI string block, all languages
 MAX_NAME_LEN = 40  # longer strings are descriptions, not names
 MIN_NAME_LEN = 4
+FOREIGN_LICENCES = "packaging/licenses/"  # licence texts of others, left out in a diff (#1356)
 NEUTRAL_PHRASES = re.compile(r"Cr[e]ative (?:Commons|Voice)")  # licence name, not the pick of the same word
 EXACT_ONLY: set[str] = set()  # words of the ignore file marked `exact:word`: reported only in the table spelling
 LOOSE: set[str] = set()  # one-word pick names: also reported in lower case and inside identifiers
@@ -199,6 +203,8 @@ def scan_diff(text: str, rx, table) -> list[tuple[str, int, str, str]]:
             no = int(m.group(1)) - 1 if m else 0
         elif line.startswith("+"):
             no += 1
+            if cur.startswith(FOREIGN_LICENCES):
+                continue
             for name in scan_line(line[1:], rx, table):
                 out.append((cur, no, name, line[1:].strip()[:160]))
         elif not line.startswith("-") and not line.startswith("\\"):
