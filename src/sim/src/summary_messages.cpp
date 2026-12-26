@@ -253,6 +253,12 @@ void colony_message(const Reader& r, int viewer, std::vector<SummaryPart>& out) 
             }
             break;
         case 5:
+            if (const int lost = r.u8(7); lost != 0 && r.u8(6) == 0) {  // fix.ui.settlers_lost
+                out.push_back({lost == static_cast<int>(SettlersLost::star_closed) ? kOwnSettlersStarClosed
+                                                                                   : kOwnSettlersColonyGone,
+                               {r.number(r.u8(4)), place}});
+                break;
+            }
             out.push_back({r.u8(4) == 1 ? kSettlers : kSettlers + 1, {r.number(r.u8(4)), place}});
             if (r.u8(6) != 0) {
                 out.push_back({kSettlersBlockaded, {}});

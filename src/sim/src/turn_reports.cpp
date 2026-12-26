@@ -222,8 +222,12 @@ Message rising_message(int colony_planet, int rebel_empire, int rebels, int rebe
     return colony_message(ColonyNote::rising, colony_planet).b(4, rebel_empire).b(5, rebels).b(6, rebels_lost);
 }
 
-Message settlers_message(int planet, int arrived, int killed, bool blockade) {
-    return colony_message(ColonyNote::settlers, planet).b(4, arrived).b(5, killed).b(6, blockade ? 1 : 0);
+Message settlers_message(int planet, int arrived, int killed, bool blockade, SettlersLost lost) {
+    return colony_message(ColonyNote::settlers, planet)
+        .b(4, arrived)
+        .b(5, killed)
+        .b(6, blockade ? 1 : 0)
+        .b(7, static_cast<int>(lost));
 }
 
 Message beast_message(int ship, int star, int leader, int fate, bool victim) {

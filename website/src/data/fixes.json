@@ -7673,6 +7673,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.settlers_lost",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Lost settlers are told as lost",
+				"de": "Verlorene Siedler werden so gemeldet"
+			},
+			"sees": {
+				"en": "The turn summary says that settlers have arrived, but nobody has moved in.",
+				"de": "Die Übersicht des Spielzugs meldet, dass Siedler angekommen sind, aber niemand ist eingezogen."
+			},
+			"when": {
+				"en": "When a space anomaly closes the star, or the colony was lost, while they were on their way.",
+				"de": "Wenn eine Raumanomalie den Stern verschließt oder die Kolonie verloren geht, während sie unterwegs sind."
+			},
+			"right": {
+				"en": "The message says that they are lost. For a blockade the original does say it.",
+				"de": "Die Meldung sagt, dass sie verloren sind. Bei einer Blockade sagt es auch das Original."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The summary names the loss and its reason. The settlers are lost as before.",
+				"de": "Die Übersicht nennt den Verlust und seinen Grund. Verloren sind die Siedler wie bisher."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R138"
+			},
+			"issue": 1301,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1301
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1301,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ui.ship_numbers",
 			"state": "switch",
 			"group": "screens",

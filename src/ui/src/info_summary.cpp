@@ -8,6 +8,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/build_screen.hpp"
 
@@ -36,6 +37,7 @@ struct Texts {
     std::shared_ptr<const formats::StringTable> r{};
     BuildScreenTexts items{};  // the E and H strings and the name list, with the names of the production items
     std::string and_word{};
+    bool german = false;  // the language of the game's data
 
     [[nodiscard]] std::string name(std::size_t index) const {
         return items.tech && index < items.tech->size() ? (*items.tech)[index] : std::string{};
@@ -107,8 +109,8 @@ std::string message_text(const sim::SummaryMessage& message, const Texts& texts)
                 args.emplace_back(std::string_view{words[k]});
             }
         }
-        // One part has its format in the program instead of the player's texts.
-        out += part.r_string < 0 ? format_game_text("  %s", args) : texts.r_string(part.r_string, args);
+        out += part.r_string < 0 ? format_game_text(own_summary_format(part, texts.german), args)
+                                 : texts.r_string(part.r_string, args);
     }
     return out;
 }
@@ -245,6 +247,32 @@ void click_summary(const InfoArt& art, InfoState& state, render::Point at) {
 
 namespace openmoo2::ui {
 
+// The formats of the program instead of the player's texts. Those about settlers who are gone (fix.ui.settlers_lost)
+// speak the language of the game's data, as the lines around them.
+std::string own_summary_format(const sim::SummaryPart& part, bool german) {
+    const bool one = !part.values.empty() && part.values.front().value == 1;
+    switch (part.r_string) {
+        case sim::kOwnSettlersStarClosed:
+            return render::utf8_to_font_text(
+                german ? (one ? "%d Siedler ist auf dem Weg nach %s verloren gegangen: Eine Raumanomalie verschließt "
+                                "das System."
+                              : "%d Siedler sind auf dem Weg nach %s verloren gegangen: Eine Raumanomalie verschließt "
+                                "das System.")
+                       : (one ? "%d settler was lost on the way to %s: a space anomaly closes the system."
+                              : "%d settlers were lost on the way to %s: a space anomaly closes the system."));
+        case sim::kOwnSettlersColonyGone:
+            return render::utf8_to_font_text(
+                german ? (one ? "%d Siedler ist auf dem Weg nach %s verloren gegangen: Die Kolonie dort gehört dir "
+                                "nicht mehr."
+                              : "%d Siedler sind auf dem Weg nach %s verloren gegangen: Die Kolonie dort gehört dir "
+                                "nicht mehr.")
+                       : (one ? "%d settler was lost on the way to %s: the colony there is no longer yours."
+                              : "%d settlers were lost on the way to %s: the colony there is no longer yours."));
+        default:
+            return "  %s";
+    }
+}
+
 // The texts of the turn's messages from the player's strings.
 Expected<std::vector<std::string>, std::string> summary_texts(Assets& assets,
                                                               std::span<const sim::SummaryMessage> messages) {
@@ -269,6 +297,7 @@ Expected<std::vector<std::string>, std::string> summary_texts(Assets& assets,
     texts.items.h = *h;
     texts.items.tech = *names;
     texts.and_word = *and_word;
+    texts.german = assets.language() == 1;
     for (const sim::SummaryMessage& message : messages) {
         out.push_back(info::message_text(message, texts));
     }

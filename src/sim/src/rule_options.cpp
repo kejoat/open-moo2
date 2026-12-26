@@ -945,6 +945,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "had to go for want of money. Fix: it opens for them.",
      "1.31: Mit \"Übersicht nur bei Wichtigem\" bleibt die Übersicht des Spielzugs zu, wenn Schiffe, Gebäude oder "
      "Anführer aus Geldmangel gehen mussten. Behoben: Sie öffnet sich dafür."},
+    {"fix.ui.settlers_lost", F, false, true, "Lost settlers are told as lost", "Verlorene Siedler werden so gemeldet",
+     "1.31: settlers who reach a star closed by a space anomaly, or a colony that is no longer yours, are gone, "
+     "but the turn summary says that they have arrived. Fix: it says that they are lost, and why.",
+     "1.31: Siedler, die einen von einer Raumanomalie verschlossenen Stern oder eine Kolonie erreichen, die dir "
+     "nicht mehr gehört, sind weg, aber die Übersicht des Spielzugs meldet, sie seien angekommen. Behoben: Sie "
+     "meldet, dass sie verloren sind, und warum."},
     {"fix.ui.ship_numbers", F, true, true, "Numbers of a ship", "Zahlen eines Schiffs",
      "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window halves "
      "a race's defence against missiles, shows negative structure with Tactical Combat off, and adds a ship's shield "

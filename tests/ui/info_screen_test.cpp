@@ -5,11 +5,17 @@
 #include "openmoo2/ui/info_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 
 #include "held_walk.hpp"
+#include "openmoo2/core/game_format.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/sim/summary_messages.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -296,4 +302,21 @@ TEST_CASE("information screen: a right click on a trait explains the trait that 
             CHECK(help.record_at({230, 86 + line * pitch + 4}) == static_cast<std::size_t>(443 + 15 + line));
         }
     }
+}
+
+// The program's own sentences of the turn summary (#1301), in both languages of the game's data.
+TEST_CASE("turn summary: lost settlers have a sentence of the program", "[ui][info]") {
+    const auto told = [](int part, std::int32_t count, bool german) {
+        const sim::SummaryPart p{part, {{.kind = sim::SummaryValue::Kind::number, .value = count}, {}}};
+        const std::array<FormatArg, 2> args{count, std::string_view{"Test II"}};
+        return render::font_text_to_utf8(format_game_text(ui::own_summary_format(p, german), args), german);
+    };
+    CHECK(told(sim::kOwnSettlersStarClosed, 3, false) ==
+          "3 settlers were lost on the way to Test II: a space anomaly closes the system.");
+    CHECK(told(sim::kOwnSettlersColonyGone, 1, false) ==
+          "1 settler was lost on the way to Test II: the colony there is no longer yours.");
+    CHECK(told(sim::kOwnSettlersStarClosed, 1, true) ==
+          "1 Siedler ist auf dem Weg nach Test II verloren gegangen: Eine Raumanomalie verschließt das System.");
+    CHECK(told(sim::kOwnSettlersColonyGone, 3, true) ==
+          "3 Siedler sind auf dem Weg nach Test II verloren gegangen: Die Kolonie dort gehört dir nicht mehr.");
 }

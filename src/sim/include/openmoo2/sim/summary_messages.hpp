@@ -38,6 +38,9 @@ struct SummaryValue {
 
 // One format with its values in the order of the format; the parts of a message follow each other without a blank (the
 // formats of the later parts start with blanks).
+// A number below 0 is a text of the program: -1 the plain value, the others below (#1301).
+inline constexpr int kOwnSettlersStarClosed = -2;  // number, planet
+inline constexpr int kOwnSettlersColonyGone = -3;  // number, planet
 struct SummaryPart {
     int r_string = 0;
     std::vector<SummaryValue> values{};

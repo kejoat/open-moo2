@@ -810,7 +810,7 @@ namespace {}  // namespace
 
 // Colonists under way (the empire's list at +0x42): count down the turns, then join the colony or die.
 void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race_limit,
-                         const std::function<void(int, int, int, int, bool)>& report) {
+                         const std::function<void(int, int, int, int, bool, SettlersLost)>& report) {
     constexpr int kCount = 0x40, kList = 0x42, kClosedBy = 25;
     auto& pl = ts.players;
     const int planets = ts.planets.count() > cmd::kOriginalPlanetSlots ? 2048 : 256;  // all a word can name
@@ -855,7 +855,13 @@ void pop_transports_step(TurnState& ts, const std::function<int(int, int)>& race
                 const auto i = static_cast<std::size_t>(planet);
                 if (arrived[i] != 0) {
                     const int star = ts.planets.u8(planet, 2);
-                    report(p, planet, arrived[i], killed[i], ts.stars.mask_has(star, kStarBlocked, p));
+                    const int colony = ts.planets.i16(planet, 0);
+                    const bool blocked = ts.stars.mask_has(star, kStarBlocked, p);
+                    const bool own = colony != -1 && ts.colonies.u8(colony, 6) == 0 && ts.colonies.i8(colony, 0) == p;
+                    report(p, planet, arrived[i], killed[i], blocked,
+                           blocked ? SettlersLost::no
+                           : !own  ? SettlersLost::colony_gone
+                                   : (star == closed ? SettlersLost::star_closed : SettlersLost::no));
                 }
             }
         }

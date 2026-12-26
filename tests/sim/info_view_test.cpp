@@ -246,6 +246,25 @@ TEST_CASE("turn summary: settlers, blockade and population limit", "[sim][info]"
     CHECK(parts(3, 2, 0)[1] == SummaryPart{101, {number(2)}});
 }
 
+// With fix.ui.settlers_lost the record says why nobody has moved in (#1301). What the original reads stays as it was.
+TEST_CASE("turn summary: settlers who are lost are not told as arrived", "[sim][info]") {
+    const TurnState s = small_state();
+    const auto parts = [&](SettlersLost lost, bool blockade) {
+        const MessageRecord sent = message_bytes(settlers_message(4, 3, 0, blockade, lost));
+        const MessageRecord plain = message_bytes(settlers_message(4, 3, 0, blockade));
+        for (std::size_t k = 0; k < sent.size(); ++k) {
+            CHECK((sent[k] == plain[k] || k == 7));
+        }
+        return summary_message(s, 0, sent).parts;
+    };
+    CHECK(parts(SettlersLost::no, false) == std::vector<SummaryPart>{{98, {number(3), place(1)}}});
+    CHECK(parts(SettlersLost::star_closed, false) ==
+          std::vector<SummaryPart>{{kOwnSettlersStarClosed, {number(3), place(1)}}});
+    CHECK(parts(SettlersLost::colony_gone, false) ==
+          std::vector<SummaryPart>{{kOwnSettlersColonyGone, {number(3), place(1)}}});
+    CHECK(parts(SettlersLost::no, true).size() == 2);  // a blockade has the original's own words
+}
+
 TEST_CASE("turn summary: ships and officers", "[sim][info]") {
     const TurnState s = small_state();
     CHECK(summary_message(s, 0, record({9, 50, 0xFF, 0xFF})).parts == std::vector<SummaryPart>{{114, {}}});
