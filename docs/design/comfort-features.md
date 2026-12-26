@@ -110,6 +110,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | F5 | quick save, wherever closing the window would save: also in the windows of a turn, at the council, between two people (#1133). Where it cannot, a short sentence says why: the campaign forbids it, there is no folder, saving inside a turn is switched off (`save_in_battle`), the game is over, or the player is choosing what to load (the question of F9, the load list): the file he has read about stays. In a film and while turns run by themselves it does what every key does. A letter chosen for it works on the main screens only |
 | F9 | quick load, on the main screens, in the main menu and in a battle, where Esc opens the GAME menu (#439) |
 | Q | colony, build screen, colonies list: the build lists (#295) |
+| `<`, `>` | colony, build screen: the next, the previous colony (keys of the original, also in Classic) |
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | Shift + W | battle: all own ships that have not acted yet wait (#699, below) |
 | Tab, Shift + Tab (battle) | the next tab of the own side, of the target's side ([`widescreen.md`](widescreen.md) "The panel's tiles") |
@@ -121,8 +122,8 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 - Going from one main screen to another closes the first as Escape does, so the way back always leads to the map.
   Screens with something unfinished (the build screen, questions, battles, the council) keep their keys; nothing can
   be left by accident.
-- In a battle a letter held with Ctrl or Alt is no key (#1199), in both modes, as in the original
-  ([`input-fields.md`](../re/input-fields.md)): nobody hands the battle to the computer with Ctrl + Z.
+- A letter, digit or sign held with Ctrl or Alt is no key on any screen (battle #1199, the others #1387), in both modes, as in
+  the original ([`input-fields.md`](../re/input-fields.md)): nobody hands the battle to the computer with Ctrl + Z.
 - That the original opens its screens with the first letters of its buttons is remembered, not verified
   (*hypothesis*); the letters above follow the buttons' names.
 

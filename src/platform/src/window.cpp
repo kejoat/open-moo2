@@ -505,8 +505,13 @@ std::vector<Event> Window::poll_events() {
                 } else if (impl_->text.press(pad, mods, e.key.repeat)) {
                     break;  // its character follows
                 } else if (!e.key.repeat || impl_->key_repeat || (impl_->text.on && edits_text(pad.key))) {
-                    events.push_back(
-                        {.type = EventType::key_down, .key = pad.key, .modifiers = mods, .pad_extra = pad.extra});
+                    const SDL_Keycode written = SDL_GetKeyFromScancode(
+                        e.key.scancode, static_cast<SDL_Keymod>(e.key.mod & SDL_KMOD_SHIFT), false);
+                    events.push_back({.type = EventType::key_down,
+                                      .key = pad.key,
+                                      .modifiers = mods,
+                                      .sign = written_sign(e.key.key, written, (mods & kModShift) != 0),
+                                      .pad_extra = pad.extra});
                 }
                 break;
             }

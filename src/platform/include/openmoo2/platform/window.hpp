@@ -79,6 +79,7 @@ struct Event {
     // with the code of the key it stands for (pad_key). text: the character, a Unicode code point.
     std::uint32_t key = 0;
     std::uint8_t modifiers = 0;   // key_down: kMod* bits
+    std::uint32_t sign = 0;       // key_down: '<' or '>' when the press writes one of them, else 0
     bool pad_extra = false;       // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
     render::Point pos{};          // mouse events: position in window pixels (the same units as output_size())
     std::uint8_t button = 0;      // mouse_down / mouse_up: 1 left, 2 middle, 3 right
@@ -127,6 +128,10 @@ struct PadKey {
 // Digits and the point while Num Lock is on, else the cursor keys; Shift turns Num Lock round, as the PC's BIOS does.
 // Enter, / and * do not care. Plus, minus and every key that is not on the pad stay as they are.
 [[nodiscard]] PadKey pad_key(std::uint32_t key, bool num_lock, bool shift) noexcept;
+
+// "<" and ">" are keys of the original, and every keyboard has them in another place: the sign a press writes, 0 for
+// every other press. `written`: what the system's layout makes of the key and Shift, 0 = unknown.
+[[nodiscard]] std::uint32_t written_sign(std::uint32_t key, std::uint32_t written, bool shift) noexcept;
 
 // The game's window: shows the picture and reports input.
 class Window {
