@@ -220,6 +220,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the\n"
     "# message log and the menus.",
     "# Running turns stops when a fleet of another empire is new at a star with your colony.",
+    // Until batch 145 (#1177): more kinds of pictures.
+    "# Council, audience, news and invaders in your own PNG pictures, if any are in the folder 'pictures' beside\n"
+    "# the saves.",
 });
 
 }  // namespace

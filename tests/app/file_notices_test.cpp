@@ -4,6 +4,7 @@
 #include "openmoo2/app/file_notices.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <set>
 #include <string>
 
 #include "openmoo2/app/app.hpp"
@@ -30,6 +31,42 @@ TEST_CASE("file notices: whole sentences in both languages that name the file (#
     CHECK(app::file_notice_text({.kind = Kind::settings_not_saved, .file = file}, Language::english) ==
           "Your settings could not be saved. Perhaps the disk is full, or openmoo2.ini is write-protected or open in "
           "another program. OpenMOO2 tries it again when you leave.");
+}
+
+TEST_CASE("file notices: a picture that cannot be used, with the reason and what helps (#1177)", "[app][files][own]") {
+    using Fault = formats::PictureFault;
+    std::set<std::string> texts;
+    for (const Fault fault :
+         {Fault::unknown_kind, Fault::too_large, Fault::cut_off, Fault::damaged, Fault::unsupported}) {
+        for (const Language language : {Language::english, Language::german}) {
+            const app::FileNotice notice{
+                .kind = Kind::picture_refused, .file = std::filesystem::path{"council"} / "16x9.jpg", .fault = fault};
+            const std::string text = app::file_notice_text(notice, language);
+            INFO(text);
+            CHECK(text.starts_with(language == Language::german ? "Dein Bild 16x9.jpg " : "Your picture 16x9.jpg "));
+            CHECK(text.ends_with('.'));
+            texts.insert(text);
+        }
+    }
+    CHECK(texts.size() == 8);  // cut and damaged read the same
+    // A long name does not fill the box.
+    const app::FileNotice notice{.kind = Kind::picture_refused, .file = std::string(200, 'x') + ".jpg"};
+    CHECK(app::file_notice_text(notice, Language::english).size() < 250);
+    // Once a run of the program, and none in Classic.
+    app::Session session;
+    session.file_notices.add(Kind::picture_refused, "a.jpg", Fault::damaged);
+    session.file_notices.add(Kind::picture_refused, "b.jpg", Fault::too_large);
+    ui::ScreenStack stack;
+    app::show_file_notice(session, stack, true);  // no screen yet: it waits
+    const auto first = session.file_notices.take();
+    REQUIRE(first);
+    CHECK(first->file == "a.jpg");
+    CHECK(first->fault == Fault::damaged);
+    CHECK(session.file_notices.empty());
+    app::Session classic;
+    classic.file_notices.add(Kind::picture_refused, "a.jpg", Fault::damaged);
+    app::show_file_notice(classic, stack, false);
+    CHECK(classic.file_notices.empty());
 }
 
 TEST_CASE("file notices: the window of the first import names the settings file and has room for it (#1113)",

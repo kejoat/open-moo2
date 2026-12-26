@@ -15,10 +15,10 @@
 
 namespace openmoo2::app {
 
-void FileNotices::add(FileNotice::Kind kind, const std::filesystem::path& file) {
+void FileNotices::add(FileNotice::Kind kind, const std::filesystem::path& file, formats::PictureFault fault) {
     const bool again = kind == FileNotice::Kind::hall_unread;  // the page is empty each time he opens it
     if (told_.insert(kind).second || again) {
-        waiting_.push_back({.kind = kind, .file = file});
+        waiting_.push_back({.kind = kind, .file = file, .fault = fault});
     }
 }
 
@@ -29,6 +29,29 @@ std::optional<FileNotice> FileNotices::take() {
     FileNotice next = std::move(waiting_.front());
     waiting_.erase(waiting_.begin());
     return next;
+}
+
+// Why an own picture cannot be used, and what helps.
+static std::string_view picture_fault_text(formats::PictureFault fault, bool de) {
+    switch (fault) {
+        case formats::PictureFault::unknown_kind:
+            return de ? "Die Datei ist kein Bild, das OpenMOO2 kennt: PNG, JPEG, WebP, BMP, TGA oder GIF."
+                      : "The file is no picture that OpenMOO2 knows: PNG, JPEG, WebP, BMP, TGA or GIF.";
+        case formats::PictureFault::too_large:
+            return de ? "Es ist zu groß. Erlaubt sind 20 Millionen Bildpunkte, 8192 auf einer Seite und 64 MB."
+                      : "It is too large. The limits are 20 million pixels, 8192 on a side and 64 MB.";
+        case formats::PictureFault::unsupported:
+            return de ? "Es ist in einer seltenen Form gespeichert. Speichere es mit einem Bildprogramm neu, als "
+                        "gewöhnliches JPEG oder PNG in RGB-Farben."
+                      : "It is saved in a rare form. Save it again with a picture program, as an ordinary JPEG or PNG "
+                        "in "
+                        "RGB colours.";
+        case formats::PictureFault::cut_off:
+        case formats::PictureFault::damaged:
+            break;
+    }
+    return de ? "Die Datei ist beschädigt oder unvollständig. Kopiere oder speichere sie noch einmal."
+              : "The file is damaged or incomplete. Copy or save it again.";
 }
 
 std::string file_notice_text(const FileNotice& notice, Language language) {
@@ -68,6 +91,14 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
                             "The hall of fame cannot be read now. Perhaps another program has {} open. Try again in a "
                             "moment.",
                             name);
+        case FileNotice::Kind::picture_refused: {
+            constexpr std::size_t kMostLetters = 40;  // any name fits the box
+            const std::string picture = shortened(name, kMostLetters);
+            return de ? std::format("Dein Bild {} lässt sich nicht zeigen. {} Bis dahin siehst du das übliche Bild.",
+                                    picture, picture_fault_text(notice.fault, true))
+                      : std::format("Your picture {} cannot be shown. {} Until then you see the usual picture.",
+                                    picture, picture_fault_text(notice.fault, false));
+        }
         case FileNotice::Kind::hall_not_saved:
             break;
     }
