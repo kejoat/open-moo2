@@ -125,6 +125,8 @@ struct Running {
         screen->set_lock(
             [self = screen.get()](const ui::SettingRow& row) { return app::picture_size_lock(self->values(), row); });
         screen->set_cancel(keeper.remember());
+        screen->set_released([this](const std::vector<std::string>& keys) { keeper.release(keys); },
+                             settings.typed_defaults());
         return screen;
     }
 };
@@ -313,6 +315,57 @@ TEST_CASE("settings cancel: the picture size with Accept, Default and Cancel (#4
         CHECK(other.comfort.picture_size == 3);
         CHECK(bytes(other.file).find("picture_size = 3\r\n") != std::string::npos);
     }
+}
+
+TEST_CASE("settings pages: Default puts the # back, also before a default typed by hand (#1060)", "[app][settings]") {
+    const auto line = [](std::string_view was, std::string_view now) {
+        std::string text = format_config({}, app::rule_names());
+        const std::size_t at = text.find(was);
+        REQUIRE(at != std::string::npos);
+        return text.replace(at, was.size(), now);
+    };
+    // One changed setting and one default without its '#', both on the page Sound.
+    std::string text = line("\n#music_volume = 100\n", "\nmusic_volume = 100\n");
+    text.replace(text.find("\n#effects_volume = 100\n"), 23, "\neffects_volume = 40\n");
+    Running run("default", text);
+    const auto press_default = [](ui::SettingsScreen& page) {
+        ui::InputEvent standard = key(ui::Key::character);
+        standard.character = 'd';
+        page.handle(standard);
+    };
+    auto page = run.open(ui::SettingsPage::sound);
+    press_default(*page);
+    page->handle(key(ui::Key::escape));  // Cancel: nothing of it
+    CHECK(bytes(run.file) == text);
+    page = run.open(ui::SettingsPage::sound);
+    page->handle(key(ui::Key::enter));  // Accept without a change
+    CHECK(bytes(run.file) == text);
+    page = run.open(ui::SettingsPage::sound);
+    press_default(*page);
+    CHECK(bytes(run.file) == text);
+    page->handle(key(ui::Key::enter));
+    CHECK(bytes(run.file) == format_config({}, app::rule_names()));
+
+    // It alone is something to restore on its page, and on no other one.
+    const std::string typed = line("\n#music_volume = 100\n", "\nmusic_volume = 100\n");
+    Running alone("default-alone", typed);
+    const auto enabled = [](const ui::SettingsScreen& on) {
+        const render::Rect r = on.layout().button(ui::PageButton::standard);
+        return on.click_sound({r.x + r.w / 2, r.y + r.h / 2}) == ui::ClickSound::button;
+    };
+    CHECK_FALSE(enabled(*alone.open(ui::SettingsPage::gameplay)));
+    page = alone.open(ui::SettingsPage::sound);
+    CHECK(enabled(*page));
+    press_default(*page);
+    CHECK_FALSE(enabled(*page));
+    page->handle(key(ui::Key::escape));
+    CHECK(bytes(alone.file) == typed);
+    page = alone.open(ui::SettingsPage::sound);
+    CHECK(enabled(*page));
+    press_default(*page);
+    page->handle(key(ui::Key::enter));
+    CHECK(bytes(alone.file) == format_config({}, app::rule_names()));
+    CHECK_FALSE(enabled(*alone.open(ui::SettingsPage::sound)));
 }
 
 TEST_CASE("settings cancel: a program that ends with a page open keeps the changes (#787)", "[app][settings]") {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // libFuzzer target for openmoo2.ini (#1045): any bytes give settings and warnings, never an end of the program. A file
-// put into the order of today and a file with its own values written into it read the same as before.
+// written anew and a file with its own values written into it read the same as before.
 // Build: cmake -DOPENMOO2_BUILD_FUZZERS=ON with clang (preset linux-clang-sanitize); run: fuzz_settings <corpus dir>
 // Seeds: py -3 -I tests/fuzz/make_reader_seeds.py
 #include <cstddef>
@@ -25,8 +25,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const PlayerConfig config = parse_config(*text).config;
     const RuleNames rules = app::rule_names();
-    const RearrangedConfig sorted = rearrange_config(*text, rules);
-    if (sorted.state == RearrangedConfig::State::done && !(parse_config(sorted.text).config == config)) {
+    const RefreshedConfig today = refresh_config(*text, rules);
+    if (today.state == RefreshedConfig::State::done && !(parse_config(today.text).config == config)) {
         __builtin_trap();
     }
     if (!(parse_config(update_config(*text, config, rules)).config == config)) {

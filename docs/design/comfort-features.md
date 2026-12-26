@@ -82,7 +82,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 
 **Defaults.** What waits for a key or the wheel is **on**, because nothing looks or happens differently until the player
 uses it. The question before a turn ends (K5) and the short explanations (K8) are on too (decided on 2026-12-23, S37,
-#433; a player's saved `false` stays). Everything else that shows something unasked (the overlays, S36) is **off**, and
+#433; who never changed them gets them in an older file, too, #1060). Everything else that shows something unasked (the overlays, S36) is **off**, and
 one auto-save file is kept. Classic has none of them. The defaults are in `core/comfort_features.hpp`.
 
 ## Keys

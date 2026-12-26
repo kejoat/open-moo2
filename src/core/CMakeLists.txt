@@ -33,7 +33,8 @@ openmoo2_add_module(core SOURCES
     src/comfort_settings.cpp
     src/config_file.cpp
     src/config_old_texts.cpp
-    src/config_rearrange.cpp
+    src/config_lines.cpp
+    src/config_write.cpp
     src/system_info.cpp
     src/key_bindings.cpp
     src/key_texts.cpp

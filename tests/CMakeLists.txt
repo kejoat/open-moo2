@@ -110,7 +110,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         set_property(SOURCE "${PROJECT_SOURCE_DIR}/src/app/src/replay_record.cpp" TARGET_DIRECTORY openmoo2_app
                      APPEND PROPERTY COMPILE_OPTIONS -fsanitize=fuzzer-no-link)
         # Of the large modules only the readers (#1045): the rest would make every test of this build slower.
-        foreach(reader IN ITEMS core/build_lists core/config_file core/config_rearrange core/map_notes core/message_log
+        foreach(reader IN ITEMS core/build_lists core/config_file core/config_lines core/config_write core/map_notes core/message_log
                                 core/rule_file core/scouts core/utf8 sim/hall_of_fame sim/last_race sim/tactical_moves
                                 app/build_lists app/display_store app/open_windows app/scouts app/turn_record)
             get_filename_component(module "${reader}" DIRECTORY)

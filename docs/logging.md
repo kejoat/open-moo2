@@ -24,14 +24,15 @@ long text (more than 9 KB) the line holds the beginning only, and its length in 
 
 ## Reporting a bug
 
-1. Close the program. In `openmoo2.ini` set `log_detailed = true`. Leave `log_level = debug` as it is; `trace` is only
+1. Close the program. In `openmoo2.ini` find the line `#log_detailed = false`, take the `#` away and write
+   `log_detailed = true`. Leave `log_level` as it is (`debug`); `trace` is only
    needed when somebody asks for it (it is large and slower).
 2. Start the program, load a save from **before** the bug and repeat the steps until it happens. Close the program.
 3. Attach to the report:
    - the folder `logs` (`openmoo2.log`, `openmoo2-detail*.log`, and `crash` if there is one),
    - the save from step 2, with its companion file if there is one,
    - in your words: what you did, what you expected, what happened, and in which turn.
-4. Set `log_detailed = false` again.
+4. Delete the line `log_detailed = true` again; the program writes the default there.
 
 For one run only, without the file: `openmoo2 --log-file C:\Temp\bug.log`.
 

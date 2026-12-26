@@ -129,6 +129,11 @@ public:
     // window itself has changed. The page moves so that the same line lies under the pointer again. Where it would
     // leave the window for that it stays inside, and a click does nothing until the pointer has moved.
     void resized(std::optional<render::Point> own, render::Point at);
+    // Hears which rows "Default" has put back (their keys), also those that had their default already (#1060). `typed`:
+    // settings whose default the player has written into the file by hand; with one of them there is something to
+    // restore, too.
+    using Released = std::function<void(const std::vector<std::string>& keys)>;
+    void set_released(Released released, std::vector<std::string> typed = {});
     // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
     void change(const std::function<void(ComfortSettings& values)>& how) {
         how(values_);
@@ -146,6 +151,8 @@ private:
     [[nodiscard]] std::optional<Bilingual> locked(const SettingRow& row) const {
         return lock_ ? lock_(row) : std::nullopt;
     }
+    // The rows "Default" puts back: not the player's work nor what a lock holds.
+    [[nodiscard]] std::vector<std::string> restored_rows() const;
     void restore_defaults();
     void tell_defaults();
     [[nodiscard]] std::optional<std::size_t> visible_line(render::Point at) const noexcept;
@@ -161,6 +168,8 @@ private:
     ComfortSettings opened_;  // for Cancel
     bool touched_ = false;    // something was changed since
     std::function<void()> undo_{};
+    Released released_{};
+    std::vector<std::string> typed_{};
     SettingsHandler handler_;
     SettingsList list_;
     std::vector<SettingsLine> lines_;

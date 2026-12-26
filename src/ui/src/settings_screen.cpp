@@ -148,10 +148,29 @@ bool SettingsScreen::at_defaults() const {
            });
 }
 
+std::vector<std::string> SettingsScreen::restored_rows() const {
+    std::vector<std::string> keys;
+    for (const SettingRow& row : list_.rows) {
+        const bool stays = row.reset && !*row.reset;
+        if (!stays && !locked(row)) {
+            keys.emplace_back(row.key);
+        }
+    }
+    return keys;
+}
+
+void SettingsScreen::set_released(Released released, std::vector<std::string> typed) {
+    released_ = std::move(released);
+    typed_ = std::move(typed);
+    tell_defaults();
+}
+
 // The button "Defaults" is dimmed when there is nothing to restore.
 void SettingsScreen::tell_defaults() {
     if (!list_.menu) {
-        buttons_.enable(static_cast<std::size_t>(PageButton::standard), !at_defaults());
+        const auto typed = [this](const std::string& key) { return std::ranges::find(typed_, key) != typed_.end(); };
+        buttons_.enable(static_cast<std::size_t>(PageButton::standard),
+                        !at_defaults() || (!typed_.empty() && std::ranges::any_of(restored_rows(), typed)));
     }
 }
 
@@ -173,6 +192,10 @@ void SettingsScreen::restore_defaults() {
             row.set(values_, *row.standard);
         }
     }
+    if (released_) {
+        released_(restored_rows());
+    }
+    typed_.clear();
     changed();
 }
 

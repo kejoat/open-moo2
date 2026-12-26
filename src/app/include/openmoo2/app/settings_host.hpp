@@ -35,6 +35,9 @@ struct SettingsHost {
     // Remembers everything as a page opens; what it returns brings it back (SettingsKeeper::remember). Unset = Cancel
     // hands the old values to `changed`.
     std::function<std::function<void()>()> remember{};
+    ui::SettingsScreen::Released released{};  // the rows "Default" has put back
+    // Settings whose default stands in the file by the player's hand; asked when a page opens.
+    std::function<std::vector<std::string>()> typed_defaults{};
     bool start_is_set = false;  // the command line decides over every start
     DisplayRows::Chosen display_chosen{};
     PictureRow* picture = nullptr;  // the row "Picture size"; one page is open at a time, so they share it

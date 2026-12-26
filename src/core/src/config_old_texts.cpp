@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The comments that older versions of the program wrote into openmoo2.ini and settings.ini and this one does not write
-// any more, line by line as they stood there. Putting an older file in order (config_rearrange.cpp, #601) takes them
-// away and keeps every other comment as the player's. Who changes a comment of a key adds the old text here; a
-// forgotten one does no harm: it then stays in the file as if the player had written it.
+// any more, line by line as they stood there. Writing an older file anew (config_write.cpp, #601, #1060) takes them
+// away and keeps every other comment as the player's. All of them have one '#'. Who changes the explanation of a key
+// that a version before #1060 wrote adds that old text here: a test with the files of tests/core/old_configs says
+// so. A forgotten one does no harm: it then stays in the file as if the player had written it.
 #include <array>
 
 #include "config_table.hpp"
@@ -163,6 +164,23 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# between them. Default: numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew.\n"
     "# Example: battle_window_order = crew, target_crew",
     "# Council: a hall from your own pictures in the folder pictures/council beside the saves, if there are any.",
+    // Until 2026-12-25 (#1060), when the explanations got two signs: everything the versions before wrote with one
+    // sign and this one says in other words. New texts have two and need no line here.
+    "# A line is `name = value`; lines with # are comments. What the command line (openmoo2 --help) or an\n"
+    "# environment variable says wins over this file; what is missing here has its default.",
+    "# OpenMOO2: all settings that last. Change them here or in the game (F10 in the Remake).",
+    "# Wrong lines are named in the log and ignored. The program keeps your comments when it saves.",
+    "# The sections follow the pages of the options; what is on no page comes after them.",
+    "# Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more rows where\n"
+    "# that is possible, fill = always the original's 480 rows, larger and a little softer, off = 640x480 with\n"
+    "# bars. A file without this line means crisp.",
+    "# The rules of your last new Remake game, offered again before the next one: the name of a preset, or your own\n"
+    "# choice: ids of the list above, with a minus before the recommended ones you leave out. No line =\n"
+    "# recommended.",
+    "# The rules of your last new Classic game, offered again before the next one: the name of a preset, or your\n"
+    "# own choice: ids of the list above, with a minus before the recommended ones you leave out. No line =\n"
+    "# recommended.",
+    "# Values: none, every, rich or poor | building numbers, trade, housing | a name.",
     // Until 2026-12-25 (#989).
     "# Records the game in its save; V on the map plays it again, only to watch. Your own keys: key_replay.",
     "# Tactical battles: the ships of both sides act in falling initiative. This one changes battles.",
