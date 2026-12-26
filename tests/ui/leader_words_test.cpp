@@ -121,8 +121,8 @@ TEST_CASE("leader words: the skill for more damage names every weapon it counts 
         sim::apply_rule_fixes(rules, switches);
         return ui::skill_words(rules, kMoreDamage, {.kind = 0, .level = 1, .at_post = true}, language);
     };
-    CHECK(words({}, Language::english) == "Beams, missiles, torpedoes and bombs of the fleet do 10% more damage.");
-    CHECK(words({}, Language::german).starts_with("Strahlen, Raketen, Torpedos und Bomben der Flotte wirken 10% "));
+    CHECK(words({}, Language::english) == "The weapons of the ships do 10% more damage.");
+    CHECK(words({}, Language::german).starts_with("Die Waffen der Schiffe wirken 10% "));
     const std::vector<std::string> on{"opt.combat.officers_help_fighters"};
     CHECK(words(on, Language::english) == "The weapons of the fleet and its fighters do 10% more damage.");
 }
@@ -159,6 +159,7 @@ TEST_CASE("leader words: every sentence fits into two lines of the card (needs M
         const std::vector<std::string> fixes =
             GENERATE(std::vector<std::string>{"fix.leaders.spy_hunter"},
                      std::vector<std::string>{"fix.leaders.mind_reader_guard"},
+                     std::vector<std::string>{"opt.combat.officers_help_fighters"},
                      std::vector<std::string>{"fix.leaders.spy_hunter", "fix.leaders.mind_reader_guard",
                                               "fix.leaders.mind_reader_level"});
         sim::apply_rule_fixes(rules, fixes);

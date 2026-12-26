@@ -465,35 +465,20 @@ void Combat::vortex_turn(int side) {
     }
 }
 
-void Combat::vortex_turn_all(int side, int next) {
-    RecordTable& S = s_.ships;
-    const auto held = [&S, this](int i, int owner) {
-        return S.u8(i, sf::removed) == 0 && S.u8(i, sf::owner) == (owner & 0xFFFF) && !in_stasis(i) && in_black_hole(i);
+std::vector<std::pair<int, int>> Combat::vortex_pairs(int side, int other) const {
+    const RecordTable& S = s_.ships;
+    const auto due = [&S, this](int i, int owner) {
+        return S.u8(i, sf::removed) == 0 && S.u8(i, sf::owner) == (owner & 0xFFFF) && !in_stasis(i) &&
+               in_black_hole(i) && S.u8(i, sf::vortex_turns) == 2;
     };
-    std::vector<int> due;
+    std::vector<std::pair<int, int>> out;
     for (int i = 1; i < s_.count; ++i) {
-        if (held(i, side)) {
-            S.w8(i, sf::vortex_turns, S.u8(i, sf::vortex_turns) + 1);
-            if (S.u8(i, sf::vortex_turns) == 3) {
-                due.push_back(i);
-            }
+        const int j = S.u8(i, sf::black_hole_by);
+        if (due(i, side) && j > 0 && j < s_.count && due(j, other) && S.u8(j, sf::black_hole_by) == i) {
+            out.emplace_back(i, j);
         }
     }
-    // Whom they hold, and whom those hold again; everybody else has his own count later in the round.
-    for (std::size_t k = 0; k < due.size() && next != side; ++k) {
-        for (int i = 1; i < s_.count; ++i) {
-            if (held(i, next) && S.u8(i, sf::vortex_turns) == 2 && S.u8(i, sf::black_hole_by) == due[k] &&
-                std::ranges::find(due, i) == due.end()) {
-                due.push_back(i);
-            }
-        }
-    }
-    for (const int i : due) {
-        if (S.u8(i, sf::removed) == 0) {  // the blast of another one may have taken it
-            OPENMOO2_LOG_DEBUG("sim", "black hole: ship {} is destroyed, {} are due together", i, due.size());
-            hooks.destroy_ship(i, 1);
-        }
-    }
+    return out;
 }
 
 // Web damage hits all facings at the owner's turn, then falls by 5.

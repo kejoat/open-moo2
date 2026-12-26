@@ -572,10 +572,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: the invaders' medium ships carry fighters when they attack, but none when they defend their home. Fix: "
      "they "
      "carry the same fighters there, besides their bombs. The last battle gets harder: in our close test battles the "
-     "attacker won 39 of 100 instead of 46.",
+     "attacker won 39 of 100 instead of 46. Computed battles have no fighters.",
      "1.31: Die mittleren Schiffe der Invasoren tragen beim Angriff Jäger, bei der Verteidigung ihrer Heimat aber "
      "keine. Behoben: Sie tragen dort dieselben Jäger, zusätzlich zu ihren Bomben. Der letzte Kampf wird schwerer: In "
-     "unseren knappen Testkämpfen gewann der Angreifer 39 von 100 statt 46."},
+     "unseren knappen Testkämpfen gewann der Angreifer 39 von 100 statt 46. Berechnete Kämpfe kennen keine Jäger."},
     {"fix.invaders.tables_in_save", F, false, true, "Invaders stay as strong after loading",
      "Invasoren bleiben nach dem Laden gleich stark",
      "1.31: after loading, the invaders pay full prices again and rebuild small ships they had given up. A new game in "
@@ -1194,16 +1194,12 @@ constexpr std::array<RuleChoice, 1> kChoices{{
     {"Two ships in each other's black hole",
      "Zwei Schiffe im schwarzen Loch des anderen",
      "Two ships hold each other in black holes, and both are due in the same round. Original: the attacker's ship is "
-     "lost "
-     "and the defender's is free (at the invaders' home the invaders' ship is lost). Both: both are lost. Defender: "
-     "the "
-     "defender's ship is lost and the attacker's is free. Click for the next way.",
-     "Zwei Schiffe halten einander in schwarzen Löchern, und beide sind in derselben Runde fällig. Original: Das "
-     "Schiff "
-     "des Angreifers geht verloren, das des Verteidigers ist frei (in der Heimat der Invasoren verlieren diese ihr "
-     "Schiff). Beide: Beide gehen verloren. Verteidiger: Sein Schiff geht verloren, das des Angreifers ist frei. Ein "
-     "Klick "
-     "wählt die nächste Möglichkeit.",
+     "lost and the defender's is free (at the invaders' home the other way round). Both: both are lost. Defender: his "
+     "ship is lost and the attacker's is free. Not in computed battles. Click for the next way.",
+     "Zwei Schiffe halten einander in schwarzen Löchern, und beide sind in derselben Runde fällig. Original: Der "
+     "Angreifer verliert sein Schiff, das des Verteidigers ist frei (in der Heimat der Invasoren umgekehrt). Beide: "
+     "Beide gehen verloren. Verteidiger: Er verliert sein Schiff, das des Angreifers ist frei. Nicht in berechneten "
+     "Kämpfen. Ein Klick wählt die nächste Möglichkeit.",
      {{{"", "original", "Original"},
        {"opt.combat.black_holes_all_lost", "both", "beide"},
        {"opt.combat.black_holes_defender_lost", "defender", "Verteidiger"}}}},
@@ -1283,6 +1279,11 @@ const RuleChoice* rule_choice_of(std::string_view id) noexcept {
         }
     }
     return nullptr;
+}
+
+bool has_rule_line(const RuleOptionDef& def) noexcept {
+    const RuleChoice* const choice = rule_choice_of(def.id);
+    return choice == nullptr || choice->ways[1].id == def.id;
 }
 
 std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept {

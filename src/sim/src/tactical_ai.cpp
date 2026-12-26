@@ -1050,7 +1050,7 @@ std::pair<int, int> TacticalBattle::ship_fire_target(int a, int prev) {
 }
 
 // The damage of one unit of a stack weapon (fighters: of what they carry).
-int TacticalBattle::stack_damage_value(int w, int owner) const {
+int TacticalBattle::stack_damage_value(int w, int owner, int side) const {
     w = s16(w);
     if (w_kind(w) != 4) {
         return w_dmax(w);
@@ -1060,10 +1060,10 @@ int TacticalBattle::stack_damage_value(int w, int owner) const {
         return 100;
     }
     if (w == 0x1D || w == 0x1E) {
-        return c_.fighter_damage(c_.fighter_bomb_weapon(p), p).second;
+        return c_.fighter_damage(c_.fighter_bomb_weapon(p), side).second;
     }
     if (w == 0x1F) {
-        return c_.fighter_damage(c_.fighter_beam_weapon(p), p).second;
+        return c_.fighter_damage(c_.fighter_beam_weapon(p), side).second;
     }
     return 0;
 }
@@ -1072,7 +1072,7 @@ int TacticalBattle::stack_damage_value(int w, int owner) const {
 int TacticalBattle::will_damage(int i, int k) const {
     const RecordTable& S = ships();
     const RecordTable& K = stacks();
-    const int d = s16(stack_damage_value(K.i16(k, mf::weapon), c_.stack_side(k)));
+    const int d = s16(stack_damage_value(K.i16(k, mf::weapon), c_.stack_side(k), c_.stack_side(k)));
     const int sh = S.i16(i, sf::shield_hp) > 0 ? s16(shield_level(S.u8(i, sf::shield_type))) : 0;
     return d > sh ? 1 : 0;
 }
@@ -1145,7 +1145,8 @@ int TacticalBattle::stack_target_value(int a, int k, int with_range) {
     int units = s16(tdiv64(s16(total), s16(*hits)));
     units = std::min(units, static_cast<int>(K.i16(k, mf::count)));
     const int w = K.i16(k, mf::weapon);
-    int d = stack_damage_value(w, S.u8(a, sf::owner));
+    // 1.31 asks for the fighters' weapon of the ship's own side; the officer is the stack's
+    int d = stack_damage_value(w, S.u8(a, sf::owner), c_.stack_side(k));
     d = a == 0 ? s16(d - S.i16(0, sf::shield_facing)) : s16(d - shield_level(S.u8(a, sf::shield_type)));
     if (c_.has_special(a, 7) != 0) {
         units = static_cast<int>(tdiv64(s16(units), 4));

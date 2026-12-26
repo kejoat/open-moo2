@@ -28,8 +28,8 @@ struct CombatWeapon {
     std::int32_t dmax = 0;
 };
 
-// Who is lost when ships that hold each other in black holes are due in the same round (#756): as in the original those
-// of the side that is counted first, whose own victims are free then; everybody who is due; or the defender's.
+// Who is lost when two ships that hold each other in black holes are due in the same round (#756): as in the original
+// the one of the side that is counted first, which frees the other; both; or the defender's.
 enum class BlackHoleTie : std::uint8_t { as_original, all_lost, defender_lost };
 
 // The combat values of one rule set.

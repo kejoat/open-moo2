@@ -202,7 +202,7 @@ TEST_CASE("black holes: ships that are due in different rounds are no draw", "[t
     }
 }
 
-TEST_CASE("black holes: rings and chains of four ships", "[tactical][battle-rules]") {
+TEST_CASE("black holes: only two ships that hold each other are concerned", "[tactical][battle-rules]") {
     const auto play = [](const std::string& id, const std::vector<std::pair<int, int>>& holds) {
         Space s(id);
         for (const auto& [by, t] : holds) {
@@ -210,36 +210,69 @@ TEST_CASE("black holes: rings and chains of four ships", "[tactical][battle-rule
         }
         return s.round();
     };
-    // 1 holds 2, 2 holds 3, 3 holds 4, 4 holds 1.
-    const std::vector<std::pair<int, int>> ring{{1, 2}, {2, 3}, {3, 4}, {4, 1}};
-    CHECK(play("", ring) == Ships{2, 4});
-    CHECK(play(kAllLost, ring) == Ships{});
-    CHECK(play(kDefenderLost, ring) == Ships{1, 3});
-    // 1 holds 2, 2 holds 3, 3 holds 4: nobody holds ship 1. Ship 4 is free when its holder is lost before its turn.
-    const std::vector<std::pair<int, int>> chain{{1, 2}, {2, 3}, {3, 4}};
-    CHECK(play("", chain) == Ships{1, 4});
-    CHECK(play(kAllLost, chain) == Ships{1});
-    CHECK(play(kDefenderLost, chain) == Ships{1, 3});
-    // One ship holds two others and is held by one of them.
+    for (const std::string id : {"", kAllLost, kDefenderLost}) {
+        CAPTURE(id);
+        CHECK(play(id, {{1, 2}, {2, 3}, {3, 4}, {4, 1}}) == Ships{2, 4});  // a ring: nobody is held by his own victim
+        CHECK(play(id, {{1, 2}, {2, 3}, {3, 4}}) == Ships{1, 4});          // a chain
+        CHECK(play(id, {{2, 1}, {1, 4}}) == Ships{2, 3, 4});               // 2 holds 1, 1 holds 4
+    }
+    // Ship 1 holds 2 and 4, and 2 holds 1: a pair and a victim more, which is free only when ship 1 is lost.
     const std::vector<std::pair<int, int>> two{{1, 2}, {1, 4}, {2, 1}};
     CHECK(play("", two) == Ships{2, 3, 4});
-    CHECK(play(kAllLost, two) == Ships{3});
+    CHECK(play(kAllLost, two) == Ships{3, 4});
     CHECK(play(kDefenderLost, two) == Ships{1, 3});
+    // Two pairs at once.
+    const std::vector<std::pair<int, int>> pairs{{1, 2}, {2, 1}, {3, 4}, {4, 3}};
+    CHECK(play("", pairs) == Ships{2, 4});
+    CHECK(play(kAllLost, pairs) == Ships{});
+    CHECK(play(kDefenderLost, pairs) == Ships{1, 3});
 }
 
-TEST_CASE("black holes: a ring of three with a ship that has changed sides", "[tactical][battle-rules]") {
-    // Ship 3 was taken: 1 holds 2, 2 holds 3, 3 holds 1, and 2 and 3 fight for the defender now.
-    const auto play = [](const std::string& id) {
-        Space s(id, 3);
-        s.ships().w8(3, sf::owner, s.ships().u8(2, sf::owner));
+// A ship with special 34 has one more turn between the two steps of a round, and may trap a ship then.
+TEST_CASE("black holes: a ship trapped in the extra turn has as long as without the rule", "[tactical][battle-rules]") {
+    for (const int victim : {1, 2}) {
+        std::vector<int> rounds;
+        for (const std::string id : {"", kAllLost, kDefenderLost}) {
+            Space s(id, 2);
+            Access::black_holes(*s.battle, 0);
+            s.hold(3 - victim, victim, 1);  // as Combat::vortex_hit leaves it
+            Access::black_holes(*s.battle, 1);
+            int n = 1;
+            while (s.left().size() == 2 && n < 10) {
+                (void)s.round();
+                ++n;
+            }
+            CHECK(s.left() == Ships{3 - victim});
+            rounds.push_back(n);
+        }
+        CAPTURE(victim, rounds);
+        CHECK(rounds.at(1) == rounds.at(0));
+        CHECK(rounds.at(2) == rounds.at(0));
+    }
+    // A defender's ship that is held one-sidedly still has its extra turn in its last round.
+    for (const std::string id : {"", kAllLost, kDefenderLost}) {
+        CAPTURE(id);
+        Space s(id, 2);
         s.hold(1, 2);
-        s.hold(2, 3);
-        s.hold(3, 1);
+        Access::black_holes(*s.battle, 0);
+        CHECK(s.left() == Ships{1, 2});
+        Access::black_holes(*s.battle, 1);
+        CHECK(s.left() == Ships{1});
+    }
+}
+
+TEST_CASE("black holes: two ships of one side that hold each other", "[tactical][battle-rules]") {
+    // Ship 1 was taken after it had been trapped; neither of the two is the attacker's now.
+    const auto play = [](const std::string& id) {
+        Space s(id, 2);
+        s.ships().w8(1, sf::owner, s.ships().u8(2, sf::owner));
+        s.hold(1, 2);
+        s.hold(2, 1);
         return s.round();
     };
-    CHECK(play("") == Ships{2});  // 1 goes and frees 2, then 3 is due
+    CHECK(play("") == Ships{2});
     CHECK(play(kAllLost) == Ships{});
-    CHECK(play(kDefenderLost) == Ships{3});  // 2 goes and frees 3; 1 is still held by 3 and due after it
+    CHECK(play(kDefenderLost) == Ships{2});
 }
 
 TEST_CASE("black holes: at the invaders' home the original counts the defender first", "[tactical][battle-rules]") {
@@ -360,6 +393,38 @@ TEST_CASE("officers: the skill for more damage counts for the fighters only with
             CHECK(more_bombs == bombs);
         }
     }
+}
+
+TEST_CASE("officers: a computer ship shoots at fighters that only the enemy's officer makes dangerous",
+          "[tactical][battle-rules]") {
+    static constexpr int kWeapon = 6, kShield = 5;  // at most 10 damage, and a shield that stops 10
+    const auto aimed_at = [](const std::string& id, bool officer) {
+        Space s(id, 2);
+        RecordTable& S = s.ships();
+        RecordTable& K = s.file.state.combat.stacks;
+        s.file.state.combat.fighter_beam_weapon.fill(kWeapon);
+        S.w8(2, sf::shield_type, kShield);
+        S.w16(2, sf::shield_hp, 50);
+        S.w16(2, sf::beam_attack, 200);
+        S.w16(2, sf::weapon(0, sf::w_id), 9);
+        S.w16(2, sf::weapon(0, sf::w_mods), 0);
+        S.w16(2, sf::weapon(0, sf::w_ammo), 100);
+        S.w8(2, sf::weapon(0, sf::w_arc), 15);
+        S.w8(2, sf::weapon(0, sf::w_state), 1);
+        S.w8(2, sf::weapon(0, sf::w_count), 20);
+        S.w8(2, sf::weapon(0, sf::w_shots), 20);
+        s.stack(kFighters, 8);
+        K.w16(0, mf::x, S.u8(2, sf::grid_x) * 20 - 60);
+        K.w16(0, mf::y, S.u8(2, sf::grid_y) * 20);
+        if (officer) {
+            (void)s.officer(1);
+        }
+        return Access::stack_aimed_at(*s.battle, 2);
+    };
+    CHECK(aimed_at("", false) == -1);
+    CHECK(aimed_at("", true) == -1);
+    CHECK(aimed_at(kOfficers, false) == -1);  // they do no harm
+    CHECK(aimed_at(kOfficers, true) == 0);
 }
 
 TEST_CASE("officers: once his ship is lost, taken or gone the fighters have no bonus", "[tactical][battle-rules]") {

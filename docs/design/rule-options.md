@@ -156,19 +156,20 @@ Off at first, so every game goes on as it was. The `opt.*` rules are Remake only
 it) has neither fighters nor black holes that close in: there none of the three does anything.
 
 **`opt.combat.black_holes_all_lost` and `opt.combat.black_holes_defender_lost`** (S140) are two ways of one rule (`RuleChoice` in `rule_options.hpp`): they exclude each other, the rules window shows one line, and a click
-takes the next way. No option on = the original's way. It is about ships that are due (third count) in the same round while one holds the other.
+takes the next way. No option on = the original's way. It is only about two ships that hold **each other** and are due (third count) in the same
+round; every other hold is counted as in the original, also at the same moment.
 
 | Case | Original | All lost | Defender lost |
 |---|---|---|---|
 | A (attacker) and D (defender) hold each other | A is lost, D is free | both; if they were the last, nobody has won (result 666, as when an explosion takes the last two) | D is lost, A is free |
-| ring A1 - D1 - A2 - D2 | both A | all four | both D |
-| D1 holds A, A holds D2, nobody holds D1 | A is lost, D2 is free | A and D2 | D2 first, then A |
-| A holds D1 and D2, D1 holds A | A is lost, both D are free | all three | both D |
+| A holds D1 and D2, D1 holds A | A is lost, both D are free | A and D1; that frees D2 | D1; A is free and still holds D2, who is lost in his turn |
+| a ring (A1 holds D1, D1 A2, A2 D2, D2 A1), a chain, a ship held by one that nobody holds | both A; who is held by a lost ship is free | as the original | as the original |
 | due in different rounds | the one that is due first; that frees the other | the same | the same |
 
-- "Defender lost" counts the defender's ships first in the step at the end of the round. At the invaders' home the original does that already (there the invaders move first), so it is the same there.
-- "All lost" settles who is due before anybody goes. The ships of the side that is counted second go in the same moment, before the extra turn of the time device they may have.
-- A ship cannot be held by two others: a held ship is no target for the weapon any more. A ring of three needs a ship that has changed sides; tested, too.
+- "Defender lost" takes the defender's ship of such a pair before the original's count; the attacker's is free then. At the invaders' home the original does that already (there the invaders move first).
+- "All lost" notes the pairs before the count and takes whoever of them is left after it. The defender's ship goes in the same moment, before the extra turn of the time device it may have.
+- A ship that is trapped in such an extra turn has as long as in the original (`TacticalBattle::black_holes`, `Combat::vortex_pairs`).
+- A ship cannot be held by two others: a held ship is no target for the weapon any more.
 - With ship initiative the holes close in only with `opt.combat.special_destroys_with_initiative`, and then the rule counts there as well.
 
 **`opt.combat.officers_help_fighters`** (S137). 1.31 gives the percentage of the officer's skill to beams, missiles, bombs and special weapons of the whole side, not to the beams 0x3ad57 and bombs 0x3ac20 of its fighters.
@@ -177,7 +178,8 @@ takes the next way. No option on = the original's way. It is about ships that ar
   boarding counts for them already, in 1.31 too (`resolve_capture`).
 - **When it ends:** the original asks for the officers' aim at every attack and counts only ships that are still in the battle and on that side (`fleet_pilot_bonus`). The damage does the same: when the officer's ship is lost, taken or gone home, the
   fighters lose the bonus, also those under way. The percentage of the ships' own weapons is fixed at the start of the battle, as in 1.31.
-- **Computer players:** 1.31 already counts the skill in its estimate of fighters, wrongly; with the rule the estimate is right. The test whether a stack can hurt a ship knows the higher damage, too. The screen names no damage for fighters, so nothing changes there.
+- **Computer players:** 1.31 already counts the skill in its estimate of fighters, wrongly; with the rule it takes the officers of the side the fighters belong to, also when a ship
+  judges enemy fighters as a target. The *weapon* it asks for there is that of the ship's own side, as in 1.31. The test whether a stack can hurt a ship knows the higher damage, too. The screen names no damage for fighters, so nothing changes there.
 - **Measured** (2026-12-26, 200 battles in each row, 6 equal carriers a side played by the computer, sides swapped, on the first side an officer who gives 37 percent): with middle technology the first side won 88 without the officer, 143 with him and 160 with him and the rule; with all technologies 97, 143 and 157. A strike of fighters did 42 instead of 33 points on average, and 38 instead of 29, both sides counted together.
 
 **`fix.invaders.home_fighters`** (S136). The original's table of the defenders has no fighters, the attack ship of the medium class has three units of weapon 31 (`invader_design`); no other class has any. With the switch the defenders of that class carry

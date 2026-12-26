@@ -10117,8 +10117,8 @@
 			},
 			"basis": "help",
 			"repair": {
-				"en": "Who is due in a round is settled before anybody is lost, so both ships go. If they were the last ones, nobody has won.",
-				"de": "Wer in einer Runde fällig ist, steht fest, bevor jemand verloren geht; also gehen beide Schiffe. Waren es die letzten, hat niemand gewonnen."
+				"en": "Two ships that hold each other and are due in the same round are both lost. If they were the last ones, nobody has won. Every other black hole is as in the original.",
+				"de": "Zwei Schiffe, die einander halten und in derselben Runde fällig sind, gehen beide verloren. Waren es die letzten, hat niemand gewonnen. Jedes andere schwarze Loch wirkt wie im Original."
 			},
 			"play": "only_then",
 			"default": {
@@ -10192,8 +10192,8 @@
 			},
 			"basis": "help",
 			"repair": {
-				"en": "The black holes round the defender's ships are counted first. His ship is lost, and that frees the attacker's.",
-				"de": "Die schwarzen Löcher um die Schiffe des Verteidigers werden zuerst gezählt. Sein Schiff geht verloren, und das des Angreifers kommt dadurch frei."
+				"en": "Of two ships that hold each other and are due in the same round the defender's is lost, and that frees the attacker's. Every other black hole is as in the original.",
+				"de": "Von zwei Schiffen, die einander halten und in derselben Runde fällig sind, geht das des Verteidigers verloren, und das des Angreifers kommt dadurch frei. Jedes andere schwarze Loch wirkt wie im Original."
 			},
 			"play": "only_then",
 			"default": {

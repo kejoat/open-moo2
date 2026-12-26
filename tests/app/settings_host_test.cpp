@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <map>
 #include <string>
 #include <string_view>
@@ -120,6 +121,12 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
     pages.session.last_rules_remake = std::vector<std::string>{};
     CHECK(pages.row("last_rules_remake").value(Language::german) == "Keine");
     CHECK(pages.row("open:changes").value(Language::german).starts_with("0 von "));
+    // As many as the rules window has lines: a rule with several ways is one (#756).
+    const auto lines = std::ranges::count_if(sim::rule_option_registry(), [](const sim::RuleOptionDef& def) {
+        const sim::RuleChoice* const choice = sim::rule_choice_of(def.id);
+        return def.kind == sim::RuleOptionKind::opt && (choice == nullptr || choice->ways.at(1).id == def.id);
+    });
+    CHECK(pages.row("open:changes").value(Language::english) == std::format("0 of {}", lines));
     // The word of a preset, and a list that was "Recommended" in the first version that remembered one (#1027).
     pages.session.last_rules_remake = std::vector<std::string>{"none"};
     CHECK(pages.row("last_rules_remake").value(Language::english) == "None");
