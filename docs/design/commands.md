@@ -188,7 +188,8 @@ Code: `sim/src/colony_orders.cpp`. The colony screen gives `MoveColonists`, `Sen
 `design-fill P SLOT SPEC` is the same order given by the key that fills the free slots (`StoreDesign::filled`, #700,
 [`design-fill.md`](design-fill.md)): checked and stored alike; only the journal remembers that the program made the design.
 
-A part the slot holds already stays allowed even when the empire could not choose it now. Text form: `design P SLOT SPEC` and, after
+A part the slot holds already stays allowed even when the empire could not choose it now, and a modification of its weapon also with another
+arc or rack, because the weapon box leaves it on without showing it (#1324). Text form: `design P SLOT SPEC` and, after
 the items of `build-queue`, `refit-design SHIP OFFICER SPEC`. SPEC is one word, `hull:picture:shield:computer/weapon,count,arc,mods,shots;.../special,.../name`,
 numbers of the rule tables, empty slots at the end left out, every byte of the name that is neither a letter nor a digit as `%XX`:
 `design 0 2 1:9:2:1/4,3,1,2,0;14,1,16,0,5/7/Qtest%201`. The rules are in `sim/src/design_order.cpp`; the screen's working copy
