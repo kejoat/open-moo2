@@ -293,7 +293,7 @@ explanation as a help box. What is new, why nothing can be changed now, and fewe
 settings and in a running game: the same places and the same three buttons; what does nothing there is dark (Galaxy in a running game, Accept when it can only be read). Page Up and Page Down take the marked rule
 along. **Classic** keeps the shorter list with six lines of explanation below it (`whole_height`), pixel for pixel.
 
-For playing without a mouse (`play-without-mouse.md`, step 9) the window keeps its own keys for now: its list is longer than the window, and the common way does not scroll yet. Its places are `rules_preset_rect`,
+For playing without a mouse (#1387) the window keeps its own keys for now. Its places are `rules_preset_rect`,
 `rules_page_rect`, `rules_line_rect` of the lines in sight and `button_places()`; E is what "explain the marked place" does here.
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
