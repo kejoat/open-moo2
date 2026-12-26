@@ -74,6 +74,18 @@ TEST_CASE("import run: a found installation that cannot be read makes room for t
     io.on_file = [](std::string_view) { throw c::ImportError("io-error", "a file cannot be read", "open-read"); };
     CHECK(error_key(found, io) == "open-read");
     CHECK_FALSE(fs::exists(root / "data"));
+
+    // The first one is gone for good, also when the import of the second one looks there for more texts and a patch.
+    bool gone = false;
+    io.on_file = [&](std::string_view) {
+        if (!gone) {
+            gone = true;
+            fs::remove_all(root / "first");
+            throw c::ImportError("io-error", "a file cannot be read", "open-read");
+        }
+    };
+    CHECK(import_first_usable(found, io, fx::fake_table()).from.kind == c::SourceKind::steam);
+    CHECK(c::verify_data(root / "data").passed());
 }
 
 TEST_CASE("import run: a failure while files are written ends it, the next installation is not tried (#1336)",
