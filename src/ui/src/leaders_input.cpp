@@ -337,6 +337,9 @@ Transition LeadersScreen::hire(const sim::LeaderRow& row) {
     if (extras_.gifts) {
         box->set_brings(gift_words(art_->texts, row.gifts, extras_.language));
     }
+    if (host_.note_box) {
+        (void)run({.action = sim::LeaderAction::ask, .leader = row.record});  // last: `row` belongs to the old view
+    }
     return Transition::push(std::move(box));
 }
 

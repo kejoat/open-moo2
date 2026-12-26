@@ -60,10 +60,11 @@ struct ActionName {
     std::string_view word;
     LeaderAction action;
 };
-constexpr std::array<ActionName, 4> kActions{{{"hire", LeaderAction::hire},
+constexpr std::array<ActionName, 5> kActions{{{"hire", LeaderAction::hire},
                                               {"pool", LeaderAction::pool},
                                               {"dismiss", LeaderAction::dismiss},
-                                              {"assign", LeaderAction::assign}}};
+                                              {"assign", LeaderAction::assign},
+                                              {"ask", LeaderAction::ask}}};
 
 Expected<int, std::string> number(std::string_view text, std::string_view what, int hi) {
     int v = 0;
@@ -127,7 +128,7 @@ Expected<Command, std::string> parse_leader_command(const std::vector<std::strin
             std::find_if(kActions.begin(), kActions.end(), [&](const ActionName& a) { return a.word == words[w]; });
         if (found == kActions.end()) {
             return Unexpected<std::string>{
-                std::format("leaders: \"{}\" is not one of hire, pool, dismiss, assign", words[w])};
+                std::format("leaders: \"{}\" is not one of hire, pool, dismiss, assign, ask", words[w])};
         }
         const std::size_t need = found->action == LeaderAction::assign ? 2 : 1;
         if (w + need >= words.size()) {
