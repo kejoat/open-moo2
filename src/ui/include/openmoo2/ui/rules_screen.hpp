@@ -191,7 +191,7 @@ private:
 // Layout (screen pixels), shared by the screen and the tests.
 // `rows` = rows of the canvas: the list gets the new ones, what is below it and the buttons stay at the bottom.
 inline constexpr std::size_t kRulesLinesVisible = 18;        // at 480 rows, in Classic
-inline constexpr std::size_t kRulesLinesVisibleRemake = 23;  // the same in the Remake
+inline constexpr std::size_t kRulesLinesVisibleRemake = 22;  // the same in the Remake
 inline constexpr std::int32_t kRulesTextWidth = 528;         // of the line at the bottom
 [[nodiscard]] std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept;
 [[nodiscard]] std::int32_t rules_bottom_line_y(std::int32_t rows) noexcept;  // of the Remake's line
