@@ -56,6 +56,11 @@ using ShowsMore = std::function<bool(render::Size canvas, render::Size than, boo
 [[nodiscard]] std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting,
                                       int picture_size) noexcept;
 
+// Whether a painted scene (ui::Screen::fills_height) can have another scale than the screen beside it, which may be
+// shown at `picture_size`, the size the player chose: then a hard cut between them gets a fade-out.
+[[nodiscard]] bool scene_changes_scale(render::Size area, const Options& options, Widescreen setting,
+                                       int picture_size) noexcept;
+
 // Tells the screen on top where the pointer is when the picture has got another size under a hand that rests (#454).
 // During a fade the screen stack passes nothing on, so the news waits for its end.
 class PointerNews {
