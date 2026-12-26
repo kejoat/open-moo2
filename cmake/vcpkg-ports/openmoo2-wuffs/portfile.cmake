@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 # Wuffs (readers of picture files, #1177): the project's own release file, one C file, unchanged. Only the file is put in
 # place here: src/formats compiles the parts we need with our own switches, so the memory check and the fuzzer see it.
+# Who compiles it: MSVC must not optimise it, because with /O2 it drops a check for the end of the data (docs/design/
+# own-pictures.md, "A check that the compiler dropped"); src/formats/src/wuffs_library.cpp sees to that in every build.
 # The same file (same hash) lies in google/wuffs, folder release/c.
 # A new version: `version-semver` in vcpkg.json, both hashes below, THIRD_PARTY_NOTICES.md (docs/release.md).
 set(VCPKG_BUILD_TYPE release)  # no library, so nothing for debug
