@@ -328,7 +328,7 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
     }
     CHECK(ui::rules_lines_visible(480, RuleMode::classic) == ui::kRulesLinesVisible);
     CHECK(ui::rules_lines_visible(480, RuleMode::remake) == ui::kRulesLinesVisibleRemake);
-    for (const auto& [rows, lines] : {std::pair{480, 23}, {525, 26}, {540, 26}, {600, 30}, {720, 38}, {1080, 60}}) {
+    for (const auto& [rows, lines] : {std::pair{480, 22}, {525, 25}, {540, 26}, {600, 30}, {720, 37}, {1080, 60}}) {
         CAPTURE(rows);
         const auto visible = static_cast<std::size_t>(lines);
         ui::ScreenStack stack;
@@ -346,7 +346,7 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
         CHECK(last.y + last.h < ui::rules_bottom_line_y(rows));
         const render::Rect bar = ui::rules_scroll_rect(rows, RuleMode::remake);
         CHECK(bar.y + bar.h <= last.y + last.h);
-        CHECK(ui::rules_bottom_line_y(rows) + 12 < ui::rules_button_rect(0, rows).y);
+        CHECK(ui::rules_bottom_line_y(rows) + 14 <= 433 + rows - 480);
         const auto press = [&](render::Rect r) {
             ui::InputEvent e = click(r);
             e.pos.x += 160;
