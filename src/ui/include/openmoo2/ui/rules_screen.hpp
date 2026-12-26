@@ -20,6 +20,7 @@
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -113,7 +114,11 @@ private:
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
     void fit_empires();
-    void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
+    void look_at_language() {
+        if (language_now_) {
+            language_ = language_now_();
+        }
+    }
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
@@ -136,7 +141,7 @@ private:
     std::shared_ptr<const ConsoleArt> art_;
     std::span<const sim::RuleOptionDef> registry_;
     Accept accept_;
-    Language language_ = Language::english;
+    LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
     sim::ShapeNow shape_now_{};
     RulesState state_{};
