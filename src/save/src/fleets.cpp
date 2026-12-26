@@ -15,6 +15,7 @@
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -145,7 +146,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     const sim::GalaxyView seen = sim::galaxy_view(*game, viewer, options);
     const Player& me = save.players[viewer];
     // A lore officer shows the owners as the race pick does (seen in the original, #675).
-    const bool all_seeing = me.raw[kPlayerAllSeeingOffset] != 0 || me.raw[kPlayerGalacticLoreOffset] != 0;
+    const bool all_seeing = sim::empire_sees_all(me.raw);
 
     sim::FleetsView out;
     out.viewer = viewer;

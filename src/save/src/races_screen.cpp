@@ -18,6 +18,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/espionage.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -55,8 +56,9 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
     view.difficulty = static_cast<std::uint8_t>(turn->difficulty);
 
     // The list: the met empires in empire order (first pass), then the eliminated ones and, for a viewer that sees
-    // everything (the lore skill), every other empire (docs/re/diplomacy-screen.md "Which empires are listed").
-    const bool sees_all = me.raw[kPlayerGalacticLoreOffset] != 0;
+    // everything (the lore skill or the race pick), every other empire (docs/re/diplomacy-screen.md "Which empires are
+    // listed").
+    const bool sees_all = sim::empire_sees_all(me.raw);
     view.sees_all = sees_all;
     std::vector<std::size_t> listed;
     for (std::size_t o = 0; o < count; ++o) {

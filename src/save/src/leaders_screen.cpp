@@ -19,6 +19,7 @@
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -199,7 +200,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
             view.capital_star = static_cast<std::int16_t>(save.planets[capital].star);
         }
     }
-    const bool all_seeing = viewer < save.players.size() && save.players[viewer].raw[kPlayerGalacticLoreOffset] != 0;
+    const bool all_seeing = viewer < save.players.size() && sim::empire_sees_all(save.players[viewer].raw);
     for (std::size_t s = 0; s < star_count; ++s) {
         const Star& star = save.stars[s];
         sim::LeadersStar out;

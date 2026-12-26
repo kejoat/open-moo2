@@ -8,6 +8,7 @@
 #include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -26,10 +27,9 @@ constexpr int shOwner = 0x63, shLeader = 0x74;
 constexpr int ldRef = 0x35, ldState = 0x39, ldOwner = 0x3A, ldKind = 0x23, ldAux = 0x37;
 constexpr int leaders_count = 67;
 constexpr int pElim = 0x24, pContact = 0x584, pTreaty = 0x627, pTreaty2 = 0x62F, pTreaty3 = 0x637, pTreaty4 = 0x63F,
-              pSeeAll = 0xE75, pSeeAll2 = 0x8BA, pTreasury = 0x32, pTotalA = 0x36, pTotalB = 0x40, pKiller = 0x204,
-              pMaster = 0xE72, pSpies = 0xE57, pAreas = 0xC4, pFlags8 = 0x21C, pOrion = 0x1EF, pAntares = 0x1F0,
-              pCouncil = 0x1F1, pConquered = 0x1F2, pCaptured = 0x202, pPicks = 0x89F, pTechFlag = 0x155,
-              pTechState = 0x117;
+              pTreasury = 0x32, pTotalA = 0x36, pTotalB = 0x40, pKiller = 0x204, pMaster = 0xE72, pSpies = 0xE57,
+              pAreas = 0xC4, pFlags8 = 0x21C, pOrion = 0x1EF, pAntares = 0x1F0, pCouncil = 0x1F1, pConquered = 0x1F2,
+              pCaptured = 0x202, pPicks = 0x89F, pTechFlag = 0x155, pTechState = 0x117;
 constexpr int areas = 0x53, flags8 = 8;
 constexpr int costTotalAt = 0x1B, costFlagsAt = 0x1F;
 
@@ -203,7 +203,7 @@ PerEmpire<int> Endgame::star_colony_counts(int star, bool restrict_to_visible) c
 // Whose colour a star gets on the map: the current player if present, else who has most colonies.
 int Endgame::star_mark(int star) const {
     auto& pl = s_.players;
-    const bool restrict_to_visible = !(pl.u8(s_.current, pSeeAll) != 0 || pl.u8(s_.current, pSeeAll2) != 0);
+    const bool restrict_to_visible = !empire_sees_all(pl.record(s_.current));
     const auto arr = star_colony_counts(star, restrict_to_visible);
     if (empire_entry(arr, s_.current) > 0) {
         return s_.current;

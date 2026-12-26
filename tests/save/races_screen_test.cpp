@@ -131,6 +131,22 @@ TEST_CASE("races screen view: the lore skill lists every other empire, at most s
     CHECK(v.rows[6].empire == 7);
 }
 
+TEST_CASE("races screen view: the race pick lists every other empire too, without it only the met ones (#1435)",
+          "[save][races]") {
+    save::Bytes b = crafted_save();
+    meet(b, 4);
+    const sim::RacesView without = view_of(b);
+    CHECK_FALSE(without.sees_all);
+    CHECK(without.rows.size() == 1);
+    b[player_at(0) + save::kPlayerAllSeeingOffset] = 1;
+    const sim::RacesView v = view_of(b);
+    CHECK(v.sees_all);
+    REQUIRE(v.rows.size() == 7);
+    CHECK(v.rows[0].empire == 4);
+    CHECK(v.rows[1].empire == 1);
+    CHECK_FALSE(v.rows[1].contact);
+}
+
 TEST_CASE("races screen view: the treaty facts, the spies and the ignore mark of a panel", "[save][races]") {
     save::Bytes b = crafted_save();
     meet(b, 2);

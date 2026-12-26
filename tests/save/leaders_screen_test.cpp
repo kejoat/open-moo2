@@ -9,6 +9,8 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "synthetic_save.hpp"
 
@@ -218,6 +220,21 @@ TEST_CASE("leaders screen view: the place of a working leader and the star line"
     CHECK(v.stars[5].leader_eta == 2);
     CHECK_FALSE(v.stars[5].leader.empty());
     CHECK(v.stars[4].leader.empty());
+}
+
+TEST_CASE("leaders screen view: a star not visited is known with either way to see everything (#1436)",
+          "[save][leaders]") {
+    constexpr std::size_t kStar = 3;
+    for (const std::size_t byte : {std::size_t{0}, save::kPlayerAllSeeingOffset, save::kPlayerGalacticLoreOffset}) {
+        CAPTURE(byte);
+        save::Bytes b = crafted_save({});
+        b[star_at(kStar) + save::kStarExploredOffset] = 0;  // not visited
+        if (byte != 0) {
+            b[player_at(0) + byte] = 1;
+        }
+        const sim::LeadersView v = view_of(b);
+        CHECK(v.stars[kStar].map.explored == (byte != 0));
+    }
 }
 
 TEST_CASE("leaders screen view: the colony page's system displays cover the capital's star", "[save][leaders]") {
