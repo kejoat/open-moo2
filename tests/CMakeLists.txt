@@ -20,6 +20,18 @@ target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT
 catch_discover_tests(openmoo2_tests PROPERTIES ENVIRONMENT_MODIFICATION
                      "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp:print_suppressions=0")
 
+# A small program of its own with the tests of core and of the readers of files, the player's own pictures among them
+# (#1401). The server builds it with the preset windows-checked beside its complete debug build, because MSVC once
+# dropped a check only where it optimises (docs/design/own-pictures.md, "A check that the compiler dropped"). Only
+# built when it is named; all its tests are in openmoo2_tests, too. Left out: the tests that need the original's files.
+file(GLOB OPENMOO2_READER_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/core/*_test.cpp"
+     "${CMAKE_CURRENT_SOURCE_DIR}/formats/*_test.cpp")
+list(FILTER OPENMOO2_READER_TEST_SOURCES EXCLUDE REGEX "_data_test\\.cpp$")
+add_executable(openmoo2_reader_tests EXCLUDE_FROM_ALL ${OPENMOO2_READER_TEST_SOURCES} quiet_crt_dialogs.cpp log_reset.cpp)
+target_link_libraries(openmoo2_reader_tests PRIVATE openmoo2::core openmoo2::formats Catch2::Catch2WithMain)
+openmoo2_configure_target(openmoo2_reader_tests)
+target_compile_definitions(openmoo2_reader_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
 # The number of the build is that of its sources (#943); a hidden test, since only here both belong together.
 add_test(NAME build_number COMMAND openmoo2_tests "[.build-number]")
 
