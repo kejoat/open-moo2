@@ -24,16 +24,20 @@ nothing is published yet.
   administrator rights (the setup offers "all users" if you want it) and adds start menu entries **OpenMOO2** (Remake)
   and **OpenMOO2 Classic** (the original's 640x480 picture); the task *desktop shortcuts* adds both to the desktop.
   The task **portable mode** puts `portable.txt` next to the program: saves, settings and the imported game then stay in
-  the folder `userdata` beside it (choose a folder you can write to, e.g. on a USB stick); a portable install has no
-  uninstaller and no start menu entries. The setup is not code-signed yet, so Windows SmartScreen may warn about an
+  the folder `userdata` beside it (choose a folder you can write to, e.g. on a USB stick). The setup refuses it in the
+  folder of an installed copy, whose saves and settings the program would no longer find, and below *Program Files*. A
+  portable install has no uninstaller and no start menu entries. The setup is not code-signed yet, so Windows SmartScreen may warn about an
   unknown publisher. Unattended:
   `OpenMOO2-<version>-setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER [/DIR="..."] [/TASKS="portable,desktopicon"] [/LOG="setup.log"]`.
   Updating and uninstalling keep saves, settings and the imported game (`%APPDATA%\OpenMOO2`, `openmoo2.ini` and `logs` in
-  the program folder, or `userdata` of a portable folder); delete them by hand to remove them.
+  the program folder, or `userdata` of a portable folder); delete them by hand to remove them. Only the
+  rule tables in `data\rules\classic-1.31` are the program's own: an update replaces all `*.rules` files there, added
+  ones included.
 - **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
   the action *OpenMOO2 Classic*; `./OpenMOO2-<version>-x86_64.AppImage --classic` starts Classic, and
   `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool.
-- **macOS:** only built in CI to see that it compiles; no package, not tested.
+- **macOS:** no package, not tested. The plan is to check on the server that it compiles
+  ([ADR 0010](decisions/0010-platforms-and-packaging.md)); this check does not exist yet.
 
 **What the system needs.** Windows 10 version 1903 or later, or Windows 11, 64 bit; the Visual C++ runtime is inside
 the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and a C library at

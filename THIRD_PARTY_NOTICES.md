@@ -11,11 +11,25 @@ Libraries (fetched with vcpkg, not part of this repository; versions pinned by t
 | [SDL3](https://libsdl.org/) | window, events (platform layer only) | zlib |
 | [spdlog](https://github.com/gabime/spdlog) (with [fmt](https://github.com/fmtlib/fmt)) | logging backend (core, private) | MIT |
 | [cpptrace](https://github.com/jeremy-rifkin/cpptrace) | stack traces in crash reports (core, private) | MIT |
+| [libdwarf](https://github.com/davea42/libdwarf-code) | Linux: names in stack traces (brought by cpptrace) | LGPL-2.1 |
+| [zlib](https://zlib.net/), [zstd](https://github.com/facebook/zstd) | Linux: compressed debug information (brought by libdwarf) | Zlib, BSD-3-Clause |
+| [liburing](https://github.com/axboe/liburing) | Linux: file access (brought by SDL3) | MIT or LGPL-2.1 |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that
 build (folder `licenses`, `<library>.txt`). The folder lists every library that was built for the package, on Linux also
 some that the program only loads from the system when it runs.
+
+Parts of the packages that do not come from vcpkg:
+
+| Part | Where | Licence |
+|---|---|---|
+| [AppImage type-2 runtime](https://github.com/AppImage/type2-runtime/tree/20251108), with musl, libfuse, squashfuse, zstd, zlib and mimalloc | the start program at the beginning of the AppImage, unchanged | MIT; the libraries MIT, LGPL-2.1, BSD, Zlib: `licenses/appimage-runtime.txt` |
+| [Inno Setup](https://jrsoftware.org/isinfo.php) | the Windows setup and the uninstaller | Inno Setup License: `licenses/inno-setup.txt` |
+| [Microsoft Visual C++ runtime](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files) (`msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`) | Windows: files beside the programs, unchanged | Microsoft Software License Terms |
+
+Their texts are kept in `packaging/licenses/` (those of Microsoft: the link). A new version of the AppImage runtime or of
+Inno Setup needs a look at its licences too.
 
 ## Website (`website/`, issue #64)
 
