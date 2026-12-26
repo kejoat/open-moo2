@@ -96,14 +96,26 @@ std::string kind_text(const FieldDef& f) {
     return {};
 }
 
+// Records of a region: the colony and ship tables are longer in a game with more room (SaveLayout::more_room).
+std::size_t records_of(const SaveFile& s, const RegionDef& r) {
+    switch (store_of(r.name)) {
+        case Store::colony:
+            return s.colonies.size();
+        case Store::ship:
+            return s.ships.size();
+        default:
+            return r.count;
+    }
+}
+
 // The bytes of one record (a copy) or an error.
 Expected<Bytes, SaveError> load_record(const SaveFile& s, const RegionDef& r, std::size_t index,
                                        std::string_view file) {
     const std::uint64_t at = record_offset(r, index);
-    if (index >= r.count) {
+    if (index >= records_of(s, r)) {
         return Unexpected{make_error(
             SaveErrorCode::unknown_field, file, at,
-            std::format("{} does not exist: region '{}' has {} record(s)", label(r, index), r.name, r.count))};
+            std::format("{} does not exist: region '{}' has {} record(s)", label(r, index), r.name, records_of(s, r)))};
     }
     const auto missing = [&](std::size_t have) {
         return make_error(

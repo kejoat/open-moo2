@@ -73,7 +73,8 @@ constexpr std::array<OriginalTable, 7> kOriginalTables{{
 }};
 static_assert(kRemakeTableNames.size() == kOriginalTables.size());
 
-// Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the player table with 13 empires.
+// Slots of a table in a layout: the star and planet tables grow with a larger galaxy, the player table with 13 empires,
+// the colony and ship tables in a game with more room.
 std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     if (t.name == "star") {
         return layout.star_slots;
@@ -83,6 +84,12 @@ std::size_t table_slots(const OriginalTable& t, const SaveLayout& layout) {
     }
     if (t.name == "player") {
         return layout.player_slots();
+    }
+    if (t.name == "colony") {
+        return layout.colony_slots;
+    }
+    if (t.name == "ship") {
+        return layout.ship_slots;
     }
     return t.slots;
 }
@@ -534,6 +541,12 @@ private:
             out_.wide_tail.assign(s.payload.begin(), s.payload.end());
             return std::nullopt;
         }
+        if (tag == "ROOM") {
+            if (auto e = once(s, seen_room_)) {
+                return e;
+            }
+            return room(s);
+        }
         if (tag == "CAMP") {
             if (auto e = once(s, seen_camp_)) {
                 return e;
@@ -761,6 +774,33 @@ private:
         if (!state) {
             return missing_key(s, "state");
         }
+        return std::nullopt;
+    }
+
+    // ROOM: the slots of the colony and the ship table.
+    std::optional<RemakeError> room(const Section& s) {
+        Pairs pairs;
+        if (auto e = lines(s, pairs)) {
+            return e;
+        }
+        RemakeSave::Room out;
+        bool colonies = false, ships = false;
+        for (const auto& [key, value] : pairs) {
+            const bool colony = key == "colonies";
+            if (!colony && key != "ships") {
+                return bad_key(s, key, value, "unknown key; update OpenMOO2");
+            }
+            if (auto e = twice(s, key, colony ? colonies : ships)) {
+                return e;
+            }
+            if (!parse_number(value, colony ? out.colonies : out.ships)) {
+                return bad_key(s, key, value, "not a number 0..4294967295");
+            }
+        }
+        if (!colonies || !ships) {
+            return missing_key(s, colonies ? "ships" : "colonies");
+        }
+        out_.room = out;
         return std::nullopt;
     }
 
@@ -1080,7 +1120,8 @@ private:
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
-         seen_wind_ = false, seen_emps_ = false, seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
+         seen_wind_ = false, seen_emps_ = false, seen_room_ = false, seen_camp_ = false, seen_misn_ = false,
+         seen_cdef_ = false;
 };
 
 // ---- writing ----
@@ -1472,6 +1513,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!save.wide_tail.empty()) {
         w.section(out, "EMPS", save.wide_tail);
     }
+    if (save.room) {
+        w.section(out, "ROOM", std::format("colonies {}\nships {}\n", save.room->colonies, save.room->ships));
+    }
     for (const auto& [tag, lines] : {std::pair{"CAMP", &save.campaign_run}, std::pair{"MISN", &save.campaign_map}}) {
         std::string text;
         for (const std::string& line : *lines) {
@@ -1658,6 +1702,10 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     out.blobs.push_back({.name = std::string{kBlobOriginalHeader}, .bytes = Bytes(b.begin(), b.begin() + kHeaderSize)});
     out.blobs.push_back({.name = std::string{kBlobOriginalTail}, .bytes = save.tail});
     out.wide_tail = save.wide_tail;
+    if (layout.more_room()) {
+        out.room = {.colonies = static_cast<std::uint32_t>(layout.colony_slots),
+                    .ships = static_cast<std::uint32_t>(layout.ship_slots)};
+    }
     OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the original layout taken over, origin {}, rule set {}, sidecar {}",
                        log::untrusted(name), b.size(), log::untrusted(out.meta.origin),
                        log::untrusted(out.meta.ruleset), settings.has_value());
@@ -1676,7 +1724,8 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
                        std::format("does not fit the {}: {}", larger ? "game's tables" : "original's save", detail))};
     };
     // A larger galaxy: the image grows with the slots of its star and planet tables. A game for 13 empires: with the
-    // player table, every other table of layout 2 and the section EMPS has to belong to it (checked below).
+    // player table, every other table of layout 2 and the section EMPS has to belong to it (checked below). A game with
+    // more room: the section ROOM names the slots, and both tables have to have them.
     SaveLayout layout;
     if (larger) {
         const RemakeTable* players = save.table("player");
@@ -1692,6 +1741,17 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
         if (layout.star_slots > kMaxGameStarSlots || layout.planet_slots > kMaxGameStarSlots * 5) {
             return unfit(std::format("{} star and {} planet slots (the game holds at most {} stars)", layout.star_slots,
                                      layout.planet_slots, kMaxGameStarSlots));
+        }
+        if (save.room) {
+            layout.colony_slots = save.room->colonies;
+            layout.ship_slots = save.room->ships;
+            if (!layout.more_room() || layout.colony_slots < kColonySlots || layout.ship_slots < kShipSlots ||
+                layout.colony_slots > static_cast<std::size_t>(sim::kMostColonySlots) ||
+                layout.ship_slots > static_cast<std::size_t>(sim::kMostShipSlots)) {
+                return unfit(std::format("room for {} colonies and {} ships (the game holds {} to {} and {} to {})",
+                                         layout.colony_slots, layout.ship_slots, kColonySlots, sim::kMostColonySlots,
+                                         kShipSlots, sim::kMostShipSlots));
+            }
         }
     }
     if (save.generator != kRemakeGenerator) {

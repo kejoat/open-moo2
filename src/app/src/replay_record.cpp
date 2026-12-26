@@ -25,6 +25,8 @@ namespace {
 // The record's magic and the limits a damaged or hostile record is held to.
 constexpr std::string_view kMagic = "RPL1";
 constexpr std::string_view kWideMagic = "RPL2";  // of a game for 13 empires; the rest is the same
+// Of a game with more colony and ship slots (#1382): behind the star slots stand these two and whether it is wide.
+constexpr std::string_view kRoomMagic = "RPL3";
 constexpr std::size_t kMaxImage = std::size_t{4} << 20U;
 constexpr std::size_t kMaxEntries = 1'000'000;
 constexpr std::size_t kMaxInTurn = 20'000;  // entries between two ends of a turn: far more than people give orders
@@ -125,7 +127,8 @@ private:
 bool same_shape(const ReplayRecord& record, const save::SaveFile& game, std::size_t image_size) {
     const save::SaveLayout layout = save::SaveLayout::of(game);
     return record.image_size == image_size && record.planet_slots == layout.planet_slots &&
-           record.star_slots == layout.star_slots && record.wide == layout.wide;
+           record.star_slots == layout.star_slots && record.wide == layout.wide &&
+           record.colony_slots == layout.colony_slots && record.ship_slots == layout.ship_slots;
 }
 
 // A turn that waits in the save brings the invaders' tables it began with, but only after the recording has begun.
@@ -258,7 +261,8 @@ std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data) 
 
 // The record as bytes, with the digest of the last state.
 ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
-    const std::string_view magic = r.wide ? kWideMagic : kMagic;
+    const bool room = r.colony_slots != save::kColonySlots || r.ship_slots != save::kShipSlots;
+    const std::string_view magic = room ? kRoomMagic : r.wide ? kWideMagic : kMagic;
     ReplayBytes out(magic.begin(), magic.end());
     put_text(out, r.version);
     put_text(out, r.rules_hash);
@@ -269,6 +273,11 @@ ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
     }
     put_number(out, r.planet_slots);
     put_number(out, r.star_slots);
+    if (room) {
+        put_number(out, r.colony_slots);
+        put_number(out, r.ship_slots);
+        out.push_back(r.wide ? 1 : 0);
+    }
     put_number(out, r.image_size);
     put_bytes(out, r.start);
     put_text(out, r.invader_prices);
@@ -300,7 +309,8 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     Reader in(bytes);
     const auto magic = in.take(kMagic.size());
     const bool wide = in.ok() && std::ranges::equal(magic, kWideMagic);
-    if (!in.ok() || (!wide && !std::ranges::equal(magic, kMagic))) {
+    const bool room = in.ok() && std::ranges::equal(magic, kRoomMagic);
+    if (!in.ok() || (!wide && !room && !std::ranges::equal(magic, kMagic))) {
         return damaged("start");
     }
     ReadReplay out;
@@ -318,6 +328,14 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     }
     r.planet_slots = in.upto(kMaxPlanets);
     r.star_slots = in.upto(kMaxStars);
+    if (room) {
+        r.colony_slots = in.upto(sim::kMostColonySlots);
+        r.ship_slots = in.upto(sim::kMostShipSlots);
+        r.wide = in.byte() != 0;
+        if (r.colony_slots < save::kColonySlots || r.ship_slots < save::kShipSlots) {
+            return damaged("tables");
+        }
+    }
     r.image_size = in.upto(kMaxImage);
     r.start = in.bytes();
     r.invader_prices = in.text(kMaxPrices);
@@ -391,6 +409,8 @@ void ReplayRecorder::start(const Session& session) {
                                    session.sidecar ? session.sidecar->options : std::vector<std::string>{});
     r.planet_slots = static_cast<std::uint32_t>(layout.planet_slots);
     r.star_slots = static_cast<std::uint32_t>(layout.star_slots);
+    r.colony_slots = static_cast<std::uint32_t>(layout.colony_slots);
+    r.ship_slots = static_cast<std::uint32_t>(layout.ship_slots);
     r.wide = layout.wide;
     r.image_size = static_cast<std::uint32_t>(image.size());
     r.start = replay_patch(ReplayBytes(image.size(), 0), image);
