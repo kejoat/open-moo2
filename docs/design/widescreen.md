@@ -617,7 +617,7 @@ Nothing is repeated above or below; only a window higher than 4:3 has rows left 
 
 **Way in and out:** the scale changes with the screen, so it has to happen while the picture is black. Audience, answer and news fade out as in the
 original; what follows stands there at once (the map after the news fades in). Council and invaders' room open and close with a hard cut in the original: where
-the scale differs, and only there, the Remake lets the old picture fade out first (0.3 s, `ScreenStack::set_scene_fades`). With fades switched off
+the scale can differ (always with a picture size of the player's own, #1117), and only there, the Remake lets the old picture fade out first (0.3 s, `ScreenStack::set_scene_fades`). With fades switched off
 the jump is seen together with the change of the picture. Boxes over a scene change no scale.
 
 **Sides (#618, decision S115):** the painting stands in a frame before the calm, darkened star field that surrounds the other screens: at both sides, from the top
