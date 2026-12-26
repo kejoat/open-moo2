@@ -21,6 +21,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -31,6 +32,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/tactical_screen.hpp"
 #include "seat_table.hpp"
 
 using namespace openmoo2;
@@ -835,4 +837,64 @@ TEST_CASE("hotseat: the Remake asks when a closed window can save nowhere (#603,
         press(*t, ui::Key::character, 'y');
         CHECK(t->stack.finished());
     }
+}
+
+// Everybody is done in the save, so the turn waits below the Rules window: its battles took the rules from before the
+// choice, the rest of the turn those of the player.
+TEST_CASE(
+    "hotseat: the Remake fights the first battles of an original save by the chosen rules (#1331, needs MOO2_LBX_DIR)",
+    "[app][hotseat][data]") {
+    const Given given;
+    const fs::path file = given.made([](save::SaveFile& g) {
+        prepare(g);
+        war(g, 0, 2);
+        g.header.raw[kTacticalOff] = 0;
+        add_ships(g, kWarship, star_of(g, 2), 0, 6);
+        save::set_turn_done(g, 0, true);
+        save::set_turn_done(g, 1, true);
+    });
+    const auto to_battle = [](Table& t) {
+        for (int n = 0; n < 60 && t.shown() != "tactical"; ++n) {
+            INFO("window " << n << " " << t.shown());
+            if (t.shown() == "battle-target") {
+                choose_target(t);
+            } else if (t.shown() == "confirm-box") {
+                press(t, ui::Key::character, 'y');
+            } else {
+                t.click({320, 300});
+            }
+        }
+        REQUIRE(t.shown() == "tactical");
+        const auto* battle = dynamic_cast<const ui::TacticalScreen*>(t.stack.top());
+        REQUIRE(battle != nullptr);
+        REQUIRE(battle->run() != nullptr);
+        CHECK(battle->run()->combat->fix_system_exact_damage);
+        REQUIRE(t.session.turn);
+        CHECK(t.session.turn->options.ship_initiative);
+    };
+    Table t;
+    t.options.data_dir = given.dir;
+    t.session.rules = given.rules;
+    t.session.game_mode = save::SidecarMode::modern;
+    t.session.program_mode = save::SidecarMode::modern;
+    t.session.save_dir = given.folder / "saves";
+    t.session.comforts = ComfortFeatures{};
+    auto loaded = app::load_game(t.options, t.session, file, true);
+    INFO((loaded ? std::string{} : loaded.error()));
+    REQUIRE(loaded.has_value());
+    REQUIRE(loaded->rules_window);
+    t.stack.push(std::move(loaded->map));
+    t.stack.push(std::move(loaded->rules_window));
+    for (int n = 0; n < kScreenTicks; ++n) {
+        t.stack.tick();
+    }
+    REQUIRE(t.stack.size() == 2);
+    REQUIRE(app::store_import_rules(t.session, {"fix.combat.system_exact_damage", "opt.combat.ship_initiative"}));
+    t.stack.request(ui::Transition::pop());
+    to_battle(t);
+    // Saved in this battle: the save goes on with the same rules.
+    REQUIRE(app::write_auto_save(t.session).empty());
+    const auto again = given.open(t.session.save_dir / "SAVE10.omsave");
+    to_battle(*again);
+    CHECK(again->session.data_notice.empty());
 }
