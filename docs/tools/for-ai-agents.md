@@ -272,8 +272,8 @@ save), `remake-<reason>` (`not-remake-save`, `newer-format`, `truncated`, `check
 `openmoo2-tool --json save info SAVE1.GAM`. `data`: `file`, `format` ("original" | "remake"), `size_bytes`,
 `standard_size` (bool), `description`, `stardate` (text), `stardate_x10`, `save_slot`, `rng_seed`, `stars`, `planets`,
 `colonies`, `players`: `[{"index", "leader", "race", "treasury_bc"}]`, `ships`, `tail_bytes`. A remake save adds
-`format_version` (text), `from_newer` (bool), `remake_version`, `ruleset`, `overlays`, `options`, `mods` (lists of
-text), `rules_hash`, `origin`, `origin_sha256`, `journal_entries`, `tables`: `[{"name", "layout", "record_size",
+`format_version` (text), `from_newer` (bool), `remake_version`, `ruleset`, `overlays`, `options`, `mods`, `changed_numbers` (lists
+of text), `rules_hash`, `origin`, `origin_sha256`, `journal_entries`, `tables`: `[{"name", "layout", "record_size",
 "slots", "count"}]`, `fits_original` (bool), `fit_error`. A remake save larger than the original's tables has no
 `size_bytes`, `standard_size`, `stars`, `planets`, `colonies`, `players`, `ships`, `tail_bytes`.
 
@@ -299,3 +299,19 @@ Without `--all` only used records are listed. The answer is large: ask for one r
 decides. `data` (strings): `in`, `out`, `direction` ("import" | "export"), `bytes`, `sidecar` (import: "used" |
 "none"; export: the file name written, or "none"), `origin` (import only), `warnings` (only when there is something to
 say).
+
+### mod check
+
+`openmoo2-tool --json mod check FILE|FOLDER [--rules DIR]`: whether the game can use a mod. `data`: `id`, `version`, `title`, `sha256` (empty for
+a folder), `content_sha256`, `numbers`: `[{"name", "value", "before"}]`, `warnings`: `[{"warning", "file", "line", "text"}]`. Errors: `bad-mod`
+(the message has every mistake, one to a line), `file-not-found`, `bad-rules`, `rules-not-found`.
+
+### mod pack
+
+`openmoo2-tool --json mod pack FOLDER FILE.ommod [--force] [--rules DIR]`: checks the folder and writes it as one file. `data` (strings): `file`,
+`files`, `bytes`, `sha256`. Errors as `mod check`, and `output-exists`, `io`.
+
+### mod rules
+
+`openmoo2-tool --json mod rules [BEGINNING] [--rules DIR]`: every table of the rules a mod can change. `data`: `tables`: `[{"name", "rows",
+"columns", "lowest", "highest", "values"}]`, `values` row by row. Error: `no-such-rule`.

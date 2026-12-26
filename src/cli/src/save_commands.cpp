@@ -180,6 +180,7 @@ void remake_info(const save::RemakeSave& rs, const std::string& fit_error, Comma
     r.data.emplace_back("overlays", join(m.overlays));
     r.data.emplace_back("options", join(m.options));
     r.data.emplace_back("mods", join(mods));
+    r.data.emplace_back("changed_numbers", std::to_string(rs.rule_changes.lines().size()));
     r.data.emplace_back("rules_hash", m.rules_hash.empty() ? "-" : m.rules_hash);
     r.data.emplace_back("origin", m.origin);
     if (!m.origin_sha256.empty()) {
@@ -214,10 +215,12 @@ void remake_info(const save::RemakeSave& rs, const std::string& fit_error, Comma
     }
     json += std::format(
         ", \"format_version\": {}, \"from_newer\": {}, \"remake_version\": {}, \"ruleset\": {}, \"overlays\": {}, "
-        "\"options\": {}, \"mods\": {}, \"rules_hash\": {}, \"origin\": {}, \"origin_sha256\": {}, "
+        "\"options\": {}, \"mods\": {}, \"changed_numbers\": {}, \"rules_hash\": {}, \"origin\": {}, "
+        "\"origin_sha256\": {}, "
         "\"journal_entries\": {}, \"tables\": [{}], \"fits_original\": {}, \"fit_error\": {}",
         json_quote(format), rs.from_newer ? "true" : "false", json_quote(m.remake_version), json_quote(m.ruleset),
-        json_list(m.overlays), json_list(m.options), json_list(mod_json), json_quote(m.rules_hash),
+        json_list(m.overlays), json_list(m.options), json_list(mod_json),
+        json_list({rs.rule_changes.lines().begin(), rs.rule_changes.lines().end()}), json_quote(m.rules_hash),
         json_quote(m.origin), json_quote(m.origin_sha256), rs.journal.size(), tables_json,
         fit_error.empty() ? "true" : "false", json_quote(fit_error));
 }
