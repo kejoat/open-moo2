@@ -28,6 +28,10 @@ struct CombatWeapon {
     std::int32_t dmax = 0;
 };
 
+// Who is lost when ships that hold each other in black holes are due in the same round (#756): as in the original those
+// of the side that is counted first, whose own victims are free then; everybody who is due; or the defender's.
+enum class BlackHoleTie : std::uint8_t { as_original, all_lost, defender_lost };
+
 // The combat values of one rule set.
 struct CombatRules {
     friend bool operator==(const CombatRules&, const CombatRules&) = default;
@@ -62,6 +66,7 @@ struct CombatRules {
     bool fix_captured_on_the_way = false;            // fix.leaders.captured_on_the_way (#816)
     bool fix_monster_news = false;                   // fix.events.monster_news: also when nobody is left (#825)
     bool fix_waste_for_all = false;                  // fix.events.waste_for_all (#826)
+    BlackHoleTie black_hole_tie{};                   // opt.combat.black_holes_* (#756)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
     // A weapon's row; an unknown id gives zeros.

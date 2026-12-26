@@ -976,6 +976,21 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Option: yours retreat too, by the same rule, if you own another colony.",
      "1.31: Spielt AUTO deine Schiffe, kämpfen sie einen aussichtslosen Kampf zu Ende; die der Computergegner fliehen. "
      "Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt."},
+    {"opt.combat.black_holes_all_lost", O, false, true, "Black holes: both ships are lost",
+     "Schwarze Löcher: beide Schiffe verloren",
+     "1.31: when two ships hold each other in black holes and both are due in the same round, the attacker's ship is "
+     "lost and the defender's is free. Option: both are lost.",
+     "1.31: Halten zwei Schiffe einander in schwarzen Löchern und sind beide in derselben Runde fällig, geht das "
+     "Schiff "
+     "des Angreifers verloren und das des Verteidigers ist frei. Option: Beide gehen verloren."},
+    {"opt.combat.black_holes_defender_lost", O, false, true, "Black holes: the defender's ship is lost",
+     "Schwarze Löcher: Verteidiger verliert",
+     "1.31: when two ships hold each other in black holes and both are due in the same round, the attacker's ship is "
+     "lost and the defender's is free. Option: the defender's ship is lost and the attacker's is free.",
+     "1.31: Halten zwei Schiffe einander in schwarzen Löchern und sind beide in derselben Runde fällig, geht das "
+     "Schiff "
+     "des Angreifers verloren und das des Verteidigers ist frei. Option: Das Schiff des Verteidigers geht verloren und "
+     "das des Angreifers ist frei."},
     {"opt.combat.one_shot_each", O, false, true, "One shot for each special weapon", "Ein Schuss je Spezialwaffe",
      "1.31: several trap weapons or planet breakers in one slot all go off at one target. Option: each shot "
      "uses one of them; the others can take another target. Changes battles.",
@@ -1157,6 +1172,26 @@ constexpr std::array<std::string_view, 4> kHeldBack{
     "fix.events.monster_leaves_once",   // monsters become far more dangerous, and nobody has tried how much (#826)
 };
 
+// The rules with more than two ways.
+constexpr std::array<RuleChoice, 1> kChoices{{
+    {"Two ships in each other's black hole",
+     "Zwei Schiffe im schwarzen Loch des anderen",
+     "Two ships hold each other in black holes, and both are due in the same round. Original: the attacker's ship is "
+     "lost "
+     "and the defender's is free (at the invaders' home the invaders' ship is lost). Both: both are lost. Defender: "
+     "the "
+     "defender's ship is lost and the attacker's is free. Click for the next way.",
+     "Zwei Schiffe halten einander in schwarzen Löchern, und beide sind in derselben Runde fällig. Original: Das "
+     "Schiff "
+     "des Angreifers geht verloren, das des Verteidigers ist frei (in der Heimat der Invasoren verlieren diese ihr "
+     "Schiff). Beide: Beide gehen verloren. Verteidiger: Sein Schiff geht verloren, das des Angreifers ist frei. Ein "
+     "Klick "
+     "wählt die nächste Möglichkeit.",
+     {{{"", "original", "Original"},
+       {"opt.combat.black_holes_all_lost", "both", "beide"},
+       {"opt.combat.black_holes_defender_lost", "defender", "Verteidiger"}}}},
+}};
+
 // The ids a preset switches on, sorted.
 std::vector<std::string> collect(std::span<const RuleOptionDef> registry, RuleMode mode, bool recommended_only) {
     std::vector<std::string> out;
@@ -1219,6 +1254,45 @@ bool retired_rule_option(std::string_view id) noexcept {
     return id == "fix.events.arrival_without_zoom";
 }
 
+// Rules with more than two ways.
+std::span<const RuleChoice> rule_choices() noexcept {
+    return kChoices;
+}
+
+const RuleChoice* rule_choice_of(std::string_view id) noexcept {
+    for (const RuleChoice& c : kChoices) {
+        if (!id.empty() && std::ranges::find(c.ways, id, &RuleChoice::Way::id) != c.ways.end()) {
+            return &c;
+        }
+    }
+    return nullptr;
+}
+
+std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept {
+    for (std::size_t i = 1; i < choice.ways.size(); ++i) {
+        if (std::ranges::find(enabled, choice.ways.at(i).id) != enabled.end()) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+void set_rule_choice(std::vector<std::string>& enabled, const RuleChoice& choice, std::size_t way) {
+    std::erase_if(enabled, [&](const std::string& id) { return rule_choice_of(id) == &choice; });
+    if (way > 0 && way < choice.ways.size()) {
+        enabled.emplace_back(choice.ways.at(way).id);
+        std::ranges::sort(enabled);
+    }
+    OPENMOO2_LOG_DEBUG("sim", "rule options: way {} of a choice taken, {} ids enabled", way, enabled.size());
+}
+
+bool exclude_each_other(std::string_view a, std::string_view b) noexcept {
+    const GalaxySetting* setting = galaxy_setting_of(a);
+    const RuleChoice* choice = rule_choice_of(a);
+    return a != b && ((setting != nullptr && setting == galaxy_setting_of(b)) ||
+                      (choice != nullptr && choice == rule_choice_of(b)));
+}
+
 // Which options a mode offers, and which of those can be switched on.
 bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept {
     return def.kind == RuleOptionKind::fix || mode == RuleMode::remake;
@@ -1279,7 +1353,7 @@ RulePreset detect_preset(std::span<const RuleOptionDef> registry, RuleMode mode,
 
 Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<const RuleOptionDef> registry,
                                                                       RuleMode mode, std::vector<std::string> enabled) {
-    // Every id once, known, offered in the mode and implemented; galaxy switches of one setting exclude each other.
+    // Every id once, known, offered in the mode and implemented; the ways of one choice exclude each other.
     std::erase_if(enabled, retired_rule_option);
     std::sort(enabled.begin(), enabled.end());
     const char* const mode_name = mode == RuleMode::classic ? "Classic" : "Remake";
@@ -1300,12 +1374,10 @@ Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<
             return Unexpected<std::string>{
                 std::format("rule option \"{}\" is not implemented yet and cannot be enabled", id)};
         }
-        if (const GalaxySetting* setting = galaxy_setting_of(id)) {
-            for (std::size_t j = 0; j < i; ++j) {
-                if (galaxy_setting_of(enabled[j]) == setting) {
-                    return Unexpected<std::string>{
-                        std::format("rule options \"{}\" and \"{}\" exclude each other", enabled[j], id)};
-                }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (exclude_each_other(enabled[j], id)) {
+                return Unexpected<std::string>{
+                    std::format("rule options \"{}\" and \"{}\" exclude each other", enabled[j], id)};
             }
         }
     }
@@ -1323,10 +1395,7 @@ std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> re
     std::size_t gone = 0;
     for (std::string& id : remembered) {
         const RuleOptionDef* d = find_rule_option(registry, id);
-        const GalaxySetting* setting = galaxy_setting_of(id);
-        const bool taken = setting != nullptr && std::any_of(kept.begin(), kept.end(), [&](const std::string& other) {
-                               return galaxy_setting_of(other) == setting;
-                           });
+        const bool taken = std::ranges::any_of(kept, [&](const std::string& o) { return exclude_each_other(o, id); });
         if (d != nullptr && selectable_in(*d, mode) && !taken) {
             kept.push_back(std::move(id));
         } else {

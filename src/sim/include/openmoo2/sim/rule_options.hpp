@@ -5,6 +5,7 @@
 // unintended bugs (`fix.<area>.<name>`, Classic and Remake) and for rule changes and enhancements (`opt.<area>.<name>`,
 // Remake only). All are off by default; "off" is exactly the original 1.31 behaviour. The set is chosen before a game
 // starts and stored in the save sidecar. Pure data and rules, no I/O.
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -56,6 +57,29 @@ inline constexpr std::string_view kShipInitiativeRule = "opt.combat.ship_initiat
 
 // A fix that is in no "Recommended" for now, although it works: the reason stands in the list in rule_options.cpp.
 [[nodiscard]] bool held_back(std::string_view id) noexcept;
+
+// A rule with more than two ways (#756): one way is the original's, with no option on; each other way is an option of
+// its own, and they exclude each other. The rules window shows one line for all of them. The settings of the galaxy
+// work the same way in their own window (galaxy_settings.hpp).
+struct RuleChoice {
+    struct Way {
+        std::string_view id;  // empty = the original's way
+        std::string_view name_en;
+        std::string_view name_de;
+    };
+    std::string_view name_en;
+    std::string_view name_de;
+    std::string_view help_en;
+    std::string_view help_de;
+    std::array<Way, 3> ways;  // the original's first
+};
+[[nodiscard]] std::span<const RuleChoice> rule_choices() noexcept;
+[[nodiscard]] const RuleChoice* rule_choice_of(std::string_view id) noexcept;  // null: an ordinary switch
+// The way a list of enabled ids chooses, and the change to another one; the list stays sorted.
+[[nodiscard]] std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept;
+void set_rule_choice(std::vector<std::string>& enabled, const RuleChoice& choice, std::size_t way);
+// Two options that cannot be on together: ways of one choice or steps of one setting of the galaxy.
+[[nodiscard]] bool exclude_each_other(std::string_view a, std::string_view b) noexcept;
 
 // Classic offers fixes only; Remake offers fixes and rule changes.
 [[nodiscard]] bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept;

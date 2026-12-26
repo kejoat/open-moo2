@@ -336,6 +336,7 @@ private:
     [[nodiscard]] bool computer_ship() const;
     [[nodiscard]] bool changed_side() const;
     void after_part();
+    void black_holes(int phase);  // of the side counted first (0) or second (1) in a round
     [[nodiscard]] int first_side() const;
     [[nodiscard]] int second_side() const;
     void ship_done();

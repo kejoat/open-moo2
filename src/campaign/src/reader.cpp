@@ -1313,6 +1313,11 @@ private:
                 } else if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
                     problem(o.line, std::format("the rule option {} {}", shown(id),
                                                 def == nullptr ? "does not exist" : "cannot be switched on yet"));
+                } else if (const auto other = std::ranges::find_if(
+                               out.options_on, [&](const std::string& o) { return sim::exclude_each_other(o, id); });
+                           !off && other != out.options_on.end()) {
+                    problem(o.line,
+                            std::format("the rule options {} and {} exclude each other", shown(*other), shown(id)));
                 } else {
                     (off ? out.options_off : out.options_on).push_back(id);
                 }
