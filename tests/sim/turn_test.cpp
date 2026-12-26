@@ -292,6 +292,36 @@ TEST_CASE("turn: the empire flags are cleared at step 18 and set by a negative i
     CHECK(t.interesting[7] == 0);
 }
 
+// The turn has to tell the spies where the blackout is; the races screen asks by itself
+// (tests/save/races_screen_test.cpp).
+TEST_CASE("turn: a spy leader at the star of a blackout does not help his spies (#1223)", "[sim][turn][espionage]") {
+    constexpr int kLeader = 5, kStar = 3, kBlackout = 25;
+    const TurnRules rules = classic_rules();
+    const auto attack = [&rules](int dark_star) {
+        TurnState t = empty_state();
+        t.num_players = 2;
+        t.players.w8(0, 0x584, 1);
+        t.players.w8(1, 0x585, 1);
+        t.leaders.w8(kLeader, 0x23, 1);     // a colony leader of empire 0
+        t.leaders.w8(kLeader, 0x27, 0x40);  // the plain spy skill: 2 at the first level
+        t.leaders.w8(kLeader, 0x39, 1);     // at his post
+        t.leaders.w16(kLeader, 0x35, kStar);
+        TurnHooks hooks;
+        keep_empires(hooks);
+        // The event runs just before the spies act, whatever the steps before made of it.
+        hooks.before_step = [dark_star](TurnState& s, int step) {
+            if (step == kStepSpyTurn) {
+                s.events.w8(kBlackout, 1, 4);
+                s.events.w16(kBlackout, 3, static_cast<std::uint16_t>(dark_star));
+            }
+        };
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        return t.espionage.skills[0];
+    };
+    CHECK(attack(kStar + 1) == 2);
+    CHECK(attack(kStar) == 0);
+}
+
 TEST_CASE("turn: a technology completed at step 31 updates drive, speed and range of the empires", "[sim][turn]") {
     const TurnRules rules = classic_rules();
     const std::size_t second_drive = 1, first_fuel = 0;
