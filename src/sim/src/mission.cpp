@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <set>
 
 #include "mission_orders.hpp"
 #include "openmoo2/core/log.hpp"
@@ -296,15 +297,14 @@ void carry_out(TurnState& game, const Mission& mission, MissionState& state, con
     }
 }
 
-// Whether the order ends the map, itself or by a goal it reaches; `goals` = goals already on the way there.
-bool ends_map(const Mission& mission, const CampaignOrder& order, std::size_t goals = 0) {
+// Whether the order ends the map, itself or by a goal it reaches; `seen` = the goals looked at, each once.
+bool ends_map(const Mission& mission, const CampaignOrder& order, std::set<int>& seen) {
     if (order.kind != CampaignOrderKind::end_goal) {
         return order.kind == CampaignOrderKind::end_map;
     }
     const MissionGoal* goal = entry(mission.goals, order.index);
-    return order.state == GoalState::reached && goal != nullptr && goals < mission.goals.size() &&
-           std::ranges::any_of(
-               goal->then, [&](const CampaignOrder& next) { return ends_map(mission, next, goals + 1); });
+    return order.state == GoalState::reached && goal != nullptr && seen.insert(order.index).second &&
+           std::ranges::any_of(goal->then, [&](const CampaignOrder& next) { return ends_map(mission, next, seen); });
 }
 
 // The events in their order; each at most once per evaluation. Before the first turn (`begins`) an event that ends the
@@ -320,7 +320,9 @@ void run_triggers(TurnState& game, const Mission& mission, MissionState& state, 
         if (!may || !holds(game, mission, state, trigger.when)) {
             continue;
         }
-        if (begins && std::ranges::any_of(trigger.then, [&](const CampaignOrder& o) { return ends_map(mission, o); })) {
+        std::set<int> seen;
+        if (begins &&
+            std::ranges::any_of(trigger.then, [&](const CampaignOrder& o) { return ends_map(mission, o, seen); })) {
             OPENMOO2_LOG_DEBUG("sim", "campaign: event {} ends the map, so it waits for the first turn", i);
             continue;
         }
