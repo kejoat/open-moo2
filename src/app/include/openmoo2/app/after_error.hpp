@@ -15,6 +15,7 @@ struct AfterError {
         unchanged,  // nothing was played since it was loaded: `file` still holds it
         saved,      // it is in `file`
         lost,       // it could not be saved; `why` is for the log
+        never,      // its campaign allows no saving
     };
     Game game = Game::none;
     std::filesystem::path file{};

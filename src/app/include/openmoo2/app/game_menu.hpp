@@ -64,8 +64,8 @@ struct MainMenuSaves {
     bool can_load = false;
 };
 [[nodiscard]] MainMenuSaves main_menu_saves(const Session& session);
-// Continue: loads the auto-save slot, or the newer save of a closed window (continue_slot). A newer game that was
-// saved after an error is only opened when the player says so (newer_error_save); NO goes on with the other one.
+// Continue: loads the auto-save slot, or the newer save of a closed window (continue_slot). In the Remake the player is
+// asked first when something else was written later (newer_states); NO goes on with that slot.
 [[nodiscard]] ui::Transition continue_game(const Options& options, Session& session);
 
 // The player leaves the program from inside a game: the game goes to the auto-save slot first, as in the original. An
