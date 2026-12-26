@@ -91,6 +91,8 @@ struct TacticalOptions {
     bool captured_retreat = false;
     // fix.combat.ship_without_shots: a ship that can never fire again, or that can still board, waits for an order.
     bool stay_without_shots = false;
+    // fix.invaders.home_fighters: the ships at the invaders' home carry the fighters their class has when it attacks.
+    bool home_fighters = false;
     // fix.combat.turn_missile_warning: the missile warning also stops a turn on the spot.
     bool turn_warning = false;
 };
