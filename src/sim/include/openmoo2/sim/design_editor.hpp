@@ -92,6 +92,13 @@ public:
     [[nodiscard]] bool is_refit() const noexcept { return refit_; }
     [[nodiscard]] int slot() const noexcept { return slot_; }
     [[nodiscard]] const std::string& stored_name() const noexcept { return stored_name_; }
+    // What the editor works with, for the filling of a ship (design_fill.hpp).
+    [[nodiscard]] const DesignRules& design_rules() const noexcept { return *rules_; }
+    [[nodiscard]] const CombatRules& combat_rules() const noexcept { return *combat_; }
+    [[nodiscard]] const DesignState& state() const noexcept { return state_; }
+    [[nodiscard]] int player() const noexcept { return player_; }
+    // What the whole ship costs, also in a refit, whose read-out is another price.
+    [[nodiscard]] std::int32_t price() const;
 
     // ---- the main screen ----
     void set_name(const std::string& name);

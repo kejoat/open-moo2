@@ -184,6 +184,12 @@ std::int32_t DesignEditor::refit_price() const {
     return static_cast<std::int32_t>(sd.refit_price(ship.u8(0, kDHull), cost, ship.i16(0, kDCost)));
 }
 
+std::int32_t DesignEditor::price() const {
+    RecordTable t = template_;
+    routines().update_calculated(player_, t);
+    return static_cast<std::int32_t>(g32(t, kTCost));
+}
+
 std::string DesignEditor::name() const {
     return spec().name;
 }
