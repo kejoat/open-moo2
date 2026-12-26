@@ -126,3 +126,30 @@ TEST_CASE("comfort keys: J finds, B the notes; each with its switch, none in Cla
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('j'), classic));
     CHECK_FALSE(ui::comfort_action("galaxy-map", letter('b'), classic));
 }
+
+TEST_CASE("find window: after the wheel Enter goes to the entry under the pointer, never to an unseen one (#1346)",
+          "[ui][find]") {
+    std::vector<ui::FindEntry> many;
+    for (int i = 0; i < 40; ++i) {
+        many.push_back({.kind = ui::FindKind::star,
+                        .name = std::string(1, static_cast<char>('A' + i / 10)) + static_cast<char>('0' + i % 10),
+                        .place = EventPlace::star,
+                        .number = i});
+    }
+    std::vector<std::int32_t> chosen;
+    ui::FindScreen screen(nullptr, many, Language::english, "Find", [&](const ui::FindEntry& e) {
+        chosen.push_back(e.number);
+        return ui::Transition::stay();
+    });
+    ui::InputEvent wheel;
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.pos = {ui::find_row_rect(3).x + 30, ui::find_row_rect(3).y + 3};
+    wheel.wheel = -2;
+    screen.handle(wheel);
+    screen.handle(key(ui::Key::enter));
+    CHECK(chosen == std::vector<std::int32_t>{9});  // six rows on, the fourth one that is seen
+    wheel.pos = {ui::kFindPanel.rect().x + 5, ui::kFindPanel.rect().y + 5};
+    screen.handle(wheel);
+    screen.handle(key(ui::Key::enter));
+    CHECK(chosen == std::vector<std::int32_t>{9, 12});  // the mark went to the first row that is seen
+}

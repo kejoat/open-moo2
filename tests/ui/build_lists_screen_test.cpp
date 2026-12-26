@@ -202,3 +202,61 @@ TEST_CASE("build lists: Q opens them where a colony builds, behind their switch"
     }
     CHECK_FALSE(ui::comfort_action("galaxy-map", key(ui::Key::character, 'q'), {}));
 }
+
+TEST_CASE("build list editor: the other endless item counts while an entry is picked up (#1349)", "[ui][build-lists]") {
+    ui::BuildListEditScreen edit(art(), {"x", {}, {3, 1, kListTradeGoods}}, {}, nullptr);
+    click(edit, ui::build_edit_item_rect(0));
+    click(edit, ui::build_edit_all_rect(1));  // homes
+    CHECK(edit.list().items == Items{3, 1, kListHousing});
+}
+
+TEST_CASE("build list editor: a list can be made with the keyboard alone (#1352)", "[ui][build-lists]") {
+    ui::BuildListEditScreen edit(art(), {"x", {}, {}}, {}, nullptr);
+    const auto press = [&edit](ui::Key k, bool shift = false) { edit.handle(key(k, 0, shift)); };
+    press(ui::Key::space);  // the name still takes a space
+    CHECK(edit.list().name == "x ");
+    press(ui::Key::tab);  // all there is: goods, homes, 2, 3, 1
+    press(ui::Key::end);
+    press(ui::Key::space);
+    press(ui::Key::up);
+    press(ui::Key::space);
+    press(ui::Key::home);
+    press(ui::Key::space);
+    CHECK(edit.list().items == Items{1, 3, kListTradeGoods});
+    CHECK(edit.list().name == "x ");
+    press(ui::Key::tab);  // this list: the second entry goes to the first place
+    press(ui::Key::down);
+    press(ui::Key::space);
+    press(ui::Key::up);
+    press(ui::Key::space);
+    CHECK(edit.list().items == Items{3, 1, kListTradeGoods});
+    press(ui::Key::space);  // twice on the same: out
+    press(ui::Key::space);
+    CHECK(edit.list().items == Items{1, kListTradeGoods});
+    press(ui::Key::tab, true);  // back
+    press(ui::Key::tab, true);
+    press(ui::Key::space);
+    edit.handle(key(ui::Key::character, 'y'));
+    CHECK(edit.list().name == "x  y");
+    CHECK(edit.handle(key(ui::Key::enter)).kind == Kind::pop);
+}
+
+TEST_CASE("build targets: the arrows and Space mark single colonies (#1352)", "[ui][build-lists]") {
+    std::vector<ui::BuildTargetsScreen::Colony> many;
+    for (std::uint16_t i = 0; i < 40; ++i) {
+        many.push_back({.colony = i, .name = "C"});
+    }
+    ui::BuildTargetsScreen screen(art(), "one", many, nullptr);
+    screen.handle(key(ui::Key::space));  // nothing is marked yet
+    CHECK(screen.chosen().empty());
+    screen.handle(key(ui::Key::down));
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::down));
+    screen.handle(key(ui::Key::down));
+    screen.handle(key(ui::Key::space));
+    screen.handle(key(ui::Key::end));
+    screen.handle(key(ui::Key::space));
+    CHECK(screen.chosen() == std::vector<std::uint16_t>{0, 2, 39});
+    screen.handle(key(ui::Key::space));
+    CHECK(screen.chosen() == std::vector<std::uint16_t>{0, 2});
+}

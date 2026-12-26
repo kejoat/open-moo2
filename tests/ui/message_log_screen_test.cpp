@@ -230,3 +230,46 @@ TEST_CASE("message log window: the letter of the kind stands on the row of its t
     CHECK(sign.second == turn.second);              // both stand on the same row
     CHECK(std::abs(sign.first - turn.first) <= 1);  // the letter is a row taller at most
 }
+
+TEST_CASE("message log window: the paging keys take the mark along (#1348)", "[ui][log]") {
+    Fixture f(60);
+    const auto seen = [&f] {
+        const std::size_t first = f.screen.scroller().first();
+        return f.screen.focus() && *f.screen.focus() >= first && *f.screen.focus() < first + ui::kLogRowsVisible;
+    };
+    constexpr std::size_t kPage = ui::kLogRowsVisible - 1;
+    f.screen.handle(key(ui::Key::page_down));  // nothing marked: the first message that is seen
+    CHECK(f.screen.scroller().first() == kPage);
+    CHECK(f.screen.focus() == kPage);
+    f.screen.handle(key(ui::Key::down));
+    CHECK(f.screen.focus() == kPage + 1);
+    f.screen.handle(key(ui::Key::page_down));
+    CHECK(f.screen.focus() == 2 * kPage + 1);
+    CHECK(seen());
+    f.screen.handle(key(ui::Key::page_up));
+    f.screen.handle(key(ui::Key::page_up));
+    CHECK(f.screen.focus() == 1U);
+    CHECK(seen());
+    f.screen.handle(key(ui::Key::end));
+    CHECK(f.screen.focus() == 59U);
+    CHECK(seen());
+    f.screen.handle(key(ui::Key::up));  // message 58 has a star
+    CHECK(f.screen.handle(key(ui::Key::enter)).kind == Kind::replace);
+    REQUIRE(f.jumped.size() == 1);
+    CHECK(f.jumped[0].number == 58);
+    f.screen.handle(key(ui::Key::home));
+    CHECK(f.screen.focus() == 0U);
+    CHECK(seen());
+    // The bar pulled to its end takes the mark along, too.
+    const render::Point thumb = middle(f.screen.scroller().thumb());
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_down, thumb));
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_move, {thumb.x, thumb.y + 400}));
+    f.screen.handle(mouse(ui::InputEvent::Type::mouse_up, {thumb.x, thumb.y + 400}));
+    CHECK(f.screen.scroller().first() == 60 - ui::kLogRowsVisible);
+    CHECK(seen());
+    Fixture none(0);
+    for (const ui::Key k : {ui::Key::page_down, ui::Key::end, ui::Key::page_up, ui::Key::home}) {
+        none.screen.handle(key(k));
+    }
+    CHECK(none.screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+}

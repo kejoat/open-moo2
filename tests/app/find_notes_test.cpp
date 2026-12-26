@@ -16,6 +16,7 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -165,4 +166,38 @@ TEST_CASE("app: Classic has no notes and writes none", "[app][notes]") {
     const auto read = save::load_save_with_sidecar(path);
     REQUIRE(read.has_value());
     CHECK((!read->sidecar || read->sidecar->map_notes.empty()));
+}
+
+TEST_CASE(
+    "app: an officer whose ship is in a refit leads to the leaders screen, not to a fleet that is not there (#1354)",
+    "[app][find]") {
+    constexpr std::size_t kShip = 4, kStar = 2, kRecord = 3, kRecordSize = 0x3B;
+    Game g;
+    setup(g, "openmoo2-find-refit", save::SidecarMode::modern);
+    for (const int mode : {0, 4}) {  // in orbit, in the dock
+        CAPTURE(mode);
+        auto next = std::make_shared<save::SaveFile>(*g.session.save);
+        next->ships[kShip].owner = static_cast<std::uint8_t>(g.session.viewer);
+        next->ships[kShip].mode = static_cast<std::uint8_t>(mode);
+        next->ships[kShip].star_or_trip = kStar;
+        const std::size_t first = save::kLeaderOffset - save::kStarGapOffset;
+        for (std::size_t r = 0; r < 67; ++r) {
+            next->star_gap[first + r * kRecordSize + 0x3A] = 0xFF;  // nobody's
+        }
+        const std::size_t at = first + kRecord * kRecordSize;
+        next->star_gap[at + 0] = 'Z';
+        next->star_gap[at + 1] = 0;
+        next->star_gap[at + 0x23] = 0;  // a ship officer
+        next->star_gap[at + 0x35] = kShip;
+        next->star_gap[at + 0x36] = 0;
+        next->star_gap[at + 0x39] = 1;  // at work
+        next->star_gap[at + 0x3A] = static_cast<std::uint8_t>(g.session.viewer);
+        g.session.save = std::move(next);
+        const auto entries = app::find_entries(g.session);
+        const auto officer = std::ranges::find(entries, ui::FindKind::leader, &ui::FindEntry::kind);
+        REQUIRE(officer != entries.end());
+        CHECK(officer->name == "Z");
+        CHECK(officer->place == (mode == 4 ? EventPlace::none : EventPlace::fleet));
+        CHECK((officer->detail.find("refit at ") != std::string::npos) == (mode == 4));
+    }
 }
