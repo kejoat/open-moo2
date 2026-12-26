@@ -113,6 +113,38 @@ TEST_CASE("replay: a recording is read back as written, and a cut one is refused
     }
 }
 
+// opt.newgame.room_for_ships: a mark of its own, so that nobody reads the image with the original's tables (#1382).
+TEST_CASE("replay: a recording of a game with more colony and ship slots keeps their numbers (#1382)",
+          "[app][replay][limits]") {
+    const std::string old = "RPL1", wide = "RPL2", room = "RPL3";
+    app::ReplayRecord r = sample_record();
+    const auto begin = [&r] {
+        const app::ReplayBytes bytes = app::encode_replay(r, {});
+        return std::string(bytes.begin(), bytes.begin() + 4);
+    };
+    CHECK(begin() == old);
+    r.wide = true;
+    CHECK(begin() == wide);
+    r.colony_slots = 1070;
+    r.ship_slots = 2000;
+    for (const bool thirteen : {false, true}) {
+        INFO("13 empires " << thirteen);
+        r.wide = thirteen;
+        CHECK(begin() == room);
+        const auto read = app::parse_replay(app::encode_replay(r, {}));
+        REQUIRE(read.has_value());
+        CHECK(read->record.colony_slots == 1070);
+        CHECK(read->record.ship_slots == 2000);
+        CHECK(read->record.wide == thirteen);
+        CHECK(read->record.star_slots == r.star_slots);
+        CHECK(read->record.image_size == r.image_size);
+    }
+    r.ship_slots = 499;
+    CHECK_FALSE(app::parse_replay(app::encode_replay(r, {})).has_value());
+    r.ship_slots = 2001;
+    CHECK_FALSE(app::parse_replay(app::encode_replay(r, {})).has_value());
+}
+
 TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay)", "[app][replay]") {
     app::ReplayRecord r = sample_record();
     r.entries.back().council_winner = 100;

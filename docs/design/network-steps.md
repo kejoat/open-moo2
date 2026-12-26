@@ -124,7 +124,7 @@ Report numbers of #655 (lines 79 to 95 of its result).
 | 81 two battles against the same monsters | one entry for each kind of monster | battles of a turn run one after the other; when two run at once later, each has a number of its own |
 | 82, 83 shuttles, mine field | two computers roll or step differently | only the host rolls; a guest gets what happened |
 | 84 dismissed leader comes back weaker | the message forgot his level | orders are sent, never records; the host does what it does for itself |
-| 85 very large fleets | one message larger than its room | every message has a largest size, larger ones are cut in pieces and put together with a check; test with 500 ships and the largest galaxy |
+| 85 very large fleets | one message larger than its room | every message has a largest size, larger ones are cut in pieces and put together with a check; test with 2000 ships and the largest galaxy |
 | **86, 91 boarding where nobody arrives: both wait for ever** | the order was not sent because it did nothing, but its answer was waited for | **every order gets an answer, also one that does nothing or is refused; every wait has an end.** Test: each kind of order once without effect |
 | 87 shuttles capture the last ship | both must notice the end at the same point | the host says "over", as an answer like any other |
 | **88 the bonus of a found system is lost** | a mark on the guest's computer never reached the host | "read" is an order (`ReadReport`, arrival) and clears the mark at the host; besides `fix.specials.claimed_system_keeps_planets` is on by default in the Remake. Test: a find by a guest, the next turn, the bonus is there |

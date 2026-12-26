@@ -995,6 +995,17 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                 : "This game is made for more than 8 empires. Classic has 8 at most: it can only be loaded in the "
                   "Remake."};
     }
+    // Neither does it have room for more ships and colonies than the original (opt.newgame.room_for_ships, #1382).
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
+        save::SaveLayout::of(save_read->save).more_room()) {
+        OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with room for more ships", options.load);
+        return Unexpected<std::string>{
+            session.language == Language::german
+                ? "Dieses Spiel hat Platz für mehr als 500 Schiffe. Classic hat höchstens 500: Es lässt sich nur im "
+                  "Remake laden."
+                : "This game has room for more than 500 ships. Classic has 500 at most: it can only be loaded in the "
+                  "Remake."};
+    }
     // The rules of the save (#936): what this program cannot give refuses it, before the running game is given up.
     const auto rules_of_save = [&](Language language) {
         return check_saved_rules(*save_read, session.rules, language,

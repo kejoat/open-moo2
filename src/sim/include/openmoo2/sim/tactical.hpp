@@ -27,6 +27,7 @@
 
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/sim/bomb_record.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/economy.hpp"

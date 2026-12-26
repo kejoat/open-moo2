@@ -30,7 +30,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
   know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
 - **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
-  writer uses: `META GAME RAND TABL... BLOB... EMPS CAMP MISN CDEF TURN jrnl ... SUMS`.
+  writer uses: `META GAME RAND TABL... BLOB... EMPS ROOM CAMP MISN CDEF TURN jrnl ... SUMS`.
 - **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
@@ -67,6 +67,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `CDEF` | binary, critical | the author's files the run was started with (at most 5 MiB): number of files (u32), then per file the name and the text, each with its length (u32) in front; `campaign.json` and `text/<language>.json` only |
 | `TURN` | text, critical | the turn that waits in a battle or at a question (#439, [`battle-save.md`](battle-save.md)): the answers and the moves of the battles since the turn began; `GAME` and the tables are the game before the turn. Printable ASCII, written only while a turn waits |
 | `EMPS` | binary, critical | only in a game for 13 empires (#573, [`more-empires.md`](more-empires.md) section 2.5): what the end of the original's file has no place for (below) |
+| `ROOM` | text, critical | only in a game with more colony and ship records than the original's (#1382, [`large-galaxies.md`](large-galaxies.md)): `colonies <records>` (250 to 1275) and `ships <records>` (500 to 2000). The two tables say the same and must agree. The section is there for programs from before it: they refuse the file and say that OpenMOO2 has to be updated |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**
@@ -257,8 +258,8 @@ ADR 0007 says for sidecar saves). Tool: `openmoo2-tool save convert GAME.omsave 
   (the state as a `SaveFile`, the settings as a trusted sidecar with mode Modern and the journal) plus its `META`, so
   the session keeps the origin when it saves again. A Remake save whose tables are larger than the simulation can hold
   can hold is refused with that reason: since #163 step 1 the star and planet tables may have more slots than the
-  original's (`to_game_save`, at most 255 star slots, [`large-galaxies.md`](large-galaxies.md)); the other tables keep
-  the 1.31 sizes.
+  original's (`to_game_save`, at most 255 star slots, [`large-galaxies.md`](large-galaxies.md)), and with the section `ROOM` the
+  colony and ship tables; the others keep the 1.31 sizes.
 - **File extension** `.omsave`; it is game data of the player's own copy (the state comes from the player's data), so
   `.omsave` is in `.gitignore` and in the CI game-data guard.
 

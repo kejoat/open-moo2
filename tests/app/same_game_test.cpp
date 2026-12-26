@@ -478,6 +478,61 @@ TEST_CASE("same game: a game and a player from before ship initiative was a rule
           sim::preset_options(sim::rule_option_registry(), sim::RuleMode::classic, sim::RulePreset::recommended));
 }
 
+// A game with more colony and ship slots (opt.newgame.room_for_ships, #1382) is recorded and played again, and it goes
+// on alike after saving and loading; Classic refuses it.
+TEST_CASE("same game: a game with room for more ships is recorded, saved and loaded (#1382)",
+          "[app][same-game][replay][limits]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-same-game-room");
+    save::SaveFile game = warlike_game(1);
+    REQUIRE_FALSE(game.colonies.back().used());
+    REQUIRE_FALSE(game.ships.back().used());
+    game.colonies.resize(360, save::Colony{game.colonies.back()});
+    game.ships.resize(2000, save::Ship{game.ships.back()});
+    Program p(data, game, recommended_rules(), ComfortSettings{});
+    p.humans_attack = false;
+    p.s.replay.load(p.s, {});
+    REQUIRE(p.s.replay.recording());
+    const auto play_on = [](Program& who) {
+        (void)play_alone(who, 12, [](int, const std::vector<std::uint8_t>&) { return true; });
+    };
+    play_on(p);
+    CHECK(p.s.save->ships.size() == 2000);
+    REQUIRE(p.s.replay.record() != nullptr);
+    const app::ReplayRecord record = *p.s.replay.record();
+    CHECK(record.ship_slots == 2000);
+    CHECK(record.colony_slots == 360);
+    auto player = app::ReplayPlayer::open(p.s, record);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    CHECK((*player)->go_to((*player)->turns() - 1));
+    CHECK((*player)->problem().empty());
+    // Saved, loaded and played on: the same game as the one that never stopped.
+    const fs::path file = data / "ROOM.omsave";
+    REQUIRE(app::write_game_save(p.s, *p.s.save, file).empty());
+    const auto read = save::load_save_with_sidecar(file);
+    INFO((read ? std::string{} : read.error().message));
+    REQUIRE(read.has_value());
+    Program again(data, read->save, recommended_rules(), ComfortSettings{});
+    again.humans_attack = false;
+    CHECK((*save::serialize_save(*again.s.save, "a") == *save::serialize_save(*p.s.save, "b")));
+    // Classic has no such game.
+    app::Session classic;
+    classic.rules = raw_tables();
+    classic.files = std::make_unique<content::DataFiles>(data);
+    app::open_assets(classic);
+    classic.game_mode = save::SidecarMode::classic;
+    classic.program_mode = save::SidecarMode::classic;
+    app::Options options;
+    for (const auto& [language, words] : {std::pair<Language, std::string>{Language::english, "Classic has 500"},
+                                          {Language::german, "Classic hat h"}}) {
+        classic.language = language;
+        const auto refused = app::load_into_session(options, classic, file);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().find(words) != std::string::npos);
+    }
+    fs::remove_all(data);
+}
+
 // A recording is played by the same build, by another one and by one that wrote no number yet; a difference names both
 // builds. Turns from before #939 drew the news only when they were shown and are played like that.
 TEST_CASE("same game: a recording knows its build and how its news were drawn (#939, #943)",

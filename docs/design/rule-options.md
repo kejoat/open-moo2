@@ -38,7 +38,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 191 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 192 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -106,6 +106,12 @@ technologies up to 250 research points, 5 of them only with Tactical Combat on, 
 1.40b23 gives them ([`../re/fixes-140b23.md`](../re/fixes-140b23.md), appendix). Code: `post_warp()` in
 `src/save/src/new_game_state.cpp`, after the start fleets; the ship designs are then made once more. No effect on the
 other two levels.
+
+**`opt.newgame.room_for_ships`** (Remake only, on in "Recommended"; decision S152, #1382): a new game that no save of the
+original can hold (more than 72 stars, another shape, more than eight empires) gets 2000 ship records and a colony record
+for every planet record, and the last free ship records go round all living empires. The switch is read once, when the
+tables are made (`NewGameStateInput::room_for_ships`); after that the size of the tables says it, so it means nothing in a
+running game. Why only in these games: [`large-galaxies.md`](large-galaxies.md).
 
 **Implemented:** every entry. The battle fixes act through
 `sim::TacticalOptions` (`fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`,

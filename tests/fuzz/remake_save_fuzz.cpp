@@ -28,7 +28,8 @@ namespace {
 using namespace openmoo2::save;
 using openmoo2::fuzz::require;
 
-// The file of a made-up game: 0 the original's tables, 1 records for 13 empires, 2 more star and planet slots.
+// The file of a made-up game: 0 the original's tables, 1 records for 13 empires, 2 more star and planet slots, 3 more
+// colony and ship slots (#1382).
 Bytes whole_game(int kind) {
     auto game = parse_save(openmoo2::fuzz::playable_game(), "base");
     require(game.has_value());
@@ -47,6 +48,15 @@ Bytes whole_game(int kind) {
             }
         }
     }
+    if (kind == 3) {
+        remake->room = {.colonies = 360, .ships = 600};
+        for (RemakeTable& t : remake->tables) {
+            if (t.name == "colony" || t.name == "ship") {
+                t.records.resize(t.record_size * (t.name == "colony" ? remake->room->colonies : remake->room->ships),
+                                 0);
+            }
+        }
+    }
     auto file = serialize_remake_save(*remake, "base");
     require(file.has_value());
     require(to_game_save(*remake, "base").has_value());
@@ -60,7 +70,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     Bytes buffer;
     constexpr std::string_view kPatch = "patch";
     if (size > kPatch.size() && std::equal(kPatch.begin(), kPatch.end(), data)) {
-        static const std::array<Bytes, 3> games{whole_game(0), whole_game(1), whole_game(2)};
+        static const std::array<Bytes, 4> games{whole_game(0), whole_game(1), whole_game(2), whole_game(3)};
         buffer = games.at(data[kPatch.size()] % games.size());
         openmoo2::fuzz::patch(buffer, bytes.subspan(kPatch.size() + 1));
         bytes = buffer;
