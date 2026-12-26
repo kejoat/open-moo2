@@ -397,6 +397,21 @@ TEST_CASE("ship design screen: without technologies the boxes do not open", "[ui
     CHECK(s.special_box() == nullptr);
 }
 
+TEST_CASE("ship design screen: no help while a refusal is open (#1326)", "[ui][ship_design][help]") {
+    auto art = std::make_shared<ui::ShipDesignArt>();
+    formats::StringTable strings;
+    strings.strings.assign(100, "no");
+    art->texts.h = std::make_shared<const formats::StringTable>(std::move(strings));
+    ui::ShipDesignScreen s(editor(0, false), art);
+    CHECK_FALSE(s.help().areas.empty());
+    click(s, 520, 75);
+    REQUIRE(s.warning() == "no");
+    CHECK(s.help().areas.empty());
+    s.handle(key(ui::Key::escape));
+    CHECK(s.warning().empty());
+    CHECK_FALSE(s.help().areas.empty());
+}
+
 TEST_CASE("design list scrolling: short lists stay, long ones end at their last row", "[ui][ship_design]") {
     ui::DesignListScroll shortish(10, 120);
     shortish.down();

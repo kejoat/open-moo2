@@ -762,7 +762,11 @@ public:
     void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }
-    [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
+    // None while a warning stands over the sheet: the original switches its help off as long as the box is open
+    // (0x77991).
+    [[nodiscard]] ScreenHelp help() const override {
+        return state_.warning.empty() ? help::custom_race() : ScreenHelp{};
+    }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;

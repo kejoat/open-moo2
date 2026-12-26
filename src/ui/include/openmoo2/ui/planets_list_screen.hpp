@@ -226,7 +226,8 @@ public:
     PlanetsListScreen(sim::PlanetsListView view, std::shared_ptr<const PlanetsListArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
-    [[nodiscard]] ScreenHelp help() const override { return layout_.help(); }
+    // None while the warning box is open (docs/re/help-areas.md).
+    [[nodiscard]] ScreenHelp help() const override { return state_.warning_open ? ScreenHelp{} : layout_.help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLargestListCanvas; }
     [[nodiscard]] bool shows_more(render::Size canvas, render::Size than) const override {

@@ -2083,6 +2083,9 @@ ScreenHelp TacticalScreen::help() const {
     if (!run_ || !run_->panel || run_->combat == nullptr) {
         return {};
     }
+    if (box_waiting()) {
+        return {};  // the report of a boarding or a raid lies over the battle (docs/re/help-areas.md)
+    }
     const TacticalRun& r = *run_;
     const int shown = r.state.current;
     const bool listed = listed_specials();
