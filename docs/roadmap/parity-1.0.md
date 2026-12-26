@@ -146,6 +146,7 @@ The last item is the owner's decision and is not counted as a precondition by `p
 - [ ] The mod security review is done and the parser fuzzing has no open findings (B4).
 - [ ] No open `bug` with `prio:high` in milestone 1.0; other open 1.0 issues moved to `X.X` with the owner's OK.
 - [ ] Player docs (install, import, options, modding) in English and German, third-party notices, credits including the community patch authors; the 1.50 team has been contacted (#14, before any release).
+- [ ] New versions of all libraries were looked for, taken in and tested ([`../release.md`](../release.md), #1241).
 - [ ] The owner has played it and says "release".
 
 ## 4. Updating this file
