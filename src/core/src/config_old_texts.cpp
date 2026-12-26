@@ -244,6 +244,10 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     // Until batch 145 (#1177): more kinds of pictures.
     "# Council, audience, news and invaders in your own PNG pictures, if any are in the folder 'pictures' beside\n"
     "# the saves.",
+    // Until batch 147 (#1117): the size counts with "fill", too.
+    "# Size of the galaxy map, the battles and the long lists: window pixels for each dot of the game. Smaller =\n"
+    "# you see more of them, with smaller letters; auto = as large as possible, like all other screens. A number\n"
+    "# that does not fit the window counts as the nearest one that does. Only with widescreen = crisp.",
 });
 
 }  // namespace

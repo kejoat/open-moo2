@@ -25,8 +25,8 @@ int step_of(int number) {
 }
 
 // The automatic size of this window (step 0) or the one of a step.
-render::Presentation picture_in(render::Size area, int step) {
-    return render::compute_presentation(area, {.mode = render::AspectMode::wide, .zoom = step});
+render::Presentation picture_in(render::Size area, int step, bool fill) {
+    return render::compute_presentation(area, {.mode = render::AspectMode::wide, .zoom = step, .fill = fill});
 }
 
 // 40 = "4x", 15 = "1.5x" or "1,5x".
@@ -52,7 +52,8 @@ PictureRow::PictureRow(std::function<render::Size()> area) : area_(std::move(are
 
 void PictureRow::refresh(const ComfortSettings& values) {
     const render::Size area = area_ ? area_() : render::kClassicSize;
-    const render::Presentation automatic = picture_in(area, 0);
+    const bool fill = values.widescreen == Widescreen::fill;
+    const render::Presentation automatic = picture_in(area, 0, fill);
     const render::PictureSteps steps = render::picture_steps(area);
     texts_.clear();
     choices_.clear();
@@ -88,7 +89,7 @@ void PictureRow::refresh(const ComfortSettings& values) {
     const std::string label = times(chosen * 10, '.');
     texts_.push_back({label, label});
     row_.other = texts_.back().both();
-    const render::Presentation shown = picture_in(area, chosen);
+    const render::Presentation shown = picture_in(area, chosen, fill);
     if (shown.scale == chosen) {
         return;  // the automatic size of this window
     }
@@ -119,11 +120,11 @@ std::optional<ui::Bilingual> PictureRow::note(const ui::SettingRow& row) const {
 }
 
 std::optional<ui::Bilingual> picture_size_lock(const ComfortSettings& values, const ui::SettingRow& row) {
-    if (row.key != kKey || values.widescreen == Widescreen::crisp) {
+    if (row.key != kKey || values.widescreen != Widescreen::off) {
         return std::nullopt;
     }
-    return ui::Bilingual{"Only when Widescreen is set to Crisp: the other two have a size of their own.",
-                         "Nur wenn Breitbild auf Scharf steht: Die beiden anderen haben ihre eigene Größe."};
+    return ui::Bilingual{"Not when Widescreen is off: the picture then always has the size of the original's.",
+                         "Nicht, wenn Breitbild aus ist: Das Bild hat dann immer die Größe des Originals."};
 }
 
 }  // namespace openmoo2::app

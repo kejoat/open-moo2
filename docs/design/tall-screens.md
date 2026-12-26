@@ -43,7 +43,7 @@ The stage is at most 8192 long (`kLongestStage`): a window more than about seven
   windows would need 240 to 420 rows at step 1, with letters half as large as today. The player can choose that step, it is not the default.
 - Columns and rows are rounded up to an even number, so the stage covers the window and at most one dot is cut off, half at each edge. Cuts work with
   any number, also an odd one (`--canvas-height`).
-- The setting value `fill` stays as it is: 480 rows, softened.
+- The setting value `fill` stays as it is: 480 rows, softened (a size the player chooses comes before it, "Step 10").
 
 ## The method
 
@@ -405,7 +405,9 @@ a list keeps its line, the map its place. A screen that opens gets the canvas it
 
 ### How it goes with the rest
 
-- **Widescreen:** the steps belong to *Crisp*. With *Fill* (always 480 rows) and *Off* (640x480 with bars) the line is dimmed and says why.
+- **Widescreen:** the steps count with *Crisp* and with *Fill* (#1117). *Fill* is what it was at the automatic size (always 480 rows, softened), and there every other screen stays, also with a step
+  chosen (Q80). A chosen step is the same picture with both: whole dots, every column and row of the window. So with *Fill* the largest whole step can be chosen as well, where *Crisp* has it by itself:
+  1920x1080 offers 2 (960x540) and 1 beside the automatic 2.25. Boxes have the largest whole step that is a multiple of the chosen one. With *Off* (640x480 with bars) the line is dimmed and says why.
 - **The window changes** (dragged, F11, another monitor or resolution): the step stays chosen. Where it does not fit, the nearest one that does is
   used, and comes back with the larger window. The line on the page then says what is shown.
 - **Two monitors:** one choice for both, because a step is a size in pixels. A 3 chosen on a 3840x2160 monitor has no room on a
@@ -427,12 +429,12 @@ Cancel (#902) takes it back with all the others, because it is part of the same 
 |---|---|
 | `render::picture_steps(window)` | the smallest and the largest step of a window; none for a window of a very odd shape |
 | `render::compute_presentation`, mode `wide` | `ScalingSettings::zoom` = the chosen step: raised to the smallest one, and without room for it the automatic size; `Presentation::chosen`: it became another size than the automatic one |
-| `app::picture_step`, `app::run_scaling`, `app::box_factor` | the step of one screen, by its answer `shows_more`; only with `crisp`. A chosen step gives all columns of the window; the automatic size still ends at 1280, so on a 32:9 monitor it has stars beside the screens as before |
+| `app::picture_step`, `app::run_scaling`, `app::box_factor` | the step of one screen, by its answer `shows_more`; with `crisp` and `fill`. A chosen step gives all columns of the window; the automatic size still ends at 1280, so on a 32:9 monitor it has stars beside the screens as before |
 | `ScreenStack` | the lowest visible screen decides on the size, as on `fills_height` |
 | battle | any canvas: one wider than the field was built with the tiles of the panel ([`widescreen.md`](widescreen.md) "Wider than the field"), one higher than its 68 rows (an upright monitor) does the same above and below. Nothing can be hit there, the grid ends with the field, the radar frames all of it |
 | lists | any number of lines and columns; `OpeningCount` keeps the number of entries they were opened with |
 | `app::PictureRow` | the row: its choices are made anew at every drawing, since the window may change while the page is open. The first click takes the next smaller step. A step of another window is shown as it is, with a sentence on what this window shows instead |
-| `picture_size_lock` | why the row is dimmed with *Fill* and *Off*; *Defaults* on the row "Widescreen" sets back both |
+| `picture_size_lock` | why the row is dimmed with *Off*; *Defaults* on the row "Widescreen" sets back both |
 
 **Speed.** Processor time for a picture (all threads together, measured 2026-12-25 on the PC of the project, with other work beside it):
 
