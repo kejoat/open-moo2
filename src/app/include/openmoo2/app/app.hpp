@@ -307,6 +307,13 @@ struct Session {
     // The planet of a colony just founded by a colony ship (YES of the colonise question): the landing scene, the star
     // name prompt and the colony screen follow on the map's next prompt (docs/re/colonise-question.md, #205).
     std::optional<std::uint16_t> pending_landing{};
+    // Stars whose question to settle was answered with YES while the game had no colony record left (#1382): the player
+    // has been told, so they do not ask again in this turn. `turn` = the stardate x 10 it holds for.
+    struct NoRoomTold {
+        std::uint16_t turn = 0;
+        std::set<std::uint8_t> stars{};
+    };
+    NoRoomTold no_room_told{};
     // The turn's news (random events) not shown yet, in the original's order, then the boxes of our own after them
     // (app/src/turn_reports.cpp, docs/re/turn-reports.md, #225).
     std::vector<ui::NewsStory> pending_news{};
@@ -363,6 +370,7 @@ struct Session {
         seats.reset();
         campaign.reset();
         pending_landing.reset();
+        no_room_told = {};
         pending_reports.clear();
         pending_news.clear();
         pending_summary = false;
