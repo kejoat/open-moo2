@@ -10,6 +10,7 @@
 #include <array>
 #include <format>
 #include <optional>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"

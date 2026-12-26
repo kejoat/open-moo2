@@ -4,6 +4,7 @@
 // a new trade or research treaty, the AI's reaction to something the human ended, and the payment of an accepted
 // counter-offer. The rules of the proposals themselves (answer, treaty changes, penalties) are in diplomacy.cpp and
 // diplomacy_talk.cpp; the command layer (commands_diplomacy.cpp) wires them in the original's order.
+#include <algorithm>
 #include <utility>
 
 #include "diplomacy_math.hpp"
@@ -151,10 +152,6 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
     const I s = s16(score);
     bool accepted = false;
     const bool pact = u8(h, kTreaty, a) == 1 || u8(h, kTreaty, a) == 2;
-    const auto mood_war = [&]() {
-        out.message = 0xA5;
-        declare_war(h, a);
-    };
     const auto bad_mood = [&]() {  // refusal counters up, the human's attitude about the AI -10 (mirrored)
         set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
         set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
@@ -165,10 +162,21 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
         set8(a, kAttTarget, h, u8(h, kAttTarget, a));
         out.message = 0xA7;
     };
+    // A campaign that keeps the treaty of the two lets neither a war nor the end of a pact happen: so nobody announces
+    // it, and trade and research go on, too (#1225).
+    const bool kept = locked(h, a);
+    const auto mood_war = [&]() {
+        if (kept) {
+            bad_mood();
+            return;
+        }
+        out.message = 0xA5;
+        declare_war(h, a);
+    };
     if (pact) {
         if (s < -100 || temper(a, h) == 6) {
             mood_war();
-        } else if (s < -50) {
+        } else if (s < -50 && !kept) {
             set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
             set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
             out.message = 0xA6;
