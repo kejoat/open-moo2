@@ -55,7 +55,7 @@ jobs:
           path: |
             local/cache/vcpkg-binary
             local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-windows-release-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-windows-release-${{ hashFiles('vcpkg.json', 'cmake/**') }}
           restore-keys: |
             vcpkg-${{ runner.os }}-windows-release-
             vcpkg-${{ runner.os }}-windows-debug-
@@ -109,7 +109,7 @@ jobs:
           path: |
             local/cache/vcpkg-binary
             local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-windows-release-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-windows-release-${{ hashFiles('vcpkg.json', 'cmake/**') }}
 
   package-linux:
     name: Linux AppImage
@@ -130,7 +130,7 @@ jobs:
           path: |
             local/cache/vcpkg-binary-linux
             local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-linux-gcc-release-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-linux-gcc-release-${{ hashFiles('vcpkg.json', 'cmake/**') }}
           restore-keys: |
             vcpkg-${{ runner.os }}-linux-gcc-release-
             vcpkg-${{ runner.os }}-linux-gcc-debug-
@@ -175,4 +175,4 @@ jobs:
           path: |
             local/cache/vcpkg-binary-linux
             local/cache/vcpkg-downloads
-          key: vcpkg-${{ runner.os }}-linux-gcc-release-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-linux-gcc-release-${{ hashFiles('vcpkg.json', 'cmake/**') }}
