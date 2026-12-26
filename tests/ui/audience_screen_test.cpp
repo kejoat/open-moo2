@@ -895,6 +895,63 @@ TEST_CASE("audience scene: another human who wants more is offered what the firs
     CHECK_FALSE(screen.state().system.has_value());
 }
 
+TEST_CASE("audience scene: with the repair the one who offers a system asks, in his own scene (#1384)",
+          "[ui][audience][hotseat]") {
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        auto art = std::make_shared<ui::AudienceArt>(*art_with_menus());
+        art->better_menu = {"more", {"system", "technology", "money", "cancel"}};
+        auto asker = std::make_shared<ui::AudienceArt>(*art);
+        asker->header = "the one who offers";
+        sim::AudienceView talk = talking_view();
+        talk.offers.gift_systems = {4};
+        ui::AudienceScreen screen(talk, art);
+        ui::HumanAnswer answered;
+        int changes = 0;
+        std::vector<std::string> sent;
+        ui::AudienceHandlers h;
+        h.send = [&](const sim::Command& c, bool) {
+            sent.push_back(sim::to_text(c));
+            return sim::CommandResult{.reply = 0x8A};
+        };
+        h.refresh = [&] { return std::optional<sim::AudienceView>{talk}; };
+        h.ask_human = [&](const sim::Command&, const std::vector<std::uint16_t>&, render::Point,
+                          ui::HumanAnswer answer) {
+            answered = std::move(answer);
+            return std::unique_ptr<ui::Screen>{std::make_unique<ui::AudienceScreen>(talk, art)};
+        };
+        h.sides_changed = [&]() -> std::uint8_t {
+            ++changes;
+            return 14;
+        };
+        h.describe_system = [&](std::int32_t) {
+            ui::AudienceSystem out{.accept = "yes", .reject = "no", .question = "this?"};
+            if (repaired) {
+                out.asks = asker;
+            }
+            return out;
+        };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(0)));
+        (void)screen.handle(click_at(60, entry_y(0)));
+        REQUIRE(answered);
+        answered(2, {60, entry_y(1)});
+        screen.handle(click_at(60, entry_y(0)));
+        (void)screen.handle(click_at(60, entry_y(0)));
+        CHECK(&screen.art_shown() == art.get());
+        screen.renewed();
+        REQUIRE(screen.state().level == ui::AudienceLevel::system_ask);
+        CHECK(&screen.art_shown() == (repaired ? asker.get() : art.get()));
+        CHECK(screen.state().message == "this?");
+        (void)screen.handle(click_at(60, 123 + 4));
+        // The answer, its reply and the draws at every change of sides are the same with and without it.
+        CHECK(&screen.art_shown() == art.get());
+        CHECK(sent == std::vector<std::string>{"agreed propose 0 2 7 0 2 4"});
+        CHECK(changes == 3);
+    }
+}
+
 TEST_CASE("audience scene: money is a better offer only where the gift menu has it, too (#1155)",
           "[ui][audience][hotseat]") {
     for (const bool enough : {false, true}) {

@@ -1521,7 +1521,8 @@ void AudienceScreen::decline_better() {
 }
 
 // The other human is asked about a system (0x1A1FD). The original changes the sides, but draws the ambassador the first
-// human saw again, not his own, and does not change back after the answer.
+// human saw again, not the first human's, and does not change back after the answer. With fix.ui.system_question_side
+// the question has the right picture (`AudienceSystem::asks`); no draw and no answer changes.
 void AudienceScreen::ask_system(const sim::Command& proposal) {
     restart_scene();
     leave_pick();
@@ -1944,7 +1945,15 @@ void AudienceScreen::track_message() {
 
 void AudienceScreen::draw(Surface& surface) {
     track_message();
-    draw_audience(surface, *art_, view_, state_, own_.shown() ? std::optional{own_.hole()} : std::nullopt);
+    const OwnScene& own = own_shown();
+    const std::optional<std::uint8_t> hole = own.shown() ? std::optional{own.hole()} : std::nullopt;
+    if (!other_scene()) {
+        draw_audience(surface, *art_, view_, state_, hole);
+        return;
+    }
+    sim::AudienceView asked = view_;  // the map stays, the name at the top is the asker's
+    asked.colour = state_.system->asks_colour;
+    draw_audience(surface, art_shown(), asked, state_, hole);
 }
 
 }  // namespace openmoo2::ui
