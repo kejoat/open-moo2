@@ -71,9 +71,7 @@ std::vector<KeyHelpRow> key_help_rows(std::vector<KeyHelpRow> lines, std::int32_
             continue;
         }
         while (!line.meaning.empty() && width_of(line.meaning + "...") > left) {
-            do {  // whole characters only
-                line.meaning.pop_back();
-            } while (!line.meaning.empty() && (static_cast<unsigned char>(line.meaning.back()) & 0xC0U) == 0x80U);
+            drop_last_character(line.meaning);
         }
         line.meaning += "...";
     }

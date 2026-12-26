@@ -101,6 +101,38 @@ TEST_CASE("long lines: the end of a typed line is kept", "[ui][text]") {
     CHECK(all == std::string(60, 'w'));
 }
 
+// A cut between the two bytes of an umlaut left a sign that no font has: "?.." instead of "...".
+TEST_CASE("long lines: a line is cut between characters, never inside an umlaut (#1327)", "[ui][text]") {
+    const std::string line = "aäöüßÄÖÜäöüßz";
+    const auto whole = [&line](std::string cut) {
+        if (cut == line) {
+            return true;
+        }
+        REQUIRE(cut.ends_with("..."));
+        cut.resize(cut.size() - 3);
+        const bool inside = cut.size() < line.size() && (static_cast<unsigned char>(line[cut.size()]) & 0xC0U) == 0x80U;
+        return line.starts_with(cut) && !inside;
+    };
+    ui::Surface surface;
+    const auto art = block_art();
+    const ui::NativePainter painter(surface, art->palette, art->fonts.get());
+    const ui::TextLook look{.font = 2};
+    for (std::int32_t width = 0; width <= painter.width(look, line); ++width) {
+        INFO(width << " pixels");
+        CHECK(whole(ui::shortened(painter, look, line, width)));
+    }
+    for (std::int32_t left = 0; left <= text_w(line); ++left) {
+        INFO(left << " pixels in the list of keys");
+        const auto rows = ui::key_help_rows({{.keys = "A", .meaning = line}}, ui::kKeyHelpMeaningX + left, text_w);
+        CHECK(whole(rows.front().meaning));
+    }
+    std::string last = "ü";
+    ui::drop_last_character(last);
+    CHECK(last.empty());
+    ui::drop_last_character(last);
+    CHECK(last.empty());
+}
+
 TEST_CASE("list of keys: the meaning starts after the keys and ends inside the box", "[ui][comforts]") {
     const std::vector<ui::KeyHelpRow> plain{{.keys = "C  or  F2", .meaning = "Colonies"}};
     CHECK(ui::key_help_rows(plain, 344, text_w).front().meaning_x == ui::kKeyHelpMeaningX);
