@@ -75,6 +75,13 @@ jobs:
         run: |
           ./build.ps1 configure -Preset windows-release
           ./build.ps1 build -Preset windows-release
+      - name: Test the readers of the player's pictures as they are shipped
+        # MSVC once dropped a check for the end of the data in the optimised build, which the tests of windows-debug cannot
+        # see (docs/design/own-pictures.md, "A check that the compiler dropped").
+        shell: pwsh
+        run: |
+          & local/build/windows-release/tests/openmoo2_tests.exe 'picture files*'
+          if ($LASTEXITCODE -ne 0) { throw "the picture readers failed in the optimised build: exit code $LASTEXITCODE" }
       - name: Build the setup
         shell: pwsh
         run: ./packaging/windows/build-installer.ps1 -BuildDir local/build/windows-release -OutDir local/package/windows -Verbose

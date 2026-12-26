@@ -93,10 +93,10 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
         case FileNotice::Kind::picture_refused: {
             constexpr std::size_t kMostLetters = 40;  // any name fits the box
             const std::string picture = shortened(name, kMostLetters);
-            return de ? std::format("Dein Bild {} lässt sich nicht zeigen. {} Bis dahin siehst du das übliche Bild.",
+            return de ? std::format("Dein Bild {} lässt sich nicht zeigen. {} Bis dahin siehst du ein anderes Bild.",
                                     picture, picture_fault_text(notice.fault, true))
-                      : std::format("Your picture {} cannot be shown. {} Until then you see the usual picture.",
-                                    picture, picture_fault_text(notice.fault, false));
+                      : std::format("Your picture {} cannot be shown. {} Until then you see another picture.", picture,
+                                    picture_fault_text(notice.fault, false));
         }
         case FileNotice::Kind::hall_not_saved:
             break;
