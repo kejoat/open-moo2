@@ -588,8 +588,11 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         } else {
             f.ai_retreat = ai_can_retreat(attacker, -1) ? 1 : 0;
         }
-        f.refuge = {lay.empire(attacker) && ai_can_retreat(attacker, -1),
-                    lay.empire(defender) && ai_can_retreat(defender, colony)};
+        const auto refuge = [&](int side, int fought_for) {
+            return lay.empire(side) && ai_can_retreat(side, fought_for) &&
+                   (star >= num_stars_ || !flux_takes(side) || keeps_colony(star, side, fought_for));
+        };
+        f.refuge = {refuge(attacker, -1), refuge(defender, colony)};
         res = s16v(env_.tactical(f));
         fa = f.fa;
         fd = f.fd;
@@ -623,14 +626,22 @@ void BattleSearch::reset_presence(int star, int side) {
     }
 }
 
+bool BattleSearch::keeps_colony(int star, int side, int colony) {
+    const int here = presence.at(star, side, 7);
+    return (colony == -1 && here != 0) || here >= 2;
+}
+
+bool BattleSearch::flux_takes(int side) const {
+    return !layout_of(s_.players).special(side) && s_.players.u8(side, kPlFastShips) == 0 && env_.flux_running();
+}
+
 // The losing side's ships: they stay with a colony, are lost in a hyperspace flux, or withdraw.
 void BattleSearch::determine_retreat(int star, int side, int colony) {
-    const int colonies_here = presence.at(star, side, 7);
     const auto here = [this, star, side](int i) {
         return s_.ships.i8(i, kShOwner) == side && s_.ships.u16(i, kShTrip) == (star & 0xFFFF) &&
                s_.ships.u8(i, kShMode) == 0;
     };
-    if ((colony == -1 && colonies_here != 0) || colonies_here >= 2) {
+    if (keeps_colony(star, side, colony)) {
         // the side keeps a colony here: its ships stay
         for (int i = s_.num_ships - 1; i >= 0; --i) {
             if (here(i)) {
@@ -640,7 +651,7 @@ void BattleSearch::determine_retreat(int star, int side, int colony) {
         presence.at(star, side, 6) = 0;
         return;
     }
-    if (!layout_of(s_.players).special(side) && s_.players.u8(side, kPlFastShips) == 0 && env_.flux_running()) {
+    if (flux_takes(side)) {
         // the hyperspace flux: the ships that would withdraw are lost with their officers
         for (int i = s_.num_ships - 1; i >= 0; --i) {
             if (!here(i) || ship_held(s_.ships, i)) {
