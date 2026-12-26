@@ -95,6 +95,11 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     // The original's own routines: the invaders' room asks for track 120 (0x14AE9), a film stops the music (0x14E14).
     CHECK(audio::cue_for_screen("invader-room") == MusicCue::antaran_room);
     CHECK(audio::cue_for_screen("event-clip") == MusicCue::silence);
+    // Between the battles of a turn the map's music is back, as in the original when a battle, a landing or a talk
+    // ends.
+    CHECK(audio::cue_for_screen("turn-battles") == MusicCue::background);
+    CHECK(audio::cue_for_screen("next-player") == MusicCue::background);
+    CHECK_FALSE(audio::cue_for_screen("hand-over").has_value());
     CHECK_FALSE(audio::cue_for_screen("settings").has_value());
     CHECK_FALSE(audio::cue_for_screen("human-answer").has_value());  // the talk's music goes on (recorded, #1004)
     CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
@@ -142,6 +147,55 @@ TEST_CASE("game audio: the box after a small film has the map's music back (#872
     game.follow_screen("notice-box");  // a box over it keeps that music
     CHECK(rec.log.back() == "music 119 loop");
     CHECK(rec.log.size() == 5);
+}
+
+TEST_CASE("game audio: a screen in front for a moment only counts for the window it opens (#1402)", "[audio]") {
+    using Log = std::vector<std::string>;
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.follow_screen("audience", 15);  // the threat before an attack
+    game.pass_screen("turn-battles");
+    CHECK(rec.log == Log{"music 115 loop"});  // nothing starts yet
+    game.follow_screen("battle-attacked");
+    CHECK(rec.log == Log{"music 115 loop", "music 2 loop"});
+    rec.log.clear();
+    game.follow_screen("tactical");
+    game.pass_screen("tactical");
+    game.follow_screen("tactical");
+    CHECK(rec.log == Log{"music 5 loop"});
+    game.pass_screen("turn-battles");  // a battle right after a battle has a track of its own
+    game.pass_screen("tactical");
+    game.follow_screen("tactical");
+    CHECK(rec.log == Log{"music 5 loop", "music 5 loop"});
+    rec.log.clear();
+    game.follow_screen("council");  // the next member votes: one meeting, one music
+    game.pass_screen("turn-battles");
+    game.follow_screen("hand-over");
+    game.follow_screen("turn-battles");
+    game.follow_screen("council");
+    CHECK(rec.log == Log{"music 119 loop"});
+    game.pass_screen("event-clip");  // a film that ended before anybody heard the silence
+    game.follow_screen("notice-box");
+    CHECK(rec.log.back() == "music 2 loop");
+}
+
+// Recorded in the running original (2026-12-26): the scene asks for the track, the choice of the next field after it
+// does not ask again, whether the jingle has ended or not.
+TEST_CASE("game audio: the choice of the next field goes on with the music of the science scene (#1402)", "[audio]") {
+    Recorder rec;
+    audio::GameAudio game(rec, pick_second);
+    game.follow_screen("science");
+    for (int n = 0; n < 5; ++n) {
+        game.tick();
+    }
+    const std::vector<std::string> read_out{"music 117 once", "music 2 loop"};
+    CHECK(rec.log == read_out);
+    game.pass_screen("research-advisor");
+    game.follow_screen("research-advisor");
+    CHECK(rec.log == read_out);
+    game.pass_screen("galaxy-map");  // closed; a scene of its own, the theft of a spy, has the jingle again
+    game.follow_screen("science");
+    CHECK(rec.log.back() == "music 117 once");
 }
 
 TEST_CASE("game audio: a one-shot track is followed by background music", "[audio]") {

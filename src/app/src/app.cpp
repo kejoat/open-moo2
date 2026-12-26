@@ -69,6 +69,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/saved_rules.hpp"
 #include "openmoo2/app/scouts.hpp"
+#include "openmoo2/app/screen_music.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_keeper.hpp"
 #include "openmoo2/app/settings_notice.hpp"
@@ -5229,10 +5230,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
-        // The Rules window has the menu's music; over a page of the settings (F10 in a battle) the music goes on.
-        if (const ui::Screen* top = stack.top(); top != nullptr && !stack.has("settings")) {
-            game_audio.follow_screen(top->name(), top->music_theme());
-        }
+        music_of_screens(stack, game_audio);
         for (const audio::EffectOrder& order : session.pending_effects) {
             game_audio.order(order);
         }
@@ -5807,7 +5805,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
         if (options.headless) {
-            stack.tick();
+            tick_screens(stack, game_audio);
             if (!guide.locks()) {
                 edge_scroll.tick(stack, comfort.comforts);
             }
@@ -5817,7 +5815,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             session.undo.observe(session);
         } else {
             for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
-                stack.tick();
+                tick_screens(stack, game_audio);
                 if (!guide.locks()) {
                     edge_scroll.tick(stack, comfort.comforts);
                 }
