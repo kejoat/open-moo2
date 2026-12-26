@@ -101,5 +101,10 @@ TEST_CASE("quiet line: small letters, larger ones with larger boxes where they f
     CHECK(ui::quiet_text(f, "Shift + W: wait", {30, 20}, false).lines.size() == 2);
     CHECK(ui::quiet_text(f, "Shift + W: wait", {30, 10}, false).lines.empty());
     CHECK(ui::quiet_text(f, "Shift", {8, 100}, false).lines.empty());
+    // At every width with room for the longest word there is a line: one pixel too few only takes a word down.
+    for (std::int32_t width = 15; width < 60; ++width) {
+        INFO(width);
+        CHECK_FALSE(ui::quiet_text(f, "Shift + W: wait", {width, 100}, false).lines.empty());
+    }
     CHECK(ui::quiet_text(f, "", {100, 20}, false).lines.empty());
 }
