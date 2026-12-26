@@ -7,10 +7,11 @@
 add_subdirectory(core)       # logging, crash handler, SHA-256, version info
 add_subdirectory(formats)    # file formats; for now the 256-colour palette type
 add_subdirectory(sim)        # deterministic simulation (no I/O, no SDL)
+add_subdirectory(package)    # files of strangers: one archive, its names, limits and head
 add_subdirectory(content)    # edition database, identification, importer
 add_subdirectory(save)       # original-format saves and the sidecar
 add_subdirectory(campaign)   # single-player campaigns: model, reader, run
-add_subdirectory(mods)       # data mods
+add_subdirectory(mods)       # data mods: reader, checks, order
 add_subdirectory(scripting)  # mod scripting
 add_subdirectory(render)     # indexed canvas, palette conversion, scaling rules (no SDL)
 add_subdirectory(ui)         # own widget toolkit (no SDL)

@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A package of a stranger (docs/design/campaign-next.md section 6.1): one zip archive, or an author's folder with the
+// same content. It is read and never unpacked: a file comes out of it into memory when it is asked for, so no name in
+// it ever becomes a path on the disk. Every limit is looked at before memory is taken, every name is compared with the
+// short list of what the format allows, and what does not fit makes the whole package unusable.
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/package/problem.hpp"
+
+namespace openmoo2::formats {
+class ZipArchive;
+}
+
+namespace openmoo2::package {
+
+inline constexpr std::uint64_t kMostPackageBytes = std::uint64_t{64} << 20;   // the file
+inline constexpr std::uint64_t kMostContentBytes = std::uint64_t{256} << 20;  // everything in it together
+inline constexpr std::uint64_t kMostEntryBytes = std::uint64_t{32} << 20;     // one sound or picture
+inline constexpr std::uint64_t kMostTextBytes = std::uint64_t{1} << 20;       // one file of words or numbers
+inline constexpr std::size_t kMostEntries = 500;
+// An entry may be so many times larger than its packed bytes; small ones may be more.
+inline constexpr std::uint64_t kMostGrowth = 100, kFreeGrowth = std::uint64_t{64} << 10;
+
+// A place where a package may have files.
+struct Place {
+    std::string_view folder{};  // "rules/"; empty = beside the main file
+    std::string_view ending{};  // ".json"
+    std::uint64_t most = kMostTextBytes;
+    std::string_view only{};  // the one allowed name without the ending; empty = any
+    bool languages = false;   // the names are languages: "en", "pt-BR"
+    bool inside = false;      // the files lie one folder deeper: "pictures/buffer0/161.png"
+};
+
+// One kind of package.
+struct Format {
+    std::string_view name{};  // "openmoo2-mod", the word in the main file
+    int major = 1, minor = 0;
+    std::string_view main_file{};  // "mod.json"
+    std::string_view ending{};     // ".ommod"
+    Said the_package{};            // "the mod" / "der Mod"
+    std::span<const Place> places{};
+};
+
+// The place a name belongs to, or null: nothing else may be in a package.
+[[nodiscard]] const Place* place_of(const Format& format, std::string_view name) noexcept;
+
+struct PackedFile {
+    std::string name{};
+    std::uint64_t size = 0;
+};
+
+class Archive {
+public:
+    // A file or a folder of an author. The folder's other files are left alone, links in it are not followed.
+    [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> open(const Format& format,
+                                                                                const std::filesystem::path& path);
+    // An archive that is in memory; `name` for the log.
+    [[nodiscard]] static Expected<std::shared_ptr<const Archive>, Problem> read_bytes(const Format& format,
+                                                                                      std::vector<std::uint8_t> bytes,
+                                                                                      std::string_view name);
+    ~Archive();
+    Archive(const Archive&) = delete;
+    Archive& operator=(const Archive&) = delete;
+
+    // Sorted by name; every name has a place in the format.
+    [[nodiscard]] const std::vector<PackedFile>& files() const noexcept { return files_; }
+    [[nodiscard]] bool has(std::string_view name) const noexcept;
+    // One file; its size is that of files() or it is an error.
+    [[nodiscard]] Expected<std::string, Problem> read(std::string_view name) const;
+
+    // SHA-256 of the file as it lies on the disk; empty = a folder, which may change at any time.
+    [[nodiscard]] const std::string& sha256() const noexcept { return sha256_; }
+
+private:
+    Archive();
+    std::filesystem::path folder_{};
+    std::unique_ptr<const formats::ZipArchive> zip_;
+    std::vector<PackedFile> files_{};
+    std::string sha256_{};
+};
+
+}  // namespace openmoo2::package
