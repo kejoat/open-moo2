@@ -125,7 +125,9 @@ Classic does the same (`sim::HallOfFame::defaults`); the ten leader names stand 
 player's data. **Looked at from the main menu** without a file (*live* 2026-12-26, English 1.31, #1313): the original writes the table at once (452 bytes, ten falling
 scores), shows it sorted, and a second look shows the same picture and leaves the file as it is. A game that ends later finds that file and loads it sorted, so no
 draws are made then and the lowest entry drops (*static*, 0x9EA3B loads before it fills). Classic
-does the same. The Remake has a table of its own that begins empty (below).
+does the same. A **broken** file (no marker 0x82) is filled and written at the look, too (*static*, 0x9F286), and Classic does that, with the broken one kept beside it. At the
+end of a game the original goes on with the contents of a broken file as they are (*static*: 0x9F4AD asks only whether the file can be opened); Classic does not copy
+that: it enters the score in an empty table. The Remake has a table of its own that begins empty (below).
 
 **Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
 is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score
@@ -146,6 +148,7 @@ keep the table in memory only). Each mode has its own (S145, #1313):
 - When it cannot be made (no room, `HOF.M2` held by another program) the Remake shows what it could read, and it is tried again the next time. Classic writes no made-up table
   until it is done. A score of Classic is written all the same: then it comes into both tables, which is better than losing it.
 - Two programs at once: the file is only made where none is (`create_file`, `core/safe_file.hpp`), so nobody replaces a table the other one has just made.
+- A write of Classic's made-up table that failed is tried again at the next look.
 - A damaged `HOF.M2` is not copied; it stays for Classic, which keeps it as `HOF-old.M2`.
 - An older version started again uses `HOF.M2`, Classic's table, for both modes and does not touch the Remake's.
 - A map of a campaign enters no score in either ([`../design/campaign.md`](../design/campaign.md)).

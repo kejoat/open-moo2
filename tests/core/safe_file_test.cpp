@@ -3,11 +3,14 @@
 // Files that are replaced whole or not at all (#992).
 #include "openmoo2/core/safe_file.hpp"
 
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
@@ -162,6 +165,75 @@ TEST_CASE("safe file: a full disk leaves no half copy and nothing over a content
     CHECK(text_of(dir / "mine-old.txt") == before);
     CHECK_FALSE(replace_known_file(file, bytes_of(before), bytes_of(after)).has_value());
     CHECK(text_of(file) == after);
+}
+
+TEST_CASE("safe file: what is left under the temporary name is never written into (#1313)", "[core][files]") {
+    const fs::path dir = test::unique_root("openmoo2-safe-file-second-name");
+    fs::create_directories(dir);
+    const fs::path file = dir / "mine.txt";
+    const fs::path temp = dir / "mine.txt.tmp";
+    CHECK_FALSE(replace_file(file, bytes_of("the old content")).has_value());
+    // As a program that was killed can leave it: two names of one file.
+    std::error_code ec;
+    fs::create_hard_link(file, temp, ec);
+    if (ec) {
+        SKIP("this disk has no second names");
+    }
+    {
+        const DiskFullAfter disk(3);
+        CHECK(replace_file(file, bytes_of("the new content")) == FileProblem::write);
+    }
+    CHECK(text_of(file) == "the old content");
+    fs::create_hard_link(file, temp, ec);
+    CHECK_FALSE(replace_file(file, bytes_of("the new content")).has_value());
+    CHECK(text_of(file) == "the new content");
+    CHECK_FALSE(fs::exists(temp));
+    // Something that cannot be taken away: no write, and nothing is lost.
+    fs::create_directories(temp / "x");
+    CHECK(replace_file(file, bytes_of("another")) == FileProblem::write);
+    CHECK(text_of(file) == "the new content");
+}
+
+TEST_CASE("safe file: whoever makes a file first has it, the others leave it (#1313)", "[core][files]") {
+    const fs::path dir = test::unique_root("openmoo2-safe-file-create");
+    fs::create_directories(dir);
+    const auto files = [&dir] { return std::distance(fs::directory_iterator(dir), fs::directory_iterator()); };
+    constexpr int kRounds = 40, kPrograms = 6;
+    for (int round = 0; round < kRounds; ++round) {
+        const fs::path file = dir / ("made-" + std::to_string(round) + ".txt");
+        std::atomic<int> ready{0};
+        std::vector<std::string> seen(kPrograms);
+        std::vector<std::thread> programs;
+        for (int p = 0; p < kPrograms; ++p) {
+            programs.emplace_back([&, p] {
+                const std::string content(5000, static_cast<char>('a' + p));
+                ++ready;
+                while (ready < kPrograms) {  // all at once
+                }
+                if (!create_file(file, bytes_of(content))) {
+                    seen[static_cast<std::size_t>(p)] = text_of(file);
+                }
+            });
+        }
+        for (std::thread& t : programs) {
+            t.join();
+        }
+        const std::string made = text_of(file);
+        INFO("round " << round);
+        CHECK(made == std::string(5000, made.empty() ? '?' : made.front()));
+        for (const std::string& s : seen) {
+            CHECK(s == made);  // what one has seen stays
+        }
+    }
+    CHECK(files() == kRounds);
+    // No room: nothing is left, and the next one makes it.
+    {
+        const DiskFullAfter disk(3);
+        CHECK(create_file(dir / "late.txt", bytes_of("content")) == FileProblem::write);
+        CHECK(files() == kRounds);
+    }
+    CHECK_FALSE(create_file(dir / "late.txt", bytes_of("content")).has_value());
+    CHECK(text_of(dir / "late.txt") == "content");
 }
 
 TEST_CASE("safe file: nothing goes over a content the writer does not know without a copy (#1113)", "[core][files]") {
