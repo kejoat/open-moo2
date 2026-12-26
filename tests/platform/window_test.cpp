@@ -365,4 +365,7 @@ TEST_CASE("the wheel: a notch is a row at once, the small steps of a touch pad a
     // The other direction does not have to take back what was left.
     CHECK(scroll({-0.5F, -0.5F}) == Rows{{0, -60}, {-1, -60}});
     CHECK(scroll({1.5F, 0.5F}) == Rows{{1, 180}, {1, 60}});
+    // Fingers that drift to the side: such a step is none, and takes nothing away, upwards as downwards.
+    CHECK(scroll({0.5F, 0.0F, 0.5F}) == Rows{{0, 60}, {1, 60}});
+    CHECK(scroll({-0.5F, 0.0F, -0.5F}) == Rows{{0, -60}, {-1, -60}});
 }
