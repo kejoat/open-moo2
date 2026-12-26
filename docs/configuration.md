@@ -314,6 +314,7 @@ voice_volume = 100
 #    fix.invaders.tables_in_save: Invaders stay as strong after loading
 #  * fix.leaders.captured_on_the_way: No leader for a captured ship
 #  * fix.leaders.discovery_first: A hero found joins before an offer
+#    fix.leaders.gone_stays_gone: A leader who has left can be hired again
 #    fix.leaders.mind_reader_guard: Mind readers protect a colony
 #    fix.leaders.mind_reader_level: Mind readers give what the screen says
 #    fix.leaders.navigator_at_once: A fleet follows its pilot at once

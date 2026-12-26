@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 175 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 176 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): eleven entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. The one that
@@ -309,6 +309,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | `fix.leaders.navigator_text` | the panel works the value out like all others, (level + 2) / 2, better x 1.5; the trip planner (0xFF799) gives level / 4 + 1, better level / 3 + 1 | the panel shows the planner's number (`leader_row`). Recommended | original-bugs 136 |
 | `fix.leaders.navigator_at_once` | speed (+0x6C) and freedom from nebulae (+0x6B) are written with the order only (0xFFD08) | +0x6B holds the bonus itself, and `Movement::follow_pilots` puts the difference into the speed before every move. Not recommended: it changes play | original-bugs 137 |
 | `fix.leaders.captured_on_the_way` | the write-back of a battle (0x4B9E1) changes the owner and leaves the ship's leader word | a leader with travel time left goes to the pool (`End::unload`). Recommended | original-bugs 138 |
+| `fix.leaders.gone_stays_gone` | a leader who is let go (0x933F2) is taken off a ship only when his employer still owns it, so a ship that was captured with him on the way goes on naming him. The routines that free the officer of a lost, scrapped or refitted ship (0x944A3; the removal of a ship asks for the post of whoever has travel time left) set "idle" without asking for the employer | whoever leaves is taken off every ship, and only who serves an empire goes idle: a free, dead or merely offered leader stays what he is (`leader_service.hpp`). Not recommended in Classic: it changes play | original-bugs R137 |
 | `fix.leaders.discovery_first` | the windows after a turn (0xFE63E) ask for the offer before the arrivals | the arrivals come first (`turn_prompt`). When the hero takes the last place of his kind, the leader whose offer waits goes back to the pool in the same step, so nobody pays for him (#1221). Recommended | original-bugs 139 |
 | `fix.events.diplomatic_events` | the pick of the other empire (0x23B7D) reads a bit of the first contact byte, so only empire 0 is ever found, and a change of a human's feelings is ignored (0x4E3B5) | the entry of each empire counts; the change is counted once, with the feelings of the one who is no human, and keeps to the limits of a relation by itself; the picks draw more numbers. Not recommended: it changes play | original-bugs 142 |
 | `fix.events.pirate_loot` | the loot of kind 15 is a signed word and its product 32 bits | the slot's third value holds the high word (`loot_of`), the news name it. Recommended | original-bugs 144 |

@@ -1097,6 +1097,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                        log::path_str(content::from_utf8(options.load)), save_read->remake ? "Remake" : "original",
                        import_run, save_read->sidecar.has_value(), static_cast<int>(save_read->mode()));
     // Everything that can be wrong with the file is asked before the running game is given up (#578).
+    // What may name nobody just as well is put right first (#1386). The recording ends with the game as the file has
+    // it; what is put right then stands in it as a change.
+    auto as_read = std::make_shared<const save::SaveFile>(save_read->save);
+    const std::size_t links = save::mend_links(save_read->save, !remake_run);
+    if (links != 0) {
+        OPENMOO2_LOG_WARN("app", "{}: {} numbers of the save led nowhere and were put right", log::path_str(load_path),
+                          links);
+    }
     // The turn uses these numbers as places in its tables (#689, #714): none may lead out of them.
     if (const auto broken = save::broken_link(save_read->save)) {
         std::string text = broken_link_text(session, load_path, *broken);
@@ -1109,10 +1117,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
             OPENMOO2_LOG_WARN("app", "{}", error);
             return Unexpected<std::string>{error};
         }
+        as_read = std::make_shared<const save::SaveFile>(save_read->save);  // no recording ends like this
     }
-    auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The recording belongs to the file as it was read, before anything below touches the copy in memory.
-    const auto as_read = std::make_shared<const save::SaveFile>(*save);
+    auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The original's list does this to every game it opens; in the Remake only a network game needs it.
     if (const save::GameMode played = save::game_mode(*save);
         options.at_one_computer && (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic ||

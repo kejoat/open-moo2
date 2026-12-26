@@ -414,6 +414,74 @@ TEST_CASE("save links: a colonist of a kind that does not exist becomes one of t
     CHECK_FALSE(broken_link(s).has_value());
 }
 
+TEST_CASE("save links: what may name nobody is put right (#1386)", "[save][links]") {
+    const auto status = [](const SaveFile& s, std::size_t l) { return static_cast<int>(s.star_gap[l * 0x3B + 0x39]); };
+    const auto employer = [](const SaveFile& s, std::size_t l) {
+        return static_cast<int>(s.star_gap[l * 0x3B + 0x3A]);
+    };
+    const auto post = [](const SaveFile& s, std::size_t l) {
+        return s.star_gap[l * 0x3B + 0x35] | (s.star_gap[l * 0x3B + 0x36] << 8);
+    };
+    const auto officer = [](const SaveFile& s) { return s.ships[4].raw[0x74] | (s.ships[4].raw[0x75] << 8); };
+    SaveFile s = a_game();
+    CHECK(mend_links(s, false) == 0);
+    SECTION("a leader in service without an employer") {
+        hire(s, 7, false, 0, 0xFFFF);
+        s.star_gap[7 * 0x3B + 0x3A] = 0xFF;
+        put16(s.ships[4].raw, 0x74, 7);
+        CHECK_FALSE(broken_link(s).has_value());  // the original makes and plays such a game
+        SaveFile classic = s;
+        CHECK(mend_links(classic, true) == 0);
+        CHECK(classic.star_gap == s.star_gap);
+        CHECK(mend_links(s, false) == 1);
+        CHECK(status(s, 7) == 0xFF);
+        CHECK(employer(s, 7) == 0xFF);
+        CHECK(officer(s) == 0xFFFF);
+    }
+    SECTION("an employer who is no empire, in both modes") {
+        for (const bool as_original : {false, true}) {
+            for (const int state : {0, 1, 4}) {
+                CAPTURE(as_original, state);
+                hire(s, 9, true, state, 3);
+                s.star_gap[9 * 0x3B + 0x3A] = 200;
+                s.star_gap[9 * 0x3B + 0x37] = 2;
+                s.stars[3].raw[0x42 + 1] = 9;
+                REQUIRE(broken_link(s).has_value());
+                CHECK(mend_links(s, as_original) == 1);
+                CHECK(status(s, 9) == 0xFF);
+                CHECK(employer(s, 9) == 0xFF);
+                CHECK(post(s, 9) == 0xFFFF);
+                CHECK(static_cast<int>(s.star_gap[9 * 0x3B + 0x37]) == 0);
+                CHECK(static_cast<int>(s.stars[3].raw[0x42 + 1]) == 0xFF);
+            }
+        }
+    }
+    SECTION("a post that does not exist") {
+        hire(s, 10, false, 1, 500);
+        hire(s, 11, true, 4, 200);
+        REQUIRE(broken_link(s).has_value());
+        CHECK(mend_links(s, true) == 2);
+        CHECK(status(s, 10) == 0);  // he waits for a new one
+        CHECK(employer(s, 10) == 1);
+        CHECK(post(s, 10) == 0xFFFF);
+        CHECK(status(s, 11) == 4);
+    }
+    SECTION("officer, governor, offer and gathering star") {
+        put16(s.ships[4].raw, 0x74, 67);
+        s.stars[3].raw[0x42] = 90;
+        s.players[1].raw[0x5A1] = 67;
+        s.players[1].raw[0x59E] = 200;
+        REQUIRE(broken_link(s).has_value());
+        CHECK(mend_links(s, true) == 4);
+        CHECK(officer(s) == 0xFFFF);
+        CHECK(static_cast<int>(s.stars[3].raw[0x42]) == 0xFF);
+        CHECK(static_cast<int>(s.players[1].raw[0x5A1]) == 0xFF);
+        CHECK(static_cast<int>(s.players[1].raw[0x59E]) == 0xFF);
+    }
+    CHECK_FALSE(broken_link(s).has_value());
+    CHECK(mend_links(s, false) == 0);
+}
+
 TEST_CASE("save links: real saves have no broken link (needs MOO2_SAVE_DIR)", "[save][links][data]") {
     const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
     if (dir.empty()) {
@@ -435,6 +503,7 @@ TEST_CASE("save links: real saves have no broken link (needs MOO2_SAVE_DIR)", "[
         CHECK(take_surplus_away(copy).empty());
         CHECK(take_up_offers(copy).empty());
         CHECK(mend_kinds(copy).empty());
+        CHECK(mend_links(copy, true) == 0);
     }
     CHECK(seen > 0);
 }

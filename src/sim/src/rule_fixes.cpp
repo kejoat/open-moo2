@@ -67,6 +67,7 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
     rules.fix_navigator_text = on("fix.leaders.navigator_text");
     rules.fix_navigator_at_once = on("fix.leaders.navigator_at_once");
     rules.fix_discovery_first = on("fix.leaders.discovery_first");
+    rules.fix_gone_stays_gone = on("fix.leaders.gone_stays_gone");
 }
 
 void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept {
@@ -96,6 +97,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_settler_job_check = on("fix.colony.settler_job_check");
     rules.economy.fix_garrison_limit = on("fix.colony.garrison_limit");
     rules.economy.fix_lost_refit_officer = on("fix.colony.lost_refit_officer");
+    rules.economy.fix_gone_stays_gone = on("fix.leaders.gone_stays_gone");
     rules.small.fix_points_after_landing = on("fix.ui.points_after_landing");
     rules.economy.fix_food_from_production = on("fix.economy.food_from_production");
     rules.small.refit_price_shown = on("opt.ui.refit_price_shown");
@@ -104,6 +106,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.small.fix_refit_value = on("fix.design.refit_value");
     apply_rule_fixes(rules.endgame, enabled);
     rules.endgame.fix_surrender_technologies = on("fix.diplomacy.surrender_technologies");
+    rules.endgame.fix_gone_stays_gone = on("fix.leaders.gone_stays_gone");
     rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");

@@ -634,6 +634,17 @@
    }
   },
   {
+   "id": "leader-service",
+   "why": "two recorded games in which a leader came back into service without an employer: played on, saved and loaded (#1386)",
+   "tests": [
+    "leaders in service: two recorded games*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_LEADER_GAMES": "refs:leader-service"
+   }
+  },
+  {
    "id": "turn-steps-bases",
    "why": "step 15 of saves with building 11 in colonies of computer empires (--change bases)",
    "tests": [

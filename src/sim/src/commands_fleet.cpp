@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "command_support.hpp"
+#include "leader_service.hpp"
 #include "log_support.hpp"
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
@@ -268,7 +269,8 @@ CommandResult scrap_ships(TurnState& ts, const TurnRules& rules, PlayerId player
     }
     for (const std::uint16_t ship : facts.officers_on) {
         const int officer = ts.ships.i16(ship, mov::kShOfficer);
-        if (officer < ts.leaders.count()) {
+        if (officer < ts.leaders.count() &&
+            !(rules.leaders.fix_gone_stays_gone && stays_gone(ts.leaders, ts.ships, officer))) {
             ts.leaders.w8(officer, mov::kLdState, 0);
             ts.leaders.w16(officer, mov::kLdLoc, 0xFFFF);
             ts.leaders.w8(officer, mov::kLdTimer, 0);

@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "economy_internal.hpp"
+#include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -271,6 +272,9 @@ void Endgame::empire_eliminate(int e) {
                     s_.stars.w8_of(ref, starLeader, e, 0xFF);
                 }
                 s_.leaders.w16(k, ldRef, 0xFFFF);
+            }
+            if (r_.fix_gone_stays_gone && s_.leaders.u8(k, ldKind) == 0) {
+                leave_every_ship(s_.ships, k);
             }
             s_.leaders.w8(k, ldOwner, 0xFF);
         }

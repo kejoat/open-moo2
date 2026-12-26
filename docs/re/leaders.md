@@ -101,6 +101,9 @@ again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1
   appeared); status 1 with a positive timer -> -1, and a colony leader that reaches 0 recalculates its star.
 - **Death** (0x941C6): when the ship carrying an officer is lost, or the colony leader's colony: status 0xFE, the ship / star slot
   cleared. Dead leaders are never reused. **Unassign** (0x944A3) = back to idle (status 0).
+- **Nobody's officer** (#1386): none of these routines asks whether the leader still serves. A ship that names somebody who has left (it was captured with him on the way, then a debt
+  made his empire dismiss him) sends him "idle" when it is lost: status 0 with employer 0xFF. The experience pass, the counts and the offers pass over him, so he is out of the game for
+  good; the original saves, loads and plays on. *Verified* 2026-12-26 in the running original from prepared saves: a free leader with the rest of a journey to the lost ship, and one whose empire had fallen while a ship of another empire named him, both came back as nobody's; the original saved the game, loaded it and played on. The Remake keeps him among the free ones (`fix.leaders.gone_stays_gone`).
 - **Assign** (0x98DAD ship, 0x98CEB colony): the previous leader of the ship / star slot goes idle, the leader's old slot is
   cleared; status 1 and `timer` = **travel turns** (the caller computes them from the fleet route table: the AI's officers got 4 turns in the live
   case, 5 is the default when no route is known and 0 applies to a colony leader sent to the capital's star while idle; section 12). A hired idle leader is not assigned by itself: the human

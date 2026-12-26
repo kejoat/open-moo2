@@ -17,6 +17,7 @@
 #include "command_design.hpp"
 #include "command_support.hpp"
 #include "economy_internal.hpp"
+#include "leader_service.hpp"
 #include "log_support.hpp"
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
@@ -299,8 +300,9 @@ CommandResult check_items(EconomyState& st, const Ai& ai, int c, const std::vect
 
 // The officer of a dropped ship goes back to the pool of free leaders (a ship leader is detached
 // from its ship; a leader marked "not available" stays as it is).
-void officer_to_pool(EconomyState& st, int leader) {
-    if (leader < 0 || leader >= kLeaderSlotCount) {
+void officer_to_pool(EconomyState& st, const TurnRules& rules, int leader) {
+    if (leader < 0 || leader >= kLeaderSlotCount ||
+        (rules.leaders.fix_gone_stays_gone && stays_gone(st.leaders, st.ships, leader))) {
         return;
     }
     const int target = st.leaders.i16(leader, kLeaderTarget);
@@ -449,9 +451,9 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
     }
     // The build screen's commit: dropped ships are released (an officer goes back to the pool), the new ships take
     // their records, the seven slots and the flag are written, then the colony and its empire recalculated.
-    const auto release = [&st](int ship) {
+    const auto release = [&st, &rules](int ship) {
         if (st.ships.i16(ship, kShipOfficer) != -1) {
-            officer_to_pool(st, st.ships.i16(ship, kShipOfficer));
+            officer_to_pool(st, rules, st.ships.i16(ship, kShipOfficer));
             st.ships.w16(ship, kShipOfficer, 0xFFFF);
         }
         st.ships.w8(ship, kShipMode, kShipModeFree);
@@ -480,7 +482,7 @@ CommandResult set_build_queue(TurnState& ts, const TurnRules& rules, PlayerId pl
                                : r.kept ? "the design its slot had at the choice"
                                         : std::format("design slot {}", r.design_slot));
             if (r.officer_to_pool && st.ships.i16(r.ship, kShipOfficer) != -1) {
-                officer_to_pool(st, st.ships.i16(r.ship, kShipOfficer));
+                officer_to_pool(st, rules, st.ships.i16(r.ship, kShipOfficer));
                 st.ships.w16(r.ship, kShipOfficer, 0xFFFF);
             }
             if (r.design) {
