@@ -205,7 +205,7 @@ CommandResult check_target(const TurnState& ts, PlayerId player, int star, int p
             slot = slot || ts.colonies.i8(c, 1) == static_cast<int>(player);
         }
         if (!slot) {
-            return refuse(CommandRefusal::unsupported,
+            return refuse(CommandRefusal::no_free_colony,
                           std::format("no colony slot is reserved for empire {} (founding needs one)", player));
         }
     }

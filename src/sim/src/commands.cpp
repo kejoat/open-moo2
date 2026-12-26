@@ -1144,6 +1144,8 @@ std::string_view to_string(CommandRefusal refusal) noexcept {
             return "bad-planet";
         case CommandRefusal::no_free_ship:
             return "no-free-ship";
+        case CommandRefusal::no_free_colony:
+            return "no-free-colony";
         case CommandRefusal::bad_refit:
             return "bad-refit";
         case CommandRefusal::no_contact:
