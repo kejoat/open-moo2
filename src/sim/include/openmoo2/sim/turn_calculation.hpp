@@ -14,7 +14,9 @@
 //  2  2026-12-26, spy leaders at a blackout (#1223), the offer that waits behind a hero found at a star (#1221)
 //  3  2026-12-26, a computer empire that finds no research to finish looks again (#1267: under the switch
 //     fix.research.ai_pick_nothing_finishable, which older recordings may hold)
-//  4  2026-12-26, fix.research.repair_tech_offer also leaves out one draw when a hidden technology shows (#1238)
+//  4  2026-12-26, fix.research.repair_tech_offer also leaves out one draw when a hidden technology shows (#1238), a
+//     demand to an empire whose treaty a campaign keeps (#1225), an exchange for a technology that was demanded a
+//     moment before (#1227), ships on AUTO that leave a battle (#1244, #1246), empty bays (#1245)
 #include <cstdint>
 
 namespace openmoo2::sim {
