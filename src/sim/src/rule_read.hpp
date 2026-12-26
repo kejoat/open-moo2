@@ -21,6 +21,9 @@ inline std::string at(const RuleTable& t, std::string_view name) {
     return t.source + ":" + std::to_string(t.line) + ": '" + std::string(name) + "'";
 }
 
+// Tells rule_limits.hpp what a table may hold, when somebody asks.
+void note_limit(std::string_view name, std::uint32_t rows, std::uint32_t cols, std::int32_t lo, std::int32_t hi);
+
 // Copies table `name` (rows x cols) into `out` row-major through `set`, every value checked.
 template <class Set>
 Expected<bool, std::string> read_table(const RuleFile& f, std::string_view name, std::uint32_t rows, std::uint32_t cols,
@@ -33,6 +36,7 @@ Expected<bool, std::string> read_table(const RuleFile& f, std::string_view name,
         return Unexpected{at(*t, name) + " must be " + std::to_string(rows) + " x " + std::to_string(cols) + ", is " +
                           std::to_string(t->rows) + " x " + std::to_string(t->cols)};
     }
+    note_limit(name, rows, cols, lo, hi);
     for (std::uint32_t r = 0; r < rows; ++r) {
         for (std::uint32_t c = 0; c < cols; ++c) {
             const std::int32_t v = t->at(r, c);
