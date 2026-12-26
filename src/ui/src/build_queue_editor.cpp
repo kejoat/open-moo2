@@ -4,6 +4,7 @@
 #include "openmoo2/ui/build_queue_editor.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 
@@ -15,7 +16,8 @@ bool is_building(int q) {
     return q >= 1 && q <= 0x30;
 }
 bool takes_record(int q) {  // a new ship item (the design screen entry -13 is no item)
-    return (q <= -50 && q >= -99) || q == -11 || q == -12 || q == -16 || q == -17;
+    return (q <= -50 && q >= -99) || q == -11 || q == -12 || q == -16 || q == -17 ||
+           q <= BuildQueueEditor::kKeptDesignCode;
 }
 // A refit's queue code: -100 - ship record.
 std::int16_t code_of(const sim::RefitOrder& r) {
@@ -437,9 +439,45 @@ void BuildQueueEditor::decline_add() {
                        lone_repeat_ ? slot : -1);
 }
 
+// See the header.
+std::optional<std::int16_t> BuildQueueEditor::keep_design(int slot, const sim::DesignRecordBytes& before) {
+    constexpr int kFirstDesign = -50;  // the queue code of design slot 0, the next slots below it
+    for (sim::RefitOrder& r : refits_) {
+        if (!r.design && !r.kept && r.design_slot == slot) {
+            r.kept = before;
+            r.design_slot = 0;
+            OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: the refit of ship {} keeps the old design of slot {}",
+                               colony_, r.ship, slot);
+        }
+    }
+    const auto item = static_cast<std::int16_t>(kFirstDesign - slot);
+    if (!in_queue(item)) {
+        return std::nullopt;
+    }
+    const auto code = static_cast<std::int16_t>(kKeptDesignCode - static_cast<int>(kept_.size()));
+    std::ranges::replace(queue_, item, code);
+    kept_.push_back({.code = code, .item = item, .design = before});
+    OPENMOO2_LOG_DEBUG("ui", "build queue of colony {}: {} items keep the old design of slot {}", colony_,
+                       count_of(code), slot);
+    return code;
+}
+
+// See the header.
+sim::SetBuildQueue BuildQueueEditor::with_kept_designs(sim::SetBuildQueue order) const {
+    order.kept.clear();
+    for (std::size_t i = 0; i < order.items.size(); ++i) {
+        const auto k = std::ranges::find(kept_, order.items[i], &KeptItem::code);
+        if (k != kept_.end()) {
+            order.items[i] = k->item;
+            order.kept.push_back({.item = static_cast<std::uint8_t>(i), .design = k->design});
+        }
+    }
+    return order;
+}
+
 // The order OK sends.
 sim::SetBuildQueue BuildQueueEditor::command() const {
-    return {.colony = colony_, .items = queue_, .autobuild = autobuild_, .refits = refits_};
+    return with_kept_designs({.colony = colony_, .items = queue_, .autobuild = autobuild_, .refits = refits_});
 }
 
 sim::SetBuildQueue BuildQueueEditor::buy_command() const {
@@ -456,6 +494,7 @@ sim::SetBuildQueue BuildQueueEditor::buy_command() const {
                 order.items[n++] = queue_[i];
             }
         }
+        order = with_kept_designs(std::move(order));
         std::erase_if(order.refits, [&](const sim::RefitOrder& r) { return code_of(r) != queue_.front(); });
     }
     return order;

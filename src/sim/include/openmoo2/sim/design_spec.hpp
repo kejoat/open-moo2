@@ -26,6 +26,9 @@ struct DesignWeaponSpec {
     friend bool operator==(const DesignWeaponSpec&, const DesignWeaponSpec&) = default;
 };
 
+// A design as a record holds it: the 99 bytes of a design slot, and the first ones of a ship.
+using DesignRecordBytes = std::array<std::uint8_t, 99>;
+
 // The player's decisions of a design.
 struct DesignSpec {
     std::string name{};
