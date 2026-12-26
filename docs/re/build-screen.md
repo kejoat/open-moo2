@@ -267,7 +267,8 @@ the build time. When the item **finishes** the ship returns to mode 0 and the co
 refits; it only shows with several people at one computer, computer players never refit in a queue; Classic does the same, repair: `fix.design.refit_value`, #999). Taking a refit out of the queue deletes the ship for good, so the original asks first (E 0x213; E 0x1DC
 at the exit when refits are queued). *Verified*: the sim's `RefitOrder` (a list in `SetBuildQueue`) applied to the saved start state gives
 the same whole-table records as the original right after the orders (ship, player and colony tables equal) and after one turn
-(`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK (not at the click).
+(`tests/sim/commands_parity_test.cpp`, case "refit"; headless run 2026-12-17). The remake changes the ship at OK, with the design of the
+click ("Another design in the slot" below).
 
 **Taking a refit back (*verified* 2026-12-19, #253, byte-equal saves):** removing it from the queue asks E 0x213; after YES the ship record
 is free at once (mode 5, star 0xFFFF), after NO nothing changes. CANCEL asks E 0x1DC once when a refit was ordered on this screen: NO stays,
@@ -318,6 +319,12 @@ ship entry that needs one; a command refused at OK keeps the screen open (the ed
 0x1B0).
 The record is taken **at the click**, so the slot numbers follow the click order; the remake takes them in queue order
 when OK sends the command (the slots may differ, never the contents).
+
+**Another design in the slot (*verified* 2026-12-26 in the running original, #1258):** the ship is made at the click, so what is done to the design slot
+afterwards (DESIGN, BUILD) does not reach it. A design queued, its slot given other weapons, and queued again: the panel shows the old
+equipment for the first and the new one for the second, and the saved ship records hold both. A refit ordered with a slot that then gets another
+hull class keeps design and price; OK takes it, and CANCEL asks E 0x1DC as ever. The remake makes the ships at OK, so its order brings
+the design of the click along when the slot has another one by then ([`../design/commands.md`](../design/commands.md) "Order type 1").
 
 **Release:** deleting a ship item (queue slot click twice, or a repeat marker's item) sets mode 5 and destination
 0xFFFF when the ship is not part of the colony's committed queue; for a ship that is in it (and dropped), the commit
