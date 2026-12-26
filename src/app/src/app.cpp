@@ -3880,8 +3880,7 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
     }
     const sim::Command order{.player = session.viewer,
                              .order = sim::FoundByShip{.ship = ship, .planet = static_cast<std::int16_t>(planet)}};
-    if (const auto possible =
-            save::preview_command(*session.save, *session_turn_rules(session), order, session.save_name);
+    if (const auto possible = save::preview_command(*session.save, *play_rules(session), order, session.save_name);
         !possible || !possible->ok()) {
         OPENMOO2_LOG_DEBUG("app", "settle at once: ship {} may not settle on planet {}: {}", ship, planet,
                            possible ? possible->message : possible.error().message);
