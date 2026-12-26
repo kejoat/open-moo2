@@ -322,7 +322,7 @@ struct Session {
     // Colonies of humans that had more colonists in the loaded file than places (#1183): the Remake tells each human
     // about his own as soon as he sits at the computer.
     std::vector<save::CrowdedColony> surplus_gone{};
-    FileNotices file_notices{};                 // files of the player another program holds, shown by the main loop
+    FileNotices file_notices{};  // files of the player another program holds, shown by the main loop
     bool windows_held = false;
     // The turn summary opens when the player is back on the map (the records are in the save's queue).
     bool pending_summary = false;
