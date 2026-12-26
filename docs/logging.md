@@ -12,11 +12,12 @@ the program's own folder.
 |---|---|---|---|
 | `openmoo2.log` | always | every start (version with the number of the build, system, mode, edition of the game data, configuration file, rules that differ from their preset), every end with its code and duration, problems in the configuration file, data files that are missing, the player's own pictures (how many can be used, why one cannot, and which one was left out for another with the same name; each line once), errors | 1 MB x 3 files |
 | `openmoo2-detail.log` | on request | every step with its values | 10 MB x 5 files |
-| `crash/crash-<time>.txt`, `.dmp` | after a crash | where it happened, the last steps, the state of the program | one per crash |
+| `crash/crash-<time>.txt`, `.dmp` | after a crash (after an error the program has caught without a `.dmp`) | where it happened, the last steps, the state of the program | one per crash |
 
 Where the folder `logs` cannot be made or written to (a write-protected stick), a crash report goes to the folder
-`openmoo2-crash` in the system's folder for temporary files. An error that ends the program without a crash writes a report as well,
-and a player who started from the desktop sees a box with the reason, what to do and the folder of the log file.
+`openmoo2-crash` in the system's folder for temporary files (on Linux with the number of the user behind it). An error that ends the program without a crash writes a report as well,
+and a player who started from the desktop sees a box with the reason, what to do, the file of the report and the folder of the log file. After a real crash no box
+comes, only the report is written.
 
 A full file is renamed (`openmoo2.1.log`, `openmoo2.2.log`, ...) and a new one begins; the oldest is deleted. The sizes and
 numbers can be changed in the section `[log]` of `openmoo2.ini`.

@@ -45,7 +45,8 @@ struct Options {
 // logs an ERROR if neither the report directory nor the spare one can be created.
 bool install(const Options& options, std::string* error = nullptr);
 
-// Writes a report now without terminating (e.g. after a FATAL error). Returns the report path, empty on failure.
+// Writes a report now without terminating (e.g. after a FATAL error). Returns the report path, empty on failure. No
+// minidump: the error was caught, so the stack it would show is gone, and it holds the player's folders.
 std::filesystem::path write_report(std::string_view reason);
 
 // Folder of the reports (the spare one after a report had to go there), empty before install().

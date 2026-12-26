@@ -156,6 +156,7 @@ bool is_dir(const fs::path& p) {
 // Keeps a candidate that has game files and is not listed yet.
 void add_candidate(std::vector<Candidate>& out, Candidate c) {
     c.root = c.root.lexically_normal();  // Steam writes forward slashes in the registry
+    log::hide_folder(c.root);            // found by the program itself, so nobody has named it to the log (#1400)
     if (!is_dir(c.root) || count_lbx(c.root) == 0) {
         OPENMOO2_LOG_DEBUG("content", "skip candidate '{}' ({}): not a folder with *.LBX files", log::path_str(c.root),
                            log::untrusted(c.note));

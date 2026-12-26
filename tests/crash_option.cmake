@@ -15,10 +15,10 @@ get_filename_component(rules "${RULES}" ABSOLUTE)
 
 # One run that must fail with a report in `folder`; `wanted` is a text of the report. The rest are further options.
 function(fails what folder wanted)
-    file(MAKE_DIRECTORY "${WORK}/Jane Doe data")
+    file(MAKE_DIRECTORY "${WORK}/Jane Doe data" "${WORK}/Jane Doe work")
     execute_process(COMMAND "${GAME}" --rules "${RULES}" --headless --mute --skip-intro --frames 5 --window 640x480
                             --data "${WORK}/Jane Doe data" --save-dir "${WORK}/Jane Doe saves" ${ARGN}
-                    RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
+                    WORKING_DIRECTORY "${WORK}/Jane Doe work" RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
     if(code STREQUAL "0")
         message(FATAL_ERROR "${what}: ended with code 0\n${out}${err}")
     endif()
@@ -31,7 +31,7 @@ function(fails what folder wanted)
     if(NOT text MATCHES "${wanted}" OR NOT text MATCHES "game: none" OR NOT text MATCHES "End of report")
         message(FATAL_ERROR "${what}: the report has not '${wanted}', the game or the end:\n${text}")
     endif()
-    file(GLOB logs "${WORK}/config/logs/*.log" "${WORK}/Jane Doe log/*.log")
+    file(GLOB logs "${WORK}/config/logs/*.log" "${WORK}/Jane Doe log/*.log" "${WORK}/Jane Doe work/*.log")
     foreach(log IN LISTS logs)
         file(READ "${log}" lines)
         string(APPEND text "${lines}")
@@ -59,7 +59,10 @@ fails("an error" "${WORK}/config/logs/crash" "reason:   unhandled error: --test-
 # The detailed log of one run has its reports beside it (docs/logging.md) and tells where the rules are.
 fails("a run with --log-file" "${WORK}/Jane Doe log/crash" "App info" --test-crash --log debug --log-file
       "${WORK}/Jane Doe log/bug.log")
+# The same with a name alone: the folder the program was started in is hidden as well (#1400).
+fails("a run with --log-file and no folder" "${WORK}/Jane Doe work/crash" "App info" --test-crash --log debug
+      --log-file bug.log)
 # No folder for the logs: the report goes to the temporary folder.
 file(REMOVE_RECURSE "${WORK}/config/logs")
 file(WRITE "${WORK}/config/logs" "a file where the folder should be")
-fails("a crash without a log folder" "${WORK}/Jane Doe temp/openmoo2-crash" "App info" --test-crash)
+fails("a crash without a log folder" "${WORK}/Jane Doe temp/openmoo2-crash*" "App info" --test-crash)

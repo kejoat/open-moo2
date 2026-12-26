@@ -212,3 +212,27 @@ TEST_CASE("the spare folder takes the reports when the first one cannot (#1340)"
     fs::create_directories(later);
     CHECK(openmoo2::crash::write_report("three").parent_path() == fs::absolute(later));
 }
+
+TEST_CASE("the last log lines of a crash report hold no folder, also one nobody has named (#1400)", "[core][crash]") {
+    const fs::path dir = scratch("crash-lines");
+    openmoo2::log::Config config;
+    config.read_env = false;
+    config.levels = "info";
+    REQUIRE(openmoo2::log::init(config));
+    REQUIRE(openmoo2::crash::install({.report_dir = dir}));
+    OPENMOO2_LOG_INFO("test", "checked /srv/Jane Doe/games");
+    OPENMOO2_LOG_INFO("test", "file 'D:\\Jane Doe\\a.sav': 3 bytes");
+    // The ring keeps the beginning of a line only: here it ends inside the folder's name.
+    for (std::size_t letters = 380; letters < 500; ++letters) {
+        OPENMOO2_LOG_INFO("test", "{} /srv/Jane Doe/games/a.sav", std::string(letters, 'x'));
+    }
+    const std::string text = read_file(openmoo2::crash::write_report("lines"));
+    CHECK(text.find("checked games\n") != std::string::npos);
+    CHECK(text.find("file 'a.sav': 3 bytes\n") != std::string::npos);
+    CHECK(text.find("Jane") == std::string::npos);
+    // An error that was caught needs no copy of the memory.
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        CHECK(entry.path().extension() == ".txt");
+    }
+    openmoo2::log::shutdown();
+}
