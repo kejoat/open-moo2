@@ -8,17 +8,19 @@
 //
 // The turn is ended from `start` as the program does it, then the commands follow: what the player did in the windows,
 // in the order in which they opened. "now" as the first command leaves the turn out: `start` was saved with windows
-// still to show, which open when it is loaded. "zoom=N" as the first command ends the turn with the map zoomed to scale
-// N (10, 15, 20: #1233). `after` is the save the original wrote on the map then; the seed, the date and every record
-// must be equal.
+// still to show, which open when it is loaded. "zoom=X,Y" as the first command plays the
+// turn on the map of Classic: the key +, a click at X,Y into the frame, and TURN (#1233). `after` is the save the
+// original wrote on the map then; the seed, the date and every record must be equal.
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -51,6 +53,42 @@ std::string differences(const sim::RecordTable& ours, const sim::RecordTable& th
     return found == 0 ? out : std::format("{} bytes:{}", found, out);
 }
 
+// Zooms into the map by its own key and click and ends the turn with its button, as a player does.
+void play_zoomed_turn(app::Session& session, std::unique_ptr<ui::Screen> map, render::Point at) {
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    const auto ticks = [&stack] {
+        for (int k = 0; k < 90; ++k) {
+            stack.tick();
+        }
+    };
+    const auto click = [&](render::Point where) {
+        for (const auto type :
+             {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            stack.handle({.type = type, .pos = where, .button = ui::MouseButton::left});
+        }
+        ticks();
+    };
+    ticks();
+    // A game just begun first asks for the name of the home star.
+    if (stack.top()->name() != "galaxy-map") {
+        stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::enter});
+        ticks();
+    }
+    REQUIRE(stack.top()->name() == "galaxy-map");
+    stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::character, .character = '+'});
+    REQUIRE(stack.top()->name() == "map-zoom");
+    click(at);
+    REQUIRE(stack.top()->name() == "galaxy-map");
+    const std::int64_t before = session.save->header.stardate_x10;
+    click({576, 455});  // TURN
+    for (int k = 0; k < 200 && session.save->header.stardate_x10 == before; ++k) {
+        ticks();
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});  // the turn has a thread of its own
+    }
+    REQUIRE(session.save->header.stardate_x10 == before + 1);
+}
+
 }  // namespace
 
 TEST_CASE("a turn and its windows draw what the original draws", "[app][reports][data]") {
@@ -79,6 +117,10 @@ TEST_CASE("a turn and its windows draw what the original draws", "[app][reports]
         options.data_dir = dir;
         app::Session session;
         session.rules = shared_rules;
+        if (line.find("zoom=") != std::string::npos) {  // the Remake zooms in another way and never tells the turn
+            session.game_mode = save::SidecarMode::classic;
+            session.program_mode = save::SidecarMode::classic;
+        }
         auto map = app::open_galaxy_map(options, session);
         INFO((map ? std::string{} : map.error()));
         REQUIRE(map);
@@ -94,11 +136,15 @@ TEST_CASE("a turn and its windows draw what the original draws", "[app][reports]
             orders.erase(orders.begin());
         } else {
             if (!orders.empty() && orders.front().starts_with("zoom=")) {
-                session.game_mode = save::SidecarMode::classic;  // the Remake never tells the turn
-                session.map_camera.scale = static_cast<std::uint16_t>(std::stoi(orders.front().substr(5)));
+                std::istringstream place(orders.front().substr(5));
+                char comma = 0;
+                render::Point at{};
+                place >> at.x >> comma >> at.y;
                 orders.erase(orders.begin());
+                play_zoomed_turn(session, std::move(*map), at);
+            } else {
+                REQUIRE(app::end_turn(session).empty());
             }
-            REQUIRE(app::end_turn(session).empty());
         }
         for (const std::string& text : orders) {
             INFO(text);
