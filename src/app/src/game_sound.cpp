@@ -15,7 +15,11 @@
 
 namespace openmoo2::app {
 namespace {
-constexpr std::size_t kLeadSeconds = 1;       // the real sink is kept filled this far ahead
+// The real sink is kept filled this far ahead: the music goes on while the program stands, for Windows does not come
+// back from a window that is held at its title bar or its edge (#1274). A sink without a volume of its own gets less,
+// or a change of the volume would come late.
+constexpr std::size_t kLeadSeconds = 60;
+constexpr std::size_t kShortLeadSeconds = 1;
 constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
 }  // namespace
 
@@ -114,7 +118,7 @@ void GameSound::tick() {
         }
         return;
     }
-    const std::size_t lead = bps * kLeadSeconds;
+    const std::size_t lead = bps * (music_sink_->follows_at_once() ? kLeadSeconds : kShortLeadSeconds);
     while (fed_ < samples_.size() && music_sink_->queued_bytes() < lead) {
         const std::size_t frame = std::max<std::size_t>(format_.channels, 1);
         std::size_t n = std::min(samples_.size() - fed_, bps / 4);

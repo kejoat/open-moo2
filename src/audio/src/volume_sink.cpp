@@ -11,7 +11,7 @@ std::uint8_t scale_sample_u8(std::uint8_t sample, int percent) noexcept {
 }
 
 void VolumeSink::queue(std::span<const std::uint8_t> samples) {
-    if (percent_ >= 100) {
+    if (percent_ >= 100 || at_once_) {
         inner_->queue(samples);
         return;
     }
