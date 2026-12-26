@@ -261,6 +261,7 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
         own.save_to.clear();
     }
     session.new_game_rule_options = campaign::options_for(c, station.map);
+    session.new_game_mods = {};  // as in start_campaign(), for every further map
     sim::MissionStep first;
     const NewGameChoices human{
         .race = static_cast<std::uint8_t>(c.race), .ruler_name = ruler, .banner = static_cast<std::uint8_t>(banner)};
@@ -323,7 +324,7 @@ struct CampaignSeat {
     }
     // The race of the campaign, lit; from here Escape leads to the options below. `back` = come here by Escape.
     [[nodiscard]] ui::Transition races(bool back) const {
-        auto pictures = ui::load_race_select_art(*session.assets, session.rules.race());
+        auto pictures = ui::load_race_select_art(*session.assets, new_game_race_rules(session));
         if (!pictures) {
             return stay(pictures.error());
         }
@@ -581,6 +582,7 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
         return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
     }
     session.campaign_start.reset();
+    session.new_game_mods = {};  // of a new game that was not begun: the author sets the rules (S57)
     const campaign::Run run = campaign::start_run(*package, level, options.seed.value_or(clock_seed()));
     const campaign::Station* first = package->campaign.station(run.station);
     // A map with a seed of its own is the same every time, the name of its ruler too.

@@ -146,6 +146,7 @@ openmoo2_add_module(ui
         src/rules_change_screen.cpp
         src/screen_stack.cpp
         src/campaign_list_screen.cpp
+        src/mods_screen.cpp
         src/message_log_screen.cpp
         src/run_status_screen.cpp
         src/page_buttons.cpp

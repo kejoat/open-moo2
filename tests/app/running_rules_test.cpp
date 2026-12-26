@@ -43,10 +43,12 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "running_game.hpp"
+#include "through_the_windows.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::test::saves;
 using openmoo2::test::make_galaxy_data;
+using openmoo2::test::through_the_windows;
 using openmoo2::test::unique_root;
 using Ids = std::vector<std::string>;
 
@@ -54,7 +56,6 @@ namespace {
 
 constexpr int kShipMode = 0x64, kShipOfficer = 0x74, kShipOwner = 0x63, kModeQueued = 6;
 constexpr int kTreasury = 0x32;
-constexpr std::size_t kResearchField = 0x321;
 
 Ids recommended() {
     return sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
@@ -73,38 +74,6 @@ std::vector<std::uint8_t> bytes_now(const app::Session& s) {
     auto out = save::serialize_save(*s.save, "game");
     REQUIRE(out.has_value());
     return std::move(*out);
-}
-
-// The player has looked at everything the turn told and chosen a field: he is on the map with nothing open.
-void through_the_windows(app::Session& s) {
-    s.pending_reports.clear();
-    s.pending_news.clear();
-    s.pending_effects.clear();
-    s.pending_invaders.reset();
-    s.pending_summary = false;
-    s.open_window.reset();
-    s.loaded_windows.clear();
-    s.data_notice.clear();
-    const auto empire = s.viewer;
-    if (s.save->players[empire].raw[kResearchField] == 0) {
-        auto research = save::to_research_state(*s.save, "game");
-        REQUIRE(research.has_value());
-        const auto rules = app::play_rules(s);
-        const auto choices = sim::Research(*research, rules->research).human_choices(empire);
-        REQUIRE(choices.has_value());
-        if (!choices->empty()) {
-            (void)app::issue_command(
-                s, {.player = static_cast<sim::PlayerId>(empire),
-                    .order = sim::ChooseResearch{.field = static_cast<std::uint8_t>(choices->front().field),
-                                                 .app = static_cast<std::uint16_t>(choices->front().apps.front())}});
-        }
-    }
-    auto state = save::to_turn_state(*s.save, "game");
-    REQUIRE(state.has_value());
-    state->reports_done = static_cast<sim::EmpireMask>(state->reports_done | (1U << empire));
-    auto next = std::make_shared<save::SaveFile>(*s.save);
-    REQUIRE_FALSE(save::apply_turn_state(*next, *state, "game").has_value());
-    s.save = std::move(next);
 }
 
 // A few orders of the player: a tax rate and a building for each colony. The same number gives the same ones.
@@ -431,7 +400,7 @@ TEST_CASE("running rules: sums that were stored under the old rules are worked o
         const auto after = save::to_turn_state(*s->save, "game");
         REQUIRE(after.has_value());
         const bool counts = id.starts_with("fix.economy.");
-        const auto new_rules = app::rules_of_file(*s, rules);
+        const auto new_rules = app::rules_of_file(*s, rules, {});
         for (int p = 0; p < after->num_players; ++p) {
             sim::recalculate_empire(*wrong, *new_rules, p);
             CHECK((after->players.i16(p, kNetIncome) == kWrong) == !counts);

@@ -119,8 +119,8 @@ inline constexpr std::size_t kMenuStopSoundPicture = 46;  // it ends and the one
 struct MainMenuState {
     std::optional<std::size_t> opening{};  // the picture of the opening, empty = the finished menu
     std::optional<MenuButton> hover{};
-    // By MenuButton, see docs/re/new-game.md; mods wait for a later version (#158).
-    std::array<bool, kAllMenuButtons> enabled{false, false, true, true, true, true, true, true, false};
+    // By MenuButton, see docs/re/new-game.md.
+    std::array<bool, kAllMenuButtons> enabled{false, false, true, true, true, true, true, true, true};
     std::int32_t credit_step = -1;  // -1 = the roll has not started
     bool credits_behind = false;    // Remake: the roll comes out from behind the frame and fades at the top (#530)
 };

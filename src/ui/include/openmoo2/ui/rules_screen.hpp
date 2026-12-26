@@ -119,6 +119,8 @@ public:
     // to get them until they are all on.
     void set_newer(std::vector<std::string> ids) { newer_ = std::move(ids); }
     [[nodiscard]] std::string newer_note() const;
+    // The mods whose numbers the new game begins with (#158): a line names them; empty = no line.
+    void set_mods(std::string names) { mods_ = std::move(names); }
     [[nodiscard]] Language language() const noexcept { return language_; }
     // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
@@ -178,6 +180,7 @@ private:
     sim::ShapeNow shape_now_{};
     RulesState state_{};
     std::vector<std::string> newer_{};
+    std::string mods_{};
     std::vector<const sim::RuleOptionDef*> rows_{};
     std::vector<RulesLine> lines_{};
     ListScroller scroller_;

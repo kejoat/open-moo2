@@ -998,7 +998,11 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     painter.text(option_look(art.palette, Look::taken, false), {x, lowest(0)}, empires);
     // Above it what is new since the player's own choice; the long text of an option needs the place.
     if (!state_.cursor || state_.at_preset || state_.at_page) {
-        painter.text(option_look(art.palette, Look::taken, false), {x, lowest(1)}, newer_note());
+        const TextLook note = option_look(art.palette, Look::taken, false);
+        painter.text(note, {x, lowest(1)}, newer_note());
+        if (!mods_.empty()) {
+            painter.text(note, {x, lowest(2)}, shortened(painter, note, "Mods: " + mods_, kHelpWidth));
+        }
     }
 }
 

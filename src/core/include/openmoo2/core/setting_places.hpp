@@ -212,6 +212,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"remembered", "", "new_game_invaders"},
     {"remembered", "", "moved_settings"},
     {"remembered", "", "tip_wait_all_told"},
+    {"remembered", "", "mods"},
     {"remembered", "", "tutorial_offered"},
     {"remembered", "", "tutorial_step", "the first tour of older versions, only read"},
 });

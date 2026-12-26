@@ -377,7 +377,7 @@ void ReplayRecorder::start(const Session& session) {
     const save::SaveLayout layout = save::SaveLayout::of(*session.save);
     ReplayRecord r;
     r.version = this_replay_program();
-    r.rules_hash = session.rules.identity().rules_hash;
+    r.rules_hash = rules_identity(session).rules_hash;
     if (session.assets) {
         r.language = static_cast<std::uint32_t>(session.assets->language());
     }
@@ -433,7 +433,7 @@ void ReplayRecorder::take_over(const Session& session) {
     }
     ReplayPart here{
         .version = this_replay_program(),
-        .rules_hash = session.rules.identity().rules_hash,
+        .rules_hash = rules_identity(session).rules_hash,
         .language = session.assets ? static_cast<std::uint32_t>(session.assets->language()) : last.language};
     if (last.version == here.version && last.rules_hash == here.rules_hash && last.language == here.language) {
         return;
@@ -473,7 +473,7 @@ void ReplayRecorder::rules_changed(const Session& session) {
     }
     ReplayPart here{
         .version = this_replay_program(),
-        .rules_hash = session.rules.identity().rules_hash,
+        .rules_hash = rules_identity(session).rules_hash,
         .language = session.assets ? static_cast<std::uint32_t>(session.assets->language()) : 0,
         .options = sim::saved_options(sim::rule_option_registry(),
                                       session.sidecar ? session.sidecar->options : std::vector<std::string>{})};

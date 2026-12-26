@@ -63,6 +63,7 @@
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/last_save.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/reimport.hpp"
@@ -800,6 +801,8 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.overlays = session.sidecar->overlays;
         sc.options = session.sidecar->options;
         sc.newer_options = session.sidecar->newer_options;
+        sc.rule_changes = session.sidecar->rule_changes;
+        sc.mods = session.sidecar->mods;
         sc.kept = session.sidecar->kept;  // what a newer program left in the file goes back into it (#936)
         sc.unknown = session.sidecar->unknown;
         sc.format_version = session.sidecar->format_version;
@@ -833,9 +836,10 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
     if (session.rules) {
-        sc.ruleset = session.rules.identity().ruleset;
-        sc.rules_hash = session.rules.identity().rules_hash;
-        sc.own_rules = session.rules.identity().own;
+        const RulesIdentity& tables = rules_identity(session);
+        sc.ruleset = tables.ruleset;
+        sc.rules_hash = tables.rules_hash;
+        sc.own_rules = tables.own;
     }
     return sc;
 }
@@ -932,7 +936,8 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
         if (loaded.sidecar) {
             options = loaded.sidecar->options;
         }
-        const auto rules = rules_of_file(session, options);
+        const auto rules =
+            rules_of_file(session, options, loaded.sidecar ? loaded.sidecar->rule_changes : RuleChangeLines{});
         std::set<int> owners(mended.begin(), mended.end());
         for (const save::CrowdedColony& c : crowded) {
             owners.insert(c.owner);
@@ -1656,6 +1661,7 @@ void apply_settings(Session& session, const ComfortSettings& effective) {
     session.last_rules_classic = effective.last_rules_classic;
     session.last_rules_remake = effective.last_rules_remake;
     session.moved_settings = effective.moved_settings;
+    session.mods = effective.mods;
     session.build_lists = effective.build_lists;
     session.keys = effective.keys;
 }
@@ -3771,7 +3777,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = std::move(file->state);
     run->pictures = file->pictures;
-    const auto rules = rules_of_file(session, switches);  // kept by on_end below
+    const auto rules = rules_of_file(session, switches, {});  // kept by on_end below
     run->combat = &rules->combat;
     run->options = rules->battle;
     if (std::ranges::find(switches, sim::kShipInitiativeRule) != switches.end()) {
@@ -4923,6 +4929,18 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         store_settings();
     };
     if (!classic_mode) {
+        session.remember_mods = [&](const std::vector<std::string>& mods) {
+            stored.mods = comfort.mods = mods;
+            store_settings();
+        };
+        session.open_mods = [&options, &session]() -> ui::Transition {
+            auto window = open_mods(options, session);
+            if (!window) {
+                OPENMOO2_LOG_WARN("app", "{}", window.error());
+                return ui::Transition::stay();
+            }
+            return ui::Transition::push(std::move(*window));
+        };
         session.remember_comforts = [&](const ComfortFeatures& values) {
             stored.comforts.leader_names = comfort.comforts.leader_names = values.leader_names;
             stored.comforts.leader_card = comfort.comforts.leader_card = values.leader_card;

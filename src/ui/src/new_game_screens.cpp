@@ -506,9 +506,9 @@ Transition MainMenuScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
-// The original's hot keys; the Remake has two more, and the arrows with Enter.
+// The original's hot keys; the Remake has three more (A, O, and D for Mods: M is taken), and the arrows with Enter.
 Transition MainMenuScreen::key(const InputEvent& e) {
-    static constexpr std::array<char, kAllMenuButtons> kHotKeys{'c', 'l', 'n', 'm', 'h', 'q', 'a', 'o', '\0'};
+    static constexpr std::array<char, kAllMenuButtons> kHotKeys{'c', 'l', 'n', 'm', 'h', 'q', 'a', 'o', 'd'};
     if (art_->remake && (e.key == Key::up || e.key == Key::down)) {
         // The button under the pointer or chosen before; without one the first or the last.
         const bool up = e.key == Key::up;

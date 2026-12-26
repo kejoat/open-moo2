@@ -949,3 +949,25 @@ TEST_CASE("settings file: an older place that cannot be read is taken over later
     CHECK(after.comfort.skip_intro);
     CHECK(after.program.mode == GameMode::classic);
 }
+
+TEST_CASE("configuration store: the mods of the player keep their order, and Classic never gets them (#158)",
+          "[app][config][mods]") {
+    const auto root = test::unique_root("config-mods");
+    const fs::path file = root / "openmoo2.ini";
+    const std::vector<std::string> chosen{"example.zebra:1a2b3c4d", "-example.ant:folder"};
+    app::SettingsFile run(file);
+    ComfortSettings stored = run.load().config.comfort;
+    CHECK(stored.mods.empty());
+    stored.mods = chosen;
+    CHECK(run.save(stored).empty());
+    CHECK(read(file).find("\nmods = example.zebra:1a2b3c4d, -example.ant:folder\n") != std::string::npos);
+    CHECK(app::load_config(file).config.comfort.mods == chosen);
+    CHECK(effective_comfort_settings(stored, false).mods == chosen);
+    CHECK(effective_comfort_settings(stored, true).mods.empty());
+    // None again: the line of somebody who has never chosen one.
+    stored.mods.clear();
+    CHECK(run.save(stored).empty());
+    CHECK(app::load_config(file).config.comfort.mods.empty());
+    write(file, "[remembered]\nmods = ../../evil, example.a:folder\n");
+    CHECK(app::load_config(file).config.comfort.mods.empty());
+}

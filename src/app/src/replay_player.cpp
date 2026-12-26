@@ -59,7 +59,7 @@ ReplayPlayer::Foreign ReplayPlayer::foreign(const ReplayProgram& by, std::string
     if (by.turns == 0 && by.version != read_replay_program(this_replay_program()).version) {
         return Foreign::version;
     }
-    if (rules_hash != own.rules.identity().rules_hash) {
+    if (rules_hash != rules_identity(own).rules_hash) {
         return Foreign::rules;
     }
     return language != static_cast<std::uint32_t>(own.assets->language()) ? Foreign::language : Foreign::no;
@@ -81,6 +81,9 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     s.language_chosen = true;
     s.rules = running.rules;
     s.game_mode = save::SidecarMode::modern;
+    // The numbers of the game's mods stand in its save beside the recording (#158).
+    s.sidecar = save::Sidecar{};
+    s.sidecar->rule_changes = active_rule_changes(running);
     s.first_of_april = false;  // a turn that had the message is taken as it was (#941)
     s.save_name = running.save_name;
     open_assets(s);
@@ -134,7 +137,6 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
                           "abgespielt werden.");
     }
 
-    s.sidecar = save::Sidecar{};
     s.sidecar->mode = save::SidecarMode::modern;
     s.sidecar->options = sim::read_saved_options(sim::rule_option_registry(), record.options);
     s.sidecar->rules_hash = record.rules_hash;

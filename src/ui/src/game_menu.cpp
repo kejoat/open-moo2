@@ -206,8 +206,7 @@ render::TextStyle game_menu_row_style(const GameMenuArt& art, std::size_t font, 
 bool game_menu_dimmed(const GameMenuState& state, std::size_t button) noexcept {
     constexpr std::size_t kGameButtons = 4;  // save, load, new game, quit
     const MenuWord word = kGameMenuWords.at(button);
-    return word == MenuWord::mods || (state.only_pages && button < kGameButtons) ||
-           (state.save_shut && word == MenuWord::save);
+    return (state.only_pages && button < kGameButtons) || (state.save_shut && word == MenuWord::save);
 }
 
 // The panel's place: over the map or centred in the main menu.
@@ -286,7 +285,7 @@ std::shared_ptr<const render::Sprite> remake_backdrop(const GameMenuArt& art, As
     std::array<MenuLook, kMainMenuRows.size()> looks{};
     for (std::size_t row = 0; row < looks.size(); ++row) {
         const MenuWord word = kMainMenuRows.at(row).word;
-        const bool dimmed = word == MenuWord::mods || (word == MenuWord::continue_game && !can_continue);
+        const bool dimmed = word == MenuWord::continue_game && !can_continue;
         looks.at(row) = dimmed ? MenuLook::dimmed : MenuLook::plain;
     }
     put_monitor_buttons(grown, menu.pixels(), bare.palette(), make_monitor_buttons(*painted, bare.palette(), language),

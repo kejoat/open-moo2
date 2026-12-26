@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/mods_screen.hpp"
+
+#include <algorithm>
+#include <array>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+// Places in the panel, in pixels.
+constexpr std::int32_t kWide = kModsPanel.extra.w;
+constexpr std::int32_t kScrollLeft = 344 + (kWide - 106);
+constexpr std::int32_t kTextDown = 4, kSwitchLeft = 38, kTitleLeft = 66;
+constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kModRowsVisible) * kMetalRowPitch + 5;
+constexpr std::int32_t kAboutDown = kRuleDown + 9, kLinesDown = kAboutDown + 18;
+constexpr std::int32_t kLinePitch = 14, kLineWidth = 318 + (kWide - 106);
+constexpr std::size_t kLines = 9;
+constexpr std::int32_t kSignsRoom = 170;  // columns the signs of a mod may take
+
+// Text colours as in the other added dialogs.
+constexpr TextLook kLabel{.font = 2,
+                          .shade = {15, 5, 0},
+                          .body = {63, 34, 0},
+                          .outline = 4,
+                          .shade_outline = formats::Vga6{15, 5, 0},
+                          .hspace = 1};
+constexpr TextLook kDim{.font = 2,
+                        .shade = {8, 8, 9},
+                        .body = {34, 34, 36},
+                        .outline = 4,
+                        .shade_outline = formats::Vga6{8, 8, 9},
+                        .hspace = 1};
+constexpr TextLook kChosen{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
+
+constexpr std::array<Bilingual, kModsButtons> kButtonWords{
+    {{"Up", "Höher"}, {"Down", "Tiefer"}, {"Details", "Details"}, {"Back", "Zurück"}}};
+
+}  // namespace
+
+render::Rect mod_row_rect(std::size_t visible_row) noexcept {
+    const render::Rect list = kModsPanel.list();
+    return {list.x, kModsPanel.at.y + kMetalFirstRow + static_cast<std::int32_t>(visible_row) * kMetalRowPitch,
+            kModsPanel.at.x + kScrollLeft - 2 - list.x, kMetalRowPitch};
+}
+
+render::Rect mod_switch_rect(std::size_t visible_row) noexcept {
+    const render::Rect row = mod_row_rect(visible_row);
+    return {row.x, row.y, kModsPanel.at.x + kTitleLeft - 4 - row.x, row.h};
+}
+
+render::Rect mods_button_rect(ModsButton button) noexcept {
+    constexpr std::int32_t kFirst = 88, kPitch = 113, kWidth = 100;
+    return kModsPanel.button(kFirst + static_cast<std::int32_t>(button) * kPitch, kWidth);
+}
+
+ModsScreen::ModsScreen(std::shared_ptr<const MetalArt> art, std::vector<ModRow> rows, std::string nothing,
+                       Language language, Actions actions)
+    : art_(std::move(art)),
+      nothing_(std::move(nothing)),
+      language_(language),
+      actions_(std::move(actions)),
+      scroller_({kModsPanel.at.x + kScrollLeft, kModsPanel.list().y + 2, kScrollBarWidth,
+                 kRuleDown - 2 - (kModsPanel.list().y - kModsPanel.at.y)},
+                kModRowsVisible),
+      buttons_({mods_button_rect(ModsButton::up), mods_button_rect(ModsButton::down),
+                mods_button_rect(ModsButton::details), mods_button_rect(ModsButton::back)}) {
+    take(std::move(rows));
+    OPENMOO2_LOG_DEBUG("ui", "mods: opened with {} mods", rows_.size());
+}
+
+// The list anew, with the same row chosen as far as there is one.
+void ModsScreen::take(std::vector<ModRow> rows) {
+    rows_ = std::move(rows);
+    scroller_.set_total(rows_.size());
+    if (rows_.empty()) {
+        chosen_.reset();
+        for (const ModsButton b : {ModsButton::up, ModsButton::down, ModsButton::details}) {
+            buttons_.enable(static_cast<std::size_t>(b), false);
+        }
+        return;
+    }
+    choose(std::min(chosen_.value_or(0), rows_.size() - 1));
+}
+
+void ModsScreen::choose(std::size_t row) {
+    chosen_ = row;
+    scroller_.show(row);
+    buttons_.enable(static_cast<std::size_t>(ModsButton::up), row > 0);
+    buttons_.enable(static_cast<std::size_t>(ModsButton::down), row + 1 < rows_.size());
+    buttons_.enable(static_cast<std::size_t>(ModsButton::details), true);
+}
+
+void ModsScreen::toggle(std::size_t row) {
+    choose(row);
+    // One that stopped working while it was on can still be switched off.
+    if (actions_.toggle && (rows_[row].usable || rows_[row].on)) {
+        take(actions_.toggle(row));
+    }
+}
+
+void ModsScreen::move(bool down) {
+    if (!chosen_ || !actions_.move || (down ? *chosen_ + 1 >= rows_.size() : *chosen_ == 0)) {
+        return;
+    }
+    const std::size_t to = down ? *chosen_ + 1 : *chosen_ - 1;
+    std::vector<ModRow> rows = actions_.move(*chosen_, down);
+    chosen_ = to;  // the mark stays on the mod that was moved
+    take(std::move(rows));
+}
+
+Transition ModsScreen::press(ModsButton button) {
+    switch (button) {
+        case ModsButton::up:
+        case ModsButton::down:
+            move(button == ModsButton::down);
+            break;
+        case ModsButton::details:
+            if (chosen_ && art_ && art_->help) {
+                return Transition::push(
+                    std::make_unique<HelpBoxScreen>(art_->help, rows_[*chosen_].title, rows_[*chosen_].details));
+            }
+            break;
+        case ModsButton::back:
+            return Transition::pop();
+    }
+    return Transition::stay();
+}
+
+std::optional<std::size_t> ModsScreen::row_at(render::Point at) const noexcept {
+    for (std::size_t v = 0; v < kModRowsVisible; ++v) {
+        const std::size_t i = scroller_.first() + v;
+        if (i < rows_.size() && mod_row_rect(v).contains(at)) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+// Keys: arrows choose, with Shift they move the mod, as - and + do; Enter or Space switches it; Escape goes back.
+Transition ModsScreen::key(const InputEvent& e) {
+    switch (e.key) {
+        case Key::escape:
+            return Transition::pop();
+        case Key::enter:
+        case Key::space:
+            if (chosen_) {
+                toggle(*chosen_);
+            }
+            break;
+        case Key::up:
+        case Key::down: {
+            const bool down = e.key == Key::down;
+            if (e.shift) {
+                move(down);
+            } else if (chosen_ && (down ? *chosen_ + 1 < rows_.size() : *chosen_ > 0)) {
+                choose(down ? *chosen_ + 1 : *chosen_ - 1);
+            }
+            break;
+        }
+        case Key::character:
+            if (e.character == '+' || e.character == '-') {
+                move(e.character == '+');
+            }
+            break;
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition ModsScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        return press(static_cast<ModsButton>(*clicked));
+    }
+    if (button_held || buttons_.active() || scroller_.handle(e) || e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    if (e.button == MouseButton::right) {
+        return Transition::pop();
+    }
+    if (e.button != MouseButton::left) {
+        return Transition::stay();
+    }
+    if (const auto row = row_at(e.pos)) {
+        if (mod_switch_rect(*row - scroller_.first()).contains(e.pos)) {
+            toggle(*row);
+        } else {
+            choose(*row);
+        }
+    }
+    return Transition::stay();
+}
+
+ClickSound ModsScreen::click_sound(render::Point at) const {
+    if (const auto b = buttons_.at(at)) {
+        return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
+    }
+    const bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at));
+    return field ? ClickSound::field : ClickSound::none;
+}
+
+void ModsScreen::draw(Surface& surface) {
+    if (!art_) {
+        return;
+    }
+    surface.clear_clip();
+    const MetalArt& art = *art_;
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    const MetalPanel& panel = kModsPanel;
+    draw_metal_panel(painter, art, panel, "Mods", 0);
+    draw_metal_rule(painter, art, panel, panel.at.y + kRuleDown);
+
+    // The switches, the titles and the signs of what is in each.
+    const std::int32_t left = panel.at.x + kSwitchLeft;
+    for (std::size_t v = 0; v < kModRowsVisible && scroller_.first() + v < rows_.size(); ++v) {
+        const std::size_t i = scroller_.first() + v;
+        const ModRow& row = rows_[i];
+        const render::Rect r = mod_row_rect(v);
+        painter.lamp(art.switches[row.on ? 1 : 0], {left, r.y + 3});
+        const TextLook& look = chosen_ == i ? kChosen : row.usable ? kLabel : kDim;
+        const std::int32_t right = r.x + r.w - 8;
+        const std::string signs = shortened(painter, kDim, row.signs, kSignsRoom);
+        const std::int32_t taken = painter.text(kDim, {right, r.y + kTextDown}, signs, TextPlace::right);
+        const std::int32_t title = panel.at.x + kTitleLeft;
+        painter.text(look, {title, r.y + kTextDown}, shortened(painter, look, row.title, right - taken - 10 - title));
+    }
+    draw_scroll_bar(surface, art.scroll, scroller_);
+
+    // The chosen one: who made it, what it does.
+    const auto paragraph = [&](const TextLook& look, std::string_view text) {
+        const auto lines = wrap_paragraphs(painter, look, text, kLineWidth);
+        for (std::size_t i = 0; i < lines.size() && i < kLines; ++i) {
+            painter.line(look, {left, panel.at.y + kLinesDown + static_cast<std::int32_t>(i) * kLinePitch}, lines[i]);
+        }
+    };
+    if (chosen_) {
+        painter.text(kDim, {left, panel.at.y + kAboutDown},
+                     shortened(painter, kDim, rows_[*chosen_].about, kLineWidth));
+        paragraph(kLabel, rows_[*chosen_].text);
+    } else {
+        paragraph(kLabel, nothing_);
+    }
+
+    for (std::size_t i = 0; i < kModsButtons; ++i) {
+        draw_socket(painter, art, buttons_.rect(i));
+        draw_button(painter, art.button, buttons_.rect(i), kButtonWords[i].in(language_), buttons_.held() == i,
+                    buttons_.enabled(i));
+    }
+}
+
+}  // namespace openmoo2::ui

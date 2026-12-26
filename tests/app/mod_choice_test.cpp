@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The mods of the player (#158): the choice and its order, what a new game gets, that a game keeps its numbers without
+// the mod, and that Classic never looks into the folder. Made-up mods, no game data.
+#include "openmoo2/app/mod_choice.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "../mods/mod_support.hpp"
+#include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/saved_rules.hpp"
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+
+using namespace openmoo2;
+using test::mod_files;
+namespace fs = std::filesystem;
+
+namespace {
+
+// A folder with mods and a session of the Remake with the shipped tables.
+struct Player {
+    fs::path root = test::unique_root("openmoo2-mods");
+    app::Options options{};
+    app::Session session{};
+    int remembered = 0;
+
+    Player() {
+        options.mods_dir = root.string();
+        session.rules = std::make_shared<const content::GameRules>(test::shipped_rules());
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        session.remember_mods = [this](const std::vector<std::string>&) { ++remembered; };
+    }
+    ~Player() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+    Player(const Player&) = delete;
+    Player& operator=(const Player&) = delete;
+
+    void add(const std::string& file, const test::ModFiles& files) const { test::write_mod(root / file, files); }
+    // The first digits of the number of the file, as the choice holds them.
+    [[nodiscard]] std::string entry(const std::string& file) const {
+        for (const app::ModFile& f : app::look_at_mods(options, session).files) {
+            if (f.name == file) {
+                return f.read.head.id + ":" + f.digits();
+            }
+        }
+        return "missing";
+    }
+};
+std::int32_t interval(const app::Session& s) {
+    return app::play_rules(s)->council.interval;
+}
+
+}  // namespace
+
+TEST_CASE("mod choice: the entries of the settings", "[app][mods]") {
+    const auto on = app::ModWish::read("example.a:1a2b3c4d");
+    REQUIRE(on);
+    CHECK(on->on);
+    CHECK(on->text() == "example.a:1a2b3c4d");
+    const auto off = app::ModWish::read("-example.a-b:folder");
+    REQUIRE(off);
+    CHECK_FALSE(off->on);
+    CHECK(off->id == "example.a-b");
+    CHECK(off->text() == "-example.a-b:folder");
+    for (const char* bad :
+         {"", "-", "example.a", "example:1a2b3c4d", "example.a:1a2b", "example.a:1A2B3C4D", ":folder"}) {
+        INFO(bad);
+        CHECK_FALSE(app::ModWish::read(bad));
+    }
+}
+
+TEST_CASE("mod choice: a new game gets the numbers of the switched-on mods", "[app][mods]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    p.add("two.ommod", mod_files("test.two", R"("council.interval": 30, "economy.building_cost.7": 45)"));
+    p.session.mods = {p.entry("one.ommod"), p.entry("two.ommod")};
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(p.session.new_game_mods.changes.lines().size() == 2);
+    REQUIRE(p.session.new_game_mods.mods.size() == 2);
+    CHECK(p.session.new_game_mods.mods[0].id == "test.one");
+    CHECK(app::new_game_mod_names(p.session) == "Title of test.one 1.0.0, Title of test.two 1.0.0");
+    const auto fresh = app::new_game_rules(p.session);
+    CHECK(fresh->council.interval == 30);
+    CHECK(fresh->economy.building_cost[7] == 45);
+    // The other way round the first one wins, and the running game never hears of it.
+    std::swap(p.session.mods[0], p.session.mods[1]);
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::new_game_rules(p.session)->council.interval == 20);
+    CHECK(fresh->council.interval == 30);
+    CHECK(interval(p.session) == test::shipped_rules().council.interval);
+    // --mod uses just these, --no-mods none.
+    app::Options run = p.options;
+    run.mods = {(p.root / "two.ommod").string()};
+    CHECK(app::take_mods(run, p.session).empty());
+    CHECK(app::new_game_rules(p.session)->council.interval == 30);
+    run.mods.clear();
+    run.no_mods = true;
+    CHECK(app::take_mods(run, p.session).empty());
+    CHECK(p.session.new_game_mods.changes.empty());
+}
+
+TEST_CASE("mod choice: what does not count is told, and the rest goes on", "[app][mods]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    p.add("needy.ommod", mod_files("test.needy", R"("economy.building_cost.7": 45)", {}, "1.0.0",
+                                   R"("needs_mods": [{"id": "test.none", "version": "1.0.0"}])"));
+    p.session.mods = {p.entry("one.ommod"), p.entry("needy.ommod"), "test.gone:12345678"};
+    const std::string told = app::take_mods(p.options, p.session);
+    CHECK(told.find("test.gone") != std::string::npos);
+    CHECK(told.find("Title of test.needy: it needs the mod test.none 1.0.0") != std::string::npos);
+    CHECK(app::new_game_rules(p.session)->council.interval == 20);
+    CHECK(app::new_game_rules(p.session)->economy.building_cost[7] == test::shipped_rules().economy.building_cost[7]);
+    // The file has changed since: it does not count until the player switches it on again.
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 21)"));
+    CHECK_FALSE(app::take_mods(p.options, p.session).empty());
+    CHECK(p.session.new_game_mods.changes.empty());
+    p.session.language = Language::german;
+    CHECK(app::take_mods(p.options, p.session).find("hat sich geändert") != std::string::npos);
+}
+
+TEST_CASE("mod choice: numbers that are allowed one by one but not together", "[app][mods]") {
+    Player p;
+    // Every weight of a column that is drawn from: nothing could ever be drawn.
+    const RuleTable& weights = *test::shipped_rules().numbers->find("galaxy.climate_weights");
+    std::string all;
+    for (std::uint32_t row = 0; row < weights.rows; ++row) {
+        all += std::string{all.empty() ? "" : ", "} + "\"galaxy.climate_weights." + std::to_string(row) + ".0\": 0";
+    }
+    p.add("zero.ommod", mod_files("test.zero", all));
+    p.session.mods = {p.entry("zero.ommod")};
+    const std::string told = app::take_mods(p.options, p.session);
+    CHECK(told.find("do not go together") != std::string::npos);
+    CHECK(p.session.new_game_mods.changes.empty());
+}
+
+TEST_CASE("mod choice: a game keeps its numbers in its save, without the mod", "[app][mods][save]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    p.session.mods = {p.entry("one.ommod")};
+    CHECK(app::take_mods(p.options, p.session).empty());
+    const std::string base = p.session.rules.identity().rules_hash;
+    // As start_new_game() does it.
+    p.session.sidecar = save::Sidecar{};
+    p.session.sidecar->mode = save::SidecarMode::modern;
+    p.session.sidecar->rule_changes = p.session.new_game_mods.changes;
+    p.session.sidecar->mods = p.session.new_game_mods.mods;
+    CHECK(interval(p.session) == 20);
+    CHECK(app::rules_identity(p.session).rules_hash != base);
+    CHECK_FALSE(app::rules_identity(p.session).own);
+
+    // The mod is gone, and another player loads the game.
+    fs::remove_all(p.root);
+    save::LoadedSave loaded;
+    loaded.format = save::SaveFormat::remake;
+    loaded.sidecar = p.session.sidecar;
+    loaded.sidecar->remake_version = "0.0.1";
+    loaded.sidecar->rules_hash = app::rules_identity(p.session).rules_hash;
+    Player other;
+    const auto check = [&] {
+        return app::check_saved_rules(loaded, other.session.rules, Language::english, false).answer;
+    };
+    CHECK(check() == app::RulesAnswer::silent);
+    other.session.sidecar = loaded.sidecar;
+    CHECK(interval(other.session) == 20);
+    other.session.sidecar.reset();
+    CHECK(interval(other.session) == test::shipped_rules().council.interval);
+    // Another number of the rules is noticed as before; numbers that do not fit are refused.
+    loaded.sidecar->rules_hash = base;
+    CHECK(check() == app::RulesAnswer::log);
+    loaded.sidecar->rule_changes = RuleChangeLines{{"council.interval 0 0 2000000000"}};
+    CHECK(check() == app::RulesAnswer::refuse);
+    loaded.sidecar->rule_changes = RuleChangeLines{{"council.nothing 0 0 1"}};
+    CHECK(check() == app::RulesAnswer::refuse);
+}
+
+TEST_CASE("mod choice: Classic never opens the folder, and the Remake only when a mod is on", "[app][mods]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    const std::string entry = p.entry("one.ommod");
+    const int before = app::mod_folder_looks();
+    // The Remake with nothing switched on.
+    CHECK(app::take_mods(p.options, p.session).empty());
+    p.session.mods = {"-" + entry};
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::mod_folder_looks() == before);
+    // Classic, whatever is switched on.
+    p.session.mods = {entry};
+    p.session.program_mode = p.session.game_mode = save::SidecarMode::classic;
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(p.session.new_game_mods.changes.empty());
+    CHECK(app::look_at_mods(p.options, p.session).files.empty());
+    CHECK_FALSE(app::open_mods(p.options, p.session));
+    CHECK(app::mod_folder_looks() == before);
+    p.session.program_mode = p.session.game_mode = save::SidecarMode::modern;
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::mod_folder_looks() == before + 1);
+}
+
+TEST_CASE("mod choice: the rows of the window", "[app][mods]") {
+    Player p;
+    p.add("a.ommod", mod_files("test.a", R"("council.interval": 20, "economy.building_cost.7": 45)"));
+    p.add("b.ommod", mod_files("test.b", R"("council.interval": 30)"));
+    p.add("c.ommod", {{"mod.json", "{"}});
+    fs::create_directories(p.root / "folder-mod");
+    test::write_mod(p.root / "notes.zip", {});  // another file does no harm
+    p.session.mods = {p.entry("b.ommod"), p.entry("a.ommod")};
+    const app::ModShelf shelf = app::look_at_mods(p.options, p.session);
+    const auto rows = app::mod_rows(shelf, p.session);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0].title == "Title of test.b");  // the player's order, then the others by name
+    CHECK(rows[0].on);
+    CHECK(rows[0].signs == "Rules");
+    CHECK(rows[0].about == "Test, version 1.0.0, CC0-1.0");
+    CHECK(rows[0].text.find("Title of test.a stands lower and decides 1 of them.") != std::string::npos);
+    CHECK(rows[1].text.find("Changes 2 numbers of the rules in 2 tables.") != std::string::npos);
+    CHECK(rows[1].text.find("1 of them Title of test.b wants, too") != std::string::npos);
+    CHECK(rows[1].details.find("Check number of the file: ") != std::string::npos);
+    CHECK_FALSE(rows[2].usable);
+    CHECK_FALSE(rows[2].on);
+    CHECK(rows[2].title == "c.ommod");
+    CHECK(rows[2].text.find("mod.json, line 1") != std::string::npos);
+    // In a running game the row says that this one goes on with its own rules.
+    p.session.in_game = true;
+    p.session.language = Language::german;
+    CHECK(app::mod_rows(shelf, p.session)[0].text.find("dieses Spiel geht mit seinen eigenen Regeln weiter") !=
+          std::string::npos);
+}

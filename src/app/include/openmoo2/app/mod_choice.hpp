@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The mods of the player (#158, docs/design/mods.md; Remake only): the folder with their files, which of them are
+// switched on and in which order, what they make of the rules of a new game, and the window Mods. The folder is looked
+// at when the window opens and when a game with a switched-on mod begins, never otherwise, and never in Classic. A
+// running game holds its numbers itself (save::Sidecar::rule_changes) and never comes here.
+#include <cstddef>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/app/options.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/mods/mod.hpp"
+#include "openmoo2/mods/order.hpp"
+#include "openmoo2/package/problem.hpp"
+#include "openmoo2/ui/mods_screen.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::app {
+
+struct Session;
+
+// --mods-dir, else `mods` in the player's folder beside that of the saves; a run by a machine has none of its own.
+[[nodiscard]] std::filesystem::path mods_folder(const Options& options);
+
+// One entry of the remembered choice (ComfortSettings::mods): "example.busy-yards:1a2b3c4d", with a minus in front when
+// the mod is only listed there and switched off. The digits are the first ones of the file's number, "folder" for the
+// folder of an author.
+struct ModWish {
+    std::string id{};
+    std::string digits{};
+    bool on = false;
+    [[nodiscard]] static std::optional<ModWish> read(std::string_view text);
+    [[nodiscard]] std::string text() const;
+};
+
+// A file of the folder.
+struct ModFile {
+    std::filesystem::path path{};
+    std::string name{};  // of the file, for a mod without a title
+    mods::ReadMod read{};
+    [[nodiscard]] std::string digits() const;  // as in ModWish
+};
+
+// What is there, in the order of the list, and what of it counts.
+struct ModShelf {
+    std::filesystem::path folder{};
+    std::vector<ModFile> files{};
+    std::vector<bool> on{};                 // by file: switched on, and it can be read
+    std::vector<ModWish> gone{};            // switched on, but not in the folder any more, or changed
+    std::vector<std::size_t> order{};       // files that count for a new game, the first one first
+    std::vector<package::Said> left_out{};  // by file: why it does not count although it is on
+    std::vector<mods::Contest> contests{};  // places are those in `files`
+    package::Said fault{};                  // why no game can begin with all of them together
+    NewGameMods game{};                     // what a new game gets
+};
+// Looks into the folder; empty in Classic, which does not open it. Tests count the looks.
+[[nodiscard]] ModShelf look_at_mods(const Options& options, const Session& session);
+[[nodiscard]] int mod_folder_looks() noexcept;
+
+// Before a new game: session.new_game_mods gets what the switched-on mods change. Gives the sentences the player reads
+// about those that do not count, in his language; empty = nothing to tell. Without a switched-on mod the folder is not
+// looked at.
+std::string take_mods(const Options& options, Session& session);
+// "Busy Yards 1.0.0, Other 2.1.0": the mods of the game that is being set up, for the window with its rules.
+[[nodiscard]] std::string new_game_mod_names(const Session& session);
+
+// The rows of the window for this shelf.
+[[nodiscard]] std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session);
+// The window Mods, from the main menu or the menu of a running game.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& options, Session& session);
+
+}  // namespace openmoo2::app
