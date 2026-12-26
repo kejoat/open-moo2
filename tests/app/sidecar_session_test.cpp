@@ -556,6 +556,19 @@ TEST_CASE("app: a damaged game is refused with a sentence and the running game s
         CHECK(too_many.error().find("empire 0 has 26 colonists on their way, the most possible is 25") !=
               std::string::npos);
         CHECK(session.save == running);
+        // What may name nobody just as well is no reason to lose the game (#1386).
+        constexpr std::size_t kLeader = 7 * 0x3B, kStatus = 0x39, kEmployer = 0x3A;
+        damaged = f.save;
+        damaged.star_gap[kLeader + kStatus] = 0;
+        damaged.star_gap[kLeader + kEmployer] = 0xFF;
+        damaged.star_gap[kLeader + 0x35] = damaged.star_gap[kLeader + 0x36] = 0xFF;
+        damaged.players[0].raw[0x5A1] = 200;
+        REQUIRE(app::write_game_save(session, damaged, load.load).empty());
+        REQUIRE(app::open_galaxy_map(load, session));
+        CHECK(session.save != running);
+        CHECK(static_cast<int>(session.save->star_gap[kLeader + kStatus]) ==
+              (mode == save::SidecarMode::classic ? 0 : 0xFF));
+        CHECK(static_cast<int>(session.save->players[0].raw[0x5A1]) == 0xFF);
     }
 }
 

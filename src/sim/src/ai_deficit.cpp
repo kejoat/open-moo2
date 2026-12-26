@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ai_internal.hpp"
+#include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
@@ -212,7 +213,8 @@ void Ai::cover_deficit(int p, const DeficitHooks& hooks) {
             message(6, sh.i16(pick, kShStar), refund, pick);
             sh.w8(pick, kShMode, kShipScrapped);
             const int officer = sh.i16(pick, kShOfficer);
-            if (officer != -1) {  // 0x944A3: the officer stays employed, idle and without a post
+            // 0x944A3: the officer stays employed, idle and without a post
+            if (officer != -1 && !(er_.fix_gone_stays_gone && stays_gone(s_.leaders, sh, officer))) {
                 auto& ld = s_.leaders;
                 const int loc = ld.i16(officer, kLdLoc);
                 if (loc != -1 && ld.u8(officer, kLdState) != 5 && ld.u8(officer, kLdKind) == 0 &&

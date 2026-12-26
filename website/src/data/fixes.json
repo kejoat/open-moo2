@@ -10851,6 +10851,63 @@
 			]
 		},
 		{
+			"id": "fix.leaders.gone_stays_gone",
+			"state": "switch",
+			"group": "leaders",
+			"title": {
+				"en": "A leader who has left can be hired again",
+				"de": "Wer gegangen ist, lässt sich wieder anheuern"
+			},
+			"sees": {
+				"en": "Nothing at once. A leader who has left never offers himself again for the rest of the game.",
+				"de": "Zuerst nichts. Ein Anführer, der gegangen ist, bietet sich für den Rest des Spiels nie wieder an."
+			},
+			"when": {
+				"en": "An enemy captures a ship whose leader is still on the way. Then his empire dismisses him because of a debt, and later that ship is lost.",
+				"de": "Ein Feind kapert ein Schiff, dessen Anführer noch unterwegs ist. Dann entlässt ihn sein Reich wegen Schulden, und später geht das Schiff verloren."
+			},
+			"right": {
+				"en": "A leader who is let go is free and offers himself again later. So it is whenever no ship still has his name.",
+				"de": "Ein entlassener Anführer ist frei und bietet sich später wieder an. So ist es immer, wenn kein Schiff mehr seinen Namen trägt."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "A ship forgets a leader who leaves, and only one who serves an empire comes back when a ship is lost.",
+				"de": "Ein Schiff vergisst einen Anführer, der geht, und beim Verlust eines Schiffs kommt nur zurück, wer einem Reich dient."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R137"
+			},
+			"issue": 1386,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1386
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1386,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.leaders.discovery_first",
 			"state": "switch",
 			"group": "leaders",

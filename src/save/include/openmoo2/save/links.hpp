@@ -68,7 +68,14 @@ struct CrowdedColony {
 // owners, each once.
 [[nodiscard]] std::vector<std::uint8_t> mend_kinds(SaveFile& save);
 
-// All three are for the time right after reading, before anything else looks at the game: first the offers (the others
-// name owners), then the surplus, then the kinds.
+// Numbers that may just as well name nobody or nothing (#1386): a leader in service or offered whose employer is no
+// empire of the game goes back among the free ones; the post of a leader, the officer of a ship, the governor of a
+// star, the leader offered to an empire and the star a computer player gathers at become "none". Writes a line to the
+// log for each and returns how many there were. `as_original` (Classic) leaves the one state alone that the original's
+// own rules make and play on with: idle, employer 255.
+[[nodiscard]] std::size_t mend_links(SaveFile& save, bool as_original);
+
+// The first three are for the time right after reading, before anything else looks at the game: first the offers (the
+// others name owners), then the surplus, then the kinds. The last one belongs right before `broken_link`.
 
 }  // namespace openmoo2::save

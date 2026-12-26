@@ -29,10 +29,12 @@ constexpr std::size_t kColonyOldKinds = 8;
 constexpr std::size_t kColonyCalculatedEnd = 0xFC;  // the figures between the growth and here are worked out anew
 constexpr int kMostGrowth = 999;                    // thousandths of a colonist; one more is a colonist
 constexpr std::size_t kStarWormhole = 0x29, kStarLeaders = 0x42, kStarRallies = 0x54;
-constexpr std::size_t kLeaderSize = 0x3B, kLeaderIsColonial = 0x23, kLeaderPost = 0x35, kLeaderStatus = 0x39,
-                      kLeaderEmpire = 0x3A;
+constexpr std::size_t kLeaderSize = 0x3B, kLeaderIsColonial = 0x23, kLeaderPost = 0x35, kLeaderTravel = 0x37,
+                      kLeaderStatus = 0x39, kLeaderEmpire = 0x3A;
 constexpr std::size_t kPlayerHome = 0x29, kPlayerTravellers = 0x40, kPlayerAiStar = 0x59E, kPlayerOffer = 0x5A1;
 constexpr std::size_t kShipLeader = 0x74;
+constexpr std::uint8_t kByteNone = 0xFF;
+constexpr int kIdle = 0, kOnTheWay = 1, kOffered = 4, kFree = 0xFF;  // status of a leader
 
 // Little-endian numbers of a record; bytes outside it read as 0.
 template <class Raw>
@@ -130,7 +132,9 @@ std::optional<BrokenLink> broken_leader(const SaveFile& save, std::size_t stars)
         if (const int status = record[kLeaderStatus]; status != 0 && status != 1 && status != 4) {
             continue;
         }
-        if (record[kLeaderEmpire] >= save.player_count) {
+        // Idle and in nobody's service: the original's own rules make such a leader, and it plays on with him (#1386).
+        const bool unemployed = record[kLeaderStatus] == kIdle && record[kLeaderEmpire] == kByteNone;
+        if (record[kLeaderEmpire] >= save.player_count && !unemployed) {
             return found({.kind = leader,
                           .record = l,
                           .names = empire,
@@ -337,6 +341,115 @@ std::vector<std::uint8_t> mend_kinds(SaveFile& save) {
             const std::uint32_t job = (word & kJobs) == kJobs ? kWorker : word & kJobs;
             set_person(record, k, record.owner | layout.home_bits(record.owner) | job | kEmployed);
             add_once(out, record.owner);
+        }
+    }
+    return out;
+}
+
+namespace {
+
+template <class Raw>
+void put16_at(Raw& raw, std::size_t at, std::uint16_t value) {
+    if (at + 1 < raw.size()) {
+        raw[at] = static_cast<std::uint8_t>(value & 0xFFU);
+        raw[at + 1] = static_cast<std::uint8_t>(value >> 8U);
+    }
+}
+
+// Leader `l` goes back among the free ones; no ship and no star names him any more.
+void set_free(SaveFile& save, std::size_t l) {
+    const std::span record = std::span{save.star_gap}.subspan(l * kLeaderSize, kLeaderSize);
+    record[kLeaderStatus] = kFree;
+    record[kLeaderEmpire] = kByteNone;
+    record[kLeaderTravel] = 0;
+    put16_at(record, kLeaderPost, kNone);
+    for (Ship& s : save.ships) {
+        if (s16_at(s.raw, kShipLeader) == static_cast<int>(l)) {
+            put16_at(s.raw, kShipLeader, kNone);
+        }
+    }
+    for (Star& s : save.stars) {
+        for (std::size_t e = 0; e < save.player_count; ++e) {
+            if (sim::empire_u8(s.raw, kStarLeaders, e) == l) {
+                sim::set_empire_u8(s.raw, kStarLeaders, e, kByteNone);
+            }
+        }
+    }
+}
+
+// The leaders in service or offered: their employer and their post. Returns how many were put right.
+std::size_t mend_leaders(SaveFile& save, std::size_t stars, bool as_original) {
+    std::size_t out = 0;
+    for (std::size_t l = 0; (l + 1) * kLeaderSize <= save.star_gap.size() && l < kLeaders; ++l) {
+        const std::span record = std::span{save.star_gap}.subspan(l * kLeaderSize, kLeaderSize);
+        const int status = record[kLeaderStatus];
+        const int employer = record[kLeaderEmpire];
+        if (status > kOffered) {
+            continue;
+        }
+        if (employer >= save.player_count) {
+            if (as_original && status == kIdle && employer == kByteNone) {
+                OPENMOO2_LOG_INFO("save",
+                                  "leader {} is in service without an employer; he stays so, as in the original", l);
+                continue;
+            }
+            OPENMOO2_LOG_WARN("save", "leader {} (status {}) serves empire {}, there are {}: he is free again", l,
+                              status, employer, save.player_count);
+            set_free(save, l);
+            ++out;
+            continue;
+        }
+        const std::size_t posts = record[kLeaderIsColonial] != 0 ? stars : save.ships.size();
+        if (const int post = s16_at(record, kLeaderPost); !names_one(post, posts)) {
+            OPENMOO2_LOG_WARN("save", "leader {} of empire {} has the post {}, there are {}: he waits for a new one", l,
+                              employer, post, posts);
+            put16_at(record, kLeaderPost, kNone);
+            if (status == kOnTheWay) {
+                record[kLeaderStatus] = kIdle;
+                record[kLeaderTravel] = 0;
+            }
+            ++out;
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+std::size_t mend_links(SaveFile& save, bool as_original) {
+    const std::size_t stars = std::min<std::size_t>(save.star_count, save.stars.size());
+    std::size_t out = mend_leaders(save, stars, as_original);
+    for (std::size_t s = 0; s < stars; ++s) {
+        auto& raw = save.stars[s].raw;
+        for (std::size_t e = 0; e < save.player_count; ++e) {
+            if (const int governor = byte_link(sim::empire_u8(raw, kStarLeaders, e)); !names_one(governor, kLeaders)) {
+                OPENMOO2_LOG_WARN("save", "star {}: empire {} has the governor {}, there are {}: now none", s, e,
+                                  governor, kLeaders);
+                sim::set_empire_u8(raw, kStarLeaders, e, kByteNone);
+                ++out;
+            }
+        }
+    }
+    for (std::size_t e = 0; e < save.player_count && e < save.players.size(); ++e) {
+        auto& raw = save.players[e].raw;
+        if (const int offer = byte_link(raw[kPlayerOffer]); !names_one(offer, kLeaders)) {
+            OPENMOO2_LOG_WARN("save", "empire {}: leader {} is offered, there are {}: now none", e, offer, kLeaders);
+            raw[kPlayerOffer] = kByteNone;
+            ++out;
+        }
+        if (const int target = byte_link(raw[kPlayerAiStar]); !names_one(target, stars)) {
+            OPENMOO2_LOG_WARN("save", "empire {} gathers its ships at star {}, there are {}: now at none", e, target,
+                              stars);
+            raw[kPlayerAiStar] = kByteNone;
+            ++out;
+        }
+    }
+    for (std::size_t k = 0; k < save.ships.size() && k < save.ship_count; ++k) {
+        Ship& record = save.ships[k];
+        if (const int officer = s16_at(record.raw, kShipLeader); record.used() && !names_one(officer, kLeaders)) {
+            OPENMOO2_LOG_WARN("save", "ship {} has the officer {}, there are {}: now none", k, officer, kLeaders);
+            put16_at(record.raw, kShipLeader, kNone);
+            ++out;
         }
     }
     return out;

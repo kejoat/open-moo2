@@ -61,6 +61,7 @@ struct LeaderRules {
         false;  // fix.leaders.navigator_text: the panel names the speed a pilot really gives (#814)
     bool fix_navigator_at_once = false;  // fix.leaders.navigator_at_once: a fleet under way follows its pilot (#815)
     bool fix_discovery_first = false;    // fix.leaders.discovery_first: a hero found joins before an offer (#817)
+    bool fix_gone_stays_gone = false;    // fix.leaders.gone_stays_gone: nobody serves without an employer (#1386)
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);

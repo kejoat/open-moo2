@@ -6,6 +6,7 @@
 #include <map>
 #include <utility>
 
+#include "leader_service.hpp"
 #include "movement_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
@@ -29,6 +30,9 @@ constexpr int kExtraPointTarget = -2;
 // A leader leaves its post and waits to be assigned again.
 void Movement::leader_release(int lid) {
     auto& ld = s_.leaders;
+    if (lr_.fix_gone_stays_gone && stays_gone(ld, s_.ships, lid)) {
+        return;
+    }
     const int loc = s16(ld.u16(lid, kLdLoc));
     if (loc != -1 && s8(ld.u8(lid, kLdState)) != kStateMarooned) {
         if (ld.u8(lid, kLdKind) == 0) {
@@ -50,6 +54,9 @@ void Movement::leader_release(int lid) {
 // A leader is gone for good.
 void Movement::leader_dismiss(int lid) {
     auto& ld = s_.leaders;
+    if (lr_.fix_gone_stays_gone && stays_gone(ld, s_.ships, lid)) {
+        return;
+    }
     const int loc = s16(ld.u16(lid, kLdLoc));
     if (loc >= 0) {
         if (ld.u8(lid, kLdKind) == 1) {
@@ -73,7 +80,8 @@ void Movement::leader_dismiss(int lid) {
 void Movement::remove_ship(int slot) {
     for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
         if (s_.leaders.u8(lid, kLdKind) == 0 && s_.leaders.u16(lid, kLdLoc) == (slot & 0xFFFF) &&
-            s8(s_.leaders.u8(lid, kLdTimer)) > 0) {
+            s8(s_.leaders.u8(lid, kLdTimer)) > 0 &&
+            !(lr_.fix_gone_stays_gone && !leader_serves(s_.leaders, lid))) {  // the original asks for the post alone
             leader_release(lid);
             break;
         }
