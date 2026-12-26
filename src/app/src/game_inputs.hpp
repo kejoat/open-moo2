@@ -6,10 +6,12 @@
 // returns "" when all is well. A file the edition of the data never had is no error (the first versions of the game
 // kept their texts in the program).
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::app {
@@ -32,6 +34,10 @@ namespace openmoo2::app {
 [[nodiscard]] std::string fill_effect_pictures(const Session& session, sim::TurnState& state);
 // Whether everything the reports, the message log and the score take from the data can be read.
 [[nodiscard]] std::string check_report_data(const Session& session);
+
+// The shape "fits my window" means now (new_game.cpp). No number of empires = a random one.
+[[nodiscard]] sim::GalaxyShape shape_of_window(const Session& session, std::uint8_t galaxy_size,
+                                               std::optional<std::uint8_t> empires);
 
 // Before the next try: looks whether the file the last notice was about has come back into the folder.
 void look_for_missing_file(Session& session);
