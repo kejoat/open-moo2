@@ -20,6 +20,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_notice.hpp"
@@ -27,6 +28,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/platform/window.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -290,6 +292,27 @@ TEST_CASE("menus: closing the program at the question for the rules saves nothin
             }
             CHECK_FALSE(fs::exists(ten));
         }
+        // F10 over the window leads to "Other copy of the game", too: its question promises no save and makes none.
+        for (const Language language : {Language::english, Language::german}) {
+            auto loaded = app::load_game(p.options, p.session, file);
+            REQUIRE(loaded.has_value());
+            p.session.language = language;
+            const std::string words = app::reimport_question(p.session);
+            INFO(words);
+            CHECK(words.find("10") == std::string::npos);
+            CHECK(words.find(language == Language::german ? "Lade den Spielstand danach noch einmal"
+                                                          : "Load the save again afterwards") != std::string::npos);
+            platform::Window window({.title = "test", .hidden = true});
+            auto question = app::ask_reimport(p.session, p.options, window, [] {});
+            REQUIRE(question.next != nullptr);
+            ui::ScreenStack stack;
+            stack.push(std::move(question.next));
+            stack.handle(press(ui::Key::character, 'y'));
+            REQUIRE_FALSE(stack.finished());
+            CHECK(stack.top()->name() == "import");
+            CHECK_FALSE(fs::exists(ten));
+        }
+        p.session.language = Language::english;
         // Answered, also with "back": from then on it is a game like any other.
         auto loaded = app::load_game(p.options, p.session, file);
         REQUIRE(loaded.has_value());
