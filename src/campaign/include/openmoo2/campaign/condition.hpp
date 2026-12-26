@@ -30,9 +30,15 @@ struct Number {
     return {{value, value, value}};
 }
 
+// What a condition looks at: the running game, or the answers at the start (start.hpp). The latter are decided before
+// the first map; what is left of them then is `always` or `never`. The simulation knows only the first kind.
+enum class Asks : std::uint8_t { game, chosen, race_pick, always, never };
+
 // A condition with the author's ids; the kinds are the simulation's.
 struct Condition {
     sim::ConditionKind kind = sim::ConditionKind::all;
+    Asks asks = Asks::game;
+    std::vector<int> values{};  // chosen: the values (`number` = the option); race_pick: the options (`number` = pick)
     std::string who{}, whom{}, place{};
     std::string ref{};  // the variable, the goal or the ship group
     int number = -1;

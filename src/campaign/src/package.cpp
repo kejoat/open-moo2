@@ -76,10 +76,10 @@ const std::string* PackageFiles::find(std::string_view name) const noexcept {
     return found == files.end() ? nullptr : &found->second;
 }
 
-std::string sentences_of(const std::vector<Problem>& problems) {
+std::string sentences_of(const std::vector<Problem>& problems, bool german) {
     std::string out;
     for (const Problem& p : problems) {
-        out += (out.empty() ? "" : "\n") + p.sentence();
+        out += (out.empty() ? "" : "\n") + p.sentence(german);
     }
     return out;
 }

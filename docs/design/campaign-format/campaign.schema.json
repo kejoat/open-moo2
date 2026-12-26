@@ -9,7 +9,23 @@
     "format": { "const": "openmoo2-campaign" },
     "format_version": { "type": "string", "pattern": "^1\\.[0-9]{1,3}$" },
     "package": { "$ref": "#/$defs/package" },
-    "start": { "$ref": "#/$defs/id" },
+    "start": {
+      "description": "The first station, or ways to several: the first whose condition is true, the last one without (docs/campaign-start-guide.md).",
+      "oneOf": [
+        { "$ref": "#/$defs/id" },
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["to"],
+            "properties": { "when": { "$ref": "#/$defs/condition" }, "to": { "$ref": "#/$defs/id" } }
+          }
+        }
+      ]
+    },
     "saving": {
       "enum": ["any_time", "never"],
       "description": "never: no save, no points, back to the main menu at the end (default: any_time)."
@@ -19,12 +35,31 @@
       "additionalProperties": false,
       "required": ["race"],
       "properties": {
-        "race": { "oneOf": [{ "$ref": "#/$defs/race" }, { "const": "ask" }] },
-        "banner": { "$ref": "#/$defs/banner" },
+        "race": { "oneOf": [{ "oneOf": [{ "$ref": "#/$defs/race" }, { "const": "own" }] }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "oneOf": [{ "$ref": "#/$defs/race" }, { "const": "own" }] } }] },
+        "own_race": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "picks": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "give_back": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "closed": {
+              "type": "array",
+              "maxItems": 31,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["pick"],
+                "properties": { "pick": { "$ref": "#/$defs/pick" }, "options": { "$ref": "#/$defs/pickOptions" } }
+              }
+            },
+            "pictures": { "type": "array", "minItems": 1, "maxItems": 13, "items": { "$ref": "#/$defs/race" } }
+          }
+        },
+        "banner": { "oneOf": [{ "$ref": "#/$defs/banner" }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "$ref": "#/$defs/banner" } }] },
         "ruler": { "type": "string", "pattern": "^(ask|[a-z0-9_]+(\\.[a-z0-9_]+)+)$" },
         "screens": {
           "enum": ["none", "new_game"],
-          "description": "new_game: the first map begins with the screens of a new game, set as this file says. Needs a guide on that map that lets only the marked place react."
+          "description": "new_game: all windows of a new game are shown before the first map, also those in which nothing is open; the ruler's name and the banner are the player's."
         }
       }
     },
@@ -32,15 +67,28 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "enum": ["easy", "normal", "hard"] },
+          "description": "Those the list offers (all three when left out). Not together with \"game_levels\": \"ask\"."
+        },
         "game_levels": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["easy", "normal", "hard"],
-          "properties": {
-            "easy": { "$ref": "#/$defs/gameLevel" },
-            "normal": { "$ref": "#/$defs/gameLevel" },
-            "hard": { "$ref": "#/$defs/gameLevel" }
-          }
+          "oneOf": [
+            { "const": "ask" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["easy", "normal", "hard"],
+              "properties": {
+                "easy": { "$ref": "#/$defs/gameLevel" },
+                "normal": { "$ref": "#/$defs/gameLevel" },
+                "hard": { "$ref": "#/$defs/gameLevel" }
+              }
+            }
+          ]
         },
         "change": { "enum": ["never", "between_maps"] }
       }
@@ -54,7 +102,33 @@
           "type": "array",
           "maxItems": 200,
           "items": { "type": "string", "pattern": "^-?(fix|opt)\\.[a-z0-9_-]+\\.[a-z0-9_-]+$" }
+        },
+        "open": {
+          "description": "The rules the player may switch.",
+          "oneOf": [
+            { "const": "ask" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": { "type": "string", "pattern": "^(fix|opt)\\.[a-z0-9_-]+\\.[a-z0-9_-]+$" }
+            }
+          ]
         }
+      }
+    },
+    "choices": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the maps take with \"as_chosen\": a value (fixed), a list, a range, or \"ask\".",
+      "properties": {
+        "size": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 3 }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 3 } }, { "type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": { "from": { "type": "integer", "minimum": 0, "maximum": 3 }, "to": { "type": "integer", "minimum": 0, "maximum": 3 }, "begins_with": { "type": "integer", "minimum": 0, "maximum": 3 } } }] },
+        "age": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 2 }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 2 } }, { "type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": { "from": { "type": "integer", "minimum": 0, "maximum": 2 }, "to": { "type": "integer", "minimum": 0, "maximum": 2 }, "begins_with": { "type": "integer", "minimum": 0, "maximum": 2 } } }] },
+        "players": { "oneOf": [{ "type": "integer", "minimum": 2, "maximum": 13 }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "type": "integer", "minimum": 2, "maximum": 13 } }, { "type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": { "from": { "type": "integer", "minimum": 2, "maximum": 13 }, "to": { "type": "integer", "minimum": 2, "maximum": 13 }, "begins_with": { "type": "integer", "minimum": 2, "maximum": 13 }, "drawn": { "type": "boolean" } } }] },
+        "tech_level": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 2 }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "type": "integer", "minimum": 0, "maximum": 2 } }, { "type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": { "from": { "type": "integer", "minimum": 0, "maximum": 2 }, "to": { "type": "integer", "minimum": 0, "maximum": 2 }, "begins_with": { "type": "integer", "minimum": 0, "maximum": 2 } } }] },
+        "tactical_combat": { "$ref": "#/$defs/openSwitch" },
+        "random_events": { "$ref": "#/$defs/openSwitch" },
+        "invaders": { "$ref": "#/$defs/openSwitch" }
       }
     },
     "variables": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/variable" } },
@@ -78,6 +152,15 @@
     "int": { "type": "integer", "minimum": -1000000000, "maximum": 1000000000 },
     "race": { "type": "integer", "minimum": 0, "maximum": 12 },
     "banner": { "type": "integer", "minimum": 0, "maximum": 7 },
+    "pick": { "type": "integer", "minimum": 0, "maximum": 30 },
+    "pickOptions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "integer", "minimum": -1, "maximum": 3 }
+    },
+    "openSwitch": { "oneOf": [{ "type": "boolean" }, { "const": "ask" }] },
+    "switchOfMap": { "oneOf": [{ "type": "boolean" }, { "const": "as_chosen" }] },
     "gameLevel": { "type": "integer", "minimum": 0, "maximum": 4 },
     "at": {
       "type": "array",
@@ -200,7 +283,7 @@
             "turn_reached", "owns_star", "owns_systems", "colonies", "population", "building", "treasury", "income",
             "technology", "ships_at", "fleet_strength", "leader", "contact", "treaty", "war", "eliminated", "explored",
             "won_council", "beat_guardian", "beat_invaders", "flag", "counter", "goal", "difficulty", "battle_won",
-            "group_alive", "group_lost", "group_at", "ships_lost", "ships_destroyed", "chance"
+            "group_alive", "group_lost", "group_at", "ships_lost", "ships_destroyed", "chance", "chosen", "race_pick"
           ]
         },
         "who": { "$ref": "#/$defs/id" },
@@ -217,7 +300,21 @@
         "turn": { "$ref": "#/$defs/number" },
         "count": { "$ref": "#/$defs/number" },
         "at_least": { "$ref": "#/$defs/number" },
-        "percent": { "type": "integer", "minimum": 1, "maximum": 100 }
+        "percent": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "option": {
+          "enum": [
+            "race", "banner", "game_level", "size", "age", "players", "tech_level", "tactical_combat", "random_events",
+            "invaders"
+          ]
+        },
+        "one_of": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 14,
+          "items": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 13 }, { "type": "boolean" }, { "const": "own" }] }
+        },
+        "pick": { "$ref": "#/$defs/pick" },
+        "options": { "$ref": "#/$defs/pickOptions" }
       }
     },
     "screen": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
@@ -442,10 +539,10 @@
           "properties": {
             "source": { "const": "generated" },
             "seed": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 4294967295 }, { "const": "random" }] },
-            "size": { "type": "integer", "minimum": 0, "maximum": 3 },
-            "age": { "type": "integer", "minimum": 0, "maximum": 2 },
-            "tech_level": { "type": "integer", "minimum": 0, "maximum": 2 },
-            "fingerprint": { "type": "string", "pattern": "^(2-)?[0-9a-f]{64}$" }
+            "size": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 3 }, { "const": "as_chosen" }] },
+            "age": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 2 }, { "const": "as_chosen" }] },
+            "tech_level": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 2 }, { "const": "as_chosen" }] },
+            "fingerprint": { "type": "string", "pattern": "^([23]-)?[0-9a-f]{64}$" }
           }
         },
         {
@@ -467,6 +564,7 @@
         "id": { "$ref": "#/$defs/id" },
         "control": { "enum": ["human", "computer"] },
         "race": { "$ref": "#/$defs/race" },
+        "instead": { "$ref": "#/$defs/race" },
         "banner": { "$ref": "#/$defs/banner" },
         "ruler": { "$ref": "#/$defs/textKey" },
         "personality": { "type": "integer", "minimum": 0, "maximum": 5 }
@@ -559,6 +657,7 @@
         "need": { "enum": ["required", "optional"] },
         "hidden": { "type": "boolean" },
         "text": { "$ref": "#/$defs/textKey" },
+        "only_if": { "$ref": "#/$defs/condition" },
         "when": { "$ref": "#/$defs/condition" },
         "hold_turns": { "$ref": "#/$defs/number" },
         "until_turn": { "$ref": "#/$defs/number" },
@@ -573,6 +672,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "text": { "$ref": "#/$defs/textKey" },
+        "only_if": { "$ref": "#/$defs/condition" },
         "when": { "$ref": "#/$defs/condition" },
         "hold_turns": { "$ref": "#/$defs/number" }
       }
@@ -584,6 +684,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "note": { "type": "string", "maxLength": 500 },
+        "only_if": { "$ref": "#/$defs/condition" },
         "when": { "$ref": "#/$defs/condition" },
         "repeat_every": { "$ref": "#/$defs/number" },
         "then": { "$ref": "#/$defs/effects" }
@@ -609,12 +710,13 @@
           "additionalProperties": false,
           "description": "Switches of a new game, all on when left out.",
           "properties": {
-            "tactical_combat": { "type": "boolean" },
-            "random_events": { "type": "boolean" },
-            "invaders": { "type": "boolean" }
+            "tactical_combat": { "$ref": "#/$defs/switchOfMap" },
+            "random_events": { "$ref": "#/$defs/switchOfMap" },
+            "invaders": { "$ref": "#/$defs/switchOfMap" }
           }
         },
-        "empires": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/empire" } },
+        "empires": { "type": "array", "minItems": 1, "maxItems": 13, "items": { "$ref": "#/$defs/empire" } },
+        "others": { "oneOf": [{ "type": "integer", "minimum": 2, "maximum": 13 }, { "const": "as_chosen" }] },
         "places": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/place" } },
         "designs": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/design" } },
         "bring": { "$ref": "#/$defs/bring" },

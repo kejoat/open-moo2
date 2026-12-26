@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// What a campaign leaves open at its start (#994): the forms of an option, every mistake with its sentence in both
+// languages, the answers as text and in a run, and the campaign made from them.
+#include "openmoo2/campaign/start.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "campaign_support.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/run.hpp"
+#include "openmoo2/sim/custom_race.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::campaign;
+using openmoo2::test::small_campaign;
+using openmoo2::test::with;
+
+namespace {
+
+constexpr std::string_view kPlayer = "\"player\": { \"race\": 3, \"banner\": 2 },";
+constexpr std::string_view kGalaxy = "\"galaxy\": { \"source\": \"generated\", \"seed\": 7, \"size\": 0 },";
+constexpr std::string_view kPlaces = "\"places\": [{ \"id\": \"gate\", \"star\": 3 }],\n";
+constexpr std::string_view kLost =
+    "\"failures\": [{ \"id\": \"gate_lost\", \"when\": { \"is\": \"owns_star\", \"who\": \"rival\", \"place\": "
+    "\"gate\" }, \"hold_turns\": 2 }],\n";
+constexpr std::string_view kEmpires =
+    "[{ \"id\": \"rival\", \"control\": \"computer\" }, { \"id\": \"player\", \"control\": \"human\" }, { \"id\": "
+    "\"third\", \"control\": \"computer\" }]";
+constexpr std::string_view kGoalId = "{ \"id\": \"hold\", \"need\": \"required\",";
+constexpr std::string_view kWon = "{ \"on\": \"won\", \"to\": \"good\" }";
+
+// The small campaign without stars of its own, so that everything may be open.
+std::string open_campaign_json() {
+    std::string out = with(small_campaign(), "\"seed\": 7", "\"seed\": \"random\"");
+    out = with(out, kPlaces, "");
+    return with(out, kLost, "");
+}
+// The same with other words in some places.
+std::string changed(std::initializer_list<std::pair<std::string_view, std::string_view>> all) {
+    std::string out = open_campaign_json();
+    for (const auto& [from, to] : all) {
+        out = with(out, from, to);
+    }
+    return out;
+}
+std::string player(std::string_view text) {
+    return "\"player\": { " + std::string{text} + " },";
+}
+// With "choices" and a map that takes them.
+std::string with_choices(std::string_view choices, std::string_view galaxy = "\"size\": \"as_chosen\"") {
+    return changed({{kPlayer, std::string{kPlayer} + " \"choices\": { " + std::string{choices} + " },"},
+                    {"\"seed\": \"random\", \"size\": 0", "\"seed\": \"random\", " + std::string{galaxy}}});
+}
+
+Campaign read(const std::string& json) {
+    ReadResult r = read_campaign(json);
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign);
+    return *r.campaign;
+}
+bool contains(const std::string& text, std::string_view part) {
+    return text.find(part) != std::string::npos;
+}
+// The sentences about a file that is refused, or (`warning`) that opens with a warning.
+void says(const std::string& json, std::string_view english, std::string_view german, bool warning = false) {
+    const ReadResult r = read_campaign(json);
+    const std::string en = sentences_of(r.problems), de = sentences_of(r.problems, true);
+    INFO(en << "\n" << de);
+    CHECK(r.campaign.has_value() == warning);
+    CHECK(contains(en, english));
+    CHECK(contains(de, german));
+}
+
+Campaign sample() {
+    const auto files =
+        read_folder(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "docs/design/campaign-format/three-ways");
+    REQUIRE(files);
+    const auto package = open_package(*files);
+    if (!package) {
+        FAIL(sentences_of(package.error()));
+    }
+    INFO(sentences_of((*package)->warnings));
+    CHECK((*package)->warnings.empty());
+    return (*package)->campaign;
+}
+
+}  // namespace
+
+TEST_CASE("campaign start: a campaign without the new parts asks nothing and stays the same object", "[campaign]") {
+    const auto package = open_package(test::small_files());
+    REQUIRE(package);
+    const Campaign& c = (*package)->campaign;
+    CHECK_FALSE(c.unsettled);
+    CHECK_FALSE(asks_anything(c));
+    CHECK(first_choices(c) == Choices{});
+    const Run plain = start_run(**package, Level::hard, 9);
+    const Run same = start_run(**package, Level::hard, 9, first_choices(c));
+    CHECK(plain == same);
+    CHECK(run_lines(plain) == run_lines(same));
+    CHECK(std::ranges::none_of(run_lines(same), [](const std::string& l) { return l.starts_with("chosen"); }));
+    CHECK(settled(*package, same) == *package);
+    CHECK(c.race == 3);
+    CHECK(c.banner == 2);
+}
+
+TEST_CASE("campaign start: the forms of an option", "[campaign]") {
+    const Campaign one = read(with_choices("\"size\": 2"));
+    CHECK(one.open.at(StartOption::size).values == std::vector{2});
+    CHECK_FALSE(asks_anything(one));
+    CHECK(settled(one, first_choices(one), Level::normal).station("first")->map.size == 2);
+
+    const Campaign list = read(with_choices("\"size\": [3, 1]"));
+    CHECK(list.open.at(StartOption::size).values == std::vector{3, 1});
+    CHECK(first_choices(list).at(StartOption::size) == 3);  // the first one is where the window begins
+    CHECK(asks_anything(list));
+
+    const std::string others = std::string{"\"empires\": "} + std::string{kEmpires} + ", \"others\": \"as_chosen\"";
+    const auto players = [&](std::string_view form) {
+        return read(with(with_choices("\"players\": " + std::string{form}, "\"size\": 1"),
+                         std::string{"\"empires\": "} + std::string{kEmpires}, others));
+    };
+    const Campaign range = players("{ \"from\": 3, \"to\": 6, \"begins_with\": 5 }");
+    CHECK(range.open.at(StartOption::players).values == std::vector{3, 4, 5, 6, kByLot});
+    CHECK(first_choices(range).at(StartOption::players) == 5);
+    const Campaign drawn = players("{ \"from\": 3, \"to\": 6, \"drawn\": true }");
+    CHECK_FALSE(asks_anything(drawn));
+    CHECK(first_choices(drawn).at(StartOption::players) == kByLot);
+
+    const Campaign all = read(changed({{kPlayer, player("\"race\": \"ask\", \"banner\": \"ask\"")}}));
+    CHECK(all.open.at(StartOption::race).values.size() == 14);
+    CHECK(all.open.at(StartOption::race).allows(kOwnRace));
+    CHECK(all.open.at(StartOption::banner).values.size() == 13);
+}
+
+TEST_CASE("campaign start: every mistake has a sentence in both languages", "[campaign]") {
+    says(with_choices("\"size\": 7"), "\"size\" is 0 to 3, not 7", "Zeile 5: \"size\" ist 0 bis 3, nicht 7");
+    says(with_choices("\"size\": [1]"), "write the value without brackets", "Schreibe ihn ohne Klammern");
+    says(with_choices("\"size\": [1, 1]"), "the value 1 twice", "den Wert 1 zweimal");
+    says(with_choices("\"size\": { \"from\": 2, \"to\": 1 }"), "must be the smaller one",
+         "muss die kleinere Zahl sein");
+    says(with_choices("\"size\": { \"from\": 0, \"to\": 1, \"begins_with\": 3 }"), "cannot begin with 3",
+         "kann nicht mit 3 beginnen");
+    says(with_choices("\"size\": { \"from\": 0 }"), "needs \"from\" and \"to\"", "braucht \"from\" und \"to\"");
+    says(with_choices("\"size\": 1, \"tactical_combat\": 1"), "is true or false", "ist true oder false");
+    says(with_choices("\"size\": 1, \"players\": 14"), "\"players\" is 2 to 13", "\"players\" ist 2 bis 13");
+    // A map takes what nobody asks for, and the other way round.
+    says(with_choices("\"age\": 1"), "but \"choices\" has no \"size\"", "aber \"choices\" hat kein \"size\"");
+    says(with_choices("\"size\": 1, \"age\": \"ask\""), "but no map takes it", "aber keine Karte nimmt es", true);
+    // The race.
+    says(changed({{kPlayer, player("\"race\": 13, \"banner\": 2")}}), "\"race\" is 0 to 12 or \"own\", not 13",
+         "\"race\" ist 0 bis 12 oder \"own\", nicht 13");
+    says(changed({{kPlayer, player("\"race\": { \"from\": 1, \"to\": 2 }, \"banner\": 2")}}), "write a list",
+         "Schreibe eine Liste");
+    says(changed({{kPlayer, player("\"race\": 3, \"own_race\": { \"picks\": 5 }, \"banner\": 2")}}),
+         "only for a campaign whose \"race\" can be \"own\"", "deren \"race\" auch \"own\" sein kann");
+    const auto own = [&](std::string_view fields) {
+        return changed(
+            {{kPlayer, player("\"race\": \"own\", \"own_race\": { " + std::string{fields} + " }, \"banner\": 2")}});
+    };
+    says(own("\"picks\": 51"), "\"picks\" is 0 to 50, not 51", "\"picks\" ist 0 bis 50, nicht 51");
+    says(own("\"closed\": [{ \"pick\": 0 }]"), "all four governments are closed",
+         "alle vier Regierungen sind gesperrt");
+    says(own("\"closed\": [{ \"pick\": 17, \"options\": [1] }]"), "the pick 17 has no \"options\"",
+         "die Eigenschaft 17 hat keine \"options\"");
+    says(own("\"closed\": [{ \"pick\": 15, \"options\": [0] }]"), "1 (rich home) and -1 (poor home)",
+         "1 (reiche Heimat) und -1 (arme Heimat)");
+    says(own("\"closed\": [4]"), "an entry of \"closed\" is like", "ein Eintrag von \"closed\" ist wie");
+    says(own("\"picks\": 0, \"give_back\": 0"), "only a race without any pick is left",
+         "bleibt nur ein Volk ohne jede Eigenschaft", true);
+    // An empire of the race the player may take.
+    const auto rival = [&](std::string_view fields) {
+        return changed({{kPlayer, player("\"race\": [3, 5], \"banner\": 2")},
+                        {"\"id\": \"third\",", "\"id\": \"third\", " + std::string{fields}}});
+    };
+    says(rival("\"race\": 5,"), "the player may be race 5 himself", "der Spieler kann selbst das Volk 5 sein");
+    CHECK(read(rival("\"race\": 5, \"instead\": 3,")).station("first")->map.empires[2].instead == 3);
+    says(with(rival("\"race\": 5, \"instead\": 7,"), "\"id\": \"rival\", \"control\"",
+              "\"id\": \"rival\", \"race\": 7, \"control\""),
+         "the race 7 in \"instead\" is on this map already", "das Volk 7 in \"instead\" ist schon auf dieser Karte");
+    says(rival("\"race\": 6, \"instead\": 7,"), "\"instead\" is never used", "\"instead\" wird nie gebraucht", true);
+    // Room for the empires.
+    const auto crowd = [&](std::string_view others) {
+        return changed({{kEmpires, std::string{kEmpires} + ", \"others\": " + std::string{others}}});
+    };
+    says(crowd("13"), "13 empires do not fit into a galaxy of size 0", "13 Reiche passen nicht in eine Galaxie");
+    says(crowd("2"), "but 3 are listed", "aber 3 stehen in der Liste");
+    CHECK(read(crowd("6")).station("first")->map.others == 6);
+    // Rules.
+    const auto rules = [&](std::string_view open) {
+        return changed({{kPlayer, std::string{kPlayer} + " \"rules\": { \"open\": " + std::string{open} + " },"}});
+    };
+    says(rules("[\"opt.no.such\"]"), "there is no rule option \"opt.no.such\"", "steht nicht zur Auswahl");
+    says(rules("[\"opt.galaxy.fit_window\"]"), "depends on the player's window", "hängt vom Fenster des Spielers ab");
+    CHECK(read(rules("[\"opt.galaxy.no_wormholes\"]")).open.open_rules.size() == 1);
+    CHECK(read(rules("\"ask\"")).open.open_rules_all);
+    // The level.
+    const auto level = [&](std::string_view fields) {
+        return changed({{kPlayer, std::string{kPlayer} + " \"difficulty\": { " + std::string{fields} + " },"}});
+    };
+    says(level("\"levels\": [\"brave\"]"), "\"levels\" has easy, normal and hard",
+         "\"levels\" kennt easy, normal und hard");
+    says(level("\"levels\": [\"easy\"], \"game_levels\": \"ask\""), "exclude each other", "schließen sich aus");
+    CHECK(read(level("\"levels\": [\"easy\", \"hard\"]")).open.levels == std::array{true, false, true});
+}
+
+TEST_CASE("campaign start: a map with stars of its own leaves nothing open that moves them", "[campaign]") {
+    const std::string open_size = with(small_campaign(), kGalaxy,
+                                       "\"galaxy\": { \"source\": \"generated\", \"seed\": 7, \"size\": "
+                                       "\"as_chosen\" },");
+    const auto choices = [](const std::string& json, std::string_view what) {
+        return with(json, kPlayer, std::string{kPlayer} + " " + std::string{what});
+    };
+    says(choices(open_size, "\"choices\": { \"size\": [0, 1] },"), "this map has fixed stars (\"seed\": 7)",
+         "diese Karte hat feste Sterne (\"seed\": 7)");
+    CHECK(read(choices(open_size, "\"choices\": { \"size\": 0 },")).unsettled);  // one value moves nothing
+    says(choices(small_campaign(), "\"rules\": { \"open\": [\"opt.galaxy.no_wormholes\"] },"),
+         "changes the galaxy, but the map first has fixed stars", "aber die Karte first hat feste Sterne");
+    // All rules are open, but for those of the galaxy.
+    const Campaign ask = read(choices(small_campaign(), "\"rules\": { \"open\": \"ask\" },"));
+    CHECK_FALSE(rule_is_open(ask, "opt.galaxy.no_wormholes"));
+    CHECK(rule_is_open(ask, "fix.ui.queue_moves"));
+    // Another race moves its home planet, so the fingerprint must not speak of that.
+    const auto races = [&](std::string_view print) {
+        return with(with(small_campaign(), kPlayer, player("\"race\": [3, 5], \"banner\": 2")), "\"seed\": 7",
+                    "\"seed\": 7" + std::string{print});
+    };
+    const std::string digits(64, 'a');
+    says(races(", \"fingerprint\": \"2-" + digits + "\""), "needs the fingerprint that begins with \"3-\"",
+         "der mit \"3-\" beginnt");
+    CHECK(read(races(", \"fingerprint\": \"3-" + digits + "\"")).unsettled);
+    says(races(""), "the program notices it", "bemerkt es das Programm", true);
+}
+
+TEST_CASE("campaign start: ways by race are checked for every race", "[campaign]") {
+    const std::string race = player("\"race\": [3, 5, \"own\"], \"banner\": 2");
+    const std::string for_five = "\"when\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, ";
+    // Nobody but race 5 is led on.
+    says(changed({{kPlayer, race}, {kWon, "{ \"on\": \"won\", " + for_five + "\"to\": \"good\" }"}}),
+         "no link leads on for the race 3 after the result \"won\"", "für das Volk 3 führt nach dem Ergebnis \"won\"");
+    const Campaign two = read(changed(
+        {{kPlayer, race}, {kWon, "{ \"on\": \"won\", " + for_five + "\"to\": \"bad\" }, " + std::string{kWon}}}));
+    Choices choices = first_choices(two);
+    CHECK(settled(two, choices, Level::normal).station("first")->map.links.size() == 2);
+    choices.set(StartOption::race, 5);
+    const Campaign five = settled(two, choices, Level::normal);
+    CHECK(next_station(*five.station("first"), "won") == "bad");
+    // A required goal for one race only.
+    says(changed({{kPlayer, race},
+                  {kGoalId, std::string{kGoalId} +
+                                " \"only_if\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] },"}}),
+         "an own race has no required goal here", "ein eigenes Volk hat hier kein Ziel");
+    // What nobody can choose, and what is not known at the start.
+    const auto lost_if = [&](std::string_view condition) {
+        return changed({{kPlayer, race},
+                        {"\"triggers\": [{ \"id\": \"hello\",",
+                         "\"triggers\": [{ \"id\": \"hello\", \"only_if\": " + std::string{condition} + ","}});
+    };
+    says(lost_if("{ \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [11] }"), "this is never true",
+         "Das trifft nie zu", true);
+    says(lost_if("{ \"is\": \"chosen\", \"option\": \"size\", \"one_of\": [1] }"), "which the campaign does not set",
+         "das die Kampagne nicht festlegt");
+    says(lost_if("{ \"is\": \"war\", \"who\": \"player\", \"whom\": \"rival\" }"), "is decided at the start",
+         "wird beim Start der Kampagne entschieden");
+    says(lost_if("{ \"is\": \"flag\", \"variable\": \"met\" }"), "cannot play it yet", "cannot play it yet");
+    says(lost_if("{ \"is\": \"race_pick\", \"pick\": 0 }"), "every race has a government",
+         "jedes Volk hat eine Regierung");
+    // The first station.
+    says(changed({{"\"start\": \"first\"", "\"start\": [{ \"to\": \"first\" }, { \"to\": \"first\" }]"}}),
+         "need a \"when\" each", "braucht ein \"when\"");
+}
+
+TEST_CASE("campaign start: the answers decide the maps, the goals and the pages", "[campaign]") {
+    const Campaign c = sample();
+    CHECK(asks_picks(c));
+    // Race 2 begins at another station.
+    Choices two = first_choices(c);
+    CHECK(two.at(StartOption::race) == 2);
+    two.set(StartOption::size, 1);
+    const Campaign shelter = settled(c, two, Level::easy);
+    CHECK(shelter.start == "shelter");
+    CHECK(shelter.race == 2);
+    CHECK_FALSE(shelter.unsettled);
+    const Map& market = shelter.station("market")->map;
+    CHECK(market.size == 1);
+    CHECK(market.random_events == false);
+    CHECK(market.empires.size() == 4);  // the two of the list and two nameless ones
+    CHECK(empire_number(market, "rival") == 1);
+    CHECK(market.goals.size() == 1);
+    CHECK(market.briefing.size() == 2);
+    CHECK(shelter.station("home")->ending.epilogue.size() == 2);
+    // Race 9 is the rival's, who takes another one; race 4 has a goal of its own.
+    Choices nine = two;
+    nine.set(StartOption::race, 9);
+    CHECK(settled(c, nine, Level::easy).start == "market");
+    CHECK(settled(c, nine, Level::easy).station("market")->map.empires[1].race == 4);
+    Choices four = two;
+    four.set(StartOption::race, 4);
+    CHECK(settled(c, four, Level::easy).station("market")->map.goals.size() == 2);
+    CHECK(settled(c, four, Level::easy).station("market")->map.empires[1].race == 9);
+    // An own race: its picture is off the map too, and its picks decide a goal.
+    auto own =
+        parse_choices(c, "race=own,picture=4,picks=2/0/0/0/2/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0");
+    INFO((own ? std::string{} : own.error()));
+    REQUIRE(own);
+    const Campaign mine = settled(c, *own, Level::easy);
+    CHECK(mine.race == 4);
+    CHECK(mine.own_picks == own->picks);
+    CHECK(mine.station("market")->map.goals.back().id == "learn");
+    CHECK(mine.station("market")->map.briefing.size() == 2);
+    // The rules.
+    Choices rules = two;
+    rules.rules_on = {"opt.galaxy.no_wormholes"};
+    const Campaign ruled = settled(c, rules, Level::easy);
+    CHECK(std::ranges::count(ruled.rule_options, "opt.galaxy.no_wormholes") == 1);
+    CHECK(ruled.rule_options.size() == c.rule_options.size() + 1);
+}
+
+TEST_CASE("campaign start: a goal that is not for this race leaves nothing behind", "[campaign]") {
+    // Race 5 has no goal "rich"; an event shows it, another asks for it, and the goal itself would make ships.
+    const std::string json = changed(
+        {{kPlayer, player("\"race\": [3, 5], \"banner\": 2")},
+         {"{ \"id\": \"rich\", \"need\": \"optional\",",
+          "{ \"id\": \"rich\", \"need\": \"optional\", \"only_if\": { \"not\": { \"is\": \"chosen\", \"option\": "
+          "\"race\", \"one_of\": [5] } }, \"then\": [{ \"do\": \"set_flag\", \"variable\": \"met\", \"value\": true "
+          "}],"},
+         {"{ \"is\": \"turn_reached\", \"turn\": 3 }, \"then\": [",
+          "{ \"any\": [{ \"is\": \"goal\", \"goal\": \"rich\" }, { \"is\": \"turn_reached\", \"turn\": 3 }] }, "
+          "\"then\": [{ \"do\": \"show_goal\", \"goal\": \"rich\" }, "}});
+    const Campaign c = read(json);
+    Choices choices = first_choices(c);
+    const Map three = settled(c, choices, Level::normal).station("first")->map;
+    CHECK(three.goals.size() == 2);
+    CHECK(three.triggers[0].then.size() == 2);
+    choices.set(StartOption::race, 5);
+    const Campaign other = settled(c, choices, Level::normal);
+    const Map& five = other.station("first")->map;
+    CHECK(five.goals.size() == 1);
+    CHECK(five.triggers[0].then.size() == 1);
+    const sim::Mission mission = make_mission(other, five, Level::normal);
+    REQUIRE(mission.triggers.size() == 1);
+    CHECK(mission.triggers[0].when.kind == sim::ConditionKind::turn_reached);  // the goal can never be the reason
+}
+
+TEST_CASE("campaign start: conditions of a map lose what the start has decided", "[campaign]") {
+    const auto when = [&](std::string_view condition, int race) {
+        const Campaign c =
+            read(changed({{kPlayer, player("\"race\": [3, 5], \"banner\": 2")},
+                          {"{ \"is\": \"treasury\", \"who\": \"player\", \"at_least\": 500 }", condition}}));
+        Choices choices = first_choices(c);
+        choices.set(StartOption::race, race);
+        return settled(c, choices, Level::normal).station("first")->map.goals[1].when;
+    };
+    const std::string both =
+        "{ \"all\": [{ \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, { \"is\": \"treasury\", \"who\": "
+        "\"player\", \"at_least\": 500 }] }";
+    CHECK(when(both, 5).kind == sim::ConditionKind::treasury);  // so the goals window says "Save 500 BC"
+    CHECK(when(both, 3).asks == Asks::never);
+    CHECK(when("{ \"not\": " + both + " }", 3).asks == Asks::always);
+    const std::string either = with(both, "\"all\"", "\"any\"");
+    CHECK(when(either, 5).asks == Asks::always);
+    CHECK(when(either, 3).kind == sim::ConditionKind::treasury);
+}
+
+TEST_CASE("campaign start: the answers in a run and on the command line", "[campaign]") {
+    const Campaign c = sample();
+    const auto choices = parse_choices(
+        c,
+        "race=own,picture=6,picks=2/0/0/0/3/0/0/0/0/0/0/0/0/0/0/-1/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0,size=1,players=lot,"
+        "tactical_combat=false,rule=+opt.galaxy.no_wormholes");
+    INFO((choices ? std::string{} : choices.error()));
+    REQUIRE(choices);
+    CHECK(choices->picks->at(15) == -1);
+    Package package{.campaign = c, .sha256 = "abc"};
+    const Run run = start_run(package, Level::normal, 77, *choices);
+    CHECK(run.station == "market");
+    const int drawn = run.choices.at(StartOption::players);
+    CHECK((drawn >= 3 && drawn <= 5));
+    CHECK(start_run(package, Level::normal, 77, *choices) == run);  // the seed decides
+    std::vector<int> seen;
+    for (std::uint32_t seed = 0; seed < 60; ++seed) {
+        seen.push_back(start_run(package, Level::normal, seed, *choices).choices.at(StartOption::players));
+    }
+    for (const int n : {3, 4, 5}) {
+        CHECK(std::ranges::count(seen, n) > 0);
+    }
+    CHECK(std::ranges::minmax(seen).max == 5);
+    // Into the save and back.
+    const std::vector<std::string> lines = run_lines(run);
+    const auto back = parse_run(lines);
+    INFO((back ? std::string{} : back.error()));
+    REQUIRE(back);
+    CHECK(*back == run);
+    CHECK(check_choices(c, back->choices).empty());
+    // Damaged lines, and answers the campaign does not allow.
+    const std::vector<std::string_view> damaged{"chosen size 1",    "chosen size 9x",    "chosen colour 3",
+                                                "chosen picks 1/2", "chosen rule opt.x", "chosen players 14",
+                                                "chosen size"};
+    for (const std::string_view line : damaged) {
+        INFO(line);
+        std::vector<std::string> bad = lines;
+        bad.emplace_back(line);
+        CHECK_FALSE(parse_run(bad));
+    }
+    const auto refused = [&](std::string_view text) {
+        const auto r = parse_choices(c, text);
+        CHECK_FALSE(r);
+        return r ? std::string{} : r.error();
+    };
+    CHECK(contains(refused("race=7"), "race cannot be 7"));
+    CHECK(contains(refused("size=3"), "size cannot be 3"));
+    CHECK(contains(refused("random_events=true"), "does not ask for random_events"));
+    CHECK(contains(refused("weather=rain"), "is no choice"));
+    CHECK(contains(refused("race=own,picture=2"), "cannot have the picture of race 2"));
+    CHECK(contains(refused("race=own,picks=2/0/0/3/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0"),
+                   "the pick 3 (3) is closed"));
+    CHECK(contains(refused("rule=+fix.ui.queue_moves"), "is set by the campaign"));
+    Choices missing = first_choices(c);
+    missing.set(StartOption::size, -1);
+    CHECK(contains(check_choices(c, missing), "the answer for size is missing"));
+}
+
+TEST_CASE("campaign start: the five levels of the game count as easy, normal and hard", "[campaign]") {
+    const Campaign c =
+        read(changed({{kPlayer, std::string{kPlayer} + " \"difficulty\": { \"game_levels\": \"ask\" },"}}));
+    const Package package{.campaign = c, .sha256 = "abc"};
+    const std::vector<Level> levels{Level::easy, Level::easy, Level::normal, Level::hard, Level::hard};
+    for (int n = 0; n < 5; ++n) {
+        Choices choices = first_choices(c);
+        choices.set(StartOption::game_level, n);
+        const Run run = start_run(package, Level::normal, 1, choices);
+        const auto level = static_cast<std::size_t>(n);
+        CHECK(run.level == levels[level]);
+        CHECK(settled(c, run.choices, run.level).game_levels[static_cast<std::size_t>(run.level)] == n);
+    }
+}
+
+TEST_CASE("campaign start: an own race within the limits of a campaign", "[campaign][sim]") {
+    sim::CustomRace race;
+    race.limits.picks = 6;
+    race.limits.close(3, 3);
+    race.limits.close(15, -1);
+    race.limits.close(17, std::nullopt);
+    race.limits.close(0, 1);
+    sim::RaceRules rules{};
+    for (auto& group : rules.stat_cost) {
+        group = {-2, 3, 6};
+    }
+    CHECK(race.picks_left(rules) == 6);
+    race.drop_closed();
+    CHECK(race.government == 0);  // the usual one is closed
+    using Click = sim::CustomRace::Click;
+    CHECK(race.click_stat(rules, 2, 2) == Click::refused_closed);
+    CHECK(race.stat[2] == 0);
+    CHECK(race.stat_look(rules, 2, 2) == sim::PickLook::disabled);
+    CHECK(race.click_stat(rules, 2, 1) == Click::done);
+    CHECK(race.picks_left(rules) == 3);
+    CHECK(race.click_government(rules, 1) == Click::refused_closed);
+    CHECK(race.click_ability(rules, 6) == Click::refused_closed);  // the poor home
+    CHECK(race.click_ability(rules, 5) == Click::done);            // the rich one is another option of the same pick
+    CHECK(race.click_ability(rules, 8) == Click::refused_closed);  // pick 17 stands behind the two homes
+    race.limits.give_back = 2;
+    CHECK(race.click_stat(rules, 0, 0) == Click::done);
+    CHECK(race.click_stat(rules, 1, 0) == Click::refused_penalties);
+    race.clear();
+    CHECK(race.limits.picks == 6);
+    CHECK(race.government == 0);
+    // Without a campaign nothing is closed and the numbers are the game's.
+    CHECK(sim::RaceLimits{} == sim::CustomRace{}.limits);
+    CHECK(sim::RaceLimits{}.picks == sim::kCustomRaceBudget);
+}
