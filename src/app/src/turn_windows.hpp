@@ -38,6 +38,8 @@ namespace openmoo2::app {
 
 // True while the reports of the viewer's turn are not through (save 0x31FC8) or a research field has to be chosen.
 [[nodiscard]] bool turn_windows_wait(const Session& session);
+// Whether the choice of the next research field is among them.
+[[nodiscard]] bool research_choice_waits(const Session& session);
 // Nothing is left to show: the reports of this turn are through.
 void finish_turn_windows(Session& session);
 // Notes what the viewer's new ships have changed between two states of the empires, for the map's panel under the
