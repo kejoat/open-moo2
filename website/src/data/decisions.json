@@ -1,6 +1,20 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q114",
+			"when": "later",
+			"issue": 158,
+			"title": "Under which licence are our example mods?",
+			"asked": "2026-12-27",
+			"about": "The project now has a first example mod: nine numbers of the rules and a few words, all our own work. People who learn from it will copy it and change a few numbers. With the licence of the project (AGPL) every mod made that way would have to be passed on under the same licence, and its author would have to keep to its terms. The sister project gives its example mods away without any condition (CC0, a public statement that everybody may do anything with it). That cannot be taken back once it is public, so it needs your word. Until then the example has the licence of the project. This is only about our examples: whoever makes a mod chooses its licence himself.",
+			"options": [
+				{ "key": "a", "name": "Free for everybody (CC0), as in the sister project", "means": "Everybody may copy our example mods, change them and pass them on, without naming us. It holds only for the folder with the examples, never for the game." },
+				{ "key": "b", "name": "The licence of the project (AGPL)", "means": "The examples are treated like the rest of the sources. Whoever builds a mod out of one must pass it on under the AGPL." }
+			],
+			"recommend": "a",
+			"why": "An example is there to be copied. A few numbers are worth nothing by themselves, and authors would otherwise have to start from an empty folder to be free in their choice."
+		}
 	],
 	"solved": [
 		{ "id": "S157", "issue": 289, "date": "2026-12-26", "title": "Campaign story: the wording of one sentence", "decision": "Wording B, the clearer one.", "effect": "The sentence and the lines beside it are changed in both languages. What it says is a secret of the story." },
