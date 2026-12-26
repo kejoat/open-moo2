@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -625,6 +626,10 @@ TEST_CASE("running rules: every open switch in the middle of the player's games 
     }
     std::ranges::sort(files);
     REQUIRE_FALSE(files.empty());
+    std::size_t step = 29;  // from one game to the next, so that all come once
+    while (std::gcd(step, files.size()) != 1) {
+        ++step;
+    }
     // What is changed: each open switch by itself, then all at once, then everything off.
     std::vector<std::pair<std::string, Ids>> cases;
     for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
@@ -646,7 +651,7 @@ TEST_CASE("running rules: every open switch in the middle of the player's games 
             if (games >= kFewest && mattered > 0) {
                 break;
             }
-            const fs::path& from = files[(k * 11 + tried * 29) % files.size()];
+            const fs::path& from = files[(k * 11 + tried * step) % files.size()];
             const fs::path dir = work / std::format("case-{}", k);
             const auto played = [&, tactical = tried % 2 == 0](Way way) -> std::optional<Proof> {
                 fs::remove_all(dir);
