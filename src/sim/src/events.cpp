@@ -1001,11 +1001,15 @@ void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int 
 
 // ---- per turn ----
 
-// The 0x49 request bytes for the damage routine; the strength of the damage is drawn here.
+// The request bytes for the damage routine (a BombRecord; the last byte only for a colony above 255); the strength of
+// the damage is drawn here.
 std::vector<std::uint8_t> Events::damage_request(int which, int colony) {
     std::vector<std::uint8_t> req(kDamageRequestSize, 0);
     req[0] = 0xFF;
     req[1] = static_cast<std::uint8_t>(colony & 0xFF);
+    if (colony > 0xFF) {
+        req.push_back(static_cast<std::uint8_t>(colony >> 8));
+    }
     req[2] = 1;
     const int pop = w_.colonies.u8(colony, colPop);
     int nb = 0;

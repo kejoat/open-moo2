@@ -29,6 +29,8 @@ inline constexpr int kStarRecord = 0x71, kStarSlotCount = 72;
 inline constexpr int kLeaderRecord = 0x3B, kLeaderSlotCount = 67;
 inline constexpr int kPlayerRecord = 0xEA9, kPlayerSlotCount = 8;
 inline constexpr int kShipRecord = 0x81, kShipSlotCount = 500;
+// The most records a game of the Remake can have (docs/design/large-galaxies.md, #1382): a colony for every planet.
+inline constexpr int kMostShipSlots = 2000, kMostColonySlots = 1275;
 inline constexpr int kEventRecord = 9, kEventSlotCount = 36;  // +1 state, +3 u16 target
 
 // Side effects of the turn step that are not changes of the tables (messages, building changes, ship completion); the

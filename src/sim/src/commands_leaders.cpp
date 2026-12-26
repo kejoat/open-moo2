@@ -140,7 +140,7 @@ Expected<Command, std::string> parse_leader_command(const std::vector<std::strin
         }
         LeaderStep step{.action = found->action, .leader = static_cast<std::uint8_t>(*leader)};
         if (need == 2) {
-            auto target = number(words[w + 2], "ship or star", 499);
+            auto target = number(words[w + 2], "ship or star", kMostShipSlots - 1);
             if (!target) {
                 return Unexpected<std::string>{target.error()};
             }

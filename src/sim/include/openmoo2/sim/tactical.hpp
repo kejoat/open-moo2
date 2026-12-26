@@ -181,7 +181,7 @@ enum class TacticalRefusal : std::uint8_t {
 
 // Bomb and biological hits that strike the colony during the battle (0xDD2F2, ColonyLoss::apply_bomb_hits) on the
 // battle's own tables; the record (BombRecord, sim/colony_attack.hpp) says what they destroyed.
-using ColonyHits = std::function<void(TacticalState& state, std::array<std::uint8_t, 0x49>& record)>;
+using ColonyHits = std::function<void(TacticalState& state, BombRecord& record)>;
 
 // What one shot of a weapon would do, before shields and what else the target has against it. No random number is
 // drawn.
