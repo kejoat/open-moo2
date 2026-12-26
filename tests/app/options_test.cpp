@@ -356,3 +356,33 @@ TEST_CASE("options: campaigns belong to the Remake (#620)", "[app][options][camp
     CHECK(parse({"--classic", "--campaigns"}).error.find("Classic") != std::string::npos);
     CHECK(parse({"--campaign", "folder", "--classic"}).error.find("Classic") != std::string::npos);
 }
+
+TEST_CASE("an option for a screen over the map says that it needs a save (#1341)", "[app][options]") {
+    for (const std::vector<std::string_view>& given : std::vector<std::vector<std::string_view>>{{"--colony", "5"},
+                                                                                                 {"--colonies"},
+                                                                                                 {"--research"},
+                                                                                                 {"--planets"},
+                                                                                                 {"--leaders"},
+                                                                                                 {"--fleets"},
+                                                                                                 {"--info", "1"},
+                                                                                                 {"--report", "2"},
+                                                                                                 {"--audience", "2"},
+                                                                                                 {"--diplomacy"},
+                                                                                                 {"--ship-design"}}) {
+        INFO(given.front());
+        CHECK(app::parse_options(given).error == std::string{given.front()} + " needs --load");
+        std::vector<std::string_view> loaded = given;
+        loaded.insert(loaded.end(), {"--load", "a.GAM"});
+        CHECK(app::parse_options(loaded).error.empty());
+    }
+    CHECK(parse({"--campaign-level", "hard"}).error == "--campaign-level needs --campaign");
+    CHECK(parse({"--campaign-level", "hard", "--campaign", "x"}).error.empty());
+    CHECK(parse({"--tactical", "b.txt", "--load", "a.GAM"}).error.find("does not go with --load") != std::string::npos);
+}
+
+TEST_CASE("the report and the audience take every empire of a game of thirteen (#1343)", "[app][options]") {
+    CHECK(parse({"--load", "a.GAM", "--report", "12"}).options.report == 12);
+    CHECK(parse({"--load", "a.GAM", "--audience", "12"}).options.audience == 12);
+    CHECK(parse({"--load", "a.GAM", "--report", "13"}).error.find("0..12, got '13'") != std::string::npos);
+    CHECK(parse({"--load", "a.GAM", "--audience", "13"}).error.find("0..12, got '13'") != std::string::npos);
+}

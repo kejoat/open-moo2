@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <utility>
 
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/log.hpp"
@@ -69,6 +70,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             }
         } else if (a == "--test-crash") {
             o.test_crash = true;
+        } else if (a == "--test-error") {
+            o.test_error = true;
         } else if (a == "--headless") {
             o.headless = true;
         } else if (a == "--fullscreen") {
@@ -253,8 +256,8 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         } else if (a == "--report") {
             const std::string_view v = value();
             std::int64_t n = 0;
-            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > 7)) {
-                result.error = std::format("--report needs an empire number 0..7, got '{}'", v);
+            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n >= sim::kMostPlayers)) {
+                result.error = std::format("--report needs an empire number 0..{}, got '{}'", sim::kMostPlayers - 1, v);
             } else if (result.error.empty()) {
                 o.report = static_cast<int>(n);
                 o.diplomacy = true;
@@ -262,8 +265,9 @@ ParseResult parse_options(std::span<const std::string_view> args) {
         } else if (a == "--audience") {
             const std::string_view v = value();
             std::int64_t n = 0;
-            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n > 7)) {
-                result.error = std::format("--audience needs an empire number 0..7, got '{}'", v);
+            if (result.error.empty() && (!parse_int(v, n) || n < 0 || n >= sim::kMostPlayers)) {
+                result.error =
+                    std::format("--audience needs an empire number 0..{}, got '{}'", sim::kMostPlayers - 1, v);
             } else if (result.error.empty()) {
                 o.audience = static_cast<int>(n);
                 o.diplomacy = true;
@@ -365,6 +369,25 @@ std::string option_conflict(const Options& o) {
     if (o.turns > 0 && o.load.empty()) {
         return "--turns needs --load";
     }
+    // The screens over the map: without a save there is no map, and the main menu would open without a word (#1341).
+    if (o.load.empty()) {
+        for (const auto& [given, name] :
+             {std::pair{o.colony >= 0, "--colony"}, std::pair{o.colonies, "--colonies"},
+              std::pair{o.research, "--research"}, std::pair{o.planets, "--planets"}, std::pair{o.leaders, "--leaders"},
+              std::pair{o.fleets, "--fleets"}, std::pair{o.info >= 0, "--info"}, std::pair{o.report >= 0, "--report"},
+              std::pair{o.audience >= 0, "--audience"}, std::pair{o.diplomacy, "--diplomacy"},
+              std::pair{o.ship_design, "--ship-design"}}) {
+            if (given) {
+                return std::format("{} needs --load", name);
+            }
+        }
+    }
+    if (!o.tactical.empty() && !o.load.empty()) {
+        return "--tactical shows a battle by itself: it does not go with --load";
+    }
+    if (!o.campaign_level.empty() && o.campaign.empty()) {
+        return "--campaign-level needs --campaign";
+    }
     if (o.presentation == Presentation::classic && (o.canvas_width > 0 || o.canvas_from_window)) {
         return "--canvas-width does not work with --classic (Classic always shows the original's 640x480)";
     }
@@ -464,11 +487,11 @@ std::string_view usage_text() noexcept {
            "  --info N         open the information screen over the map on page N: 0 history graph, 1 technologies,\n"
            "                   2 race statistics, 3 turn summary, 4 reference (needs --load; in the game: the INFO "
            "button)\n"
-           "  --report N       open the race report of empire N (0..7) over the diplomacy screen (needs --load; in "
+           "  --report N       open the race report of empire N (0..12) over the diplomacy screen (needs --load; in "
            "the\n"
            "                   game: the REPORT button, then the empire's portrait; read-only, no technology lists "
            "yet)\n"
-           "  --audience N     open the audience scene with empire N (0..7) over the diplomacy screen (needs --load; "
+           "  --audience N     open the audience scene with empire N (0..12) over the diplomacy screen (needs --load; "
            "in the\n"
            "                   game: the AUDIENCE button, then the empire's portrait; read-only)\n"
            "  --diplomacy      open the diplomacy screen (race relations) of the current player over the map (needs\n"

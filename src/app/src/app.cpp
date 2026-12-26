@@ -24,6 +24,7 @@
 #include <optional>
 #include <span>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -46,6 +47,7 @@
 #include "openmoo2/app/campaign_guide.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/crash_info.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/display_store.hpp"
@@ -943,7 +945,7 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
 // Loads the save of options.load into the session and returns the galaxy map (hot seat: the next player's screen);
 // the message says what failed.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
-    OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={} data={}", options.load, options.data_dir);
+    OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={}", options.load);
     const std::filesystem::path load_path = content::from_utf8(options.load);
     // What was read is remembered (#580): the file may change later.
     std::optional<save::SaveContent> loaded_content;
@@ -4979,6 +4981,22 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             }
             colony = std::move(*diplomacy_screen);
         }
+        // The races screen opens both for an empire that is met only; without a window it is a test's own business.
+        for (const int empire : {options.report, options.audience}) {
+            if (empire < 0 || options.headless) {
+                continue;
+            }
+            const auto& r = *session.rules;
+            const auto races = save::to_races_view(*session.save, session.viewer, r.economy, r.research, r.diplomacy,
+                                                   espionage_rules_of(session));
+            const bool met = races && std::ranges::any_of(races->rows, [empire](const sim::RaceRow& row) {
+                                 return row.empire == empire && row.contact && !row.eliminated;
+                             });
+            if (!met) {
+                report_error(std::format("--report and --audience: empire {} is not one you have met", empire));
+                return 1;
+            }
+        }
         if (options.report >= 0) {
             auto report = open_report_screen(session, static_cast<std::size_t>(options.report));
             if (!report) {
@@ -5549,6 +5567,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
             std::terminate();
         }
+        if (options.test_error && picture_shown()) {  // likewise, a frame later: an error of a running game (#1337)
+            throw std::runtime_error("--test-error: cannot open '" + options.settings_file + "'");
+        }
+        note_running_game(session, stack.empty() ? std::string_view{} : stack.top()->name());
         // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
         stack.set_system_pointer(!own_pointer());
         window.take_text(!stack.empty() && stack.top()->takes_text());
