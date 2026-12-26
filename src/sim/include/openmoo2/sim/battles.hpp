@@ -50,7 +50,8 @@ struct BattleFight {
     std::vector<int> fa{};  // campaign ships of the attacker in orbit
     std::vector<int> fd{};  // and of the defender
     int ai_retreat = 1;     // tactical battle: a computer side may retreat (it owns another colony)
-    // Attacker, defender: an empire that owns another colony to go to (opt.combat.auto_may_retreat, #707).
+    // Attacker, defender: an empire that owns another colony to go to, and no hyperspace flux destroys its ships on the
+    // way (opt.combat.auto_may_retreat, #707, #1246).
     std::array<bool, 2> refuge{};
 };
 
@@ -164,6 +165,10 @@ private:
     int dispatch(int attacker, std::vector<int>& fa, int defender, std::vector<int>& fd, int star, int colony,
                  int flag);
     void determine_retreat(int star, int side, int colony);
+    // The side keeps a colony at the star when it loses the battle for `colony` (-1 none): its ships stay.
+    [[nodiscard]] bool keeps_colony(int star, int side, int colony);
+    // A hyperspace flux runs and takes the ships of this side that withdraw.
+    [[nodiscard]] bool flux_takes(int side) const;
     void kill_noncombat(const std::vector<int>& fleet);
     void speech(int attacker, int defender);
     void reset_presence(int star, int side);
