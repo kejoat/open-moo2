@@ -4986,9 +4986,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             if (empire < 0 || options.headless) {
                 continue;
             }
-            const auto& r = *session.rules;
-            const auto races = save::to_races_view(*session.save, session.viewer, r.economy, r.research, r.diplomacy,
-                                                   espionage_rules_of(session));
+            const auto r = play_rules(session);
+            const auto races = save::to_races_view(*session.save, session.viewer, r->economy, r->research, r->diplomacy,
+                                                   r->espionage);
             const bool met = races && std::ranges::any_of(races->rows, [empire](const sim::RaceRow& row) {
                                  return row.empire == empire && row.contact && !row.eliminated;
                              });
