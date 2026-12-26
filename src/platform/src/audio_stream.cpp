@@ -18,7 +18,13 @@ constexpr SDL_AudioDeviceID kDefaultPlayback = 0xFFFFFFFFU;
 struct AudioStream::Impl {
     SDL_AudioStream* stream = nullptr;
     bool subsystem = false;
+    int gain = 100;  // percent
 
+    void apply_gain() const {
+        if (stream != nullptr && !SDL_SetAudioStreamGain(stream, static_cast<float>(gain) / 100.0F)) {
+            OPENMOO2_LOG_WARN("platform", "SDL_SetAudioStreamGain({} %) failed: {}", gain, SDL_GetError());
+        }
+    }
     void close_stream() {
         if (stream != nullptr) {
             SDL_DestroyAudioStream(stream);  // also closes the device it opened
@@ -54,6 +60,7 @@ bool AudioStream::open(const audio::PcmFormat& format) {
                           format.rate, format.channels, SDL_GetError());
         return false;
     }
+    impl_->apply_gain();
     if (!SDL_ResumeAudioStreamDevice(impl_->stream)) {
         OPENMOO2_LOG_WARN("platform", "SDL_ResumeAudioStreamDevice failed: {}", SDL_GetError());
         impl_->close_stream();
@@ -82,6 +89,12 @@ std::size_t AudioStream::queued_bytes() const {
 
 bool AudioStream::is_clock() const noexcept {
     return impl_->stream != nullptr;
+}
+
+bool AudioStream::set_gain(int percent) noexcept {
+    impl_->gain = percent;
+    impl_->apply_gain();
+    return true;
 }
 
 void AudioStream::close() {
