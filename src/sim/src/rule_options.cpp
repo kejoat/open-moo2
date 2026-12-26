@@ -788,6 +788,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "beantwortest die Frage mit NEIN: Das Wort für die Wiederholung kommt trotzdem in die Bauliste und wiederholt "
      "nichts oder den falschen Auftrag. Behoben: NEIN fügt nichts hinzu.",
      true},
+    {"fix.ui.map_stays", F, true, true, "The map stays where you put it",
+     "Die Karte bleibt, wo du sie hingeschoben hast",
+     "1.31: with the map zoomed in it moves to the star of a window that opens, for example the tax box or the "
+     "offer of a leader, and stays there. Fix: it does not move.",
+     "1.31: Bei vergrößerter Karte rückt diese zum Stern eines Fensters, das aufgeht, zum Beispiel beim "
+     "Steuersatz oder beim Angebot eines Anführers, und bleibt dort. Behoben: Sie bewegt sich nicht.",
+     true},
     {"fix.ui.message_to_colony", F, true, true, "Message of the information screen leads to its colony",
      "Meldung im Informationsfenster führt zur Kolonie",
      "1.31: a click on a message about one of your colonies in the turn summary of the information screen closes the "

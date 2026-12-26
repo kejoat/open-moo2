@@ -341,6 +341,7 @@ voice_volume = 100
 #  * fix.ui.load_list_month: Saves for several players with their month
 #  * fix.ui.load_slot_number: Right slot number for saves of several players
 #  * fix.ui.lone_repeat: No lone repeat in the build queue
+#  * fix.ui.map_stays: The map stays where you put it
 #  * fix.ui.message_to_colony: Message of the information screen leads to its colony
 #  * fix.ui.modem_info_button_disabled: Modem info button disabled
 #  * fix.ui.no_false_vesa_message: No false graphics-mode message

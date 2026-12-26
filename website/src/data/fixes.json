@@ -6703,6 +6703,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.map_stays",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "The map stays where you put it",
+				"de": "Die Karte bleibt, wo du sie hingeschoben hast"
+			},
+			"sees": {
+				"en": "You have zoomed in on a part of the galaxy. A window opens, and the map shows another part.",
+				"de": "Du hast einen Teil der Galaxie vergrößert. Ein Fenster geht auf, und die Karte zeigt einen anderen Teil."
+			},
+			"when": {
+				"en": "With the tax box, the offer of a leader and other windows that belong to a star: always when that star is on the map you see, with growing boxes switched on also when it is not.",
+				"de": "Beim Steuersatz, beim Angebot eines Anführers und anderen Fenstern, die zu einem Stern gehören: immer, wenn dieser Stern auf dem sichtbaren Teil steht, mit eingeschalteten wachsenden Fenstern auch sonst."
+			},
+			"right": {
+				"en": "The map stays where you put it.",
+				"de": "Die Karte bleibt, wo du sie hingeschoben hast."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The map does not move. A window whose star is not to be seen opens at once.",
+				"de": "Die Karte bewegt sich nicht. Ein Fenster, dessen Stern nicht zu sehen ist, geht sofort auf."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "141"
+			},
+			"issue": 818,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 818
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 818,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ui.message_to_colony",
 			"state": "switch",
 			"group": "screens",

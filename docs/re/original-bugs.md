@@ -201,7 +201,7 @@ Rec. = in Classic "Recommended". Without the switches Classic does as the origin
 | 138 | loader 0x4954A, capture 0x38312, write-back 0x4B9E1 | The captured ship keeps the leader who is still on the way: they arrive with the enemy and serve them | `fix.leaders.captured_on_the_way` | y |
 | 139 | windows after a turn 0xFE63E, rescue 0x97F8D | The hero found at a star is lost when an offer of the same turn fills the fourth place | `fix.leaders.discovery_first` | y |
 | 140 | offer roll 0x97A66 | **Refuted:** The order is fixed, but nobody has an advantage: every empire draws its leader at random | - | - |
-| 141 | opening of windows 0xC702E, map view 0x8238B | Zoomed in, the map jumps to another place when a window with a star opens, and stays there; only with the growing boxes switched on | none yet | y |
+| 141 | opening of windows 0xC702E, map view 0x8238B | Zoomed in, the map goes to the star of a window that opens (tax box: the home world; offer of a leader: a star that has nothing to do with him) and stays there: always when the star is in sight, with the growing boxes also when it is not (2026-12-26, tax box, both ways) | `fix.ui.map_stays` | y |
 | 142 | kinds 4, 5: contact pick 0x23B7D | The diplomatic incident and the marriage never change a relation: the other empire is always the human | `fix.events.diplomatic_events` | n |
 | 143 | relation event 0x4E3B5 | A very big change of a relation wraps round: an attack that sinks many ships of a friendly empire leaves it friendly | `fix.diplomacy.relation_overflow` | n |
 | 144 | kind 15: 0x2230A | A pirate raid gives money when the treasury is above about 65,000 BC | `fix.events.pirate_loot` | y |
