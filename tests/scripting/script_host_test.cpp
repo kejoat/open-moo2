@@ -553,6 +553,111 @@ TEST_CASE("script host: a text cannot look like another one", "[scripting][secur
     }
 }
 
+// The dashes of a comment and its brackets belong together, too: with something thin between them the lines below look
+// switched off and are not.
+TEST_CASE("script host: nothing hides between the dashes and the brackets of a comment", "[scripting][security]") {
+    for (const std::u32string_view between : {U"\u200A", U"\u2009", U"\u202F", U"\u00A0", U"\u0323", U"\u3000"}) {
+        for (const char* brackets : {"[[", "[=[", "[==["}) {
+            const std::string text = std::format("--{}{} off\nact.end_map('x')\n--]]", utf8(between), brackets);
+            INFO(text);
+            CHECK_THAT(check_script_text(text), ContainsSubstring("look like the start of a comment"));
+        }
+    }
+    CHECK_THAT(check_script_text(utf8(U"--\u200A[\u200A[ off")), ContainsSubstring("look like the start of a comment"));
+    CHECK(check_script_text(utf8(U"--[[ \u00E4 ]]\n--[==[ \u00E4\n]==]\n-- \u00E4 [[1]]\nlocal a = [[\u00E4]]")) == "");
+}
+
+// Letters from right to left turn the numbers and signs between them around, so they stand where no code is behind
+// them.
+TEST_CASE("script host: letters from right to left turn no code around", "[scripting][security]") {
+    const std::string alef = utf8(U'\u05D0');
+    // {} is such a letter; also in Arabic, Syriac, N'Ko, forms for printing and Adlam.
+    for (const char32_t letter :
+         {U'\u05D0', U'\u0628', U'\u0663', U'\u0712', U'\u07CA', U'\uFB2A', U'\uFE8D', U'\U0001E900'}) {
+        const std::string word = utf8(letter);
+        CHECK(check_script_text("-- " + word) == "");
+        CHECK_THAT(check_script_text("f('" + word + "', 1, 2, '" + word + "')"),
+                   ContainsSubstring("from right to left at byte 3 and code or a comment behind them"));
+    }
+    const auto fill = [&alef](std::string text) {
+        for (std::size_t at = 0; (at = text.find('@', at)) != std::string::npos; at += alef.size()) {
+            text.replace(at, 1, alef);
+        }
+        return text;
+    };
+    for (const char* good : {
+             "f(1, 2) -- @ 3, 4 @",
+             "local a = 1 -- a @ (b) @",
+             "--[[ @ 1\n 2 @\n]] f(1)",
+             "--[==[ @ ]==]\nf(1)",
+             "--[[ @\n @ ]]  \r\nf(1)",
+             "print('a@\\\n')",
+             "print([[@\n]])",
+             "} -- @",
+             "-- '@",
+             "f('a\\'b') -- @",
+             "f([[a]], 'b') -- @",
+             "f('--') -- @",
+             "local a = b[c[1]] -- @",
+             "0x1F -- @",
+         }) {
+        const std::string text = fill(good);
+        INFO(text);
+        CHECK(check_script_text(text) == "");
+    }
+    // Code behind them: behind a text, behind a comment, behind a text that Lua ends later or earlier than it looks.
+    for (const char* bad : {
+             "f('@')",
+             "f(\"@\", 1)",
+             "--[[ @ ]] f(1)",
+             "--[[ @ ]] -- b",
+             "--[=[ @ ]=] f(1)",
+             "f([[@]])",
+             "f([==[ @ ]==])",
+             "f('a\\'@', 1)",
+             "f('a\\\\', '@', 1)",
+             "f('a\\z\n  @', 1)",
+             "--[[ a\n@ ]] f(1)",
+             "f('a\\\n@', 1)",
+             "f('--', '@', 1)",
+             "f(\"'\", '@', 1)",
+             "--[==\n f('@', 1)",
+         }) {
+        const std::string text = fill(bad);
+        INFO(text);
+        CHECK_THAT(check_script_text(text), ContainsSubstring("and code or a comment behind them"));
+    }
+    // An editor that takes the direction from the first letter turns the numbers before it around, too.
+    CHECK_THAT(check_script_text(fill("f(\n1, 1000 -- @\n)")), ContainsSubstring("behind numbers"));
+    // In code Lua does not take them at all.
+    CHECK_THAT(check_script_text(fill("local @ = 1")), ContainsSubstring("in no comment"));
+    // Their lines show brackets the other way round.
+    for (const char* bad :
+         {"--]] @", "-- @ ]] @", "--[=[ @ ]] ]=]", "--[[ a\n@ [[ @\n]]", "--[[ a\n]=] @\n]]", "-- [[ @"}) {
+        const std::string text = fill(bad);
+        INFO(text);
+        CHECK_THAT(check_script_text(text), ContainsSubstring("two brackets at byte"));
+    }
+}
+
+// Marks of every writing count, and one that is not looked for would begin the count anew.
+TEST_CASE("script host: piles are found whatever marks they are made of", "[scripting][security]") {
+    for (const char32_t mark : {U'\u05BF', U'\u05C4', U'\u0670', U'\u06DF', U'\u06EA',     U'\u0730',    U'\u07EB',
+                                U'\u0819', U'\u08D3', U'\u0951', U'\u0F18', U'\u135D',     U'\u1A17',    U'\u1CD0',
+                                U'\u2DE0', U'\u302A', U'\uA66F', U'\uA8E0', U'\U0001D165', U'\U0001E8D0'}) {
+        std::string pile = "-- a";
+        std::string mixed = pile;
+        for (int i = 0; i < 7; ++i) {
+            pile += utf8(mark);
+            mixed += utf8(i % 2 == 0 ? U'\u0301' : mark);
+        }
+        INFO(pile);
+        CHECK_THAT(check_script_text(pile), ContainsSubstring("more than 6 accents"));
+        CHECK_THAT(check_script_text(mixed), ContainsSubstring("more than 6 accents"));
+        CHECK_THAT(clean_text(pile, 100), ContainsSubstring("\\u{"));
+    }
+}
+
 TEST_CASE("script host: a script that does not load is no script", "[scripting]") {
     FakeEngine engine;
     engine.loaded = {.fault = Fault::error, .message = "main.lua:1: syntax error", .events = 31};
