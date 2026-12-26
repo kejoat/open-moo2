@@ -235,6 +235,10 @@ public:
     // original, and a question has no key but its letters.
     enum class KeyUse : std::uint8_t { own, click, nothing };
     [[nodiscard]] virtual KeyUse original_key_use(const InputEvent& /*key*/) const { return KeyUse::own; }
+    // The same for a box that is one field over the whole screen with the key Escape: letters do nothing (#1397).
+    [[nodiscard]] static KeyUse one_field_key(const InputEvent& key) noexcept {
+        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    }
     // The buttons that can be pressed now. The stack holds a click on one back until the mouse button is let go:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
     // mouse button themselves have none here.
