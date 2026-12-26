@@ -239,7 +239,7 @@ TEST_CASE("rules screen: the scroll bar belongs to the list and toggles nothing"
     f.screen->handle(mouse(ui::InputEvent::Type::mouse_up, {track.x + 5, track.y}));
     CHECK_FALSE(s.dragging());
     CHECK(f.screen->state().enabled.empty());
-    CHECK(render::intersect(ui::rules_line_rect(3), ui::rules_scroll_rect()).empty());
+    CHECK(render::intersect(ui::rules_line_rect(3), ui::rules_scroll_rect(480, RuleMode::classic)).empty());
 }
 
 TEST_CASE("rules screen: headings group the options and take no click", "[ui][rules]") {
@@ -326,8 +326,9 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
     for (const std::string& id : ids) {
         registry.push_back({id, RuleOptionKind::fix, true, true, "N", "N-de", "help", "Hilfe"});
     }
-    CHECK(ui::rules_lines_visible(480) == ui::kRulesLinesVisible);
-    for (const auto& [rows, lines] : {std::pair{480, 18}, {525, 20}, {540, 21}, {600, 25}, {720, 33}, {1080, 55}}) {
+    CHECK(ui::rules_lines_visible(480, RuleMode::classic) == ui::kRulesLinesVisible);
+    CHECK(ui::rules_lines_visible(480, RuleMode::remake) == ui::kRulesLinesVisibleRemake);
+    for (const auto& [rows, lines] : {std::pair{480, 23}, {525, 26}, {540, 26}, {600, 30}, {720, 38}, {1080, 60}}) {
         CAPTURE(rows);
         const auto visible = static_cast<std::size_t>(lines);
         ui::ScreenStack stack;
@@ -340,10 +341,12 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
         REQUIRE(stack.picture_size() == render::Size{960, rows});
         CHECK(screen.scroller().visible() == visible);
         CHECK(screen.scroller().scrolls() == (visible < 41));
-        // The list, its bar and the explanation do not overlap.
+        // The list, its bar and the line below them do not overlap.
         const render::Rect last = ui::rules_line_rect(visible - 1);
-        CHECK(last.y + last.h <= 343 + rows - 480);
-        CHECK(ui::rules_scroll_rect(rows).y + ui::rules_scroll_rect(rows).h <= last.y + last.h);
+        CHECK(last.y + last.h < ui::rules_bottom_line_y(rows));
+        const render::Rect bar = ui::rules_scroll_rect(rows, RuleMode::remake);
+        CHECK(bar.y + bar.h <= last.y + last.h);
+        CHECK(ui::rules_bottom_line_y(rows) + 12 < ui::rules_button_rect(0, rows).y);
         const auto press = [&](render::Rect r) {
             ui::InputEvent e = click(r);
             e.pos.x += 160;

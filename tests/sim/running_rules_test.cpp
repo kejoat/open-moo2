@@ -11,6 +11,7 @@
 
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
+#include "openmoo2/sim/rule_lines.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -43,6 +44,20 @@ TEST_CASE("running rules: every switch has a mark; without one it is locked and 
     // A mark that is left over.
     more.assign(rule_option_registry().begin() + 1, rule_option_registry().end());
     CHECK(check_running_marks(more).find("belongs to no switch") != std::string::npos);
+}
+
+TEST_CASE("rules: every switch has one short sentence in both languages (S150)", "[sim][rules][running]") {
+    INFO(
+        "A new switch: write what it does in one sentence of at most about 85 letters into src/sim/src/rule_lines.cpp; "
+        "the test with the player's data measures it.");
+    CHECK(check_rule_lines(rule_option_registry()).empty());
+    CHECK(rule_line("fix.no.such_switch") == nullptr);
+    for (const RuleOptionDef& d : rule_option_registry()) {
+        INFO(d.id);
+        CHECK(rule_line(d.id)->en.ends_with('.'));
+        CHECK(rule_line(d.id)->de.ends_with('.'));
+        CHECK(rule_line(d.id)->en.size() <= 92);
+    }
 }
 
 TEST_CASE("running rules: the ways of one rule are open or locked together (#1094, #756)", "[sim][rules][running]") {

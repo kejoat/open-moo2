@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/rule_lines.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/page_buttons.hpp"
@@ -30,6 +31,9 @@ constexpr std::int32_t kScrollX = 577;
 constexpr std::int32_t kHelpTop = 343;
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::int32_t kHelpWidth = 528;
+constexpr std::int32_t kLineBelowY = 426;  // the Remake's one line, right above the buttons
+constexpr std::int32_t kNotesTop = 232;    // its notes below the pages
+constexpr std::int32_t kNotesGap = 7;
 constexpr std::size_t kHelpLines = 6;
 constexpr std::int32_t kLeaderStep = 4;
 constexpr std::int32_t kLeaderGap = 2;
@@ -42,8 +46,7 @@ constexpr std::int32_t kButtonY = 448;
 // The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new, locked, point_at_running,
-        point_at_remake;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new, locked, point_at_remake;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -64,8 +67,7 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "A running game keeps its rules.",
                          "new",
                          "locked",
-                         "Point at an option to read what it changes. The locked ones stay as they are in this game.",
-                         "Point at an option to read what it changes."};
+                         "Point at a rule and read here what it does. A right click or E explains all of it."};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -85,9 +87,7 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Ein laufendes Spiel behält seine Regeln.",
                         "neu",
                         "fest",
-                        "Zeige auf eine Option, um zu lesen, was sie ändert. Die festen bleiben in diesem Spiel, wie "
-                        "sie sind.",
-                        "Zeige auf eine Option, um zu lesen, was sie ändert."};
+                        "Zeige auf eine Regel, dann steht hier, was sie tut. Rechtsklick oder E erklärt alles."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
@@ -216,15 +216,15 @@ Bilingual running_mark_text(sim::RunningMark mark) noexcept {
         case sim::RunningMark::open:
             break;
         case sim::RunningMark::game_made:
-            return {"Cannot change now: it counts only while a game is made.",
-                    "Jetzt nicht mehr änderbar: Zählt nur, wenn ein Spiel angelegt wird."};
+            return {"Cannot change any more: it counts only while a game is made.",
+                    "Nicht mehr änderbar: Es zählt nur, wenn ein Spiel angelegt wird."};
         case sim::RunningMark::does_not_fit:
-            return {"Cannot change now: it would not fit what this game has already.",
-                    "Jetzt nicht mehr änderbar: Es würde nicht zu dem passen, was es in diesem Spiel schon gibt."};
+            return {"Cannot change any more: it would not fit what this game has already.",
+                    "Nicht mehr änderbar: Es passt nicht zu dem, was dieses Spiel schon hat."};
         case sim::RunningMark::no_effect:
             return {"Changes nothing in the Remake.", "Ändert im Remake nichts."};
         case sim::RunningMark::not_judged:
-            return {"Cannot change now: not tested in a running game yet.",
+            return {"Cannot change now: nobody has tested it in a running game yet.",
                     "Jetzt nicht änderbar: In einem laufenden Spiel noch nicht geprüft."};
     }
     return {};
@@ -252,8 +252,15 @@ render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept {
 render::Rect rules_page_rect(std::size_t index) noexcept {
     return choice_rect(kPageTop, index);
 }
-std::size_t rules_lines_visible(std::int32_t rows) noexcept {
+std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept {
+    if (mode == sim::RuleMode::remake) {
+        constexpr std::int32_t kClear = 6;  // between the list and the line below it
+        return static_cast<std::size_t>((rules_bottom_line_y(rows) - kClear - kTop) / kRulesLinePitch);
+    }
     return kRulesLinesVisible + static_cast<std::size_t>(std::max(rows - kScreenSize.h, 0) / kRulesLinePitch);
+}
+std::int32_t rules_bottom_line_y(std::int32_t rows) noexcept {
+    return kLineBelowY + std::max(rows - kScreenSize.h, 0);
 }
 render::Rect rules_line_rect(std::size_t visible_line) noexcept {
     return {kListBoxX - 2, kTop + static_cast<std::int32_t>(visible_line) * kRulesLinePitch, kListRight - kListBoxX + 6,
@@ -273,9 +280,9 @@ TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool
 TextLook rules_heading_look(const formats::Vga6Palette& palette) {
     return heading_look(palette);
 }
-render::Rect rules_scroll_rect(std::int32_t rows) noexcept {
+render::Rect rules_scroll_rect(std::int32_t rows, sim::RuleMode mode) noexcept {
     return {kScrollX, kTop + 2, kScrollBarWidth,
-            static_cast<std::int32_t>(rules_lines_visible(rows)) * kRulesLinePitch - 4};
+            static_cast<std::int32_t>(rules_lines_visible(rows, mode)) * kRulesLinePitch - 4};
 }
 
 // ---- the screen -------------------------------------------------------------------------------------------------
@@ -287,7 +294,7 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
       registry_(registry),
       accept_(std::move(accept)),
       language_(language),
-      scroller_(rules_scroll_rect(), kRulesLinesVisible),
+      scroller_(rules_scroll_rect(kScreenSize.h, mode), rules_lines_visible(kScreenSize.h, mode)),
       buttons_({rules_button_rect(0), rules_button_rect(1)}),
       // On a wide canvas the backdrop becomes a wider frame.
       sides_(
@@ -299,6 +306,10 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
           },
           [](const render::Framebuffer8& bare, render::Size size) { return make_large_pipe_frame(bare, size); }) {
     state_.mode = mode;
+    if (whole_height()) {  // the same three buttons wherever the window is opened; what does nothing there is dark
+        buttons_ = ButtonRow({rules_button_rect(0), rules_button_rect(1), rules_galaxy_rect()});
+        buttons_.enable(2, false);
+    }
     std::sort(initial.begin(), initial.end());
     state_.enabled = std::move(initial);
     show_page(RulesPage::fixes);
@@ -309,12 +320,12 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
 // More rows: a longer list and bar, the buttons on the lower rail.
 void RulesScreen::canvas_changed() {
     const std::int32_t rows = canvas_height();
-    scroller_.set_place(rules_scroll_rect(rows), rules_lines_visible(rows));
+    scroller_.set_place(rules_scroll_rect(rows, state_.mode), rules_lines_visible(rows, state_.mode));
     buttons_.move(0, rules_button_rect(0, rows));
     if (buttons_.count() > 1) {
         buttons_.move(1, rules_button_rect(1, rows));
     }
-    if (galaxy_offered_) {
+    if (buttons_.count() > 2) {
         buttons_.move(2, rules_galaxy_rect(rows));
     }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: {} rows, {} lines of the list", rows, scroller_.visible());
@@ -392,13 +403,19 @@ void RulesScreen::set_use(RulesUse use) {
     use_ = use;
     if (use == RulesUse::reading) {
         galaxy_offered_ = false;
-        buttons_ = ButtonRow({rules_button_rect(0, canvas_height())});
+        if (whole_height()) {
+            buttons_.enable(1, false);
+            buttons_.enable(2, false);
+        } else {
+            buttons_ = ButtonRow({rules_button_rect(0, canvas_height())});
+        }
     }
 }
 
 void RulesScreen::set_running(std::function<bool()> done, sim::MarkOf mark) {
     set_use(RulesUse::running);
     galaxy_offered_ = false;
+    buttons_.enable(2, false);
     done_ = std::move(done);
     mark_ = mark;
 }
@@ -410,6 +427,14 @@ Transition RulesScreen::tick() {
 // Grey in a running game: it cannot change there.
 bool RulesScreen::locked(const sim::RuleOptionDef& def) const noexcept {
     return use_ == RulesUse::running && mark_(def.id) != sim::RunningMark::open;
+}
+
+std::vector<render::Rect> RulesScreen::button_places() const {
+    std::vector<render::Rect> out;
+    for (std::size_t i = 0; i < buttons_.count(); ++i) {
+        out.push_back(buttons_.rect(i));
+    }
+    return out;
 }
 
 std::string RulesScreen::reading_note() const {
@@ -503,8 +528,7 @@ Transition RulesScreen::accept() const {
 void RulesScreen::offer_galaxy_settings() {
     if (state_.mode == sim::RuleMode::remake) {
         galaxy_offered_ = true;
-        buttons_ = ButtonRow({rules_button_rect(0, canvas_height()), rules_button_rect(1, canvas_height()),
-                              rules_galaxy_rect(canvas_height())});
+        buttons_.enable(2, true);
     }
 }
 
@@ -592,7 +616,27 @@ void RulesScreen::move_cursor(std::int32_t step) {
     }
 }
 
-// Keys: Esc back, Enter accept, g galaxy, arrows, Space, Tab, paging.
+// After a page the marked rule is one that can be seen, as in the settings (Remake).
+void RulesScreen::keep_cursor_in_sight() {
+    if (!whole_height() || !state_.cursor) {
+        return;
+    }
+    const auto here = std::ranges::find_if(
+        lines_, [this](const RulesLine& line) { return !line.heading && line.row == *state_.cursor; });
+    if (here == lines_.end()) {
+        return;
+    }
+    std::size_t seen = scroller_.nearest_seen(static_cast<std::size_t>(here - lines_.begin()));
+    if (seen < lines_.size() && lines_[seen].heading) {  // the rule below it, at the end the one above it
+        seen = seen + 1 < std::min(scroller_.first() + scroller_.visible(), lines_.size()) ? seen + 1 : seen - 1;
+    }
+    if (seen < lines_.size() && lines_[seen].row != *state_.cursor) {
+        state_.cursor = lines_[seen].row;
+        state_.note.clear();
+    }
+}
+
+// Keys: Esc back, Enter accept, g galaxy, e the whole explanation (Remake), arrows, Space, Tab, paging.
 Transition RulesScreen::key(const InputEvent& e) {
     const auto page = static_cast<std::int32_t>(scroller_.visible()) - 1;
     switch (e.key) {
@@ -604,6 +648,9 @@ Transition RulesScreen::key(const InputEvent& e) {
         case Key::character:
             if (e.character == 'g') {
                 return open_galaxy_settings();
+            }
+            if (e.character == 'e' && whole_height()) {
+                return open_help();
             }
             break;
         case Key::up:
@@ -622,15 +669,19 @@ Transition RulesScreen::key(const InputEvent& e) {
             break;
         case Key::page_up:
             scroller_.scroll_by(-page);
+            keep_cursor_in_sight();
             break;
         case Key::page_down:
             scroller_.scroll_by(page);
+            keep_cursor_in_sight();
             break;
         case Key::home:
             scroller_.scroll_to(0);
+            keep_cursor_in_sight();
             break;
         case Key::end:
             scroller_.scroll_to(lines_.size());
+            keep_cursor_in_sight();
             break;
         default:
             break;
@@ -661,10 +712,7 @@ RulesScreen::Explained RulesScreen::explained() const {
         }
         return language_ == Language::german ? Explained{d.name_de, d.help_de} : Explained{d.name_en, d.help_en};
     }
-    return {{},
-            use_ == RulesUse::running              ? tx.point_at_running
-            : state_.mode == sim::RuleMode::remake ? tx.point_at_remake
-                                                   : tx.point_at};
+    return {{}, whole_height() ? tx.point_at_remake : tx.point_at};
 }
 
 std::string RulesScreen::explained_text() const {
@@ -678,17 +726,48 @@ std::string RulesScreen::explained_text() const {
     return std::string{e.text};
 }
 
-// The explanation again in a help box.
+// The explanation in a help box: on what is under a point, or on what is marked.
 Transition RulesScreen::help_at(render::Point p) const {
-    if (!art_ || !art_->help) {
-        return Transition::stay();
-    }
-    if (!preset_at(p) && !page_at(p) && !row_at(p)) {
-        return Transition::stay();
-    }
+    return preset_at(p) || page_at(p) || row_at(p) ? open_help() : Transition::stay();
+}
+
+Transition RulesScreen::open_help() const {
     const Explained e = explained();
+    if (!art_ || !art_->help || e.title.empty()) {
+        return Transition::stay();
+    }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: help box opened");
     return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{e.title}, explained_text()));
+}
+
+std::string RulesScreen::bottom_line() const {
+    if (!state_.note.empty()) {
+        return state_.note;
+    }
+    if (!state_.at_preset && !state_.at_page && state_.cursor && *state_.cursor < rows_.size()) {
+        const sim::RuleOptionDef& d = *rows_[*state_.cursor];
+        if (locked(d)) {
+            return std::string{running_mark_text(mark_(d.id)).in(language_)};
+        }
+        if (const sim::RuleLine* line = sim::rule_line(d.id)) {
+            return std::string{language_ == Language::german ? line->de : line->en};
+        }
+    }
+    return std::string{explained().text};
+}
+
+std::vector<std::string> RulesScreen::side_notes() const {
+    std::vector<std::string> out;
+    if (use_ == RulesUse::reading) {
+        out.push_back(reading_note());
+    }
+    if (std::string newer = newer_note(); !newer.empty()) {
+        out.push_back(std::move(newer));
+    }
+    if (room_ && room_->lowered()) {
+        out.push_back(empire_note(*room_, language_));
+    }
+    return out;
 }
 
 // Keys, buttons, scroll bar, then hover, left and right click.
@@ -893,6 +972,31 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     }
 }
 
+// The one line at the bottom, and the notes at the left.
+void RulesScreen::draw_bottom_line(NativePainter& painter) const {
+    const ConsoleArt& art = *art_;
+    const TextLook bright = option_look(art.palette, Look::taken, false);
+    constexpr std::int32_t kX = kLeftBoxX + kHeadingOffset;
+    // Every sentence fits; one of a registry that has none is cut between two words.
+    std::string line = bottom_line();
+    while (painter.width(bright, line) > kRulesTextWidth && line.rfind(' ') != std::string::npos) {
+        line.resize(line.find_last_not_of(' ', line.rfind(' ')) + 1);
+        if (painter.width(bright, line + " ...") <= kRulesTextWidth) {
+            line += " ...";
+            break;
+        }
+    }
+    painter.text(bright, {kX, rules_bottom_line_y(canvas_height())}, line);
+    std::int32_t y = kNotesTop;
+    for (const std::string& note : side_notes()) {
+        for (const std::string& part : painter.wrap(bright, note, kLeftRight - kX)) {
+            painter.line(bright, {kX, y}, part);
+            y += kHelpPitch;
+        }
+        y += kNotesGap;
+    }
+}
+
 // The whole screen in the look of the custom race screen.
 void RulesScreen::draw(Surface& s) {
     look_at_language();
@@ -914,7 +1018,11 @@ void RulesScreen::draw(Surface& s) {
                  TextPlace::centre);
     draw_choices(painter);
     draw_list(painter);
-    draw_explanation(painter);
+    if (whole_height()) {
+        draw_bottom_line(painter);
+    } else {
+        draw_explanation(painter);
+    }
     draw_scroll_bar(s, art.scroll, scroller_);
     if (buttons_.count() > 2) {
         draw_console_slot(painter, canvas_height() - kScreenSize.h);
@@ -926,7 +1034,7 @@ void RulesScreen::draw(Surface& s) {
                                        : i == 1
                                            ? (page ? page_button_word(PageButton::accept).in(language_) : tx.accept)
                                            : tx.galaxy;
-        draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, true);
+        draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, buttons_.enabled(i));
     }
 }
 

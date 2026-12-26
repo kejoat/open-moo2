@@ -415,7 +415,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
             std::move(*art), registry, rules.mode, rules.on,
             [&session, changed, was = rules.on](const std::vector<std::string>& wanted) {
                 if (sim::rule_changes(was, wanted).empty()) {
-                    rules_seen(session);
                     return ui::Transition::pop();
                 }
                 return ask_before_rules_change(session, wanted, changed);
@@ -424,6 +423,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
         running->set_running([changed] { return *changed; });
         if (session.sidecar) {
             running->set_newer(session.sidecar->newer_options);
+            rules_seen(session);  // the window shows them this once; the next save knows that he has seen them
         }
         running->show_page(page);
         return std::unique_ptr<ui::Screen>{std::move(running)};
