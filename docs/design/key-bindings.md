@@ -11,6 +11,9 @@ actions use on the same screen is marked with "!" and another colour, and the te
 action. The same for a key that hides a letter of a screen itself, such as S (SCRAP) on the fleets screen (#1298): the text names the
 screen. A key with Shift hides nothing, the letter alone still works there. The list never scrolls away from its mark (#1387). F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
 
+The arrows, Tab, Enter and Space also move and press the mark in a window ([`play-without-mouse.md`](play-without-mouse.md)). An own key goes
+first: who has put an action on Tab or Space that works in such a window has the arrows and Enter left.
+
 ## The number pad
 
 A key of the number pad is the same key as the one it stands for (#810), so it needs no line of its own on the page and
