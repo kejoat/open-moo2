@@ -571,6 +571,9 @@ std::vector<Event> Window::poll_events() {
                 out.type = EventType::mouse_wheel;
                 out.pos = {static_cast<std::int32_t>(e.wheel.mouse_x), static_cast<std::int32_t>(e.wheel.mouse_y)};
                 out.wheel_part = static_cast<std::int32_t>(std::lround(rows * 120.0F));
+                if (out.wheel_part == 0) {
+                    break;  // to the side only: what is left of a row stays
+                }
                 // The small steps of a touch pad add up to rows; the other direction begins anew.
                 if ((out.wheel_part > 0) != (impl_->wheel_rest > 0)) {
                     impl_->wheel_rest = 0;
@@ -578,9 +581,7 @@ std::vector<Event> Window::poll_events() {
                 impl_->wheel_rest += out.wheel_part;
                 out.wheel = impl_->wheel_rest / 120;
                 impl_->wheel_rest %= 120;
-                if (out.wheel_part != 0) {
-                    events.push_back(out);
-                }
+                events.push_back(out);
                 break;
             }
             case SDL_EVENT_WINDOW_MOUSE_LEAVE:
