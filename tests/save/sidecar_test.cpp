@@ -152,6 +152,25 @@ TEST_CASE("sidecar: a newer format is read as far as known and keeps its unknown
     CHECK(again->format_version == 7);
 }
 
+// Found by fuzz_sidecar (#1335): the file was read, but the game could not be saved again.
+TEST_CASE("sidecar: a carriage return inside an unknown value of a newer format is kept", "[save][sidecar]") {
+    const auto text = serialize_sidecar(modern_sidecar());
+    REQUIRE(text);
+    const std::string newer = "openmoo2-sidecar 9" + text->substr(text->find('\n')) + "later-key some\rtext\r\n";
+    const auto sc = parse_sidecar(newer, "t");
+    REQUIRE(sc);
+    REQUIRE(sc->unknown.size() == 1);
+    CHECK(sc->unknown[0].second == "some\rtext");  // the one at the end belongs to the line end
+    const auto written = serialize_sidecar(*sc, "t");
+    REQUIRE(written);
+    const auto again = parse_sidecar(*written, "t");
+    REQUIRE(again);
+    CHECK(again->unknown == sc->unknown);
+    Sidecar two_lines = *sc;
+    two_lines.unknown[0].second = "some\ntext";
+    CHECK_FALSE(serialize_sidecar(two_lines, "t"));
+}
+
 TEST_CASE("sidecar: files, missing means Classic, stale is detected", "[save][sidecar]") {
     const auto dir = test::unique_root("sidecar");
     std::filesystem::create_directories(dir);
