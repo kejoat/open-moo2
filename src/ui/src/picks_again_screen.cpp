@@ -85,6 +85,7 @@ void PicksAgainScreen::warn(std::size_t message) {
 
 MarkFields PicksAgainScreen::mark_fields() const {
     MarkFields out;
+    out.light = MarkLight::green;
     if (introduction_ || !warning_.empty()) {
         return out;
     }
