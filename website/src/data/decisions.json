@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q102",
+			"when": "now",
+			"issue": 1313,
+			"title": "One hall of fame for Classic and the Remake, or one for each",
+			"asked": "2026-12-26",
+			"about": "The hall of fame is the table of the ten best scores. Today Classic and the Remake use the same table. The original does not start with an empty one: it fills it with ten invented rulers and scores, and it does so already when somebody only looks at the table for the first time. Classic should do that too. But with one table for both, a single look in Classic would also put the ten invented names into the Remake, which starts with an empty table. They would stay there until better scores push them out one by one, and an own score below the lowest of them would not be entered. Already today this happens after the first game that is played to its end in Classic. So the look is not built in until you have decided.",
+			"options": [
+				{ "key": "a", "name": "Each mode has its own table", "means": "Classic behaves exactly like the original, with the ten invented names from the first look on. The Remake starts empty and only ever gets scores from Remake games. If you have a table already, it is copied once to both, so no score is lost; if invented names are in it, they are then in both. After that the two tables go their own ways." },
+				{ "key": "b", "name": "One table for both, as today", "means": "All your scores stand together, whichever mode you played. The ten invented names come into the Remake too as soon as a game was played to its end in Classic. If Classic also follows the original at the first look, one look there is enough." }
+			],
+			"recommend": "a",
+			"why": "Classic can then be exactly the original, and nothing that is done there changes the Remake. The scores of the two modes are hard to compare anyway, because the Remake can be played with other rules."
+		},
+		{
 			"id": "Q101",
 			"when": "now",
 			"issue": 1262,
