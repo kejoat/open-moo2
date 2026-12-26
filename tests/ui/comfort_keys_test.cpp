@@ -184,7 +184,7 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
 
 TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][comforts]") {
     ui::KeyHelpScreen help(nullptr, nullptr, ComfortFeatures{}, Language::english);
-    const std::size_t lines = ui::key_help().size();
+    const std::size_t lines = ui::active_key_help(ComfortFeatures{}).size();
     REQUIRE(lines > ui::kKeyHelpRows);
     ui::InputEvent down;
     down.type = ui::InputEvent::Type::key_down;
