@@ -224,6 +224,12 @@ ReplayBytes encode_replay_part(const ReplayPart& part) {
     put_number(out, part.language);
     put_text(out, part.invader_prices);
     put_bytes(out, part.start);
+    if (part.options) {
+        put_number(out, part.options->size());
+        for (const std::string& o : *part.options) {
+            put_text(out, o);
+        }
+    }
     return out;
 }
 
@@ -235,6 +241,13 @@ std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data) 
     part.language = in.upto(kAny);
     part.invader_prices = in.text(kMaxPrices);
     part.start = in.bytes();
+    if (in.ok() && !in.at_end()) {
+        const std::uint32_t options = in.upto(kMaxOptions);
+        part.options.emplace();
+        for (std::uint32_t n = 0; n < options && in.ok(); ++n) {
+            part.options->push_back(in.text());
+        }
+    }
     return in.ok() && in.at_end() ? std::optional{std::move(part)} : std::nullopt;
 }
 
@@ -428,21 +441,47 @@ void ReplayRecorder::take_over(const Session& session) {
     const bool otherwise = read_replay_program(last.version).turns != sim::kTurnCalculation;
     const bool new_start = otherwise || last.rules_hash != here.rules_hash || last.language != here.language;
     if (new_start) {
-        const ReplayBytes image = replay_image(*session.save);
-        here.start = replay_patch(ReplayBytes(image.size(), 0), image);
-        if (session.invader_prices) {
-            here.invader_prices = format_invader_prices(*session.invader_prices);
-        }
-        player_fresh_ = true;  // whoever plays it takes this image
+        begin_anew(session, here);
     }
     OPENMOO2_LOG_INFO("app", "replay: recorded so far by {}, now by {}{}", log::untrusted(last.version), here.version,
                       !new_start  ? ""
                       : otherwise ? "; turns are calculated differently, it can be watched anew from here"
                                   : "; other rule tables or data, it can be watched anew from here");
+    add_part(session, here);
+}
+
+void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
+    const ReplayBytes image = replay_image(*session.save);
+    here.start = replay_patch(ReplayBytes(image.size(), 0), image);
+    if (session.invader_prices) {
+        here.invader_prices = format_invader_prices(*session.invader_prices);
+    }
+    player_fresh_ = true;  // whoever plays it takes this image
+}
+
+void ReplayRecorder::add_part(const Session& session, const ReplayPart& here) {
     record_->entries.push_back({.kind = ReplayEntry::Kind::program,
                                 .stardate = session.save->header.stardate_x10,
                                 .rng = session.save->header.rng_seed,
                                 .data = encode_replay_part(here)});
+}
+
+void ReplayRecorder::rules_changed(const Session& session) {
+    catch_up(session);  // what the change has put right in the game
+    if (!record_) {
+        return;
+    }
+    ReplayPart here{
+        .version = this_replay_program(),
+        .rules_hash = session.rules.identity().rules_hash,
+        .language = session.assets ? static_cast<std::uint32_t>(session.assets->language()) : 0,
+        .options = sim::saved_options(sim::rule_option_registry(),
+                                      session.sidecar ? session.sidecar->options : std::vector<std::string>{})};
+    begin_anew(session, here);
+    player_jobs_.reset();
+    add_part(session, here);
+    OPENMOO2_LOG_DEBUG("app", "replay: the rules changed, the recording begins anew at entry {}",
+                       record_->entries.size());
 }
 
 // Records changes made outside of orders and turns since the last entry.

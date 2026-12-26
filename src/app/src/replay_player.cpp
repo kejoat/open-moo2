@@ -92,12 +92,16 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     Foreign why = foreign(read_replay_program(record.version), record.rules_hash, record.language, s);
     Foreign left_out = Foreign::no;
     std::uint32_t begins = 0;
+    std::vector<std::string> options = record.options;  // the rules at that place (#1094)
     for (std::size_t i = 0; i < record.entries.size() && why != Foreign::no; ++i) {
         const auto part = record.entries[i].kind == ReplayEntry::Kind::program
                               ? parse_replay_part(record.entries[i].data)
                               : std::nullopt;
         if (!part) {
             continue;
+        }
+        if (part->options) {
+            options = *part->options;
         }
         const Foreign now = foreign(read_replay_program(part->version), part->rules_hash, part->language, s);
         if (now != Foreign::no || part->start.empty()) {
@@ -111,6 +115,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
         record.language = part->language;
         record.invader_prices = part->invader_prices;
         record.start = part->start;
+        record.options = options;
         record.entries.erase(record.entries.begin(), record.entries.begin() + static_cast<std::ptrdiff_t>(i) + 1);
     }
     switch (why) {
@@ -188,6 +193,10 @@ void ReplayPlayer::find_parts() {
     turn_ends_.clear();
     parts_.assign(1, Part{.has_start = true, .by = read_replay_program(record_.version)});
     parts_.front().foreign = foreign(parts_.front().by, record_.rules_hash, record_.language, shadow_);
+    const auto rules_in = [](const std::vector<std::string>& options) {
+        return sim::read_saved_options(sim::rule_option_registry(), options);
+    };
+    parts_.front().options = rules_in(record_.options);
     bool ordered = false;  // in the turn that runs
     for (std::size_t i = 0; i < record_.entries.size(); ++i) {
         const ReplayEntry& entry = record_.entries[i];
@@ -201,13 +210,15 @@ void ReplayPlayer::find_parts() {
         }
         if (const auto part = parse_replay_part(entry.data)) {
             const ReplayProgram by = read_replay_program(part->version);
+            std::vector<std::string> options = part->options ? rules_in(*part->options) : parts_.back().options;
             parts_.push_back({.entry = i + 1,
                               .turn = turn_ends_.size(),
                               .begins_turn = !ordered,
                               .has_start = !part->start.empty(),
                               .stardate = entry.stardate,
                               .by = by,
-                              .foreign = foreign(by, part->rules_hash, part->language, shadow_)});
+                              .foreign = foreign(by, part->rules_hash, part->language, shadow_),
+                              .options = std::move(options)});
         }
     }
 }
@@ -282,6 +293,7 @@ bool ReplayPlayer::take(const Kept& kept) {
         return false;
     }
     shadow_.invader_prices = kept.prices;
+    shadow_.sidecar->options = part_of(kept.entry).options;
     if (kept.jobs) {
         remember_jobs(shadow_, shadow_.save, *kept.jobs);
     }
