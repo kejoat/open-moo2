@@ -131,6 +131,22 @@ TEST_CASE("planets list: a restriction that keeps the count keeps the list as it
     CHECK(order_of(list) == std::vector<std::size_t>{1, 2, 0});
 }
 
+TEST_CASE("planets list: the same count with other planets is a new list (#1318)", "[sim][planets]") {
+    sim::PlanetsListView view;
+    view.planets = {planet(0, 1), planet(1, 5), planet(2, 3)};
+    view.planets[1].in_range = false;
+    view.planets[0].richness = 0;
+    sim::PlanetsListOrder list;
+    sim::PlanetsFilters filters;
+    REQUIRE(list.refilter(view, filters, sim::PlanetsSort::climate));
+    REQUIRE(order_of(list) == std::vector<std::size_t>{2, 0});
+    // A colony founded from the list brings planet 1 into range; the restriction to rich planets hides planet 0.
+    view.planets[1].in_range = true;
+    filters.mineral_rich = true;
+    CHECK(list.refilter(view, filters, sim::PlanetsSort::climate));
+    CHECK(order_of(list) == std::vector<std::size_t>{1, 2});
+}
+
 TEST_CASE("planets list: the sort buttons use climate, mineral value and population, largest first", "[sim][planets]") {
     sim::PlanetsListView view;
     view.planets = {planet(0, 1, 5, 9), planet(1, 7, 2, 3), planet(2, 4, 8, 6)};

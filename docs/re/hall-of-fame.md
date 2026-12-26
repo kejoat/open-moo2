@@ -122,7 +122,9 @@ in its own list of ten names; then for the rows i = 0..9 with k = 10 - i the sco
 Difficulty i mod 5; the first two rows are always race 5, the others the shuffled race of their number; the race *word* stays 0. So the highest score comes first in
 the file, and only a load sorts. **The first score entered therefore drops the best default entry, not the lowest** (seen: 1600 went, 385 stayed).
 Classic does the same (`sim::HallOfFame::defaults`); the ten leader names stand in the program only and are not copied: Classic takes ruler names of the
-player's data. Opened from the main menu Classic shows such a table without writing the file. The Remake shows an empty table.
+player's data. **Looked at from the main menu** without a file (*live* 2026-12-26, English 1.31, #1313): the original writes the table at once (452 bytes, ten falling
+scores), shows it sorted, and a second look shows the same picture and leaves the file as it is. A game that ends later finds that file and loads it sorted, so no
+draws are made then and the lowest entry drops (*static*, 0x9EA3B loads before it fills). Classic does the same. The Remake shows an empty table and writes nothing.
 
 **Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
 is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score
