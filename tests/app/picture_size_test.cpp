@@ -569,6 +569,24 @@ TEST_CASE("picture size: a step from another window stays chosen, and the page s
     CHECK(page.values.picture_size == 1);  // looking changes nothing
 }
 
+TEST_CASE("picture size: a scene beside a screen of another scale gets a fade, at every step (#1117)",
+          "[app][scaling][wide][picture-size]") {
+    const app::Options player;
+    const auto fades = [&](Size window, Widescreen setting, int step) {
+        return app::scene_changes_scale(window, player, setting, step);
+    };
+    CHECK_FALSE(fades({1920, 1080}, Widescreen::fill, 0));  // the scene has the size of every other screen
+    CHECK(fades({1920, 1080}, Widescreen::fill, 1));
+    CHECK(fades({1920, 1080}, Widescreen::fill, 2));
+    CHECK(fades({1920, 1080}, Widescreen::crisp, 0));
+    CHECK_FALSE(fades({2560, 1440}, Widescreen::crisp, 0));  // 480 rows both ways
+    CHECK(fades({2560, 1440}, Widescreen::crisp, 2));
+    CHECK_FALSE(fades({1920, 1080}, Widescreen::off, 1));
+    app::Options classic;
+    classic.presentation = app::Presentation::classic;
+    CHECK_FALSE(app::scene_changes_scale({1920, 1080}, classic, Widescreen::fill, 1));
+}
+
 TEST_CASE("picture size: with Fill, too, not with Off, and Defaults sets back both (#454, #1117)",
           "[app][settings][picture-size]") {
     app::PictureRow row([] { return Size{3840, 2160}; });
