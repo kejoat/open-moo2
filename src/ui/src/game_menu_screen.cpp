@@ -426,7 +426,7 @@ Transition GameMenuScreen::edit_key(const InputEvent& e) {
         case Key::enter:
             return save_chosen();
         case Key::backspace:
-            if (!edit.touched) {  // the first key: the old name goes
+            if (!edit.touched || e.ctrl) {  // the first key, or Ctrl held (#1398): the whole name goes
                 edit.text.clear();
                 edit.cursor = 0;
             } else if (edit.cursor > 0) {

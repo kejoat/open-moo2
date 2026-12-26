@@ -284,6 +284,17 @@ TEST_CASE("game menu: typing the name of a save", "[ui][game-menu]") {
         CHECK(screen.handle(key(ui::Key::enter)).kind == ui::Transition::Kind::pop);
         CHECK(log.last() == "save 4 ''");
     }
+    SECTION("Ctrl and Backspace empty the name at any time (#1398)") {
+        click(screen, row_at(4));
+        screen.handle(letter('z'));
+        screen.handle(key(ui::Key::left));
+        ui::InputEvent all = key(ui::Key::backspace);
+        all.ctrl = true;
+        screen.handle(all);
+        CHECK(screen.state().edit->text.empty());
+        screen.handle(letter('q'));
+        CHECK(screen.state().edit->text == "q");
+    }
     SECTION("Classic types behind the text of an empty slot, as the original") {
         click(screen, row_at(4));
         screen.handle(letter('z'));

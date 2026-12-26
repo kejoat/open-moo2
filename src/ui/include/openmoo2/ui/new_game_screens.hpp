@@ -442,8 +442,9 @@ struct NameField {
     // The left mouse button went down or up, on the field or beside it.
     void touched(bool on_field) noexcept { typing = typing && (on_field || !original); }
     [[nodiscard]] bool takes_name(bool on_field) const noexcept { return on_field && original; }
-    void backspace(std::string& name) {
-        if (std::exchange(first_key, false) && original) {
+    // `whole`: with Ctrl held, which empties the field at any time, as in the original (#1398).
+    void backspace(std::string& name, bool whole) {
+        if ((std::exchange(first_key, false) && original) || whole) {
             name.clear();
         } else if (!name.empty()) {
             name.pop_back();
