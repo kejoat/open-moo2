@@ -12161,6 +12161,71 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.demand_dear_tech",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "No dear technology for a mere demand",
+				"de": "Wertvolle Technologie nicht auf bloße Forderung"
+			},
+			"sees": {
+				"en": "An empire that hates you hands over its most valuable technology because you demand it. When you demand a cheaper one, it declares war.",
+				"de": "Ein Reich, das dich hasst, gibt dir auf eine Forderung hin seine wertvollste Technologie. Forderst du eine billigere, erklärt es dir den Krieg."
+			},
+			"when": {
+				"en": "When your own research is far behind the technology you demand, most of all early in a game.",
+				"de": "Wenn deine eigene Forschung weit hinter der geforderten Technologie liegt, vor allem früh im Spiel."
+			},
+			"right": {
+				"en": "The dearer the technology, the less an empire wants to give it: that is how the program reckons, until the number gets too large for its place.",
+				"de": "Je wertvoller die Technologie, desto weniger will ein Reich sie hergeben: So rechnet das Programm, bis die Zahl für ihren Platz zu groß wird."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The number stops at its limit. Such a demand is now refused, and often it means war.",
+				"de": "Die Zahl bleibt an ihrer Grenze stehen. Eine solche Forderung wird nun abgelehnt, und oft bedeutet sie Krieg."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q24"
+			},
+			"issue": 1226,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1226
+				},
+				{
+					"date": "2026-12-26",
+					"event": "checked",
+					"issue": 1226,
+					"note": {
+						"en": "The original's own routine does the same.",
+						"de": "Die Routine des Originals macht dasselbe."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1226,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ai.character_picks",
 			"state": "switch",
 			"group": "ai",
