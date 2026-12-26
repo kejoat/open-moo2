@@ -4,20 +4,23 @@
 #include "openmoo2/app/own_pictures.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <exception>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
-#include "openmoo2/formats/png.hpp"
+#include "openmoo2/formats/picture_file.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -46,19 +49,43 @@ Expected<Bytes, std::string> read_file(const fs::path& path, std::uintmax_t limi
     return out;
 }
 
-// Size of a PNG from its first bytes, within the limits.
-Expected<render::Size, std::string> picture_size(const fs::path& path) {
-    const auto head = read_file(path, kMostPictureBytes, formats::kPngHeadBytes);
+// Why a picture cannot be used: because of what is in the file, which stays so, or (no fault) because it could not be
+// read just now.
+struct Refusal {
+    std::string why{};
+    std::optional<formats::PictureFault> fault{};
+};
+
+// The bytes of a picture file, at most `most` of them.
+Expected<Bytes, Refusal> picture_bytes(const fs::path& path, std::uintmax_t most) {
+    auto bytes = read_file(path, kMostPictureBytes, most);
+    if (!bytes) {
+        std::error_code ec;
+        const std::uintmax_t size = fs::file_size(path, ec);
+        const bool large = !ec && size > kMostPictureBytes;
+        return Unexpected<Refusal>{
+            {bytes.error(), large ? std::optional{formats::PictureFault::too_large} : std::nullopt}};
+    }
+    return std::move(*bytes);
+}
+
+// Size of a picture from its first bytes, within the limits.
+Expected<render::Size, Refusal> picture_size(const fs::path& path) {
+    auto head = picture_bytes(path, kPictureHeadBytes);
     if (!head) {
-        return Unexpected<std::string>{head.error()};
+        return Unexpected<Refusal>{head.error()};
     }
-    const auto size = formats::png_size(*head);
+    auto size = formats::picture_size(*head, kMostPicturePixels);
+    if (!size && size.error().fault == formats::PictureFault::cut_off && head->size() == kPictureHeadBytes) {
+        // A camera may write a small copy and notes before the size: look at the whole file.
+        head = picture_bytes(path, kMostPictureBytes);
+        if (!head) {
+            return Unexpected<Refusal>{head.error()};
+        }
+        size = formats::picture_size(*head, kMostPicturePixels);
+    }
     if (!size) {
-        return Unexpected<std::string>{size.error()};
-    }
-    if (std::int64_t{size->width} * size->height > kMostPicturePixels) {
-        return Unexpected<std::string>{
-            std::format("is {}x{}, at most {} pixels are shown", size->width, size->height, kMostPicturePixels)};
+        return Unexpected<Refusal>{{size.error().detail, size.error().fault}};
     }
     return render::Size{static_cast<std::int32_t>(size->width), static_cast<std::int32_t>(size->height)};
 }
@@ -91,28 +118,31 @@ void refused(const fs::path& path, const std::string& why) {
     tell(true, std::format("own picture not used: {}: {}", log::path_str(path), log::untrusted(why, 300)));
 }
 
-// Why a picture cannot be used: because of what is in the file, which stays so, or because it could not be read just
-// now.
-struct Refusal {
-    std::string why;
-    bool of_content = false;
-};
+// The first refused picture the player was not told of yet.
+std::optional<RefusedPicture>& refused_picture() {
+    static std::optional<RefusedPicture> first;
+    return first;
+}
+
+// The same for a picture: one that only could not be read just now is asked again, so the player is not told.
+void refused(const fs::path& path, const Refusal& refusal) {
+    refused(path, refusal.why);
+    if (refusal.fault && !refused_picture()) {
+        refused_picture() = RefusedPicture{path, *refusal.fault};
+    }
+}
 
 // Reads a picture.
 Expected<std::shared_ptr<const formats::RgbImage>, Refusal> read_picture(const fs::path& path) {
     const auto start = std::chrono::steady_clock::now();
-    const auto bytes = read_file(path, kMostPictureBytes, kMostPictureBytes);
+    const auto bytes = picture_bytes(path, kMostPictureBytes);
     if (!bytes) {
-        return Unexpected<Refusal>{Refusal{bytes.error(), false}};
+        return Unexpected<Refusal>{bytes.error()};
     }
-    // The file may have changed since its size was looked at.
-    const auto size = formats::png_size(*bytes);
-    if (!size || std::int64_t{size->width} * size->height > kMostPicturePixels) {
-        return Unexpected<Refusal>{Refusal{size ? "is too large now" : size.error(), true}};
-    }
-    auto picture = formats::decode_png(*bytes);
+    // The file may have changed since its size was looked at: the limits count again.
+    auto picture = formats::decode_picture(*bytes, kMostPicturePixels);
     if (!picture) {
-        return Unexpected<Refusal>{Refusal{picture.error(), true}};
+        return Unexpected<Refusal>{{picture.error().detail, picture.error().fault}};
     }
     OPENMOO2_LOG_DEBUG(
         "app", "own picture {} read in {} ms", log::path_str(path),
@@ -139,8 +169,8 @@ public:
             if (auto picture = read_picture(path); picture) {
                 fresh.picture = std::move(*picture);
             } else {
-                fresh.why = picture.error().why;
-                keep = keep && picture.error().of_content;  // a copy may still run: asked again next time
+                fresh.refusal = picture.error();
+                keep = keep && fresh.refusal.fault.has_value();  // a copy may still run: asked again next time
             }
             kept_.push_back(std::move(fresh));
         } else {
@@ -148,7 +178,7 @@ public:
         }
         const std::shared_ptr<const formats::RgbImage> out = kept_.back().picture;
         if (!out) {
-            refused(path, kept_.back().why);
+            refused(path, kept_.back().refusal);
         }
         if (!keep) {
             kept_.pop_back();
@@ -174,7 +204,7 @@ private:
         fs::path path;
         Stamp stamp;
         std::shared_ptr<const formats::RgbImage> picture;
-        std::string why;
+        Refusal refusal{};
     };
     std::vector<Kept> kept_;
 };
@@ -201,6 +231,39 @@ std::string_view folder_name(OwnPicture what) {
     return "other";
 }
 
+// The endings that are looked at. Of two files with the same name the ending that stands first here wins.
+constexpr auto kEndings = std::to_array<std::string_view>({".PNG", ".JPG", ".JPEG", ".WEBP", ".BMP", ".TGA", ".GIF"});
+
+// A file with one of the endings: its name without the ending, and the place of the ending in the list.
+struct Candidate {
+    fs::path path;
+    std::string name;
+    std::size_t place = 0;
+};
+
+// Takes out what has the name of a file with a better ending, and what is too much; the rest in the order of the names.
+std::vector<fs::path> chosen_files(std::vector<Candidate> files, const fs::path& folder) {
+    std::ranges::stable_sort(files, {}, &Candidate::place);
+    std::vector<fs::path> out;
+    for (const Candidate& file : files) {
+        const auto better = std::ranges::find_if(
+            files, [&file](const Candidate& other) { return other.place < file.place && other.name == file.name; });
+        if (better != files.end()) {
+            tell(false, std::format("own picture left out: {}, {} has the same name", log::path_str(file.path),
+                                    log::path_str(better->path)));
+            continue;
+        }
+        if (out.size() == kMostOwnPictures) {
+            tell(true, std::format("own pictures: more than {} in {}, the others are left out", kMostOwnPictures,
+                                   log::path_str(folder)));
+            break;
+        }
+        out.push_back(file.path);
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
 }  // namespace
 
 fs::path own_pictures_folder(const fs::path& save_dir, OwnPicture what) {
@@ -222,8 +285,7 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
         OPENMOO2_LOG_DEBUG("app", "no own pictures for '{}': {}", folder_name(what), log::path_str(folder));
         return nullptr;
     }
-    std::vector<fs::path> found;
-    std::vector<fs::path> jpegs;
+    std::vector<Candidate> candidates;
     std::size_t odd = 0;
     std::size_t entries = 0;
     for (auto it = fs::directory_iterator(folder, ec);
@@ -233,27 +295,16 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
             continue;
         }
         const std::string kind = content::to_upper_ascii(content::to_utf8(it->path().extension()));
-        if (kind == ".PNG") {
-            found.push_back(it->path());
-        } else if (kind == ".JPG" || kind == ".JPEG") {
-            jpegs.push_back(it->path());
-        }
-        if (found.size() > kMostOwnPictures) {
-            tell(true, std::format("own pictures: more than {} in {}, the others are left out", kMostOwnPictures,
-                                   log::path_str(folder)));
-            found.pop_back();
-            break;
+        if (const auto ending = std::ranges::find(kEndings, kind); ending != kEndings.end()) {
+            candidates.push_back({it->path(), content::to_upper_ascii(content::to_utf8(it->path().stem())),
+                                  static_cast<std::size_t>(ending - kEndings.begin())});
         }
     }
     if (odd > 0) {
         tell(true, std::format("own pictures: {} file(s) in {} have a name with invalid characters, left out", odd,
                                log::path_str(folder)));
     }
-    if (!jpegs.empty()) {  // the usual mistake: say what to do
-        refused(jpegs.front(), std::format("only PNG files are read; open it in a picture program and save it as PNG{}",
-                                           jpegs.size() > 1 ? std::format(" ({} such files)", jpegs.size()) : ""));
-    }
-    std::ranges::sort(found);
+    const std::vector<fs::path> found = chosen_files(std::move(candidates), folder);
     auto out = std::make_shared<ui::OwnHalls>();
     std::vector<fs::path> files;
     for (const fs::path& path : found) {
@@ -307,6 +358,10 @@ std::shared_ptr<const ui::OwnHalls> find_own_pictures(const fs::path& folder, Ow
         tell(true, std::format("own pictures not used: {}", log::untrusted(e.what(), 300)));
         return nullptr;
     }
+}
+
+std::optional<RefusedPicture> take_refused_picture() {
+    return std::exchange(refused_picture(), std::nullopt);
 }
 
 std::shared_ptr<const ui::OwnHalls> own_pictures(const Session& session, OwnPicture what) {

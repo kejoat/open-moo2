@@ -2,8 +2,8 @@
 
 Files for pictures of your own.
 
-For players who put their own painting behind a scene ([`../design/own-pictures.md`](../design/own-pictures.md)). The command reads one PNG file and
-never changes it.
+For players who put their own painting behind a scene ([`../design/own-pictures.md`](../design/own-pictures.md)). The command reads one picture (PNG,
+JPEG, WebP, BMP, TGA or GIF) and never changes it.
 
 ## `picture windows`
 
@@ -11,7 +11,7 @@ Finds the round windows of a painted council hall and writes the text file that 
 
 ```
 openmoo2-tool picture windows hall.png                      # shows the file
-openmoo2-tool picture windows hall.png --out hall.txt       # writes it (--force: over an existing one)
+openmoo2-tool picture windows hall.jpg --out hall.txt       # writes it (--force: over an existing one)
 openmoo2-tool --json picture windows hall.png
 ```
 
@@ -31,6 +31,8 @@ window 1519 180 112 180 -150
 `candidates N`: how many columns of the 640x480 screen the two candidates stand further to their side than in the original's hall, 0 to 110. A larger number
 shows more of the middle of your picture between them.
 
+A JPEG saved with little quality has spots in the discs. If windows are missing, save it with more quality or raise `--grey`.
+
 `window X Y WIDTH HEIGHT LEAN`: middle and size in pixels; LEAN in thousandths, 0 = upright, above 0 = the right end lies lower. Lines with `#` are
 comments. You may change the numbers and the order by hand.
 
@@ -42,4 +44,4 @@ Save the file as UTF-8 and let `--out` write it. In the old Windows PowerShell `
 | `windows` | how many were found |
 | `written` | the text file, with `--out` |
 
-Error codes: `file-not-found`, `too-large` (256 MB), `io`, `bad-picture` (not an 8-bit PNG without interlacing), `no-windows`, `output-exists`.
+Error codes: `file-not-found`, `too-large` (256 MB), `io`, `bad-picture` (no picture of a [kind the game reads](../design/own-pictures.md#kinds-of-files), or a damaged one), `no-windows`, `output-exists`.

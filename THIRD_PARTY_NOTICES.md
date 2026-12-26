@@ -12,6 +12,7 @@ before every release they are checked for new ones, [`docs/release.md`](docs/rel
 | [SDL3](https://libsdl.org/) | window, events (platform layer only) | zlib |
 | [spdlog](https://github.com/gabime/spdlog) (with [fmt](https://github.com/fmtlib/fmt)) | logging backend (core, private) | MIT |
 | [cpptrace](https://github.com/jeremy-rifkin/cpptrace) | stack traces in crash reports (core, private) | MIT |
+| [Wuffs](https://github.com/google/wuffs) 0.4.0-alpha.13 | the player's own pictures that are no PNG: JPEG, WebP, BMP, TGA, GIF (formats, private); the project's release file, unchanged, with a recipe of our own (`cmake/vcpkg-ports/openmoo2-wuffs`) | MIT (or Apache-2.0), Copyright 2023 The Wuffs Authors |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that

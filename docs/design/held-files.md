@@ -36,7 +36,7 @@ the disk (`DiskFullAfter`, `core/safe_file.hpp`).
 | `import-manifest.json` in the data folder | the folder still counts as imported; what needs the list says that it cannot be read | only an import writes it, which puts back what was there when it fails ([`../tools/import.md`](../tools/import.md)) |
 | saves, their companion files, `CLOSED`, `AUTOSAVE`, `QUICKSAVE` | named as held, not as damaged; never loaded without the companion file | the old game stays; an automatic save goes to `CLOSED` ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
 | `KEPT1` and so on, `.backup` of older versions | named as held in the load list | never written over; a kept game that has to go goes the next time ([`kept-games.md`](kept-games.md)) |
-| own pictures, campaigns, rule sets, mods | left out with a line that names the file, asked again the next time | never written |
+| own pictures, campaigns, rule sets, mods | left out with a line that names the file, asked again the next time. A picture whose content cannot be used is no held file: the player is told ([`own-pictures.md`](own-pictures.md)) | never written |
 | logs and reports of a crash | never read by the game | the game goes on without them |
 
 **No file of their own** have the message log, the notes on the map, ship designs and names, the build items that wait, exploring ships, the

@@ -49,7 +49,7 @@ UPSTREAM = {
     "catch2": "catchorg/Catch2",
     "sdl3": "libsdl-org/SDL",
     "lua": "lua/lua",
-    "libjpeg-turbo": "libjpeg-turbo/libjpeg-turbo",
+    "wuffs": "google/wuffs",
 }
 
 
@@ -124,7 +124,17 @@ def compare(used: str, newest: str) -> str:
         return "current"
     if re.fullmatch(r"[0-9a-f]{40}", used) or not numbers(used) or not numbers(newest):
         return "look"
-    return "newer" if split_port(newest) > split_port(used) else "current"
+    return "newer" if rank(newest) > rank(used) else "current"
+
+
+PREVIEW = re.compile(r"[-._\d](alpha|beta|pre|rc)[.-]?(\d*)", re.I)
+
+
+def rank(version: str) -> tuple:
+    """What two versions are compared by: '0.4.0-alpha.13' lies before '0.4.0-alpha.14', and both before '0.4.0'."""
+    base, port = split_port(version)
+    preview = PREVIEW.search(version)
+    return base, (0, preview.group(1).lower(), int(preview.group(2) or 0)) if preview else (1, "", 0), port
 
 
 def split_port(version: str) -> tuple[tuple[int, ...], int]:
@@ -233,7 +243,8 @@ def vcpkg_rows(root: pathlib.Path, fetch: Fetch | None) -> list[Row]:
     for name, port in own.items():
         version = next((port[k] for k in ("version", "version-semver", "version-date", "version-string") if k in port), "")
         plain = re.sub(r"^openmoo2-", "", name)
-        rows.append(Row("own port of vcpkg", name, version, f"github:{UPSTREAM.get(plain, '')}"))
+        kind = "preview" if PREVIEW.search(version) else "github"
+        rows.append(Row("own port of vcpkg", name, version, f"{kind}:{UPSTREAM.get(plain, '')}"))
     group, more = "vcpkg", "vcpkg, brought along"
     if fetch is None:
         return rows + [Row(group, n, f"baseline {baseline[:10]}", "") for n in dict.fromkeys(names) if n not in own]
@@ -316,12 +327,24 @@ def github_newest(repo: str, fetch: Fetch) -> str:
     page, _, tag = urllib.parse.unquote(fetch(f"{GITHUB}/{repo}/releases/latest").url).partition("/releases/tag/")
     if numbers(tag):
         return tag
-    feed = fetch(f"{GITHUB}/{repo}/tags.atom").body.decode("utf-8")
-    tags = re.findall(r"<id>tag:github\.com,2008:Repository/\d+/([^<]+)</id>", feed)
-    tags = [t for t in tags if numbers(t) and not re.search(r"alpha|beta|rc|pre|work", t, re.I)]
+    tags = [t for t in github_tags(repo, fetch) if numbers(t) and not re.search(r"alpha|beta|rc|pre|work", t, re.I)]
     if not tags:
         raise CheckError(f"{page}: neither a release nor a tag with a version")
     return max(tags, key=numbers)
+
+
+def github_tags(repo: str, fetch: Fetch) -> list[str]:
+    """The newest tags of a project."""
+    feed = fetch(f"{GITHUB}/{repo}/tags.atom").body.decode("utf-8")
+    return re.findall(r"<id>tag:github\.com,2008:Repository/\d+/([^<]+)</id>", feed)
+
+
+def preview_newest(repo: str, fetch: Fetch) -> str:
+    """The highest of the newest tags, previews too: for a library we take as a preview."""
+    tags = [t for t in github_tags(repo, fetch) if re.match(r"v?\d", t)]
+    if not tags:
+        raise CheckError(f"{GITHUB}/{repo}: no tag with a version")
+    return max(tags, key=rank)
 
 
 def newest_of(source: str, fetch: Fetch) -> str:
@@ -329,6 +352,8 @@ def newest_of(source: str, fetch: Fetch) -> str:
     kind, _, name = source.partition(":")
     if kind == "github" and name:
         return github_newest(name, fetch)
+    if kind == "preview" and name:
+        return preview_newest(name, fetch)
     if kind == "commit":
         feed = fetch(f"{GITHUB}/{name}/commits.atom").body.decode("utf-8")
         match = re.search(r"Commit/([0-9a-f]{40})</id>", feed)

@@ -49,7 +49,7 @@ action and what may not be published.
 | `lbx extract FILE --out DIR` | write the entries as files (`--dry-run`, `--force`) |
 | `import detect`, `import run`, `import verify` | find your game, copy its data files for OpenMOO2, check them ([`import.md`](import.md)) |
 | `image info FILE [ENTRY]`, `image export FILE ENTRY --out DIR` | picture headers; frames as PNG ([`image.md`](image.md)) |
-| `picture windows FILE.png` | where the round windows of your own painting of a hall are ([`picture.md`](picture.md)) |
+| `picture windows FILE` | where the round windows of your own painting of a hall are ([`picture.md`](picture.md)) |
 | `palette export FONTFILE --out DIR` | palettes and mouse cursors of a font archive as PNG ([`palette.md`](palette.md)) |
 | `text list FILE`, `text dump FILE [ENTRY]` | text and record tables; strings by number ([`text.md`](text.md)) |
 | `video info FILE`, `video frame FILE N`, `video export FILE` | Smacker intro/ending clips: header, PNG frames, WAV audio ([`video.md`](video.md)) |

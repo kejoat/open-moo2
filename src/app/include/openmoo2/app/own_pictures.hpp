@@ -8,14 +8,17 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/formats/picture_file.hpp"
 #include "openmoo2/ui/own_hall.hpp"
 
 namespace openmoo2::app {
 
 inline constexpr std::uintmax_t kMostPictureBytes = 64 * 1024 * 1024;  // of a file; 7680x2160 has about 33
 inline constexpr std::int64_t kMostPicturePixels = 20'000'000;         // 7680x2160 has 16.6 million
+inline constexpr std::uintmax_t kPictureHeadBytes = 256 * 1024;        // read for the size; the whole file if needed
 inline constexpr std::size_t kMostOwnPictures = 16;                    // looked at in one folder
 inline constexpr std::size_t kMostFolderEntries = 1000;                // files of any kind passed on the way to them
 inline constexpr std::size_t kMostKeptBytes = 64 * 1024 * 1024;        // of pictures kept after they were read
@@ -26,7 +29,8 @@ enum class OwnPicture : std::uint8_t { council, audience, news, invaders, invade
 // The folder of a painting's pictures; empty without a folder for saves (runs by a machine).
 [[nodiscard]] std::filesystem::path own_pictures_folder(const std::filesystem::path& save_dir, OwnPicture what);
 
-// The pictures in a folder: every NAME.png, for the council with its NAME.txt (render/picture_windows.hpp). Null =
+// The pictures in a folder: every PNG, JPEG, WebP, BMP, TGA and GIF file (#1177), for the council with its NAME.txt
+// (render/picture_windows.hpp). Of files that differ only in their ending the first format of this list counts. Null =
 // there is none, which is the usual case and no error. Only the sizes are read here; OwnHalls::open reads a picture.
 // The pictures read last are kept until the program ends (kMostKeptBytes), so only the first scene waits for the file;
 // a changed file is read again. Only for the thread of the window.
@@ -35,5 +39,13 @@ enum class OwnPicture : std::uint8_t { council, audience, news, invaders, invade
 
 // The pictures for a scene that opens now: null in Classic, with the setting off and without pictures.
 [[nodiscard]] std::shared_ptr<const ui::OwnHalls> own_pictures(const Session& session, OwnPicture what);
+
+// The first picture whose content could not be used since the last call; none in Classic, which never looks for one.
+// The main loop tells the player (file_notices.hpp).
+struct RefusedPicture {
+    std::filesystem::path file{};
+    formats::PictureFault fault = formats::PictureFault::damaged;
+};
+[[nodiscard]] std::optional<RefusedPicture> take_refused_picture();
 
 }  // namespace openmoo2::app

@@ -1,0 +1,4 @@
+openmoo2-wuffs provides one C file, header and implementation in one:
+
+  find_path(WUFFS_INCLUDE_DIR "wuffs/wuffs-v0.4.c" REQUIRED)
+  target_include_directories(main SYSTEM PRIVATE "${WUFFS_INCLUDE_DIR}")

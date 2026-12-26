@@ -273,4 +273,4 @@ ADR 0007 says for sidecar saves). Tool: `openmoo2-tool save convert GAME.omsave 
   arbitrary bytes never crash; with the checksum check off as well, so the fuzzer gets past it; an accepted file
   serialises to a file that parses to the same content. `fuzz_links` changes bytes of a game (links and counts),
   `fuzz_lines` reads the lines of `TURN`, `wind`, `note`, `mlog`, `bwai` and `xplr`, the sidecar and the small files of
-  the program, `fuzz_settings` reads `openmoo2.ini`, `fuzz_png` pictures; seeds from `tests/fuzz/make_reader_seeds.py`.
+  the program, `fuzz_settings` reads `openmoo2.ini`, `fuzz_png` pictures; seeds from `tests/fuzz/make_reader_seeds.py`. `fuzz_picture` reads the other kinds of own pictures ([`own-pictures.md`](own-pictures.md)).

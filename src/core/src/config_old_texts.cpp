@@ -215,6 +215,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "#  * fix.ui.race_selection_custom_button: Custom race button and picture",
     "#  * fix.ui.redraw_bounds_checks: Redraw bounds checks",
     "#    opt.newgame.post_warp_start: Post-warp start",
+    // Until batch 145 (#1177): more kinds of pictures.
+    "# Council, audience, news and invaders in your own PNG pictures, if any are in the folder 'pictures' beside\n"
+    "# the saves.",
 });
 
 }  // namespace

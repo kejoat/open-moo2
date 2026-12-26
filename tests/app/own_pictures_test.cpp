@@ -4,6 +4,7 @@
 // numbers, the switched-off setting and Classic give no hall and no crash. The pictures are made up here.
 #include "openmoo2/app/own_pictures.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,7 @@
 #endif
 
 #include "../made_up_hall.hpp"
+#include "../picture_seeds.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/picture_windows.hpp"
@@ -52,6 +54,13 @@ void write_hall(const fs::path& folder, const std::string& name, render::Size si
     write(folder / (name + ".txt"), render::write_hall_places(size, {.windows = windows}));
 }
 
+// NAME with a grey wall of kSmall in another format, and NAME.txt.
+void write_wall(const fs::path& folder, const std::string& name) {
+    write(folder / name, test::picture_seed("jpeg-hall"));
+    write((folder / name).replace_extension(".txt"),
+          render::write_hall_places(kSmall, {.windows = test::hall_windows(kSmall)}));
+}
+
 // A folder of saves with the folder of the pictures beside it.
 struct Folders {
     fs::path root = test::unique_root("own-pictures");
@@ -61,6 +70,7 @@ struct Folders {
         fs::remove_all(root);
         fs::create_directories(saves);
         fs::create_directories(council);
+        (void)app::take_refused_picture();  // of another test
     }
 };
 
@@ -139,15 +149,125 @@ TEST_CASE("own pictures: a file whose name is no text is passed over, the pictur
 }
 #endif
 
-TEST_CASE("own pictures: a JPEG is no hall, and the PNG beside it is one", "[app][own]") {
+TEST_CASE("own pictures: a JPEG is a hall like a PNG (#1177)", "[app][own]") {
     const Folders f;
-    write(f.council / "a.jpg", std::string("\xFF\xD8\xFF\xE0 made up"));
-    write(f.council / "b.JPEG", std::string("\xFF\xD8\xFF\xE0 made up"));
-    CHECK(app::find_own_pictures(f.council, app::OwnPicture::council) == nullptr);
-    write_hall(f.council, "a");
+    write_wall(f.council, "a.jpg");
+    write_wall(f.council, "b.JPEG");
+    write_hall(f.council, "c");
     const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);
     REQUIRE(halls != nullptr);
-    CHECK(halls->halls.size() == 1);
+    REQUIRE(halls->halls.size() == 3);
+    CHECK(halls->halls[0].name == "a.jpg");
+    CHECK(halls->halls[1].size == kSmall);
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto picture = halls->open(i);
+        REQUIRE(picture != nullptr);
+        CHECK(picture->width == 800);
+    }
+    CHECK_FALSE(app::take_refused_picture());
+}
+
+TEST_CASE("own pictures: every format is found by its ending and read by its content (#1177)", "[app][own]") {
+    const Folders f;
+    const fs::path news = f.root / "pictures" / "news";
+    fs::create_directories(news);
+    write(news / "a.jpg", test::picture_seed("jpeg"));
+    write(news / "b.webp", test::picture_seed("webp"));
+    write(news / "c.gif", test::picture_seed("gif"));
+    write(news / "d.bmp", test::picture_seed("bmp"));
+    write(news / "e.TGA", test::picture_seed("tga"));
+    write(news / "f.png", test::picture_seed("jpeg"));  // the wrong ending does no harm
+    write(news / "g.jpg", png(test::painted_hall({48, 32}, {})));
+    write(news / "h.svg", std::string("<svg/>"));  // not looked at
+    const auto found = app::find_own_pictures(news, app::OwnPicture::news);
+    REQUIRE(found != nullptr);
+    REQUIRE(found->halls.size() == 7);
+    for (std::size_t i = 0; i < 7; ++i) {
+        INFO(found->halls[i].name);
+        CHECK(found->halls[i].size == render::Size{48, 32});
+        CHECK(found->open(i) != nullptr);
+    }
+    CHECK_FALSE(app::take_refused_picture());
+}
+
+TEST_CASE("own pictures: of files with the same name the PNG counts, then the JPEG (#1177)", "[app][own]") {
+    const Folders f;
+    const fs::path news = f.root / "pictures" / "news";
+    fs::create_directories(news);
+    const auto first_name = [&news] {
+        const auto found = app::find_own_pictures(news, app::OwnPicture::news);
+        REQUIRE(found != nullptr);
+        CHECK(found->halls.size() == 1);
+        return found->halls[0].name;
+    };
+    write(news / "x.gif", test::picture_seed("gif"));
+    write(news / "x.tga", test::picture_seed("tga"));
+    CHECK(first_name() == "x.tga");
+    write(news / "x.bmp", test::picture_seed("bmp"));
+    CHECK(first_name() == "x.bmp");
+    write(news / "x.webp", test::picture_seed("webp"));
+    CHECK(first_name() == "x.webp");
+    write(news / "x.jpeg", test::picture_seed("jpeg"));
+    CHECK(first_name() == "x.jpeg");
+    write(news / "X.jpg", test::picture_seed("jpeg"));
+    CHECK(first_name() == "X.jpg");
+    write(news / "x.png", png(test::painted_hall({48, 32}, {})));
+    CHECK(first_name() == "x.png");
+    // The PNG counts also when it is damaged: nothing else is shown in its place.
+    write(news / "x.png", std::string("no picture"));
+    CHECK(app::find_own_pictures(news, app::OwnPicture::news) == nullptr);
+    // More pictures than are looked at: every PNG stays.
+    fs::remove(news / "x.png");
+    for (int n = 0; n < 16; ++n) {
+        write(news / ("z" + std::to_string(n) + ".png"), png(test::painted_hall({48, 32}, {})));
+    }
+    const auto many = app::find_own_pictures(news, app::OwnPicture::news);
+    REQUIRE(many != nullptr);
+    CHECK(many->halls.size() == app::kMostOwnPictures);
+    CHECK(std::ranges::all_of(many->halls, [](const auto& hall) { return hall.name.ends_with(".png"); }));
+}
+
+TEST_CASE("own pictures: a damaged JPEG gives the usual picture, and the player hears of the first one (#1177)",
+          "[app][own]") {
+    const Folders f;
+    std::vector<std::uint8_t> half = test::picture_seed("jpeg-hall");
+    half.resize(half.size() / 2);
+    write_wall(f.council, "a.jpg");
+    write(f.council / "a.jpg", half);
+    const auto halls = app::find_own_pictures(f.council, app::OwnPicture::council);  // its header is whole
+    REQUIRE(halls != nullptr);
+    CHECK_FALSE(app::take_refused_picture());
+    CHECK(halls->open(0) == nullptr);
+    const auto refused = app::take_refused_picture();
+    REQUIRE(refused);
+    CHECK(refused->file.filename() == "a.jpg");
+    CHECK(refused->fault == formats::PictureFault::cut_off);
+    CHECK_FALSE(app::take_refused_picture());
+    // Too large by its header: refused before anything is unpacked.
+    write(f.council / "a.jpg", test::picture_seed("jpeg-huge"));
+    CHECK(app::find_own_pictures(f.council, app::OwnPicture::council) == nullptr);
+    const auto large = app::take_refused_picture();
+    REQUIRE(large);
+    CHECK(large->fault == formats::PictureFault::too_large);
+}
+
+TEST_CASE("own pictures: a JPEG whose size stands far behind its beginning (#1177)", "[app][own]") {
+    const Folders f;
+    const fs::path news = f.root / "pictures" / "news";
+    fs::create_directories(news);
+    // Notes of a camera before the picture: more than what is read for the size at first.
+    const std::vector<std::uint8_t> plain = test::picture_seed("jpeg");
+    std::vector<std::uint8_t> file(plain.begin(), plain.begin() + 2);
+    while (file.size() < 2 * app::kPictureHeadBytes) {
+        file.insert(file.end(), {0xFF, 0xE1, 0xFF, 0xFF});
+        file.resize(file.size() + 0xFFFD);
+    }
+    file.insert(file.end(), plain.begin() + 2, plain.end());
+    write(news / "camera.jpg", file);
+    const auto found = app::find_own_pictures(news, app::OwnPicture::news);
+    REQUIRE(found != nullptr);
+    CHECK(found->halls[0].size == render::Size{48, 32});
+    CHECK(found->open(0) != nullptr);
 }
 
 TEST_CASE("own pictures: every picture with its text file is a hall", "[app][own]") {
@@ -266,6 +386,17 @@ TEST_CASE("own pictures: never in Classic, never with the setting off", "[app][o
     session.program_mode = save::SidecarMode::modern;
     CHECK(app::own_pictures(session, app::OwnPicture::council) != nullptr);
     CHECK_FALSE(ComfortFeatures::none().own_pictures);
+    // The same for the other formats, and Classic does not even look at a damaged one (#1177).
+    write_wall(f.council, "b.jpg");
+    write(f.council / "c.jpg", std::string("damaged"));
+    session.program_mode = save::SidecarMode::classic;
+    CHECK(app::own_pictures(session, app::OwnPicture::council) == nullptr);
+    CHECK_FALSE(app::take_refused_picture());
+    session.program_mode = save::SidecarMode::modern;
+    const auto both = app::own_pictures(session, app::OwnPicture::council);
+    REQUIRE(both != nullptr);
+    CHECK(both->halls.size() == 2);
+    CHECK(app::take_refused_picture());
     session.save_dir.clear();  // a run without a folder of its own
     CHECK(app::own_pictures(session, app::OwnPicture::council) == nullptr);
 }

@@ -23,7 +23,7 @@ Its test (`scripts/ci/test_check_libraries.py`) works without the net.
 | Where our version stands | What it holds |
 |---|---|
 | `vcpkg.json`, `builtin-baseline` | the libraries of the program and everything they bring along on Windows and Linux |
-| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own |
+| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Wuffs, #1177); one that is a preview is compared with previews |
 | `PINS` in the script, group `KEPT` | files of others kept in the repository (none today) |
 | `website/package-lock.json` | the website's own packages; what those bring along is not listed |
 | `.github/workflows/`, `packaging/`, `scripts/*.ps1` | actions, download addresses, Python, Node.js, clang-format |
@@ -49,7 +49,8 @@ a function we use. Look at the notices of the lines that are `current` too: a fa
 1. Security repairs that concern us come first, also between releases.
 2. Small versions of everything else are taken in together.
 3. A new main version, a preview or a change of the compiler or formatter is a decision of its own with an issue. Previews
-   are not used for a release. Fixed on purpose: clang-format 21 (another version formats the whole code anew) and the
+   are not used for a release, except Wuffs: only its preview reads JPEG and WebP (decision S133), so each new preview is
+   taken in like a small version, and the final 0.4 as soon as it is out. Fixed on purpose: clang-format 21 (another version formats the whole code anew) and the
    Ghidra tools, which fit only one version of Ghidra.
 4. A completely **new** library needs the owner's yes first.
 
@@ -58,6 +59,9 @@ a function we use. Look at the notices of the lines that are `current` too: a fa
 A batch of its own, nothing else in it, one commit for each group (vcpkg, website, server, packaging):
 
 - vcpkg: a new `builtin-baseline`. If one library must stay behind, an entry in `overrides` with the reason in its issue.
+- Own recipes (`cmake/vcpkg-ports`): the version, and the hashes in `portfile.cmake`. For Wuffs download the file from both
+  addresses in the recipe and compare them, read the project's list of changes and its open issues for the five readers,
+  then run `fuzz_picture` for some minutes.
 - Website: change `package.json`, build the lock file anew, `npm run check`, `npm run build`, and look at the pages.
 - Downloads: change address **and** hash together. Actions: the full commit, with the exact version as comment.
 - `THIRD_PARTY_NOTICES.md` in the same commit: versions, new or changed licences, known notices. The script compares the

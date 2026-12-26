@@ -5729,6 +5729,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 stack.push(std::move(told.next));
             }
         }
+        if (const auto refused = take_refused_picture()) {
+            session.file_notices.add(FileNotice::Kind::picture_refused, refused->file, refused->fault);
+        }
         show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
         // The notice about older English texts waits for the start videos.
         if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && stack.top()->name() != "video") {

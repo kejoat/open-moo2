@@ -265,11 +265,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Research screen: the chance that a project is finished with the next turn, beside its points.",
      "Forschungsfenster: die Chance auf den Durchbruch im nächsten Spielzug, neben den Punkten."},
     {"own_pictures", &ComfortFeatures::own_pictures, "Own pictures", "Eigene Bilder",
-     "Council, audience, news and invaders in your own PNG pictures, if any are in the folder 'pictures' beside the "
-     "saves.",
-     "Rat, Audienz, Nachrichten und Invasoren in eigenen PNG-Bildern, falls im Ordner 'pictures' neben den "
-     "Spielständen "
-     "welche liegen."},
+     "Council, audience, news and invaders in your own pictures (PNG, JPEG, WebP ...), if any are in the folder "
+     "'pictures' beside the saves.",
+     "Rat, Audienz, Nachrichten und Invasoren in eigenen Bildern (PNG, JPEG, WebP ...), falls im Ordner 'pictures' "
+     "neben den Spielständen welche liegen."},
     {"natural_names", &ComfortFeatures::natural_names, "Natural German names", "Natürlichere Namen",
      "With German game data: three races have more natural German names on every screen. Saved games do not change.",
      "Mit deutschen Spieldaten: Drei Völker heißen überall so, wie es auf Deutsch natürlicher klingt. Spielstände "

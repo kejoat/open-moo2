@@ -5,4 +5,10 @@
 openmoo2_add_module(formats SOURCES src/palette.cpp src/lbx.cpp src/disc.cpp src/iso9660.cpp src/gfx_error.cpp src/picture.cpp
                       src/inflate.cpp
                       src/palette_entry.cpp src/font.cpp src/text.cpp src/sound.cpp src/png.cpp src/zip.cpp src/smk.cpp
+                      src/picture_file.cpp src/wuffs_library.cpp
                       DEPS openmoo2::core)
+
+# Wuffs reads the player's own pictures that are no PNG (#1177). It comes as one source file (cmake/vcpkg-ports), compiled
+# here in wuffs_library.cpp and used in picture_file.cpp alone; SYSTEM: its warnings are not ours.
+find_path(WUFFS_INCLUDE_DIR "wuffs/wuffs-v0.4.c" REQUIRED)
+target_include_directories(openmoo2_formats SYSTEM PRIVATE "${WUFFS_INCLUDE_DIR}")

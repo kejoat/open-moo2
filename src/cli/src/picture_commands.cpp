@@ -10,7 +10,7 @@
 #include "cli_common.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/formats/png.hpp"
+#include "openmoo2/formats/picture_file.hpp"
 #include "openmoo2/render/picture_windows.hpp"
 
 namespace openmoo2::cli {
@@ -42,7 +42,7 @@ CommandResult run_picture_windows(const CommandContext& ctx) {
         return usage_error(std::move(error));
     }
     if (args.positional.size() != 1) {
-        return usage_error("expected one picture: picture windows FILE.png [--out FILE.txt]");
+        return usage_error("expected one picture: picture windows FILE [--out FILE.txt]");
     }
     render::WindowSearch search;
     for (std::string error : {take_limit(args, "--dark", search.darkest), take_limit(args, "--light", search.lightest),
@@ -68,9 +68,10 @@ CommandResult run_picture_windows(const CommandContext& ctx) {
     if (!in) {
         return failure("io", std::format("{} cannot be read", name));
     }
-    const auto picture = formats::decode_png(bytes);
+    const auto picture = formats::decode_picture(bytes);
     if (!picture) {
-        return failure("bad-picture", std::format("{}: {} (needed: an ordinary PNG file)", name, picture.error()));
+        return failure("bad-picture", std::format("{}: {} (needed: an ordinary PNG, JPEG, WebP, BMP, TGA or GIF file)",
+                                                  name, picture.error().detail));
     }
     const std::vector<render::PictureWindow> windows = render::find_picture_windows(*picture, search);
     OPENMOO2_LOG_DEBUG("cli", "{}: {} windows", name, windows.size());
@@ -112,9 +113,10 @@ void register_picture_commands(Tool& tool) {
     tool.add({.area = "picture",
               .action = "windows",
               .summary = "find the round windows of a painted council hall and write the file beside the picture",
-              .usage = "FILE.png [--out FILE.txt] [--force] [--dark N] [--light N] [--grey N]",
+              .usage = "FILE [--out FILE.txt] [--force] [--dark N] [--light N] [--grey N]",
               .examples = "  openmoo2-tool picture windows hall.png\n"
-                          "  openmoo2-tool picture windows hall.png --out hall.txt\n"
+                          "  openmoo2-tool picture windows hall.jpg --out hall.txt\n"
+                          "FILE is a PNG, JPEG, WebP, BMP, TGA or GIF picture.\n"
                           "A window is an even dark disc: its pixels are lighter than --dark (14) and darker than\n"
                           "--light (62) in every colour, and their colours differ by less than --grey (14).\n"
                           "The text file has the picture's name with .txt; it may be changed by hand.\n",

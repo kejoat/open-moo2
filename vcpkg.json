@@ -4,10 +4,14 @@
   "description": "Open-source remake of Master of Orion II: Battle at Antares",
   "license": "AGPL-3.0-only",
   "builtin-baseline": "bfef7b7805d1437faf4c3acca14a4f096d573f67",
+  "vcpkg-configuration": {
+    "overlay-ports": ["./cmake/vcpkg-ports"]
+  },
   "dependencies": [
     "spdlog",
     "cpptrace",
     "catch2",
+    "openmoo2-wuffs",
     "sdl3",
     {
       "name": "sdl3",
