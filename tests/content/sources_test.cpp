@@ -18,11 +18,13 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/prepared.hpp"
 #include "openmoo2/content/source.hpp"
+#include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 
 namespace fs = std::filesystem;
 namespace c = openmoo2::content;
 namespace t = openmoo2::test;
+namespace olog = openmoo2::log;
 
 namespace {
 
@@ -415,10 +417,15 @@ TEST_CASE("discover: Heroic, Lutris, Wine prefix and unpack folders", "[content]
         write_file(root / "home" / ".config" / "heroic" / "gog_store" / "installed.json",
                    "{\"installed\":[{\"appName\":\"1207661633\",\"install_path\":\"" +
                        json_escaped(root / "elsewhere" / "Orion") + "\"}]}");
+        REQUIRE(olog::init({.levels = "debug", .read_env = false}));
         const auto found = c::discover_sources(locations());
         REQUIRE(found.size() == 1);
         CHECK(found[0].kind == c::SourceKind::gog);
         CHECK(found[0].note.find("Heroic") != std::string::npos);
+        // From then on the log leaves its folder out (#1400).
+        OPENMOO2_LOG_INFO("test", "checked '{}'", olog::path_str(found[0].root));
+        CHECK(olog::recent_lines().back().ends_with("checked 'Orion'"));
+        olog::shutdown();
     }
     SECTION("Lutris: the folder above the DOSBox executable") {
         const fs::path g = root / "home" / "Games" / "gog" / "moo2" / "drive_c" / "GOG Games" / "Master of Orion 2";
