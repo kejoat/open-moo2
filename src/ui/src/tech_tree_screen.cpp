@@ -82,6 +82,7 @@ TechTreeScreen::TechTreeScreen(std::shared_ptr<const MetalArt> art, std::vector<
     : art_(std::move(art)),
       branches_(std::move(branches)),
       language_(language),
+      shown_language_(language),
       open_page_(std::move(open_page)),
       closing_(std::move(close_all)),
       layout_(tree_layout(kScreenSize, branches_.size())),
@@ -116,6 +117,19 @@ void TechTreeScreen::measure() {
         most = std::max(most, b.lines.size());
     }
     scroll_.set_total(most);
+}
+
+// Another language since the last look: the same lines in it.
+void TechTreeScreen::look_at_language() {
+    if (shown_language_ == language_) {
+        return;
+    }
+    shown_language_ = language_;
+    if (auto again = source_ ? source_() : std::vector<TreeBranch>{}; again.size() == branches_.size()) {
+        OPENMOO2_LOG_DEBUG("ui", "technology tree: the lines again in another language");
+        branches_ = std::move(again);
+        measure();
+    }
 }
 
 // A page opened from here that was closed with Close: the tree goes with it.
@@ -155,6 +169,7 @@ const TreeLine* TechTreeScreen::line_at(render::Point at) const noexcept {
 
 // Keys, buttons, wheel and scroll bar, then a click on a line with a page.
 Transition TechTreeScreen::handle(const InputEvent& e) {
+    look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         const auto page = static_cast<std::int32_t>(layout_.rows) - 1;
         switch (e.key) {
@@ -239,6 +254,7 @@ void TechTreeScreen::draw(Surface& surface) {
     if (!art_) {
         return;
     }
+    look_at_language();
     const MetalArt& art = *art_;
     surface.clear_clip();
     surface.set_palette(art.palette);

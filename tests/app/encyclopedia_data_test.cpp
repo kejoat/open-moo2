@@ -17,8 +17,10 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -314,6 +316,108 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK(page.key == render::font_text_to_utf8(undivided, session.assets->language() == 1));
                 CHECK(std::ranges::count(b.matches(page.key), i) == 1);
             }
+        }
+    }
+}
+
+// The tree of a real game: what this empire never gets has its own sign (#1237), and the window speaks another language
+// as soon as the player has chosen it (#1296). OPENMOO2_BOOK_DUMP: a folder for pictures of the tree.
+TEST_CASE("encyclopedia: the tree of a real game and another language in open windows (needs MOO2_LBX_DIR)",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
+    if (dir.empty() || saves.empty()) {
+        SKIP("MOO2_LBX_DIR or MOO2_SAVE_DIR is not set");
+    }
+    struct Back {
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    std::vector<fs::path> files;
+    for (const auto& entry : fs::directory_iterator(content::from_utf8(saves))) {
+        if (entry.path().extension() == ".GAM") {
+            files.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    app::Session session;
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.program_mode = save::SidecarMode::modern;
+    session.language_chosen = true;
+    ui::set_access_look({}, Language::english);
+    app::Options options;
+    options.data_dir = dir;
+    bool loaded = false;
+    for (const fs::path& file : files) {
+        options.load = content::to_utf8(file);
+        loaded = app::open_galaxy_map(options, session).has_value();
+        if (loaded) {
+            break;
+        }
+    }
+    REQUIRE(loaded);
+    const auto book = app::make_book(session);
+    REQUIRE(book.has_value());
+    const auto count = [](const std::vector<ui::TreeBranch>& tree, ui::TreeLineKind kind) {
+        std::ptrdiff_t n = 0;
+        for (const ui::TreeBranch& b : tree) {
+            n += std::ranges::count(b.lines, kind, &ui::TreeLine::kind);
+        }
+        return n;
+    };
+    const auto tree = app::tree_branches(session, **book);
+    CHECK(count(tree, ui::TreeLineKind::never) >= 3);  // the other forms of government at least
+    CHECK(count(tree, ui::TreeLineKind::open) > 20);
+
+    auto window = app::open_encyclopedia(session, 0);
+    REQUIRE(window.has_value());
+    auto* open_book = dynamic_cast<ui::EncyclopediaScreen*>(window->get());
+    REQUIRE(open_book != nullptr);
+    const auto own_page = open_book->book().in_area(ui::BookArea::rules).front();
+    open_book->open(own_page);
+    ui::Surface surface;
+    open_book->draw(surface);
+    const std::string english = open_book->book().pages[own_page].name;
+    session.language = Language::german;
+    ui::set_access_look({}, Language::german);
+    open_book->draw(surface);
+    CHECK(open_book->page() == own_page);
+    CHECK(open_book->book().pages[own_page].name != english);
+
+    // Three ways to show the lines, for the question about looks.
+    const std::string folder = content::environment_variable("OPENMOO2_BOOK_DUMP");
+    if (folder.empty()) {
+        return;
+    }
+    auto art = ui::load_metal_art(*session.assets);
+    REQUIRE(art.has_value());
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        ui::set_access_look({}, language);
+        for (const std::string way : {"sign", "left-out", "open"}) {
+            auto lines = app::tree_branches(session, **book);
+            for (ui::TreeBranch& b : lines) {
+                if (way == "left-out") {
+                    std::erase_if(b.lines, [](const ui::TreeLine& l) { return l.kind == ui::TreeLineKind::never; });
+                }
+                for (ui::TreeLine& l : b.lines) {
+                    l.kind = way == "open" && l.kind == ui::TreeLineKind::never ? ui::TreeLineKind::open : l.kind;
+                }
+            }
+            ui::TechTreeScreen screen(*art, std::move(lines), language, {});
+            screen.draw(surface);
+            const formats::Palette pal = surface.rgb_palette();
+            std::vector<std::uint8_t> rgb;
+            for (const std::uint8_t i : surface.pixels().pixels()) {
+                rgb.insert(rgb.end(), {pal.colors[i].r, pal.colors[i].g, pal.colors[i].b});
+            }
+            const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(surface.pixels().width()),
+                                                     static_cast<std::uint32_t>(surface.pixels().height()), rgb);
+            std::ofstream(
+                content::from_utf8(folder) / ("tree-" + way + (language == Language::german ? "-de.png" : "-en.png")),
+                std::ios::binary)
+                .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
         }
     }
 }
