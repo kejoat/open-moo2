@@ -627,7 +627,8 @@ messages and map say the same. It is a part of the game from then on: saved with
 the texts of the campaign follow. A place without a `name` keeps the star's own. What fits: 14 characters, and before the last one
 at most 112 pixels in the font of the game's own name prompt ([`new-game.md`](../re/new-game.md)); letters, digits, simple signs and the
 German umlauts, not `[ ] { } $ # |`, under which the German fonts keep their umlauts. A name that does not fit, and two places at one
-star, are mistakes with file, line and station: nothing is cut. The width is measured with the fonts of the player's data, in all
+star, are mistakes with file, line and station: nothing is cut. (In a saved game they are warnings: a name is cut to 14 characters,
+and of two places at one star the last name stays, #1410.) The width is measured with the fonts of the player's data, in all
 languages of the campaign, before it starts.
 
 **How it works.** The marks are no part of the records of the game: `sim/campaign_marks.hpp` keeps the group and the hold of every
