@@ -167,6 +167,9 @@ private:
     // what the last step left. Not known (nothing) when the recording came out of a save or was taken back.
     bool player_fresh_ = false;
     std::optional<sim::JobMemory> player_jobs_{};
+    // After a load without fix.invaders.tables_in_save the game goes on with the invaders' tables in the program's
+    // memory, which nobody has who plays the recording: the next turn is kept as it was, with its tables (#1121).
+    bool own_tables_ = false;
 };
 
 }  // namespace openmoo2::app
