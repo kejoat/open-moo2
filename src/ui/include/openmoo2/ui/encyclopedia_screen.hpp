@@ -103,6 +103,7 @@ private:
         std::size_t link = 0;
     };
     void refilter();
+    void mark_open_page();
     void show(std::size_t page);  // without history
     void choose_area(BookArea area);
     Transition back();

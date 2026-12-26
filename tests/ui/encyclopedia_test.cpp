@@ -136,6 +136,25 @@ TEST_CASE("encyclopedia: links, back and search", "[ui][book]") {
     CHECK(s.handle(key(ui::Key::escape)).kind == Kind::pop);
 }
 
+TEST_CASE("encyclopedia: without the search word the list is that of the open page (#1387)", "[ui][book]") {
+    ui::EncyclopediaScreen s(nullptr, book(), Language::english);
+    REQUIRE(s.area() == Area::technologies);
+    s.handle(key(ui::Key::character, 'z'));
+    REQUIRE(s.page() == 3);  // of another area
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.page() == 3);
+    CHECK(s.area() == Area::planets);
+    CHECK(s.shown() == std::vector<std::size_t>{3, 4});
+    s.handle(key(ui::Key::down));
+    CHECK(s.page() == 4);  // the one below it
+    // The open page stays marked where it is not the first of its list.
+    s.handle(key(ui::Key::character, 'g'));
+    s.handle(key(ui::Key::backspace));
+    CHECK(s.page() == 4);
+    s.handle(key(ui::Key::up));
+    CHECK(s.page() == 3);
+}
+
 TEST_CASE("encyclopedia: opens at the page of a record, Tab goes through the areas", "[ui][book]") {
     ui::EncyclopediaScreen s(nullptr, book(), Language::german, 4);
     CHECK(s.page() == 4);
