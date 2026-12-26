@@ -696,7 +696,10 @@ std::pair<int, int> TacticalBattle::stack_strength(int side) {
         for (int k = 0; k < 8; ++k) {
             const int w = S.i16(i, slot_off(k, sf::w_id));
             const int kind = w_kind(w);
-            const int c = S.u8(i, slot_off(k, sf::w_count));
+            int c = S.u8(i, slot_off(k, sf::w_count));
+            if (kind == 4 && r_.fixes.fighters_reload) {  // bays that are not full (#1245)
+                c = std::min(c, (c_.fighters_aboard(i, k) + 3) / 4);
+            }
             if (w <= 0 || c == 0 || (kind != 1 && kind != 2 && kind != 4)) {
                 continue;
             }
