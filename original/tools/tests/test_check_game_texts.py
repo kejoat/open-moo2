@@ -73,6 +73,15 @@ class MatcherTests(unittest.TestCase):
         diff = "--- a/x.md\n+++ b/x.md\n@@ -1,2 +1,3 @@\n context Foo Cannon\n-old Foo Cannon\n+new Zorbium\n+fine\n"
         self.assertEqual(G.scan_diff(diff, self.rx, self.table), [("x.md", 2, "Zorbium", "new Zorbium")])
 
+    def test_licences_of_others_are_left_out_of_a_diff(self):
+        def diff(path):
+            return f"--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,1 @@\n+Copyright Zorbium\n"
+        self.assertEqual(G.scan_diff(diff("packaging/licenses/x/y.txt"), self.rx, self.table), [])
+        # Only that folder, and only until the next file begins.
+        for path in ("packaging/licenses.txt", "docs/packaging/licenses/y.txt"):
+            self.assertEqual(len(G.scan_diff(diff(path), self.rx, self.table)), 1, path)
+        self.assertEqual(len(G.scan_diff(diff("packaging/licenses/y.txt") + diff("x.md"), self.rx, self.table)), 1)
+
     def test_cli_exit_codes(self):
         f = Path(self.tmp.name) / "t.md"
         f.write_text("clean line\n", encoding="utf-8")
