@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// Volume setting for streaming sound (#161): wraps any AudioSink and scales the unsigned 8-bit samples around the
-// silence value 128 before queueing them. 100 % passes the samples unchanged, 0 % queues silence.
+// Volume setting for streaming sound (#161): wraps any AudioSink. One that has a volume of its own is told (#1274);
+// for any other one the unsigned 8-bit samples are scaled around the silence value 128 before they are queued. 100 %
+// passes the samples unchanged, 0 % is silence.
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -22,8 +23,13 @@ public:
         set_volume(percent);
     }
 
-    // Takes effect for samples queued from now on (already queued sound keeps its volume).
-    void set_volume(int percent) noexcept { percent_ = percent < 0 ? 0 : (percent > 100 ? 100 : percent); }
+    // At once when follows_at_once(), else for samples queued from now on.
+    void set_volume(int percent) noexcept {
+        percent_ = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
+        at_once_ = inner_->set_gain(percent_);
+    }
+    // Sound that is queued already takes a new volume: a long queue does no harm.
+    [[nodiscard]] bool follows_at_once() const noexcept { return at_once_; }
     [[nodiscard]] int volume() const noexcept { return percent_; }
 
     [[nodiscard]] bool open(const PcmFormat& format) override { return inner_->open(format); }
@@ -35,6 +41,7 @@ public:
 private:
     std::unique_ptr<AudioSink> inner_;
     int percent_ = 100;
+    bool at_once_ = false;
     std::vector<std::uint8_t> scratch_;
 };
 

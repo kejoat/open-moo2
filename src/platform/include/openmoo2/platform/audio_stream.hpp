@@ -23,6 +23,7 @@ public:
     [[nodiscard]] std::size_t queued_bytes() const override;
     [[nodiscard]] bool is_clock() const noexcept override;
     void close() override;
+    bool set_gain(int percent) noexcept override;
 
 private:
     struct Impl;
