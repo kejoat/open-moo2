@@ -251,6 +251,8 @@ struct LeadersHost {
     std::function<Transition(std::uint16_t ship, const std::vector<sim::LeaderStep>& steps)> ship_window{};
     std::function<void(std::int16_t star)> star_shown{};  // the colony page shows this star's system
     Assets* assets = nullptr;                             // for the popups; outlives the screen
+    // Classic: every opening of the box "hire him?" is a step of the visit, for the draws of the original (#1399).
+    bool note_box = false;
     // What of the wide canvas is switched on (the Remake's settings; asked again and again), and storing a change.
     std::function<LeadersExtras()> extras{};
     std::function<void(const LeadersExtras&)> keep_extras{};
