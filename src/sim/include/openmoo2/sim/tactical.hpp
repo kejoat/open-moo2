@@ -403,7 +403,8 @@ private:
     [[nodiscard]] int long_beam_strength(int side) const;
     [[nodiscard]] std::pair<int, int> stack_strength(int side);
     [[nodiscard]] int avg_kills(int e, int c, int n, int w, int& left, int k);
-    [[nodiscard]] int stack_damage_value(int w, int owner) const;
+    // `owner`: whose weapon is asked for (1.31: not always the stack's side), `side`: whose officers strengthen it.
+    [[nodiscard]] int stack_damage_value(int w, int owner, int side) const;
     [[nodiscard]] int will_damage(int i, int k) const;
     [[nodiscard]] bool stacks_incoming(int i) const;
     [[nodiscard]] bool sphere_safe(int a) const;

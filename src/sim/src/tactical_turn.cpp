@@ -3,6 +3,8 @@
 // Tactical battle: the round loop, a side's turn and the turn order (docs/re/tactical-ai.md sections 2, 3). The model
 // is original/tools/tactical_model.py.
 #include <algorithm>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -407,19 +409,32 @@ void TacticalBattle::round_finish() {
     OPENMOO2_LOG_DEBUG("sim", "battle: round {} ends, winner check {}", s_.round, round_result_);
 }
 
-// The black holes close in on the ships of one side. The original counts the side that moves first, then the other one;
-// opt.combat.black_holes_defender_lost begins with the defender, who is lost before his own victims are.
+// The black holes close in on the ships of one side, first those of the side that moves first. The rule of #756 is only
+// about two ships that hold each other and are due in the same round; everything else is counted as in the original.
 void TacticalBattle::black_holes(int phase) {
-    int first = first_side();
-    int second = second_side();
-    if (r_.black_hole_tie == BlackHoleTie::defender_lost) {
-        first = s_.combat.defender_player;
-        second = s_.combat.attacker_player;
+    const int side = phase == 0 ? first_side() : second_side();
+    const auto lose = [this](int i) {
+        if (ships().u8(i, sf::removed) == 0) {  // the blast of another one may have taken it
+            OPENMOO2_LOG_DEBUG("sim", "black hole: ship {} is destroyed with the rule for two that hold each other", i);
+            c_.hooks.destroy_ship(i, 1);
+        }
+    };
+    std::vector<std::pair<int, int>> lost;
+    if (phase == 0 && r_.black_hole_tie == BlackHoleTie::defender_lost && side != s_.combat.defender_player) {
+        for (const auto& [own, defender] : c_.vortex_pairs(side, second_side())) {
+            lose(defender);  // which frees the attacker's
+        }
+    } else if (r_.black_hole_tie == BlackHoleTie::all_lost) {
+        lost = c_.vortex_pairs(side, side);  // one of the two has changed sides
+        if (phase == 0) {
+            const auto both = c_.vortex_pairs(side, second_side());
+            lost.insert(lost.end(), both.begin(), both.end());
+        }
     }
-    if (r_.black_hole_tie == BlackHoleTie::all_lost) {
-        c_.vortex_turn_all(phase == 0 ? first : second, second);
-    } else {
-        c_.vortex_turn(phase == 0 ? first : second);
+    c_.vortex_turn(side);
+    for (const auto& [a, b] : lost) {
+        lose(a);
+        lose(b);
     }
 }
 
