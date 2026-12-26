@@ -37,7 +37,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 182 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 183 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): eleven entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. The one that
@@ -370,6 +370,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | `fix.events.waste_for_all` | the climate is changed inside the branch that shows the clip to a human (0xE87D2) | for every owner; the clip stays the human's. Not recommended: it changes play | original-bugs 149 |
 | `fix.diplomacy.relation_overflow` | the change of the attitude is added in one byte and limited afterwards (0x4E3B5), so beyond 127 it changes its sign | added and limited first, then stored (`Diplomacy::relation_event`). Not recommended: it changes play | original-bugs 143 |
 | `fix.diplomacy.demand_dear_tech` | the answer to a demand (0x539D9) cuts its score to 16 bits: the price of a technology, 100 x value / own best finished field, passes 32768 early in a game or far behind in research, and the score turns positive | the score stops at the limits of 16 bits (`Diplomacy::demand_answer`); the draws stay. Harmless in a running game: asked only in the moment of the demand. Not recommended in Classic: it changes play | original-bugs Q24 |
+| `fix.diplomacy.exchange_demanded_tech` | the lists of the exchange (0x26D19) are not built again after an accepted demand, and the exchange (0x1CB4D) does not ask whether the player has the technology by now: he gives his and gets nothing | the demand names the technology (`CommandResult::exchange_line_gone`) and the audience takes its line out; an order for it is refused. The Remake refused it before there was a switch, so a running game has it on; Classic refused it without a word until 2026-12-26 and does as 1.31 now. Not recommended in Classic: it changes play | original-bugs Q25 |
 | `fix.diplomacy.spy_truce_pair` | the call of the demand (kind 5) always names empire 0, whose truce counter (+0x806) starts | it names the empire that asks (`DemandAudience`). Recommended | original-bugs 162 |
 | `fix.diplomacy.human_exchange_list` | the list leaves out everything the computer players' value routine rates 0 | between two humans a technology of value 0 that may be learned is listed last (`Diplomacy::tech_offer_list`). Not recommended: it changes play | original-bugs P94 |
 | `fix.ai.character_picks` | the draw of the characters (0x589D6) tests ship defence for 20 and 40, ship attack for 25 and food for 1 and 2; the picks have 25 and 50, 20, and 2 and 4 | it tests the real values (`real_pick_value`); the number of draws stays. Only new games. Not recommended: it changes play | original-bugs 157 |

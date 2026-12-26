@@ -11874,6 +11874,71 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.exchange_demanded_tech",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "No exchange for what you already got",
+				"de": "Kein Tausch für schon Erhaltenes"
+			},
+			"sees": {
+				"en": "You agree to an exchange of technologies. The other empire gets yours, and you get one that you have already.",
+				"de": "Du stimmst einem Tausch von Technologien zu. Das andere Reich bekommt deine, und du bekommst eine, die du schon hast."
+			},
+			"when": {
+				"en": "When you demanded that technology in the same audience and the empire gave it to you.",
+				"de": "Wenn du diese Technologie in derselben Audienz gefordert hast und das Reich sie dir gab."
+			},
+			"right": {
+				"en": "An exchange gives something to both. After a gift and after an exchange the program makes the list anew, after a demand it does not.",
+				"de": "Ein Tausch bringt beiden etwas. Nach einem Geschenk und nach einem Tausch stellt das Programm die Liste neu auf, nach einer Forderung nicht."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The line leaves the list as soon as the empire has given you the technology.",
+				"de": "Die Zeile verschwindet aus der Liste, sobald das Reich dir die Technologie gegeben hat."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q25"
+			},
+			"issue": 1227,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1227
+				},
+				{
+					"date": "2026-12-26",
+					"event": "checked",
+					"issue": 1227,
+					"note": {
+						"en": "The original's own routines do it. OpenMOO2 did nothing at all here, also in Classic.",
+						"de": "Die Routinen des Originals machen es so. OpenMOO2 tat hier gar nichts, auch in Classic."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1227,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ai.character_picks",
 			"state": "switch",
 			"group": "ai",

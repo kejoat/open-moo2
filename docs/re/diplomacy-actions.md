@@ -218,6 +218,10 @@ lists of 2, 5, 6 and 8 lines) match the whole player table byte for byte includi
 and the lists equal the original's memory (`0x1922DC`, `0x1923B0`) for the same generator seed. Not seen live: a line with `give` 0 (by the rule of list B it
 cannot occur), a second exchange in the same audience.
 
+**After an accepted demand for a technology the lists stay as they are** (*verified*, oracle 2026-12-26, #1227): a line whose
+technology the player got that way can still be agreed to, the empire gains the other one and the player nothing.
+`ExchangeTech` does the same without `fix.diplomacy.exchange_demanded_tech`.
+
 ## Hand-over of a system (*verified* in part 6 and 7: demand 7, gift 3, counter-offer)
 
 `0xE4A09` (`diplomacy_system_offer_ok`) and `0xE4AB3` (`ai_hand_over_star`, also used by the AI's surrender) are ported for the player's
