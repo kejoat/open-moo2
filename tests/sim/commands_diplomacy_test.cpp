@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
@@ -588,6 +589,46 @@ TEST_CASE("diplomacy commands: a promise not to spy holds for the empire that as
     const auto right = truce_with(on, kSecondHuman);
     CHECK(right.at(kSecondHuman) == wrong.at(0));
     CHECK(right.at(0) == 0);
+}
+
+TEST_CASE("diplomacy commands: a demand announces no war and no end of a treaty the campaign keeps (#1225)",
+          "[commands][diplomacy][campaign]") {
+    const TurnRules rules = classic_rules();
+    for (const int treaty : {0, 1}) {  // none, a pact
+        for (const bool kept : {false, true}) {
+            CAPTURE(treaty, kept);
+            int worst = 0;
+            for (std::uint32_t seed = 1; seed <= 80; ++seed) {
+                TurnState s = diplomacy_state();
+                s.rng = Rng(seed * 7919U);
+                const int grudge = static_cast<int>(seed) - 100;  // from a deep one to a middling one
+                for (const auto& [a, b] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+                    s.players.w8(a, dip::kTreaty + b, treaty);
+                    s.players.w8(a, dip::kTrade + b, 1);
+                    for (int k = 0; k < 4; ++k) {
+                        s.players.w16(a, dip::kRel0 + dip::kRelStep * k + 2 * b, grudge);
+                    }
+                    s.players.w8(a, 0xC4 + 1, 3);  // both know the same field: nobody is ahead
+                }
+                if (seed % 2 == 0) {  // every other time an empire that was provoked: it always answers with war
+                    s.players.w8(kAi, dip::kPers, 4);
+                    s.players.w8(kAi, dip::kV727 + kHuman, 1);
+                    s.players.w8(kHuman, dip::kV727 + kAi, 1);
+                }
+                if (kept) {
+                    lock_treaty(s.players, kHuman, kAi, 0x7FFFFFFFU);
+                }
+                const CommandResult r = apply_command(s, rules, cmd(Demand{.other = kAi, .kind = 4}));
+                REQUIRE(r.ok());
+                worst += r.reply == 0xA5 || r.reply == 0xA6 ? 1 : 0;
+                if (kept) {
+                    CHECK(s.players.u8(kHuman, dip::kTreaty + kAi) == treaty);
+                    CHECK(s.players.u8(kHuman, dip::kTrade + kAi) == 1);
+                }
+            }
+            CHECK((worst > 0) == !kept);
+        }
+    }
 }
 
 TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
