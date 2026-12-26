@@ -59,6 +59,14 @@ struct BattleFight {
 [[nodiscard]] inline std::array<int, 4> no_bombs(int /*ship*/) {
     return {};
 }
+// No battle chosen: side and colony -1.
+[[nodiscard]] inline std::pair<int, int> no_target(int /*star*/, int /*human*/) {
+    return {-1, -1};
+}
+// The fleet at the home of the invaders: one ship of hull class 4.
+[[nodiscard]] inline std::array<int, 9> usual_home_ships() {
+    return {0, 0, 0, 0, 1};
+}
 
 // Functions of other areas the battle search calls (the defaults do nothing or return "none").
 struct BattleEnv {
@@ -77,9 +85,7 @@ struct BattleEnv {
     std::function<bool()> flux_running = [] { return false; };
     // decisions of the human: the select-combat dialog of an attacking human -> (side, colony), (-1, -1) = none;
     // a monster's demand at a human colony -> -1 refuses
-    std::function<std::pair<int, int>(int star, int human)> human_target = [](int, int) {
-        return std::pair<int, int>{-1, -1};
-    };
+    std::function<std::pair<int, int>(int star, int human)> human_target = no_target;
     std::function<int(int defender, int star)> monster_popup = [](int, int) { return -1; };
     // the trip of a campaign ship to another star (the paid monster leaves)
     std::function<void(int ship, int star)> send_ship = [](int, int) {};
@@ -230,7 +236,7 @@ struct CampaignCombatEnv {
     // the defender's minefield has struck: ships it destroyed, of so many of the attacker (the forecast counts them)
     std::function<void(int lost, int ships)> minefield = [](int, int) {};
     // the extra star's ships by hull class; the loader writes the largest one it adds into the counter
-    std::function<std::array<int, 9>()> home_ships = [] { return std::array<int, 9>{0, 0, 0, 0, 1}; };
+    std::function<std::array<int, 9>()> home_ships = usual_home_ships;
 };
 
 // The auto-resolve battle (0x40148) on the campaign tables of `state`: the tables move into a CombatState for the
