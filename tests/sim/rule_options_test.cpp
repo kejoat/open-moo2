@@ -274,6 +274,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK_FALSE(available_in(*find_rule_option(reg, kZoom), RuleMode::remake));
     CHECK_FALSE(find_rule_option(reg, kZoom)->recommended);
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
+    remake_recommended.emplace_back("opt.newgame.room_for_ships");  // more ships in large games (S152)
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
     remake_recommended.emplace_back("opt.events.come_again");  // random events more than once in a game (#1284, S151)
     std::sort(remake_recommended.begin(), remake_recommended.end());
