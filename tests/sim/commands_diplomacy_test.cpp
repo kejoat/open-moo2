@@ -631,6 +631,48 @@ TEST_CASE("diplomacy commands: a demand announces no war and no end of a treaty 
     }
 }
 
+namespace {
+
+// Two empires that hate each other; the computer player knows every technology, the human one cheap field.
+TurnState poor_and_rich(int feeling) {
+    TurnState s = diplomacy_state();
+    for (const auto& [a, b] : {std::pair{kHuman, kAi}, std::pair{kAi, kHuman}}) {
+        for (int k = 0; k < 4; ++k) {
+            s.players.w16(a, dip::kRel0 + dip::kRelStep * k + 2 * b, feeling);
+        }
+    }
+    s.players.w8(kHuman, 0xC4 + 1, 3);
+    for (int app = 1; app < kResearchApps; ++app) {
+        s.players.w8(kAi, dip::kAppState + app, 3);
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("diplomacy commands: a dear technology is not given to whom the empire hates, with the repair (#1226)",
+          "[commands][diplomacy][fixes]") {
+    for (const bool fix : {false, true}) {
+        CAPTURE(fix);
+        TurnRules rules = classic_rules();
+        rules.diplomacy.fix_demand_dear_tech = fix;
+        int given = 0;
+        int war = 0;
+        for (int app = 1; app < kResearchApps; ++app) {
+            TurnState s = poor_and_rich(-60);
+            const CommandResult r = apply_command(
+                s, rules, cmd(Demand{.other = kAi, .kind = 6, .target = static_cast<std::uint16_t>(app)}));
+            if (!r.ok()) {
+                continue;  // not on the list
+            }
+            given += r.answer == 1 ? 1 : 0;
+            war += r.reply == 0xA5 ? 1 : 0;
+        }
+        CHECK(war > 0);
+        CHECK((given > 0) == !fix);  // 1.31: a price beyond 16 bits turns the no into a yes
+    }
+}
+
 TEST_CASE("diplomacy commands: demands and gifts", "[commands][diplomacy]") {
     const TurnRules rules = classic_rules();
     TurnState s = diplomacy_state();
