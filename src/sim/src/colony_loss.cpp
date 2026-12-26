@@ -27,7 +27,7 @@ constexpr int kStMasks = 0x38, kStGovernor = 0x42, kStOrbit = 0x4A;
 constexpr int kPyControl = 0x28, kPyHome = 0x29, kPyTreasury = 0x32, kPyTech = 0x117, kPyGrievance = 0x6FF,
               kPyConquered = 0x202, kPyGovernment = 0x89F, kPyMindPick = 0x8B8, kPyFamous = 0x8BD;
 constexpr int kLdSkills = 0x26, kLdState37 = 0x37;
-constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShMode = 0x64, kShStar = 0x65, kShLeader = 0x74;
+constexpr int kShHull = 0x10, kShKind = 0x11, kShOwner = 0x63, kShLeader = 0x74;
 constexpr int kHuman = 0x64;
 
 // What `owner` holds against `attacker`. The invaders have no entry of their own: in the original's records their
