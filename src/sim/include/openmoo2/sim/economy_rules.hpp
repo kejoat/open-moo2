@@ -37,6 +37,9 @@ struct EconomyRules {
     // fix.colony.garrison_limit (set per game, not read from files): ground units within the limit by population stay
     // (#773).
     bool fix_garrison_limit = false;
+    // fix.colony.lost_refit_officer (set per game, not read from files): the officer of a ship that is lost with its
+    // yard goes to the pool (#1259).
+    bool fix_lost_refit_officer = false;
     // fix.economy.food_from_production (set per game, not read from files): building 16 stops when the production is
     // used up (#775).
     bool fix_food_from_production = false;
