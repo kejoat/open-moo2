@@ -34,3 +34,6 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
+| decisions/q110-1.webp | The technology tree: a: a sign of its own, for question Q110 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q110-2.webp | The technology tree: b: left out, for question Q110 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q110-3.webp | The technology tree: c: as before, for question Q110 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
