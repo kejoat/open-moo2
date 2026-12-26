@@ -39,14 +39,15 @@ using DesignSlots = std::array<bool, kDesignScreenSlots>;  // one mark per desig
 
 // What the filling of one ship did (#1053).
 struct ShipFill {
-    int weapons = 0;     // so many single weapons more
-    int systems = 0;     // and special systems
-    bool money = false;  // what the ship may cost kept a part out that the hull has room for
+    int weapons = 0;         // so many single weapons more
+    int systems = 0;         // and special systems
+    bool money = false;      // what the ship may cost kept a part out that the hull has room for
+    bool rows_full = false;  // every weapon slot is taken: no weapon could be added, whatever space is left
 };
 // Fills the rest of the ship on the design screen with weapons and special systems of the same routine. Hull, name,
 // shield, computer and every part the ship has already stay. The whole ship costs `most_cost` at most, but a hull that
-// takes most of that alone may still cost half as much again as it does without weapons and systems. New special systems
-// take no more than half of the free space and half of the free money.
+// takes most of that alone may still cost half as much again as it does without weapons and systems. New special
+// systems take no more than half of the free space and half of the free money.
 ShipFill fill_ship(DesignEditor& ship, int most_cost);
 
 }  // namespace openmoo2::sim
