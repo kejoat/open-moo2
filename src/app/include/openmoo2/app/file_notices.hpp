@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// What the player hears about a file of his that could not be read or written (#1113, docs/design/held-files.md): one
-// plain sentence, once a run of the program (the hall of fame each time it is opened). Remake only; in Classic the log
-// alone says it.
+// What the player hears about a file of his that could not be read, used or written (#1113, docs/design/held-files.md):
+// one plain sentence, once a run of the program (the hall of fame each time it is opened). Remake only; in Classic the
+// log alone says it.
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/formats/picture_file.hpp"
 
 namespace openmoo2::ui {
 class ScreenStack;
@@ -27,15 +28,17 @@ struct FileNotice {
         settings_not_saved,  // a change of the player's
         hall_unread,         // the hall of fame is opened
         hall_not_saved,      // the score of a finished game
+        picture_refused,     // an own picture whose content cannot be used (#1177)
     };
     Kind kind = Kind::settings_unread;
     std::filesystem::path file{};
+    formats::PictureFault fault{};  // only of picture_refused
 };
 
 // The notices of a run that wait to be shown.
 class FileNotices {
 public:
-    void add(FileNotice::Kind kind, const std::filesystem::path& file);
+    void add(FileNotice::Kind kind, const std::filesystem::path& file, formats::PictureFault fault = {});
     [[nodiscard]] bool empty() const noexcept { return waiting_.empty(); }
     [[nodiscard]] std::optional<FileNotice> take();
 
