@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// One mod as its author made it (docs/design/mods.md section 5): the package with mod.json, its words and the numbers
+// of the rules it changes. The file comes from a stranger; what is wrong with it is a sentence with file and line, and
+// a mod with a mistake changes nothing at all.
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/package/archive.hpp"
+#include "openmoo2/package/head.hpp"
+#include "openmoo2/package/problem.hpp"
+#include "openmoo2/package/words.hpp"
+#include "openmoo2/sim/rule_limits.hpp"
+
+namespace openmoo2::mods {
+
+// The file: a zip archive with the ending .ommod, or an author's folder with the same content.
+[[nodiscard]] const package::Format& mod_format() noexcept;
+
+inline constexpr std::size_t kMostNumbers = 20'000;  // more than the rule tables have
+
+// "economy.building_cost.7": one number of a rule table.
+struct Number {
+    std::string table{};
+    std::uint32_t row = 0, col = 0;
+    std::int32_t value = 0;
+    std::string file{};  // where the author wrote it
+    std::uint32_t line = 0;
+};
+// A mod that cannot run beside this one.
+struct NotWith {
+    std::string id{};
+    std::string why{};  // the name of a text, may be empty
+};
+
+struct Mod {
+    package::Head head{};
+    package::Words words{};
+    std::vector<std::string> after{};  // a hint for the order
+    std::vector<NotWith> not_with{};
+    std::vector<Number> numbers{};                    // by table, row and column, each place once
+    std::size_t tables = 0;                           // of the rules it changes
+    std::size_t names = 0, sounds = 0, pictures = 0;  // files with them; this version does not use them yet
+    std::string sha256{};                             // of the file, empty = a folder
+    std::string content{};  // SHA-256 of what is used of it: the main file, the words and the numbers
+    [[nodiscard]] std::string title(std::string_view language) const {
+        return words.find(head.title, language, head.default_language);
+    }
+};
+
+// A mod, or what is wrong with it.
+struct ReadMod {
+    std::shared_ptr<const Mod> mod{};  // null after a mistake
+    package::Head head{};              // as far as it could be read, for a list that shows the mod all the same
+    std::string title{};               // in the default language, may be empty
+    std::vector<package::Problem> problems{};
+};
+// `base` are the numbers of the program and `limits` what each table allows (content::rule_limits).
+[[nodiscard]] ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits);
+
+// "economy.building_cost.7" or "design.hull.2.0" for a place of a table: a single value has no number behind its name,
+// a table of one row only the column.
+[[nodiscard]] std::string place_name(std::string_view table, const sim::RuleLimit& shape, std::uint32_t row,
+                                     std::uint32_t col);
+
+}  // namespace openmoo2::mods

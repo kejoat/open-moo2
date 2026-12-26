@@ -1,0 +1,467 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The reader of a mod (mod.hpp): mod.json, the words, the numbers of the rules, with every check that needs no other
+// mod.
+#include "openmoo2/mods/mod.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <format>
+#include <iterator>
+#include <optional>
+#include <tuple>
+#include <utility>
+
+#include "openmoo2/core/json.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/core/sha256.hpp"
+#include "openmoo2/core/version.hpp"
+#include "openmoo2/package/fields.hpp"
+
+namespace openmoo2::mods {
+
+using package::Fields;
+using package::Place;
+using package::Problem;
+
+const package::Format& mod_format() noexcept {
+    static constexpr std::array<Place, 11> kPlaces{{
+        {.ending = ".json", .only = "mod"},
+        {.ending = ".txt", .only = "readme"},
+        {.ending = ".txt", .only = "licence"},
+        {.ending = ".txt", .only = "license"},
+        {.folder = "text/", .ending = ".json", .languages = true},
+        {.folder = "rules/", .ending = ".json"},
+        {.folder = "names/", .ending = ".json", .languages = true},
+        {.folder = "sounds/", .ending = ".wav", .most = package::kMostEntryBytes},
+        {.folder = "music/", .ending = ".wav", .most = package::kMostEntryBytes},
+        {.folder = "pictures/", .ending = ".png", .most = package::kMostEntryBytes, .inside = true},
+        // Known only so that a mod with scripts gets a sentence of its own.
+        {.folder = "scripts/", .ending = ".lua"},
+    }};
+    static const package::Format kFormat{.name = "openmoo2-mod",
+                                         .major = 1,
+                                         .minor = 0,
+                                         .main_file = "mod.json",
+                                         .ending = ".ommod",
+                                         .the_package = {"the mod", "der Mod"},
+                                         .places = kPlaces};
+    return kFormat;
+}
+
+std::string place_name(std::string_view table, const sim::RuleLimit& shape, std::uint32_t row, std::uint32_t col) {
+    if (shape.rows == 1 && shape.cols == 1) {
+        return std::string{table};
+    }
+    return shape.rows == 1 ? std::format("{}.{}", table, col) : std::format("{}.{}.{}", table, row, col);
+}
+
+namespace {
+
+constexpr std::size_t kMostHints = 50, kShown = 80;
+
+// How the place of a number is written in a table of this shape, for a message: "economy.building_cost.0 to .48".
+std::string places_of(std::string_view table, const sim::RuleLimit& shape, bool german) {
+    if (shape.rows == 1 && shape.cols == 1) {
+        return std::string{table};
+    }
+    const std::string_view to = german ? "bis" : "to";
+    return std::format("{} {} {}", place_name(table, shape, 0, 0), to,
+                       place_name(table, shape, shape.rows - 1, shape.cols - 1));
+}
+
+// A column of a table, or the one row of a table (col = -1).
+struct Column {
+    std::string_view table;
+    int col = -1;
+};
+// Two columns with the same meaning; entry n of the first is entry n + step of the other.
+struct Twins {
+    Column one, other;
+    int step = 0;
+};
+constexpr std::array kTwins{
+    Twins{{"combat.weapons", 0}, {"design.weapon", 1}},
+    Twins{{"combat.weapons", 4}, {"design.weapon", 5}},
+    Twins{{"combat.shield_level"}, {"design.shield", 13}},
+    Twins{{"combat.shield_tech"}, {"design.shield", 0}},
+    Twins{{"combat.computer_attack"}, {"design.computer", 7}},
+    Twins{{"combat.computer_tech"}, {"design.computer", 0}},
+    Twins{{"combat.armour_bonus"}, {"design.armour", 1}},
+    Twins{{"ground.armour", 0}, {"design.armour", 0}},
+    Twins{{"combat.drive_tech"}, {"design.drive", 0}},
+    Twins{{"movement.drive", 0}, {"design.drive", 0}, 1},
+    Twins{{"movement.drive", 1}, {"design.drive", 25}, 1},
+    Twins{{"combat.hull", 0}, {"design.hull", 4}},
+    Twins{{"combat.hull", 1}, {"design.hull", 5}},
+    Twins{{"combat.hull", 2}, {"design.hull", 6}},
+    Twins{{"combat.hull", 3}, {"design.hull", 7}},
+    Twins{{"combat.hull", 5}, {"design.hull", 8}},
+    Twins{{"combat.hull_tactical", 0}, {"design.hull", 2}},
+    Twins{{"combat.crew", 0}, {"turn.crew_level_start"}},
+    Twins{{"economy.mineral_industry"}, {"galaxy.advanced_mine_yield"}},
+    Twins{{"economy.climate_food"}, {"galaxy.food"}},
+    Twins{{"economy.climate_food"}, {"events.planet_food"}},
+    Twins{{"economy.size_farms"}, {"galaxy.farms"}},
+    Twins{{"economy.size_pop_base"}, {"galaxy.advanced_size_room"}},
+    Twins{{"economy.climate_pop_percent"}, {"galaxy.advanced_climate_percent"}},
+};
+
+class Reader {
+public:
+    Reader(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits)
+        : archive_(archive), base_(base), limits_(limits) {}
+
+    ReadMod read() {
+        const std::string main{mod_format().main_file};
+        if (const auto json = file(main)) {
+            Fields fields(main, out_.problems);
+            const JsonParseResult parsed = parse_json(*json);
+            const JsonValue* v = fields.object_of(parsed);
+            // Of another format nothing else would make sense.
+            if (v != nullptr && fields.format(*v, mod_format().name, mod_format().major, mod_format().minor)) {
+                whole_file(*v, fields);
+            }
+        }
+        if (!package::has_mistake(out_.problems)) {
+            other_files();
+        }
+        out_.head = mod_->head;
+        out_.title = mod_->words.has(mod_->head.title, mod_->head.default_language)
+                         ? mod_->title(mod_->head.default_language)
+                         : std::string{};
+        if (!package::has_mistake(out_.problems)) {
+            mod_->sha256 = archive_.sha256();
+            mod_->content = to_hex(content_.finish());
+            out_.mod = mod_;
+        }
+        OPENMOO2_LOG_DEBUG("mods", "mod {} {}: {} numbers in {} tables, {} problems, usable={}",
+                           log::untrusted(mod_->head.id), mod_->head.version.text(), mod_->numbers.size(), mod_->tables,
+                           out_.problems.size(), out_.mod != nullptr);
+        return std::move(out_);
+    }
+
+private:
+    void mistake(std::string file, std::uint32_t line, std::string en, std::string de) {
+        package::tell(out_.problems, {.file = std::move(file), .line = line, .text = {std::move(en), std::move(de)}});
+    }
+
+    // A file of the package; it counts for the number of the content.
+    std::optional<std::string> file(const std::string& name) {
+        auto text = archive_.read(name);
+        if (!text) {
+            package::tell(out_.problems, text.error());
+            return std::nullopt;
+        }
+        content_.update(std::format("{} {}\n", name, text->size()));
+        content_.update(*text);
+        return std::move(*text);
+    }
+
+    void whole_file(const JsonValue& v, const Fields& fields) {
+        constexpr std::array<std::string_view, 6> kKnown{"$schema", "format", "format_version",
+                                                         "package", "after",  "not_with"};
+        fields.only(v, {}, kKnown);
+        mod_->head = package::read_head(v, fields);
+        const package::Head& head = mod_->head;
+        const Version own = version();
+        if (const package::PackageVersion here{{own.major, own.minor, own.patch}};
+            head.needs_game && *head.needs_game > here) {
+            fields.mistake(
+                0, std::format("this mod needs OpenMOO2 {}, this is {}", head.needs_game->text(), here.text()),
+                std::format("dieser Mod braucht OpenMOO2 {}, dies ist {}", head.needs_game->text(), here.text()));
+        }
+        for (const JsonValue& a : fields.list(v, "after", 0, kMostHints)) {
+            if (const std::string id = other_mod(a, fields); !id.empty()) {
+                mod_->after.push_back(id);
+            }
+        }
+        for (const JsonValue& n : fields.list(v, "not_with", 0, kMostHints)) {
+            if (!fields.object(n, "not_with")) {
+                continue;
+            }
+            constexpr std::array<std::string_view, 2> kParts{"id", "why"};
+            fields.only(n, "not_with", kParts);
+            NotWith other;
+            if (const JsonValue* m = fields.need(n, "id")) {
+                other.id = other_mod(*m, fields);
+            }
+            if (const JsonValue* m = n.find("why")) {
+                other.why = fields.text_name(*m, "why");
+            }
+            if (!other.id.empty()) {
+                mod_->not_with.push_back(std::move(other));
+            }
+        }
+    }
+    // The id of another mod.
+    std::string other_mod(const JsonValue& v, const Fields& fields) const {
+        if (v.is_string() && package::is_package_id(v.string) && v.string != mod_->head.id) {
+            return v.string;
+        }
+        fields.mistake(v.line, std::format("this must be the id of another mod, not {}", json_excerpt(v)),
+                       std::format("hier muss die id eines anderen Mods stehen, nicht {}", json_excerpt(v)));
+        return {};
+    }
+
+    void other_files() {
+        bool scripts = false;
+        for (const package::PackedFile& f : archive_.files()) {
+            const std::string_view name = f.name;
+            mod_->names += name.starts_with("names/") ? std::size_t{1} : std::size_t{0};
+            mod_->sounds += name.starts_with("sounds/") || name.starts_with("music/") ? std::size_t{1} : std::size_t{0};
+            mod_->pictures += name.starts_with("pictures/") ? std::size_t{1} : std::size_t{0};
+            scripts = scripts || name.starts_with("scripts/");
+        }
+        if (scripts) {
+            mistake("scripts", 0, "this mod needs scripts, which come in a later version of OpenMOO2",
+                    "dieser Mod braucht Skripte, die in einer späteren Version von OpenMOO2 kommen");
+            return;
+        }
+        for (const package::PackedFile& f : archive_.files()) {
+            if (f.name.starts_with("text/")) {
+                words_file(f.name);
+            } else if (f.name.starts_with("rules/")) {
+                rules_file(f.name);
+            }
+        }
+        words_there();
+        settle_numbers();
+        if (mod_->names + mod_->sounds + mod_->pictures > 0) {
+            const std::size_t files = mod_->names + mod_->sounds + mod_->pictures;
+            package::tell(out_.problems,
+                          {.warning = true,
+                           .text = {std::format("{} files with names, sounds or pictures are left out: this version of "
+                                                "OpenMOO2 cannot use them yet",
+                                                files),
+                                    std::format("{} Dateien mit Namen, Tönen oder Bildern bleiben weg: Diese Version "
+                                                "von OpenMOO2 kann sie noch nicht verwenden",
+                                                files)}});
+        }
+    }
+
+    void words_file(const std::string& name) {
+        const std::string language = name.substr(5, name.size() - 10);  // between "text/" and ".json"
+        if (std::ranges::find(mod_->head.languages, language) == mod_->head.languages.end()) {
+            package::tell(out_.problems,
+                          {.warning = true,
+                           .file = name,
+                           .text = {"the language is not in \"languages\": the file is not used",
+                                    "die Sprache steht nicht in \"languages\": Die Datei wird nicht verwendet"}});
+            return;
+        }
+        if (const auto json = file(name)) {
+            mod_->words.read(language, *json, name, out_.problems);
+        }
+    }
+
+    // The texts that mod.json names: the default language must have them; the title fits a line.
+    void words_there() {
+        constexpr std::size_t kLongestTitle = 60, kLongestSummary = 1000;
+        const std::string& language = mod_->head.default_language;
+        const std::string where = std::format("text/{}.json", language);
+        const auto check = [&](const std::string& name, std::size_t longest) {
+            if (name.empty()) {
+                return;
+            }
+            if (!mod_->words.has(name, language)) {
+                mistake(where, 0, std::format("the text \"{}\" is missing", name),
+                        std::format("der Text \"{}\" fehlt", name));
+                return;
+            }
+            for (const std::string& l : mod_->head.languages) {
+                const std::string text = mod_->words.find(name, l, language);
+                if (utf8_length(text) > longest || (longest == kLongestTitle && text.find('\n') != std::string::npos)) {
+                    mistake(
+                        std::format("text/{}.json", l), 0,
+                        std::format("the text \"{}\" must be one line of at most {} characters", name, longest),
+                        std::format("der Text \"{}\" muss eine Zeile mit höchstens {} Zeichen sein", name, longest));
+                }
+            }
+        };
+        check(mod_->head.title, kLongestTitle);
+        check(mod_->head.summary, kLongestSummary);
+        for (const NotWith& n : mod_->not_with) {
+            check(n.why, kLongestSummary);
+        }
+    }
+
+    // rules/*.json: { "set": { "economy.building_cost.7": 45 } }
+    void rules_file(const std::string& name) {
+        const auto json = file(name);
+        if (!json) {
+            return;
+        }
+        const Fields fields(name, out_.problems);
+        const JsonParseResult parsed = parse_json(*json);
+        const JsonValue* v = fields.object_of(parsed);
+        if (v == nullptr) {
+            return;
+        }
+        constexpr std::array<std::string_view, 2> kKnown{"$schema", "set"};
+        fields.only(*v, {}, kKnown);
+        const JsonValue* list = fields.need(*v, "set");
+        if (list == nullptr || !fields.object(*list, "set")) {
+            return;
+        }
+        for (const auto& [place, value] : list->members) {
+            if (mod_->numbers.size() == kMostNumbers) {
+                fields.mistake(value.line, std::format("more than {} numbers", kMostNumbers),
+                               std::format("mehr als {} Zahlen", kMostNumbers));
+                return;
+            }
+            number(name, place, value, fields);
+        }
+    }
+
+    // One number: the table must be there, the place in it, and the value inside what the program allows.
+    void number(const std::string& name, const std::string& place, const JsonValue& value, const Fields& fields) {
+        const std::string shown = log::untrusted(place, kShown);
+        const auto found = place_in(place);
+        if (!found.known) {
+            fields.mistake(value.line,
+                           std::format("there is no rule \"{}\" (openmoo2-tool mod rules lists them all)", shown),
+                           std::format("eine Regel \"{}\" gibt es nicht (openmoo2-tool mod rules zeigt alle)", shown));
+            return;
+        }
+        const sim::RuleLimit& limit = found.known->second;
+        if (!found.inside) {
+            fields.mistake(value.line,
+                           std::format("\"{}\" is no place of this table, whose numbers are {}", shown,
+                                       places_of(found.known->first, limit, false)),
+                           std::format("\"{}\" ist kein Platz dieser Tabelle, ihre Zahlen heißen {}", shown,
+                                       places_of(found.known->first, limit, true)));
+            return;
+        }
+        if (!value.is_integer() || value.integer < limit.lowest || value.integer > limit.highest) {
+            fields.mistake(value.line,
+                           std::format("\"{}\" must be a whole number from {} to {}, not {}", shown, limit.lowest,
+                                       limit.highest, json_excerpt(value)),
+                           std::format("\"{}\" muss eine ganze Zahl von {} bis {} sein, nicht {}", shown, limit.lowest,
+                                       limit.highest, json_excerpt(value)));
+            return;
+        }
+        mod_->numbers.push_back({.table = found.known->first,
+                                 .row = found.row,
+                                 .col = found.col,
+                                 .value = static_cast<std::int32_t>(value.integer),
+                                 .file = name,
+                                 .line = value.line});
+    }
+
+    // "design.hull.2.0" as table, row and column. `known` = the table; `inside` = the place is one of it.
+    struct Found {
+        const sim::RuleLimits::value_type* known = nullptr;
+        bool inside = false;
+        std::uint32_t row = 0, col = 0;
+    };
+    [[nodiscard]] Found place_in(std::string_view place) const {
+        Found out;
+        std::array<std::uint32_t, 2> numbers{};
+        std::size_t count = 0;
+        std::string_view name = place;
+        // The numbers at the end; a table whose own name ends with one is found first.
+        while (true) {
+            const auto table = limits_.find(name);
+            if (table != limits_.end()) {
+                const sim::RuleLimit& shape = table->second;
+                out.known = &*table;
+                const std::size_t wanted = shape.rows > 1 ? 2 : shape.cols > 1 ? 1 : 0;
+                out.row = wanted == 2 ? numbers[0] : 0;
+                out.col = wanted == 0 ? 0 : numbers[wanted - 1];
+                out.inside = count == wanted && out.row < shape.rows && out.col < shape.cols;
+                return out;
+            }
+            const std::size_t dot = name.rfind('.');
+            if (dot == std::string_view::npos || count == numbers.size()) {
+                return out;
+            }
+            const std::string_view word = name.substr(dot + 1);
+            std::uint32_t n = 0;
+            const auto [end, error] = std::from_chars(word.data(), word.data() + word.size(), n);
+            if (error != std::errc{} || end != word.data() + word.size() || std::to_string(n) != word) {
+                return out;
+            }
+            numbers = {n, numbers[0]};
+            ++count;
+            name = name.substr(0, dot);
+        }
+    }
+
+    // In a fixed order; a place that is written twice, in two files, is a mistake.
+    void settle_numbers() {
+        std::vector<Number>& all = mod_->numbers;
+        const auto where = [](const Number& n) { return std::tie(n.table, n.row, n.col); };
+        std::ranges::stable_sort(all, [&](const Number& a, const Number& b) { return where(a) < where(b); });
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            mod_->tables += i == 0 || all[i].table != all[i - 1].table ? std::size_t{1} : std::size_t{0};
+            if (i > 0 && where(all[i]) == where(all[i - 1])) {
+                const std::string place =
+                    place_name(all[i].table, limits_.find(all[i].table)->second, all[i].row, all[i].col);
+                mistake(all[i].file, all[i].line,
+                        std::format("\"{}\" stands in {} too, in line {}", place, all[i - 1].file, all[i - 1].line),
+                        std::format("\"{}\" steht auch in {}, Zeile {}", place, all[i - 1].file, all[i - 1].line));
+            }
+        }
+        pairs();
+    }
+
+    // Numbers that say the same thing in two tables (kTwins): whoever changes one of them alone makes a screen say
+    // something else than the game does.
+    void pairs() {
+        for (const Number& n : mod_->numbers) {
+            for (const Twins& t : kTwins) {
+                for (const auto& [here, there, step] :
+                     {std::tuple{t.one, t.other, t.step}, std::tuple{t.other, t.one, -t.step}}) {
+                    if (n.table == here.table && (here.col < 0 || here.col == static_cast<int>(n.col))) {
+                        twin_of(n, there, static_cast<int>(here.col < 0 ? n.col : n.row) + step);
+                    }
+                }
+            }
+        }
+    }
+    // Warns when the mod leaves entry `at` of the other column as it is, or gives it another value.
+    void twin_of(const Number& n, const Column& there, int at) {
+        const auto table = base_.tables.find(there.table);
+        const auto limit = limits_.find(there.table);
+        const auto row = static_cast<std::uint32_t>(there.col < 0 ? 0 : at);
+        const auto col = static_cast<std::uint32_t>(there.col < 0 ? at : there.col);
+        if (at < 0 || table == base_.tables.end() || limit == limits_.end() || row >= table->second.rows ||
+            col >= table->second.cols) {
+            return;
+        }
+        const auto changed = std::ranges::find_if(
+            mod_->numbers, [&](const Number& m) { return m.table == there.table && m.row == row && m.col == col; });
+        if ((changed == mod_->numbers.end() ? table->second.at(row, col) : changed->value) == n.value) {
+            return;
+        }
+        const std::string mine = place_name(n.table, limits_.find(n.table)->second, n.row, n.col);
+        const std::string its = place_name(there.table, limit->second, row, col);
+        package::tell(out_.problems,
+                      {.warning = true,
+                       .file = n.file,
+                       .line = n.line,
+                       .text = {std::format("\"{}\" and \"{}\" mean the same number: change both, or a screen says "
+                                            "something else than the game does",
+                                            mine, its),
+                                std::format("\"{}\" und \"{}\" meinen dieselbe Zahl: Ändere beide, sonst zeigt ein "
+                                            "Bildschirm etwas anderes, als im Spiel gilt",
+                                            mine, its)}});
+    }
+
+    const package::Archive& archive_;
+    const RuleFile& base_;
+    const sim::RuleLimits& limits_;
+    std::shared_ptr<Mod> mod_ = std::make_shared<Mod>();
+    ReadMod out_{};
+    Sha256 content_{};
+};
+
+}  // namespace
+
+ReadMod read_mod(const package::Archive& archive, const RuleFile& base, const sim::RuleLimits& limits) {
+    return Reader{archive, base, limits}.read();
+}
+
+}  // namespace openmoo2::mods
