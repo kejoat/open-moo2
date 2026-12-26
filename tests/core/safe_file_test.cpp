@@ -49,6 +49,67 @@ TEST_CASE("safe file: the new content takes the old one's place, and a failure l
     CHECK(text_of(file) == "two");
 }
 
+TEST_CASE("safe file: somebody who only reads the file for a moment does not stop it (#1060)", "[core]") {
+    const fs::path dir = test::unique_root("openmoo2-safe-file-read");
+    fs::create_directories(dir);
+    const fs::path file = dir / "a.txt";
+    REQUIRE_FALSE(replace_file(file, bytes_of("before")).has_value());
+    // Counted in tries: only Windows needs more than one, elsewhere a file that is open can be replaced.
+    int tries = 0;
+    std::ifstream reader(file, std::ios::binary);
+    REQUIRE(reader.is_open());
+    SECTION("he is through after some tries") {
+        const InsteadOfWaiting counted([&] {
+            if (++tries == 3) {
+                reader.close();
+            }
+            return tries < 10;
+        });
+        CHECK_FALSE(replace_file(file, bytes_of("after")).has_value());
+        CHECK(text_of(file) == "after");
+#if defined(_WIN32)
+        CHECK(tries == 3);
+#else
+        CHECK(tries == 0);
+#endif
+    }
+#if defined(_WIN32)
+    SECTION("he keeps it: the old file stays, and nothing lies beside it") {
+        const InsteadOfWaiting counted([&] { return ++tries < 5; });
+        CHECK(replace_file(file, bytes_of("after")) == FileProblem::replace);
+        CHECK(tries == 5);
+        CHECK(text_of(file) == "before");
+        CHECK_FALSE(fs::exists(dir / "a.txt.tmp"));
+    }
+    SECTION("a virus scanner looks at the file just written, which gets a new name") {
+        reader.close();
+        const fs::path fresh = dir / "b.txt";
+        REQUIRE_FALSE(write_beside(fresh, bytes_of("new")).has_value());
+        std::ifstream scanner(dir / "b.txt.tmp", std::ios::binary);
+        REQUIRE(scanner.is_open());
+        const InsteadOfWaiting counted([&] {
+            if (++tries == 2) {
+                scanner.close();
+            }
+            return tries < 5;
+        });
+        CHECK_FALSE(take_place(fresh).has_value());
+        CHECK(tries == 2);
+        CHECK(text_of(fresh) == "new");
+    }
+    SECTION("nobody waits for a write-protected file or a folder") {
+        reader.close();
+        const InsteadOfWaiting counted([&] { return ++tries < 5; });
+        fs::permissions(file, fs::perms::owner_write, fs::perm_options::remove);
+        CHECK(replace_file(file, bytes_of("after")) == FileProblem::replace);
+        fs::permissions(file, fs::perms::owner_write, fs::perm_options::add);
+        fs::create_directories(dir / "folder");
+        CHECK(replace_file(dir / "folder", bytes_of("after")) == FileProblem::replace);
+        CHECK(tries == 0);
+    }
+#endif
+}
+
 TEST_CASE("safe file: a disk that is full after some bytes costs nothing of the file of before (#1110)", "[core]") {
     const fs::path dir = test::unique_root("openmoo2-safe-file-full");
     fs::create_directories(dir);

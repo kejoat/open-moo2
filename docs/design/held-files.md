@@ -8,7 +8,9 @@ list of all of them.
 
 1. **There but not readable is never "missing" and never "damaged".** `ReadError::Why::unreadable` (`core/read_file.hpp`) says it.
 2. **The program waits a moment:** it tries again every 50 ms, at most for one second (`kPatience`). Only a file that is held costs this
-   time; one that can be read or is missing costs none. While it writes during a game it does not wait, so no click hangs; at the end it does.
+   time; one that can be read or is missing costs none. While it writes the settings during a game it does not wait, so no click hangs; at the end it does.
+   A finished file that cannot take the old one's place is tried again in the same way (`take_place`, #1060): Windows refuses that while a virus scanner or another program only reads one of the two. A save waits for it during
+   a game, too: a moment is better than no save. Nobody waits for a write-protected file.
 3. **Nothing is written over a file that cannot be read.**
 4. **Nothing is written over a content the writer does not know without a copy beside it:** a damaged file, or one that somebody else has
    changed since it was read. The copy is `<name>-old<ending>`, then `-old-2` and so on (`keep_old_copy`, `replace_known_file`,
