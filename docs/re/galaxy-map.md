@@ -516,7 +516,7 @@ together only for a moment, most likely in the pass in which the frame steps (*h
 |---|---|
 | a star, a fleet icon, the tax picture, F1, F2, F5, F6 | the box closes, the new one opens |
 | a screen of the bottom bar, command summary, freighters, research, help windows | opens over it; afterwards the box is back, a fleet panel with no ship marked |
-| ZOOM, right click on the map | the map changes, the box stays at its old place with its marks |
+| ZOOM, right click on the map | the map changes, the box stays at its old place with its marks (the right click *verified* 2026-12-26 with the zoomed map and a fleet panel, 1.31 English, #1252; a right click on the box itself opens its help) |
 | F4 | the notice stands over the box, which stays visible |
 | TURN | the turn runs and its reports come; afterwards the same star box, or the fleet's panel with no ship marked, is open again (verified 2026-12-19) |
 | empty space | nothing |

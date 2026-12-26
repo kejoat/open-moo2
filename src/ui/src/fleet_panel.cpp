@@ -838,7 +838,11 @@ Transition FleetPanel::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && !in_box(event.pos)) {
         const BoxPass pass = pass_of(event);
-        return pass == BoxPass::none ? Transition::stay() : Transition::below(event, pass);
+        if (pass == BoxPass::none) {
+            return Transition::stay();
+        }
+        hover(std::nullopt);  // the map may move under the pointer
+        return Transition::below(event, pass);
     }
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && view_.own() &&
         hooks_.ship_window) {
