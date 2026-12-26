@@ -124,7 +124,9 @@ the file, and only a load sorts. **The first score entered therefore drops the b
 Classic does the same (`sim::HallOfFame::defaults`); the ten leader names stand in the program only and are not copied: Classic takes ruler names of the
 player's data. **Looked at from the main menu** without a file (*live* 2026-12-26, English 1.31, #1313): the original writes the table at once (452 bytes, ten falling
 scores), shows it sorted, and a second look shows the same picture and leaves the file as it is. A game that ends later finds that file and loads it sorted, so no
-draws are made then and the lowest entry drops (*static*, 0x9EA3B loads before it fills). Classic does the same. The Remake shows an empty table and writes nothing.
+draws are made then and the lowest entry drops (*static*, 0x9EA3B loads before it fills). Classic
+shows the table for one run of the program and does not write it yet: both modes share one file, and whether they should is open (#1313). The Remake shows an empty
+table as long as there is no file.
 
 **Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
 is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score

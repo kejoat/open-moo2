@@ -478,8 +478,8 @@ std::string describe_notice(FlowNotice notice, Language l, bool earlier_whole) {
         case FlowNotice::nothing_to_import:
             return de(l) ? "Wähle zuerst eine Kopie, die bereit ist." : "Choose a copy that is ready first.";
         case FlowNotice::check_stopped:
-            return de(l) ? "Die Prüfung wurde angehalten; diese Kopie steht nicht in der Liste."
-                         : "The check was stopped; that copy is not in the list.";
+            return de(l) ? "Die Prüfung wurde angehalten; die Liste bleibt, wie sie war."
+                         : "The check was stopped; the list stays as it was.";
         case FlowNotice::cancelled:
             if (earlier_whole) {
                 return de(l) ? "Der Import wurde angehalten. Das früher importierte Spiel ist unverändert."
