@@ -187,7 +187,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                            ? &save.stars[save.planets[capital].star]
                            : nullptr;
 
-    for (std::size_t slot = 0; slot < save.colonies.size() && slot < kColonySlots; ++slot) {
+    for (std::size_t slot = 0; slot < save.colonies.size(); ++slot) {
         const Colony& colony = save.colonies[slot];
         if (!colony.used() || colony.owner != viewer || colony.raw[kColonyOutpostByte] != 0) {
             continue;

@@ -197,9 +197,9 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     if (!block) {
         return Unexpected{block.error()};
     }
-    if (save.header.colony_slot_high_water > kColonySlots) {
+    if (save.header.colony_slot_high_water > save.colonies.size()) {
         OPENMOO2_LOG_WARN("save", "{}: colony slot high-water mark {} is above the {} slots; ignored", name,
-                          save.header.colony_slot_high_water, kColonySlots);
+                          save.header.colony_slot_high_water, save.colonies.size());
     }
     if (save.player_count > 0 && block->current_player >= save.player_count) {
         return Unexpected{
@@ -365,10 +365,10 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     }
     for (std::size_t i = 0; i < save.planet_count && i < save.planets.size(); ++i) {
         const std::uint16_t colony = save.planets[i].colony;
-        if (colony != 0xFFFF && (colony >= kColonySlots || !save.colonies[colony].used())) {
-            bad_colony.add(std::format(
-                "planet {} points to colony {} ({})", i, colony,
-                colony >= kColonySlots ? outside(colony, 0, kColonySlots - 1) : std::string{"slot not in use"}));
+        if (colony != 0xFFFF && (colony >= save.colonies.size() || !save.colonies[colony].used())) {
+            bad_colony.add(std::format("planet {} points to colony {} ({})", i, colony,
+                                       colony >= save.colonies.size() ? outside(colony, 0, save.colonies.size() - 1)
+                                                                      : std::string{"slot not in use"}));
         }
     }
     bad_orbit.report(name, "star orbit entries point past the planet table");

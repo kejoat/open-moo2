@@ -53,7 +53,8 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
     const std::size_t base = kColonyOffset + static_cast<std::size_t>(colony) * kColonySize;
     if (colony >= save.colonies.size() || !save.colonies[colony].used()) {
         return Unexpected{error(
-            name, kColonyOffset + static_cast<std::size_t>(std::min<std::size_t>(colony, kColonySlots)) * kColonySize,
+            name,
+            kColonyOffset + static_cast<std::size_t>(std::min<std::size_t>(colony, save.colonies.size())) * kColonySize,
             std::format("colony slot {} is {}", colony,
                         colony >= save.colonies.size() ? "outside the colony table" : "free"))};
     }
