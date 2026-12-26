@@ -17,6 +17,7 @@ in the German program.
 | +0x20 | pointer | the variable the field changes |
 | +0x2C | pointer | the picture; frame 1 = pressed or chosen |
 | +0x34 | u8 | key: an upper-case letter, a digit or 0x1B (Escape) |
+| +0x35 | u8 | sound of a click, an entry of the sound archive: 40, 41 or 0 = none (*verified* 2026-12-26, [`game-audio.md`](game-audio.md)) |
 
 | Kind | What |
 |---|---|
