@@ -20,6 +20,9 @@ inline constexpr int kCustomRacePenaltyLimit = 10;  // the options that give pic
 struct RaceLimits {
     int picks = kCustomRaceBudget;
     int give_back = kCustomRacePenaltyLimit;
+    // The race that is accepted keeps to `give_back` as a whole; the original only refuses clicks beyond it, so a race
+    // of the game whose picks the sheet begins with may have more.
+    bool strict = false;
     // Closed options, a bit each: per stat group and for the government by index, for the abilities by number.
     std::array<std::uint8_t, kStatGroups> stat{};
     std::uint8_t government = 0;
@@ -83,6 +86,10 @@ struct CustomRace {
     void drop_closed() noexcept;
     // The sum of the picks the taken options give back, as a positive number (0 = none).
     [[nodiscard]] int penalties(const RaceRules& rules) const noexcept;
+    // Whether they are more than a campaign allows (RaceLimits::strict).
+    [[nodiscard]] bool gives_too_much(const RaceRules& rules) const noexcept {
+        return limits.strict && penalties(rules) > limits.give_back;
+    }
     // Whether the race may be accepted: no picks overspent (verified: the accept button refuses otherwise).
     [[nodiscard]] bool acceptable(const RaceRules& rules) const noexcept { return picks_left(rules) >= 0; }
 

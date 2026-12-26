@@ -258,7 +258,7 @@ So for a map with a seed of its own:
 1. `size`, `age`, `players`, `tech_level` and `others` must be values. `"as_chosen"` is refused: *"the map first_map has fixed stars (seed 4711), so its size cannot be chosen: write a number, or \"seed\": \"random\""*.
    Rules that change the galaxy cannot be opened while such a map exists.
 2. **The seed has to fit every race that can come to the map.** The start compares the galaxy with the fingerprint in the file, for the race that was chosen. A map on which the race can be chosen needs the fingerprint
-   that begins with **`3-`**: it leaves out the home planets. The program writes it into its log for every map it starts; the older kinds are a mistake there. When the galaxy is another one the player is told that it may be the race.
+   that begins with **`3-`**: it leaves out the home planets. All maps with a seed that the run can still reach are made once before the first one and compared, so nobody hears of it after a victory. The program writes it into its log for every map it starts; the older kinds are a mistake there. When the galaxy is another one the player is told that it may be the race.
    An author tries every race with `--campaign-choices "race=5"`. A tool that does so by itself, and one that finds seeds that fit, belong to step 10 of [`campaign-next.md`](campaign-next.md).
 3. *Not built:* **`"home": "place"`** of an empire, also of the player: it sits at this place, which must be one of the home stars of the galaxy. Without it the generator says who sits where, and the player always gets the first home. With it, two files of a
    series, or two maps of one file, show the same stars from different homes. *Hypothesis:* the galaxy stays the same, because the homes are made star by star and not empire by empire; rule 2 finds out if it does not.
@@ -271,12 +271,14 @@ The order of a new game stays: options, rules, race, own race, name, colour (`ap
 
 - A window in which nothing is open is **left out**. With nothing open at all the campaign starts as before. `"screens": "new_game"` shows all of them, with a guide or without: since what is set reacts to
   nothing, the guide that #1086 asked for is no longer needed. Where a guide that lets only the marked place react leads through windows with nothing open (the tutorial), they look as in every new game.
-- What is fixed stands there **as it is**. The tooltip says "Set by the campaign", and so does a box after a click, left or right, for the tooltips can be switched off.
+- What is fixed stands there **as it is**. The tooltip says "Set by the campaign", and so does a box after a click, left or right, for the tooltips can be switched off. A value that another race or
+  answer would change (another first map) says "Depends on your other choices" instead (`set_by_the_way`).
 - **Level:** always chosen in the list, which shows only the levels the campaign has. In the window it stands as a fixed thing. With `"game_levels": "ask"` it is the other way round: the list says that the next window asks for it.
-- **Number of players:** the size of the galaxy may lower it, as in a normal game, but never below `from`; the number the player wished comes back with a larger galaxy. Rules that leave too little room are not taken over: a box names both numbers.
+- **Number of players:** the size of the galaxy may lower it, as in a normal game, but never below `from`; the number the player wished comes back with a larger galaxy or with rules that give more stars. The page begins with a number that fits, too. A race that leads to another, smaller first map takes as many
+  as that one holds. Rules that leave too little room are not taken over: a box names both numbers.
 - **Rules:** a preset changes only what is open. When most rules are fixed, the open ones carry the words "your choice", and the list begins at the first of them. "Fits my window" (#1083) becomes a shape by name when the window is left, so every map of the run has the same.
 - **An own race** has only the pictures it may have; with a single one the picture window is left out. What the campaign closes looks as if it cost too much, and a click says why. The button of the race used last is not offered, for it may not fit.
-- **BACK and Escape:** each window leads back to the one before it and keeps what was chosen; behind the rules stands the page of the options, as in a new game. The first one leads to the main menu, as the question for the name does since #1213.
+- **BACK and Escape:** each window leads back to the one before it and keeps what was chosen, the typed name too as long as the race and the picture stay the same; behind the rules stands the page of the options, as in a new game. The first one leads to the main menu, as the question for the name does since #1213.
 - **What was chosen is remembered** for START AGAIN (it is a part of the run), not for other campaigns and not for a normal game: neither its rules nor its options nor its last own race change.
 
 ## 7. The checks
@@ -289,7 +291,10 @@ All of them before the first start, by the reader, with file, line and value, in
 | `"as_chosen"` where nothing was asked | *line 31: the size is "as_chosen", but "choices" has no "size"* |
 | an option that no map uses | warning: *line 12: "age" can be chosen, but no map uses it* |
 | **every race has a way to an ending** | *race 9 can be chosen (line 6), but from the station first_a (line 40) no link leads on for it* |
-| every race has a required goal on every map it can reach | *on the map first_a race 4 has no required goal* |
+| every race can win every map it can reach: a required goal that is there, an order that ends the map, or the usual victory | *the race 4 has no required goal here* |
+| a required goal that is there but can never come true for a race, also by way of another goal | *the race 3 can never reach the goal hold*; a warning when something else wins the map |
+| what wins a map hangs on picks or another answer | warning: *whether the race 3 can win here hangs on its picks or on another choice* |
+| the campaign's own rules exclude each other, and `open` is there | *the player may change the rules ("open"), so they must fit together: ...* |
 | an empire has the race the player may take, without `instead`; or `instead` is the race of another empire of the map | *line 28: the player may be race 9 himself; write what the rival is then: "instead"* |
 | a condition asks for a race nobody can choose | warning: *line 44: race 11 cannot be chosen, this is never true* |
 | **every combination gives a galaxy**: the fewest players fit into every size allowed, with the rules that may be open; the empires of the list are not more than the fewest players | *13 players do not fit into a galaxy of size 0, which can be chosen (line 11)* |
@@ -304,7 +309,8 @@ From every station that can be reached one link must be sure to fit the victory,
 ## 8. Save, replay, tests
 
 - **What was chosen is part of the run**, in the section `CAMP`: `chosen <option> <value>`, for an own race `chosen picture` and `chosen picks` with its 31 numbers, `chosen rule +id` or `-id` for each rule the player changed; name and colour stand in the game as before. The lines are
-  written only for options the campaign leaves open, so saves of older campaigns stay byte for byte as they are, and they load and go on. When loading, each value is held against the campaign again. A program from before this step refuses a save with such a line, as it refuses the campaign.
+  written only for options the campaign leaves open, so saves of older campaigns stay byte for byte as they are, and they load and go on. When loading, each value is held against the campaign again. The same check (`check_run`) stands before the first map, with more behind it (`check_new_run`): the lines are written and read
+  once, and what no window offers is refused. So no run begins whose save would be refused. A rule that a later program retires is left out of the answers, as in every save. A program from before this step refuses a save with such a line, as it refuses the campaign.
 - **The same choices and the same seed give the same game**, also in the replay. A number drawn by lot is drawn from the seed of the run.
 - **Without windows** for tests and for authors: `--campaign FOLDER --campaign-choices "race=9,size=1,players=4"`, also `players=lot`, `race=own,picture=4,picks=2/0/1/...` and `rule=+id`. What is missing begins as the windows do. What is not allowed is refused with a sentence.
 - **Tests:** `tests/campaign/start_test.cpp` (forms, mistakes in both languages, the walk, the answers, the run), `tests/app/campaign_start_data_test.cpp` (the windows of the sample there and back, an own race, saved and loaded, every race of the sample to its first station; needs
