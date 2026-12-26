@@ -383,6 +383,7 @@ struct Session {
         origin.clear();
         origin_sha256.clear();
         rules_choice_pending = false;
+        rules_window.reset();
         map_camera = {};
         map_zoom = {};
         log = MessageLog{};
@@ -409,6 +410,8 @@ struct Session {
     // An original save was imported into the Remake format without a sidecar (#203): the Rules window is offered once
     // before the game continues (run() pushes it, open_import_rules_screen builds it); Accept stores the choice.
     bool rules_choice_pending = false;
+    // Held by that window: while it stands nobody has answered, and leaving the program writes nothing (#1216).
+    std::weak_ptr<void> rules_window{};
     // Language of the remake's own windows and the player's remembered rule choice per mode (#194, comfort settings
     // `language`, `last_rules_*`). `remember_rules` is called when the Rules window is accepted: it stores the choice
     // in the settings (and writes the file when there is one). Unset in tests: nothing is remembered. All three hold
