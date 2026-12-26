@@ -4155,7 +4155,7 @@
 				"ref": "Q22"
 			},
 			"issue": 938,
-			"commit": null,
+			"commit": "a27de224b",
 			"built": "2026-12-24",
 			"history": [
 				{
@@ -11843,7 +11843,7 @@
 				"ref": "157"
 			},
 			"issue": 1032,
-			"commit": null,
+			"commit": "77a8ae4a6",
 			"built": "2026-12-25",
 			"history": [
 				{
