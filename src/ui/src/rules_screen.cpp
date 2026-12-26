@@ -5,10 +5,12 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/rule_lines.hpp"
+#include "openmoo2/ui/campaign_note.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/page_buttons.hpp"
@@ -469,7 +471,13 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset All exists in Classic only");
         return;
     }
-    const std::vector<std::string> wanted = sim::preset_options(registry_, state_.mode, preset);
+    std::vector<std::string> wanted = sim::preset_options(registry_, state_.mode, preset);
+    if (open_) {  // a campaign has set the others
+        std::erase_if(wanted, [this](const std::string& id) { return !is_open(id); });
+        std::ranges::copy_if(state_.enabled, std::back_inserter(wanted),
+                             [this](const std::string& id) { return !is_open(id); });
+        std::ranges::sort(wanted);
+    }
     state_.note.clear();
     if (use_ == RulesUse::running) {
         // Only the open ones; the window says how many of the others are not as in the preset.
@@ -484,11 +492,36 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
                                   stay == 1 ? "locked entry stays as it is." : "locked entries stay as they are.");
         }
     } else {
-        state_.enabled = wanted;
+        state_.enabled = std::move(wanted);
     }
     fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset),
                        state_.enabled.size());
+}
+
+void RulesScreen::set_open(std::function<bool(std::string_view id)> open) {
+    open_ = std::move(open);
+    const auto offered = [this](const sim::RuleOptionDef& d) {
+        return sim::selectable_in(d, state_.mode) && sim::has_rule_line(d);
+    };
+    const auto all = std::ranges::count_if(registry_, offered);
+    const auto free = std::ranges::count_if(registry_, [&](const auto& d) { return offered(d) && is_open(d.id); });
+    few_open_ = free * 2 < all;
+    if (!few_open_ || free == 0) {
+        return;
+    }
+    for (const RulesPage page : {RulesPage::changes, RulesPage::fixes}) {
+        show_page(page);
+        const auto first = std::ranges::find_if(
+            lines_, [&](const RulesLine& line) { return !line.heading && is_open(rows_[line.row]->id); });
+        if (first != lines_.end()) {
+            const auto at = static_cast<std::size_t>(first - lines_.begin());
+            scroller_.show(std::min(at + scroller_.visible() / 2, lines_.size() - 1));
+            scroller_.show(at);
+            state_.cursor = first->row;
+            return;
+        }
+    }
 }
 
 // Switches one option; the steps of a galaxy setting exclude each other. A rule with several ways goes to the next one.
@@ -504,6 +537,10 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (!sim::selectable_in(def, state_.mode)) {
         state_.note = std::string{texts_of(language_).not_selectable};
         OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} cannot be selected", def.id);
+        return;
+    }
+    if (!is_open(def.id)) {
+        state_.note = std::string{kSetByCampaign.in(language_)};
         return;
     }
     state_.note.clear();
@@ -743,6 +780,9 @@ std::string RulesScreen::explained_text() const {
         if (locked(d)) {
             return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), e.text);
         }
+        if (whole_height() && !is_open(d.id)) {
+            return std::format("{} {}", kSetByCampaignHelp.in(language_), e.text);
+        }
     }
     return std::string{e.text};
 }
@@ -769,6 +809,9 @@ std::string RulesScreen::bottom_line() const {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
         if (locked(d)) {
             return std::string{running_mark_text(mark_(d.id)).in(language_)};
+        }
+        if (!is_open(d.id)) {
+            return std::string{kSetByCampaignHelp.in(language_)};
         }
         if (const sim::RuleLine* line = sim::rule_line(d.id)) {
             return std::string{language_ == Language::german ? line->de : line->en};
@@ -900,6 +943,9 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     if (has(newer_, d.id)) {
         return tx.is_new;
     }
+    if (open_ && few_open_ && is_open(d.id)) {
+        return kYourChoice.in(language_);
+    }
     return state_.mode == sim::RuleMode::classic && !d.recommended ? tx.changes_gameplay : std::string_view{};
 }
 
@@ -979,7 +1025,8 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     // Behind the name: why a click did nothing, else the same remark as in the list.
     std::string remark = state_.note;
     if (remark.empty() && state_.cursor && !state_.at_preset && !state_.at_page) {
-        const std::string_view tag = tag_of(*rows_[*state_.cursor]);
+        const sim::RuleOptionDef& at = *rows_[*state_.cursor];
+        const std::string_view tag = is_open(at.id) ? tag_of(at) : kSetByCampaign.in(language_);
         remark = tag.empty() ? std::string{} : std::format("({})", tag);
     }
     painter.text(text, {x + w + 12, y + 2}, remark);

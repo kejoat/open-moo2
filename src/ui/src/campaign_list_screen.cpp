@@ -81,6 +81,20 @@ void CampaignListScreen::choose(std::size_t row) {
     chosen_ = row;
     scroller_.show(row);
     buttons_.enable(0, rows_[row].playable);
+    // A level this campaign does not have gives way to the next one it has.
+    for (std::size_t n = 0; n < kCampaignLevels && !level_open(level_); ++n) {
+        level_ = (level_ + 1) % kCampaignLevels;
+    }
+}
+
+bool CampaignListScreen::level_open(std::size_t level) const noexcept {
+    return !chosen_ || rows_[*chosen_].level_later || rows_[*chosen_].levels.at(level);
+}
+
+void CampaignListScreen::take_level(std::size_t level) {
+    if (level_open(level) && !(chosen_ && rows_[*chosen_].level_later)) {
+        level_ = level;
+    }
 }
 
 Transition CampaignListScreen::start() const {
@@ -120,7 +134,7 @@ Transition CampaignListScreen::key(const InputEvent& e) {
             break;
         case Key::character:
             if (e.character >= '1' && e.character < static_cast<char>('1' + kCampaignLevels)) {
-                level_ = static_cast<std::size_t>(e.character - '1');
+                take_level(static_cast<std::size_t>(e.character - '1'));
             }
             break;
         default:
@@ -151,7 +165,7 @@ Transition CampaignListScreen::handle(const InputEvent& e) {
     }
     for (std::size_t l = 0; l < kCampaignLevels; ++l) {
         if (campaign_level_rect(l).contains(e.pos)) {
-            level_ = l;
+            take_level(l);
             return Transition::stay();
         }
     }
@@ -211,7 +225,17 @@ void CampaignListScreen::draw(Surface& surface) {
     }
 
     // The difficulty.
-    for (std::size_t l = 0; l < kCampaignLevels; ++l) {
+    const bool later = chosen_ && rows_[*chosen_].playable && rows_[*chosen_].level_later;
+    if (later) {
+        constexpr Bilingual kLater{"You choose the difficulty in the next window.",
+                                   "Den Schwierigkeitsgrad wählst du im nächsten Fenster."};
+        const render::Rect r = campaign_level_rect(0);
+        painter.text(kDim, {r.x, r.y + kTextDown}, kLater.in(language_));
+    }
+    for (std::size_t l = 0; l < kCampaignLevels && !later; ++l) {
+        if (!level_open(l)) {
+            continue;  // this campaign has no such level
+        }
         const render::Rect r = campaign_level_rect(l);
         painter.lamp(art.switches[l == level_ ? 1 : 0], {r.x, r.y + 3});
         painter.text(l == level_ ? kLabel : kDim, {r.x + kLevelText, r.y + kTextDown}, kLevelNames[l].in(language_));

@@ -124,6 +124,9 @@ public:
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     // As GalaxySettingsScreen::follow_window, for the window opened from here.
     void follow_window(sim::ShapeNow now) { shape_now_ = std::move(now); }
+    // Before a campaign (#994): which rules the player may switch. The others stand as they are and say who has set
+    // them; a preset changes the open ones only. The list begins at the first open one when there are few.
+    void set_open(std::function<bool(std::string_view id)> open);
 
 protected:
     void canvas_changed() override;
@@ -165,6 +168,7 @@ private:
     // For a rule with more than two ways: the way that is chosen.
     [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
     [[nodiscard]] bool switched_on(const sim::RuleOptionDef& def) const;
+    [[nodiscard]] bool is_open(std::string_view id) const { return !open_ || open_(id); }
     void draw_choices(NativePainter& painter) const;
     void draw_list(NativePainter& painter) const;
     void draw_explanation(NativePainter& painter) const;  // Classic
@@ -184,6 +188,8 @@ private:
     ButtonRow buttons_;
     FrameSides sides_;
     bool galaxy_offered_ = false;
+    std::function<bool(std::string_view)> open_{};  // unset = every rule
+    bool few_open_ = false;                         // most are set by a campaign: the open ones have a remark
     RulesUse use_ = RulesUse::new_game;
     sim::MarkOf mark_ = sim::running_mark;
     std::function<bool()> done_{};

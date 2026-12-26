@@ -27,7 +27,11 @@ int stat_cost(const RaceRules& r, std::size_t group, std::size_t option) noexcep
 // those that cost picks: that only shows while a refusal box stands, when the screen displays the state of the refused
 // click (penalties 14: the options of cost 0 to 3 look closed).
 bool beyond_limit(const CustomRace& race, const RaceRules& rules, int cost) noexcept {
-    return race.penalties(rules) - cost > kCustomRacePenaltyLimit;
+    return race.penalties(rules) - cost > race.limits.give_back;
+}
+
+bool bit(std::uint32_t bits, std::size_t index) noexcept {
+    return (bits >> index & 1U) != 0;
 }
 
 }  // namespace
@@ -57,6 +61,22 @@ std::size_t CustomRace::opposite(std::size_t index) noexcept {
             return kRandomResearch;
         default:
             return kAbilityOptions;
+    }
+}
+
+void RaceLimits::close(int pick, std::optional<int> option) noexcept {
+    constexpr int kGroups = static_cast<int>(kStatGroups), kHome = 15, kFirstAbility = 10;
+    constexpr std::uint8_t kAll = 0x0F;
+    if (pick == 0) {
+        government |= option ? static_cast<std::uint8_t>(1U << static_cast<unsigned>(*option)) : kAll;
+    } else if (pick >= 1 && pick <= kGroups) {
+        stat[static_cast<std::size_t>(pick - 1)] |=
+            option ? static_cast<std::uint8_t>(1U << static_cast<unsigned>(*option - 1)) : kAll;
+    } else if (pick == kHome) {
+        ability |= (option.value_or(1) > 0 ? 1U << kRichHome : 0U) | (option.value_or(-1) < 0 ? 1U << kPoorHome : 0U);
+    } else if (pick >= kFirstAbility && pick < static_cast<int>(kPickBytes)) {
+        // The poor home shares its byte with the rich one, so the abilities behind it stand one further.
+        ability |= 1U << static_cast<unsigned>(pick - kFirstAbility + (pick > kHome ? 1 : 0));
     }
 }
 
@@ -99,7 +119,7 @@ std::array<std::int8_t, kPickBytes> CustomRace::to_picks() const noexcept {
 
 // Points left of the budget and the score multiplier they give.
 int CustomRace::picks_left(const RaceRules& rules) const noexcept {
-    int left = kCustomRaceBudget;
+    int left = limits.picks;
     for (std::size_t g = 0; g < kStatGroups; ++g) {
         if (stat[g] != 0) {
             left -= stat_cost(rules, g, stat[g] - 1U);
@@ -125,7 +145,7 @@ PickLook CustomRace::stat_look(const RaceRules& rules, std::size_t group, std::s
     if (stat[group] == option + 1) {
         return PickLook::selected;
     }
-    if (group == kFoodGroup && ability[kRockEater]) {
+    if ((group == kFoodGroup && ability[kRockEater]) || bit(limits.stat[group], option)) {
         return PickLook::disabled;
     }
     // Replacing the option taken in the group gives its cost back.
@@ -139,6 +159,9 @@ PickLook CustomRace::government_look(const RaceRules& rules, std::size_t index, 
     if (government == index) {
         return PickLook::selected;
     }
+    if (bit(limits.government, index)) {
+        return PickLook::disabled;
+    }
     const int cost = rules.government_cost[index];
     const int refund = rules.government_cost[government % kGovernments];
     return cost - refund > picks_left(rules) + bonus || beyond_limit(*this, rules, cost) ? PickLook::disabled
@@ -148,6 +171,9 @@ PickLook CustomRace::government_look(const RaceRules& rules, std::size_t index, 
 PickLook CustomRace::ability_look(const RaceRules& rules, std::size_t index, int bonus) const noexcept {
     if (ability[index]) {
         return PickLook::selected;
+    }
+    if (bit(limits.ability, index)) {
+        return PickLook::disabled;
     }
     const int cost = rules.ability_cost[index];
     const std::size_t other = opposite(index);
@@ -186,7 +212,7 @@ namespace {
 CustomRace::Click keep_or_undo(CustomRace& race, const CustomRace& before, const RaceRules& rules,
                                CustomRace* applied) noexcept {
     const int after = race.penalties(rules);
-    if (after > kCustomRacePenaltyLimit && after > before.penalties(rules)) {
+    if (after > race.limits.give_back && after > before.penalties(rules)) {
         if (applied != nullptr) {
             *applied = race;
         }
@@ -205,6 +231,9 @@ CustomRace::Click CustomRace::click_stat(const RaceRules& rules, std::size_t gro
         }
         return Click::refused_rock_eater;
     }
+    if (bit(limits.stat[group], option)) {
+        return Click::refused_closed;
+    }
     const CustomRace before = *this;
     stat[group] = stat[group] == option + 1 ? std::uint8_t{0} : static_cast<std::uint8_t>(option + 1);
     return keep_or_undo(*this, before, rules, applied);
@@ -212,6 +241,9 @@ CustomRace::Click CustomRace::click_stat(const RaceRules& rules, std::size_t gro
 
 CustomRace::Click CustomRace::click_government(const RaceRules& rules, std::size_t index,
                                                CustomRace* applied) noexcept {
+    if (bit(limits.government, index)) {
+        return Click::refused_closed;
+    }
     const CustomRace before = *this;
     government = static_cast<std::uint8_t>(index);
     return keep_or_undo(*this, before, rules, applied);
@@ -219,6 +251,9 @@ CustomRace::Click CustomRace::click_government(const RaceRules& rules, std::size
 
 // Clicks on the three kinds of option. `applied` receives the refused state, which the screen still shows.
 CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t index, CustomRace* applied) noexcept {
+    if (bit(limits.ability, index)) {
+        return Click::refused_closed;
+    }
     const CustomRace before = *this;
     if (ability[index]) {
         ability[index] = false;
@@ -237,7 +272,22 @@ CustomRace::Click CustomRace::click_ability(const RaceRules& rules, std::size_t 
 }
 
 void CustomRace::clear() noexcept {
-    *this = CustomRace{};
+    *this = CustomRace{.limits = limits};
+    drop_closed();
+}
+
+void CustomRace::drop_closed() noexcept {
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        if (stat[g] != 0 && bit(limits.stat[g], stat[g] - 1U)) {
+            stat[g] = 0;
+        }
+    }
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        ability[a] = ability[a] && !bit(limits.ability, a);
+    }
+    for (std::uint8_t g = 0; g < kGovernments && bit(limits.government, government); ++g) {
+        government = g;
+    }
 }
 
 }  // namespace openmoo2::sim

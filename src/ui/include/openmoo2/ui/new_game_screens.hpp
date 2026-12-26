@@ -30,6 +30,7 @@
 #include "openmoo2/sim/race_description.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/campaign_note.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
@@ -287,6 +288,8 @@ public:
     // pages of the settings.
     using Now = std::function<std::pair<Language, sim::GalaxyOptions>()>;
     void follow(Now now) { now_ = std::move(now); }
+    // Remake, before a campaign (#994): only these values can be chosen, everything else says who has set it.
+    void limit(OptionLimits limits);
     // The tooltip (comfort `tooltips`) at a screen point; "" = none.
     [[nodiscard]] std::string tooltip(render::Point at) const;
 
@@ -294,6 +297,11 @@ private:
     // After another size or number: what fits, and the sentence about it.
     void settle_empires();
     [[nodiscard]] bool number_changed() const;
+    // The same page before a campaign.
+    [[nodiscard]] std::vector<int> open_values(std::size_t option) const;
+    void step_limited(std::size_t option, int by);
+    Transition handle_limited(const InputEvent& event);
+    [[nodiscard]] std::string limited_tooltip(render::Point at) const;
     void look_again();  // asks `now_` and whether a window over this one changed the number in `room_`
 
     std::shared_ptr<const NewGameOptionsArt> art_;
@@ -304,6 +312,8 @@ private:
     sim::GalaxyOptions galaxy_{};
     Language language_ = Language::english;
     Now now_{};
+    std::optional<OptionLimits> limits_{};
+    int wanted_ = 0;  // the number of empires the player took last; a smaller galaxy may hold fewer
 };
 
 // ---- race selection --------------------------------------------------------------------------------------------
@@ -338,6 +348,7 @@ struct RaceSelectArt {
     std::array<render::ParagraphLayout, kRaceButtons> descriptions{};
     // Several people at one computer: the note in the portrait's window when another one has the race (#291).
     render::ParagraphLayout taken_note{};
+    render::ParagraphStyle note_style{};  // of that note, for the one of a campaign
     // The last button of the picture choice: the custom race used last (PATCH13.LBX 1), its sentence and name (#844).
     std::array<std::shared_ptr<const render::Sprite>, 2> last_race_button{};  // null = not offered
     render::ParagraphLayout last_race_description{};
@@ -362,8 +373,10 @@ struct RaceSelectState {
     bool picture_mode = false;
     // The screen fades in without the portrait; the portrait is drawn right after the fade (verified 2026-12-16).
     bool portrait_visible = true;
-    std::array<bool, kRaceButtons> taken{};  // races another human has chosen: a note for the portrait, no click
-    bool lit = true;                         // a click on a taken race puts its button's light out
+    std::array<bool, kRaceButtons> taken{};   // races another human has chosen: a note for the portrait, no click
+    std::array<bool, kRaceButtons> closed{};  // races a campaign does not allow (#994): dark, with a note, no click
+    render::ParagraphLayout closed_note{};
+    bool lit = true;  // a click on a taken race puts its button's light out
 };
 
 void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSelectState& state,
@@ -401,6 +414,9 @@ public:
         state_.taken = taken;
         cancel_ = std::move(cancel);
     }
+    // Remake, before a campaign (#994): the races it does not allow, and what stands in the place of their portrait
+    // (UTF-8).
+    void set_closed(const std::array<bool, kRaceButtons>& closed, std::string_view note);
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
@@ -768,6 +784,8 @@ public:
                      const std::optional<std::string>& name = std::nullopt);
     // What Escape does (nothing when unset): back to the race selection.
     void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
+    // Of the program's own refusals (a pick a campaign has closed).
+    void set_language(Language language) noexcept { language_ = language; }
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
     [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }
     // None while a warning stands over the sheet: the original switches its help off as long as the box is open
@@ -792,12 +810,15 @@ private:
     Transition accept();
     [[nodiscard]] render::Rect field(std::size_t button) const;  // 0 clear, 1 accept
     void refuse(std::size_t message, const sim::CustomRace& shown);
+    void refuse(std::string text, const sim::CustomRace& shown);
+    [[nodiscard]] std::string too_much_given_back() const;
     std::shared_ptr<const CustomRaceArt> art_;
     Accept accept_;
     std::function<Transition()> cancel_{};
     CustomRaceState state_{};
     PassClock passes_{PassClock::kHalfTimerPasses};
     sim::CustomRace kept_{};  // the race to return to when the refusal box closes
+    Language language_ = Language::english;
     FrameSides sides_;
 };
 
