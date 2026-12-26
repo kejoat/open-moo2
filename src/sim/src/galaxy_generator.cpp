@@ -3328,16 +3328,17 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
         return Unexpected{"nebula picture " + std::to_string(inputs.nebula_width) + " x " +
                           std::to_string(inputs.nebula_height) + " does not fit the map"};
     }
+    const std::string players = settings.secret_players ? "a secret number of" : std::to_string(settings.players);
     try {
         OPENMOO2_LOG_INFO(
             "sim", "galaxy generator: seed {}, size {}, age {}, {} players, difficulty {}, start tech {}, options {}",
-            settings.seed, static_cast<int>(settings.size), static_cast<int>(settings.age),
-            static_cast<int>(settings.players), static_cast<int>(settings.difficulty), static_cast<int>(settings.tech),
+            settings.seed, static_cast<int>(settings.size), static_cast<int>(settings.age), players,
+            static_cast<int>(settings.difficulty), static_cast<int>(settings.tech),
             settings.options.any() ? "changed" : "original");
         return Generator(rules, inputs, settings).run();
     } catch (const NoPlaceError& e) {
         OPENMOO2_LOG_INFO("sim", "galaxy generator: seed {}: {} homes found no place on {} maps", settings.seed,
-                          static_cast<int>(settings.players), kMostTries);
+                          players, kMostTries);
         return Unexpected{std::string{e.what()}};
     } catch (const std::exception& e) {
         OPENMOO2_LOG_TRACE("sim", "galaxy generator failed (seed {}): {}", settings.seed, e.what());
