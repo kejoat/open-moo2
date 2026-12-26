@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q109",
+			"when": "now",
+			"issue": 1177,
+			"title": "Shall we tell the makers of the picture library about two faults we found?",
+			"asked": "2026-12-26",
+			"about": "Your own pictures may now be JPEG, WebP, BMP, TGA and GIF, with the library Wuffs, as you decided. While testing we found two weak places: the compiler of Microsoft leaves out a check in the reader for packed BMP pictures, and one harmless-looking call could let other compilers do the same. In our program both are made safe. The makers of the library do not know about it. Nobody has written to them, because contact with others needs your word.",
+			"options": [
+				{ "key": "a", "name": "Prepare a report, you send it", "means": "We write a short, friendly text with an example that shows both faults. You send it under the name you like. It would name neither your data nor the original game." },
+				{ "key": "b", "name": "Say nothing", "means": "Our program stays safe. Others who use the library keep the weak places until somebody else finds them." }
+			],
+			"recommend": "a",
+			"why": "It helps everybody who uses the library, and a repair there means that we can drop our own way around it later."
+		},
+		{
 			"id": "Q108",
 			"when": "now",
 			"issue": 1345,
