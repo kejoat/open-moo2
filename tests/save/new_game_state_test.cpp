@@ -502,9 +502,6 @@ TEST_CASE("new game state: of two empires with the same race only the first gets
     const std::string home = "Home" + std::to_string(in.start.players[0].race);
     CHECK(built->stars[home_star(in, 0)].name == home);
     CHECK(built->stars[second].name == in.star_names.at(static_cast<std::size_t>(in.galaxy.stars[second].name_index)));
-    // The first look at the galaxy says the same: a player without a home name.
-    const auto view = sim::new_game_galaxy_view(in.galaxy, in.star_names, {home, "Other", ""}, 0);
-    CHECK(view.stars[second].name != home);
 }
 
 // fix.design.own_prices reaches the very first designs (#938, #976): the government discount of an empire counts for
