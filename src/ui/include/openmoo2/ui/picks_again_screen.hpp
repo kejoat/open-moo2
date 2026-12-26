@@ -40,7 +40,10 @@ public:
                      bool fix_owned_price = true);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "picks-again"; }
-    [[nodiscard]] ScreenHelp help() const override { return help::custom_race(); }
+    // None while the introduction or a warning is open (docs/re/help-areas.md).
+    [[nodiscard]] ScreenHelp help() const override {
+        return introduction_ || !warning_.empty() ? ScreenHelp{} : help::custom_race();
+    }
     Transition handle(const InputEvent& event) override;
     // The introduction and a warning go when the button is let go, wherever; the sheet follows the button itself.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
