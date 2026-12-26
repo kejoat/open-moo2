@@ -195,11 +195,33 @@ ConfigLocation locate_config(const Options& options, const ConfigPlaces& places)
         return at;
     }
     if (!places.user_dir.empty()) {
-        return all_in(ConfigPlace::user, places.user_dir,
-                      places.program_dir.empty() ? "the user's folder: this package keeps no files beside the program"
-                                                 : "the user's folder: the program's folder cannot be written to");
+        if (places.program_dir.empty()) {
+            return all_in(ConfigPlace::user, places.user_dir,
+                          "the user's folder: this package keeps no files beside the program");
+        }
+        ConfigLocation at =
+            all_in(ConfigPlace::user, places.user_dir, "the user's folder: the program's folder cannot be written to");
+        at.beside = places.program_dir / kConfigFileName;
+        return at;
     }
     return {.why = "no folder for it is known; the defaults are used"};
+}
+
+// A start as administrator leaves such a file behind (#1345).
+std::string file_beside(const ConfigLocation& at) {
+    std::error_code ec;
+    if (at.beside.empty() || !fs::exists(at.beside, ec)) {
+        return {};
+    }
+    const std::optional<std::string> bytes = read_text(at.beside);
+    const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
+    const std::string holds = text ? std::format("{} of its settings are not the default",
+                                                 changed_settings(parse_config(*text).config).size())
+                                   : std::string{"it cannot be read"};
+    return std::format(
+        "the file '{}' beside the program does not count: this start cannot change it, so it is not the "
+        "player's own; {}",
+        content::to_utf8(at.beside), holds);
 }
 
 // Reads a configuration file; what is not understood becomes a warning.
