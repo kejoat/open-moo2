@@ -238,6 +238,46 @@ bool GameMenuScreen::on_pager(render::Point at) const {
            render::Rect{o.x + kPager.x, o.y + kPager.y, kPager.w, kPager.h}.contains(at);
 }
 
+MarkFields GameMenuScreen::mark_fields() const {
+    MarkFields out;
+    const bool save = state_.page == GameMenuPage::save;
+    if (closing_ || state_.slide || !(save || state_.page == GameMenuPage::load)) {
+        return out;
+    }
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    // All of the line with its icon; the middle lies in the field that reacts.
+    constexpr std::int32_t kAcross = kIconX + 10 - kRowX;
+    for (std::size_t i = 0; i < kSaveRows; ++i) {
+        const std::int32_t down = static_cast<std::int32_t>(i) * kRowPitch;
+        out.places.push_back({o.x + kRowX - 1, o.y + kRowY + down - 2, kAcross, kRowHeight + 2});
+    }
+    const auto& buttons = save ? art_->save_buttons : art_->load_buttons;
+    const auto& at = save ? kSaveButtonAt : kLoadButtonAt;
+    for (std::size_t b = 0; b < buttons.size(); ++b) {
+        if (buttons[b][0]) {
+            out.places.push_back({o.x + at[b].x, o.y + at[b].y, buttons[b][0]->size.w, buttons[b][0]->size.h});
+        }
+    }
+    if (!save && state_.lists.size() > 1) {  // its left half goes back, the right one on
+        const std::int32_t half = kPager.w / 2;
+        out.places.push_back({o.x + kPager.x, o.y + kPager.y, half, kPager.h});
+        out.places.push_back({o.x + kPager.x + half, o.y + kPager.y, kPager.w - half, kPager.h});
+    }
+    // The slot used last, else the first one with a game.
+    if (state_.list < state_.lists.size()) {
+        const auto& rows = state_.lists[state_.list].rows;
+        const auto ready = [](const SaveRow& r) { return r.state == SaveRow::State::ready; };
+        const bool last = state_.list == 0 && state_.last_slot >= 1 && state_.last_slot <= static_cast<int>(kSaveRows);
+        const auto found = std::ranges::find_if(rows, ready);
+        if (last && (save || ready(rows[static_cast<std::size_t>(state_.last_slot) - 1]))) {
+            out.first = static_cast<std::size_t>(state_.last_slot) - 1;
+        } else if (!save && found != rows.end()) {
+            out.first = static_cast<std::size_t>(found - rows.begin());
+        }
+    }
+    return out;
+}
+
 // Turns to the next or previous save list.
 void GameMenuScreen::turn_list(bool forward) {
     const std::size_t n = state_.lists.size();

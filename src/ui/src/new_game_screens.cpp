@@ -1122,6 +1122,19 @@ std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
     return out;
 }
 
+MarkFields NewGameOptionsScreen::mark_fields() const {
+    MarkFields out;
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {  // the plate is the wider of the two
+        const render::Rect& picture = kOptionPictureField[k];
+        const render::Rect& plate = kOptionPlateField[k];
+        out.places.push_back({plate.x, picture.y, plate.w, plate.y + plate.h - picture.y});
+    }
+    out.places.insert(out.places.end(), kOptionSwitchField.begin(), kOptionSwitchField.end());
+    out.places.insert(out.places.end(), kOptionButtonField.begin(), kOptionButtonField.end());
+    out.first = out.places.size() - 1;
+    return out;
+}
+
 Transition NewGameOptionsScreen::handle(const InputEvent& e) {
     if (limits_) {
         return handle_limited(e);
@@ -1437,6 +1450,21 @@ std::vector<HeldButton> RaceSelectScreen::held_buttons() const {
                                   : last_race                         ? art_->last_race_button[0].get()
                                                                       : art_->buttons[b][0].get(),
                        .at = o});
+    }
+    return out;
+}
+
+MarkFields RaceSelectScreen::mark_fields() const {
+    MarkFields out;
+    for (std::size_t b = 0; b < buttons(); ++b) {
+        if (state_.taken[b]) {
+            continue;
+        }
+        if (b == state_.highlight) {
+            out.first = out.places.size();
+        }
+        const render::Point o = race_button_origin(b);
+        out.places.push_back({o.x, o.y, kRaceButtonWidth, kRaceButtonHeight});
     }
     return out;
 }
@@ -2057,6 +2085,17 @@ std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
     return std::nullopt;
 }
 
+MarkFields BannerScreen::mark_fields() const {
+    MarkFields out;
+    for (std::size_t c = 0; c < art_->banners.size(); ++c) {
+        if (!taken_.at(c)) {
+            const render::Point at = banner_at_place(c, art_->banners.size());
+            out.places.push_back({at.x, at.y, art_->banners[c]->size.w, art_->banners[c]->size.h});
+        }
+    }
+    return out;
+}
+
 Transition BannerScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
         OPENMOO2_LOG_DEBUG("ui", "banner colour: cancelled with Escape");
@@ -2501,6 +2540,18 @@ bool CustomRaceScreen::edit_name(const InputEvent& e) {
     return true;
 }
 
+MarkFields CustomRaceScreen::mark_fields() const {
+    MarkFields out;
+    if (!state_.warning.empty()) {
+        return out;  // every key closes the box
+    }
+    for (const CustomOption& o : custom_options()) {
+        out.places.push_back(custom_option_field(o));
+    }
+    out.places.insert(out.places.end(), {kCustomNameField, field(0), field(1)});
+    return out;
+}
+
 Transition CustomRaceScreen::handle(const InputEvent& e) {
     if (!state_.warning.empty()) {
         // Any click or key closes the box; the kept state returns.
@@ -2517,8 +2568,10 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     }
     if (e.type == InputEvent::Type::key_down) {
         if (state_.editing_name) {
-            // Typing into the name.
-            if (e.key == Key::backspace) {
+            // Typing into the name. Enter ends it in the Remake; in Classic it is a click where the pointer is.
+            if (e.key == Key::enter) {
+                state_.editing_name = false;
+            } else if (e.key == Key::backspace) {
                 if (!state_.name.empty()) {
                     state_.name.pop_back();
                 }
