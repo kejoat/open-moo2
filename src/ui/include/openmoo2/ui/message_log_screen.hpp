@@ -67,6 +67,7 @@ private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
     [[nodiscard]] std::optional<std::size_t> chip_at(render::Point at) const noexcept;
     void move_focus(int direction);
+    void page(int rows);
     Transition key(const InputEvent& event);
 
     std::shared_ptr<const MetalArt> art_;

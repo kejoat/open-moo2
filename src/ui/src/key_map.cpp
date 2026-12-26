@@ -29,6 +29,17 @@ bool same_key(const KeyChord& a, const KeyChord& b) noexcept {
     return a.kind == b.kind && a.code == b.code && (punctuation || a.shift == b.shift);
 }
 
+// The action whose key opens and closes the window; empty for every other screen.
+std::string_view window_action(std::string_view screen) noexcept {
+    if (screen == "message-log") {
+        return "message_log";
+    }
+    if (screen == "notes") {
+        return "notes";
+    }
+    return screen == "build-lists" ? "build_lists" : "";
+}
+
 // The key event as if the chord had been pressed.
 InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
     event.shift = chord.shift;
@@ -128,10 +139,16 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
         return event;
     }
     const bool typed = pressed.kind == KeyChord::Kind::character || pressed.kind == KeyChord::Kind::space;
+    const std::string_view closes = window_action(screen);
     bool moved_away = false;
     for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
         const KeyAction& action = kKeyActions[i];
         for (std::size_t slot = 0; slot < 2; ++slot) {
+            // The player's own key of a window closes it, too; the window knows only the program's key.
+            if (!closes.empty() && action.id == closes && !bindings.keys[i][slot].none() &&
+                same_key(bindings.keys[i][slot], pressed)) {
+                return with_key(event, action.keys[0]);
+            }
             if (!in_key_scope(action.scope[slot], screen)) {
                 continue;
             }

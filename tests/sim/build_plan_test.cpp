@@ -115,3 +115,17 @@ TEST_CASE("build plan: the list's closing item replaces the other endless one at
     CHECK(queue_of(sim::plan_build_list(view_of({sim::kQueueTradeGoods}, some), list, nothing)) ==
           Items{1, sim::kQueueTradeGoods});
 }
+
+TEST_CASE("build plan: what a bigger building has replaced is known (#1350)", "[sim][build-lists]") {
+    const auto with = [](int standing) { return [standing](int id) { return id == standing; }; };
+    CHECK(sim::building_replaced(0x28, with(8)));  // a base in orbit by either bigger one
+    CHECK(sim::building_replaced(0x28, with(0x29)));
+    CHECK(sim::building_replaced(8, with(0x29)));
+    CHECK_FALSE(sim::building_replaced(8, with(0x28)));  // the smaller one replaces nothing
+    CHECK_FALSE(sim::building_replaced(0x29, with(8)));
+    CHECK_FALSE(sim::building_replaced(0x28, with(0x28)));
+    const auto plan = sim::plan_build_list(view_of({}, {2}), {0x28, 2, 0x29},
+                                           [&](std::int16_t code) { return sim::building_replaced(code, with(8)); });
+    CHECK(queue_of(plan) == Items{2});
+    CHECK(plan.waiting == Items{0x29});  // the biggest one still waits for its technology
+}

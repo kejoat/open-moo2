@@ -7,14 +7,15 @@ forced off in Classic, change no rule and no random draw and write nothing into 
 
 **J** ("jump") on the galaxy map (switch `find_by_name`, default on) opens a window in the metal look: an input line and the list
 of what matches, narrowing with every letter. **Enter** or a click goes there; Escape, a right click or a click beside
-the window closes it. Up / Down / Page Up / Page Down / Home / End and the wheel move in the list.
+the window closes it. Up / Down / Page Up / Page Down / Home / End and the wheel move in the list; the marked entry is
+always one that is seen (after the wheel the one under the pointer, #1346).
 
 | Kind | What is in the list | Going there |
 |---|---|---|
 | Star | stars whose name the player knows (explored, or the name shows on the map) | the star's box |
 | Colony | the player's own colonies (name of the planet) | the colony screen |
 | Fleet | the fleets the player sees: own ones under the first ship's name, others under the empire's (a monster under its own); the detail says how many ships and where | the fleet panel |
-| Leader | the leaders of the leaders screen (hired or offered); the detail holds the title and the post | the star of a colony leader, the fleet of a ship officer; without a post the leaders screen |
+| Leader | the leaders of the leaders screen (hired or offered); the detail holds the title and the post | the star of a colony leader, the fleet of a ship officer; without a post, or while the ship is in a refit (it belongs to no fleet then, #1354), the leaders screen |
 
 - A zoomed-in map first moves so that the star is in the middle (as far as the galaxy's borders allow). The same jump is
   used by the message log, with its check of what the player may know (`event_place_known`).
@@ -38,7 +39,8 @@ One note per star and empire: a sign (attack, defend, settle, avoid, note) and a
 - **On the map** each note is a small plate with its letter (A, D, S, X, N; German A, V, B, X, N) in the sign's colour
   at the lower right of the star. With the pointer on the star or the plate the words are shown.
 - **B on the map** lists all notes: a click or Enter goes to the star, a right click or E changes a note, Del removes it,
-  NEW NOTE chooses a star by name (the find window with stars only).
+  NEW NOTE or N chooses a star by name (the find window with stars only). Up / Down / Page Up / Page Down / Home / End move the
+  mark, which is always on a note that is seen: Del never removes another one (#1346). B or the player's own key closes the list.
 - A note may stand at any star, also one without a known name (the list then says "Unknown star"): it is the player's own
   writing and tells nothing he did not write.
 - With several humans at one computer every empire has its own notes; nothing is shown while nobody has sat down.
