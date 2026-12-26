@@ -47,9 +47,25 @@ struct ResearchRules {
     bool fix_turns_shown = false;
     // opt.research.keep_surplus: what lies beyond the cost waits for the next field (#706).
     bool keep_surplus = false;
+    // opt.research.dearer_late_fields: every level of a repeatable field costs `hyper_step` more (#1016).
+    bool dearer_late_fields = false;
     std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion
     // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};
+
+    // The points a field takes with the rules of the game, a repeatable one after `completions` levels. The one place
+    // for this number: the turn step, the estimates, the history and every window ask here.
+    [[nodiscard]] std::int64_t cost_of(int field, int completions = 0) const noexcept {
+        const std::int64_t base = field_cost[static_cast<std::size_t>(field)];
+        if (field < kFirstRepeatField) {
+            return base;
+        }
+        return base + static_cast<std::int64_t>(completions + (dearer_late_fields ? 1 : 0)) * hyper_step;
+    }
+    // What 1.31 shows beyond the cost of a repeatable field; with the dearer levels its number is the right one.
+    [[nodiscard]] std::int32_t shown_too_much() const noexcept {
+        return fix_repeat_cost_shown || dearer_late_fields ? 0 : hyper_step;
+    }
 
     // Reads and validates every research.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<ResearchRules, std::string> from_rule_file(const RuleFile& file);

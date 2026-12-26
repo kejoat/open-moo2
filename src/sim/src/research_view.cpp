@@ -69,12 +69,13 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         slot.field = static_cast<std::uint8_t>(field);
         slot.repeatable = field >= kFirstRepeatField;
         slot.target = box_mode && field == target_field;
-        std::int32_t cost = rules.field_cost[f];
+        slot.next_cost = rules.field_cost[f];  // what the next breakthrough really takes, whatever is shown
+        std::int32_t cost = slot.next_cost;
         if (slot.repeatable) {
             slot.repeat_number = static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + 1U;
             // 1.31 counts the level one higher while the box is open, for the cost too: 10000 more than it takes.
-            cost += rules.hyper_step *
-                    (static_cast<std::int32_t>(slot.repeat_number) - (rules.fix_repeat_cost_shown ? 1 : 0));
+            slot.next_cost = static_cast<std::int32_t>(rules.cost_of(field, static_cast<int>(slot.repeat_number) - 1));
+            cost = slot.next_cost + rules.shown_too_much();
             slot.lines.push_back({static_cast<std::uint16_t>(field + 0x81), false, false});
         } else {
             for (const std::int32_t app : rules.field_apps[f]) {
@@ -88,8 +89,6 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         }
         slot.remaining = std::max(cost - accumulated, 0);
         slot.cost = cost;
-        // What the next breakthrough really takes, whatever is shown.
-        slot.next_cost = slot.repeatable && !rules.fix_repeat_cost_shown ? cost - rules.hyper_step : cost;
         slot.all_lines = free_research || is_special_research_field(field);
         for (ResearchLine& line : slot.lines) {
             // A repeatable field's line carries the numeral, so it never equals the target app's plain name.
