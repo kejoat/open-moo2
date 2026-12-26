@@ -884,7 +884,7 @@ std::string turn_not_saved_text(const Session& session) {
     return std::format(
         "{} {}", not_saved_text(session, session.turn_save_dir, "AUTOSAVE"),
         session.language == Language::german
-            ? "Von den älteren automatischen Spielständen geht keiner verloren. OpenMOO2 versucht es in jedem Zug "
+            ? "Von den älteren automatischen Spielständen geht keiner verloren. OpenMOO2 versucht es in jedem Spielzug "
               "wieder."
             : "None of the older automatic saves is lost. OpenMOO2 tries again every turn.");
 }

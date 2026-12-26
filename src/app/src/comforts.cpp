@@ -629,7 +629,8 @@ void Comforts::ask_quick_load() {
         const std::string words = held     ? held_save_text(session_, path)
                                   : !state ? damaged_save_text(session_, path)
                                            : std::string{};
-        message("quick save not readable", !words.empty() ? words : "The quick save cannot be loaded (see the log file)",
+        message("quick save not readable",
+                !words.empty() ? words : "The quick save cannot be loaded (see the log file)",
                 !words.empty() ? words : "Der Schnellspeicherstand lässt sich nicht laden (siehe Logdatei)");
         return;
     }
