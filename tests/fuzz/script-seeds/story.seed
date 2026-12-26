@@ -1,0 +1,8 @@
+on('turn_end', function(e)
+  if e.turn >= 2 and not game.flag('sent') and game.treasury('player') < 200 then
+    act.give_money('player', 250)
+    act.message('story.help')
+    act.set_flag('sent', true)
+  end
+end)
+on('turn_start', function(e) act.add('n', e.turn) end)

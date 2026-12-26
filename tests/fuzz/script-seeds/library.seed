@@ -1,0 +1,8 @@
+local t = {5, 3, 9, 1, 'x', k = 2.5}
+local function f(...) return select('#', ...), ... end
+on('battle_round', function(e)
+  local ok, why = pcall(function() for k, v in pairs(t) do t[k] = tostring(v):rep(3) end error({}) end)
+  local s = table.concat({f('a', 'b', 'c')}, ','):gsub('%a+', string.upper)
+  table.sort(t, function(a, b) return tostring(a) < tostring(b) end)
+  act.add('c', #s + utf8.len('\xC3\xA4\xE2\x82\xAC'))
+end)
