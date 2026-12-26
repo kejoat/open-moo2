@@ -125,6 +125,51 @@ void give_orders(app::Session& s, std::uint32_t roll) {
     }
 }
 
+// Now and then a refit of a ship in orbit, a bought item, ships that go to another star.
+void give_large_orders(app::Session& s, std::uint32_t roll) {
+    constexpr int kShipKind = 0x11, kShipStar = 0x65;
+    constexpr std::uint8_t kDesigns = 5;
+    const auto empire = s.viewer;
+    const auto give = [&](const auto& order) {
+        return app::issue_command(s, {.player = static_cast<sim::PlayerId>(empire), .order = order}).ok();
+    };
+    auto state = save::to_turn_state(*s.save, "game");
+    REQUIRE(state.has_value());
+    std::vector<std::uint16_t> waiting;
+    for (int i = 0; i < state->num_ships; ++i) {
+        if (state->ships.u8(i, kShipOwner) == empire && state->ships.u8(i, kShipMode) == 0) {
+            waiting.push_back(static_cast<std::uint16_t>(i));
+        }
+    }
+    bool refitted = false;
+    for (std::uint16_t c = 0; c < s.save->header.colony_slot_high_water; ++c) {
+        if (s.save->colonies[c].owner != empire) {
+            continue;
+        }
+        if (roll % 3 == 1) {
+            (void)give(sim::BuyProduction{.colony = c});
+        }
+        const int star = s.save->planets[s.save->colonies[c].planet].star;
+        for (const std::uint16_t ship : waiting) {
+            if (refitted || roll % 4 != 2 || state->ships.u16(ship, kShipStar) != star ||
+                state->ships.u8(ship, kShipKind) != 0) {
+                continue;
+            }
+            for (std::uint8_t design = 0; design < kDesigns && !refitted; ++design) {
+                sim::SetBuildQueue queue{.colony = c};
+                queue.items.fill(-1);
+                queue.items[0] = static_cast<std::int16_t>(-(ship + 100));
+                queue.refits.push_back({.ship = ship, .design_slot = design});
+                refitted = give(queue);
+            }
+        }
+    }
+    if (roll % 2 == 0 && !waiting.empty()) {
+        (void)give(sim::MoveShips{.ships = {waiting[roll % waiting.size()]},
+                                  .star = static_cast<std::uint8_t>((roll * 7) % state->num_stars)});
+    }
+}
+
 // One turn without anybody who answers; what went wrong, else nothing.
 std::string next_turn(app::Session& s) {
     sim::TurnHooks nobody;
@@ -140,9 +185,9 @@ std::string next_turn(app::Session& s) {
     return {};
 }
 
-// Loads a save into a program of its own.
-std::unique_ptr<app::Session> loaded(const fs::path& file, const std::string& data,
-                                     const std::shared_ptr<const content::GameRules>& tables) {
+// Loads a save into a program of its own; null = it is none that can be played.
+std::unique_ptr<app::Session> loaded_if(const fs::path& file, const std::string& data,
+                                        const std::shared_ptr<const content::GameRules>& tables) {
     auto s = std::make_unique<app::Session>();
     s->rules = tables;
     s->program_mode = save::SidecarMode::modern;
@@ -151,9 +196,13 @@ std::unique_ptr<app::Session> loaded(const fs::path& file, const std::string& da
     app::Options options;
     options.load = content::to_utf8(file);
     options.data_dir = data;
-    const auto map = app::open_galaxy_map(options, *s);
-    INFO((map ? std::string{} : map.error()));
-    REQUIRE(map.has_value());
+    return app::open_galaxy_map(options, *s) ? std::move(s) : nullptr;
+}
+std::unique_ptr<app::Session> loaded(const fs::path& file, const std::string& data,
+                                     const std::shared_ptr<const content::GameRules>& tables) {
+    auto s = loaded_if(file, data, tables);
+    INFO(file.string());
+    REQUIRE(s != nullptr);
     return s;
 }
 
@@ -164,6 +213,23 @@ std::shared_ptr<const content::GameRules> tables() {
         return std::make_shared<const content::GameRules>(std::move(*rules));
     }();
     return kTables;
+}
+
+// A made-up game with five empires, saved as one of the original.
+fs::path made_up_game(const fs::path& dir) {
+    sim::NewGameSettings settings;
+    settings.players = 5;
+    settings.galaxy_size = 0;
+    settings.tech_level = 2;
+    settings.difficulty = 4;
+    settings.tactical_combat = true;
+    auto built = save::build_new_game_save(test::make_input(settings, 0x1094'0050, test::plain_picks()), "made up");
+    REQUIRE(built.has_value());
+    built->header.header_u32_0 = save::kFormatVersion;
+    const fs::path file = dir / "MADEUP.GAM";
+    fs::create_directories(dir);
+    REQUIRE(save::write_original_save_file(file, *built).has_value());
+    return file;
 }
 
 // A game of the Remake at its map, with the recommended rules and a save folder.
@@ -280,8 +346,12 @@ TEST_CASE("running rules: without a copy nothing changes (#1094)", "[app][rules]
 
 TEST_CASE("running rules: orders from before cannot be taken back, and nothing old is remembered (#1094)",
           "[app][rules][running]") {
-    Game g = remake_game("rules-undo");
-    app::Session& s = g.session;
+    const fs::path dir = unique_root("rules-undo") / "saves";
+    const auto game = loaded(made_up_game(dir), make_galaxy_data("rules-undo-data").string(), tables());
+    app::Session& s = *game;
+    s.save_dir = dir;
+    REQUIRE(app::store_import_rules(s, recommended()));
+    through_the_windows(s);
     s.undo.observe(s);
     REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
     s.undo.observe(s);
@@ -318,9 +388,11 @@ namespace {
 struct Proof {
     std::string fault{};
     int turns = 0;
-    int flying = 0;      // at a change: ships under way
-    int with_pilot = 0;  // of them those with an officer
-    int queued_ships = 0;
+    int flying = 0;        // at a change: ships under way
+    int with_pilot = 0;    // of them those with an officer
+    int queued_ships = 0;  // being built or refitted
+    // The game after the turns with the switch the other way, to compare with one in which nothing was changed.
+    std::vector<std::uint8_t> halfway{};
 };
 
 // Counts what was in the middle of something at a change.
@@ -338,9 +410,17 @@ void look_at_game(const app::Session& s, Proof& proof) {
 }
 
 // The rules become `wanted`; then the game is saved, loaded by another program, and both play the next turn alike.
-void change(app::Session& s, const Ids& wanted, const std::string& data, const fs::path& dir, Proof& proof) {
+// `really` = false: the same without a change.
+void change(app::Session& s, const Ids& wanted, const std::string& data, const fs::path& dir, Proof& proof,
+            bool really) {
     through_the_windows(s);
     look_at_game(s, proof);
+    if (!really) {
+        give_orders(s, 3);
+        proof.fault = next_turn(s);
+        ++proof.turns;
+        return;
+    }
     if (std::string why = app::change_running_rules(s, wanted); !why.empty()) {
         proof.fault = "not changed: " + why;
         return;
@@ -376,6 +456,7 @@ void play(app::Session& s, int turns, Proof& proof) {
     for (int turn = 0; turn < turns && proof.fault.empty() && !s.game_end; ++turn) {
         through_the_windows(s);
         give_orders(s, static_cast<std::uint32_t>(turn * 5));
+        give_large_orders(s, static_cast<std::uint32_t>(turn));
         if (std::string error = next_turn(s); !error.empty()) {
             proof.fault = std::format("turn {} (stardate {}): {}", proof.turns, s.save->header.stardate_x10, error);
         }
@@ -410,20 +491,48 @@ void watch(const app::Session& s, Proof& proof) {
     }
 }
 
-// `first` and back again in the middle of the game, `turns` turns after each.
-Proof prove(app::Session& s, const Ids& other, int turns, const std::string& data, const fs::path& dir) {
+// `other` and back again in the middle of the game, `turns` turns after each. `really` = false: only the first half,
+// and nothing is changed.
+Proof prove(app::Session& s, const Ids& other, int turns, const std::string& data, const fs::path& dir,
+            bool really = true) {
     Proof proof;
     const Ids own = s.sidecar->options;
     s.save_dir = dir;
     play(s, 2, proof);
     for (const Ids* rules : {&other, &own}) {
         if (proof.fault.empty() && !s.game_end) {
-            change(s, *rules, data, dir, proof);
+            change(s, *rules, data, dir, proof, really);
         }
         play(s, turns - 1, proof);
+        if (rules == &other) {
+            proof.halfway = bytes_now(s);
+            if (!really) {
+                return proof;
+            }
+        }
     }
     watch(s, proof);
     return proof;
+}
+
+// Everybody knows everybody and is at war, with money for ships: battles all the time.
+void all_at_war(save::SaveFile& game) {
+    constexpr std::size_t kContact = 0x584, kTreaty = 0x627, kGone = 0x24;
+    constexpr std::uint8_t kWar = 4, kMoneyHigh = 0x10;  // about 4,000 BC
+    const std::size_t empires = std::min<std::size_t>(game.player_count, 8);
+    for (std::size_t p = 0; p < empires; ++p) {
+        auto& raw = game.players[p].raw;
+        for (std::size_t other = 0; other < empires; ++other) {
+            if (other != p && raw[kGone] == 0 && game.players[other].raw[kGone] == 0) {
+                raw[kContact + other] = 1;
+                raw[kTreaty + other] = kWar;
+            }
+        }
+        raw[static_cast<std::size_t>(kTreasury)] = 0;
+        raw[static_cast<std::size_t>(kTreasury) + 1] = kMoneyHigh;
+        raw[static_cast<std::size_t>(kTreasury) + 2] = 0;
+        raw[static_cast<std::size_t>(kTreasury) + 3] = 0;
+    }
 }
 
 // Every open switch the other way round than in the list.
@@ -435,23 +544,6 @@ Ids all_open_turned(const Ids& rules) {
         }
     }
     return out;
-}
-
-// A made-up game with five empires, saved as one of the original.
-fs::path made_up_game(const fs::path& dir) {
-    sim::NewGameSettings settings;
-    settings.players = 5;
-    settings.galaxy_size = 0;
-    settings.tech_level = 2;
-    settings.difficulty = 4;
-    settings.tactical_combat = true;
-    auto built = save::build_new_game_save(test::make_input(settings, 0x1094'0050, test::plain_picks()), "made up");
-    REQUIRE(built.has_value());
-    built->header.header_u32_0 = save::kFormatVersion;
-    const fs::path file = dir / "MADEUP.GAM";
-    fs::create_directories(dir);
-    REQUIRE(save::write_original_save_file(file, *built).has_value());
-    return file;
 }
 
 }  // namespace
@@ -502,8 +594,11 @@ TEST_CASE("running rules: no turn is paid twice or not at all (#1094)", "[app][r
 }
 
 // The proof with real games: OPENMOO2_RUNNING_RULES_PART "3/8" plays the third of eight parts of the open switches, so
-// that eight programs share the work (local measure; scripts are in the issue). Every switch gets a game of its own.
+// that eight programs share the work. Every switch plays at least three games, and more until one was seen in which it
+// did something; what is only shown never does. Every second game has its battles on the battle screen (AUTO).
 TEST_CASE("running rules: every open switch in the middle of the player's games (#1094)", "[.running-rules][data]") {
+    constexpr std::size_t kFewest = 3, kMost = 30;
+    constexpr int kEnoughTurns = 40;
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
     const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
     if (data.empty() || saves.empty()) {
@@ -537,36 +632,62 @@ TEST_CASE("running rules: every open switch in the middle of the player's games 
     cases.emplace_back("none", sim::with_open_ones(sim::rule_option_registry(), recommended(), {}));
     const fs::path work = unique_root(std::format("running-rules-{}", part));
     for (std::size_t k = part - 1; k < cases.size(); k += parts) {
-        const auto began = std::chrono::steady_clock::now();
         const auto& [name, rules] = cases[k];
         INFO(name);
-        // A game that somebody still plays and that lasts long enough; the next one when it ends too soon.
-        for (std::size_t tried = 0; tried < files.size(); ++tried) {
-            const fs::path& from = files[(k * 11 + tried) % files.size()];
+        std::size_t games = 0;
+        std::size_t mattered = 0;  // games in which the switch did something
+        Proof sum;
+        std::string fault;
+        for (std::size_t tried = 0; tried < files.size() && games < kMost && fault.empty(); ++tried) {
+            if (games >= kFewest && mattered > 0) {
+                break;
+            }
+            const fs::path& from = files[(k * 11 + tried * 29) % files.size()];
             const fs::path dir = work / std::format("case-{}", k);
-            fs::remove_all(dir);
-            fs::create_directories(dir);
-            const fs::path game = dir / "GAME.GAM";
-            fs::copy_file(from, game);
-            const auto s = loaded(game, data, tables());
-            if (s->turn || s->campaign || app::hotseat_game(*s) || !app::store_import_rules(*s, recommended())) {
-                continue;
+            // The same game twice: with the change, and without.
+            std::array<std::optional<Proof>, 2> seen{};
+            for (std::size_t way = 0; way < seen.size(); ++way) {
+                fs::remove_all(dir);
+                fs::create_directories(dir);
+                const fs::path game = dir / "GAME.GAM";
+                auto file = save::read_save_file(from);
+                REQUIRE(file.has_value());
+                if (tried % 2 == 0) {
+                    file->header.raw[save::kTacticalOffOffset] = 0;
+                    all_at_war(*file);
+                }
+                REQUIRE(save::write_original_save_file(game, *file).has_value());
+                const auto s = loaded_if(game, data, tables());
+                if (s == nullptr || s->turn || app::hotseat_game(*s) || !app::store_import_rules(*s, recommended())) {
+                    break;
+                }
+                seen[way] = prove(*s, rules, 25, data, dir, way == 0);
+                if (seen[way]->turns < kEnoughTurns && way == 0) {
+                    break;
+                }
             }
-            const Proof proof = prove(*s, rules, 25, data, dir);
-            const bool enough = proof.turns >= 40 || !proof.fault.empty();
-            if (!enough && tried + 1 < files.size()) {
-                continue;
-            }
-            const auto took =
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
-            std::cout << std::format("{}|{}|{}|{} turns|{} flying|{} with officer|{} in work|{} ms\n",
-                                     proof.fault.empty() ? "ok" : "FAULT", name, from.filename().string(), proof.turns,
-                                     proof.flying, proof.with_pilot, proof.queued_ships, took)
-                      << std::flush;
-            INFO(from.filename().string() << ": " << proof.fault);
-            CHECK(proof.fault.empty());
             fs::remove_all(dir);
-            break;
+            if (!seen[0] || (seen[0]->turns < kEnoughTurns && seen[0]->fault.empty())) {
+                continue;  // the game ends too soon
+            }
+            ++games;
+            mattered += seen[1] && seen[1]->halfway != seen[0]->halfway ? 1U : 0U;
+            sum.turns += seen[0]->turns;
+            sum.flying += seen[0]->flying;
+            sum.with_pilot += seen[0]->with_pilot;
+            sum.queued_ships += seen[0]->queued_ships;
+            if (!seen[0]->fault.empty()) {
+                fault = std::format("{}{}: {}", from.filename().string(), tried % 2 == 0 ? " (battle screen)" : "",
+                                    seen[0]->fault);
+            }
         }
+        std::cout << std::format(
+                         "{}|{}|{} games|{} turns|did something in {}|{} flying|{} with officer|{} in work|{}\n",
+                         fault.empty() ? "ok" : "FAULT", name, games, sum.turns, mattered, sum.flying, sum.with_pilot,
+                         sum.queued_ships, fault)
+                  << std::flush;
+        CHECK(games >= kFewest);
+        INFO(fault);
+        CHECK(fault.empty());
     }
 }
