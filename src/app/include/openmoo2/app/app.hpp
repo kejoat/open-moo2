@@ -275,7 +275,7 @@ struct Session {
     // fame (open_end_of_game) and clears it. Null = the game goes on.
     std::optional<GameEnd> game_end{};
     std::vector<sim::ScoreView> end_scores{};
-    // The hall of fame file (the original's HOF.M2, 452 bytes); empty = kept in memory only. The program keeps it
+    // The hall of fame file of the program's mode (hall_store.hpp), 452 bytes; empty = kept in memory only. It lies
     // in the user's folder (Options::keep_dir).
     std::filesystem::path hall_file{};
     // The custom race a game was started with last and its file beside the hall of fame (sim::LastRace); an empty path
