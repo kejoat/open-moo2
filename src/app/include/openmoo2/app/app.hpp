@@ -531,8 +531,9 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 
-// The hall of fame table of the file `session.hall_file` (HALL OF FAME button of the main menu). A missing file is an
-// empty table; a broken one is an error naming the file.
+// The hall of fame table of the file `session.hall_file` (HALL OF FAME button of the main menu). Without a file or with
+// a damaged one Classic fills the table and writes it, as the original does; the Remake makes its copy of Classic's or
+// shows an empty table (hall_store.hpp). A file that another program holds: an empty table, and the player is told.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& session);
 
 // The nebula pictures the movement step needs (the cells of STARBG.LBX entry 9 + 4 * kind of every nebula of the
