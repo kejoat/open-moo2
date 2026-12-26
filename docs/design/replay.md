@@ -88,8 +88,9 @@ after every step. It keeps the game every 25 turns for going back.
 
 ## Limits
 
-A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet and 255 star slots; an order has at
-most 4096 characters, as in the save's list of orders; between two ends of a turn there are at most 20 000 entries. Size and shape of the recorded game
+A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet, 255 star, 1275 colony and 2000 ship slots. It
+begins with `RPL1`, for 13 empires with `RPL2`, and with more colony or ship records than the original's with `RPL3`: then these two numbers and whether
+it has 13 empires follow the star slots (#1382). An order has at most 16384 characters (a move of 2000 ships has up to 10 000); between two ends of a turn there are at most 20 000 entries. Size and shape of the recorded game
 are those of the game it belongs to. A recorded game is looked at like a save that is loaded: when its records name others that do not exist (#689), or
 it is refused for another reason, it is not played. A long way is played in slices, so that the window answers (`aim`, `play_on`).
 Anything damaged, cut off, from another program or past a limit is left aside with a line in the log: the save loads,
