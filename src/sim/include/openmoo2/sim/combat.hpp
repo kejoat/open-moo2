@@ -469,6 +469,10 @@ public:
     // monster (10..14) gets the words behind the table, which are the table of the interceptors or never written.
     [[nodiscard]] int fighter_bomb_weapon(int owner) const;
     [[nodiscard]] int fighter_beam_weapon(int owner) const;
+    // Damage percent of a side's fighters: 100, with opt.combat.officers_help_fighters more by the best officer whose
+    // ship is still in the battle (as their aim); the damage {least, most} of their weapon with it.
+    [[nodiscard]] int fighter_percent(int owner) const;
+    [[nodiscard]] std::pair<int, int> fighter_damage(int weapon, int owner) const;
     // The bombs and beams of a fighter stack; the special weapons and the energy store.
     std::pair<int, int> fighter_bomb(int m, int facing);
     std::pair<int, int> fighter_beam(int m, int facing, int at_missile);

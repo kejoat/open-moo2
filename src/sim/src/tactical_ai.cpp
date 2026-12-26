@@ -320,7 +320,11 @@ int TacticalBattle::expected_stack_damage(int t, int w, int units, int mods, int
             unsupported("a fighter weapon whose damage the original leaves undefined");
             return 0;
         }
-        const std::int64_t v = (tdiv64(static_cast<std::int64_t>(s16(d)) * ordnance(owner), 100) - s) * s16(units);
+        // 1.31 counts the officer's skill here, although it does nothing for fighters; with
+        // opt.combat.officers_help_fighters the percentage is the one they strike with.
+        const bool strikes = r_.officers_help_fighters && w != 0x1C;  // shuttles carry troops
+        const int percent = strikes ? c_.fighter_percent(owner) : ordnance(owner);
+        const std::int64_t v = (tdiv64(static_cast<std::int64_t>(s16(d)) * percent, 100) - s) * s16(units);
         return s16(v + v) > 0 ? s16(v + v) : 0;
     }
     // Missiles and torpedoes: modifications, the target's missile defence and cloak.
@@ -1056,10 +1060,10 @@ int TacticalBattle::stack_damage_value(int w, int owner) const {
         return 100;
     }
     if (w == 0x1D || w == 0x1E) {
-        return w_dmax(c_.fighter_bomb_weapon(p));
+        return c_.fighter_damage(c_.fighter_bomb_weapon(p), p).second;
     }
     if (w == 0x1F) {
-        return w_dmax(c_.fighter_beam_weapon(p));
+        return c_.fighter_damage(c_.fighter_beam_weapon(p), p).second;
     }
     return 0;
 }
