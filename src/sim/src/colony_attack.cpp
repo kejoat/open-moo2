@@ -65,7 +65,7 @@ ColonyAttack::ColonyAttack(EconomyState& state, const ColonyAttackRules& rules, 
 // ---------------------------------------------------------------------------------------------------------
 void ColonyAttack::bombardment(BombRecord& rec) {
     // The attacker's warships in orbit at the colony's star.
-    const int star = s_.planets.u8(col_planet(rec[1]), kPlStar);
+    const int star = s_.planets.u8(col_planet(bombed_colony(rec)), kPlStar);
     std::vector<int> list;
     for (int i = 0; i < s_.ships.count(); ++i) {  // every slot of the table, as the original
         if (s_.ships.u16(i, kShStar) == star && s_.ships.u8(i, kShKind) == 0 && s_.ships.u8(i, kShMode) == 0 &&
@@ -74,7 +74,7 @@ void ColonyAttack::bombardment(BombRecord& rec) {
         }
     }
     if (tactical_off_ == 1) {
-        const int hits = campaign_bombardment(s_, list, static_cast<int>(list.size()), rec[1], num_stars_,
+        const int hits = campaign_bombardment(s_, list, static_cast<int>(list.size()), bombed_colony(rec), num_stars_,
                                               tactical_off_, *r_.combat, *r_.design, cenv_);
         rec[2] = 1;
         rec[5] = 0;
@@ -83,8 +83,8 @@ void ColonyAttack::bombardment(BombRecord& rec) {
     } else {
         env_.tactical_bombardment(list, static_cast<int>(list.size()), rec);
     }
-    OPENMOO2_LOG_DEBUG("sim", "colony {}: bombardment by {} ships of empire {}: {} bomb and {} biological hits", rec[1],
-                       list.size(), rec[0], rec16(rec, 3), rec16(rec, 6));
+    OPENMOO2_LOG_DEBUG("sim", "colony {}: bombardment by {} ships of empire {}: {} bomb and {} biological hits",
+                       bombed_colony(rec), list.size(), rec[0], rec16(rec, 3), rec16(rec, 6));
 }
 
 // ---- small tests of the attack
@@ -330,7 +330,7 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
             env_.monster_update(attacker, col_planet(colony), -1);
         }
         rec_[0] = static_cast<std::uint8_t>(attacker);
-        rec_[1] = static_cast<std::uint8_t>(colony);
+        set_bombed_colony(rec_, colony);
         if (lay.is(SpecialOwner::monster_1, attacker)) {
             set16(rec_, 3, 0x14);  // overwritten by the bombardment (the original's leftover)
             set16(rec_, 6, 0);
@@ -387,7 +387,7 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
     // what the popup shows: the bombs of a trial bombardment (draws), the planet-destroying weapon, the troops
     BombRecord trial{};
     trial[0] = static_cast<std::uint8_t>(attacker);
-    trial[1] = static_cast<std::uint8_t>(colony);
+    set_bombed_colony(trial, colony);
     bombardment(trial);
     const int bombs = rec16(trial, 3) + rec16(trial, 6);
     const bool converter = converter_in_orbit(fleet, n);
@@ -433,7 +433,7 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
             case 3: {  // bomb; the popup that follows applies the hits one by one and asks again
                 rec_.fill(0);
                 rec_[0] = static_cast<std::uint8_t>(attacker);
-                rec_[1] = static_cast<std::uint8_t>(colony);
+                set_bombed_colony(rec_, colony);
                 const std::uint32_t seed = s_.rng.seed();
                 bombardment(rec_);
                 invasion_info(fleet, n, colony, inv_.attacker, inv_.defender);
@@ -531,7 +531,7 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
     }
     rec_.fill(0);
     rec_[0] = static_cast<std::uint8_t>(attacker);
-    rec_[1] = static_cast<std::uint8_t>(colony);
+    set_bombed_colony(rec_, colony);
     bombardment(rec_);
     int bombs = rec16(rec_, 3);
     int bio = rec16(rec_, 6);

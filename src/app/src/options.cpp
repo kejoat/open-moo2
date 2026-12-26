@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 
@@ -167,8 +168,10 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             o.rules_dir = std::string{value()};
         } else if (a == "--colony") {
             const std::string_view v = value();
-            if (result.error.empty() && (!parse_int(v, o.colony) || o.colony < 0 || o.colony > 249)) {
-                result.error = std::format("--colony needs a colony slot 0..249, got '{}'", v);
+            if (result.error.empty() &&
+                (!parse_int(v, o.colony) || o.colony < 0 || o.colony >= sim::kMostColonySlots)) {
+                result.error =
+                    std::format("--colony needs a colony slot 0..{}, got '{}'", sim::kMostColonySlots - 1, v);
             }
         } else if (a == "--seed") {
             const std::string_view v = value();
