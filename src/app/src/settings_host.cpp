@@ -194,6 +194,10 @@ std::optional<ui::Bilingual> remark_on(const ui::SettingRow& row, const Settings
     return ui::battle_tiles_note(row.key, width, host.values().comforts);
 }
 
+bool is_rules_row(const ui::SettingRow& row) {
+    return row.key == kRulesKey || row.key == kFixesKey || row.key == kChangesKey;
+}
+
 // The pictures of a dialog, or what is missing.
 Expected<std::shared_ptr<const ui::MetalArt>, std::string> dialog_art(Session& session) {
     if (!session.assets) {
@@ -309,7 +313,7 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
 }
 
 std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row, bool over_map) {
-    if (session.in_game && (row.key == kRulesKey || row.key == kFixesKey || row.key == kChangesKey)) {
+    if (session.in_game && is_rules_row(row)) {
         return rules_fixed_now(session, over_map);
     }
     if (row.key == kReplayKey && !session.in_game && !session.replay.finished()) {
@@ -340,12 +344,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
         std::move(*art), std::move(shown), host.changed,
         ui::SettingsList{.title = ui::settings_page_info(page).title,
                          .rows = ui::page_rows(page, all_setting_rows(session, host, display.get()))});
-    // Asked once: under an open page nothing opens or closes.
-    screen->set_lock(
-        [&session, over_map = !host.over_map || host.over_map(), self = screen.get()](const ui::SettingRow& row) {
-            const auto why = picture_size_lock(self->values(), row);
-            return why ? why : setting_lock(session, row, over_map);
-        });
+    // Asked once, since it looks through the whole game: under an open page nothing opens or closes.
+    const bool over_map = !host.over_map || host.over_map();
+    screen->set_lock([&session, over_map, rules = setting_lock(session, ui::SettingRow{.key = kRulesKey}, over_map),
+                      self = screen.get()](const ui::SettingRow& row) {
+        if (is_rules_row(row)) {
+            return rules;
+        }
+        const auto why = picture_size_lock(self->values(), row);
+        return why ? why : setting_lock(session, row, over_map);
+    });
     screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });
     screen->set_remark([&host](const ui::SettingRow& row) { return remark_on(row, host); });
     if (display || host.picture != nullptr) {
