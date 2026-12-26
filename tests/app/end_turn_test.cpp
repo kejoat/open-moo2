@@ -16,6 +16,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -77,24 +78,43 @@ TEST_CASE("app: end_turn advances the stardate and replaces the session's save",
 TEST_CASE("app: only Classic tells the turn how far the map is zoomed (#1233)", "[app][turn][classic]") {
     Game g;
     setup(g, "openmoo2-end-turn-zoom");
-    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    // The key + and, for Classic's frame, a click on the map: the screen notes the zoom, not this test.
+    const auto open_and_zoom = [](Game& game) {
+        auto map = app::open_galaxy_map(game.options, game.session);
+        REQUIRE(map);
+        CHECK(app::zoom_of_turn(game.session) == 0);  // after loading: the whole galaxy
+        ui::ScreenStack stack;
+        stack.push(std::move(*map));
+        stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::character, .character = '+'});
+        if (stack.top()->name() == "map-zoom") {
+            for (const auto type :
+                 {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                stack.handle({.type = type, .pos = {200, 150}, .button = ui::MouseButton::left});
+            }
+        }
+        CHECK(stack.top()->name() == "galaxy-map");
+    };
+    open_and_zoom(g);
     const auto block = save::read_galaxy_block(*g.session.save, "test");
     REQUIRE(block);
-    CHECK(app::zoom_of_turn(g.session) == 0);  // after loading: the whole galaxy
-    g.session.map_camera.scale = 10;
-    CHECK(app::zoom_of_turn(g.session) == 10);
-    g.session.map_camera.scale = 60;  // never further away than the whole galaxy
-    CHECK(app::zoom_of_turn(g.session) == block->whole_galaxy_scale);
-    g.session.map_camera.scale = 10;
+    const int zoom = app::zoom_of_turn(g.session);
+    INFO("whole galaxy " << block->whole_galaxy_scale << ", zoomed " << zoom);
+    CHECK(zoom >= 10);
+    CHECK(zoom < block->whole_galaxy_scale);
     if (!g.session.sidecar) {
         g.session.sidecar.emplace();
     }
     g.session.sidecar->options = {"fix.events.arrival_without_zoom"};
     CHECK(app::zoom_of_turn(g.session) == 0);
     g.session.sidecar->options.clear();
-    CHECK(app::zoom_of_turn(g.session) == 10);
-    g.session.game_mode = save::SidecarMode::modern;
-    CHECK(app::zoom_of_turn(g.session) == 0);
+    CHECK(app::zoom_of_turn(g.session) == zoom);
+
+    Game remake;
+    setup(remake, "openmoo2-end-turn-zoom-remake");
+    remake.session.game_mode = save::SidecarMode::modern;
+    open_and_zoom(remake);
+    CHECK(remake.session.map_camera.scale != 0);  // it is zoomed, too
+    CHECK(app::zoom_of_turn(remake.session) == 0);
 }
 
 // The turn runs on a worker thread with the program's default stack (1 MiB on Windows). The rule tables are about
