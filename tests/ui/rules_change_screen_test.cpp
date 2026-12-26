@@ -13,6 +13,7 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/sim/rule_lines.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -93,18 +94,89 @@ TEST_CASE("rules screen: in a running game the open switches change, the locked 
     CHECK(screen.tick().kind == ui::Transition::Kind::pop);
 }
 
-TEST_CASE("rules screen: only Classic says that a game keeps the rules it was started with (#1094)", "[ui][rules]") {
-    for (const Language language : {Language::english, Language::german}) {
-        const std::string_view keeps = language == Language::german ? "behält die Regeln" : "keeps the rules";
-        const auto below = [&](RuleMode mode, ui::RulesUse use) {
-            ui::RulesScreen screen(nullptr, kReg, mode, {}, nullptr, language);
-            screen.set_use(use);
-            return screen.explained_text();
+TEST_CASE("rules screen: the Remake has one line at the bottom, Classic its explanation (S150)", "[ui][rules]") {
+    const auto opened = [](RuleMode mode, Language language) {
+        return std::make_unique<ui::RulesScreen>(nullptr, rule_option_registry(), mode, Ids{}, nullptr, language);
+    };
+    // Nothing is pointed at: how to get more. Only Classic says that a game keeps its rules.
+    CHECK(opened(RuleMode::remake, Language::english)->bottom_line().find("right click or E") != std::string::npos);
+    CHECK(opened(RuleMode::remake, Language::german)->bottom_line().find("Rechtsklick oder E") != std::string::npos);
+    CHECK(opened(RuleMode::classic, Language::english)->explained_text().find("keeps the rules") != std::string::npos);
+    // A rule: its short sentence. A preset and a page: what they are. A click that did nothing: why.
+    auto screen = opened(RuleMode::remake, Language::english);
+    screen->handle(press(ui::Key::down));
+    const RuleOptionDef& first = *screen->page_rows().front();
+    CHECK(screen->bottom_line() == rule_line(first.id)->en);
+    CHECK(screen->explained_text() == first.help_en);  // the whole one is still there
+    ui::InputEvent over = mouse(ui::InputEvent::Type::mouse_move, ui::rules_preset_rect(2, RuleMode::remake));
+    screen->handle(over);
+    CHECK(screen->bottom_line().find("we recommend") != std::string::npos);
+    over = mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(1));
+    screen->handle(over);
+    CHECK(screen->bottom_line().find("never part of the original") != std::string::npos);
+    // In a running game a locked one says why instead.
+    screen->set_running({}, [](std::string_view) noexcept { return RunningMark::game_made; });
+    screen->handle(press(ui::Key::down));
+    CHECK(screen->bottom_line() == ui::running_mark_text(RunningMark::game_made).en);
+    CHECK(screen->explained_text().find(ui::running_mark_text(RunningMark::game_made).en) == 0);
+}
+
+TEST_CASE("rules screen: the window is the same before a game and in one (S150)", "[ui][rules][running]") {
+    const auto of = [](ui::RulesUse use) {
+        auto screen =
+            std::make_unique<ui::RulesScreen>(nullptr, rule_option_registry(), RuleMode::remake, Ids{}, nullptr);
+        if (use == ui::RulesUse::running) {
+            screen->set_running({});
+        } else {
+            screen->set_use(use);
+        }
+        screen->set_canvas({854, 600});
+        return screen;
+    };
+    const auto before = of(ui::RulesUse::new_game);
+    for (const ui::RulesUse use : {ui::RulesUse::settings, ui::RulesUse::running, ui::RulesUse::reading}) {
+        const auto now = of(use);
+        CHECK(now->scroller().visible() == before->scroller().visible());
+        CHECK(now->scroller().bar() == before->scroller().bar());
+        CHECK(now->page_rows() == before->page_rows());
+        CHECK(now->button_places() == before->button_places());
+    }
+}
+
+TEST_CASE("rules screen: E opens the whole explanation in the Remake, a page takes the mark along (S150)",
+          "[ui][rules]") {
+    auto art = std::make_shared<ui::ConsoleArt>();
+    art->help = std::make_shared<ui::HelpBoxArt>();
+    ui::InputEvent explain = press(ui::Key::character);
+    explain.character = 'e';
+    for (const RuleMode mode : {RuleMode::remake, RuleMode::classic}) {
+        ui::RulesScreen screen(art, rule_option_registry(), mode, {}, nullptr);
+        CHECK(screen.handle(explain).kind == ui::Transition::Kind::stay);  // nothing is marked
+        screen.handle(press(ui::Key::down));
+        ui::Transition t = screen.handle(explain);
+        if (mode == RuleMode::classic) {
+            CHECK(t.kind == ui::Transition::Kind::stay);
+            screen.handle(press(ui::Key::page_down));
+            CHECK(screen.state().cursor == 0);
+            continue;
+        }
+        REQUIRE(t.kind == ui::Transition::Kind::push);
+        const auto* box = dynamic_cast<const ui::HelpBoxScreen*>(t.next.get());
+        REQUIRE(box != nullptr);
+        CHECK(box->text() == screen.page_rows().front()->help_en);
+        const auto marked_in_sight = [&screen] {
+            for (std::size_t v = 0; v < screen.scroller().visible(); ++v) {
+                const ui::RulesLine* line = screen.line_at(v);
+                if (line != nullptr && !line->heading && line->row == screen.state().cursor) {
+                    return true;
+                }
+            }
+            return false;
         };
-        CHECK(below(RuleMode::classic, ui::RulesUse::new_game).find(keeps) != std::string::npos);
-        for (const ui::RulesUse use : {ui::RulesUse::new_game, ui::RulesUse::settings, ui::RulesUse::reading}) {
-            CHECK_FALSE(below(RuleMode::remake, use).empty());
-            CHECK(below(RuleMode::remake, use).find(keeps) == std::string::npos);
+        for (const ui::Key pressed : {ui::Key::page_down, ui::Key::page_down, ui::Key::page_up, ui::Key::end,
+                                      ui::Key::page_up, ui::Key::home, ui::Key::page_down}) {
+            screen.handle(press(pressed));
+            CHECK(marked_in_sight());
         }
     }
 }
@@ -173,12 +245,10 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
     REQUIRE(art.has_value());
     ui::Surface surface;
     ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
-    const ui::TextLook text = ui::rules_option_look((*art)->palette, false, false);
-    ui::TextLook title = ui::rules_option_look((*art)->palette, true, false);
-    title.font = 3;
-    constexpr std::size_t kHelpLines = 6;
-    constexpr std::int32_t kNameWidth = 500;
+    const ui::TextLook text = ui::rules_option_look((*art)->palette, true, false);
+    constexpr std::int32_t kNameWidth = 500, kNotesWidth = 149, kLinePitch = 13;
     for (const Language language : {Language::english, Language::german}) {
+        const bool german = language == Language::german;
         const ui::RulesChangeScreen screen(*art, rule_option_registry(), {.on = {"fix.ui.spy_points"}},
                                            {.copy = "KEPT99", .several = true}, nullptr, language);
         std::int32_t height = 0;
@@ -188,16 +258,53 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
                       ui::kRulesChangeGap;
         }
         CHECK(height <= ui::kRulesChangeRoom);
+        const auto one_line = [&](std::string_view sentence) {
+            INFO(sentence << ": " << painter.width(text, sentence) << " pixels");
+            CHECK_FALSE(sentence.empty());
+            CHECK(painter.width(text, sentence) <= ui::kRulesTextWidth);
+        };
+        // The one line at the bottom of the Rules window: every rule, every reason, presets, pages and the hint.
         for (const RuleOptionDef& d : rule_option_registry()) {
             INFO(d.id);
-            const std::string_view name = language == Language::german ? d.name_de : d.name_en;
-            CHECK(painter.width(text, name) <= kNameWidth);
-            // The reason stands before the explanation of a locked one: nothing of it may be cut off.
-            if (running_mark(d.id) != RunningMark::open) {
-                const std::string all = std::string{ui::running_mark_text(running_mark(d.id)).in(language)} + " " +
-                                        std::string{language == Language::german ? d.help_de : d.help_en};
-                CHECK(painter.wrap(text, all, ui::kRulesChangeTextWidth).size() <= kHelpLines);
-            }
+            const RuleLine* const line = rule_line(d.id);
+            REQUIRE(line != nullptr);
+            one_line(german ? line->de : line->en);
+            CHECK(painter.width(text, german ? d.name_de : d.name_en) <= kNameWidth);
         }
+        for (const RunningMark mark :
+             {RunningMark::not_judged, RunningMark::game_made, RunningMark::does_not_fit, RunningMark::no_effect}) {
+            one_line(ui::running_mark_text(mark).in(language));
+        }
+        ui::RulesScreen rules(*art, rule_option_registry(), RuleMode::remake, {}, nullptr, language);
+        one_line(rules.bottom_line());
+        for (const std::size_t preset : {0U, 2U, 3U}) {
+            rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_preset_rect(preset, RuleMode::remake)));
+            one_line(rules.bottom_line());
+        }
+        for (const std::size_t page : {0U, 1U}) {
+            rules.handle(mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(page)));
+            one_line(rules.bottom_line());
+        }
+        rules.set_running({});
+        rules.set_preset(RulePreset::none);
+        rules.set_preset(RulePreset::recommended);
+        one_line(rules.bottom_line());
+        // The notes at the left end above that line, with everything at once that can stand there.
+        ui::RulesScreen reading(*art, rule_option_registry(), RuleMode::remake, {}, nullptr, language);
+        auto room = std::make_shared<EmpireRoom>();
+        room->wanted = 13;
+        reading.offer_galaxy_settings(room, 0);
+        reading.set_newer(preset_options(rule_option_registry(), RuleMode::remake, RulePreset::recommended));
+        const std::vector<std::string> notes = reading.side_notes();
+        CHECK(notes.size() == 2);
+        std::int32_t y = 232;
+        for (const std::string& note : notes) {
+            for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
+                CHECK(painter.width(text, part) <= kNotesWidth);
+                y += kLinePitch;
+            }
+            y += 7;
+        }
+        CHECK(y < ui::rules_bottom_line_y(ui::kScreenSize.h));
     }
 }

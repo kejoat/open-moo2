@@ -3,9 +3,11 @@
 #pragma once
 // The Rules window of the new-game flow (issues #156, #165, docs/design/rule-options.md, docs/design/ui-screens.md
 // "Remake-only screens"): presets, a "Bug fixes" page, a "Rule changes" page (Remake only) and an explanation per
-// option. Rules are chosen here before a game starts; in a running game of the Remake those that do no harm can be
-// changed here, too (#1094). The original has no such screen; it is drawn like the custom race screen, which belongs to
-// the same steps (#233, ui/native_look.hpp).
+// option. In the Remake the list has the whole height and one line below it says what the rule under the pointer does
+// (S150); the whole explanation is a help box (right click or E). The window looks the same before a game and in one.
+// Classic keeps the shorter list with the explanation below it. Rules are chosen here before a game starts; in a
+// running game of the Remake those that do no harm can be changed here, too (#1094). The original has no such screen;
+// it is drawn like the custom race screen, which belongs to the same steps (#233, ui/native_look.hpp).
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -101,7 +103,12 @@ public:
     // Why nothing can be switched now, for RulesUse::reading.
     void set_reading_note(Bilingual why) { why_reading_ = why; }
     [[nodiscard]] RulesUse use() const noexcept { return use_; }
-    [[nodiscard]] std::string explained_text() const;  // below the list; the reason of a locked one before it
+    [[nodiscard]] std::vector<render::Rect> button_places() const;
+    [[nodiscard]] std::string explained_text() const;  // the whole one; the reason of a locked one before it
+    // The Remake's line at the bottom: the answer to a click, else what is pointed at in one sentence, else how to
+    // get more. And what stands below the pages at the left, a paragraph each.
+    [[nodiscard]] std::string bottom_line() const;
+    [[nodiscard]] std::vector<std::string> side_notes() const;
     Transition tick() override;
     // The same with the number of empires (#647): `room` follows every change of the galaxy's settings; `size` = the
     // chosen size.
@@ -123,12 +130,14 @@ private:
     Transition click(render::Point p);
     Transition key(const InputEvent& event);
     Transition help_at(render::Point p) const;
+    Transition open_help() const;  // about what is pointed at
     Transition accept() const;
     Transition open_galaxy_settings();
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
     void cursor_in_sight();
     void fit_empires();
+    [[nodiscard]] bool whole_height() const noexcept { return state_.mode == sim::RuleMode::remake; }
     void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
@@ -149,7 +158,8 @@ private:
     [[nodiscard]] bool switched_on(const sim::RuleOptionDef& def) const;
     void draw_choices(NativePainter& painter) const;
     void draw_list(NativePainter& painter) const;
-    void draw_explanation(NativePainter& painter) const;
+    void draw_explanation(NativePainter& painter) const;  // Classic
+    void draw_bottom_line(NativePainter& painter) const;  // Remake, with the notes at the left
 
     std::shared_ptr<const ConsoleArt> art_;
     std::span<const sim::RuleOptionDef> registry_;
@@ -174,9 +184,12 @@ private:
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
-// `rows` = rows of the canvas: the list gets the new ones, the explanation and the buttons stay at the bottom.
-inline constexpr std::size_t kRulesLinesVisible = 18;  // at 480 rows
-[[nodiscard]] std::size_t rules_lines_visible(std::int32_t rows) noexcept;
+// `rows` = rows of the canvas: the list gets the new ones, what is below it and the buttons stay at the bottom.
+inline constexpr std::size_t kRulesLinesVisible = 18;        // at 480 rows, in Classic
+inline constexpr std::size_t kRulesLinesVisibleRemake = 23;  // the same in the Remake
+inline constexpr std::int32_t kRulesTextWidth = 528;         // of the line at the bottom
+[[nodiscard]] std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept;
+[[nodiscard]] std::int32_t rules_bottom_line_y(std::int32_t rows) noexcept;  // of the Remake's line
 inline constexpr std::int32_t kRulesLinePitch = 16;
 // 0 none, 1 all, 2 recommended, 3 custom. Remake has no "All" (an empty rectangle), the others close up.
 [[nodiscard]] render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept;
@@ -184,7 +197,8 @@ inline constexpr std::int32_t kRulesLinePitch = 16;
 [[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line) noexcept;
 [[nodiscard]] render::Rect rules_button_rect(std::size_t index,
                                              std::int32_t rows = kScreenSize.h) noexcept;  // 0 back, 1 accept
-[[nodiscard]] render::Rect rules_scroll_rect(std::int32_t rows = kScreenSize.h) noexcept;  // the bar with its arrows
+[[nodiscard]] render::Rect rules_scroll_rect(std::int32_t rows,
+                                             sim::RuleMode mode) noexcept;  // the bar with its arrows
 [[nodiscard]] render::Rect rules_galaxy_rect(
     std::int32_t rows = kScreenSize.h) noexcept;  // the button of the galaxy settings
 
