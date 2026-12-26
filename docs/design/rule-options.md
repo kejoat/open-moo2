@@ -106,6 +106,12 @@ technologies up to 250 research points, 5 of them only with Tactical Combat on, 
 `src/save/src/new_game_state.cpp`, after the start fleets; the ship designs are then made once more. No effect on the
 other two levels.
 
+**`opt.newgame.room_for_ships`** (Remake only, on in "Recommended"; decision S152, #1382): a new game that no save of the
+original can hold (more than 72 stars, another shape, more than eight empires) gets 2000 ship records and a colony record
+for every planet record, and the last free ship records go round all living empires. The switch is read once, when the
+tables are made (`NewGameStateInput::room_for_ships`); after that the size of the tables says it, so it means nothing in a
+running game. Why only in these games: [`large-galaxies.md`](large-galaxies.md).
+
 **Implemented:** every entry. The battle fixes act through
 `sim::TacticalOptions` (`fix.combat.explosion_draws`, `fix.combat.screen_independent_rules`,
 `fix.combat.immobile_ship_end`, `fix.combat.fast_ships_without_drive` and most of "Repairs of movement, boarding and display" below; [`../re/original-bugs.md`](../re/original-bugs.md) Q8, Q9, L10, Q21; only
