@@ -2505,7 +2505,7 @@ bool CustomRaceScreen::edit_name(const InputEvent& e) {
         }
         if (e.key == Key::enter || e.key == Key::escape) {
             if (e.key == Key::escape) {
-                state_.name = old_name_;
+                state_.name = name_before_;
             }
             OPENMOO2_LOG_DEBUG("ui", "custom race: the typing of the name ends");
             state_.editing_name = false;
@@ -2523,7 +2523,7 @@ bool CustomRaceScreen::edit_name(const InputEvent& e) {
             OPENMOO2_LOG_DEBUG("ui", "custom race: the typing of the name begins");
             state_.editing_name = true;
             state_.edit = TextEdit{};
-            old_name_ = state_.name;
+            name_before_ = state_.name;
         } else if (!state_.editing_name) {
             return false;
         }
@@ -2568,8 +2568,13 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     }
     if (e.type == InputEvent::Type::key_down) {
         if (state_.editing_name) {
-            // Typing into the name. Enter ends it in the Remake; in Classic it is a click where the pointer is.
-            if (e.key == Key::enter) {
+            // Typing into the name. Enter ends it, Escape too and gives the name from before back; both do nothing
+            // else, in Classic as well (docs/re/new-game.md).
+            if (e.key == Key::enter || e.key == Key::escape) {
+                if (e.key == Key::escape) {
+                    state_.name = name_before_;
+                }
+                OPENMOO2_LOG_DEBUG("ui", "custom race: the typing of the name ends");
                 state_.editing_name = false;
             } else if (e.key == Key::backspace) {
                 if (!state_.name.empty()) {
@@ -2605,7 +2610,10 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
     }
     if (e.type == InputEvent::Type::mouse_down) {
         // A click on the name bar starts editing, a click anywhere else ends it.
-        state_.editing_name = kCustomNameField.contains(e.pos);
+        if (const bool on = kCustomNameField.contains(e.pos); on != state_.editing_name) {
+            state_.editing_name = on;
+            name_before_ = state_.name;
+        }
         if (field(0).contains(e.pos)) {
             OPENMOO2_LOG_DEBUG("ui", "custom race: all picks cleared");
             state_.race.clear();

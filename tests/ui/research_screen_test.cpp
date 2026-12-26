@@ -544,6 +544,50 @@ TEST_CASE("research: the list of a column opens, turns its pages and closes with
     play.wait(30);
     CHECK_FALSE(play.screen->state().list);
     CHECK(play.stack.marked_place());
+    CHECK(play.screen->marked() == 0);  // on the head again
     play.press({Key::escape});
     CHECK(play.stack.finished());
+}
+
+TEST_CASE("research: Enter on the arrow of a list goes on to its last page, and closing gives the mark back (#1412)",
+          "[ui][research][mark]") {
+    using ui::Key;
+    Box box("research-keys-pages");
+    for (std::size_t s = 0; s < 5; ++s) {
+        box.view.slots[s] =
+            slot_of(static_cast<std::uint8_t>(25 + s), {{static_cast<std::uint16_t>(13 + s), false, false}});
+    }
+    box.load();
+    auto art = std::make_shared<ui::ResearchBoxArt>(*box.art);
+    art->lists[4].pages = 3;
+    KeyPlay play(art, box.view);
+    play.press({Key::tab});
+    constexpr std::size_t head = 8;  // of the fifth column: each one has a head and one line
+    REQUIRE(play.screen->mark_fields().places.size() > head);
+    while (play.screen->marked() != head) {
+        play.press({Key::tab});
+    }
+    const auto page = [&] {
+        return play.screen->state().list ? static_cast<int>(play.screen->state().list->page) : -1;
+    };
+    const auto enter = [&] {
+        play.wait(40);
+        play.press({Key::enter});
+    };
+    enter();
+    CHECK(page() == 0);
+    CHECK(play.screen->state().list->slot == 4);
+    enter();
+    CHECK(page() == 1);
+    enter();
+    CHECK(page() == 2);  // not back to the first one
+    enter();
+    CHECK(page() == 1);  // the last page has only the way back
+    enter();
+    CHECK(page() == 0);
+    play.press({Key::escape});
+    play.wait(40);
+    CHECK(page() == -1);
+    CHECK(play.screen->marked() == head);
+    CHECK(play.field == -1);
 }

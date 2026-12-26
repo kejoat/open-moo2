@@ -838,7 +838,6 @@ public:
 
 private:
     bool edit_name(const InputEvent& event);  // Remake: true when the event was the name field's
-    std::string old_name_{};                  // Remake: before the typing, for Escape
     std::int32_t blink_ = 0;
     Transition accept();
     [[nodiscard]] render::Rect field(std::size_t button) const;  // 0 clear, 1 accept
@@ -850,7 +849,8 @@ private:
     std::function<Transition()> cancel_{};
     CustomRaceState state_{};
     PassClock passes_{PassClock::kHalfTimerPasses};
-    sim::CustomRace kept_{};  // the race to return to when the refusal box closes
+    sim::CustomRace kept_{};     // the race to return to when the refusal box closes
+    std::string name_before_{};  // the name when its typing began; Escape gives it back
     Language language_ = Language::english;
     FrameSides sides_;
 };

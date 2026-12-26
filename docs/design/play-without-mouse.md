@@ -24,7 +24,8 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   never two marks; the next key brings it back where it was.
 - **It stays** after an order, and when a box over the window has closed. A list that got shorter has it on its last line.
 - **Round the edge:** the arrow at the end of a row or column goes to its other end, nowhere else.
-- **Enter meant for the window before presses nothing:** for a third of a second after a window has come up Enter does nothing,
+- **Enter meant for the window before presses nothing:** for a third of a second after a window has come up (or another page of it, such as the
+  list of LOAD) Enter does nothing,
   and every such press begins that time anew. An arrow ends it: the player has seen the window.
 - **A window that goes on with a click anywhere** (`MarkFields::anywhere`, so far the landing on a new colony) has no mark; Enter, Space and
   Escape are that click.
@@ -58,7 +59,10 @@ window: twice as large in an enlarged box and on a large screen.
   `held_buttons()` can be the source where it lists all fields.
 - `ScreenStack`: the mark, its movements and the press (`mark_key`, `press_place`, `follow_mark`), for enlarged boxes and
   larger dots too. `allow_mark(false)` while a guide holds the keys. `InputEvent::rests`: the picture moved, not the hand.
-- `TutorialLayer::key`: the same for the box of a guide, which lies over all windows.
+- `TutorialLayer::key`: the same for the box of a guide, which lies over all windows. It has the keys while a step locks everything but its
+  place, and in every other step for as long as its frame is shown; there Escape takes the frame away and the window has the keys. Limit: in a
+  guide that locks nothing (`"only_marked": false`) the frame never comes by a key, so its NEXT and END GUIDE need the mouse.
+- `Screen::forget_mark()`: another page of the same window opens, the mark begins anew there.
 - A chain of screens (`ScreenChain`) and a screen that shows another one inside do not pass places on; none of the windows below is in one.
 
 **Tests** for every window: from the first key to the choice with keys alone; every place can be reached; Classic does nothing and draws the
