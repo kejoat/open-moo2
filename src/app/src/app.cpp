@@ -5519,7 +5519,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         laid_for = wanted_size();
         const render::Presentation now = at_scale(laid_for.fills_height, laid_for.step);
         const bool wide = uses_wide_stage(options, comfort.widescreen);
-        stack.set_scene_fades(wide && at_scale(true, 0) != at_scale(false, 0));
+        // By the finest size of all: a scene can lead to another screen than the one it came from (a landing, the
+        // council, the map).
+        stack.set_scene_fades(scene_changes_scale(picture_area(), options, comfort.widescreen, comfort.picture_size));
         stack.set_canvas(
             wide_canvas(options, comfort.widescreen, now),
             {.now = now.chosen,
