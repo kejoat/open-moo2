@@ -287,7 +287,7 @@ Keys: Up/Down select, Space toggles, Tab switches the page, Page Up/Down, Home a
 the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197); the right button opens the explanation as a help
 box, beside the options it goes back.
 
-**The Remake (S150, #1094):** the list has the whole height (23 lines at 480 rows, 26 at 540, 60 at 1080). **One line at the very bottom** says what is under the pointer: what the rule
+**The Remake (S150, #1094):** the list has the whole height (22 lines at 480 rows, 26 at 540, 60 at 1080). **One line at the very bottom** says what is under the pointer: what the rule
 does in one sentence (`src/sim/src/rule_lines.cpp`), for a locked one why it is locked, after a click that did nothing why, and when nothing is pointed at how to get more. A right click or **E** opens the whole
 explanation as a help box. What is new, why nothing can be changed now, and fewer empires than wanted stand at the left below the pages (`side_notes`). The window is the same before a game, on the page of the
 settings and in a running game: the same places and the same three buttons; what does nothing there is dark (Galaxy in a running game, Accept when it can only be read). Page Up and Page Down take the marked rule
