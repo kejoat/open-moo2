@@ -218,7 +218,8 @@ std::vector<fs::path> case_saves(const std::string& file) {
     return seen;
 }
 
-// Runs the whole program on `from` with the script and the command `close` at its end; returns the slot it wrote.
+// Runs the whole program on `from` with the script and the command `close` at its end; returns the slot it wrote, or
+// `from` when nothing was read, answered or played: then nothing is written (#1122) and that is still the game.
 fs::path play_and_close(const fs::path& from, const std::string& data, const fs::path& folder, const Game& g) {
     fs::create_directories(folder);
     const fs::path script = folder / "script.txt";
@@ -235,8 +236,7 @@ fs::path play_and_close(const fs::path& from, const std::string& data, const fs:
     o.input_script = content::to_utf8(script);
     REQUIRE(app::run(o) == 0);
     fs::path slot = folder / "SAVE10.omsave";
-    REQUIRE(fs::exists(slot));
-    return slot;
+    return fs::exists(slot) ? slot : from;
 }
 
 save::Bytes game_bytes(const Game& g) {
