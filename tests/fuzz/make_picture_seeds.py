@@ -198,6 +198,19 @@ def tga(width, height, kind, body, bits=24):
     return struct.pack("<BBBHHBHHHHBB", 0, 0, kind, 0, 0, 0, 0, 0, width, height, bits, 0x20) + body
 
 
+def animated_webp(width, height, picture, frames):
+    """An animated WebP; `picture` is the piece with the lossless data of each frame."""
+    def piece(name, body):
+        return name + struct.pack("<I", len(body)) + body + b"\0" * (len(body) % 2)
+
+    def short(value):
+        return struct.pack("<I", value)[:3]
+    size = short(width - 1) + short(height - 1)
+    body = piece(b"VP8X", b"\x02\0\0\0" + size) + piece(b"ANIM", bytes(6))
+    body += piece(b"ANMF", bytes(6) + size + short(100) + b"\0" + picture) * frames
+    return b"RIFF" + struct.pack("<I", len(body) + 4) + b"WEBP" + body
+
+
 def bgr(colour):
     """The order of BMP and TGA."""
     return bytes(reversed(colour))
@@ -228,6 +241,7 @@ def made():
         "jpeg-arithmetic": patched(jpg, 0xC0, 1, b"\xc9"),
         "jpeg-huge": patched(jpg, 0xC0, 5, struct.pack(">HH", 65500, 65500)),
         "jpeg-no-height": patched(jpg, 0xC0, 5, struct.pack(">HH", 0, W)),
+        "jpeg-no-picture": jpg[:jpg.index(b"\xff\xda")] + b"\xff\xd9",
         "jpeg-hall": jpeg(*hall, ([128] * (hall[0] * hall[1]),)),
         "gif": whole_gif,
         "gif-interlaced": gif(W, H, [(0, 0, W, H, index)], interlaced=True),
@@ -239,6 +253,7 @@ def made():
         "bmp-packed": bmp(W, H, 8, bytes([W // 2, 2, W // 2, 3, 0, 0]) * (H // 2) + half * (H // 2) + b"\0\1",
                           b"".join(bgr(c) + b"\0" for c in (RED, GREEN, BLUE, GREY)), packed=1),
         "bmp-huge": bmp(0x7FFFFFFF, 0x7FFFFFFF, 24, b""),
+        "bmp-jpeg-inside": bmp(W, H, 0, jpg, packed=4),
         "tga": tga(W, H, 2, b"".join(rows)),
         "tga-packed": tga(W, H, 10, b"".join(bytes([0x80 + W // 2 - 1]) + rows[y][x * 3:x * 3 + 3] for y in range(H) for x in (0, W // 2))),
         "tga-huge": tga(0xFFFF, 0xFFFF, 2, b""),
@@ -274,6 +289,9 @@ def main():
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     seeds = made() | (encoded(args.ffmpeg) if args.ffmpeg else {})
+    # The animation shows the lossless picture twice; that piece begins behind the 12 bytes of the file's own header.
+    lossless = seeds.get("webp-lossless") or (OUT / "webp-lossless.seed").read_bytes()
+    seeds["webp-animated"] = animated_webp(W, H, lossless[12:], 2)
     for name, data in seeds.items():
         (OUT / f"{name}.seed").write_bytes(data)
     print(f"picture: {len(seeds)} seeds, {sum(map(len, seeds.values()))} bytes")
