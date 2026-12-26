@@ -491,6 +491,22 @@ TEST_CASE("new game state: the guarded star and the home stars are renamed over 
     }
 }
 
+// Seen in the original's own routine (2026-12-26): it notes which races had their turn.
+TEST_CASE("new game state: of two empires with the same race only the first gets the name of its home star (#1281)",
+          "[newgame][save]") {
+    auto in = make_input(3, 1, 1, 0x99);
+    in.start.players[2].race = in.start.players[0].race;
+    const auto built = save::build_new_game_save(in, "names");
+    REQUIRE(built.has_value());
+    const std::size_t second = home_star(in, 2);
+    const std::string home = "Home" + std::to_string(in.start.players[0].race);
+    CHECK(built->stars[home_star(in, 0)].name == home);
+    CHECK(built->stars[second].name == in.star_names.at(static_cast<std::size_t>(in.galaxy.stars[second].name_index)));
+    // The first look at the galaxy says the same: a player without a home name.
+    const auto view = sim::new_game_galaxy_view(in.galaxy, in.star_names, {home, "Other", ""}, 0);
+    CHECK(view.stars[second].name != home);
+}
+
 // fix.design.own_prices reaches the very first designs (#938, #976): the government discount of an empire counts for
 // its own ships. Without it all empires pay as the first human.
 TEST_CASE("new game state: the first designs are paid by the empire that makes them (#938)", "[newgame][save][fixes]") {
