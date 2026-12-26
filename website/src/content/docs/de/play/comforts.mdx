@@ -31,8 +31,9 @@ sofort, auch im laufenden Spiel. Drei Knöpfe entscheiden, was daraus wird:
 
 Dieselben Einstellungen stehen in der Datei `openmoo2.ini` neben dem Programm, jede mit einer Erklärung
 ([alle Einstellungen](https://github.com/kejoat/open-moo2/blob/main/docs/configuration.md), Englisch). Ihre ersten sechs
-Abschnitte sind diese Seiten: graphics, sound, gameplay, controls, interface und accessibility. Eine Datei einer älteren
-Version wird einmal so geordnet; deine Werte und eigenen Kommentare bleiben, und die alte Datei liegt weiter daneben.
+Abschnitte sind diese Seiten: graphics, sound, gameplay, controls, interface und accessibility. Eine Einstellung
+mit `#` davor hat ihre Voreinstellung; ohne `#` steht dort, was du geändert hast. Eine Datei einer älteren Version wird
+einmal neu geschrieben; deine Werte und eigenen Notizen bleiben, und die alte Datei liegt weiter daneben.
 
 <Screenshot shot="settings" alt="Seite Interface der Einstellungen mit ihren Zeilen und den Knöpfen Accept, Default und Cancel" caption="Die Seite Anzeige (hier auf Englisch). Zeige auf eine Zeile, um zu lesen, was sie tut." />
 
@@ -193,9 +194,11 @@ Das Überspringen des Intros und der alte Monitor wirken auch in Classic. Dort g
 Höhe, ohne Pixel zu verzerren: Auf einem höheren Monitor (etwa 16:10) zeigen Listen mehr Zeilen und die Karte mehr
 Himmel, und gemalte Szenen wie der Rat oder die Nachrichten werden mit ihren eigenen Proportionen vergrößert.
 
-**Die Datei behält deine Änderungen.** Eine falsche Zeile schadet nicht: Es gilt die Voreinstellung, und ein Hinweis nach dem Start nennt sie.
-Eine gelöschte Zeile bringt ihre Voreinstellung zurück. Nur beim Bild ist es anders: Ohne die Zeile `widescreen` ist es "Scharf", wie in
-älteren Versionen.
+**Die Datei behält deine Änderungen.** Ihre ersten Zeilen erklären auf Englisch, wie sie funktioniert. Um eine Einstellung
+von Hand zu ändern, nimm das `#` weg, schreib deinen Wert und starte das Spiel neu; zurück zur Voreinstellung geht es, wenn du deine
+Zeile löschst. Was du nie geändert hast, bekommt bessere Voreinstellungen neuer Versionen von selbst. Über jeder Einstellung steht ihre
+Voreinstellung. Zeilen mit `##` sind Erklärungen und werden neu geschrieben; eigene Notizen beginnen mit `;` und bleiben. Eine falsche Zeile schadet nicht: Es gilt die Voreinstellung, und ein
+Hinweis nach dem Start nennt sie. Hast du das Spiel aus der Zeit, bevor "Füllend" die Voreinstellung wurde, bleibt dein Bild, wie es war.
 
 Das Spiel startet, wie du es verlassen hast: derselbe Monitor, Vollbild oder Fenster mit Größe und Platz. Nennt
 `openmoo2.ini` einen Monitor oder eine Größe, gilt das, bis du in den Einstellungen etwas anderes wählst. Eine kleinere
