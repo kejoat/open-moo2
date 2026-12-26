@@ -419,3 +419,28 @@ TEST_CASE("rules screen: a line tells what is new since the player's own choice 
     german.handle(key(ui::Key::enter));
     CHECK(accepted == std::vector<std::string>{"fix.area.b"});
 }
+
+TEST_CASE("rules screen: a rule with three ways is one line, a click takes the next way (#756)", "[ui][rules]") {
+    std::vector<std::string> accepted;
+    ui::RulesScreen screen(nullptr, rule_option_registry(), RuleMode::remake, {},
+                           [&accepted](const std::vector<std::string>& v) {
+                               accepted = v;
+                               return ui::Transition::stay();
+                           });
+    screen.show_page(ui::RulesPage::changes);
+    const std::string all = "opt.combat.black_holes_all_lost", defender = "opt.combat.black_holes_defender_lost";
+    const auto listed = [&screen](const std::string& id) {
+        return std::ranges::count_if(screen.page_rows(), [&id](const RuleOptionDef* d) { return d->id == id; });
+    };
+    CHECK(listed(all) == 1);
+    CHECK(listed(defender) == 0);
+    const RuleOptionDef& line = *find_rule_option(rule_option_registry(), all);
+    screen.toggle(line);
+    CHECK(screen.state().enabled == std::vector<std::string>{all});
+    screen.toggle(line);
+    CHECK(screen.state().enabled == std::vector<std::string>{defender});
+    screen.handle(key(ui::Key::enter));
+    CHECK(accepted == std::vector<std::string>{defender});
+    screen.toggle(line);
+    CHECK(screen.state().enabled.empty());  // as in the original
+}
