@@ -31,7 +31,7 @@ constexpr std::int32_t kScrollX = 577;
 constexpr std::int32_t kHelpTop = 343;
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::int32_t kHelpWidth = 528;
-constexpr std::int32_t kLineBelowY = 426;  // the Remake's one line, right above the buttons
+constexpr std::int32_t kLineBelowY = 418;  // the Remake's one line, right above the lower pipes
 constexpr std::int32_t kNotesTop = 232;    // its notes below the pages
 constexpr std::int32_t kNotesGap = 7;
 constexpr std::size_t kHelpLines = 6;
@@ -186,6 +186,20 @@ void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point bo
         painter.text(text, {dot, box.y}, ".");
     }
     painter.text(text, {value_x, box.y}, value);
+}
+
+// The text, or as many of its words as fit with dots behind them.
+std::string whole_words(const NativePainter& painter, const TextLook& look, std::string text, std::int32_t width) {
+    if (painter.width(look, text) <= width) {
+        return text;
+    }
+    while (text.rfind(' ') != std::string::npos) {
+        text.resize(text.find_last_not_of(' ', text.rfind(' ')) + 1);
+        if (painter.width(look, text + " ...") <= width) {
+            break;
+        }
+    }
+    return text + " ...";
 }
 
 // Field of the n-th line of a choice column.
@@ -927,7 +941,15 @@ void RulesScreen::draw_list(NativePainter& painter) const {
         const std::string_view name = language_ == Language::german ? (choice != nullptr ? choice->name_de : d.name_de)
                                                                     : (choice != nullptr ? choice->name_en : d.name_en);
         const bool pointed = state_.cursor == line->row && !state_.at_preset && !state_.at_page;
-        draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed, name, tag_of(d), locked(d));
+        const std::string_view tag = tag_of(d);
+        std::string shown{name};
+        if (whole_height() && !tag.empty()) {  // the remark is always there, no text below tells it
+            const TextLook used = option_look(art.palette, look, pointed);
+            constexpr std::int32_t kApart = 8;
+            shown = whole_words(painter, used, shown,
+                                kListRight - kListBoxX - kLabelOffset - kApart - painter.width(used, tag));
+        }
+        draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed, shown, tag, locked(d));
     }
 }
 
@@ -973,15 +995,8 @@ void RulesScreen::draw_bottom_line(NativePainter& painter) const {
     const TextLook bright = option_look(art.palette, Look::taken, false);
     constexpr std::int32_t kX = kLeftBoxX + kHeadingOffset;
     // Every sentence fits; one of a registry that has none is cut between two words.
-    std::string line = bottom_line();
-    while (painter.width(bright, line) > kRulesTextWidth && line.rfind(' ') != std::string::npos) {
-        line.resize(line.find_last_not_of(' ', line.rfind(' ')) + 1);
-        if (painter.width(bright, line + " ...") <= kRulesTextWidth) {
-            line += " ...";
-            break;
-        }
-    }
-    painter.text(bright, {kX, rules_bottom_line_y(canvas_height())}, line);
+    painter.text(bright, {kX, rules_bottom_line_y(canvas_height())},
+                 whole_words(painter, bright, bottom_line(), kRulesTextWidth));
     std::int32_t y = kNotesTop;
     for (const std::string& note : side_notes()) {
         for (const std::string& part : painter.wrap(bright, note, kLeftRight - kX)) {
