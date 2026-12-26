@@ -453,6 +453,22 @@ TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
     CHECK(map->pass_for(function_key(4)) == BoxPass::keep);
 }
 
+TEST_CASE("galaxy map: a fleet in a colour that was not on the map asks for its icon", "[ui][galaxy]") {
+    auto icon = std::make_shared<render::Sprite>();
+    icon->size = {9, 9};
+    auto art = std::make_shared<ui::GalaxyMapArt>();
+    art->fleet_icons[0].fill(icon);
+    ui::GalaxyMapScreen map(galaxy(), ui::MapViewport::whole_galaxy(kGalaxy.whole_scale, 3), art);
+    CHECK_FALSE(map.lacks_icons(map.view()));
+    sim::GalaxyView more = galaxy();
+    more.fleets.push_back({.owner = 2, .picture = 3, .star = 1, .members = {7}});
+    CHECK(map.lacks_icons(more));
+    auto fresh = std::make_shared<ui::GalaxyMapArt>(*art);
+    fresh->fleet_icons[3].fill(icon);
+    map.set_art(fresh);
+    CHECK_FALSE(map.lacks_icons(more));
+}
+
 TEST_CASE("fleet panel: the map under it stays usable", "[ui][galaxy][fleet-panel]") {
     auto map = screen();
     ui::GalaxyMapScreen& m = *map;

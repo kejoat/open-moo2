@@ -1249,6 +1249,12 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
 struct ShownFleet {
     std::size_t icon = 0;                 // its number in the view's fleet list, which an order builds anew
     std::optional<std::uint16_t> ship{};  // one of its ships
+    bool follow = true;                   // false in Classic, where the panel comes back as it was opened (#1250)
+
+    void show(std::optional<std::size_t> now, std::uint16_t first) {
+        icon = now.value_or(icon);
+        ship = follow ? std::optional{first} : ship;
+    }
 };
 ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                 render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
@@ -1935,7 +1941,9 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
     const auto shown = std::make_shared<ShownFleet>(
-        ShownFleet{.icon = icon, .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}});
+        ShownFleet{.icon = icon,
+                   .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot},
+                   .follow = session.game_mode == save::SidecarMode::modern});
     hooks.pass = [&session, &map, shown](const ui::InputEvent& event) {
         keep_turn_box(session, map, event, {.fleet = true, .number = shown->ship.value_or(0)});
         return map.pass_for(event);
@@ -1997,7 +2005,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         const std::uint16_t next = shown_after_order(session, fleet, unmarked, unmarked.value_or(0));
         const auto now = save::fleet_of_slot(*session.save, map.view(), next);
         map.set_selected_fleet(now);
-        *shown = {.icon = now.value_or(shown->icon), .ship = next};
+        shown->show(now, next);
         return panel_view_of_ship(session, name, next);
     };
     const MapPopupPlace place = map_popup_place(map, anchor);
@@ -2677,7 +2685,7 @@ ui::Transition attack_from_panel(Session& session, const std::string& name, ui::
             if (auto next = panel_view_of_ship(session, name, next_ship)) {
                 const auto icon = save::fleet_of_slot(*session.save, map.view(), next_ship);
                 map.set_selected_fleet(icon);
-                *shown = {.icon = icon.value_or(shown->icon), .ship = next_ship};
+                shown->show(icon, next_ship);
                 panel.show(std::move(*next));
             }
             panel.clear_marks();
