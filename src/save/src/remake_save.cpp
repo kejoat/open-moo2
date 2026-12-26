@@ -18,6 +18,7 @@
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 
 namespace openmoo2::save {
