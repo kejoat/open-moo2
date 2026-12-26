@@ -251,9 +251,12 @@ public:
     // The pulse of the line under the pointer: its colours move by -2 .. 2 (tests set the step).
     void set_pulse(int offset) noexcept { pulse_ = offset; }
     void set_hover(std::optional<std::size_t> row) noexcept { hover_ = row; }
+    // One place for every human whose turn is open.
+    [[nodiscard]] MarkFields mark_fields() const override;
 
 private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const;
+    [[nodiscard]] render::Rect line_of(std::size_t row) const noexcept;  // the field of a line beside its banner
     [[nodiscard]] std::int32_t top() const noexcept;
     [[nodiscard]] std::int32_t pitch() const noexcept;
     std::shared_ptr<const NextPlayerArt> art_;

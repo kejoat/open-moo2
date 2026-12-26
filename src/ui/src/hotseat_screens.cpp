@@ -562,12 +562,27 @@ std::int32_t NextPlayerScreen::top() const noexcept {
     return std::max(0, (canvas_height() - art_->top->size.h - rows * pitch() - art_->bottom->size.h) / 2);
 }
 
+render::Rect NextPlayerScreen::line_of(std::size_t row) const noexcept {
+    const std::int32_t down = top() + pitch() * static_cast<std::int32_t>(row);
+    return {kSeatLine.x, kSeatLine.y + down, kSeatLine.w, std::min(kSeatLine.h, pitch())};
+}
+
+MarkFields NextPlayerScreen::mark_fields() const {
+    MarkFields out;
+    for (std::size_t r = 0; r < rows_.size(); ++r) {
+        if (!rows_[r].done) {
+            out.places.push_back(line_of(r));
+        }
+    }
+    return out;
+}
+
 // The open seat under a point.
 std::optional<std::size_t> NextPlayerScreen::row_at(render::Point p) const {
     for (std::size_t r = 0; r < rows_.size(); ++r) {
         const std::int32_t down = top() + pitch() * static_cast<std::int32_t>(r);
-        const render::Rect line{kSeatLine.x, kSeatLine.y + down, kSeatLine.w, std::min(kSeatLine.h, pitch())};
-        if (!rows_[r].done && (line.contains(p) || hit(art_->banners[r], {kSeatBannerX, kSeatBannerDown + down}, p))) {
+        if (!rows_[r].done &&
+            (line_of(r).contains(p) || hit(art_->banners[r], {kSeatBannerX, kSeatBannerDown + down}, p))) {
             return r;
         }
     }
